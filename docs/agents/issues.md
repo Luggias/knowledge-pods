@@ -28,6 +28,15 @@ Every issue gets exactly one kind, one area and one priority.
 | Area | `area:pods`, `area:memory`, `area:sharing`, `area:harness`, `area:infra`, `area:docs`, `area:presentation` |
 | Priority | `p0` (now, blocks others), `p1` (next), `p2` (later) |
 
+## Project board
+
+Every issue is on the GitHub Project "BP Project" (number 3). Status values:
+Ideas, Backlog, Todo (ready to pick up), In progress, In review, Done, and
+Waiting (halted on a third party, e.g. supervisor feedback). Priority lives
+in the labels, not in a board field. Moving to In progress when starting
+and to In review when the PR opens:
+`gh project item-edit` (see `gh project field-list 3 --owner Luggias`).
+
 ## Decisions and dependencies
 
 - A deferred design or implementation decision is an issue labelled
