@@ -40,6 +40,8 @@ Status: pre-alpha, no code yet. The stack is pending (see section 5).
 - **Record decisions.** Architecture decisions become ADRs (`docs/adr/`);
   open decisions are GitHub issues labelled `decision`. Check both before
   asking something that may already be settled.
+- **Log lessons.** When an agent makes a notable mistake or a technique
+  works notably well, propose an entry for `docs/ai-usage.md`.
 
 Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 
@@ -153,7 +155,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 |---|---|
 | `README.md` | Intended outcome, status, setup |
 | `docs/adr/` | Architecture decision records |
-| `docs/agents/` | Commit style, ADR workflow, issue rules |
+| `docs/agents/` | Commit style, ADR workflow, issue rules, PR/issue metadata |
+| `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |
 | `.githooks/` | Pre-commit hook (`git config core.hooksPath .githooks`) |

@@ -37,6 +37,16 @@ Contributors: enable the pre-commit hook once per clone:
 git config core.hooksPath .githooks
 ```
 
+## How we work with AI agents
+
+We build this project with AI coding agents, deliberately and visibly.
+Humans own requirements, architecture decisions and reviews; agents propose
+options, write tests and code, and every change goes through a reviewed pull
+request. Guardrails range from instructions ([AGENTS.md](AGENTS.md), ADRs)
+to enforced checks (permissions, hooks, CI), and each PR records whether it
+was agent-assisted. Details and lessons learned:
+[docs/ai-usage.md](docs/ai-usage.md).
+
 ## Documentation
 
 | Document | Content |
@@ -44,6 +54,7 @@ git config core.hooksPath .githooks
 | [AGENTS.md](AGENTS.md) | Rules for AI agents and humans working in this repo |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [docs/agents/](docs/agents/) | Commit style, ADR workflow, issue rules |
+| [docs/ai-usage.md](docs/ai-usage.md) | How we use AI agents, guardrails, lessons learned |
 | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | How to contribute |
 
 Run `scripts/docs-list` for an index of all docs with summaries.
