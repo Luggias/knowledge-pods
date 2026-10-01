@@ -37,6 +37,25 @@ in the labels, not in a board field. Moving to In progress when starting
 and to In review when the PR opens:
 `gh project item-edit` (see `gh project field-list 3 --owner Luggias`).
 
+## Milestones
+
+Milestones are deliverables, not sprints. Every issue belongs to the
+milestone whose outcome it contributes to (`gh issue edit <n> --milestone
+"<title>"`); list them with
+`gh api 'repos/Luggias/knowledge-pods/milestones?state=all'`.
+
+| Milestone | Due | Outcome |
+|---|---|---|
+| M1 Midterm | 2026-10-07 | Midterm presentation, repository setup |
+| M2 Architecture | 2026-10-28 | Core decisions as ADRs, README intended outcome |
+| M3 Core prototype | 2026-11-11 | Own-Pod memory, read-only sharing, agent access, first use case |
+| M4 Sharing and evaluation | 2026-11-25 | Context-aware sharing, second use case, evaluation |
+| M5 Final presentation | 2026-12-08 | Video (12-02), slides (12-06), presentation (12-08) |
+| M6 Documentation | 2027-01-15 | Repository, prototype docs, report, contribution evidence |
+
+Progress is reviewed in biweekly meetings with the supervisors, starting
+the week of 2026-10-12.
+
 ## Decisions and dependencies
 
 - A deferred design or implementation decision is an issue labelled
