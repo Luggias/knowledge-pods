@@ -1,0 +1,29 @@
+name: Task
+description: A concrete piece of work with a checkable result.
+labels: [task]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `area:*` and one priority label (`p0` to `p2`) in the sidebar. Schema: `docs/agents/metadata.md`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this matters; name the source.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in, and what is explicitly out.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A condition someone else can check, including how it is verified.
+    validations:
+      required: true

@@ -1,0 +1,36 @@
+name: Decision
+description: A deferred design or implementation decision; closed by the PR that adds its ADR.
+labels: [decision]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `area:*` and one priority label (`p0` to `p2`) in the sidebar, and link issues this decision blocks via "blocked by". Schema: `docs/agents/metadata.md`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What forces the decision and what depends on it. Name the source (paper, ADR, measurement).
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Two to four options to evaluate, each with its main cost.
+    validations:
+      required: true
+  - type: textarea
+    id: drivers
+    attributes:
+      label: Decision drivers
+      description: Criteria the options are judged by (e.g. decentralization, privacy, effort).
+    validations:
+      required: false
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: "- ADR accepted in docs/adr/"
+    validations:
+      required: true

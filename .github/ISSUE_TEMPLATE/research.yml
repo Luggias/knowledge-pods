@@ -1,0 +1,35 @@
+name: Research
+description: Reading, survey or spike; the output is notes or a recommendation, not product code.
+labels: [research]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `area:*` and one priority label (`p0` to `p2`) in the sidebar. Schema: `docs/agents/metadata.md`.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What we want to know and which decision it informs.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Papers, repositories, docs to start from (public references).
+    validations:
+      required: false
+  - type: textarea
+    id: output
+    attributes:
+      label: Expected output
+      description: E.g. comparison table, recommendation, comment on a decision issue.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

@@ -1,0 +1,44 @@
+<!-- kp:meta
+type: feat
+area: memory
+risk: low
+adrs: []
+cost: none
+agent_assisted: false
+-->
+Closes #
+
+<!--
+Schema and allowed values: docs/agents/metadata.md. Keep the Closes line
+outside comments, or replace it with "No issue: <reason>".
+Title: conventional-commit style, under about 72 characters.
+-->
+
+## Summary
+
+<!-- What changes and why, for someone who did not follow the work. -->
+
+## What is included
+
+<!-- The substance; measured values, rejected alternatives, deliberate gaps. -->
+
+## Verification
+
+<!--
+What was actually run, with results ("12 tests, lint clean, gitleaks
+clean"), not "tests pass". Name what was not run and why.
+-->
+
+## Open points
+
+<!-- What the reviewer must decide; what is knowingly incomplete. -->
+
+---
+
+### Definition of Done ([AGENTS.md section 7](../AGENTS.md#7-definition-of-done))
+
+- [ ] "Done when" of the issue met and verified
+- [ ] Tests for new logic; lint and type checks clean
+- [ ] Pre-commit hook and CI pass (gitleaks, no em dash, no `shared-data/`)
+- [ ] ADRs written or updated for decisions taken
+- [ ] Every doc this change made wrong is corrected in this PR
