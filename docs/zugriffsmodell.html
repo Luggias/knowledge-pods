@@ -1,0 +1,449 @@
+<title>Zwei-Schichten-Zugriffsmodell</title>
+<style>
+  /* Layout: eine Spalte, Diagramm als Hero, darunter drei Schicht-Karten */
+  :root {
+    --bg: #F7F8F4;
+    --card: #FFFFFF;
+    --fg: #1B2733;
+    --muted: #5A6673;
+    --line: #C9CFC4;
+    --l1: #4F46C8;      /* Schicht 1: MCP-Server */
+    --l1-bg: #ECEAFB;
+    --l2: #177E63;      /* Schicht 2: Solid ACL */
+    --l2-bg: #DFF0E8;
+    --l0: #8A6A1F;      /* Schicht 0: Klassifikation */
+    --l0-bg: #F6EDD8;
+    --ok: #177E63;
+    --stop: #B3373B;
+    --mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #141A22; --card: #1D2530; --fg: #E8EBE6; --muted: #9AA6B2; --line: #3A4450;
+    --l1: #9D96F2; --l1-bg: #272345; --l2: #5CC4A3; --l2-bg: #14362C;
+    --l0: #D9B05C; --l0-bg: #3A2F17; --ok: #5CC4A3; --stop: #E8898C;
+    color-scheme: dark;
+  } }
+  :root[data-theme="dark"] {
+    --bg: #141A22; --card: #1D2530; --fg: #E8EBE6; --muted: #9AA6B2; --line: #3A4450;
+    --l1: #9D96F2; --l1-bg: #272345; --l2: #5CC4A3; --l2-bg: #14362C;
+    --l0: #D9B05C; --l0-bg: #3A2F17; --ok: #5CC4A3; --stop: #E8898C;
+    color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: "IBM Plex Sans", system-ui, sans-serif;
+         padding-inline: 16px; padding-block: 32px; line-height: 1.5; }
+  main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; text-wrap: balance; margin: 0; }
+  .lede { color: var(--muted); max-width: 65ch; margin: 0; }
+  code { font-family: var(--mono); font-size: 0.9em; }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+           padding: 20px 12px 12px; overflow-x: auto; }
+  figure svg { min-width: 760px; max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  figcaption { color: var(--muted); font-size: 0.86rem; padding: 10px 8px 2px; max-width: 70ch; }
+  .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .layer { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+           padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .layer h2 { font-size: 1rem; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+           padding: 2px 10px; border-radius: 99px; }
+  .b-soft { background: var(--l1-bg); color: var(--l1); }
+  .b-soft0 { background: var(--l0-bg); color: var(--l0); }
+  .b-hard { background: var(--l2-bg); color: var(--l2); }
+  .layer dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 0.88rem; }
+  .layer dt { color: var(--muted); white-space: nowrap; }
+  .layer dd { margin: 0; min-width: 0; }
+  .note { border-left: 4px solid var(--l0); background: var(--card); border-radius: 0 10px 10px 0;
+          padding: 14px 18px; font-size: 0.92rem; color: var(--muted); max-width: 75ch; }
+  .note b { color: var(--fg); }
+
+  /* SVG-Klassen */
+  .box   { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  .band1 { fill: var(--l1-bg); stroke: var(--l1); stroke-width: 1.5; }
+  .band2 { fill: var(--l2-bg); stroke: var(--l2); stroke-width: 1.5; }
+  .pod   { fill: var(--card); stroke: var(--l2); stroke-width: 2; }
+  .chip  { fill: var(--l2-bg); stroke: none; }
+  .t     { fill: var(--fg); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 13.5px; }
+  .tb    { font-weight: 600; }
+  .tm    { fill: var(--muted); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 12px; }
+  .tc    { fill: var(--fg); font-family: var(--mono); font-size: 11.5px; }
+  .tl1   { fill: var(--l1); font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.05em; }
+  .tl2   { fill: var(--l2); font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.05em; }
+  .tok   { fill: var(--ok); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 13px; font-weight: 600; }
+  .tstop { fill: var(--stop); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 13px; font-weight: 600; }
+  .fl-ok   { stroke: var(--ok); stroke-width: 2.5; fill: none; }
+  .fl-mut  { stroke: var(--muted); stroke-width: 2; fill: none; }
+  .fl-dash { stroke: var(--muted); stroke-width: 2; fill: none; stroke-dasharray: 6 5; }
+  .stopc { fill: none; stroke: var(--stop); stroke-width: 2.5; }
+  .mk-ok  { fill: var(--ok); }
+  .mk-mut { fill: var(--muted); }
+  .band0 { fill: var(--l0-bg); stroke: var(--l0); stroke-width: 1.5; }
+  .tl0   { fill: var(--l0); font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.05em; }
+  .fl-l0 { stroke: var(--l0); stroke-width: 2; fill: none; }
+  .fl-l0d { stroke: var(--l0); stroke-width: 2; fill: none; stroke-dasharray: 6 5; }
+  .mk-l0 { fill: var(--l0); }
+  .fig-h { font-size: 1.15rem; margin: 0 0 -16px; }
+  .file-acl  { fill: var(--l2-bg); stroke: var(--l2); stroke-width: 1; }
+  .file-ctx  { fill: var(--l1-bg); stroke: var(--l1); stroke-width: 1; }
+  .file-node { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+  .tmono-b { fill: var(--fg); font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .tree { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 20px 24px; overflow-x: auto; margin: 0; }
+  .tree pre { margin: 0; font-family: var(--mono); font-size: 0.82rem; line-height: 1.75; }
+  .tree .cm { color: var(--muted); }
+  .tree .fa { color: var(--l2); font-weight: 600; }
+  .tree .fc { color: var(--l1); font-weight: 600; }
+  .tree .hl { font-weight: 700; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .duo { grid-template-columns: 1fr; } }
+  .duo .tree { min-width: 0; }
+  .duo h3 { margin: 0 0 10px; font-size: 0.95rem; }
+</style>
+
+<main>
+  <h1>Zwei Schichten, ein Pod</h1>
+  <p class="lede">Dieselbe Erinnerung („Amelia ist allergisch gegen Nüsse", liegt in <code>/memory/family/</code>), drei Anfragen. Jede Spalte zeigt, <b>welche Schicht</b> den Zugriff entscheidet — und warum keine der beiden allein reicht.</p>
+
+  <h2 class="fig-h">Der Abruf — zwei Schichten prüfen</h2>
+  <figure>
+    <svg viewBox="0 0 1000 710" role="img" aria-label="Drei Anfragen laufen durch zwei Schichten: Lukas im Familienkontext passiert MCP-Server und ACL und erhält den Node; Lukas im Arbeitskontext wird schon im MCP-Server gestoppt, obwohl die ACL ihn lesen ließe; der Agent des Arbeitgebers umgeht den MCP-Server und scheitert an der ACL mit 403.">
+      <defs>
+        <marker id="aok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="mk-ok"/>
+        </marker>
+        <marker id="amut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="mk-mut"/>
+        </marker>
+      </defs>
+
+      <!-- Agenten -->
+      <rect class="box" x="60" y="18" width="280" height="72" rx="10"/>
+      <text class="t tb" x="200" y="44" text-anchor="middle">Lukas' Agent</text>
+      <text class="tc" x="200" y="68" text-anchor="middle">recall(…, context=family)</text>
+
+      <rect class="box" x="360" y="18" width="280" height="72" rx="10"/>
+      <text class="t tb" x="500" y="44" text-anchor="middle">Lukas' Agent</text>
+      <text class="tc" x="500" y="68" text-anchor="middle">recall(…, context=work)</text>
+
+      <rect class="box" x="660" y="18" width="280" height="72" rx="10"/>
+      <text class="t tb" x="800" y="44" text-anchor="middle">Agent des Arbeitgebers</text>
+      <text class="tc" x="800" y="68" text-anchor="middle">GET direkt auf den Pod</text>
+
+      <line class="fl-ok" x1="200" y1="90" x2="200" y2="126" marker-end="url(#aok)"/>
+      <line class="fl-mut" x1="500" y1="90" x2="500" y2="126" marker-end="url(#amut)"/>
+      <line class="fl-dash" x1="800" y1="90" x2="800" y2="126" marker-end="url(#amut)"/>
+
+      <!-- Schicht 1: MCP-Server -->
+      <rect class="band1" x="20" y="130" width="960" height="180" rx="12"/>
+      <text class="tl1" x="40" y="156">SCHICHT 1 · MCP-SERVER DES ANFRAGENDEN — EURE LOGIK (WEICH)</text>
+      <text class="tm" x="40" y="176">läuft bei Lukas: Kontext-Registry (Rollen) · Schnitt aus lesbaren Containern und acting_context · Nachfilter pro Node</text>
+
+      <text class="t" x="200" y="222" text-anchor="middle">① Registry: Lukas = family ✓</text>
+      <text class="tm" x="200" y="244" text-anchor="middle">durchsucht nur Amelias /memory/family/</text>
+
+      <text class="t" x="500" y="222" text-anchor="middle">context = work</text>
+      <text class="tm" x="500" y="244" text-anchor="middle">/family/ wird gar nicht durchsucht</text>
+      <circle class="stopc" cx="500" cy="276" r="13"/>
+      <line class="stopc" x1="491" y1="267" x2="509" y2="285"/>
+
+      <text class="tm" x="800" y="222" text-anchor="middle">kein MCP-Server beteiligt</text>
+      <text class="tm" x="800" y="244" text-anchor="middle">diese Schicht wirkt hier nicht</text>
+      <line class="fl-dash" x1="800" y1="256" x2="800" y2="304"/>
+
+      <!-- Pfeile zu Schicht 2 -->
+      <line class="fl-ok" x1="200" y1="310" x2="200" y2="356" marker-end="url(#aok)"/>
+      <text class="tc" x="212" y="340">② GET /memory/family/ · WebID-Auth</text>
+      <text class="tstop" x="500" y="340" text-anchor="middle">✗ leere Antwort</text>
+      <line class="fl-dash" x1="800" y1="310" x2="800" y2="356" marker-end="url(#amut)"/>
+
+      <!-- Schicht 2: Solid ACL -->
+      <rect class="band2" x="20" y="360" width="960" height="150" rx="12"/>
+      <text class="tl2" x="40" y="386">SCHICHT 2 · AMELIAS SOLID-SERVER — ACL-PRÜFUNG (HART)</text>
+      <text class="tc" x="40" y="410">ACL am Container /memory/family/ in Amelias Pod: read = { Mutter, Lukas } · write = { Amelia }</text>
+      <text class="tm" x="40" y="432">ein Container pro Kontext (family, team-x, …) — health.allergy ist nur Metadatum am Node</text>
+
+      <text class="t" x="200" y="458" text-anchor="middle">③ WebID Lukas steht in der ACL ✓</text>
+      <text class="t" x="800" y="446" text-anchor="middle">WebID nicht in der ACL</text>
+      <circle class="stopc" cx="800" cy="480" r="13"/>
+      <line class="stopc" x1="791" y1="471" x2="809" y2="489"/>
+
+      <!-- Ergebnis -->
+      <line class="fl-ok" x1="200" y1="510" x2="200" y2="552" marker-end="url(#aok)"/>
+      <text class="tstop" x="800" y="540" text-anchor="middle">✗ 403 Forbidden</text>
+
+      <rect class="pod" x="60" y="556" width="280" height="96" rx="10"/>
+      <text class="t tb" x="200" y="582" text-anchor="middle">Pod Amelia · /memory/family/</text>
+      <rect class="chip" x="84" y="596" width="232" height="40" rx="7"/>
+      <text class="tc" x="200" y="614" text-anchor="middle">„allergisch gegen Nüsse"</text>
+      <text class="tc" x="200" y="629" text-anchor="middle">health.allergy · high</text>
+      <text class="tok" x="200" y="684" text-anchor="middle">④ Node kommt zurück</text>
+
+      <text class="tm" x="500" y="596" text-anchor="middle">Die ACL hätte Lukas lesen lassen —</text>
+      <text class="tm" x="500" y="614" text-anchor="middle">gestoppt hat die Rollen-Schicht.</text>
+
+      <text class="tm" x="800" y="596" text-anchor="middle">Der Kontext war egal —</text>
+      <text class="tm" x="800" y="614" text-anchor="middle">gestoppt hat die ACL.</text>
+    </svg>
+    <figcaption><b>Ablauf links (①–④):</b> Lukas' Agent ruft <code>recall(…, context=family)</code> auf <b>seinem</b> MCP-Server auf. ① Der schneidet die Container, die Lukas' WebID lesen darf, mit dem <code>acting_context</code> — übrig bleibt Amelias <code>/memory/family/</code>. ② Er schickt ein HTTP GET mit Lukas' WebID an Amelias Pod. ③ <b>Amelias</b> Solid-Server prüft automatisch die ACL dieses Containers — eine dauerhafte Rechteliste am Ordner, gesetzt beim Anlegen des Kontexts, nicht Teil der Anfrage. ④ Der Node kommt zurück. Mitte und rechts zeigen, warum es beide Schichten braucht: Die Rollen-Schicht stoppt den <i>berechtigten</i> Leser im falschen Kontext (Spalte 2), die ACL stoppt den <i>unberechtigten</i> Leser selbst dann, wenn er eure Logik komplett umgeht (Spalte 3).</figcaption>
+  </figure>
+
+  <h2 class="fig-h">Das Speichern — Schicht 0 wählt den Container</h2>
+  <figure>
+    <svg viewBox="0 0 1000 820" role="img" aria-label="Amelia sagt ihrem Agenten, er soll sich die Nussallergie merken. Ihr MCP-Server klassifiziert den Text per LLM mit Kontext-Registry und privacy.md als Eingaben. Bei hoher Konfidenz landet der Node mit Metadaten im Familien-Container, dessen ACL sofort gilt. Bei niedriger Konfidenz fragt der Server Amelia zurück, und ihre Antwort wird als neue Regel in privacy.md gespeichert.">
+      <defs>
+        <marker id="aok2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="mk-ok"/>
+        </marker>
+        <marker id="amut2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="mk-mut"/>
+        </marker>
+        <marker id="al0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="mk-l0"/>
+        </marker>
+      </defs>
+
+      <!-- Nutzerin und Agent -->
+      <rect class="box" x="80" y="16" width="440" height="60" rx="10"/>
+      <text class="t tb" x="300" y="40" text-anchor="middle">Amelia</text>
+      <text class="tc" x="300" y="60" text-anchor="middle">„Merk dir: ich bin allergisch gegen Nüsse"</text>
+
+      <line class="fl-mut" x1="300" y1="76" x2="300" y2="112" marker-end="url(#amut2)"/>
+
+      <rect class="box" x="80" y="116" width="440" height="52" rx="10"/>
+      <text class="t tb" x="300" y="148" text-anchor="middle">Amelias Agent (Claude Code)</text>
+
+      <line class="fl-mut" x1="300" y1="168" x2="300" y2="214" marker-end="url(#amut2)"/>
+      <text class="tc" x="314" y="196">remember(text)</text>
+
+      <!-- Schicht 0 -->
+      <rect class="band0" x="20" y="218" width="960" height="332" rx="12"/>
+      <text class="tl0" x="40" y="246">SCHICHT 0 · KLASSIFIKATION — AMELIAS MCP-SERVER (WEICH)</text>
+
+      <rect class="box" x="80" y="272" width="440" height="70" rx="10"/>
+      <text class="t tb" x="300" y="300" text-anchor="middle">LLM-Klassifikation</text>
+      <text class="tm" x="300" y="322" text-anchor="middle">ein Aufruf, kleines Modell reicht</text>
+
+      <rect class="box" x="640" y="258" width="300" height="44" rx="8"/>
+      <text class="tc" x="790" y="285" text-anchor="middle">Kontext-Registry (Kontexte, Rollen)</text>
+      <rect class="box" x="640" y="318" width="300" height="44" rx="8"/>
+      <text class="tc" x="790" y="345" text-anchor="middle">privacy.md — Defaults &amp; Regeln</text>
+
+      <line class="fl-mut" x1="636" y1="280" x2="528" y2="290" marker-end="url(#amut2)"/>
+      <line class="fl-mut" x1="636" y1="340" x2="528" y2="330" marker-end="url(#amut2)"/>
+
+      <line class="fl-mut" x1="300" y1="342" x2="300" y2="384" marker-end="url(#amut2)"/>
+
+      <rect class="chip" x="80" y="388" width="560" height="56" rx="8"/>
+      <text class="tc" x="360" y="412" text-anchor="middle">info_type: health.allergy · subject: Amelia</text>
+      <text class="tc" x="360" y="432" text-anchor="middle">sensitivity: high · confidence: 0.92</text>
+
+      <text class="t tb" x="300" y="490" text-anchor="middle">privacy.md-Regel: health.* → family</text>
+
+      <!-- Verzweigung -->
+      <line class="fl-ok" x1="300" y1="504" x2="300" y2="604" marker-end="url(#aok2)"/>
+      <text class="tok" x="314" y="580">Konfidenz ≥ 0.7</text>
+      <line class="fl-l0" x1="420" y1="500" x2="700" y2="604" marker-end="url(#al0)"/>
+      <text class="tm" x="560" y="545">Konfidenz &lt; 0.7 oder Subjekt = Dritte</text>
+
+      <!-- Links: Ablage im Pod -->
+      <rect class="pod" x="100" y="610" width="400" height="160" rx="10"/>
+      <text class="t tb" x="300" y="636" text-anchor="middle">Pod Amelia · /memory/family/</text>
+      <rect class="chip" x="124" y="650" width="352" height="96" rx="7"/>
+      <text class="tc" x="300" y="672" text-anchor="middle">node-2026-10-01-0042.jsonld</text>
+      <text class="tc" x="300" y="692" text-anchor="middle">„allergisch gegen Nüsse" · health.allergy</text>
+      <text class="tc" x="300" y="712" text-anchor="middle">onward_sharing: forbidden</text>
+      <text class="tc" x="300" y="732" text-anchor="middle">provenance: created, amelia-agent</text>
+      <text class="tok" x="300" y="800" text-anchor="middle">✓ gespeichert — die Container-ACL gilt ab sofort</text>
+
+      <!-- Rechts: Eskalation -->
+      <rect class="box" x="560" y="610" width="360" height="92" rx="10"/>
+      <text class="t tb" x="740" y="638" text-anchor="middle">Rückfrage an Amelia (Eskalation)</text>
+      <text class="tc" x="740" y="664" text-anchor="middle">„Nur für dich oder auch Familie?"</text>
+      <text class="tm" x="740" y="686" text-anchor="middle">Node liegt solange in /private/</text>
+
+      <line class="fl-l0" x1="740" y1="702" x2="740" y2="738" marker-end="url(#al0)"/>
+      <text class="tm" x="752" y="726">Antwort</text>
+
+      <rect class="box" x="560" y="742" width="360" height="52" rx="10"/>
+      <text class="t tb" x="740" y="774" text-anchor="middle">privacy.md lernt: neue Regel</text>
+
+      <polyline class="fl-l0d" points="920,768 956,768 956,340 946,340" marker-end="url(#al0)"/>
+      <line class="fl-dash" x1="556" y1="760" x2="506" y2="748" marker-end="url(#amut2)"/>
+    </svg>
+    <figcaption>Die Klassifikation läuft einmal pro Erinnerung, auf <i>Amelias</i> MCP-Server. Rechts die Lernschleife (Lukas' Idee): Jede Rückfrage macht privacy.md schlauer, die nächste ähnliche Erinnerung wird ohne Nachfragen richtig abgelegt — gestrichelter Pfeil zurück zur Eingabe. Danach wandert auch der eskalierte Node in den gewählten Container (gestrichelt links).</figcaption>
+  </figure>
+
+  <h2 class="fig-h">Ein Pod von innen — Container = Kontext (Variante B)</h2>
+  <figure>
+    <svg viewBox="0 0 1000 600" role="img" aria-label="Amelias Pod enthält drei Kontext-Container: private, family und team-x. Jeder Container hat seine eigene ACL-Datei, seine eigene Mitgliederliste context.jsonld und seine Memory-Nodes. privacy.md liegt eine Ebene darüber. Wer einen Container laut ACL lesen darf, sieht damit automatisch auch dessen Mitgliederliste; vom private-Container erfahren andere nichts.">
+      <rect class="pod" x="20" y="20" width="960" height="470" rx="14"/>
+      <text class="t tb" x="40" y="50">Pod Amelia · https://amelia.pod/ (Community Solid Server)</text>
+
+      <rect class="file-node" x="44" y="66" width="440" height="40" rx="7"/>
+      <text class="tc" x="58" y="91">/memory/privacy.md — liest nur Amelias MCP-Server</text>
+      <rect class="file-node" x="560" y="66" width="396" height="40" rx="7"/>
+      <text class="tc" x="574" y="91">/profile/card#me — Amelias WebID</text>
+
+      <!-- /memory/private/ -->
+      <rect class="box" x="44" y="122" width="288" height="324" rx="10"/>
+      <text class="tmono-b" x="60" y="150">/memory/private/</text>
+      <rect class="file-acl" x="58" y="166" width="260" height="56" rx="6"/>
+      <text class="tc" x="68" y="190">.acl (hart)</text>
+      <text class="tc" x="68" y="208">read+write: nur Amelia</text>
+      <rect class="file-ctx" x="58" y="234" width="260" height="72" rx="6"/>
+      <text class="tc" x="68" y="258">.context.jsonld</text>
+      <text class="tc" x="68" y="276">owner: Amelia</text>
+      <text class="tc" x="68" y="294">— sonst niemand —</text>
+      <rect class="file-node" x="58" y="318" width="260" height="72" rx="6"/>
+      <text class="tc" x="68" y="342">node-2026-09-30-0017.jsonld</text>
+      <text class="tc" x="68" y="360">„seit März in Therapie"</text>
+      <text class="tc" x="68" y="378">health.mental · high</text>
+      <text class="tm" x="188" y="414" text-anchor="middle">Sieht nur Amelia — andere wissen</text>
+      <text class="tm" x="188" y="432" text-anchor="middle">nicht einmal, dass es ihn gibt</text>
+
+      <!-- /memory/family/ -->
+      <rect class="box" x="356" y="122" width="288" height="324" rx="10"/>
+      <text class="tmono-b" x="372" y="150">/memory/family/</text>
+      <rect class="file-acl" x="370" y="166" width="260" height="56" rx="6"/>
+      <text class="tc" x="380" y="190">.acl (hart)</text>
+      <text class="tc" x="380" y="208">read: Mutter, Lukas · write: Amelia</text>
+      <rect class="file-ctx" x="370" y="234" width="260" height="72" rx="6"/>
+      <text class="tc" x="380" y="258">.context.jsonld</text>
+      <text class="tc" x="380" y="276">owner: Amelia · parent: Mutter</text>
+      <text class="tc" x="380" y="294">sibling: Lukas</text>
+      <rect class="file-node" x="370" y="318" width="260" height="72" rx="6"/>
+      <text class="tc" x="380" y="342">node-2026-10-01-0042.jsonld</text>
+      <text class="tc" x="380" y="360">„allergisch gegen Nüsse"</text>
+      <text class="tc" x="380" y="378">health.allergy · high</text>
+      <text class="tm" x="500" y="414" text-anchor="middle">Mutter &amp; Lukas sehen Nodes</text>
+      <text class="tm" x="500" y="432" text-anchor="middle">und Mitgliederliste</text>
+
+      <!-- /memory/team-x/ -->
+      <rect class="box" x="668" y="122" width="288" height="324" rx="10"/>
+      <text class="tmono-b" x="684" y="150">/memory/team-x/</text>
+      <rect class="file-acl" x="682" y="166" width="260" height="56" rx="6"/>
+      <text class="tc" x="692" y="190">.acl (hart)</text>
+      <text class="tc" x="692" y="208">read: Lukas, Paul · write: Amelia</text>
+      <rect class="file-ctx" x="682" y="234" width="260" height="72" rx="6"/>
+      <text class="tc" x="692" y="258">.context.jsonld</text>
+      <text class="tc" x="692" y="276">owner: Amelia · dev: Lukas</text>
+      <text class="tc" x="692" y="294">dev: Paul</text>
+      <rect class="file-node" x="682" y="318" width="260" height="72" rx="6"/>
+      <text class="tc" x="692" y="342">node-2026-09-29-0051.jsonld</text>
+      <text class="tc" x="692" y="360">„Deploy nur nach Code-Review"</text>
+      <text class="tc" x="692" y="378">convention · low</text>
+      <text class="tm" x="812" y="414" text-anchor="middle">Lukas &amp; Paul sehen ihn —</text>
+      <text class="tm" x="812" y="432" text-anchor="middle">Mutter nicht</text>
+
+      <text class="t tb" x="500" y="528" text-anchor="middle">Variante B: Die Mitgliederliste liegt im Container, den sie beschreibt.</text>
+      <text class="tm" x="500" y="552" text-anchor="middle">Die Container-ACL regelt damit automatisch, wer die Mitglieder sieht — keine zentrale Registry-Datei nötig.</text>
+      <text class="tm" x="500" y="574" text-anchor="middle">Dein MCP-Server baut die Gesamtübersicht beim Start selbst: alle Container auflisten, die er lesen darf.</text>
+    </svg>
+    <figcaption>Ein Pod, drei Kontexte, und pro Container drei Dateiarten: die <b>.acl</b> (grün — Solid-Server, hart), die <b>.context.jsonld</b> mit Mitgliedern und Rollen (violett — eure Registry, gelesen vom MCP-Server) und die <b>Memory-Nodes</b> (neutral). Lukas taucht in family <i>und</i> team-x auf — mit verschiedenen Rollen; welche zählt, entscheidet der <code>acting_context</code> beim Abruf.</figcaption>
+  </figure>
+
+  <h2 class="fig-h">Dasselbe als Verzeichnisbaum — mit mehr Beispielen</h2>
+  <div class="tree"><pre>
+https://amelia.pod/
+└── memory/
+    ├── privacy.md                        <span class="cm">Regeln &amp; Defaults — liest nur dein MCP-Server</span>
+    │
+    ├── private/                          <span class="hl">sichtbar für: nur Amelia</span>
+    │   ├── <span class="fa">.acl</span>                          <span class="cm">read + write: Amelia</span>
+    │   ├── <span class="fc">.context.jsonld</span>               <span class="cm">owner: Amelia</span>
+    │   └── 2026-09-30-therapie.jsonld    <span class="cm">„seit März in Therapie" · health.mental · high</span>
+    │
+    ├── family/                           <span class="hl">sichtbar für: Mutter, Lukas</span>
+    │   ├── <span class="fa">.acl</span>                          <span class="cm">read: Mutter, Lukas · write: Amelia</span>
+    │   ├── <span class="fc">.context.jsonld</span>               <span class="cm">parent: Mutter · sibling: Lukas</span>
+    │   ├── 2026-10-01-allergie.jsonld    <span class="cm">„allergisch gegen Nüsse" · health.allergy · high</span>
+    │   └── 2026-09-14-essen.jsonld       <span class="cm">„mag Thai, hasst Koriander" · preference.food · low</span>
+    │
+    ├── friends/                          <span class="hl">sichtbar für: Jana, Miri</span>
+    │   ├── <span class="fa">.acl</span>                          <span class="cm">read: Jana, Miri · write: Amelia</span>
+    │   ├── <span class="fc">.context.jsonld</span>               <span class="cm">friend: Jana · friend: Miri</span>
+    │   └── 2026-08-02-lissabon.jsonld    <span class="cm">„will im Frühling nach Lissabon" · preference.travel · low</span>
+    │
+    └── team-x/                           <span class="hl">sichtbar für: Lukas, Paul</span>
+        ├── <span class="fa">.acl</span>                          <span class="cm">read: Lukas, Paul · write: Amelia</span>
+        ├── <span class="fc">.context.jsonld</span>               <span class="cm">dev: Lukas · dev: Paul</span>
+        └── 2026-09-29-deploy.jsonld      <span class="cm">„Deploy nur nach Code-Review" · convention · low</span>
+</pre></div>
+  <p class="note"><b>Freigeben = in den passenden Ordner legen.</b> Es gibt keinen Teilen-Knopf pro Datei: Die Allergie liegt in <code>family/</code>, also sehen sie Mutter und Lukas. Soll Jana sie auch sehen, hat sie entweder nichts in <code>friends/</code> verloren (Klassifikation sagt: health → family), oder du sagst es explizit — dann legt <code>share</code> Jana per ACL-Eintrag in den family-Kontext oder kopiert den Node nach <code>friends/</code>. Der Essens-Node dagegen ist <code>preference.food · low</code> — den dürfte die Klassifikation auch nach <code>friends/</code> legen.</p>
+
+  <h2 class="fig-h">Getrennte Zuständigkeiten — Kontakte, Rollen, Policy, ACL</h2>
+  <div class="tree"><pre>
+/memory/contacts.jsonld          <span class="hl">WER ist wer</span> <span class="cm">(privat — dein Adressbuch, einzige Quelle für WebIDs)</span>
+    lukas:  https://lukas.pod/profile#me
+    mutter: https://mutter.pod/profile#me
+    oma:    https://oma.pod/profile#me
+
+/memory/family/<span class="fc">.context.jsonld</span>  <span class="hl">WER spielt HIER welche Rolle</span> <span class="cm">(pro Kontext, für Mitglieder lesbar)</span>
+    parent:      [mutter]        <span class="cm">← WebID wird beim Hinzufügen aus contacts hineinkopiert</span>
+    sibling:     [lukas]
+    grandparent: [oma]
+
+/memory/privacy.md               <span class="hl">WAS Rollen &amp; Kontexte sehen dürfen</span> <span class="cm">(deine Regeln)</span>
+    health.* → [family]
+    preference.food → [family, friends]
+
+/memory/family/<span class="fa">.acl</span>             <span class="hl">ERGEBNIS</span> <span class="cm">— vom MCP-Server generiert, nie von Hand editiert</span>
+    read:  mutter.pod, lukas.pod, oma.pod
+    write: amelia.pod
+</pre></div>
+  <p class="note"><b>Warum so geschnitten:</b> Jede Änderung hat genau eine Stelle. Neues Geschwister → ein Kontakt + ein Eintrag bei <code>sibling</code>, der Server rechnet die ACL neu. Kollege geht → ein Eintrag raus, der Server entfernt ihn aus allen betroffenen ACLs. WebID-Tippfehler können nur noch in <code>contacts.jsonld</code> passieren. Zwei Regeln dazu: Referenzen sind stabile IDs (nie Anzeigenamen), und weil <code>contacts.jsonld</code> privat ist, kopiert das Tool die WebID beim Hinzufügen in die <code>.context.jsonld</code> — so sehen Mitglieder trotzdem, wer im Kontext ist. Als ADR: „Identitäten, Rollenzuweisung und Policy getrennt; die ACL wird generiert, nie von Hand editiert."</p>
+
+  <h2 class="fig-h">Wonach schneidet man die Ordner — Personenkreis oder Thema?</h2>
+  <div class="duo">
+    <div class="tree">
+      <h3>Ordner = Personenkreis <span style="color:var(--l2)">(unser Design)</span></h3>
+      <pre>
+memory/
+├── family/    <span class="cm">ACL: Mutter, Lukas</span>
+│   ├── allergie.jsonld  <span class="cm">health</span>
+│   └── essen.jsonld     <span class="cm">preference</span>
+└── friends/   <span class="cm">ACL: Jana, Miri</span>
+    └── lissabon.jsonld  <span class="cm">preference</span>
+</pre>
+    </div>
+    <div class="tree">
+      <h3>Ordner = Thema <span class="cm">(Alternative)</span></h3>
+      <pre>
+memory/
+├── essen/       <span class="cm">ACL: Mutter, Lukas, Jana, Miri</span>
+│   ├── allergie.jsonld
+│   └── thai.jsonld
+└── gesundheit/  <span class="cm">ACL: Mutter, Lukas</span>
+    └── therapie.jsonld
+</pre>
+    </div>
+  </div>
+  <p class="note"><b>Beides sind Ordner mit ACL — der Unterschied ist, wonach man schneidet.</b> Beim <b>Themen-Schnitt</b> entscheidest du pro Thema einzeln, wer reindarf (intuitiv!), aber die Ordnerzahl wächst mit jedem Thema, und der Abruf muss „Jana plant das Essen" erst auf die richtigen Themen-Ordner mappen. Beim <b>Personen-Schnitt</b> passiert die Freigabe-Entscheidung pro Datei beim Speichern — die Regel <code>health → family</code> legt die Allergie automatisch in den Familien-Ordner; der Abruf ist simpel (Situation family = ein Ordner), und es passt zur Theorie: Normen hängen an sozialen Situationen (Nissenbaum, Ciortea). Soll ein Thema zwei Kreise erreichen (<code>preference.food → [family, friends]</code>), wird der Node in beide Ordner gelegt — oder das Thema bekommt ausnahmsweise seinen eigenen Kreis-Ordner. Wichtigste Regel: <b>die beiden Schnitte nicht mischen</b> — entweder Ordnernamen sind Personenkreise und Themen sind Etiketten (unser Weg), oder umgekehrt.</p>
+
+  <div class="layers">
+    <section class="layer">
+      <h2>Schicht 0 — Klassifikation <span class="badge b-soft0">weich · beim Speichern</span></h2>
+      <dl>
+        <dt>Wo</dt><dd>LLM-Aufruf im MCP-Server + Regeln aus <code>privacy.md</code></dd>
+        <dt>Prüft</dt><dd>Infotyp, Subjekt, Sensibilität → wählt den Container</dd>
+        <dt>Versagt sie</dt><dd>Node landet im falschen Container — deshalb Eskalation bei niedriger Konfidenz und der Nachfilter in Schicht 1</dd>
+      </dl>
+    </section>
+    <section class="layer">
+      <h2>Schicht 1 — Rollen &amp; Kontext <span class="badge b-soft">weich · beim Abruf</span></h2>
+      <dl>
+        <dt>Wo</dt><dd>MCP-Server (euer Code), mit der Kontext-Registry</dd>
+        <dt>Prüft</dt><dd>lesbare Container ∩ <code>acting_context</code>, dann pro Node: passt der Infotyp?</dd>
+        <dt>Versagt sie</dt><dd>Agent lügt über den Kontext oder umgeht den MCP-Server — dann greift nur noch Schicht 2</dd>
+      </dl>
+    </section>
+    <section class="layer">
+      <h2>Schicht 2 — Solid-ACL <span class="badge b-hard">hart · am Speicher</span></h2>
+      <dl>
+        <dt>Wo</dt><dd>Solid-Server (Community Solid Server), pro Container</dd>
+        <dt>Prüft</dt><dd>Steht die WebID in der ACL? Nein → 403, egal was ein LLM meint</dd>
+        <dt>Versagt sie</dt><dd>Praktisch nur durch falsche Konfiguration — deshalb schreibt sie euer <code>share</code>-Tool, nie ein LLM direkt</dd>
+      </dl>
+    </section>
+  </div>
+
+  <p class="note"><b>Swiss Cheese:</b> Jede Schicht hat Löcher — die Klassifikation kann sich irren, ein Agent kann über seinen Kontext lügen, eine ACL kann falsch gesetzt sein. Zusammen fangen sie fast alles. Die Rollen werden also <b>nicht</b> in der Solid-ACL geprüft: Die ACL kennt nur WebIDs. Rollen leben in eurer Registry, werden vom MCP-Server beim Abruf ausgewertet und beim Teilen in ACL-Einträge <i>übersetzt</i>. Grenze („honest but curious"): Wer lesen darf, kann Inhalte außerhalb des Systems weitererzählen — das konnte auch Ciorteas PEA 2012 nicht verhindern.</p>
+</main>

@@ -1,0 +1,33 @@
+<section id="decisions" data-transition="fade" style="background:#EEF1EA;color:#1B2733;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<p style="font-size:26px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#177E63">Decided with our supervisors</p>
+<h2 style="font-size:54px;font-weight:700;line-height:1.1">Four decisions already made</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border:1px solid #DFE3D9;border-radius:16px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Memory node format</h3>
+<p style="font-size:25px;font-weight:600;color:#177E63">Chosen: structured JSON-LD</p>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Plain JSON for us, valid RDF for any Solid app — interoperability almost for free.</p>
+<p style="font-size:24px;line-height:1.35;font-style:italic;color:#6B7566">Alternative: natural language + XML tags — still usable inside a node's text field.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border:1px solid #DFE3D9;border-radius:16px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Sharing model</h3>
+<p style="font-size:25px;font-weight:600;color:#177E63">Chosen: shared pods first</p>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Agents write only their own pod; others get read access per context container.</p>
+<p style="font-size:24px;line-height:1.35;font-style:italic;color:#6B7566">Later: combined, co-written pods as a layer on top — adds version control &amp; consistency.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border:1px solid #DFE3D9;border-radius:16px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Agent-to-agent communication</h3>
+<p style="font-size:25px;font-weight:600;color:#177E63">Chosen: indirect, via memory nodes</p>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Like a discussion board: one agent writes a node, others build on it (stigmergy).</p>
+<p style="font-size:24px;line-height:1.35;font-style:italic;color:#6B7566">Alternative: direct messaging (Google A2A protocol) — out of scope for the BP.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border:1px solid #DFE3D9;border-radius:16px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Agent harness</h3>
+<p style="font-size:25px;font-weight:600;color:#177E63">Chosen: existing harnesses</p>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Claude Code / Codex first — our time goes into the framework, not the harness.</p>
+<p style="font-size:24px;line-height:1.35;font-style:italic;color:#6B7566">Stretch goal: own mini-harness for the second use case.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7566">Backup — for questions &amp; discussion</p>
+<p style="position:absolute;right:128px;bottom:64px;font-size:24px;color:#6B7566">6 / 7</p>
+<aside>Backup-Folie. Bei der Sharing-Frage auf das Konsistenz-Paper von Stoica et al. verweisen, das Andrei geschickt hat — combined memory braucht genau diese Protokolle, deshalb erst spaeter.</aside>
+</section>

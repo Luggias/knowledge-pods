@@ -1,0 +1,26 @@
+<section id="options" data-transition="fade" style="background:#EEF1EA;color:#1B2733;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<p style="font-size:26px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#B06A0E">Open — input welcome</p>
+<h2 style="font-size:54px;font-weight:700;line-height:1.1">Options we still have to decide</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border-left:6px solid #B06A0E;border-top:1px solid #DFE3D9;border-right:1px solid #DFE3D9;border-bottom:1px solid #DFE3D9;border-radius:12px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Sensitivity levels on Solid</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">ACLs grant access per WebID and resource — sensitivity tiers aren't native. Represent them as node metadata + server-side filter, or as separate containers per level?</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border-left:6px solid #B06A0E;border-top:1px solid #DFE3D9;border-right:1px solid #DFE3D9;border-bottom:1px solid #DFE3D9;border-radius:12px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Roles → access control</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Map contextual-integrity roles (parent, dev, doctor) to ACL groups per container, or grant per person? And when one person holds two roles, which one wins at recall?</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border-left:6px solid #B06A0E;border-top:1px solid #DFE3D9;border-right:1px solid #DFE3D9;border-bottom:1px solid #DFE3D9;border-radius:12px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Search over pods</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Start with tags + full-text index (SQLite FTS) over readable containers; add embeddings only if recall quality turns out too weak.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;background:#FDFDFA;border-left:6px solid #B06A0E;border-top:1px solid #DFE3D9;border-right:1px solid #DFE3D9;border-bottom:1px solid #DFE3D9;border-radius:12px;padding:26px 30px">
+<h3 style="font-size:28px;font-weight:600">Escalation thresholds</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A5663">Per sensitivity level, a classification-confidence threshold below which the agent asks the user instead of auto-filing. How often is too often?</p>
+</div>
+</div>
+<p style="font-size:24px;color:#6B7566;font-family:'JetBrains Mono', Courier New, monospace">Process: README-driven design → API draft → ADRs as guardrails → TDD</p>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7566">Backup — for questions &amp; discussion</p>
+<p style="position:absolute;right:128px;bottom:64px;font-size:24px;color:#6B7566">7 / 7</p>
+<aside>Backup-Folie. Das sind die Punkte, bei denen Feedback von Andrei und Jannis am meisten bringt. Die Prozess-Zeile unten ist Andreis empfohlener Workflow aus dem Mentoring.</aside>
+</section>

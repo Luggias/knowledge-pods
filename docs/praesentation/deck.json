@@ -1,0 +1,26 @@
+{
+  "v": 4,
+  "createdOnFiles": { "v": 1, "at": "2026-10-01T13:40:00Z" },
+  "lists": "css",
+  "title": "Pods of Knowledge — Zwischenpräsentation",
+  "order": ["cover", "problem", "landscape", "architecture", "evaluation", "decisions", "options"],
+  "sections": {
+    "intro": { "description": "Title and team", "start": "cover" },
+    "problem": { "description": "Problem statement people can relate to", "start": "problem" },
+    "state": { "description": "Existing memory frameworks and the gap", "start": "landscape" },
+    "approach": { "description": "Architecture overview with concrete technologies", "start": "architecture" },
+    "eval": { "description": "What we will show at the end and how we evaluate", "start": "evaluation" },
+    "choices": { "description": "Design decisions made and options still open", "start": "decisions" }
+  },
+  "faces": {
+    "ibm-plex-sans": {
+      "family": "IBM Plex Sans",
+      "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    },
+    "jetbrains-mono": {
+      "family": "JetBrains Mono",
+      "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+    }
+  },
+  "designSystems": []
+}

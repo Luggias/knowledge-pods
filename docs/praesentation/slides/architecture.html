@@ -1,0 +1,55 @@
+<section id="architecture" data-transition="fade" style="background:#EEF1EA;color:#1B2733;font-family:'IBM Plex Sans', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:26px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#4F46C8">Architecture</p>
+<h2 style="font-size:54px;font-weight:700;line-height:1.1">One memory server per user — Solid Pods as the only storage</h2>
+<div style="position:relative;flex:1">
+<div style="position:absolute;left:0;top:0;width:560px;height:88px;background:#FDFDFA;border:2px solid #8A93A5;border-radius:14px;padding:16px 24px;display:flex;flex-direction:row;align-items:center;gap:14px">
+<h3 style="font-size:26px;font-weight:700">Agent A</h3>
+<p style="font-size:24px;color:#4A5663">Claude Code / Codex harness</p>
+</div>
+<div style="position:absolute;left:1104px;top:0;width:560px;height:88px;background:#FDFDFA;border:2px solid #8A93A5;border-radius:14px;padding:16px 24px;display:flex;flex-direction:row;align-items:center;gap:14px">
+<h3 style="font-size:26px;font-weight:700">Agent B</h3>
+<p style="font-size:24px;color:#4A5663">Claude Code / Codex harness</p>
+</div>
+<div style="position:absolute;left:0;top:148px;width:560px;height:200px;background:#E9E7FA;border:2px solid #4F46C8;border-radius:14px;padding:16px 24px;display:flex;flex-direction:column;gap:6px">
+<h3 style="font-size:26px;font-weight:700;color:#38309B">Memory MCP server — our framework</h3>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">remember · recall · forget</p>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">share · revoke · who_can_see</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">classification + policy check + index</p>
+</div>
+<div style="position:absolute;left:1104px;top:148px;width:560px;height:200px;background:#E9E7FA;border:2px solid #4F46C8;border-radius:14px;padding:16px 24px;display:flex;flex-direction:column;gap:6px">
+<h3 style="font-size:26px;font-weight:700;color:#38309B">Memory MCP server — our framework</h3>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">remember · recall · forget</p>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">share · revoke · who_can_see</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">classification + policy check + index</p>
+</div>
+<div style="position:absolute;left:0;top:420px;width:560px;height:228px;background:#DFF0E8;border:2px solid #177E63;border-radius:14px;padding:20px 24px;display:flex;flex-direction:column;gap:6px">
+<h3 style="font-size:26px;font-weight:700;color:#115A47">Solid Pod A — Community Solid Server</h3>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">/memory/private · /family · /team-x</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">JSON-LD memory nodes, write: owner only</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">ACL per container = hard guardrail</p>
+</div>
+<div style="position:absolute;left:1104px;top:420px;width:560px;height:228px;background:#DFF0E8;border:2px solid #177E63;border-radius:14px;padding:20px 24px;display:flex;flex-direction:column;gap:6px">
+<h3 style="font-size:26px;font-weight:700;color:#115A47">Solid Pod B — Community Solid Server</h3>
+<p style="font-size:24px;line-height:1.3;font-family:'JetBrains Mono', Courier New, monospace">/memory/private · /family · /team-x</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">JSON-LD memory nodes, write: owner only</p>
+<p style="font-size:24px;line-height:1.3;color:#4A5663">ACL per container = hard guardrail</p>
+</div>
+<x-connector x1="280" y1="88" x2="280" y2="148" head="both" style="color:#5A6673;border-width:3px"></x-connector>
+<x-connector x1="1384" y1="88" x2="1384" y2="148" head="both" style="color:#5A6673;border-width:3px"></x-connector>
+<x-connector x1="280" y1="348" x2="280" y2="420" head="both" style="color:#5A6673;border-width:3px"></x-connector>
+<x-connector x1="1384" y1="348" x2="1384" y2="420" head="both" style="color:#5A6673;border-width:3px"></x-connector>
+<x-connector x1="560" y1="310" x2="1104" y2="500" head="end" route="straight" style="color:#177E63;border-width:3px;border-style:dashed"></x-connector>
+<x-connector x1="1104" y1="310" x2="560" y2="500" head="end" route="straight" style="color:#177E63;border-width:3px;border-style:dashed"></x-connector>
+<p style="position:absolute;left:300px;top:98px;width:250px;font-size:24px;color:#6B7566;font-family:'JetBrains Mono', Courier New, monospace">MCP</p>
+<p style="position:absolute;left:1404px;top:98px;width:250px;font-size:24px;color:#6B7566;font-family:'JetBrains Mono', Courier New, monospace">MCP</p>
+<p style="position:absolute;left:300px;top:360px;width:250px;font-size:24px;color:#6B7566;font-family:'JetBrains Mono', Courier New, monospace">Solid Protocol · WebID</p>
+<p style="position:absolute;left:1404px;top:360px;width:250px;font-size:24px;color:#6B7566;font-family:'JetBrains Mono', Courier New, monospace">Solid Protocol · WebID</p>
+<p style="position:absolute;left:620px;top:180px;width:424px;font-size:26px;line-height:1.35;text-align:center;color:#115A47;font-weight:600">Selective sharing = read-only grants per context container (Solid ACL)</p>
+<div style="position:absolute;left:620px;top:528px;width:424px;background:#FDFDFA;border:2px dashed #8A93A5;border-radius:12px;padding:18px 22px">
+<p style="font-size:24px;line-height:1.35;text-align:center;color:#4A5663">Agents communicate indirectly — through shared memory nodes</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;font-size:24px;color:#6B7566">Pods of Knowledge — midterm presentation</p>
+<p style="position:absolute;right:128px;bottom:64px;font-size:24px;color:#6B7566">4 / 7</p>
+<aside>Kernfolie. Jeder Nutzer: Harness, eigener MCP-Server, eigener Pod. Schreiben nur in den eigenen Pod, Teilen heisst Lesezugriff auf Kontext-Container (gruene gestrichelte Pfeile). ACL ist die harte Leitplanke, LLM-Klassifikation und privacy-Regeln die weiche. Combined Memory kommt spaeter als Schicht obendrauf.</aside>
+</section>
