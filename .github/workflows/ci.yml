@@ -36,3 +36,6 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job runs with read-only permissions; without this the
+          # action's PR comment on findings fails with a 403.
+          GITLEAKS_ENABLE_COMMENTS: "false"
