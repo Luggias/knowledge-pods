@@ -7,6 +7,12 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 missing=0
 
+# Split the find output on newlines only, so filenames with spaces survive;
+# set -f disables globbing on the unquoted expansion.
+old_ifs=$IFS
+IFS='
+'
+set -f
 for file in $(find "$root/docs" -name '*.md' | sort); do
   rel=${file#"$root"/}
   out=$(awk '
@@ -26,6 +32,8 @@ for file in $(find "$root/docs" -name '*.md' | sort); do
   echo "$rel - $first"
   printf '%s\n' "$out" | tail -n +2
 done
+set +f
+IFS=$old_ifs
 
 echo
 echo "Read every doc whose 'Read when' matches your task before starting."
