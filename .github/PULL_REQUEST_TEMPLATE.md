@@ -1,10 +1,10 @@
 <!-- kp:meta
-type: feat
-area: memory
-risk: low
+type: <type>
+area: <area>
+risk: <low|medium|high>
 adrs: []
 cost: none
-agent_assisted: false
+agent_assisted: <true|false>
 -->
 Closes #
 
@@ -35,7 +35,7 @@ clean"), not "tests pass". Name what was not run and why.
 
 ---
 
-### Definition of Done ([AGENTS.md section 7](../AGENTS.md#7-definition-of-done))
+### Definition of Done ([AGENTS.md section 7](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#7-definition-of-done))
 
 - [ ] "Done when" of the issue met and verified
 - [ ] Tests for new logic; lint and type checks clean

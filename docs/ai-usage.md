@@ -35,8 +35,8 @@ along the way.
 |---|---|---|
 | Instructions | soft | `AGENTS.md`, `docs/agents/`, ADRs as architecture guardrails |
 | Workflows | soft | Claude Code skills `/pickup`, `/issue`, `/pr`, `/handoff` |
-| Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` |
-| Hooks | hard | Claude Code hook blocking env file access; git pre-commit hook (gitleaks, local data guard, style) |
+| Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
+| Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
 | CI | hard | The same checks on every push and PR |
 | Review | human | PR review by the other student, CODEOWNERS |
 
@@ -51,6 +51,7 @@ led to.
 
 | Date | Observation | Consequence |
 |---|---|---|
+| 2026-10-02 | A code review of the setup PR found the staged gitleaks scan misconfigured (without `--pre-commit` it scanned history, not the staged changes) and the permission denies bypassable through alternate flag spellings. | Guardrails are documented as layered best effort, not airtight; review fixes landed on the same PR; hook changes get tested with a dummy secret in a throwaway repo. |
 | 2026-10-01 | The agent had misread a board status ("Blocked" meant waiting on third parties, not issue dependencies) and proposed deleting it; it noticed the status description just before acting and asked again. | Read the existing configuration before changing it; ask again when an earlier question was based on a wrong premise. |
 | 2026-10-01 | To test the pre-commit hook, the agent temporarily staged a real file from the local, git-ignored `shared-data/` folder. It was never committed, but it was unnecessary risk. | Hook tests use dummy files in a throwaway repository. CI checks additionally that nothing under `shared-data/` is tracked. |
 | 2026-10-01 | The agent harness by default appends an AI co-author trailer to commits, which conflicts with our authorship rule. | The rule is stated explicitly in `AGENTS.md` and `CLAUDE.md`; AI involvement is documented per PR instead of per commit. |

@@ -100,7 +100,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 - **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
   commit convention). One branch per logical piece of work.
 - **Pull requests:** every change goes through a PR reviewed by the other
-  student (requested automatically via `.github/CODEOWNERS`). Agents never
+  student (requested automatically via `.github/CODEOWNERS`; GitHub only
+  enforces CODEOWNERS in private repos on paid plans, so request the review
+  manually if no request appears). Agents never
   merge. Merges are merge commits, no squash. The body starts with the
   hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
   closes the issue: `docs/agents/metadata.md`. Hand over title and

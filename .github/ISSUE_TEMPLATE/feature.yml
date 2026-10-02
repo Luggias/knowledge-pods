@@ -1,0 +1,29 @@
+name: Feature
+description: A new capability with user value and a checkable result.
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `area:*` and one priority label (`p0` to `p2`) in the sidebar. Schema: `docs/agents/metadata.md`.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this matters; name the source.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should exist afterwards, and what is explicitly out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A condition someone else can check, including how it is verified.
+    validations:
+      required: true

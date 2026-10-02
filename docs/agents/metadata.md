@@ -31,7 +31,7 @@ Closes #12
 
 | Key | Values | Meaning |
 |---|---|---|
-| `type` | `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert` | Same as the PR title's conventional-commit type |
+| `type` | `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` | Same as the PR title's conventional-commit type |
 | `area` | `pods` `memory` `sharing` `harness` `infra` `docs` `presentation` | Matches the issue's `area:*` label |
 | `risk` | `low` `medium` `high` | low: additive, reversible, no access-control or data-model change; medium: data model, memory format, dependency or interface; high: decides who can read or write memory, or could expose data or secrets |
 | `adrs` | list of ADR numbers, e.g. `[4, 7]`, or `[]` | ADRs added or superseded |
@@ -52,6 +52,7 @@ write the same headings (use `/issue`).
 |---|---|
 | `decision` | Context, Options, Decision drivers, Done when |
 | `task` | Context, Scope, Done when |
+| `feature` | Context, Proposal, Done when |
 | `research` | Question, Sources, Expected output, Done when |
 | `bug` | What happened, Expected behaviour, Steps to reproduce, Version |
 

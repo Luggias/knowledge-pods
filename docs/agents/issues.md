@@ -66,7 +66,7 @@ the week of 2026-10-12.
 
 ## Writing an issue
 
-- On the web, use the issue forms (decision, task, research, bug). Agents
+- On the web, use the issue forms (decision, task, feature, research, bug). Agents
   use `/issue`, which writes the same `### ` headings per kind
   (`docs/agents/metadata.md`), because `gh issue create` bypasses forms.
 - **Context:** why it matters, naming the source (doc section, paper, ADR,
