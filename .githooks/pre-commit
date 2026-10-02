@@ -22,7 +22,7 @@ fi
 
 # 3. Secret scanning.
 if command -v gitleaks >/dev/null 2>&1; then
-  if ! gitleaks git --staged --redact --no-banner; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner; then
     echo "pre-commit: gitleaks found a potential secret. Rotate it and fix the commit; do not bypass." >&2
     fail=1
   fi
