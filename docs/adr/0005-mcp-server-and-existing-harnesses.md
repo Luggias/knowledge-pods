@@ -1,0 +1,130 @@
+---
+summary: Agents use the memory framework through an MCP server (remember, recall, share); prototype and demo run on existing harnesses (Claude Code, Codex); an own agent loop is a stretch goal only; a thin CLI over the same core serves development and evaluation.
+read_when:
+  - Designing or changing the agent-facing interface (tools, parameters).
+  - Choosing or configuring a harness for the prototype, demo or evaluation.
+  - Proposing an own agent loop, plugin or hook into a harness.
+---
+
+# 0005. MCP server as the agent interface, existing harnesses for the prototype
+
+- Status: proposed
+- Date: 2026-11-05
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: #11
+
+## Context and problem statement
+
+The framework must not depend on one agent harness. Agents need a way to
+store, retrieve and share memory; the project needs a harness to run the
+prototype, the demo and the evaluation. Building an own agent loop gives
+full control over when memory is read and written, but costs time that
+the BP timeline does not have.
+
+## Decision drivers
+
+- Harness-agnostic: the same memory works from Claude Code, Codex and
+  other MCP-capable harnesses
+- Privacy enforcement must not depend on the harness (ADR-0002: ACLs
+  hard, server logic soft)
+- Effort within the timeline (M3 due 2026-11-11, M4 due 2026-11-25)
+- Scriptable for the evaluation (many runs without a human in the loop)
+
+## Considered options
+
+Agent interface:
+
+1. MCP server exposing memory tools
+2. CLI that agents call as a shell command
+3. Library linked into one harness or into an own loop
+
+Harness:
+
+1. Existing harnesses (Claude Code, Codex) as MCP clients
+2. Own minimal agent loop
+3. Plugin for an extensible harness (for example the DeepSeek harness)
+
+## Decision outcome
+
+Chosen: interface "Option 1" (MCP server) with a thin CLI over the same
+core for development and evaluation; harness "Option 1" (existing
+harnesses), with "Option 2" or "Option 3" as a stretch goal if time
+remains after M4.
+
+Concretely:
+
+- The MCP server exposes at least `remember(content)`,
+  `recall(query, acting_context)` and `share(item, recipient)`. The
+  `acting_context` names the role the user acts in; the server searches
+  only the containers granted to that role's group (ADR-0002).
+- All classification, policy checks and escalation ("ask the user") happen
+  in the server. The harness only calls tools; it cannot bypass the Pod's
+  ACLs.
+- The prototype and the demo run on Claude Code and Codex connected to the
+  MCP server. Both students use these harnesses already.
+- A CLI wraps the same core (same functions, no second implementation) so
+  that evaluation scenarios can be scripted and so that developers can
+  inspect a Pod without an LLM. This follows the repository default of
+  small CLIs for development tooling; the MCP server is the product
+  interface, which this ADR decides.
+- An own agent loop, or a plugin that hooks memory loading into a
+  harness's agent step, is a stretch goal, not part of M3 or M4.
+
+### Consequences
+
+- Good: no lock-in; any MCP client can use the memory; the demo shows two
+  different harnesses sharing one memory.
+- Good: enforcement lives in one place (server plus ACLs) and is testable
+  without a harness.
+- Bad: the harness owns the loop. When memory is recalled is up to the
+  model and the tool descriptions; automatic recall at session start needs
+  harness-specific hooks (research in #26). Accepted for the prototype.
+- Bad: a dependency on an MCP SDK; language follows the stack decision
+  (#5).
+- Bad: evaluation runs depend on a headless mode of the harness or on the
+  CLI; the CLI path must exist by M4.
+
+## Pros and cons of the options
+
+### Interface, Option 1: MCP server
+
+- Good: standard protocol across harnesses; tools carry descriptions the
+  model reads; one implementation.
+- Bad: adds protocol overhead and an SDK; context cost per tool.
+
+### Interface, Option 2: CLI only
+
+- Good: trivial to call from any harness that can run shell commands;
+  easy to script.
+- Bad: no typed tool interface; harnesses without shell access cannot use
+  it; discovery relies on instruction files.
+
+### Interface, Option 3: Library
+
+- Good: lowest overhead inside one process.
+- Bad: binds to one language and one harness; defeats harness
+  independence.
+
+### Harness, Option 1: Existing harnesses
+
+- Good: zero harness work; realistic demo; both students know them.
+- Bad: no control over the loop; recall timing is the model's choice.
+
+### Harness, Option 2: Own minimal loop
+
+- Good: full control, deterministic evaluation.
+- Bad: weeks of work; a toy loop proves less than a real harness.
+
+### Harness, Option 3: Plugin for an extensible harness
+
+- Good: control over pre-step hooks without writing a whole loop.
+- Bad: binds the demo to one harness; evaluate after #26.
+
+## Links
+
+- Issue #11; blocked by #5 (stack) and #26 (harness research)
+- ADR-0002 (role scoping in the server), ADR-0004 (item format the tools
+  read and write)
+- Supervisor meeting 2026-10-01: existing harness first, own harness as
+  stretch goal
+- Model Context Protocol: https://modelcontextprotocol.io/
