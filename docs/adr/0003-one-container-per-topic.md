@@ -1,0 +1,113 @@
+---
+summary: Memory is organised by topic, one container per topic with one ACL; a memory item has exactly one topic and therefore exactly one set of readers; exceptions go to /private/.
+read_when:
+  - Deciding where a new memory item is stored (remember).
+  - Changing the topic list, the classification step or the confidence
+    threshold.
+  - Proposing per-item exceptions, aggregated views or granularity levels.
+---
+
+# 0003. One container per topic, one ACL per topic
+
+- Status: proposed
+- Date: 2026-11-05
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: #9
+
+## Context and problem statement
+
+Access in Solid is granted per resource or per container. One resource per
+memory item with its own ACL allows arbitrary sharing but costs one request
+per item and scatters the rules. Containers are cheaper and keep rules in
+one place, but the question is what a container stands for: a social
+context (family, team) or a topic (health, food, project-x).
+
+## Decision drivers
+
+- Sharing rules are naturally stated per topic ("health is shared with
+  family"), following contextual integrity
+- Each fact stored exactly once; a rule change edits one ACL, not copies
+- Few HTTP requests per retrieval
+- Simple model that fits the M3 timeline; room for refinement later
+
+## Considered options
+
+1. One container per topic; readers per topic (one ACL per container)
+2. One container per social context; an item is copied into every context
+   it is shared with
+3. One resource per item with its own ACL
+4. Option 1 plus per-item overrides (finer grants inside a topic)
+
+## Decision outcome
+
+Chosen option: "Option 1", because it stores each fact once, keeps one
+rule per topic, and keeps retrieval to one container listing per topic.
+
+Concretely:
+
+- Layout: `/memory/<topic>/` per topic, for example `/memory/health/`,
+  `/memory/food/`, `/memory/project-x/`, and `/memory/private/` readable
+  by the owner only.
+- `privacy.md` maps topics to groups (for example `health: Family`,
+  `food: Family, Friends`) and sets the confidence threshold (initially
+  0.7). The server generates the ACLs from it (ADR-0002).
+- On `remember`, an LLM picks one topic from a predefined list (starting
+  from Mem0's default categories). The topic decides the container. Below
+  the threshold the item goes to `/memory/private/` and the agent asks the
+  user.
+- No exceptions inside a topic: an item that must not follow its topic's
+  rule goes to `/memory/private/` (for example therapy notes do not go to
+  `/memory/health/`).
+
+### Consequences
+
+- Good: one dimension (topic) explains every grant; easy to show in the
+  report and to reason about.
+- Good: rule changes are one ACL regeneration; no copies to keep in sync.
+- Bad: all items of a topic share the same readers. Two known cases need
+  more flexibility and are deliberately out of scope for the prototype:
+  aggregated data (a summary such as "trains three times a week" may be
+  shared more widely than the entries it was derived from) and different
+  granularities of the same information ("doctor's appointment" versus
+  "therapy appointment because of X"). If time allows, Option 4 can be
+  added as a later ADR without changing the layout.
+- Bad: an item that fits several topics has no rule yet (open point, to
+  settle before M3: most restrictive topic, or primary topic plus links).
+- Open: the topic list should ideally rest on research about which kinds of
+  personal data people share with which groups; until a suitable source is
+  found the Mem0 categories are a working list.
+
+## Pros and cons of the options
+
+### Option 1: Per topic
+
+- Good: each fact once; rules per topic; cheap retrieval.
+- Bad: no per-item exceptions except `/private/`.
+
+### Option 2: Per social context
+
+- Good: a reader's container is exactly what they may see.
+- Bad: items shared with several contexts are copied; copies drift; a rule
+  change moves or deletes nodes.
+
+### Option 3: Per item
+
+- Good: any sharing pattern possible.
+- Bad: one request per item; rules scattered over hundreds of ACLs; hard
+  to audit.
+
+### Option 4: Per topic with per-item overrides
+
+- Good: handles aggregation and granularity cases.
+- Bad: two mechanisms to explain and test; not needed for the first use
+  case. Candidate for a later ADR.
+
+## Links
+
+- Issue #9 (granularity part); ADR-0001; ADR-0002
+- Supervisor reply 2026-11-05: keep it simple for now, aggregated data and
+  granularity levels as special cases later; base the categories on
+  privacy perception research where possible
+- Nissenbaum, Contextual Integrity (privacy as appropriate information
+  flow per context)
+- Mem0 default categories (working topic list)
