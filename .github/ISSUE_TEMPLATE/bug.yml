@@ -1,0 +1,35 @@
+name: Bug
+description: Something does not work as specified.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add one `area:*` and one priority label (`p0` to `p2`) in the sidebar. Use synthetic data only. Schema: `docs/agents/metadata.md`.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: Link the spec, ADR or issue that defines it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands or requests.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Commit SHA or branch.
+    validations:
+      required: true

@@ -1,0 +1,35 @@
+# Local working material, not part of the repository (see AGENTS.md)
+shared-data/
+
+# Environment: only the public template is tracked
+.env
+.env.*
+!.env.example
+
+# Credentials
+*.key
+*.pem
+*.p12
+*.crt
+/secrets/
+
+# Claude Code: shared settings, hooks and skills are tracked; personal ones not
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Logs and caches
+logs/
+*.log
+.cache/
+coverage/
+
+# Language-specific entries are added together with the stack ADR.

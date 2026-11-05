@@ -1,0 +1,41 @@
+#!/bin/sh
+# Print an index of docs/ from each file's front matter (summary, read_when).
+# Agents run this at session start and read the docs whose read_when matches.
+# Portable POSIX sh + awk: no stack dependency, runs on macOS and Linux.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+missing=0
+
+# Split the find output on newlines only, so filenames with spaces survive;
+# set -f disables globbing on the unquoted expansion.
+old_ifs=$IFS
+IFS='
+'
+set -f
+for file in $(find "$root/docs" -name '*.md' | sort); do
+  rel=${file#"$root"/}
+  out=$(awk '
+    NR == 1 && $0 != "---" { exit 2 }
+    NR > 1 && $0 == "---" { done = 1; exit }
+    /^summary:/ { sub(/^summary:[ ]*/, ""); gsub(/^'\''|'\''$/, ""); summary = $0; next }
+    /^read_when:/ { inrw = 1; next }
+    inrw && /^[ ]+- / { sub(/^[ ]+- /, ""); rw = rw "\n    - " $0; next }
+    /^[a-z_]+:/ { inrw = 0 }
+    END {
+      if (!done || summary == "") exit 2
+      print summary
+      if (rw != "") printf "  Read when:%s\n", rw
+    }
+  ' "$file") || { echo "$rel - MISSING FRONT MATTER (summary/read_when)"; missing=1; continue; }
+  first=$(printf '%s\n' "$out" | head -n 1)
+  echo "$rel - $first"
+  printf '%s\n' "$out" | tail -n +2
+done
+set +f
+IFS=$old_ifs
+
+echo
+echo "Read every doc whose 'Read when' matches your task before starting."
+echo "Keep docs current in the same change; add front matter to new docs."
+exit $missing

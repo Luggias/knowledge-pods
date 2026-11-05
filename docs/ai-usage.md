@@ -1,0 +1,58 @@
+---
+summary: How we use AI agents in this project, the guardrails around them, and a running log of lessons learned (input for the project report).
+read_when:
+  - An agent made a notable mistake, or a technique worked notably well.
+  - Writing the project report or a reflection on AI-assisted engineering.
+  - Changing agent setup (AGENTS.md, .claude/, hooks, CI).
+---
+
+# AI usage
+
+One of the project's learning objectives is to apply LLM-assisted software
+engineering methods to design, implement, test and document a system. This
+document makes our use of AI agents transparent and collects what we learn
+along the way.
+
+## How we work with agents
+
+- **Humans own the design.** Requirements, architecture decisions (ADRs)
+  and reviews are done by us. Agents propose options with trade-offs; we
+  decide. LLMs help us write better, not only faster.
+- **Context before code.** Agents start every task from `AGENTS.md`, the
+  relevant ADRs (`scripts/docs-list`) and the GitHub issue, and ask before
+  assuming.
+- **Tests as the feedback loop.** Agents write the test first and iterate
+  until it passes; the issue's "Done when" defines success.
+- **Every change is reviewed.** All changes go through a pull request
+  reviewed by the other student. Agents never merge.
+- **Traceable.** PRs record `agent_assisted: true|false` in their
+  `kp:meta` header (`docs/agents/metadata.md`). The student who commits is
+  responsible for, and has reviewed, the change.
+
+## Guardrails
+
+| Layer | Kind | Mechanism |
+|---|---|---|
+| Instructions | soft | `AGENTS.md`, `docs/agents/`, ADRs as architecture guardrails |
+| Workflows | soft | Claude Code skills `/pickup`, `/issue`, `/pr`, `/handoff` |
+| Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
+| Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
+| CI | hard | The same checks on every push and PR |
+| Review | human | PR review by the other student, CODEOWNERS |
+
+Tools used: Claude Code (both students). Other harnesses read the same
+`AGENTS.md`.
+
+## Lessons learned
+
+Newest first. One entry per notable observation: what happened, why it
+matters, what we changed. Add entries in the same PR as the change they
+led to.
+
+| Date | Observation | Consequence |
+|---|---|---|
+| 2026-10-02 | A code review of the setup PR found the staged gitleaks scan misconfigured (without `--pre-commit` it scanned history, not the staged changes) and the permission denies bypassable through alternate flag spellings. | Guardrails are documented as layered best effort, not airtight; review fixes landed on the same PR; hook changes get tested with a dummy secret in a throwaway repo. |
+| 2026-10-01 | The agent had misread a board status ("Blocked" meant waiting on third parties, not issue dependencies) and proposed deleting it; it noticed the status description just before acting and asked again. | Read the existing configuration before changing it; ask again when an earlier question was based on a wrong premise. |
+| 2026-10-01 | To test the pre-commit hook, the agent temporarily staged a real file from the local, git-ignored `shared-data/` folder. It was never committed, but it was unnecessary risk. | Hook tests use dummy files in a throwaway repository. CI checks additionally that nothing under `shared-data/` is tracked. |
+| 2026-10-01 | The agent harness by default appends an AI co-author trailer to commits, which conflicts with our authorship rule. | The rule is stated explicitly in `AGENTS.md` and `CLAUDE.md`; AI involvement is documented per PR instead of per commit. |
+| 2026-10-01 | Asking many clarifying questions with concrete options up front (instead of letting the agent guess) produced a repository setup that needed few corrections. | "Ask, a lot" and "offer 2 to 4 variants" became the first rule in `AGENTS.md`. |

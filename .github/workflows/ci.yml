@@ -1,0 +1,41 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# gitleaks-action lists the PR's commits via the API on pull_request events.
+permissions:
+  contents: read
+  pull-requests: read
+
+# A new push to the same ref supersedes the running checks.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Language-specific jobs (lint, typecheck, tests) are added together with
+# the stack ADR. Until then CI mirrors the pre-commit hook: repository
+# rules and secret scanning, in one job.
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Repository rules (no shared-data/, no em dash)
+        run: |
+          fail=0
+          if git ls-files | grep -q '^shared-data/'; then
+            echo "::error::files under shared-data/ are tracked"; fail=1
+          fi
+          if git grep -nI "$(printf '\342\200\224')" -- . ; then
+            echo "::error::em dash (U+2014) found"; fail=1
+          fi
+          exit $fail
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job runs with read-only permissions; without this the
+          # action's PR comment on findings fails with a 403.
+          GITLEAKS_ENABLE_COMMENTS: "false"

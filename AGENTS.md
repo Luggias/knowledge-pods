@@ -1,0 +1,166 @@
+# AGENTS.md
+
+Operating instructions for AI coding agents (Claude Code, Codex, Cursor, any
+other harness) and for humans working in this repository. This file holds
+hard rules and pointers only; detailed workflows live in `docs/agents/`.
+
+## 1. Project brief
+
+**Pods of Knowledge: Selectively Shared LLM Memory on Solid.** Bachelor
+project at the University of St.Gallen (HSG) by Lukas Kapferer and Amelia
+Gasser, supervised by Andrei Ciortea and Jannis Strecker-Bischoff.
+
+- **Problem:** LLM memory is private to one user and locked into one tool.
+  Existing memory frameworks (Mem0, Cognee, agent-memory) are centralized
+  and at best coarse-grained when memory is shared between people.
+- **Goal:** a multi-user memory framework for LLM agents whose memory lives
+  in users' Solid Pods, so each user keeps control of their data and shares
+  selected memory with specific people, groups or agents.
+- **Distinguishing features:** (1) decentralization and data governance via
+  Solid; (2) privacy-aware, fine-grained sharing of memory, informed by
+  contextual integrity (appropriateness depends on context, roles and
+  recipients, not on the data alone).
+- **Constraints:** harness-agnostic (no lock-in to one agent harness);
+  start with sharing as read access to another user's Pod, combined
+  writable Pods only later.
+- **Use cases:** a software team sharing project memory, and a personal
+  assistant that respects preferences of family or friends. One is built,
+  the other at least instantiated conceptually, to show generality.
+
+Status: pre-alpha, no code yet. The stack is pending (see section 5).
+
+## 2. How to work with us
+
+- **Ask, a lot.** Ask whenever two readings of a request lead to different
+  code, data or design. A question costs a minute; a wrong assumption costs
+  the work and its review. Asking again is fine; guessing is not.
+- **Offer 2 to 4 concrete variants**, not open questions. Lead with a
+  recommendation and the reason, and name what each option costs. Show
+  sketches, outlines or code side by side where a choice is structural.
+- **Record decisions.** Architecture decisions become ADRs (`docs/adr/`);
+  open decisions are GitHub issues labelled `decision`. Check both before
+  asking something that may already be settled.
+- **Log lessons.** When an agent makes a notable mistake or a technique
+  works notably well, propose an entry for `docs/ai-usage.md`.
+
+Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
+
+1. **Think before coding.** State assumptions. Surface inconsistencies and
+   trade-offs. If confused, stop and name what is unclear.
+2. **Simplicity first.** Minimum code that solves the request. No
+   speculative features, configurability or abstractions for one use.
+3. **Surgical changes.** Touch only what the task needs. Do not reformat,
+   rename or "improve" adjacent code or comments. Remove only what your own
+   change made unused. Every changed line traces back to the request.
+4. **Goal-driven execution.** Turn the task into checkable success criteria
+   (the issue's "Done when"), write the test first, loop until it passes.
+
+## 3. Hard rules
+
+- **`shared-data/` stays local.** It holds working material (copyrighted
+  papers, personal notes) that is not part of the repository. It is
+  git-ignored and never committed, staged or force-added, not even for
+  tests. Do not copy its content into committed files, commits, PRs or
+  issues without asking; cite the original public source instead. The
+  pre-commit hook and CI reject `shared-data/` files.
+- **Never touch `.env*` files** (read, write, append, `gsed -i`, anything),
+  except the public template `.env.example`. If a value or change is needed,
+  give the user the exact lines to paste. Enforced by `.claude/settings.json`
+  and `.claude/hooks/block-env.sh`.
+- **gitleaks is mandatory.** The pre-commit hook (`.githooks/pre-commit`)
+  runs it; CI runs it on every push and PR. Never use `--no-verify`. No
+  secrets and no personal data in code, tests, fixtures or logs.
+- **Authorship.** Commits are authored by the student responsible for the
+  change, who has reviewed it. AI use is documented openly at project level
+  (this file, the `agent_assisted` field in PRs, the project report), not
+  per commit: no `Co-Authored-By` trailer for an agent and no "Generated
+  with" footer in commits, PR titles or PR descriptions.
+- **Git safety.** Never push unless asked, never to `main`. No
+  `reset --hard`, `clean`, `checkout -- .`, `restore`, amend, rebase of
+  shared history or force push without an explicit request. Stage and
+  commit only files you edited (by path, never `git add -A`). Unknown
+  changes in the tree belong to someone else: leave them, and stop and ask
+  on conflict.
+- **Dashes.** Never use the em dash (U+2014). The en dash (U+2013) is fine
+  for ranges and occasionally in prose; do not overuse it. The hook checks.
+- **Editing.** Edit files with the agent's edit tool, not `sed`. Ad-hoc bulk
+  edits on macOS use `gsed`, never BSD `sed -i`. Scripts committed to the
+  repo or run in CI must be portable (CI is Linux: no `gsed`).
+- **No dev server in agent mode** (it blocks the loop). Verify with build
+  and test commands instead.
+- **Costs.** Free tiers first. Ask before introducing or raising any
+  recurring cost (LLM API spend, hosting, paid Solid providers).
+
+## 4. Workflow
+
+- **Session start:** run `scripts/docs-list` and read every doc whose
+  `read_when` matches the task. Then `gh issue list` for the backlog.
+- **Backlog = GitHub Issues** plus the GitHub Project board. Labels, the
+  decision flow and how to write an issue: `docs/agents/issues.md`.
+- **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
+  commit convention). One branch per logical piece of work.
+- **Pull requests:** every change goes through a PR reviewed by the other
+  student (requested automatically via `.github/CODEOWNERS`; GitHub only
+  enforces CODEOWNERS in private repos on paid plans, so request the review
+  manually if no request appears). Agents never
+  merge. Merges are merge commits, no squash. The body starts with the
+  hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
+  closes the issue: `docs/agents/metadata.md`. Hand over title and
+  description as raw Markdown in a fenced block plus a link.
+- **Issues:** created through the issue forms (web) or with the same
+  structure (agents, `/issue`): `docs/agents/issues.md`.
+- **Commits:** Conventional Commits with a body that explains why:
+  `docs/agents/commit-style.md`.
+- **Skills (Claude Code):** `/pickup` to start on an issue, `/issue` to
+  create one, `/pr` to open a pull request, `/handoff` to leave state for
+  the next person or session.
+
+## 5. Architecture and decisions
+
+- `README.md` describes the intended outcome (README-driven design). It is
+  written before the code it describes.
+- Architecture decisions are ADRs in `docs/adr/` (MADR format, see
+  `docs/agents/adr-workflow.md`). **Before changing an area, read the ADRs
+  that cover it.** A change that violates an accepted ADR needs a new ADR
+  superseding it, not a workaround.
+- Stack, package manager, test runner and directory layout are **not
+  decided yet** (pending ADR). Do not introduce a language, framework or
+  dependency before that ADR is accepted.
+
+## 6. Engineering defaults
+
+- Requirements first, then the API or interface, then examples that walk
+  through it, then tests, then implementation.
+- Tests first for new logic; a regression test for every bug.
+- Privacy and access rules are enforced in code (Solid access control, the
+  memory API), never only through prompt instructions. Prompts are a soft
+  guardrail on top.
+- New dependency: check health first (recent release, commit activity,
+  adoption, licence), use the latest stable version, record it in an ADR.
+  Never downgrade to make a build pass; fix the cause.
+- Refactors delete the old path instead of keeping compatibility shims.
+- Prefer small CLIs over MCP servers for development tooling (context
+  cost). MCP as a product interface is a separate, ADR-level decision.
+
+## 7. Definition of Done
+
+1. The issue's "Done when" is met and verified; the evidence is in the PR.
+2. Tests for new logic exist and pass; lint and type checks are clean.
+3. No secrets, no `shared-data/` content, no em dashes (hook passes).
+4. ADRs written or updated for every architecture decision taken.
+5. Every doc the change made wrong (README, `docs/`, `.env.example`,
+   `.github/*`) is corrected in the same PR.
+
+## 8. Where things live
+
+| Path | Content |
+|---|---|
+| `README.md` | Intended outcome, status, setup |
+| `docs/adr/` | Architecture decision records |
+| `docs/agents/` | Commit style, ADR workflow, issue rules, PR/issue metadata |
+| `docs/ai-usage.md` | How we use AI agents, lessons learned |
+| `scripts/docs-list` | Prints the doc index from front matter |
+| `.claude/` | Shared Claude Code settings, hooks, skills |
+| `.githooks/` | Pre-commit hook (`git config core.hooksPath .githooks`) |
+| `.github/` | PR template, issue forms, CODEOWNERS, CI |
+| `shared-data/` | Local working material, not part of the repository |
