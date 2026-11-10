@@ -1,5 +1,5 @@
 ---
-summary: remember classifies an item and writes it only into the caller's own Pod; promote moves a held-back item to its topic container or, later, copies it into the Project Pod; there is no automatic write into team memory.
+summary: remember classifies an item and writes it only into the caller's own Pod; promote moves a held-back item to its topic container or, later, copies it into the Project Pod; the memory server classifies with its own LLM call; confirmation is asked from the user directly (MCP elicitation), never taken from the model.
 read_when:
   - Implementing or changing remember or promote.
   - Deciding where a new memory item is written or how it reaches others.
@@ -54,9 +54,17 @@ Who classifies an item (topic, sensitivity, confidence):
 3. The calling model passes topic and sensitivity as tool parameters;
    the memory server only validates them
 
+How the user's confirmation is obtained:
+
+1. Through the model: the tool returns "ask the user", the model asks
+   and calls the tool again stating that the user agreed
+2. Directly: the memory server asks the user through the MCP client
+   (elicitation), bypassing the model
+
 ## Decision outcome
 
-Where a write goes: "Option 3". Who classifies: "Option 1".
+Where a write goes: "Option 3". Who classifies: "Option 1". How the
+confirmation is obtained: "Option 2".
 
 ### remember(content)
 
@@ -110,6 +118,32 @@ CLI.
   provider is a recurring cost and needs the students' explicit
   approval before it is introduced.
 
+### Confirmation
+
+When confirmation is needed. Before an item reaches a container that
+others can read, whether through `remember` or through `promote`, the
+user confirms if at least one of these holds (same rule as ADR-0003):
+
+1. the item's topic is marked as requiring confirmation in
+   `privacy.md`,
+2. its sensitivity is `medium` or `high`,
+3. its classification is uncertain.
+
+Otherwise the write happens without asking. `remember` does not block
+on the answer: it writes the item to `/memory/private/` first, so
+nothing is lost if the user does not answer.
+
+How it is obtained. The memory server asks the user itself, through
+MCP elicitation: the client shows the question to the user and returns
+the answer to the server. The model does not see or relay the answer.
+
+- The tools have no parameter by which a caller can state that the
+  user agreed. A statement of the model is never accepted as
+  confirmation.
+- If no answer can be obtained (the client does not support
+  elicitation, the user declines or does not respond), the item stays
+  in `/memory/private/`. The write path fails closed.
+
 ### Consequences
 
 - Good: team memory never receives an item as a side effect of
@@ -128,6 +162,16 @@ CLI.
 - Bad: classification stays an estimate whoever makes it. Option 1
   decides who controls the estimate (the owner's memory server), not
   that it is correct.
+- Good: the confirmation is enforced in code. A model that is mistaken
+  or manipulated cannot release an item by claiming the user agreed.
+- Bad: depends on the harness supporting elicitation. To verify for
+  Claude Code, Codex and Gemini CLI in #26. Where it is missing, items
+  that need confirmation stay private.
+- Open: the way to confirm without elicitation. Candidate: the CLI
+  lists held-back items and promotes them on the user's command, since
+  the CLI is operated by the user and not by a model. Not decided.
+- Bad: rules 2 and 3 can ask often; how often is unknown until the
+  classifier runs on real conversations (evaluation, #14).
 - Bad: two tools instead of one; the model has to call `promote`, and
   team memory stays empty if it never does.
 - Bad: moving an item changes its URL. Items that point to it through
@@ -188,12 +232,27 @@ CLI.
   harness, and with it who may read it; text in the conversation can
   steer the values (prompt injection).
 
+### Confirmation, Option 1: through the model
+
+- Good: works in every harness; nothing beyond tool calls.
+- Bad: the rule lives in the prompt. The model can call the tool again
+  and state an agreement that was never given; the server cannot tell.
+
+### Confirmation, Option 2: directly, by elicitation
+
+- Good: the answer comes from the user through the client, not from
+  the model; enforceable and testable.
+- Bad: needs client support; adds an interruption for the user.
+
 ## Links
 
 - ADR-0001 (stages of team memory), ADR-0003 (containers, hold-back
   rule), ADR-0004 (item format), ADR-0005 (tools and where they run)
 - Issues #10 (write semantics), #11 (agent integration), #24 (use of
-  Mem0)
+  Mem0), #26 (harness research: elicitation and sampling support), #5
+  (stack, LLM provider), #14 (evaluation)
+- Model Context Protocol specification (elicitation, sampling):
+  https://modelcontextprotocol.io/specification
 - Chhikara et al. 2025, Mem0, arXiv:2504.19413
 - Rezazadeh et al. 2025, Collaborative Memory, arXiv:2505.18279
 - Letta (shared memory blocks): https://docs.letta.com/
