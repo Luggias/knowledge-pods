@@ -41,7 +41,8 @@ context (family, team) or a topic (health, food, project-x).
 ## Decision outcome
 
 Chosen option: "Option 1", because it stores each fact once, keeps one
-rule per topic, and keeps retrieval to one container listing per topic.
+rule per topic, and lets a reader find all items of a topic with one
+container listing.
 
 Concretely:
 
@@ -71,6 +72,11 @@ Concretely:
 - Good: one dimension (topic) explains every grant; easy to show in the
   report and to reason about.
 - Good: rule changes are one ACL regeneration; no copies to keep in sync.
+- Bad: a container listing returns the URLs of the items, not their
+  content. With one resource per item (ADR-0004), reading a topic costs
+  one request for the listing plus one per item. What the topic layout
+  saves is ACL lookups and rules, not item requests. Whether this is
+  fast enough is the latency measurement still open in #9.
 - Bad: all items of a topic share the same readers. Two known cases need
   more flexibility and are deliberately out of scope for the prototype:
   aggregated data (a summary such as "trains three times a week" may be
@@ -88,7 +94,8 @@ Concretely:
 
 ### Option 1: Per topic
 
-- Good: each fact once; rules per topic; cheap retrieval.
+- Good: each fact once; rules per topic; one listing finds all items of
+  a topic.
 - Bad: no per-item exceptions except `/private/`.
 
 ### Option 2: Per social context
@@ -100,8 +107,9 @@ Concretely:
 ### Option 3: Per item
 
 - Good: any sharing pattern possible.
-- Bad: one request per item; rules scattered over hundreds of ACLs; hard
-  to audit.
+- Bad: one ACL per item to generate and keep in sync; rules scattered
+  over hundreds of ACLs; hard to audit. (The item requests themselves
+  are the same as in Option 1.)
 
 ### Option 4: Per topic with per-item overrides
 
