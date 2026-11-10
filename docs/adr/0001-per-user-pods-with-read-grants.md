@@ -47,6 +47,16 @@ not through an agent-to-agent protocol. A combined, jointly written memory
 is a later layer on top of this, if time allows, and is out of scope for
 the prototype.
 
+Team memory in the prototype (stage 1):
+
+- There is no shared place to write to. Every member's agent writes
+  project memory into the project's topic container in its own user's Pod
+  (ADR-0003), and the owner grants the team group read access to it.
+- Team memory is the union of these containers, built at read time: a
+  reader's memory server queries the project container in its own user's
+  Pod and in every collaborator's Pod and merges the results.
+- `remember` never writes outside the caller's own Pod (ADR-0006).
+
 ### Consequences
 
 - Good: no central component holds anyone's memory; revoking access is an
@@ -59,6 +69,9 @@ the prototype.
   grows with the number of collaborators (to measure, see #9).
 - Bad: jointly built knowledge (a shared project summary) has no home yet;
   until the later layer exists it lives in one owner's Pod.
+- Bad: in stage 1 the same team fact can exist in several members' Pods
+  (each agent recorded it); the reader's memory server has to tolerate
+  duplicates when it merges.
 
 ## Pros and cons of the options
 
