@@ -16,11 +16,14 @@ read_when:
 
 ## Context and problem statement
 
-Access in Solid is granted per resource or per container. One resource per
-memory item with its own ACL allows arbitrary sharing but costs one request
-per item and scatters the rules. Containers are cheaper and keep rules in
-one place, but the question is what a container stands for: a social
-context (family, team) or a topic (health, food, project-x).
+Access in Solid is granted per resource or per container, never for a
+part of a resource: the Solid server decides whether a WebID may read a
+URL and does not look inside the file. Facts that are shared differently
+must therefore be in different resources, and a resource is in exactly
+one container. An ACL per memory item allows arbitrary sharing but needs
+one ACL per item and scatters the rules. An ACL per container keeps
+rules in one place, but the question is what a container stands for: a
+social context (family, team) or a topic (health, food, project-x).
 
 ## Decision drivers
 
@@ -86,6 +89,8 @@ Concretely:
   added as a later ADR without changing the layout.
 - Bad: an item that fits several topics has no rule yet (open point, to
   settle before M3: most restrictive topic, or primary topic plus links).
+  Placing it in two topics is not possible, because a resource is in
+  exactly one container; a second placement would be a copy.
 - Open: the topic list should ideally rest on research about which kinds of
   personal data people share with which groups; until a suitable source is
   found the Mem0 categories are a working list.
