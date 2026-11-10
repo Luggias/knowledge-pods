@@ -161,6 +161,16 @@ Example, procedural (only if #7 puts procedural memory in scope):
   filter by metadata but not by what the memory says. Accepted.
 - Bad: one file per item means one request per item on retrieval
   (latency measurement, #9).
+- Bad: access is all or nothing per item (ADR-0003: the Solid server
+  grants a resource, never a part of it). Whoever may read `content`
+  also reads `sensitivity`, `confidence` and the provenance. The link
+  in `prov:wasDerivedFrom` tells a reader that a conversation or
+  document exists, and where, even if they may not open it.
+- Open: whether that is acceptable for shared items. Candidates: accept
+  it (the link is an address, not content); drop or generalise
+  `prov:wasDerivedFrom` when an item is written into a container with
+  readers; keep reader-invisible metadata in a second resource next to
+  the item. To decide with write semantics (#10).
 - Bad: with opaque names a person browsing the Pod cannot tell items
   apart by file name; inspecting a Pod needs the CLI (ADR-0005) or
   opening the items.
