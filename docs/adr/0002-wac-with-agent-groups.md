@@ -74,15 +74,22 @@ Concretely:
 - Good: adding or removing a member changes one group document.
 - Good: `privacy.md` stays the single, human-readable source of truth;
   ACLs are derived, never hand-edited.
-- Good: finer grants later (per item, per person) are additive: a further
-  ACL or an extra `acl:agent` line, no change to the model.
+- Good: a further reader of a topic is additive: one more line in the
+  topic's ACL, no change to the model.
+- Bad: a finer grant below a topic (per item) is not additive. WAC does
+  not merge ACLs: the Solid server uses the ACL closest to the resource
+  and ignores every ACL above it. An item with its own ACL no longer
+  inherits the topic's `acl:default`; its ACL has to restate every
+  grant, including the owner's. Per-item overrides (ADR-0003, Option 4)
+  therefore replace the topic rule for that item and must be generated
+  as complete ACLs.
 - Bad: the Solid server must be able to read the group document when
-  checking access. To verify on the chosen server (#12): whether the group document must
-  be publicly readable, which would expose group membership. If so,
-  fall back to Option 2 for the generated ACLs.
+  checking access. To verify on the chosen server (#12): whether the
+  group document must be publicly readable, which would expose group
+  membership. If so, fall back to Option 2 for the generated ACLs.
 - Bad: WAC has no built-in notion of role; role scoping lives in the
-  memory server's search logic (soft guardrail), the ACL only bounds what a WebID
-  can read at all (hard guardrail).
+  memory server's search logic (soft guardrail), the ACL only bounds
+  what a WebID can read at all (hard guardrail).
 
 ## Pros and cons of the options
 
