@@ -57,8 +57,8 @@ Item schema (one file per item, e.g.
 | `content` | string | The memory in natural language |
 | `subject` | IRI (WebID) or string | Whom or what the item is about |
 | `tags` | list of strings | Retrieval aid (search by tag and full text) |
-| `sensitivity` | `low`, `medium`, `high` | Drives the confidence threshold and defaults |
-| `confidence` | 0 to 1 | Classifier confidence at write time |
+| `sensitivity` | `low`, `medium`, `high` | Classifier's estimate; `medium` and `high` require the user's confirmation before the item reaches readers (ADR-0003, ADR-0006) |
+| `confidence` | 0 to 1 | Classifier confidence at write time; below the threshold in `privacy.md` the item is held back (ADR-0003) |
 | `onwardSharing` | `allowed`, `ask`, `forbidden` | Transmission principle: may a reader pass it on |
 | `occurredAt` | xsd:dateTime | Episodic items only: when the event happened |
 | `prov:wasAttributedTo` | IRI | The agent (WebID) that wrote the item |
