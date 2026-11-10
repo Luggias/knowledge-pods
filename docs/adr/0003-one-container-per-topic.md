@@ -97,6 +97,25 @@ Concretely:
   granularities of the same information ("doctor's appointment" versus
   "therapy appointment because of X"). If time allows, Option 4 can be
   added as a later ADR without changing the layout.
+- Policy is applied when an item is written, not when it is read. A
+  reader's memory server reads the owner's Pod directly, so at read time
+  only the Solid server's ACL check runs on the owner's side; any
+  further check would run in the reader's software, which the owner
+  does not control. A check "on the owner's side" at read time would
+  need a service of the owner that is always online, which contradicts
+  ADR-0001. What a reader may see must therefore already exist as its
+  own resource in a container the reader may read.
+- It follows that the two cases above are not solved by a view on an
+  existing item but by a derived item: the owner's memory server writes
+  the coarser statement ("not available on Friday") as a separate item
+  into a topic with wider readers and links it to its source
+  (`prov:wasDerivedFrom`, ADR-0004). When such items are produced is
+  not decided here and stays out of scope for the prototype.
+- If Option 4 is added later: a container listing shows the names of
+  all contained items to everyone who may read the container, including
+  items they may not open (hence opaque item names, ADR-0004), and an
+  item's own ACL replaces the topic's ACL instead of adding to it
+  (ADR-0002).
 - Bad: an item that fits several topics has no rule yet (open point, to
   settle before M3: most restrictive topic, or primary topic plus links).
   Placing it in two topics is not possible, because a resource is in
