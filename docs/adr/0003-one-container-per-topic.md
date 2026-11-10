@@ -62,10 +62,20 @@ Concretely:
   individual WebIDs (for example `health: Family`,
   `food: Family, Friends`), and sets the confidence threshold (initially
   0.7). The owner's memory server generates the ACLs from it (ADR-0002).
-- On `remember`, an LLM picks one topic from a predefined list (starting
-  from Mem0's default categories). The topic decides the container. Below
-  the threshold the item goes to `/memory/private/` and the agent asks the
-  user.
+- On `remember`, the memory server classifies the item (ADR-0006): it
+  picks one topic from a predefined list (starting from Mem0's default
+  categories) and assigns a sensitivity and a confidence (ADR-0004). The
+  topic decides the container.
+- `privacy.md` can mark a topic as requiring confirmation. An item is
+  held back in `/memory/private/` and the user is asked before it
+  reaches a container with readers if at least one of these holds:
+  1. its topic is marked as requiring confirmation in `privacy.md`,
+  2. its sensitivity is `medium` or `high`,
+  3. the classification is uncertain (confidence below the threshold).
+  Rule 1 is the hard rule, because the topic list is fixed and written
+  by the owner; rules 2 and 3 are additional triggers that rest on the
+  classifier's estimate. After the user confirmed, the item is moved to
+  its topic container (`promote`, ADR-0006).
 - No exceptions inside a topic: an item that must not follow its topic's
   rule goes to `/memory/private/` (for example therapy notes do not go to
   `/memory/health/`).
@@ -91,6 +101,10 @@ Concretely:
   settle before M3: most restrictive topic, or primary topic plus links).
   Placing it in two topics is not possible, because a resource is in
   exactly one container; a second placement would be a copy.
+- Bad: rules 2 and 3 depend on values an LLM assigns. Confidence
+  values stated by language models are often poorly calibrated, so the
+  threshold of 0.7 is a starting value without evidence. Marking a topic
+  in `privacy.md` is the dependable way to force a confirmation.
 - Open: the topic list should ideally rest on research about which kinds of
   personal data people share with which groups; until a suitable source is
   found the Mem0 categories are a working list.
