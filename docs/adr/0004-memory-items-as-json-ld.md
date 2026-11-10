@@ -46,7 +46,7 @@ produce and consume, while every field the policy needs is a typed RDF
 property, and the file is still plain JSON for us.
 
 Item schema (one file per item, e.g.
-`/memory/health/2026-11-05-nut-allergy.jsonld`):
+`/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`):
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -64,6 +64,15 @@ Item schema (one file per item, e.g.
 | `prov:wasAttributedTo` | IRI | The agent (WebID) that wrote the item |
 | `prov:generatedAtTime` | xsd:dateTime | When it was written |
 | `prov:wasDerivedFrom` | IRI | Source: conversation, document or another item |
+
+Item names are opaque: the file name is a random identifier (UUID)
+plus `.jsonld` and says nothing about the content. Everyone who may read
+a container sees the names of all items in its listing, including items
+they may not open, so a name such as `nut-allergy` would disclose the
+content by itself. Today all items of a container have the same readers
+(ADR-0003), so nothing leaks either way; opaque names keep that true if
+per-item overrides are added later, and they avoid renaming items when
+their content is updated.
 
 The JSON-LD context is embedded in every item for now (no hosted context
 to fetch); the vocabulary is ours, under a placeholder namespace until a
@@ -83,7 +92,7 @@ Example, semantic:
     "prov:generatedAtTime": { "@type": "xsd:dateTime" },
     "occurredAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/health/2026-11-05-nut-allergy.jsonld",
+  "@id": "https://pod.example/amelia/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld",
   "@type": "MemoryItem",
   "memoryType": "semantic",
   "topic": "health",
@@ -103,7 +112,7 @@ Example, episodic (same context, abbreviated):
 
 ```json
 {
-  "@id": "https://pod.example/amelia/memory/project-x/2026-11-03-format-decision.jsonld",
+  "@id": "https://pod.example/amelia/memory/project-x/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld",
   "@type": "MemoryItem",
   "memoryType": "episodic",
   "topic": "project-x",
@@ -124,7 +133,7 @@ Example, procedural (only if #7 puts procedural memory in scope):
 
 ```json
 {
-  "@id": "https://pod.example/amelia/memory/project-x/commit-convention.jsonld",
+  "@id": "https://pod.example/amelia/memory/project-x/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld",
   "@type": "MemoryItem",
   "memoryType": "procedural",
   "topic": "project-x",
@@ -152,6 +161,9 @@ Example, procedural (only if #7 puts procedural memory in scope):
   filter by metadata but not by what the memory says. Accepted.
 - Bad: one file per item means one request per item on retrieval
   (latency measurement, #9).
+- Bad: with opaque names a person browsing the Pod cannot tell items
+  apart by file name; inspecting a Pod needs the CLI (ADR-0005) or
+  opening the items.
 - Bad: we own a small vocabulary and must keep it stable; the placeholder
   namespace must be replaced before publishing.
 - Open: write semantics (update, delete, supersede) are #10; the schema
