@@ -46,9 +46,17 @@ Where a write goes:
    separate `promote` passes an item on
 4. Jointly writable memory that every member's agent edits in place
 
+Who classifies an item (topic, sensitivity, confidence):
+
+1. The memory server calls an LLM itself, through a configurable
+   endpoint
+2. MCP sampling: the memory server asks the harness's model
+3. The calling model passes topic and sensitivity as tool parameters;
+   the memory server only validates them
+
 ## Decision outcome
 
-Where a write goes: "Option 3".
+Where a write goes: "Option 3". Who classifies: "Option 1".
 
 ### remember(content)
 
@@ -84,6 +92,24 @@ a container.
 In the prototype only targets in the caller's own Pod exist. Moving to
 the Project Pod later changes the target, not the tool.
 
+### Classification
+
+The memory server classifies with its own LLM call. The harness's model
+is not involved, so the same content gets the same treatment whether
+`remember` is called from Claude Code, Codex, another MCP client or the
+CLI.
+
+- Endpoint, model and key are configuration of the memory server
+  (documented in `.env.example`). A user can point it at a hosted model
+  or at a model running locally.
+- The result is validated in code: a topic that is not in the owner's
+  topic list, or an output that cannot be parsed, counts as an uncertain
+  classification and the item is held back (ADR-0003, rule 3).
+- The provider and model are not chosen here. They follow the stack
+  decision (#5). A provider with a free tier is tried first; a paid
+  provider is a recurring cost and needs the students' explicit
+  approval before it is introduced.
+
 ### Consequences
 
 - Good: team memory never receives an item as a side effect of
@@ -92,6 +118,16 @@ the Project Pod later changes the target, not the tool.
   target and adds no concept.
 - Good: `promote` gives the confirmation of ADR-0003 a defined action:
   confirming a held-back item means promoting it.
+- Good: who may read an item does not depend on which harness wrote
+  it. This is the project's claim that agents on different models share
+  memory under the same rules.
+- Good: the evaluation can run through the CLI with a fixed classifier.
+- Bad: a recurring cost per `remember`, and a key to manage.
+- Bad: memory content is sent to one more LLM provider than the
+  conversation already involves. A locally running model avoids this.
+- Bad: classification stays an estimate whoever makes it. Option 1
+  decides who controls the estimate (the owner's memory server), not
+  that it is correct.
 - Bad: two tools instead of one; the model has to call `promote`, and
   team memory stays empty if it never does.
 - Bad: moving an item changes its URL. Items that point to it through
@@ -131,6 +167,26 @@ the Project Pod later changes the target, not the tool.
 - Good: one shared state, as with memory blocks attached to several
   agents in Letta.
 - Bad: needs the conflict handling ADR-0001 avoids; no owner per item.
+
+### Who classifies, Option 1: the memory server's own LLM call
+
+- Good: one classifier for all harnesses and for the CLI; behaviour is
+  reproducible in the evaluation.
+- Bad: cost, key management, content goes to a further provider.
+
+### Who classifies, Option 2: MCP sampling
+
+- Good: no key and no extra cost; the model the user already uses.
+- Bad: depends on the harness supporting sampling (not verified, #26);
+  the CLI has no client to sample from, so a second path is needed
+  anyway; results differ per harness.
+
+### Who classifies, Option 3: the calling model passes the values
+
+- Good: no extra call, no cost, works in every harness.
+- Bad: the same sentence can land in different topics depending on the
+  harness, and with it who may read it; text in the conversation can
+  steer the values (prompt injection).
 
 ## Links
 
