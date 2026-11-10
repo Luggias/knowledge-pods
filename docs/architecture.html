@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Pods of Knowledge Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reference page, eight views as tabs; each view has a short
+   lead, then one diagram, table or file example. Paths and vocabulary terms
+   are set in mono; access rights are chips, so rules read at a glance. */
+:root {
+  --bg: #f7f7fa; --surface: #ffffff; --sunk: #eeeef4; --line: #d9d9e3;
+  --fg: #1b1b26; --muted: #5d5d70;
+  --accent: #5b3fd6; --accent-soft: #ebe7fb;
+  --shared: #0b7a5c; --shared-soft: #dff3ec;
+  --warn: #a8560a; --warn-soft: #fbecd9;
+  --private: #4a4a5c; --private-soft: #e6e6ee;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14141c; --surface: #1d1d28; --sunk: #262633; --line: #363647;
+  --fg: #ececf3; --muted: #a3a3b8;
+  --accent: #a995ff; --accent-soft: #2c2650;
+  --shared: #5fd3ad; --shared-soft: #173a30;
+  --warn: #f0a85a; --warn-soft: #40290f;
+  --private: #b9b9cb; --private-soft: #2e2e3d;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14141c; --surface: #1d1d28; --sunk: #262633; --line: #363647;
+  --fg: #ececf3; --muted: #a3a3b8;
+  --accent: #a995ff; --accent-soft: #2c2650;
+  --shared: #5fd3ad; --shared-soft: #173a30;
+  --warn: #f0a85a; --warn-soft: #40290f;
+  --private: #b9b9cb; --private-soft: #2e2e3d;
+  color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body); }
+.page { max-width: 1080px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2 }
+h1 { font-size: 30px; font-weight: 600 }
+h2 { font-size: 21px; font-weight: 600 }
+h3 { font-size: 15px; font-weight: 600 }
+p { margin: 0; max-width: 68ch }
+code, .mono { font-family: var(--mono); font-size: 0.88em }
+a { color: var(--accent) }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px }
+.muted { color: var(--muted) }
+.small { font-size: 13.5px }
+
+header { display: flex; flex-direction: column; gap: 12px }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600 }
+.status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted) }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 10px }
+.tabs a { text-decoration: none; font-size: 13.5px; font-weight: 500; color: var(--muted);
+  padding: 5px 12px; border-radius: 999px; border: 1px solid transparent }
+.tabs a:hover { border-color: var(--line); color: var(--fg) }
+.tabs a[aria-current="true"] { background: var(--accent-soft); color: var(--accent) }
+.tabs { align-items: center }
+.tab-group { font: 600 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-right: 4px }
+.tab-group.second { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line) }
+.b-new { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2 }
+.b-modnew { fill: var(--accent-soft); stroke: none }
+.t-end { text-anchor: end }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted) }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px;
+  background: var(--sunk); border: 1px solid var(--line) }
+.legend i.new { background: var(--accent-soft); border-color: var(--accent) }
+
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+.sec-head { display: flex; flex-direction: column; gap: 6px }
+.scroll { overflow-x: auto; min-width: 0 }
+
+.chip { display: inline-block; font: 500 11.5px/1.5 var(--body); padding: 1px 8px; border-radius: 999px;
+  white-space: nowrap; background: var(--private-soft); color: var(--private) }
+.chip.shared { background: var(--shared-soft); color: var(--shared) }
+.chip.warn { background: var(--warn-soft); color: var(--warn) }
+.chip.adr { background: var(--accent-soft); color: var(--accent) }
+.chip.hard { background: var(--shared-soft); color: var(--shared); font-weight: 600 }
+.chip.soft { background: var(--warn-soft); color: var(--warn); font-weight: 600 }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center }
+
+/* component diagram */
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 900px }
+.diagram svg { display: block; width: 100%; height: auto }
+.b { fill: var(--surface); stroke: var(--line); stroke-width: 1.2 }
+.b-outer { fill: var(--sunk); stroke: var(--line); stroke-width: 1.2 }
+.b-mod { fill: var(--sunk); stroke: none }
+.b-later { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 6 5 }
+.wire { fill: none; stroke: var(--accent); stroke-width: 1.6 }
+.wire.later { stroke-dasharray: 6 5 }
+.head { fill: var(--accent) }
+.t-title { font: 600 14px var(--display); fill: var(--fg) }
+.t-sub { font: 400 12px var(--body); fill: var(--muted) }
+.t-mod { font: 600 12px var(--body); fill: var(--fg) }
+.t-tag { font: 500 11px var(--body); fill: var(--accent) }
+.t-lab { font: 500 11px var(--body); fill: var(--accent) }
+.t-hard { font: 600 11px var(--body); fill: var(--shared) }
+.t-open { font: 600 11px var(--body); fill: var(--warn) }
+
+/* pod tree */
+.tree { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 640px }
+.row { display: grid; grid-template-columns: minmax(230px, 4fr) minmax(0, 5fr) minmax(170px, 3fr);
+  gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line); align-items: start; font-size: 13.5px }
+.row:first-child { border-top: 0 }
+.row.root { background: var(--sunk); border-radius: 8px 8px 0 0; font-weight: 600 }
+.path { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere }
+.d1 { padding-left: 18px } .d2 { padding-left: 36px } .d3 { padding-left: 54px }
+.row .what { color: var(--muted) }
+
+table { border-collapse: collapse; width: 100%; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; font-size: 13.5px; min-width: 620px }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-top: 1px solid var(--line) }
+thead th { border-top: 0; font: 600 12px/1.4 var(--body); letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
+td:first-child { font-weight: 500 }
+
+pre { margin: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px;
+  font: 12.5px/1.6 var(--mono); overflow-x: auto; color: var(--fg) }
+pre .c { color: var(--muted) }
+
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.box.later { border-style: dashed; background: transparent }
+.box.plain { background: transparent; border: 0; padding: 0 }
+.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) }
+.cols.wide { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)) }
+.box ol, .box ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; font-size: 13px }
+.kv dt { color: var(--muted) } .kv dd { margin: 0 }
+.mini { font-family: var(--mono); font-size: 12px; line-height: 1.7; background: var(--sunk); border-radius: 6px;
+  padding: 10px 12px; overflow-x: auto; white-space: pre }
+.open-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) }
+.open-list .box { border-color: var(--warn) }
+
+@media (max-width: 720px) { h1 { font-size: 25px } .cols.wide { grid-template-columns: minmax(0, 1fr) } }
+</style>
+
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="eyebrow">Pods of Knowledge</div>
+  <h1>Architecture model</h1>
+  <p>Memory for LLM agents lives in each user's Solid Pod. Agents on different harnesses read and write it through one interface, and the owner's rules decide who may read what.</p>
+  <div class="status">
+    <span class="chip warn">Draft</span>
+    <span>The prototype views reflect ADR-0001 to ADR-0006, all in status <code>proposed</code>. Items marked <span class="chip warn">open</span> are not decided. The target architecture shows what the final product adds.</span>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Views" id="tabs">
+  <span class="tab-group">Prototype</span>
+  <a href="#components">Components</a>
+  <a href="#pod-layout">Pod layout</a>
+  <a href="#access">Access</a>
+  <a href="#files">Example files</a>
+  <a href="#team-memory">Team memory</a>
+  <a href="#tools">Tools</a>
+  <a href="#guardrails">Guardrails</a>
+  <a href="#open">Open decisions</a>
+  <span class="tab-group second">Final product</span>
+  <a href="#target">Target architecture</a>
+</nav>
+
+<section id="components" data-view>
+  <div class="sec-head">
+    <h2>Components of the prototype</h2>
+    <p class="muted">Every user runs the same setup. A reader is simply another user whose memory server reads the containers it was granted.</p>
+  </div>
+  <div class="scroll">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 560" role="img" aria-label="Component diagram: on the user's machine an agent harness calls the memory server over MCP; the memory server reads and writes the user's own Pod, calls a classification LLM, reads other users' Pods, and in stage 2 appends to a Project Pod.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="head" d="M0,0 L10,5 L0,10 z"></path>
+          </marker>
+        </defs>
+
+        <rect class="b-outer" x="20" y="20" width="400" height="520" rx="10"></rect>
+        <text class="t-title" x="40" y="46">User's machine</text>
+        <text class="t-sub" x="162" y="46">one per user</text>
+
+        <rect class="b" x="50" y="62" width="340" height="62" rx="8"></rect>
+        <text class="t-title" x="66" y="87">Agent harness</text>
+        <text class="t-sub" x="66" y="107">any MCP client; the model decides when to call a tool</text>
+
+        <path class="wire" d="M220,124 V168" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="230" y="151">MCP: remember, recall, promote</text>
+
+        <rect class="b" x="50" y="170" width="340" height="232" rx="8"></rect>
+        <text class="t-title" x="66" y="194">Memory server</text>
+        <text class="t-sub" x="176" y="194">one instance per user</text>
+        <g>
+          <rect class="b-mod" x="66" y="206" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="223">Tool interface</text><text class="t-sub" x="178" y="223">MCP tools and CLI</text>
+          <rect class="b-mod" x="66" y="237" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="254">Classifier</text><text class="t-sub" x="178" y="254">topic, sensitivity, confidence</text>
+          <rect class="b-mod" x="66" y="268" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="285">Policy</text><text class="t-sub" x="178" y="285">hold-back rule, confirmation</text>
+          <rect class="b-mod" x="66" y="299" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="316">Retrieval</text><text class="t-sub" x="178" y="316">role scoping, search</text>
+          <rect class="b-mod" x="66" y="330" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="347">ACL generator</text><text class="t-sub" x="178" y="347">privacy.md to ACLs and groups</text>
+          <rect class="b-mod" x="66" y="361" width="308" height="26" rx="5"></rect>
+          <text class="t-mod" x="76" y="378">Pod client</text><text class="t-sub" x="178" y="378">HTTP to Solid servers</text>
+        </g>
+
+        <path class="wire" d="M220,404 V448" marker-start="url(#ah)" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="230" y="431">elicitation: asks, user answers directly</text>
+
+        <rect class="b" x="50" y="450" width="340" height="62" rx="8"></rect>
+        <text class="t-title" x="66" y="475">User</text>
+        <text class="t-sub" x="66" y="495">owns the Pod, writes privacy.md, confirms when asked</text>
+
+        <path class="wire" d="M374,374 H470 V80 H618" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="480" y="72">HTTPS, read + write</text>
+        <rect class="b" x="620" y="30" width="360" height="100" rx="8"></rect>
+        <text class="t-title" x="636" y="55">Own Pod</text>
+        <text class="t-tag" x="900" y="55">ADR-0001</text>
+        <text class="t-sub" x="636" y="76">on any Solid server, own Pod only</text>
+        <text class="t-sub" x="636" y="95">the Solid server enforces WAC on every request</text>
+        <text class="t-hard" x="636" y="116">hard guardrail</text>
+
+        <path class="wire" d="M374,250 H500 V205 H618" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="510" y="197">HTTPS, classify</text>
+        <rect class="b" x="620" y="160" width="360" height="90" rx="8"></rect>
+        <text class="t-title" x="636" y="185">Classification LLM</text>
+        <text class="t-tag" x="900" y="185">ADR-0006</text>
+        <text class="t-sub" x="636" y="206">configurable endpoint, hosted or local</text>
+        <text class="t-open" x="636" y="230">open: provider and model</text>
+
+        <path class="wire" d="M374,380 H540 V335 H618" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="548" y="327">read only</text>
+        <rect class="b" x="620" y="280" width="360" height="110" rx="8"></rect>
+        <text class="t-title" x="636" y="305">Other users' Pods</text>
+        <text class="t-tag" x="870" y="305">ADR-0001, 0002</text>
+        <text class="t-sub" x="636" y="326">only containers granted to this user</text>
+        <text class="t-sub" x="636" y="345">their Solid server enforces WAC</text>
+        <text class="t-hard" x="636" y="369">hard guardrail</text>
+        <text class="t-open" x="736" y="369">open: sign-in, discovery</text>
+
+        <path class="wire later" d="M374,386 H470 V470 H618" marker-end="url(#ah)"></path>
+        <text class="t-lab" x="480" y="490">read + append, stage 2</text>
+        <rect class="b-later" x="620" y="420" width="360" height="100" rx="8"></rect>
+        <text class="t-title" x="636" y="445">Project Pod</text>
+        <text class="t-tag" x="900" y="445">ADR-0001</text>
+        <text class="t-sub" x="636" y="466">not part of the prototype</text>
+        <text class="t-sub" x="636" y="485">written to through promote, items are copies</text>
+      </svg>
+    </div>
+  </div>
+
+  <h3>Modules of the memory server</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Module</th><th>Responsibility</th><th>Reads</th><th>Produces</th><th>Decided in</th></tr></thead>
+      <tbody>
+        <tr><td>Tool interface</td><td>Exposes <code>remember</code>, <code>recall</code>, <code>promote</code> as MCP tools and as CLI commands over the same core. Accepts no parameter that states a confirmation.</td><td>Tool calls from the harness, commands from the user</td><td>Tool results</td><td><span class="chip adr">ADR-0005</span></td></tr>
+        <tr><td>Classifier</td><td>Calls the LLM endpoint with the content and the owner's topic list. Output that is invalid or names an unknown topic counts as uncertain.</td><td>Content, topic list</td><td>Topic, sensitivity, confidence, tags, memory type</td><td><span class="chip adr">ADR-0006</span></td></tr>
+        <tr><td>Policy</td><td>Applies the hold-back and confirmation rule, chooses the container, asks the user through elicitation.</td><td>Classification, <code>privacy.md</code></td><td>Target container, or a held-back item</td><td><span class="chip adr">ADR-0003</span> <span class="chip adr">ADR-0006</span></td></tr>
+        <tr><td>Retrieval</td><td>Picks the containers granted to the acting role, lists them, fetches items, filters by tags and text. Full text or embeddings <span class="chip warn">open</span></td><td>Query, acting context, container listings</td><td>Matching items</td><td><span class="chip adr">ADR-0002</span> <span class="chip adr">ADR-0004</span></td></tr>
+        <tr><td>ACL generator</td><td>Derives one group document per group and one ACL per topic container. When it runs <span class="chip warn">open</span></td><td><code>privacy.md</code></td><td><code>groups/*.ttl</code>, <code>.acl</code> files</td><td><span class="chip adr">ADR-0002</span></td></tr>
+        <tr><td>Pod client</td><td>HTTP requests to Solid servers: read, create, move, list. Sign-in <span class="chip warn">open</span></td><td>URLs, credentials of the one user</td><td>Resources and listings</td><td><span class="chip adr">ADR-0001</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="pod-layout" data-view>
+  <div class="sec-head">
+    <h2>Layout of a personal Pod</h2>
+    <p class="muted">Memory is arranged by topic. Each topic is a container with one ACL; every item in it has the same readers.</p>
+  </div>
+  <div class="scroll">
+    <div class="tree">
+      <div class="row root"><div class="path">https://owner.example/</div><div>What it holds</div><div>Who has access</div></div>
+      <div class="row"><div class="path d1">profile/card#me</div><div class="what">WebID of the owner</div><div></div></div>
+      <div class="row"><div class="path d1">settings/privacy.md</div><div class="what">Source of truth: groups and members, readers per topic, topics that require confirmation, confidence threshold. Format <span class="chip warn">open</span></div><div class="chips"><span class="chip">owner only</span></div></div>
+      <div class="row"><div class="path d1">groups/</div><div class="what">Generated from <code>privacy.md</code>, never edited by hand</div><div class="chips"><span class="chip warn">visibility open</span></div></div>
+      <div class="row"><div class="path d2">family.ttl</div><div class="what"><code>vcard:Group</code> with one <code>vcard:hasMember</code> per WebID</div><div></div></div>
+      <div class="row"><div class="path d2">team-x.ttl</div><div class="what">Same, for the project team</div><div></div></div>
+      <div class="row"><div class="path d1">memory/</div><div class="what">Carries the default ACL that everything below inherits unless it has its own</div><div class="chips"><span class="chip">owner: read, write, control</span></div></div>
+      <div class="row"><div class="path d2">private/</div><div class="what">No ACL of its own. Held-back items and items the owner keeps private</div><div class="chips"><span class="chip">inherits: owner only</span></div></div>
+      <div class="row"><div class="path d3">&lt;uuid&gt;.jsonld</div><div class="what">A held-back item waiting for confirmation</div><div></div></div>
+      <div class="row"><div class="path d2">health/</div><div class="what">Topic container with its own generated ACL</div><div class="chips"><span class="chip">owner: all</span><span class="chip shared">group family: read</span></div></div>
+      <div class="row"><div class="path d2">food/</div><div class="what">Topic container, two groups</div><div class="chips"><span class="chip">owner: all</span><span class="chip shared">family: read</span><span class="chip shared">friends: read</span></div></div>
+      <div class="row"><div class="path d2">project-x/</div><div class="what">Topic container, a group and one individual reader</div><div class="chips"><span class="chip">owner: all</span><span class="chip shared">team-x: read</span><span class="chip shared">one WebID: read</span></div></div>
+      <div class="row"><div class="path d3">&lt;uuid&gt;.jsonld</div><div class="what">One JSON-LD resource per memory item. The name is a random ID and says nothing about the content</div><div class="chips"><span class="chip">same as its container</span></div></div>
+    </div>
+  </div>
+  <div class="chips"><span class="chip adr">ADR-0003 layout</span><span class="chip adr">ADR-0002 ACLs and groups</span><span class="chip adr">ADR-0004 items</span></div>
+</section>
+
+<section id="access" data-view>
+  <div class="sec-head">
+    <h2>Who can do what</h2>
+    <p class="muted">The Solid server decides per URL and never looks inside a file. An ACL close to a resource replaces the ACLs above it; they are not merged.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Container</th><th>Owner</th><th>Member of a granted group</th><th>Individually granted WebID</th><th>Anyone else</th></tr></thead>
+      <tbody>
+        <tr><td><code>settings/</code>, <code>memory/private/</code></td><td>read, write, control</td><td>none</td><td>none</td><td>none</td></tr>
+        <tr><td><code>memory/&lt;topic&gt;/</code> with readers</td><td>read, write, control</td><td><span class="chip shared">read</span></td><td><span class="chip shared">read</span></td><td>none</td></tr>
+        <tr><td><code>memory/&lt;topic&gt;/</code> without readers</td><td>read, write, control</td><td>none</td><td>none</td><td>none</td></tr>
+        <tr><td><code>groups/</code></td><td>read, write, control</td><td><span class="chip warn">open</span></td><td><span class="chip warn">open</span></td><td><span class="chip warn">open</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What follows from deciding per URL</h3>
+  <div class="cols">
+    <div class="box"><h3>All or nothing per item</h3><div class="muted small">Whoever may read an item's content also reads its sensitivity, confidence and provenance link.</div></div>
+    <div class="box"><h3>One place per item</h3><div class="muted small">A resource is in exactly one container, so an item has one topic and one set of readers. A second placement would be a copy.</div></div>
+    <div class="box"><h3>Listings show names</h3><div class="muted small">Readers of a container see the names of all items in it. Item names are therefore random IDs.</div></div>
+    <div class="box"><h3>Policy at write time</h3><div class="muted small">At read time only the ACL check runs on the owner's side. What a reader may see must already exist as its own resource.</div></div>
+  </div>
+</section>
+
+<section id="files" data-view>
+  <div class="sec-head">
+    <h2>Example files</h2>
+    <p class="muted">What the resources in a Pod look like. Hosts and people are placeholders.</p>
+  </div>
+  <div class="cols wide">
+    <div class="box plain">
+      <div class="chips"><h3>A memory item</h3><span class="chip adr">ADR-0004</span></div>
+<pre><span class="c">// https://owner.example/memory/health/8c1f4e2a-...-0d2e7f3b6a14.jsonld</span>
+{
+  "@context": {
+    "@vocab": "https://knowledge-pods.example/vocab#",
+    "prov": "http://www.w3.org/ns/prov#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "@id": "https://owner.example/memory/health/8c1f4e2a-...jsonld",
+  "@type": "MemoryItem",
+  "memoryType": "semantic",
+  "topic": "health",
+  "content": "The owner is allergic to nuts.",
+  "subject": "https://owner.example/profile/card#me",
+  "tags": ["allergy", "food"],
+  "sensitivity": "high",
+  "confidence": 0.92,
+  "onwardSharing": "forbidden",
+  "prov:wasAttributedTo": "https://owner.example/agent#me",
+  "prov:generatedAtTime": "2026-11-05T10:12:00Z",
+  "prov:wasDerivedFrom": "https://owner.example/conversations/..."
+}</pre>
+      <p class="muted small">The content stays natural language. Everything a rule needs is a typed field around it. With sensitivity <code>high</code> this item was held back until the owner confirmed.</p>
+    </div>
+    <div class="box plain">
+      <div class="chips"><h3>A group document</h3><span class="chip adr">ADR-0002</span></div>
+<pre><span class="c"># https://owner.example/groups/family.ttl   (generated)</span>
+@prefix vcard: &lt;http://www.w3.org/2006/vcard/ns#&gt; .
+
+&lt;#family&gt; a vcard:Group ;
+    vcard:hasMember
+        &lt;https://person-a.example/profile/card#me&gt; ,
+        &lt;https://person-b.example/profile/card#me&gt; .</pre>
+      <p class="muted small">Adding or removing a member changes this one file. The ACLs that point to it stay as they are.</p>
+
+      <div class="chips"><h3>A topic ACL</h3><span class="chip adr">ADR-0002</span></div>
+<pre><span class="c"># https://owner.example/memory/health/.acl   (generated)</span>
+@prefix acl: &lt;http://www.w3.org/ns/auth/acl#&gt; .
+
+&lt;#owner&gt; a acl:Authorization ;
+    acl:agent      &lt;https://owner.example/profile/card#me&gt; ;
+    acl:accessTo   &lt;./&gt; ;
+    acl:default    &lt;./&gt; ;
+    acl:mode       acl:Read, acl:Write, acl:Control .
+
+&lt;#readers&gt; a acl:Authorization ;
+    acl:agentGroup &lt;https://owner.example/groups/family.ttl#family&gt; ;
+    acl:accessTo   &lt;./&gt; ;
+    acl:default    &lt;./&gt; ;
+    acl:mode       acl:Read .</pre>
+      <p class="muted small">The owner's rights are restated because this ACL replaces the default on <code>memory/</code>. An individual reader adds one <code>acl:agent</code> line to <code>&lt;#readers&gt;</code>.</p>
+    </div>
+  </div>
+
+  <div class="box plain">
+    <div class="chips"><h3>privacy.md</h3><span class="chip warn">illustration only, format not decided</span></div>
+<pre><span class="c"># https://owner.example/settings/privacy.md</span>
+# Privacy rules
+
+confidence_threshold: 0.7
+
+## Groups
+
+- family:  https://person-a.example/profile/card#me,
+           https://person-b.example/profile/card#me
+- friends: https://person-c.example/profile/card#me
+- team-x:  https://person-d.example/profile/card#me
+
+## Topics
+
+| Topic     | Readers                                          | Confirm  |
+|-----------|--------------------------------------------------|----------|
+| health    | family                                           | always   |
+| food      | family, friends                                  | by rule  |
+| project-x | team-x, https://person-e.example/profile/card#me | by rule  |
+| finances  |                                                  | always   |</pre>
+    <p class="muted small">This shows what the file has to express: groups with members, readers per topic as groups or individual WebIDs, which topics always require confirmation, and the threshold. The actual syntax is an open decision.</p>
+  </div>
+</section>
+
+<section id="team-memory" data-view>
+  <div class="sec-head">
+    <h2>Team memory in two stages</h2>
+    <p class="muted">The prototype needs nothing beyond read grants. The Project Pod is added later and only changes where <code>promote</code> writes.</p>
+  </div>
+  <div class="cols">
+    <div class="box">
+      <div class="chips"><h3>Stage 1: prototype</h3><span class="chip adr">ADR-0001</span></div>
+<div class="mini">Pod of member 1          Pod of member 2
+└─ memory/project-x/     └─ memory/project-x/
+   read: team-x             read: team-x
+          └────────┬────────┘
+            union at read time</div>
+      <dl class="kv">
+        <dt>Write</dt><dd>Each member's agent, into its own user's Pod only</dd>
+        <dt>Read</dt><dd>The reader's memory server queries every member's project container and merges the results</dd>
+        <dt>Cost</dt><dd>One query per member; the same fact can exist in several Pods</dd>
+      </dl>
+    </div>
+    <div class="box later">
+      <div class="chips"><h3>Stage 2: Project Pod</h3><span class="chip adr">ADR-0001</span><span class="chip">after the prototype</span></div>
+<div class="mini">https://project-x.example/
+├─ profile/card#me      WebID of the project
+├─ groups/members.ttl
+└─ memory/              members: read + append
+   ├─ decisions/        all members: control
+   └─ conventions/
+      └─ &lt;uuid&gt;.jsonld  copy, names author and source</div>
+      <dl class="kv">
+        <dt>Write</dt><dd><code>promote</code> copies an item; the original stays in the member's Pod</dd>
+        <dt>Append only</dt><dd>Members add items but cannot change or delete items of others, so no conflict handling is needed</dd>
+        <dt>Weakness</dt><dd>Whoever hosts it controls the infrastructure; any member with control can remove the others</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="box">
+    <h3>Why a Project Pod is still decentralized</h3>
+    <ul>
+      <li>Personal memory never leaves the personal Pod. The Project Pod holds only what a member explicitly promoted.</li>
+      <li>The team owns what belongs to the team. A container in one member's Pod would put it under one person's control.</li>
+      <li>It runs on any Solid server and speaks the same protocol, so a team can move it.</li>
+      <li>There is one such Pod per team, not one service for all teams.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="tools" data-view>
+  <div class="sec-head">
+    <h2>What each tool does</h2>
+    <p class="muted">The steps run inside the memory server. The harness only calls the tool.</p>
+  </div>
+  <div class="cols">
+    <div class="box">
+      <div class="chips"><h3 class="mono">remember(content)</h3><span class="chip adr">ADR-0006</span></div>
+      <ol>
+        <li>Classify: one topic from the owner's list, a sensitivity, a confidence</li>
+        <li>Build the item as JSON-LD with its provenance</li>
+        <li>Apply the hold-back rule</li>
+        <li>Write the item and return its URL</li>
+      </ol>
+      <dl class="kv"><dt>Writes to</dt><dd>Own Pod only: the topic container, or <code>private/</code> if held back</dd></dl>
+    </div>
+    <div class="box">
+      <div class="chips"><h3 class="mono">recall(query, acting_context)</h3><span class="chip adr">ADR-0005</span></div>
+      <ol>
+        <li>Pick the containers granted to the role named in <code>acting_context</code></li>
+        <li>List each container, in the own Pod and in other users' Pods</li>
+        <li>Fetch the items, one request each</li>
+        <li>Filter by tags and text, return the matches</li>
+      </ol>
+      <dl class="kv"><dt>Writes to</dt><dd>Nothing</dd></dl>
+    </div>
+    <div class="box">
+      <div class="chips"><h3 class="mono">promote(item, target)</h3><span class="chip adr">ADR-0006</span></div>
+      <ol>
+        <li>Check that the item is in the caller's own Pod</li>
+        <li>Apply the confirmation rule</li>
+        <li>Move the item (target in the own Pod) or copy it (Project Pod)</li>
+      </ol>
+      <dl class="kv"><dt>Writes to</dt><dd>Own Pod; the Project Pod in stage 2</dd></dl>
+    </div>
+  </div>
+  <div class="box">
+    <h3>Hold-back and confirmation rule</h3>
+    <p class="muted small">Before an item reaches a container that others can read, the user confirms if at least one of these holds. Without an answer the item stays in <code>private/</code>.</p>
+    <ol>
+      <li>The topic is marked as requiring confirmation in <code>privacy.md</code> <span class="chip hard">hard rule</span></li>
+      <li>The sensitivity is <code>medium</code> or <code>high</code> <span class="chip soft">estimate</span></li>
+      <li>The classification is uncertain <span class="chip soft">estimate</span></li>
+    </ol>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Where a new item ends up</th><th>Topic marked in privacy.md</th><th>Sensitivity</th><th>Classification</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Released directly</td><td>no</td><td>low</td><td>certain</td><td>Written to the topic container, readers see it at once</td></tr>
+        <tr><td>Held back by topic</td><td>yes</td><td>any</td><td>any</td><td>Written to <code>private/</code>, user is asked</td></tr>
+        <tr><td>Held back by sensitivity</td><td>no</td><td>medium or high</td><td>any</td><td>Written to <code>private/</code>, user is asked</td></tr>
+        <tr><td>Held back by uncertainty</td><td>no</td><td>low</td><td>uncertain or invalid</td><td>Written to <code>private/</code>, user is asked</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="guardrails" data-view>
+  <div class="sec-head">
+    <h2>Hard and soft guardrails</h2>
+    <p class="muted">Hard means enforced in code or by the Solid server. Soft means it rests on a model's judgement.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Enforced by</th><th>Kind</th></tr></thead>
+      <tbody>
+        <tr><td>Who may read a container</td><td>Solid server, WAC</td><td><span class="chip hard">hard</span></td></tr>
+        <tr><td>No write outside the own Pod</td><td>Memory server code, and no write grants elsewhere</td><td><span class="chip hard">hard</span></td></tr>
+        <tr><td>Confirmation before an item reaches readers</td><td>Memory server through elicitation; the tools accept no stated confirmation</td><td><span class="chip hard">hard</span> if the client supports elicitation</td></tr>
+        <tr><td>Role scoping in <code>recall</code></td><td>Memory server search logic; the role is named by the model</td><td><span class="chip soft">soft</span></td></tr>
+        <tr><td>Topic and sensitivity of an item</td><td>LLM estimate, validated against the topic list</td><td><span class="chip soft">soft</span></td></tr>
+        <tr><td><code>onwardSharing</code></td><td>Metadata only; nothing stops a reader from passing an item on</td><td><span class="chip soft">soft</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="open" data-view>
+  <div class="sec-head">
+    <h2>Open decisions in the prototype</h2>
+    <p class="muted">The prototype model is incomplete in these places. The issues that track them are listed under Target architecture.</p>
+  </div>
+  <div class="open-list">
+    <div class="box"><h3>Authentication</h3><div class="muted small">With which identity a memory server signs in to another user's Pod: the user's WebID or one of its own.</div></div>
+    <div class="box"><h3>Discovery</h3><div class="muted small">How a reader's memory server learns which containers in which Pods it may read.</div></div>
+    <div class="box"><h3>Format of privacy.md</h3><div class="muted small">It is the source of every ACL, but its structure is not specified. When the ACL generator runs is open with it.</div></div>
+    <div class="box"><h3>Visibility of group documents</h3><div class="muted small">Whether the Solid server needs them to be public, which would expose membership. To verify on the chosen server.</div></div>
+    <div class="box"><h3>Confirmation without elicitation</h3><div class="muted small">How a user confirms in a harness that does not support it. Candidate: the CLI.</div></div>
+    <div class="box"><h3>Items that fit several topics</h3><div class="muted small">A resource is in exactly one container. Most restrictive topic, or a primary topic plus links.</div></div>
+    <div class="box"><h3>Search</h3><div class="muted small">Whether <code>recall</code> filters by tags and full text or uses embeddings.</div></div>
+    <div class="box"><h3>Classification provider</h3><div class="muted small">Which LLM provider and model. A paid one is a recurring cost and needs explicit approval.</div></div>
+  </div>
+</section>
+
+<section id="target" data-view>
+  <div class="sec-head">
+    <h2>Target architecture</h2>
+    <p class="muted">What the final product adds to the prototype. None of the additions is decided; each is tracked in an issue.</p>
+  </div>
+  <div class="legend"><span><i></i>in the prototype model</span><span><i class="new"></i>added for the final product</span></div>
+  <div class="scroll">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 620" role="img" aria-label="Target architecture: the prototype components plus an identity provider, a Project Pod with a group agent, an owner interface, and four further modules in the memory server for extraction, derived items, write semantics, and index and cache.">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="head" d="M0,0 L10,5 L0,10 z"></path>
+          </marker>
+        </defs>
+
+        <rect class="b-outer" x="20" y="20" width="400" height="584" rx="10"></rect>
+        <text class="t-title" x="40" y="46">User's machine</text>
+
+        <rect class="b" x="50" y="58" width="340" height="62" rx="8"></rect>
+        <text class="t-title" x="66" y="82">Agent harness</text>
+        <text class="t-sub" x="66" y="103">hook loads memory at session start</text>
+        <text class="t-tag t-end" x="378" y="103">#26</text>
+
+        <path class="wire" d="M220,120 V150" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="230" y="140">MCP</text>
+
+        <rect class="b" x="50" y="152" width="340" height="332" rx="8"></rect>
+        <text class="t-title" x="66" y="176">Memory server</text>
+        <g>
+          <rect class="b-mod" x="66" y="188" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="204">Tool interface</text><text class="t-sub" x="190" y="204">MCP tools and CLI</text>
+          <rect class="b-modnew" x="66" y="216" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="232">Extraction</text><text class="t-sub" x="190" y="232">conversation to facts</text><text class="t-tag t-end" x="366" y="232">#24</text>
+          <rect class="b-mod" x="66" y="244" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="260">Classifier</text><text class="t-sub" x="190" y="260">topic, sensitivity</text>
+          <rect class="b-mod" x="66" y="272" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="288">Policy</text><text class="t-sub" x="190" y="288">hold-back, confirmation</text>
+          <rect class="b-modnew" x="66" y="300" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="316">Derived items</text><text class="t-sub" x="190" y="316">context-aware sharing</text><text class="t-tag t-end" x="366" y="316">#34</text>
+          <rect class="b-modnew" x="66" y="328" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="344">Write semantics</text><text class="t-sub" x="190" y="344">update, replace, delete</text><text class="t-tag t-end" x="366" y="344">#10</text>
+          <rect class="b-mod" x="66" y="356" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="372">Retrieval</text><text class="t-sub" x="190" y="372">role scoping, search</text>
+          <rect class="b-modnew" x="66" y="384" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="400">Index and cache</text><text class="t-sub" x="190" y="400">search that scales</text><text class="t-tag t-end" x="366" y="400">#33</text>
+          <rect class="b-mod" x="66" y="412" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="428">ACL generator</text><text class="t-sub" x="190" y="428">from privacy.md</text><text class="t-tag t-end" x="366" y="428">#30</text>
+          <rect class="b-mod" x="66" y="440" width="308" height="24" rx="5"></rect>
+          <text class="t-mod" x="76" y="456">Pod client</text><text class="t-sub" x="190" y="456">HTTP, signed in</text>
+        </g>
+
+        <path class="wire" d="M220,486 V512" marker-start="url(#ah2)" marker-end="url(#ah2)"></path>
+
+        <rect class="b" x="50" y="514" width="340" height="74" rx="8"></rect>
+        <text class="t-title" x="66" y="538">User</text>
+        <text class="t-sub" x="110" y="538">owns the Pod, confirms when asked</text>
+        <rect class="b-modnew" x="66" y="550" width="308" height="26" rx="5"></rect>
+        <text class="t-mod" x="76" y="567">Owner interface</text><text class="t-sub" x="190" y="567">groups, topics, review</text><text class="t-tag t-end" x="366" y="567">#25</text>
+
+        <path class="wire" d="M374,256 H440 V56 H618" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="450" y="48">classify</text>
+        <rect class="b" x="620" y="24" width="360" height="64" rx="8"></rect>
+        <text class="t-title" x="636" y="49">Classification LLM</text>
+        <text class="t-sub" x="636" y="70">configurable endpoint, hosted or local</text>
+
+        <path class="wire" d="M374,446 H455 V139 H618" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="465" y="131">sign-in</text>
+        <rect class="b-new" x="620" y="104" width="360" height="70" rx="8"></rect>
+        <text class="t-title" x="636" y="129">Identity provider</text>
+        <text class="t-tag t-end" x="966" y="129">#31</text>
+        <text class="t-sub" x="636" y="150">proves who the memory server acts for</text>
+
+        <path class="wire" d="M374,450 H480 V225 H618" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="490" y="217">read + write</text>
+        <rect class="b" x="620" y="190" width="360" height="70" rx="8"></rect>
+        <text class="t-title" x="636" y="215">Own Pod</text>
+        <text class="t-sub" x="636" y="236">the Solid server enforces WAC on every request</text>
+
+        <path class="wire" d="M374,454 H505 V324 H618" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="515" y="316">read only</text>
+        <rect class="b" x="620" y="276" width="360" height="96" rx="8"></rect>
+        <text class="t-title" x="636" y="301">Other users' Pods</text>
+        <text class="t-sub" x="636" y="322">only containers granted to this user</text>
+        <rect class="b-modnew" x="636" y="334" width="328" height="26" rx="5"></rect>
+        <text class="t-mod" x="646" y="351">Discovery</text><text class="t-sub" x="722" y="351">grants and revocations reach readers</text><text class="t-tag t-end" x="956" y="351">#32</text>
+
+        <path class="wire" d="M374,458 H530 V430 H618" marker-end="url(#ah2)"></path>
+        <text class="t-lab" x="538" y="422">append</text>
+        <rect class="b-new" x="620" y="388" width="360" height="84" rx="8"></rect>
+        <text class="t-title" x="636" y="413">Project Pod</text>
+        <text class="t-tag t-end" x="966" y="413">ADR-0001</text>
+        <text class="t-sub" x="636" y="434">team memory with its own WebID</text>
+        <text class="t-sub" x="636" y="453">members read and append, items are promoted copies</text>
+
+        <path class="wire" d="M800,502 V474" marker-end="url(#ah2)"></path>
+        <rect class="b-new" x="620" y="504" width="360" height="84" rx="8"></rect>
+        <text class="t-title" x="636" y="529">Group agent</text>
+        <text class="t-tag t-end" x="966" y="529">#23</text>
+        <text class="t-sub" x="636" y="550">own WebID, one more reader in the same model</text>
+        <text class="t-sub" x="636" y="569">serves the team from the Pods that granted it access</text>
+      </svg>
+    </div>
+  </div>
+
+  <h3>What is added and where it is decided</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Addition</th><th>Why the final product needs it</th><th>Tracked in</th></tr></thead>
+      <tbody>
+        <tr><td colspan="3" class="muted">Without these it does not work</td></tr>
+        <tr><td>Identity and sign-in</td><td>The Solid server must know who reads. The memory server signs in without a browser.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/31">#31</a></td></tr>
+        <tr><td>Discovery</td><td>A reader has to learn which containers in which Pods it may read, and when a grant is revoked.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/32">#32</a></td></tr>
+        <tr><td>Extraction</td><td>Something turns a conversation into single facts. The prototype assumes the harness model passes one fact.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/24">#24</a></td></tr>
+        <tr><td>Write semantics</td><td>Facts change: update, replace, delete, and trace who changed what.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/10">#10</a></td></tr>
+        <tr><td>Index and cache</td><td>One request per item across several Pods is too slow beyond a few hundred items.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/33">#33</a></td></tr>
+        <tr><td>Format of privacy.md</td><td>Every ACL is generated from it; the topic list needs a basis in research.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/30">#30</a>, <a href="https://github.com/Luggias/knowledge-pods/issues/29">#29</a></td></tr>
+        <tr><td colspan="3" class="muted">Without these the project's claim is not met</td></tr>
+        <tr><td>Context-aware sharing</td><td>Readers are decided by topic only. Aggregated and coarser statements need derived items; <code>onwardSharing</code> needs an effect.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/34">#34</a></td></tr>
+        <tr><td>Project Pod</td><td>Jointly owned team memory, stage 2 of ADR-0001.</td><td>ADR-0001</td></tr>
+        <tr><td>Group agent</td><td>The collaborative agent of the proposal, with an identity of its own.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/23">#23</a></td></tr>
+        <tr><td>Second use case</td><td>Personal assistant next to the software team, to show generality.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/13">#13</a></td></tr>
+        <tr><td>Evaluation</td><td>Scenarios, metrics and baselines, run through the CLI.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/14">#14</a></td></tr>
+        <tr><td colspan="3" class="muted">Without these it is hard to use</td></tr>
+        <tr><td>Owner interface</td><td>Manage groups and topics, review held-back items, revoke grants, without editing files by hand.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/25">#25</a></td></tr>
+        <tr><td>Automatic recall</td><td>The harness loads relevant memory at session start instead of leaving it to the model.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/26">#26</a>, <a href="https://github.com/Luggias/knowledge-pods/issues/11">#11</a></td></tr>
+        <tr><td>Setup</td><td>Create a Pod, configure the memory server; a local Solid server for development and tests.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/12">#12</a></td></tr>
+        <tr><td>Procedural memory</td><td>Shared conventions and skills as a memory type of their own, if in scope.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/7">#7</a></td></tr>
+        <tr><td>Failure handling</td><td>A collaborator's Pod is unreachable, or the classification endpoint is down.</td><td>no issue yet</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h3>A limit no component removes</h3>
+    <p class="muted small">Revoking a grant works for the future only. What a reader has already fetched can live on in its context, its cache or its own memory. This holds for every solution based on access control and belongs in the report as a stated limitation.</p>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  var views = Array.prototype.slice.call(document.querySelectorAll('[data-view]'));
+  var links = Array.prototype.slice.call(document.querySelectorAll('#tabs a'));
+  function show() {
+    var id = (location.hash || '').replace('#', '');
+    if (!views.some(function (v) { return v.id === id; })) id = views[0].id;
+    views.forEach(function (v) { v.hidden = v.id !== id; });
+    links.forEach(function (a) {
+      if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  links.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var h = a.getAttribute('href');
+      if (location.hash !== h) location.hash = h; else show();
+    });
+  });
+  window.addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>

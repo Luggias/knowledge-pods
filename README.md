@@ -55,6 +55,7 @@ was agent-assisted. Details and lessons learned:
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [docs/agents/](docs/agents/) | Commit style, ADR workflow, issue rules |
 | [docs/ai-usage.md](docs/ai-usage.md) | How we use AI agents, guardrails, lessons learned |
+| [docs/architecture.html](docs/architecture.html) | Architecture model (draft): prototype views and target architecture; open in a browser |
 | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | How to contribute |
 
 Run `scripts/docs-list` for an index of all docs with summaries.
