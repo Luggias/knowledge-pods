@@ -1,5 +1,5 @@
 ---
-summary: Each user's memory lives in their own Solid Pod; sharing is a read grant on containers in the owner's Pod; combined writable Pods are out of scope for the prototype.
+summary: Each user's memory lives in their own Solid Pod; sharing is a read grant on containers in the owner's Pod; team memory is the union of the members' project containers in the prototype and a dedicated, append-only Project Pod later.
 read_when:
   - Deciding where a memory item is stored or who writes it.
   - Designing sharing, retrieval across users, or agent-to-agent collaboration.
@@ -57,6 +57,31 @@ Team memory in the prototype (stage 1):
   Pod and in every collaborator's Pod and merges the results.
 - `remember` never writes outside the caller's own Pod (ADR-0006).
 
+Team memory in the later layer (stage 2, after the prototype):
+
+- The combined layer is a dedicated Project Pod with its own WebID, not a
+  container in one member's Pod. Personal Pods stay as they are; the
+  Project Pod is one more place to read from and, through `promote`
+  (ADR-0006), one more place to write to.
+- Only items a member explicitly promoted are in the Project Pod. A
+  promoted item is a copy that names its author and its source
+  (ADR-0004); the original stays in the member's Pod.
+- The team group gets `acl:Read` and `acl:Append` on the Project Pod's
+  memory containers, not `acl:Write`. With one resource per item
+  (ADR-0004), members add items but cannot overwrite or delete items
+  of others, so the ordering and conflict handling that made us reject
+  Option 2 for the prototype are not needed.
+- `acl:Control` on the Project Pod is held by all members, so that no
+  single member owns the team's memory.
+
+Why a Project Pod is compatible with decentralization: personal memory
+never leaves the personal Pod; the Project Pod holds only what the team
+owns jointly, and it is hosted wherever the team chooses, on any Solid
+server, speaking the same protocol. There is one such Pod per team, not
+one service for all teams. A container in one member's Pod was rejected
+for this layer because it would put jointly owned memory under one
+person's control.
+
 ### Consequences
 
 - Good: no central component holds anyone's memory; revoking access is an
@@ -72,6 +97,14 @@ Team memory in the prototype (stage 1):
 - Bad: in stage 1 the same team fact can exist in several members' Pods
   (each agent recorded it); the reader's memory server has to tolerate
   duplicates when it merges.
+- Bad: in stage 2 whoever hosts the Project Pod controls the
+  infrastructure, and WAC has no joint decision: every member holding
+  `acl:Control` can remove the others on their own. To be named openly
+  in the report; possible mitigations (regular exports, a voting step in
+  the group agent, #23) are not decided here.
+- To verify on the chosen server (#12): that `acl:Append` on a container
+  allows creating new items and denies changing or deleting existing
+  ones.
 
 ## Pros and cons of the options
 
@@ -95,9 +128,19 @@ Team memory in the prototype (stage 1):
 - Bad: the combined layer may never fit in the timeline; must be framed as
   future work in report and presentation.
 
+Where the combined layer of Option 3 lives:
+
+- Dedicated Project Pod (chosen): belongs to the project, matches who
+  owns the content; needs hosting and an identity of its own (#23).
+- Container in one member's Pod, writable by the group: no extra Pod,
+  but one member controls the team's memory. Rejected.
+
 ## Links
 
-- Issue #8; blocks #9 and #10
+- Issue #8; blocks #9 and #10; #23 (group agent, identity of the Project
+  Pod)
+- ADR-0003 (topic containers), ADR-0004 (one resource per item),
+  ADR-0006 (`remember` and `promote`)
 - Supervisor meeting 2026-10-01: shared Pods first, combined memory later;
   agent-to-agent collaboration indirect via memory
 - Solid Protocol: https://solidproject.org/TR/protocol
