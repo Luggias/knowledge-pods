@@ -52,16 +52,22 @@ of one user and talks to Solid servers over HTTP.
 Concretely:
 
 - The owner's Pod holds `privacy.md` (readable only by the owner's agents).
-  It lists the groups with their members' WebIDs, and which group may read
-  which topic (see ADR-0003).
-- The owner's memory server generates from it one group document per group, e.g.
-  `/groups/family.ttl` containing a `vcard:Group` with `vcard:hasMember`
-  per WebID, and one ACL per topic container whose authorization uses
-  `acl:agentGroup` with `acl:Read` and `acl:default` so that contained
-  memory items inherit the grant.
+  It lists the groups with their members' WebIDs, and which groups and
+  which individual WebIDs may read which topic (see ADR-0003).
+- The owner's memory server generates from it one group document per
+  group, e.g. `/groups/family.ttl` containing a `vcard:Group` with
+  `vcard:hasMember` per WebID, and one ACL per topic container whose
+  authorization uses `acl:agentGroup` with `acl:Read` and `acl:default`
+  so that contained memory items inherit the grant.
+- A topic can also be granted to a single person. The generated ACL then
+  carries an `acl:agent` line for that WebID next to the `acl:agentGroup`
+  lines. Topics are the unit of sharing; groups and individuals are both
+  just readers of a topic.
 - Roles: when an agent acts for a user in a given role (for example as a
-  team member), the memory server searches only the containers granted to that
-  role's group, even if the same WebID is also a member of other groups.
+  team member), the memory server searches only the containers granted
+  to that role's group, even if the same WebID is also a member of other
+  groups. A grant to an individual WebID belongs to no role; containers
+  granted that way are searched in every acting context.
 
 ### Consequences
 
