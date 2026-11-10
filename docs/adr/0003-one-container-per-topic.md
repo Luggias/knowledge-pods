@@ -47,10 +47,17 @@ Concretely:
 
 - Layout: `/memory/<topic>/` per topic, for example `/memory/health/`,
   `/memory/food/`, `/memory/project-x/`, and `/memory/private/` readable
-  by the owner only.
-- `privacy.md` maps topics to groups (for example `health: Family`,
-  `food: Family, Friends`) and sets the confidence threshold (initially
-  0.7). The server generates the ACLs from it (ADR-0002).
+  by the owner only. Topics are containers inside one Pod, not one Pod
+  per topic.
+- `/memory/` itself carries an ACL that grants access to the owner only,
+  with `acl:default`. A topic container without readers, and
+  `/memory/private/`, inherit it; a topic container with readers gets
+  its own generated ACL, which also restates the owner's rights
+  (ADR-0002: ACLs are not merged).
+- `privacy.md` maps topics to their readers, which are groups and
+  individual WebIDs (for example `health: Family`,
+  `food: Family, Friends`), and sets the confidence threshold (initially
+  0.7). The owner's memory server generates the ACLs from it (ADR-0002).
 - On `remember`, an LLM picks one topic from a predefined list (starting
   from Mem0's default categories). The topic decides the container. Below
   the threshold the item goes to `/memory/private/` and the agent asks the
