@@ -3,7 +3,7 @@ summary: A memory item is one JSON-LD resource per item; natural-language conten
 read_when:
   - Defining, reading or writing a memory item or its metadata.
   - Adding a field to the memory schema or a term to the vocabulary.
-  - Implementing remember, recall, share or search.
+  - Implementing remember, recall, promote or search.
 ---
 
 # 0004. Memory items as JSON-LD with natural-language content

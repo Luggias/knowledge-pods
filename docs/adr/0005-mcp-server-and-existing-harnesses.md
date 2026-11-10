@@ -1,5 +1,5 @@
 ---
-summary: Agents use the memory framework through an MCP server (remember, recall, share); prototype and demo run on existing harnesses (Claude Code, Codex); an own agent loop is a stretch goal only; a thin CLI over the same core serves development and evaluation.
+summary: Agents use the memory framework through an MCP server (remember, recall, promote), one instance per user; prototype and demo run on existing harnesses (Claude Code, Codex); an own agent loop is a stretch goal only; a thin CLI over the same core serves development and evaluation.
 read_when:
   - Designing or changing the agent-facing interface (tools, parameters).
   - Choosing or configuring a harness for the prototype, demo or evaluation.
@@ -16,7 +16,7 @@ read_when:
 ## Context and problem statement
 
 The framework must not depend on one agent harness. Agents need a way to
-store, retrieve and share memory; the project needs a harness to run the
+store, retrieve and pass on memory; the project needs a harness to run the
 prototype, the demo and the evaluation. Building an own agent loop gives
 full control over when memory is read and written, but costs time that
 the BP timeline does not have.
@@ -54,9 +54,23 @@ remains after M4.
 Concretely:
 
 - The MCP server exposes at least `remember(content)`,
-  `recall(query, acting_context)` and `share(item, recipient)`. The
+  `recall(query, acting_context)` and `promote(item, target)`. The
   `acting_context` names the role the user acts in; the server searches
   only the containers granted to that role's group (ADR-0002).
+- What `remember` and `promote` do, who classifies, and how the user's
+  confirmation is obtained is decided in ADR-0006. This ADR fixes only
+  that these tools exist and where they run.
+- There is no `share(item, recipient)` tool. An earlier draft listed it
+  without defining it, and every reading contradicts another ADR: an ACL
+  for one item (ADR-0003: no exceptions inside a topic), adding the
+  recipient to the topic's ACL (shares the whole topic, not the item),
+  moving the item to another topic (the topic no longer describes the
+  content), or writing into the recipient's Pod (ADR-0001). Who reads
+  what is set per topic in `privacy.md`; `promote` covers moving a
+  single item to where others can read it.
+- Each user runs their own instance of the MCP server (the "memory
+  server" in ADR-0002). It acts for that one user and holds that user's
+  credentials only.
 - All classification, policy checks and escalation ("ask the user") happen
   in the server. The harness only calls tools; it cannot bypass the Pod's
   ACLs.
@@ -124,7 +138,7 @@ Concretely:
 
 - Issue #11; blocked by #5 (stack) and #26 (harness research)
 - ADR-0002 (role scoping in the server), ADR-0004 (item format the tools
-  read and write)
+  read and write), ADR-0006 (behaviour of `remember` and `promote`)
 - Supervisor meeting 2026-10-01: existing harness first, own harness as
   stretch goal
 - Model Context Protocol: https://modelcontextprotocol.io/
