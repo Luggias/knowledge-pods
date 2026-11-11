@@ -1,5 +1,5 @@
 ---
-summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; group members are agent WebIDs; privacy.md holds policy and can only propose changes to them.
+summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and their agent's; privacy.md holds policy and can only propose changes to them.
 read_when:
   - Writing or generating ACLs, group documents or privacy.md.
   - Mapping roles or contexts to who may read a container.
@@ -67,9 +67,9 @@ Concretely:
   mistyped WebID would be an access error. The owner tool writes the
   result straight into the Pod.
 - The owner names people. For every person the owner tool looks up the
-  person's agents in the person's profile and enters the agent WebIDs
-  as members or readers (ADR-0007). The group document records which
-  person each agent WebID belongs to.
+  person's agents in the person's profile and enters the person's own
+  WebID and the agent WebIDs as members or readers (ADR-0007). The
+  group document records which person each agent WebID belongs to.
 - `privacy.md` (readable by the owner and the owner's agent, changed
   only by the owner) holds policy: what the owner wants in their own
   words, the topics that require confirmation and the confidence
@@ -95,13 +95,14 @@ Concretely:
   available, and the CLI has no switch that confirms unseen.
 - The owner tool writes one group document per group, e.g.
   `/groups/family.ttl` containing a `vcard:Group` with
-  `vcard:hasMember` per agent WebID, and one ACL per topic container
-  whose authorization uses `acl:agentGroup` with `acl:Read` and
-  `acl:default` so that contained memory items inherit the grant.
+  `vcard:hasMember` per WebID (each person and each of their agents),
+  and one ACL per topic container whose authorization uses
+  `acl:agentGroup` with `acl:Read` and `acl:default` so that contained
+  memory items inherit the grant.
 - A topic can also be granted to a single person. The ACL then carries
-  an `acl:agent` line for the WebID of that person's agent next to the
-  `acl:agentGroup` lines. Topics are the unit of sharing; groups and
-  individuals are both just readers of a topic.
+  `acl:agent` lines for the WebID of that person and of that person's
+  agent next to the `acl:agentGroup` lines. Topics are the unit of
+  sharing; groups and individuals are both just readers of a topic.
 - A group document is readable by the members of its group. Besides the
   members it lists the containers granted to the group. A reader's
   memory server learns from it through which group it has access and to
@@ -109,7 +110,7 @@ Concretely:
   that: `privacy.md` is the owner's alone, and an ACL can only be read
   with `acl:Control`, the right that also allows changing it. For a
   grant to an individual the owner tool writes a document of the same
-  form that only that person's agent can read.
+  form that only that person and their agent can read.
 - Roles: when an agent acts for a user in a given role (for example as a
   team member), the memory server searches only the containers granted
   to that role's group, even if the same WebID is also a member of other
