@@ -71,9 +71,11 @@ Concretely:
   reaches a container with readers if at least one of these holds:
   1. its topic is marked as requiring confirmation in `privacy.md`,
   2. its sensitivity is `medium` or `high`,
-  3. the classification is uncertain (confidence below the threshold).
+  3. the classification is uncertain (confidence below the threshold),
+  4. the item is about a person other than the owner (its `subject`,
+     ADR-0004, is a third party).
   Rule 1 is the hard rule, because the topic list is fixed and written
-  by the owner; rules 2 and 3 are additional triggers that rest on the
+  by the owner; rules 2 to 4 are additional triggers that rest on the
   classifier's estimate. After the user confirmed, the item is moved to
   its topic container (`promote`, ADR-0006).
 - No exceptions inside a topic: an item that must not follow its topic's
@@ -120,7 +122,11 @@ Concretely:
   settle before M3: most restrictive topic, or primary topic plus links).
   Placing it in two topics is not possible, because a resource is in
   exactly one container; a second placement would be a copy.
-- Bad: rules 2 and 3 depend on values an LLM assigns. Confidence
+- Bad: rule 4 only reduces a risk it cannot remove. An owner can store
+  and share what they know about someone else, and that person's own
+  rules never apply; as between people. The trigger makes the owner
+  decide knowingly. To be stated as a limitation in the report.
+- Bad: rules 2 to 4 depend on values an LLM assigns. Confidence
   values stated by language models are often poorly calibrated, so the
   threshold of 0.7 is a starting value without evidence. Marking a topic
   in `privacy.md` is the dependable way to force a confirmation.
