@@ -26,8 +26,8 @@ shares selected memory with specific people, groups or agents.
 
 - Decentralization and data governance: the owner decides, in their own Pod
 - Each fact stored exactly once, with one place where access is decided
-- Agent-to-agent collaboration without a direct protocol (indirect, via
-  shared memory)
+- Agent-to-agent collaboration without a direct protocol in the
+  prototype (indirect, via shared memory)
 
 ## Considered options
 
@@ -40,11 +40,14 @@ shares selected memory with specific people, groups or agents.
 Chosen option: "Option 3", which starts as Option 1: every agent writes
 only into its own user's Pod. Sharing means that the owner grants read
 access on selected containers to other users' agents. A reader's agent
-queries the containers it was granted in each collaborator's Pod. Agents
-collaborate indirectly by reading each other's shared memory (stigmergy),
-not through an agent-to-agent protocol. A combined, jointly written memory
-is a later layer on top of this, if time allows, and is out of scope for
-the prototype.
+queries the containers it was granted in each collaborator's Pod. In
+the prototype agents collaborate indirectly by reading each other's
+shared memory (stigmergy), not through an agent-to-agent protocol. This
+holds for the prototype only: afterwards agents may also communicate
+directly over an existing protocol, for which every agent has a WebID
+of its own (ADR-0007); which protocol is not decided. A combined,
+jointly written memory is a later layer on top of this, if time allows,
+and is out of scope for the prototype.
 
 Team memory in the prototype (stage 1):
 
@@ -165,7 +168,7 @@ Where the combined layer of Option 3 lives:
 - Issue #8; blocks #9 and #10; #23 (group agent, identity of the Project
   Pod)
 - ADR-0003 (topic containers), ADR-0004 (one resource per item),
-  ADR-0006 (`remember` and `promote`)
+  ADR-0006 (`remember` and `promote`), ADR-0007 (agent WebID)
 - Supervisor meeting 2026-10-01: shared Pods first, combined memory later;
   agent-to-agent collaboration indirect via memory
 - Solid Protocol: https://solidproject.org/TR/protocol
