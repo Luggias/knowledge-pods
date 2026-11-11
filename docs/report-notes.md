@@ -1,0 +1,92 @@
+---
+summary: Running list of points the project report must cover, each with a pointer to the ADR, issue or page where it is worked out.
+read_when:
+  - Writing or outlining the project report, the final presentation or the video.
+  - A decision records a limitation, a rejected alternative or a deviation from the proposal.
+---
+
+# Report notes
+
+A collection of pointers, not a draft of the report. Each entry names a
+point the report has to make and where the substance is. Add an entry in
+the same PR as the decision that creates it. How we work with AI agents
+and what we learned from it is collected separately in
+[ai-usage.md](ai-usage.md).
+
+Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
+PR #27, ADR-0004 to ADR-0006 in PR #28, the architecture page in PR #35.
+
+## Limitations to state openly
+
+These cannot be removed by the design. The report names them and says
+what the system does about each.
+
+| Limitation | What we do about it | Source |
+|---|---|---|
+| Memory about third parties: an owner can store and share what they know about someone else; that person's rules never apply | An item about a person other than the owner is held back until the owner confirms | ADR-0003 (rule 4), ADR-0006 |
+| Passing on: a reader's agent can store what it read and share it from the reader's Pod | `onwardSharing` is returned with every item and a well-meaning agent respects it; soft guardrail | ADR-0005, ADR-0004 |
+| Sharing with a person means sharing with that person's tools: the model provider of the reader's harness sees what the reader recalls | An owner controls only their own side (own key, local model); stated in README and report | ADR-0005 |
+| Memory poisoning: shared items are text from someone else in the reader's agent | Foreign items are returned apart and marked as data; procedural memory only after adoption; a sandbox is the harness's job | ADR-0005 |
+| Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | Architecture page, target view |
+| Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0003, ADR-0006 |
+| No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
+| Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+
+## Hard and soft guardrails
+
+The report should show for every rule whether the Solid server, our
+code or a model enforces it. The table is on the architecture page
+(view "Guardrails"). Role scoping in `recall`, the classification and
+`onwardSharing` are soft; the report says so.
+
+## Decisions worth explaining
+
+- Per-user Pods with read grants first, a Project Pod later, and why a
+  Project Pod is compatible with decentralization: ADR-0001.
+- Sharing by topic, not by recipient, and what that costs (one set of
+  readers per topic): ADR-0003.
+- Policy is applied when an item is written, not when it is read, and
+  why a check on the owner's side at read time is not possible:
+  ADR-0003.
+- Natural-language content in a typed envelope: ADR-0004.
+- MCP server on existing harnesses instead of an own agent loop:
+  ADR-0005.
+- Confirmation from the user directly, never through the model, and
+  why the tools have no parameter for it: ADR-0006.
+- The memory server classifies itself, so that who may read an item
+  does not depend on the harness: ADR-0006.
+
+## Rejected alternatives worth a sentence
+
+- A combined Pod with shared write as the starting point: ADR-0001.
+- ACP instead of WAC: ADR-0002.
+- A public list of grants under pseudonymous identifiers: ADR-0002.
+- One ACL per item: ADR-0003.
+- A `share(item, recipient)` tool: ADR-0005.
+- Always writing to the own Pod first and promoting afterwards:
+  ADR-0006.
+
+## Deviations from the proposal
+
+- Use of Mem0: library, concepts or baseline, to be decided in #24. The
+  check before writing (add, update, delete, no change) follows Mem0's
+  approach; see the comment on #10.
+- The proposal cites Collaborative Memory with the wrong authors. The
+  correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
+
+## Open at the time of writing
+
+The report has to say what was not built or not decided. Current list:
+identity and sign-in (#31), discovery (#32), search (#33),
+context-aware sharing beyond topics (#34), lifecycle of the Project Pod
+(#36), confirmation modes (#37), write semantics (#10), format of
+`privacy.md` (#30). Remove an entry when its ADR is accepted.
+
+## Not verified on a server
+
+Statements taken from the Solid and WAC specifications that still need
+a test against the local Solid server (#12): ACLs are not merged;
+`acl:Append` on a container allows creating and denies changing;
+container listings show the names of all items; whether a group
+document has to be public for `acl:agentGroup`. Until tested, the
+report must not present them as observed.

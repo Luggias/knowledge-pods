@@ -55,6 +55,7 @@ was agent-assisted. Details and lessons learned:
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [docs/agents/](docs/agents/) | Commit style, ADR workflow, issue rules |
 | [docs/ai-usage.md](docs/ai-usage.md) | How we use AI agents, guardrails, lessons learned |
+| [docs/report-notes.md](docs/report-notes.md) | Points the project report must cover, with pointers to their sources |
 | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | How to contribute |
 
 Run `scripts/docs-list` for an index of all docs with summaries.
