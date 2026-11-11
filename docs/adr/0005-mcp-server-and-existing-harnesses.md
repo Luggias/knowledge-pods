@@ -57,6 +57,25 @@ Concretely:
   `recall(query, acting_context)` and `promote(item, target)`. The
   `acting_context` names the role the user acts in; the server searches
   only the containers granted to that role's group (ADR-0002).
+- What `recall` returns:
+  - Items of the caller's own Pod and items of other owners are
+    returned apart. Every item of another owner carries its author, the
+    Pod it came from and its `onwardSharing` value, and is marked as
+    data from someone else. Text from another person's memory enters
+    the model's context, so it is never presented as an instruction.
+  - The tool description tells the model to respect `onwardSharing`:
+    not to store or pass on an item marked `forbidden`, and to ask the
+    user for one marked `ask`. This is a soft guardrail. It stops a
+    well-meaning agent from passing things on by accident, not a reader
+    who wants to.
+  - Procedural memory of other owners (rules, conventions, skills; in
+    scope or not is #7) takes effect only after the user adopted it
+    explicitly, which stores it as an item of their own.
+  - `recall` takes a `limit` with a small default and returns the best
+    matches first, by relevance and then by recency, in a short form
+    (content, topic, author, date) instead of the full JSON-LD, within
+    an overall size limit. The numbers and how relevance is computed
+    follow from the search decision (#33) and the evaluation (#14).
 - What `remember` and `promote` do, who classifies, and how the user's
   confirmation is obtained is decided in ADR-0006. This ADR fixes only
   that these tools exist and where they run.
@@ -93,6 +112,15 @@ Concretely:
 - Bad: the harness owns the loop. When memory is recalled is up to the
   model and the tool descriptions; automatic recall at session start needs
   harness-specific hooks (research in #26). Accepted for the prototype.
+- Bad: shared memory is a way to put text into another person's agent
+  (memory poisoning). Marking foreign items as data and requiring
+  adoption for procedural memory lower the risk; a sandbox would be the
+  harness's job and is out of scope for a harness-agnostic memory
+  layer. The remaining risk is stated in the report.
+- Bad: sharing with a person means sharing with that person's tools.
+  What a reader recalls is sent to the model provider of the reader's
+  harness. An owner controls their own side (own key, local model), not
+  the reader's. To be stated in the README and the report.
 - Bad: a dependency on an MCP SDK; language follows the stack decision
   (#5).
 - Bad: evaluation runs depend on a headless mode of the harness or on the
