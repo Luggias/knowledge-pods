@@ -59,17 +59,28 @@ Team memory in the prototype (stage 1):
 Team memory in the later layer (stage 2, after the prototype):
 
 - The combined layer is a dedicated Project Pod with its own WebID, not a
-  container in one member's Pod. Personal Pods stay as they are; the
-  Project Pod is one more place to read from and, through `promote`
-  (ADR-0006), one more place to write to.
-- Only items a member explicitly promoted are in the Project Pod. A
-  promoted item is a copy that names its author and its source
-  (ADR-0004); the original stays in the member's Pod.
+  container in one member's Pod. The Project Pod is one more place to
+  read from and to write to.
+- An item reaches the Project Pod in one of two ways (ADR-0006): a fact
+  that belongs to the team from the start is written there directly and
+  has no copy in a personal Pod; an item that started as personal is
+  promoted, which copies it and names its author and its source
+  (ADR-0004). Nothing gets there as a side effect: the target is always
+  named, and every write into the Project Pod is confirmed by the user.
+- Once the Project Pod exists, the team reads project memory only
+  there. The read grant for the team on the project container in each
+  member's Pod (stage 1) is removed; that container becomes the member's
+  own project notes. Without this, a promoted item would be found
+  twice, once in the member's Pod and once in the Project Pod.
+- Stage 1 data is not migrated and stage 1 behaviour is not kept
+  alongside. The project has no live users; the Project Pod replaces
+  the union of stage 1 instead of being bridged to it.
 - The team group gets `acl:Read` and `acl:Append` on the Project Pod's
   memory containers, not `acl:Write`. With one resource per item
   (ADR-0004), members add items but cannot overwrite or delete items
-  of others, so the ordering and conflict handling that made us reject
-  Option 2 for the prototype are not needed.
+  of others. This removes write conflicts: no two agents ever change
+  the same resource. It does not remove the other things a combined
+  Pod needs; see the consequences.
 - `acl:Control` on the Project Pod is held by all members, so that no
   single member owns the team's memory.
 
@@ -101,6 +112,21 @@ person's control.
   `acl:Control` can remove the others on their own. To be named openly
   in the report; possible mitigations (regular exports, a voting step in
   the group agent, #23) are not decided here.
+- Bad: append-only solves less than the reason for rejecting Option 2
+  named. Still open for stage 2:
+  - Contradictions: two members append "review on Monday" and "review
+    on Tuesday"; both items stand side by side. No rule yet for which
+    one holds (write semantics, #10).
+  - Versioning: a fact that changes cannot be edited in place. It needs
+    a new item that replaces the old one, a rule for who may replace
+    whose item, and a way for `recall` to find the valid one (#10).
+  - Ordering: every item has a timestamp, but it comes from the
+    member's machine and is not reliably comparable across members.
+  - Deletion: with append-only an author cannot remove their own item;
+    only a member holding `acl:Control` can.
+  - Notifications: readers learn of new items only by listing the
+    container again. Enough for the prototype's scale; a cache or an
+    index needs more (#32, #33).
 - To verify on the chosen server (#12): that `acl:Append` on a container
   allows creating new items and denies changing or deleting existing
   ones.
