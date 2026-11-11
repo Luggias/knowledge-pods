@@ -1,5 +1,5 @@
 ---
-summary: remember classifies an item and writes it only into the caller's own Pod; promote moves a held-back item to its topic container or, later, copies it into the Project Pod; the memory server classifies with its own LLM call; confirmation is asked from the user directly (MCP elicitation), never taken from the model.
+summary: remember classifies an item and writes it into the caller's own Pod, or in stage 2 directly into the Project Pod when that target is named; promote passes an existing item on; every write into the Project Pod is confirmed by the user; the memory server classifies with its own LLM call; confirmation is asked from the user directly (MCP elicitation), never taken from the model.
 read_when:
   - Implementing or changing remember or promote.
   - Deciding where a new memory item is written or how it reaches others.
@@ -63,8 +63,10 @@ How the user's confirmation is obtained:
 
 ## Decision outcome
 
-Where a write goes: "Option 3". Who classifies: "Option 1". How the
-confirmation is obtained: "Option 2".
+Where a write goes: "Option 3" in the prototype; in stage 2 of ADR-0001
+it is combined with a named target (Option 1) for writes into the
+Project Pod. Who classifies: "Option 1". How the confirmation is
+obtained: "Option 2".
 
 ### remember(content)
 
@@ -79,8 +81,14 @@ description or because the user asked. The memory server then:
 4. writes the item into the caller's own Pod and returns its URL and
    whether it was held back.
 
-`remember` never writes outside the caller's own Pod, in no stage of
-ADR-0001.
+In the prototype `remember` never writes outside the caller's own Pod.
+
+In stage 2 of ADR-0001 it takes an optional target,
+`remember(content, target)`. If the target is a container in the
+Project Pod, the item is written there directly and no copy is kept in
+the caller's own Pod: a fact that belongs to the team from the start
+has one place. Without a target nothing changes. The target is never
+derived from the classification; the caller has to name it.
 
 ### promote(item, target)
 
@@ -97,8 +105,9 @@ a container.
   original item in `prov:wasDerivedFrom`; the original stays in the
   member's Pod.
 
-In the prototype only targets in the caller's own Pod exist. Moving to
-the Project Pod later changes the target, not the tool.
+In the prototype only targets in the caller's own Pod exist. In stage 2
+`promote` is the way to pass on an item that started as personal; team
+facts are written directly with `remember(content, target)`.
 
 ### Classification
 
@@ -133,6 +142,13 @@ Otherwise the write happens without asking. `remember` does not block
 on the answer: it writes the item to `/memory/private/` first, so
 nothing is lost if the user does not answer.
 
+A write into the Project Pod is always confirmed, whatever the topic
+and the sensitivity, through `remember` with a target as well as
+through `promote`. The Project Pod is append-only (ADR-0001): the
+author cannot take an item back, so the rule above is not enough there.
+If no confirmation is obtained, a direct write is stored in
+`/memory/private/` of the caller's own Pod instead.
+
 How it is obtained. The memory server asks the user itself, through
 MCP elicitation: the client shows the question to the user and returns
 the answer to the server. The model does not see or relay the answer.
@@ -147,9 +163,20 @@ the answer to the server. The model does not see or relay the answer.
 ### Consequences
 
 - Good: team memory never receives an item as a side effect of
-  classification; reaching others is always a separate, visible step.
-- Good: the step from the prototype to the Project Pod replaces a
-  target and adds no concept.
+  classification; the Project Pod is reached only through a named
+  target and the user's confirmation.
+- Good: the step from the prototype to the Project Pod adds a target to
+  `remember` and to `promote`; the tools, the classification and the
+  way confirmation is obtained stay the same.
+- Good: a team fact is stored once. Always going through the personal
+  Pod would have cost a second tool call and a duplicate per fact.
+- Bad: with a named target the model chooses where a fact goes. A wrong
+  choice is caught only by the confirmation, which is why it is
+  required for every write into the Project Pod.
+- Open: a setting that lets the user relax or tighten when confirmation
+  is asked, for example an automatic and a manual mode in the owner
+  interface (#25). Not decided; until then the rules in this ADR are
+  the only behaviour.
 - Good: `promote` gives the confirmation of ADR-0003 a defined action:
   confirming a held-back item means promoting it.
 - Good: who may read an item does not depend on which harness wrote
@@ -172,8 +199,9 @@ the answer to the server. The model does not see or relay the answer.
   the CLI is operated by the user and not by a model. Not decided.
 - Bad: rules 2 and 3 can ask often; how often is unknown until the
   classifier runs on real conversations (evaluation, #14).
-- Bad: two tools instead of one; the model has to call `promote`, and
-  team memory stays empty if it never does.
+- Bad: two tools instead of one. In the prototype an item reaches
+  readers only if the model calls `promote` or the classification puts
+  it into a shared topic container.
 - Bad: moving an item changes its URL. Items that point to it through
   `prov:wasDerivedFrom` then point to nothing. Accepted for the
   prototype; write semantics (#10) decide whether links are updated.
@@ -205,6 +233,10 @@ the answer to the server. The model does not see or relay the answer.
   private and shared memory with write rules in Collaborative Memory,
   and to a pull request.
 - Bad: an extra tool and an extra step.
+- Bad: as the only way into the Project Pod it means two tool calls
+  and two copies for every team fact; the copies drift apart, and a
+  reader who may read both places finds the fact twice. Hence the named
+  target in stage 2.
 
 ### Where a write goes, Option 4: jointly writable memory
 
