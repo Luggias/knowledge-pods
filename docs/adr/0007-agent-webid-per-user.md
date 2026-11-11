@@ -1,5 +1,5 @@
 ---
-summary: The memory server signs in to Solid servers with an agent WebID of its own, one per user, not with the user's WebID; it holds no acl:Control, so group documents and ACLs are changed only by the owner tool signed in as the user; one WebID per harness is a possible later extension.
+summary: The memory server signs in to Solid servers with an agent WebID of its own, one per user, not with the user's WebID; it holds no acl:Control, so group documents and ACLs are changed only by the owner tool signed in as the user; it signs in with client credentials behind one sign-in module; one WebID per harness or per role is a possible later extension.
 read_when:
   - Implementing sign-in of the memory server, the CLI or the owner interface.
   - Writing group documents or ACLs (whose WebID is entered as a reader).
@@ -41,14 +41,22 @@ all.
 
 ## Considered options
 
+Identity:
+
 1. The memory server signs in with the user's own WebID
 2. One agent WebID per user, separate from the user's WebID
 3. One agent WebID per harness (Claude Code, Codex and so on)
 
+Sign-in without a browser:
+
+1. Client credentials: an id and a secret bound to the agent WebID
+2. Sign-in in a browser once, then a stored refresh token
+
 ## Decision outcome
 
-Chosen option: "Option 2", built so that Option 3 is an extension and
-not a redesign.
+Identity: "Option 2", built so that Option 3 is an extension and not a
+redesign. Sign-in: "Option 1", behind one sign-in module so that
+Option 2 can be added later.
 
 Concretely:
 
@@ -99,6 +107,55 @@ one agent of a person and not with another. Nothing in the structure
 changes; the cost is one more identity to set up and to enter per
 harness.
 
+Noted, not decided: the list of agents can also be ordered by role
+instead of by harness, one agent WebID per role a person acts in (for
+example a work agent and a family agent). An owner then enters only
+the agent of the fitting role in a group, and the Solid server
+enforces the separation of roles that ADR-0002 leaves to a setting of
+the reader's memory server: a work session does not hold the
+credentials that read family memory. This is the preferred direction
+(Lukas, 2026-11-11). It is decided together with how a reader finds
+what is shared with it (#32), because it changes that answer.
+
+### Sign-in
+
+- The memory server signs in with client credentials: an id and a
+  secret that the Solid server issued for the agent WebID. It
+  exchanges them for a short-lived access token and renews that token
+  itself. No browser is involved, so the CLI and scripted evaluation
+  runs (ADR-0005) work without a person.
+- The user creates the client credentials once, in the owner tool,
+  signed in to their account. The memory server never sees the
+  account's own login.
+- Every agent WebID has its own client credentials. Deleting them on
+  the Solid server ends that agent's access without touching the user
+  or other agents.
+- Sign-in lives in one module of the memory server. The module hands
+  out a connection that is signed in as a given WebID; nothing else in
+  the memory server knows how the token was obtained. Client
+  credentials are its only implementation in the prototype.
+
+What a later change to Option 2 (stored refresh token) would need.
+Recorded so that the change stays possible; none of it is built now:
+
+1. A second implementation of the sign-in module: the Solid-OIDC
+   sign-in in a browser, a local address that receives the answer, and
+   a key pair for DPoP that is created and kept by the memory server.
+2. A way for the memory server to identify itself as a client to the
+   Solid server (a client identifier document or a registration).
+3. A login of its own for the agent WebID at the Solid server. With
+   client credentials the agent needs none.
+4. Handling of expiry: a refresh token ends at some point. The tools
+   then have to fail with a message that names the cause and asks the
+   user to sign in again; nothing is written or read until then.
+5. Storage for the refresh token and the DPoP key, under the same
+   rules as for the secret.
+6. For scripted evaluation runs a valid sign-in has to exist before
+   the run starts; a run cannot sign in by itself.
+
+Unchanged by such a change: the WebIDs, the group documents and ACLs,
+the tools and everything else in the memory server.
+
 ### Consequences
 
 - Good: a memory server that is mistaken or manipulated cannot grant or
@@ -126,10 +183,23 @@ harness.
   so outside their memory server. Role scoping (ADR-0002) and the
   marking of foreign items (ADR-0005) do not apply there; only the ACL
   does.
-- Open: how the memory server signs in without a browser, and whether
-  the chosen Solid server can give one account a second WebID with
-  credentials of its own (#12). If it cannot, this ADR has to be
+- Bad: client credentials are a feature of the Solid server, described
+  for the Community Solid Server, and not something every Solid server
+  offers. The prototype runs only against a server that has them. This
+  narrows the choice in #12; the sign-in module keeps the dependency in
+  one place.
+- Bad: the secret does not expire. Whoever copies it from the user's
+  machine acts as the agent until the user deletes it; they cannot
+  change access, since the agent holds no `acl:Control`.
+- Read in the documentation of the Community Solid Server, not tested:
+  one account can have several WebIDs linked to it, and client
+  credentials are issued per linked WebID. To test on the chosen
+  server (#12). If it does not hold there, this ADR has to be
   revisited before it is accepted.
+- Open, not answered by that documentation: whether the WebID document
+  of an agent can live at any path inside the Pod, and whether
+  deleting client credentials ends access at once or only when the
+  issued token expires.
 - Open: where the credentials of the agent WebID are stored on the
   user's machine. Never in the repository.
 
@@ -158,6 +228,22 @@ harness.
 - Bad: one identity, one set of credentials and one entry in every
   group per harness, on the owner's side and on the side of everyone
   who shares with them. Too much for the prototype.
+
+### Sign-in, Option 1: client credentials
+
+- Good: no browser, ever, for the memory server; scripted runs work.
+- Good: the agent needs no login of its own; credentials can be
+  deleted per agent.
+- Bad: depends on a feature of the Solid server; a secret without
+  expiry on the user's machine.
+
+### Sign-in, Option 2: browser sign-in with a stored refresh token
+
+- Good: the standard Solid-OIDC way; works on every Solid server that
+  follows the specification.
+- Bad: the agent WebID needs a login of its own; the refresh token
+  ends, and tools then fail in the middle of work until the user signs
+  in again; scripted evaluation runs become fragile.
 
 ## Links
 
