@@ -51,13 +51,14 @@ Concretely:
 
 - Layout: `/memory/<topic>/` per topic, for example `/memory/health/`,
   `/memory/food/`, `/memory/project-x/`, and `/memory/private/` readable
-  by the owner only. Topics are containers inside one Pod, not one Pod
-  per topic.
-- `/memory/` itself carries an ACL that grants access to the owner only,
-  with `acl:default`. A topic container without readers, and
+  by the owner and the owner's agent only. Topics are containers inside
+  one Pod, not one Pod per topic.
+- `/memory/` itself carries an ACL that grants access to the owner and
+  to the owner's agent only (the agent without `acl:Control`,
+  ADR-0007), with `acl:default`. A topic container without readers, and
   `/memory/private/`, inherit it; a topic container with readers gets
-  its own ACL, which also restates the owner's rights
-  (ADR-0002: ACLs are not merged).
+  its own ACL, which also restates the rights of the owner and of the
+  owner's agent (ADR-0002: ACLs are not merged).
 - The readers of a topic are groups and individual WebIDs (for example
   health: family; food: family and friends). The owner sets them in the
   owner interface or the CLI, and they are stored as the topic
@@ -165,7 +166,8 @@ Concretely:
 
 ## Links
 
-- Issue #9 (granularity part); ADR-0001; ADR-0002
+- Issue #9 (granularity part); ADR-0001; ADR-0002; ADR-0007 (rights of
+  the owner's agent)
 - Supervisor reply 2026-11-05: keep it simple for now, aggregated data and
   granularity levels as special cases later; base the categories on
   privacy perception research where possible
