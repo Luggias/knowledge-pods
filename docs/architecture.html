@@ -254,7 +254,7 @@ pre .c { color: var(--muted) }
         <text class="t-title" x="636" y="445">Project Pod</text>
         <text class="t-tag" x="900" y="445">ADR-0001</text>
         <text class="t-sub" x="636" y="466">not part of the prototype</text>
-        <text class="t-sub" x="636" y="485">written to through promote, items are copies</text>
+        <text class="t-sub" x="636" y="485">written to with a named target, always confirmed</text>
       </svg>
     </div>
   </div>
@@ -415,7 +415,7 @@ confidence_threshold: 0.7
 <section id="team-memory" data-view>
   <div class="sec-head">
     <h2>Team memory in two stages</h2>
-    <p class="muted">The prototype needs nothing beyond read grants. The Project Pod is added later and only changes where <code>promote</code> writes.</p>
+    <p class="muted">The prototype needs nothing beyond read grants. The Project Pod comes later and replaces the union of stage 1; stage 1 data is not migrated.</p>
   </div>
   <div class="cols">
     <div class="box">
@@ -439,10 +439,13 @@ confidence_threshold: 0.7
 └─ memory/              members: read + append
    ├─ decisions/        all members: control
    └─ conventions/
-      └─ &lt;uuid&gt;.jsonld  copy, names author and source</div>
+      └─ &lt;uuid&gt;.jsonld  names author and source</div>
       <dl class="kv">
-        <dt>Write</dt><dd><code>promote</code> copies an item; the original stays in the member's Pod</dd>
-        <dt>Append only</dt><dd>Members add items but cannot change or delete items of others, so no conflict handling is needed</dd>
+        <dt>Write</dt><dd>A team fact is written directly with <code>remember(content, target)</code> and has no copy in a personal Pod. A personal item is passed on with <code>promote</code>, which copies it</dd>
+        <dt>Confirm</dt><dd>Every write into the Project Pod is confirmed by the user, whatever the topic and sensitivity</dd>
+        <dt>Read</dt><dd>The team reads project memory only here. The stage 1 read grants on the members' project containers are removed</dd>
+        <dt>Append only</dt><dd>Members add items but cannot change or delete items of others, so no two agents ever change the same resource</dd>
+        <dt>Still open</dt><dd>Contradicting items, versioning, ordering, deletion by the author, notifications</dd>
         <dt>Weakness</dt><dd>Whoever hosts it controls the infrastructure; any member with control can remove the others</dd>
       </dl>
     </div>
@@ -450,7 +453,7 @@ confidence_threshold: 0.7
   <div class="box">
     <h3>Why a Project Pod is still decentralized</h3>
     <ul>
-      <li>Personal memory never leaves the personal Pod. The Project Pod holds only what a member explicitly promoted.</li>
+      <li>Personal memory never leaves the personal Pod. The Project Pod holds only what a member wrote or promoted there with a named target, each time after confirming.</li>
       <li>The team owns what belongs to the team. A container in one member's Pod would put it under one person's control.</li>
       <li>It runs on any Solid server and speaks the same protocol, so a team can move it.</li>
       <li>There is one such Pod per team, not one service for all teams.</li>
@@ -472,7 +475,8 @@ confidence_threshold: 0.7
         <li>Apply the hold-back rule</li>
         <li>Write the item and return its URL</li>
       </ol>
-      <dl class="kv"><dt>Writes to</dt><dd>Own Pod only: the topic container, or <code>private/</code> if held back</dd></dl>
+      <dl class="kv"><dt>Writes to</dt><dd>Own Pod only: the topic container, or <code>private/</code> if held back</dd>
+      <dt>Stage 2</dt><dd>With a named target, directly into the Project Pod</dd></dl>
     </div>
     <div class="box">
       <div class="chips"><h3 class="mono">recall(query, acting_context)</h3><span class="chip adr">ADR-0005</span></div>
@@ -526,7 +530,7 @@ confidence_threshold: 0.7
       <thead><tr><th>Rule</th><th>Enforced by</th><th>Kind</th></tr></thead>
       <tbody>
         <tr><td>Who may read a container</td><td>Solid server, WAC</td><td><span class="chip hard">hard</span></td></tr>
-        <tr><td>No write outside the own Pod</td><td>Memory server code, and no write grants elsewhere</td><td><span class="chip hard">hard</span></td></tr>
+        <tr><td>No write outside the own Pod (prototype)</td><td>Memory server code, and no write grants elsewhere</td><td><span class="chip hard">hard</span></td></tr>
         <tr><td>Confirmation before an item reaches readers</td><td>Memory server through elicitation; the tools accept no stated confirmation</td><td><span class="chip hard">hard</span> if the client supports elicitation</td></tr>
         <tr><td>Role scoping in <code>recall</code></td><td>Memory server search logic; the role is named by the model</td><td><span class="chip soft">soft</span></td></tr>
         <tr><td>Topic and sensitivity of an item</td><td>LLM estimate, validated against the topic list</td><td><span class="chip soft">soft</span></td></tr>
@@ -645,7 +649,7 @@ confidence_threshold: 0.7
         <text class="t-title" x="636" y="413">Project Pod</text>
         <text class="t-tag t-end" x="966" y="413">ADR-0001</text>
         <text class="t-sub" x="636" y="434">team memory with its own WebID</text>
-        <text class="t-sub" x="636" y="453">members read and append, items are promoted copies</text>
+        <text class="t-sub" x="636" y="453">members read and append, every write is confirmed</text>
 
         <path class="wire" d="M800,502 V474" marker-end="url(#ah2)"></path>
         <rect class="b-new" x="620" y="504" width="360" height="84" rx="8"></rect>
@@ -671,7 +675,7 @@ confidence_threshold: 0.7
         <tr><td>Format of privacy.md</td><td>Every ACL is generated from it; the topic list needs a basis in research.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/30">#30</a>, <a href="https://github.com/Luggias/knowledge-pods/issues/29">#29</a></td></tr>
         <tr><td colspan="3" class="muted">Without these the project's claim is not met</td></tr>
         <tr><td>Context-aware sharing</td><td>Readers are decided by topic only. Aggregated and coarser statements need derived items; <code>onwardSharing</code> needs an effect.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/34">#34</a></td></tr>
-        <tr><td>Project Pod</td><td>Jointly owned team memory, stage 2 of ADR-0001.</td><td>ADR-0001</td></tr>
+        <tr><td>Project Pod</td><td>Jointly owned team memory, stage 2 of ADR-0001. Direct writes with a named target, always confirmed. Contradictions, versioning and deletion are open.</td><td>ADR-0001, ADR-0006, <a href="https://github.com/Luggias/knowledge-pods/issues/10">#10</a></td></tr>
         <tr><td>Group agent</td><td>The collaborative agent of the proposal, with an identity of its own.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/23">#23</a></td></tr>
         <tr><td>Second use case</td><td>Personal assistant next to the software team, to show generality.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/13">#13</a></td></tr>
         <tr><td>Evaluation</td><td>Scenarios, metrics and baselines, run through the CLI.</td><td><a href="https://github.com/Luggias/knowledge-pods/issues/14">#14</a></td></tr>
