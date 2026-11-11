@@ -136,7 +136,8 @@ user confirms if at least one of these holds (same rule as ADR-0003):
 1. the item's topic is marked as requiring confirmation in
    `privacy.md`,
 2. its sensitivity is `medium` or `high`,
-3. its classification is uncertain.
+3. its classification is uncertain,
+4. it is about a person other than the owner.
 
 Otherwise the write happens without asking. `remember` does not block
 on the answer: it writes the item to `/memory/private/` first, so
