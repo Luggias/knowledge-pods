@@ -36,8 +36,10 @@ what the system does about each.
 
 The report should show for every rule whether the Solid server, our
 code or a model enforces it. The table is on the architecture page
-(view "Guardrails"). Role scoping in `recall`, the classification and
-`onwardSharing` are soft; the report says so.
+(view "Guardrails"). The classification and `onwardSharing` are soft;
+the report says so. Role scoping in `recall` was soft while the model
+passed the role and is enforced in code since the role is a setting
+(see "Decisions worth explaining").
 
 ## How far contextual integrity is supported
 
@@ -59,9 +61,24 @@ levels, worked out in ADR-0002:
 - ACLs and group documents are the source of truth for access;
   `privacy.md` holds policy and can only propose. Every change from a
   proposal needs the owner's confirmation, removals included: ADR-0002.
-- Settings that decide what is read or released (acting context,
-  confirmation mode) are never reachable through a tool call:
-  ADR-0005, #37.
+- The acting context is a setting of the memory server, not a
+  parameter of `recall`. The tool changed from
+  `recall(query, acting_context)` to `recall(query)`; the filter by
+  topic and role is unchanged, only the origin of the role differs:
+  ADR-0005 (commit `32b0ddd`), ADR-0002. The reasons:
+  - The role decides which memory is searched. As a tool parameter the
+    model named the role and so chose what is read, for example after
+    a prompt injection in an item of another owner.
+  - Role scoping was therefore a soft guardrail only. As a setting the
+    memory server enforces the role in code, which AGENTS.md requires
+    for access rules.
+  - Limit: the setting keeps the contexts of one reader apart. It does
+    not protect an owner from a reader who sets another role on
+    purpose; only the ACLs do.
+- The general rule behind it: a setting that decides what is read or
+  released (acting context, confirmation mode) is never reachable
+  through a tool call. The model must never switch the confirmation
+  mode itself: ADR-0005, #37.
 
 - Per-user Pods with read grants first, a Project Pod later, and why a
   Project Pod is compatible with decentralization: ADR-0001.
