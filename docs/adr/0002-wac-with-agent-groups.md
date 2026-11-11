@@ -1,5 +1,5 @@
 ---
-summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner's memory server on the owner's command; privacy.md holds policy and can only propose changes to them.
+summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; group members are agent WebIDs; privacy.md holds policy and can only propose changes to them.
 read_when:
   - Writing or generating ACLs, group documents or privacy.md.
   - Mapping roles or contexts to who may read a container.
@@ -49,6 +49,13 @@ server hosts the Pod and enforces ACLs on every request; the memory
 server is our own component (the MCP server of ADR-0005), runs on behalf
 of one user and talks to Solid servers over HTTP.
 
+Two identities are involved on the owner's side (ADR-0007). The memory
+server signs in with the user's agent WebID, which has no
+`acl:Control`: it can neither read nor change an ACL or a group
+document. The owner tool is the owner interface, or the CLI until that
+exists (#25), signed in with the user's own WebID. Only the owner tool
+changes access.
+
 Concretely:
 
 - Group documents and ACLs in the owner's Pod are the source of truth
@@ -57,13 +64,18 @@ Concretely:
 - The owner defines groups, their members and the readers of each topic
   in the owner interface, or with CLI commands until that exists (#25).
   These are structured data: a form is safer than free text, where a
-  mistyped WebID would be an access error. The memory server writes the
+  mistyped WebID would be an access error. The owner tool writes the
   result straight into the Pod.
-- `privacy.md` (readable only by the owner) holds policy: what the
-  owner wants in their own words, the topics that require confirmation
-  and the confidence threshold (ADR-0003). It is input for the policy
-  check, not an access rule. Its format is #30.
-- The memory server can turn `privacy.md` into a proposal for groups,
+- The owner names people. For every person the owner tool looks up the
+  person's agents in the person's profile and enters the agent WebIDs
+  as members or readers (ADR-0007). The group document records which
+  person each agent WebID belongs to.
+- `privacy.md` (readable by the owner and the owner's agent, changed
+  only by the owner) holds policy: what the owner wants in their own
+  words, the topics that require confirmation and the confidence
+  threshold (ADR-0003). It is input for the policy check, not an access
+  rule. Its format is #30.
+- The owner tool can turn `privacy.md` into a proposal for groups,
   members and readers. A proposal changes nothing by itself. Once the
   owner confirmed it, it is applied exactly as if the owner had entered
   it in the owner interface or the CLI; from then on the ACLs hold, and
@@ -75,29 +87,29 @@ Concretely:
   access is marked as recommended; the button that confirms giving
   access carries no such mark. The owner is nudged towards the safer
   answer and still decides both.
-- When `privacy.md` is changed after a proposal was applied, the memory
-  server derives a new proposal and shows only the differences to the
+- When `privacy.md` is changed after a proposal was applied, the owner
+  tool derives a new proposal and shows only the differences to the
   current state in the ACLs, grouped by topic. Every change is one line
   that the owner can untick or edit; one action then applies all lines
   that are still ticked. The list has to be shown before that action is
   available, and the CLI has no switch that confirms unseen.
-- The memory server writes one group document per
-  group, e.g. `/groups/family.ttl` containing a `vcard:Group` with
-  `vcard:hasMember` per WebID, and one ACL per topic container whose
-  authorization uses `acl:agentGroup` with `acl:Read` and `acl:default`
-  so that contained memory items inherit the grant.
-- A topic can also be granted to a single person. The ACL then
-  carries an `acl:agent` line for that WebID next to the `acl:agentGroup`
-  lines. Topics are the unit of sharing; groups and individuals are both
-  just readers of a topic.
+- The owner tool writes one group document per group, e.g.
+  `/groups/family.ttl` containing a `vcard:Group` with
+  `vcard:hasMember` per agent WebID, and one ACL per topic container
+  whose authorization uses `acl:agentGroup` with `acl:Read` and
+  `acl:default` so that contained memory items inherit the grant.
+- A topic can also be granted to a single person. The ACL then carries
+  an `acl:agent` line for the WebID of that person's agent next to the
+  `acl:agentGroup` lines. Topics are the unit of sharing; groups and
+  individuals are both just readers of a topic.
 - A group document is readable by the members of its group. Besides the
   members it lists the containers granted to the group. A reader's
   memory server learns from it through which group it has access and to
   which containers. It needs neither the ACLs nor `privacy.md` for
   that: `privacy.md` is the owner's alone, and an ACL can only be read
   with `acl:Control`, the right that also allows changing it. For a
-  grant to an individual WebID the owner's memory server writes a
-  document of the same form that only that person can read.
+  grant to an individual the owner tool writes a document of the same
+  form that only that person's agent can read.
 - Roles: when an agent acts for a user in a given role (for example as a
   team member), the memory server searches only the containers granted
   to that role's group, even if the same WebID is also a member of other
@@ -188,7 +200,7 @@ Concretely:
 ## Links
 
 - Issue #9 (mechanism part); ADR-0001 (where memory lives); ADR-0003
-  (granularity, topics)
+  (granularity, topics); ADR-0007 (agent WebID, owner tool)
 - Supervisor reply 2026-11-05: groups via `acl:agentGroup`, keep the
   system extensible to more granular access, as nice-to-have
 - WAC: https://solidproject.org/TR/wac
