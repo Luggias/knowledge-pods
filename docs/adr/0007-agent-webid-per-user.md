@@ -71,9 +71,11 @@ Concretely:
   settings that decide what is read or released.
 - Sharing stays a statement about people. The owner names a person; the
   owner tool looks up that person's agents in the person's profile and
-  enters the agent WebIDs as members of the group (ADR-0002). The group
-  document records which person each agent WebID belongs to, so that
-  the owner's overview shows people.
+  enters the person's own WebID and the agent WebIDs as members of the
+  group (ADR-0002). What is shared with a person is therefore readable
+  by the person signed in as themselves, for example in a browser, and
+  by their agent. The group document records which person each agent
+  WebID belongs to, so that the owner's overview shows people.
 - A reader's memory server makes its requests to other owners' Pods
   under the reader's agent WebID.
 - `prov:wasAttributedTo` (ADR-0004) carries the agent WebID for an item
@@ -120,11 +122,10 @@ harness.
 - Bad: the owner tool trusts the profile of the person it shares with.
   Accepted: the person controls their own profile, and naming a wrong
   agent there only harms themselves.
-- Bad: what is shared with a person is readable by that person's
-  agent, not by the person signed in as themselves, for example in a
-  browser.
-- Open: whether the owner tool enters the person's own WebID next to
-  the agent WebID.
+- Bad: a person who reads shared memory signed in as themselves does
+  so outside their memory server. Role scoping (ADR-0002) and the
+  marking of foreign items (ADR-0005) do not apply there; only the ACL
+  does.
 - Open: how the memory server signs in without a browser, and whether
   the chosen Solid server can give one account a second WebID with
   credentials of its own (#12). If it cannot, this ADR has to be
