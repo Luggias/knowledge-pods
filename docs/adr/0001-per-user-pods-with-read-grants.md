@@ -25,7 +25,6 @@ shares selected memory with specific people, groups or agents.
 ## Decision drivers
 
 - Decentralization and data governance: the owner decides, in their own Pod
-- Simplicity within the BP timeline (M3 core prototype due 2026-11-11)
 - Each fact stored exactly once, with one place where access is decided
 - Agent-to-agent collaboration without a direct protocol (indirect, via
   shared memory)
