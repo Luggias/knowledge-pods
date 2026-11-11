@@ -95,8 +95,10 @@ Concretely:
   what is set per topic by the owner (ADR-0002); `promote` covers moving a
   single item to where others can read it.
 - Each user runs their own instance of the MCP server (the "memory
-  server" in ADR-0002). It acts for that one user and holds that user's
-  credentials only.
+  server" in ADR-0002). It acts for that one user. It signs in to Solid
+  servers with the user's agent WebID and holds the credentials of that
+  WebID only, not the user's own (ADR-0007). It has no `acl:Control`
+  and cannot change group documents or ACLs.
 - All classification, policy checks and escalation ("ask the user") happen
   in the server. The harness only calls tools; it cannot bypass the Pod's
   ACLs.
@@ -107,6 +109,10 @@ Concretely:
   inspect a Pod without an LLM. This follows the repository default of
   small CLIs for development tooling; the MCP server is the product
   interface, which this ADR decides.
+- The CLI commands that change groups, members and readers are part of
+  the owner tool (ADR-0007). They run signed in with the user's own
+  WebID and are not available to the MCP server, which has neither
+  those credentials nor a tool for it.
 - An own agent loop, or a plugin that hooks memory loading into a
   harness's agent step, is a stretch goal, not part of M3 or M4.
 
@@ -173,7 +179,8 @@ Concretely:
 
 - Issue #11; blocked by #5 (stack) and #26 (harness research)
 - ADR-0002 (role scoping in the server), ADR-0004 (item format the tools
-  read and write), ADR-0006 (behaviour of `remember` and `promote`)
+  read and write), ADR-0006 (behaviour of `remember` and `promote`),
+  ADR-0007 (identity of the memory server)
 - Supervisor meeting 2026-10-01: existing harness first, own harness as
   stretch goal
 - Model Context Protocol: https://modelcontextprotocol.io/
