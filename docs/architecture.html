@@ -7,7 +7,7 @@
 <title>Pods of Knowledge Architecture</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one reference page, eight views as tabs; each view has a short
+/* Layout: one reference page, nine views as tabs; each view has a short
    lead, then one diagram, table or file example. Paths and vocabulary terms
    are set in mono; access rights are chips, so rules read at a glance. */
 :root {
@@ -165,6 +165,7 @@ pre .c { color: var(--muted) }
   <a href="#files">Example files</a>
   <a href="#team-memory">Team memory</a>
   <a href="#tools">Tools</a>
+  <a href="#recall-flow">Recall flow</a>
   <a href="#guardrails">Guardrails</a>
   <a href="#open">Open decisions</a>
   <span class="tab-group second">Final product</span>
@@ -522,6 +523,92 @@ confidence_threshold: 0.7
       </tbody>
     </table>
   </div>
+</section>
+
+<section id="recall-flow" data-view>
+  <div class="sec-head">
+    <h2>One recall across Pods, step by step</h2>
+    <p class="muted">A reader's agent asks for something that lies in another user's Pod. The reader's memory server fetches the items on every request and keeps no copy of them afterwards, so a revoked grant takes effect at once. Proposed in <a href="https://github.com/Luggias/knowledge-pods/issues/33">#33</a>, not yet an ADR.</p>
+  </div>
+  <div class="scroll">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 610" role="img" aria-label="Sequence of one recall: the agent harness calls recall(query) on the reader's memory server; the server takes the acting context from its settings, requests the container and then each item from the Solid server that hosts the owner's Pod; the Solid server checks the ACL on every request; the memory server selects among the items in memory, returns them marked as data from another owner, and discards the contents.">
+        <defs>
+          <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="head" d="M0,0 L10,5 L0,10 z"></path>
+          </marker>
+        </defs>
+
+        <path class="b-later" d="M170,78 V590"></path>
+        <path class="b-later" d="M500,78 V124 M500,196 V432 M500,504 V540 M500,572 V590"></path>
+        <path class="b-later" d="M830,78 V234 M830,280 V590"></path>
+
+        <rect class="b" x="30" y="20" width="280" height="58" rx="8"></rect>
+        <text class="t-title" x="46" y="45">Agent harness</text>
+        <text class="t-sub" x="46" y="65">reader's machine; calls the tool</text>
+
+        <rect class="b" x="350" y="20" width="300" height="58" rx="8"></rect>
+        <text class="t-title" x="366" y="45">Memory server</text>
+        <text class="t-tag t-end" x="634" y="45">ADR-0005</text>
+        <text class="t-sub" x="366" y="65">reader's machine; one per user</text>
+
+        <rect class="b" x="690" y="20" width="280" height="58" rx="8"></rect>
+        <text class="t-title" x="706" y="45">Solid server</text>
+        <text class="t-tag t-end" x="954" y="45">ADR-0002</text>
+        <text class="t-sub" x="706" y="65">hosts the owner's Pod; enforces WAC</text>
+
+        <text class="t-lab" x="190" y="102">1 recall(query)</text>
+        <path class="wire" d="M170,110 H496" marker-end="url(#ah3)"></path>
+
+        <rect class="b-mod" x="350" y="124" width="300" height="46" rx="6"></rect>
+        <text class="t-mod" x="366" y="143">2 Take the acting context from settings</text>
+        <text class="t-sub" x="366" y="160">set by the user; not a tool parameter</text>
+        <text class="t-open" x="366" y="188">open: how containers are found (#32)</text>
+
+        <text class="t-lab" x="520" y="212">3 GET the container, e.g. /health/</text>
+        <path class="wire" d="M500,220 H826" marker-end="url(#ah3)"></path>
+
+        <rect class="b-mod" x="690" y="234" width="280" height="46" rx="6"></rect>
+        <text class="t-mod" x="706" y="253">4 Check the ACL for the reader's WebID</text>
+        <text class="t-sub" x="706" y="270">on every request</text>
+        <text class="t-hard" x="706" y="298">hard guardrail</text>
+
+        <text class="t-lab" x="520" y="318">5 listing of item URLs, or 403 after a revocation</text>
+        <path class="wire" d="M830,326 H504" marker-end="url(#ah3)"></path>
+
+        <text class="t-lab" x="520" y="356">6 GET each item, one request each</text>
+        <path class="wire" d="M500,364 H826" marker-end="url(#ah3)"></path>
+        <text class="t-open" x="520" y="382">open: latency; fallback one file per topic (#9)</text>
+
+        <text class="t-lab" x="520" y="410">7 item contents; ACL checked again</text>
+        <path class="wire" d="M830,418 H504" marker-end="url(#ah3)"></path>
+
+        <rect class="b-mod" x="350" y="432" width="300" height="46" rx="6"></rect>
+        <text class="t-mod" x="366" y="451">8 Select in memory, no index</text>
+        <text class="t-sub" x="366" y="468">few items: return all; many: full-text search</text>
+        <text class="t-open" x="366" y="496">open: threshold for full-text search (#33)</text>
+
+        <text class="t-lab" x="190" y="518">9 items; other owners' marked as data</text>
+        <path class="wire" d="M500,526 H174" marker-end="url(#ah3)"></path>
+
+        <rect class="b-mod" x="350" y="540" width="300" height="32" rx="6"></rect>
+        <text class="t-mod" x="366" y="560">10 Discard the contents; nothing is cached</text>
+      </svg>
+    </div>
+  </div>
+
+  <h3>What survives until the next request</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Where</th><th>Kept</th><th>Discarded</th></tr></thead>
+      <tbody>
+        <tr><td>Reader's memory server</td><td>Sign-in of the one user, the acting context, which Pods and containers concern it <span class="chip warn">open #32</span></td><td>Item contents, any search index, the results</td></tr>
+        <tr><td>Owner's Solid server</td><td>The owner's items, group documents and ACLs</td><td>Nothing</td></tr>
+        <tr><td>Reader's agent</td><td>What <code>recall</code> returned stays in the conversation. A revocation protects later reads only.</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">Why no vector database: an index on the reader's side is a copy outside the owner's ACL. Without a persistent index the search is rebuilt on every request, which is cheap for full text and costly for embeddings.</p>
 </section>
 
 <section id="guardrails" data-view>
