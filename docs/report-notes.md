@@ -57,8 +57,8 @@ levels, worked out in ADR-0002:
 ## Decisions worth explaining
 
 - ACLs and group documents are the source of truth for access;
-  `privacy.md` holds policy and can only propose. Widening access
-  always needs the owner's confirmation, narrowing does not: ADR-0002.
+  `privacy.md` holds policy and can only propose. Every change from a
+  proposal needs the owner's confirmation, removals included: ADR-0002.
 - Settings that decide what is read or released (acting context,
   confirmation mode) are never reachable through a tool call:
   ADR-0005, #37.
