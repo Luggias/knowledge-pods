@@ -63,6 +63,14 @@ Concretely:
   carries an `acl:agent` line for that WebID next to the `acl:agentGroup`
   lines. Topics are the unit of sharing; groups and individuals are both
   just readers of a topic.
+- A group document is readable by the members of its group. Besides the
+  members it lists the containers granted to the group. A reader's
+  memory server learns from it through which group it has access and to
+  which containers. It needs neither the ACLs nor `privacy.md` for
+  that: `privacy.md` is the owner's alone, and an ACL can only be read
+  with `acl:Control`, the right that also allows changing it. For a
+  grant to an individual WebID the owner's memory server writes a
+  document of the same form that only that person can read.
 - Roles: when an agent acts for a user in a given role (for example as a
   team member), the memory server searches only the containers granted
   to that role's group, even if the same WebID is also a member of other
@@ -87,6 +95,19 @@ Concretely:
   checking access. To verify on the chosen server (#12): whether the
   group document must be publicly readable, which would expose group
   membership. If so, fall back to Option 2 for the generated ACLs.
+- Good: a reader does not have to guess from refused requests what it
+  may read, and role scoping becomes possible on the reader's side: the
+  group document tells it which containers belong to which group.
+- Bad: members of a group see who else is in it and which containers
+  the group may read. Accepted: they could observe the second by trying,
+  and a group whose members must not know of each other is out of scope.
+- Open: how a reader finds the group documents that concern it (#32),
+  and how the owner's group ("my family") relates to the role the
+  reader acts in (`acting_context`, ADR-0005). A public list of grants
+  under pseudonymous identifiers was considered and rejected: WebIDs are
+  known, so anyone can compute and compare the pseudonym of a given
+  person, and the list would still reveal how many topics and readers
+  an owner has.
 - Bad: WAC has no built-in notion of role; role scoping lives in the
   memory server's search logic (soft guardrail), the ACL only bounds
   what a WebID can read at all (hard guardrail).
