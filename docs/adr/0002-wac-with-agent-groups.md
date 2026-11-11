@@ -68,11 +68,19 @@ Concretely:
   owner confirmed it, it is applied exactly as if the owner had entered
   it in the owner interface or the CLI; from then on the ACLs hold, and
   `privacy.md` is not compared against them again.
-- Widening and narrowing are treated differently. A change that gives
-  anyone more access is never applied without the owner's confirmation,
-  in no confirmation mode (#37). A change that only removes access may
-  be applied at once. A mistake of the system then shares too little,
-  not too much.
+- No change to access that comes from a proposal is applied without the
+  owner's confirmation, in no confirmation mode (#37). That holds for a
+  change that gives someone access and for one that takes access away.
+  The two are presented differently: the button that confirms removing
+  access is marked as recommended; the button that confirms giving
+  access carries no such mark. The owner is nudged towards the safer
+  answer and still decides both.
+- When `privacy.md` is changed after a proposal was applied, the memory
+  server derives a new proposal and shows only the differences to the
+  current state in the ACLs, grouped by topic. Every change is one line
+  that the owner can untick or edit; one action then applies all lines
+  that are still ticked. The list has to be shown before that action is
+  available, and the CLI has no switch that confirms unseen.
 - The memory server writes one group document per
   group, e.g. `/groups/family.ttl` containing a `vcard:Group` with
   `vcard:hasMember` per WebID, and one ACL per topic container whose
@@ -109,10 +117,15 @@ Concretely:
 - Bad: there is no single file that shows all rules at a glance. The
   owner interface and the CLI have to render that overview from the
   group documents and ACLs, which the owner can read.
-- Open: what happens when `privacy.md` is changed after a proposal was
-  applied. Direction: a new proposal shown as the difference to the
-  current state. How the owner confirms it (all at once, selected
-  changes, each change) is not decided.
+- Bad: a removal that waits for confirmation leaves the access open
+  until the owner answers. Accepted: a proposal is derived by an LLM,
+  and a wrong removal would cut off a reader without the owner knowing.
+  An owner who wants to revoke at once does it directly in the owner
+  interface or the CLI, where it takes effect immediately.
+- Confirming a changed proposal was considered in three forms: one
+  action for everything (fast, invites waving it through), a list with
+  one line per change that can be unticked or edited (chosen), and one
+  dialog per change (safe, tiring with many changes).
 - Good: a further reader of a topic is additive: one more line in the
   topic's ACL, no change to the model.
 - Bad: a finer grant below a topic (per item) is not additive. WAC does
