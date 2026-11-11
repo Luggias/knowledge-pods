@@ -14,7 +14,7 @@ and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
 Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0006 in PR #28, the architecture page in PR #35.
+PR #27, ADR-0004 to ADR-0007 in PR #28, the architecture page in PR #35.
 
 ## Limitations to state openly
 
@@ -75,7 +75,16 @@ levels, worked out in ADR-0002:
   - Limit: the setting keeps the contexts of one reader apart. It does
     not protect an owner from a reader who sets another role on
     purpose; only the ACLs do.
-- The general rule behind it: a setting that decides what is read or
+- The memory server signs in with an agent WebID of its own, one per
+  user, and holds no `acl:Control`; group documents and ACLs are
+  changed only by the owner tool signed in as the user. The reason is
+  least privilege: the process that receives text from other people's
+  memory cannot change who reads what. Limit: the agent still reads
+  and writes all memory content. One WebID per harness is the later
+  extension that makes "share with this agent" expressible; direct
+  agent-to-agent communication over an existing protocol is allowed
+  after the prototype: ADR-0007, ADR-0001.
+- The general rule behind both: a setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
   through a tool call. The model must never switch the confirmation
   mode itself: ADR-0005, #37.
@@ -116,7 +125,7 @@ levels, worked out in ADR-0002:
 ## Open at the time of writing
 
 The report has to say what was not built or not decided. Current list:
-identity and sign-in (#31), discovery (#32), search (#33),
+sign-in of the memory server (#31), discovery (#32), search (#33),
 context-aware sharing beyond topics (#34), lifecycle of the Project Pod
 (#36), confirmation modes (#37), write semantics (#10), format of
 `privacy.md` (#30). Remove an entry when its ADR is accepted.
