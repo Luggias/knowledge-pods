@@ -39,7 +39,29 @@ code or a model enforces it. The table is on the architecture page
 (view "Guardrails"). Role scoping in `recall`, the classification and
 `onwardSharing` are soft; the report says so.
 
+## How far contextual integrity is supported
+
+The project claims privacy-aware sharing informed by contextual
+integrity. The report has to say precisely how far that goes. Three
+levels, worked out in ADR-0002:
+
+1. Who may read at all: ACL per group, enforced by the Solid server.
+   Guaranteed.
+2. In which role a reader acts: a setting of the reader's memory
+   server that the model cannot change (ADR-0005). It keeps a reader's
+   contexts apart; it does not protect an owner from a reader who
+   chooses another role.
+3. What happens after reading: `onwardSharing` and derived items.
+   Supported, not enforced.
+
 ## Decisions worth explaining
+
+- ACLs and group documents are the source of truth for access;
+  `privacy.md` holds policy and can only propose. Widening access
+  always needs the owner's confirmation, narrowing does not: ADR-0002.
+- Settings that decide what is read or released (acting context,
+  confirmation mode) are never reachable through a tool call:
+  ADR-0005, #37.
 
 - Per-user Pods with read grants first, a Project Pod later, and why a
   Project Pod is compatible with decentralization: ADR-0001.
