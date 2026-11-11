@@ -56,12 +56,14 @@ Concretely:
 - `/memory/` itself carries an ACL that grants access to the owner only,
   with `acl:default`. A topic container without readers, and
   `/memory/private/`, inherit it; a topic container with readers gets
-  its own generated ACL, which also restates the owner's rights
+  its own ACL, which also restates the owner's rights
   (ADR-0002: ACLs are not merged).
-- `privacy.md` maps topics to their readers, which are groups and
-  individual WebIDs (for example `health: Family`,
-  `food: Family, Friends`), and sets the confidence threshold (initially
-  0.7). The owner's memory server generates the ACLs from it (ADR-0002).
+- The readers of a topic are groups and individual WebIDs (for example
+  health: family; food: family and friends). The owner sets them in the
+  owner interface or the CLI, and they are stored as the topic
+  container's ACL (ADR-0002). `privacy.md` holds policy only: the
+  topics that require confirmation and the confidence threshold
+  (initially 0.7).
 - On `remember`, the memory server classifies the item (ADR-0006): it
   picks one topic from a predefined list (starting from Mem0's default
   categories) and assigns a sensitivity and a confidence (ADR-0004). The
@@ -86,7 +88,7 @@ Concretely:
 
 - Good: one dimension (topic) explains every grant; easy to show in the
   report and to reason about.
-- Good: rule changes are one ACL regeneration; no copies to keep in sync.
+- Good: a rule change edits one ACL; no copies to keep in sync.
 - Bad: a container listing returns the URLs of the items, not their
   content. With one resource per item (ADR-0004), reading a topic costs
   one request for the listing plus one per item. What the topic layout
