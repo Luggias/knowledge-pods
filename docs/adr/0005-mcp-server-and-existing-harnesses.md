@@ -54,9 +54,16 @@ remains after M4.
 Concretely:
 
 - The MCP server exposes at least `remember(content)`,
-  `recall(query, acting_context)` and `promote(item, target)`. The
-  `acting_context` names the role the user acts in; the server searches
-  only the containers granted to that role's group (ADR-0002).
+  `recall(query)` and `promote(item, target)`.
+- The role the user acts in (the acting context) is not a tool
+  parameter. An earlier draft had `recall(query, acting_context)`,
+  which let the model name the role, and with it which memory is
+  searched. The acting context is a setting of the memory server that
+  the user chooses, for example per project folder, in the
+  configuration, the CLI or the owner interface. The server searches
+  only the containers granted to that role's group (ADR-0002). The same
+  holds for the confirmation mode (#37): settings that decide what is
+  read or released are never reachable through a tool call.
 - What `recall` returns:
   - Items of the caller's own Pod and items of other owners are
     returned apart. Every item of another owner carries its author, the
@@ -85,7 +92,7 @@ Concretely:
   recipient to the topic's ACL (shares the whole topic, not the item),
   moving the item to another topic (the topic no longer describes the
   content), or writing into the recipient's Pod (ADR-0001). Who reads
-  what is set per topic in `privacy.md`; `promote` covers moving a
+  what is set per topic by the owner (ADR-0002); `promote` covers moving a
   single item to where others can read it.
 - Each user runs their own instance of the MCP server (the "memory
   server" in ADR-0002). It acts for that one user and holds that user's
