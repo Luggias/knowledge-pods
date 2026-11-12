@@ -69,11 +69,12 @@ Concretely:
   result straight into the Pod.
 - The owner names people. For every person the owner chooses, with
   nothing preselected, whether to share in every role or in one role.
-  The owner tool looks up the person's agents in the person's profile
-  and enters the person's own WebID and, for every role, the person's
-  default agent, or, for one role, the agent of that role (ADR-0007).
-  The group document records which person each agent WebID belongs
-  to.
+  The owner tool looks up the person's default agent in the person's
+  profile and the role agents in the role view the person showed to
+  the owner (ADR-0009), and enters the person's own WebID and, for
+  every role, the person's default agent, or, for one role, the agent
+  of that role (ADR-0007). The group document records which person
+  each agent WebID belongs to.
 - `privacy.md` (readable by the owner and the owner's agent, changed
   only by the owner) holds policy: what the owner wants in their own
   words, the topics that require confirmation and the confidence
