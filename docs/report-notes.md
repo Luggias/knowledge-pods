@@ -104,6 +104,9 @@ levels, worked out in ADR-0002:
   creates the role after the owner confirmed, and the grant needs the
   other owner's confirmation. What the system learns about an owner's
   sharing comes from the owner's decisions, not from incoming text.
+  What is sent to another person is put together by code from fields
+  the owner chose, never worded by the model; a refusal can carry a
+  reason from a fixed list and a note the owner typed.
   Limits: a third identity per user, and an inbox that known contacts
   write to: ADR-0008.
 - A role is an agent WebID (2026-11-12). Every user has a default
