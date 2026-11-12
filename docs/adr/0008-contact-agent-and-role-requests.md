@@ -54,6 +54,13 @@ Who may write into the inbox:
 2. Every signed-in WebID
 3. Everyone, with unknown senders in quarantine
 
+How the sender of a message is known:
+
+1. One container per contact, with `acl:Append` for that contact only
+2. Signed messages in one shared container
+3. No proof of the sender; only the content is checked
+4. Containers per contact and signed messages together
+
 Where observations about the owner's decisions are kept:
 
 1. A section in `privacy.md` written by the agent
@@ -64,8 +71,9 @@ Where observations about the owner's decisions are kept:
 ## Decision outcome
 
 Chosen: a contact agent with a WebID of its own, an inbox that known
-contacts may write to, and a file of observations fed from the owner's
-decisions.
+contacts may write to, with one container per contact so that the
+Solid server vouches for the sender, and a file of observations fed
+from the owner's decisions.
 
 ### The contact agent
 
@@ -96,9 +104,39 @@ decisions.
 
 ### The inbox
 
-- A container in the user's Pod. Known contacts have `acl:Append`:
-  they can add a message and can neither read nor change what is
-  there. The contact agent and the owner have Read.
+- A container in the user's Pod with one container per known contact
+  below it. The contact agent of that contact, and nobody else, has
+  `acl:Append` on it: it can add a message and can neither read nor
+  change what is there. The owner and the owner's contact agent have
+  Read on all of them.
+- The sender of a message is the contact whose container it lies in.
+  The Solid server enforces that, using the sign-in the sender's
+  contact agent made anyway. A sender named inside a message is not
+  trusted. An earlier draft had one container that all contacts could
+  append to; a contact could then leave a message in the name of
+  another contact, for example an answer that names the wrong agent.
+- The owner tool creates the container and its ACL when the owner
+  confirms a person as a contact. Its address follows from the WebID
+  of that person's contact agent, so the sender finds it without being
+  told. The address book therefore keeps the contact agent's WebID
+  next to the person's.
+- Two checks on the content, made by the owner tool. An agent WebID
+  named in an answer is entered only if the profile of the person
+  lists it (ADR-0007): the message is a hint, the profile is the
+  source. And an answer counts only if it carries the identifier of a
+  request the owner tool sent.
+- Later extension: signed messages. The sender's contact agent signs
+  a message with a key whose public part is in its profile, and the
+  receiver checks the signature. The proof is then part of the message
+  and holds wherever the message is copied and however much later it
+  is read, also against a Solid server that is not honest. Containers
+  per contact and signatures together would be the cleanest design:
+  the server refuses wrong senders before a model reads anything, and
+  every message that arrives can be proven afterwards. Not chosen now
+  because of what it adds: a private key to store per contact agent, a
+  canonical form of the message to sign, binding to the receiver,
+  protection against replay and a rule for changing keys. None of it
+  is checked against existing signature formats yet.
 - Known contacts are the people in the owner's address book. A first
   contact still needs the WebID to be exchanged by hand; a request
   from an unknown WebID is refused by the Solid server.
@@ -112,10 +150,11 @@ decisions.
    fitting role in his profile. She chooses "ask for a role" and
    names what the role is for.
 2. Her owner tool hands the request to her contact agent, which
-   appends a message to Lukas's inbox. The message is structured:
-   sender, kind of request, proposed name of the role, purpose in one
-   sentence, and the kind of topic to be shared. It carries no memory
-   content.
+   appends a message to her container in Lukas's inbox. The message
+   is structured: an identifier, kind of request, proposed name of the
+   role, purpose in one sentence, and the kind of topic to be shared.
+   It carries no memory content; the sender follows from the
+   container.
 3. Lukas's contact agent reads the message, `privacy.md` and the
    observations. It writes one of three proposals: create a new role,
    use an existing role, or refuse.
@@ -237,6 +276,37 @@ exists, Amelia that the grant is made. Neither agent can do either.
 
 - Good: little room for unwanted messages; the ACL enforces it.
 - Bad: no first contact through the system.
+
+### Sender: one container per contact (chosen, 2026-11-12)
+
+- Good: enforced by the Solid server with the mechanism used
+  everywhere else (an ACL per container); no secret and no
+  cryptographic code of our own; a wrong sender is refused visibly.
+- Bad: one container and one ACL per contact; the proof holds only
+  where the message lies and only as far as the Solid server and the
+  ACL are right.
+- Bad: the address can be computed, so the answer to a request without
+  access may show that two people are contacts. To verify (#12).
+
+### Sender: signed messages in one shared container
+
+- Good: independent of the receiver's Solid server; a message can be
+  proven later and after being passed on.
+- Bad: the shared container still needs an ACL against unwanted
+  messages; a mistake in our own check lets everything through
+  unnoticed; the public key is in the same profile the content check
+  relies on.
+
+### Sender: no proof, content checked only
+
+- Good: least to build.
+- Bad: a contact can send a request in the name of another contact.
+
+### Sender: containers per contact and signed messages together
+
+- Good: the cleanest design; both of the above without their gaps.
+- Bad: everything signatures add, before it is needed. Kept as the
+  later extension.
 
 ### Inbox: every signed-in WebID
 
