@@ -14,7 +14,7 @@ and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
 Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0007 in PR #28, the architecture page in PR #35.
+PR #27, ADR-0004 to ADR-0008 in PR #28, the architecture page in PR #35.
 
 ## Limitations to state openly
 
@@ -92,7 +92,17 @@ levels, worked out in ADR-0002:
   2026-11-12. Later extension: notifications into the reader's inbox.
   Limits: a directory can be out of date, and its address may reveal
   that an owner shares with a person: ADR-0002, #32.
-- The general rule behind the two before: a setting that decides what is read or
+- Direct exchange between agents, designed and not built in the
+  prototype: every user has a contact agent with a WebID of its own
+  that asks another user's contact agent for a role through an inbox
+  in the Pod. It reads no memory and only proposes; the owner tool
+  creates the role after the owner confirmed, and the grant needs the
+  other owner's confirmation. What the system learns about an owner's
+  sharing comes from the owner's decisions, not from incoming text.
+  Limits: a third identity per user, and an inbox that known contacts
+  write to: ADR-0008.
+- The general rule behind the acting context and the agent WebID: a
+  setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
   through a tool call. The model must never switch the confirmation
   mode itself: ADR-0005, #37.
