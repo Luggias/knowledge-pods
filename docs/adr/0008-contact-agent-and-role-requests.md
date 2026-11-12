@@ -84,13 +84,30 @@ from the owner's decisions.
   cannot be left out; in the prototype there is none. The profile names
   the contact agent and its inbox as the address for requests.
 - Rights in the user's own Pod: Read on the inbox, Read on
-  `privacy.md`, Read on the observations file. No access to
-  `/memory/`, no `acl:Control`, no account credentials. It cannot
-  create a WebID, change a profile, a group document or an ACL.
-- It does two things. It sends requests that the owner started in the
-  owner tool. It reads incoming requests, compares them with
-  `privacy.md` and the observations, and writes a proposal for the
-  owner.
+  `privacy.md`, Read on the observations file, Append on a container
+  for proposals and Read on an outbox. No access to `/memory/`, no
+  `acl:Control`, no account credentials. It cannot create a WebID,
+  change a profile, a group document or an ACL.
+- Proposals and outbox are two containers in the Pod with rights that
+  run in opposite directions (decided 2026-11-12). The contact agent
+  appends its proposals to the first and can neither change nor
+  remove them; the owner reads them in the owner tool. Only the owner
+  tool, signed in as the user, writes into the outbox: one entry for
+  every message the owner started or confirmed, with the fixed fields
+  of that message. The contact agent reads the outbox and delivers.
+  It cannot invent a message, because it cannot write there.
+- The state of a request therefore lives in the Pod, not on one
+  machine. A request that arrived while one device ran can be
+  confirmed on another, and what was proposed, confirmed and sent can
+  be looked up afterwards.
+- It does two things. It delivers the messages it finds in the outbox
+  to the inboxes of other users. It reads incoming requests, compares
+  them with `privacy.md` and the observations, and appends a proposal
+  for the owner.
+- It is a process of its own with its own credentials. It never runs
+  inside the memory server and holds no credentials of a memory
+  agent; the memory server holds none of the contact agent. Otherwise
+  the separation of rights would hold on paper only.
 - It proposes, the owner tool executes. A proposal changes nothing.
   After the owner confirmed it in the owner tool, the owner tool,
   signed in as the user, carries it out. This is the rule of ADR-0002
@@ -149,21 +166,23 @@ from the owner's decisions.
 1. Amelia shares a topic with Lukas in the owner tool and finds no
    fitting role in his profile. She chooses "ask for a role" and
    names what the role is for.
-2. Her owner tool hands the request to her contact agent, which
-   appends a message to her container in Lukas's inbox. The message
+2. Her owner tool writes the request into her outbox. Her contact
+   agent finds it there and appends a message to her container in
+   Lukas's inbox. The message
    is structured: an identifier, kind of request, proposed name of the
    role, purpose in one sentence, and the kind of topic to be shared.
    It carries no memory content; the sender follows from the
    container.
 3. Lukas's contact agent reads the message, `privacy.md` and the
-   observations. It writes one of three proposals: create a new role,
-   use an existing role, or refuse.
+   observations. It appends one of three proposals to the container
+   for proposals: create a new role, use an existing role, or refuse.
 4. Lukas sees the request and the proposal in his owner tool and
    confirms, changes or refuses it. Nothing happens before that, in
    no confirmation mode (#37).
 5. For a new role his owner tool creates the agent: WebID, client
    credentials and the entry in the profile (ADR-0007).
-6. His contact agent appends the answer to Amelia's inbox: the WebID
+6. His owner tool writes the answer into his outbox, and his contact
+   agent appends it to his container in Amelia's inbox: the WebID
    of the agent to enter, or a refusal. A refusal can carry a reason
    (see "What leaves the Pod" below).
 7. Amelia's owner tool shows the answer. She confirms the grant, and
@@ -216,6 +235,15 @@ exists, Amelia that the grant is made. Neither agent can do either.
 - Good: direct exchange between agents without a central service and
   without a protocol endpoint that has to be reachable.
 - Good: a missing role no longer forces a coarser grant.
+- Bad: two more containers with ACLs per user, and text written by a
+  model (the proposals) is kept in the Pod. A local handover between
+  owner tool and contact agent was considered and rejected: both would
+  have to run on the same machine and nothing could be looked up
+  later. Letting the owner tool deliver, signed in as the contact
+  agent, was considered too: the process with the model would then
+  not write to other Pods, but it holds the same credentials anyway.
+- Open: how long proposals and outbox entries are kept, and who
+  removes them.
 - Bad: a third identity per user, with credentials of its own and an
   entry in the public profile.
 - Bad: the inbox is a place in the Pod that others write to. Limited
