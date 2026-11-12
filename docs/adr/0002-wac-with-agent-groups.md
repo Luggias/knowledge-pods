@@ -1,5 +1,5 @@
 ---
-summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and their agent's; privacy.md holds policy and can only propose changes to them.
+summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and their agent's; a reader learns its grants from a grant directory the owner tool writes per reader, derived from the ACLs and deciding nothing; privacy.md holds policy and can only propose changes to them.
 read_when:
   - Writing or generating ACLs, group documents or privacy.md.
   - Mapping roles or contexts to who may read a container.
@@ -60,7 +60,8 @@ Concretely:
 
 - Group documents and ACLs in the owner's Pod are the source of truth
   for access. There is no second description of who may read what that
-  they are derived from, so the two cannot drift apart.
+  they are derived from, so the two cannot drift apart. What is derived
+  from them, the grant directory below, never decides access.
 - The owner defines groups, their members and the readers of each topic
   in the owner interface, or with CLI commands until that exists (#25).
   These are structured data: a form is safer than free text, where a
@@ -103,18 +104,29 @@ Concretely:
   `acl:agent` lines for the WebID of that person and of that person's
   agent next to the `acl:agentGroup` lines. Topics are the unit of
   sharing; groups and individuals are both just readers of a topic.
-- A group document is readable by the members of its group. Besides the
-  members it lists the containers granted to the group. A reader's
-  memory server learns from it through which group it has access and to
-  which containers. It needs neither the ACLs nor `privacy.md` for
-  that: `privacy.md` is the owner's alone, and an ACL can only be read
-  with `acl:Control`, the right that also allows changing it. For a
-  grant to an individual the owner tool writes a document of the same
-  form that only that person and their agent can read.
+- A reader learns what is shared with it from a grant directory. For
+  every person named as a reader the owner tool writes one document in
+  the owner's Pod that lists the containers granted to that person,
+  each with the name of the group through which it is granted, or
+  marked as a grant to the individual. Only that person and their
+  agent can read it. Its address follows from the reader's WebID, so a
+  reader that knows the owner's Pod finds it without being told; the
+  exact scheme belongs to the specification. A reader needs neither
+  the ACLs nor `privacy.md`: `privacy.md` is the owner's alone, and an
+  ACL can only be read with `acl:Control`, the right that also allows
+  changing it.
+- The grant directory is derived from the group documents and ACLs and
+  decides nothing. The Solid server checks the ACL on every request. A
+  container listed by mistake is refused; a container missing from the
+  directory is not found by the reader. The owner tool rewrites the
+  directories concerned with every change to groups or readers.
+- A group document lists members only and is readable by the owner, not
+  by the members (subject to what the Solid server needs, see below).
 - Roles: when an agent acts for a user in a given role (for example as a
-  team member), the memory server searches only the containers granted
-  to that role's group, even if the same WebID is also a member of other
-  groups. A grant to an individual WebID belongs to no role; containers
+  team member), the memory server searches only the containers that the
+  grant directory lists for that role's group, even if the same WebID is
+  also a member of other groups. A grant to an individual WebID belongs
+  to no role; containers
   granted that way are searched in every acting context. The role is a
   setting of the reader's memory server that the user chooses, for
   example per project folder. The model cannot pass or change it
@@ -154,17 +166,50 @@ Concretely:
   membership. If so, fall back to Option 2 for the generated ACLs.
 - Good: a reader does not have to guess from refused requests what it
   may read, and role scoping becomes possible on the reader's side: the
-  group document tells it which containers belong to which group.
-- Bad: members of a group see who else is in it and which containers
-  the group may read. Accepted: they could observe the second by trying,
-  and a group whose members must not know of each other is out of scope.
-- Open: how a reader finds the group documents that concern it (#32),
-  and how the owner's group ("my family") relates to the role the
-  reader acts in (`acting_context`, ADR-0005). A public list of grants
-  under pseudonymous identifiers was considered and rejected: WebIDs are
-  known, so anyone can compute and compare the pseudonym of a given
-  person, and the list would still reveal how many topics and readers
-  an owner has.
+  grant directory tells it which containers it reads through which
+  group.
+- Good: a reader sees its own grants only. Members of a group no longer
+  see who else is in it, which an earlier draft had accepted.
+- Bad: the grant directory is a second description of access next to
+  the ACLs and can be out of date, for example when the owner tool
+  stops half-way through rewriting several directories. Accepted
+  because it decides nothing; what happens after such a stop is part of
+  the handling of partial failures, which has no issue yet.
+- Bad: the address of a directory can be computed by anyone who knows
+  the reader's WebID. Depending on the Solid server, the answer to a
+  request without access may show whether the document exists, and so
+  whether an owner shares anything with a given person. To verify on
+  the chosen server (#12).
+- How a reader learns of its grants (#32) was considered in three
+  forms, 2026-11-12:
+  1. A list of containers in the group document, readable by the
+     members (earlier draft). Least effort; the reader would still have
+     to know the addresses of the group documents, and members see each
+     other.
+  2. A grant directory per reader (chosen).
+  3. A notification into the reader's inbox for every grant and every
+     revocation (Linked Data Notifications); the reader's memory server
+     keeps its own directory from them. It also tells a reader which
+     Pods concern it and when something changed, which Option 2 does
+     not. It needs an inbox that others may write to, a message format
+     and a second message for a revocation. Kept as the later
+     extension: the grant directory stays, and a notification then only
+     says that it changed.
+- The choice of Option 2 is made with reservations (Lukas, 2026-11-12)
+  and is put to the supervisors as a question before the ADR is
+  accepted: whether a directory per reader is the fitting way in Solid,
+  or whether notifications or an existing discovery mechanism such as
+  type indexes should be used from the start.
+- Open: which Pods a reader asks. In the prototype the reader's memory
+  server is given the Pods of its collaborators by hand (#32).
+- Open: how the owner's group ("my family") relates to the role the
+  reader acts in (`acting_context`, ADR-0005). One agent WebID per
+  role (ADR-0007, noted, not decided) would settle it when the grant
+  is made: the owner enters the agent of the fitting role.
+- A public list of grants under pseudonymous identifiers was considered
+  and rejected: WebIDs are known, so anyone can compute and compare the
+  pseudonym of a given person, and the list would still reveal how many
+  topics and readers an owner has.
 - Contextual integrity is supported on three levels, and guaranteed
   only on the first:
   1. Who may read at all: the ACL per group, enforced by the Solid
@@ -200,8 +245,9 @@ Concretely:
 
 ## Links
 
-- Issue #9 (mechanism part); ADR-0001 (where memory lives); ADR-0003
-  (granularity, topics); ADR-0007 (agent WebID, owner tool)
+- Issue #9 (mechanism part); #32 (discovery); ADR-0001 (where memory
+  lives); ADR-0003 (granularity, topics); ADR-0007 (agent WebID, owner
+  tool)
 - Supervisor reply 2026-11-05: groups via `acl:agentGroup`, keep the
   system extensible to more granular access, as nice-to-have
 - WAC: https://solidproject.org/TR/wac
