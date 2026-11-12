@@ -45,9 +45,11 @@ the prototype agents collaborate indirectly by reading each other's
 shared memory (stigmergy), not through an agent-to-agent protocol. This
 holds for the prototype only: afterwards agents may also communicate
 directly over an existing protocol, for which every agent has a WebID
-of its own (ADR-0007); which protocol is not decided. A combined,
-jointly written memory is a later layer on top of this, if time allows,
-and is out of scope for the prototype.
+of its own (ADR-0007); which protocol is not decided. The first such
+use is designed in ADR-0008: a contact agent per user that asks
+another user's contact agent for a role, through an inbox in the Pod.
+A combined, jointly written memory is a later layer on top of this, if
+time allows, and is out of scope for the prototype.
 
 Team memory in the prototype (stage 1):
 
@@ -168,7 +170,8 @@ Where the combined layer of Option 3 lives:
 - Issue #8; blocks #9 and #10; #23 (group agent, identity of the Project
   Pod)
 - ADR-0003 (topic containers), ADR-0004 (one resource per item),
-  ADR-0006 (`remember` and `promote`), ADR-0007 (agent WebID)
+  ADR-0006 (`remember` and `promote`), ADR-0007 (agent WebID),
+  ADR-0008 (contact agent, role requests)
 - Supervisor meeting 2026-10-01: shared Pods first, combined memory later;
   agent-to-agent collaboration indirect via memory
 - Solid Protocol: https://solidproject.org/TR/protocol

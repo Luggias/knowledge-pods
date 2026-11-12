@@ -194,7 +194,8 @@ Concretely:
      not. It needs an inbox that others may write to, a message format
      and a second message for a revocation. Kept as the later
      extension: the grant directory stays, and a notification then only
-     says that it changed.
+     says that it changed. The inbox is the one of the contact agent
+     (ADR-0008).
 - The choice of Option 2 is made with reservations (Lukas, 2026-11-12)
   and is put to the supervisors as a question before the ADR is
   accepted: whether a directory per reader is the fitting way in Solid,
