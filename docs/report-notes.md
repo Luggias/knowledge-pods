@@ -84,7 +84,15 @@ levels, worked out in ADR-0002:
   extension that makes "share with this agent" expressible; direct
   agent-to-agent communication over an existing protocol is allowed
   after the prototype: ADR-0007, ADR-0001.
-- The general rule behind both: a setting that decides what is read or
+- A reader learns what is shared with it from a grant directory that
+  the owner tool writes per reader, derived from the ACLs and deciding
+  nothing; the group document lists members only. This resolves the
+  contradiction that a list of containers in the group document was a
+  second description of access. Decided with reservations on
+  2026-11-12. Later extension: notifications into the reader's inbox.
+  Limits: a directory can be out of date, and its address may reveal
+  that an owner shares with a person: ADR-0002, #32.
+- The general rule behind the two before: a setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
   through a tool call. The model must never switch the confirmation
   mode itself: ADR-0005, #37.
@@ -129,6 +137,19 @@ sign-in of the memory server (#31), discovery (#32), search (#33),
 context-aware sharing beyond topics (#34), lifecycle of the Project Pod
 (#36), confirmation modes (#37), write semantics (#10), format of
 `privacy.md` (#30). Remove an entry when its ADR is accepted.
+
+## Questions for the supervisors
+
+Decisions taken with reservations. Remove an entry when it is answered
+and the answer is recorded in the ADR.
+
+- Discovery (ADR-0002, #32): a reader finds its grants in a grant
+  directory per reader, at an address that follows from its WebID. Is
+  that the fitting way in Solid, or should notifications (Linked Data
+  Notifications) or an existing discovery mechanism such as type
+  indexes be used from the start? What we are unsure about: we add a
+  document of our own design where the ecosystem may already have a
+  convention, and the directory can be out of date.
 
 ## Not verified on a server
 
