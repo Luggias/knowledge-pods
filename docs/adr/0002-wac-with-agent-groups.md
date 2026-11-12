@@ -1,5 +1,5 @@
 ---
-summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and their agent's; a reader learns its grants from a grant directory the owner tool writes per reader, derived from the ACLs and deciding nothing; privacy.md holds policy and can only propose changes to them.
+summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and either their default agent (every role) or one role agent, as the owner chooses; a reader learns its grants from a grant directory the owner tool writes per agent, derived from the ACLs and deciding nothing; privacy.md holds policy and can only propose changes to them.
 read_when:
   - Writing or generating ACLs, group documents or privacy.md.
   - Mapping roles or contexts to who may read a container.
@@ -67,10 +67,13 @@ Concretely:
   These are structured data: a form is safer than free text, where a
   mistyped WebID would be an access error. The owner tool writes the
   result straight into the Pod.
-- The owner names people. For every person the owner tool looks up the
-  person's agents in the person's profile and enters the person's own
-  WebID and the agent WebIDs as members or readers (ADR-0007). The
-  group document records which person each agent WebID belongs to.
+- The owner names people. For every person the owner chooses, with
+  nothing preselected, whether to share in every role or in one role.
+  The owner tool looks up the person's agents in the person's profile
+  and enters the person's own WebID and, for every role, the person's
+  default agent, or, for one role, the agent of that role (ADR-0007).
+  The group document records which person each agent WebID belongs
+  to.
 - `privacy.md` (readable by the owner and the owner's agent, changed
   only by the owner) holds policy: what the owner wants in their own
   words, the topics that require confirmation and the confidence
@@ -101,15 +104,14 @@ Concretely:
   `acl:agentGroup` with `acl:Read` and `acl:default` so that contained
   memory items inherit the grant.
 - A topic can also be granted to a single person. The ACL then carries
-  `acl:agent` lines for the WebID of that person and of that person's
-  agent next to the `acl:agentGroup` lines. Topics are the unit of
+  `acl:agent` lines for the WebID of that person and of the agent
+  chosen as above next to the `acl:agentGroup` lines. Topics are the unit of
   sharing; groups and individuals are both just readers of a topic.
 - A reader learns what is shared with it from a grant directory. For
-  every person named as a reader the owner tool writes one document in
-  the owner's Pod that lists the containers granted to that person,
-  each with the name of the group through which it is granted, or
-  marked as a grant to the individual. Only that person and their
-  agent can read it. Its address follows from the reader's WebID, so a
+  every agent WebID entered as a reader the owner tool writes one
+  document in the owner's Pod that lists the containers granted to
+  that agent. Only that agent and the person it belongs to can read
+  it. Its address follows from the agent's WebID, so a
   reader that knows the owner's Pod finds it without being told; the
   exact scheme belongs to the specification. A reader needs neither
   the ACLs nor `privacy.md`: `privacy.md` is the owner's alone, and an
@@ -122,15 +124,16 @@ Concretely:
   directories concerned with every change to groups or readers.
 - A group document lists members only and is readable by the owner, not
   by the members (subject to what the Solid server needs, see below).
-- Roles: when an agent acts for a user in a given role (for example as a
-  team member), the memory server searches only the containers that the
-  grant directory lists for that role's group, even if the same WebID is
-  also a member of other groups. A grant to an individual WebID belongs
-  to no role; containers
-  granted that way are searched in every acting context. The role is a
-  setting of the reader's memory server that the user chooses, for
-  example per project folder. The model cannot pass or change it
-  (ADR-0005).
+- Roles: the role a reader acts in is the role agent the reader's
+  session signs in as, next to the reader's default agent (ADR-0007).
+  The session reads the grant directories of these two agents and
+  nothing else: a grant in one role is out of reach of a session in
+  another role, because that session holds no credentials for it. A
+  grant in every role names the default agent and is read by every
+  session. This holds for grants to a group and to an individual
+  alike. Which role a session uses is a setting that the user
+  chooses, for example per project folder. The model cannot pass or
+  change it (ADR-0005).
 
 ### Consequences
 
@@ -165,9 +168,9 @@ Concretely:
   group document must be publicly readable, which would expose group
   membership. If so, fall back to Option 2 for the generated ACLs.
 - Good: a reader does not have to guess from refused requests what it
-  may read, and role scoping becomes possible on the reader's side: the
-  grant directory tells it which containers it reads through which
-  group.
+  may read. The grant directory names no group: the role is carried
+  by the agent the grant was made to, so a reader needs no mapping
+  between an owner's group names and its own roles.
 - Good: a reader sees its own grants only. Members of a group no longer
   see who else is in it, which an earlier draft had accepted.
 - Bad: the grant directory is a second description of access next to
@@ -203,10 +206,10 @@ Concretely:
   type indexes should be used from the start.
 - Open: which Pods a reader asks. In the prototype the reader's memory
   server is given the Pods of its collaborators by hand (#32).
-- Open: how the owner's group ("my family") relates to the role the
-  reader acts in (`acting_context`, ADR-0005). One agent WebID per
-  role (ADR-0007, noted, not decided) would settle it when the grant
-  is made: the owner enters the agent of the fitting role.
+- How the owner's group ("my family") relates to the role the reader
+  acts in was open in an earlier draft. It is settled by one agent
+  WebID per role (ADR-0007, 2026-11-12): the owner enters the agent of
+  the fitting role when the grant is made.
 - A public list of grants under pseudonymous identifiers was considered
   and rejected: WebIDs are known, so anyone can compute and compare the
   pseudonym of a given person, and the list would still reveal how many
@@ -215,15 +218,17 @@ Concretely:
   only on the first:
   1. Who may read at all: the ACL per group, enforced by the Solid
      server. Hard.
-  2. In which role a reader acts: enforced by the reader's memory
-     server from a setting the model cannot change. This keeps a
-     reader's contexts apart (no family memory in a work session). It
-     is the reader's own software, so it does not protect an owner from
-     a reader who chooses another role; for the owner the ACL remains
-     the only bound.
+  2. In which role a reader acts: the owner grants to the agent of a
+     role, and the Solid server enforces that only this agent reads.
+     A session in another role cannot reach the grant (no family
+     memory in a work session), also when its model is misled. Hard
+     between sessions, not against the person: the reader holds the
+     credentials of all their roles and can read as themselves, so an
+     owner is not protected from a reader who chooses another role on
+     purpose.
   3. What happens to an item after it was read: `onwardSharing` and
      derived items (ADR-0003, ADR-0005, #34). Soft.
-  WAC itself has no notion of role.
+  WAC itself has no notion of role; the role is an identity.
 
 ## Pros and cons of the options
 
