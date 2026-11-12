@@ -133,15 +133,16 @@ from the owner's decisions.
   append to; a contact could then leave a message in the name of
   another contact, for example an answer that names the wrong agent.
 - The owner tool creates the container and its ACL when the owner
-  confirms a person as a contact. Its address follows from the WebID
+  confirms a person as a contact, which happens through an invitation
+  that both sides confirm (ADR-0009). Its address follows from the WebID
   of that person's contact agent, so the sender finds it without being
   told. The address book therefore keeps the contact agent's WebID
   next to the person's.
 - Two checks on the content, made by the owner tool. An agent WebID
-  named in an answer is entered only if the profile of the person
-  lists it (ADR-0007): the message is a hint, the profile is the
-  source. And an answer counts only if it carries the identifier of a
-  request the owner tool sent.
+  named in an answer is entered only if the profile of the person or
+  the role view shown to the owner lists it (ADR-0007, ADR-0009): the
+  message is a hint, these two are the source. And an answer counts
+  only if it carries the identifier of a request the owner tool sent.
 - Later extension: signed messages. The sender's contact agent signs
   a message with a key whose public part is in its profile, and the
   receiver checks the signature. The proof is then part of the message
@@ -154,9 +155,10 @@ from the owner's decisions.
   canonical form of the message to sign, binding to the receiver,
   protection against replay and a rule for changing keys. None of it
   is checked against existing signature formats yet.
-- Known contacts are the people in the owner's address book. A first
-  contact still needs the WebID to be exchanged by hand; a request
-  from an unknown WebID is refused by the Solid server.
+- Known contacts are the people in the owner's address book. Two
+  people become contacts of each other through an invitation link
+  (ADR-0009); a request from an unknown WebID is refused by the Solid
+  server.
 - The same inbox is the place for the notifications about grants and
   revocations that ADR-0002 records as the later extension of
   discovery.
@@ -164,8 +166,8 @@ from the owner's decisions.
 ### The role request, step by step
 
 1. Amelia shares a topic with Lukas in the owner tool and finds no
-   fitting role in his profile. She chooses "ask for a role" and
-   names what the role is for.
+   fitting role among those he has shown her (ADR-0009). She chooses
+   "ask for a role" and names what the role is for.
 2. Her owner tool writes the request into her outbox. Her contact
    agent finds it there and appends a message to her container in
    Lukas's inbox. The message
@@ -259,8 +261,8 @@ exists, Amelia that the grant is made. Neither agent can do either.
   sender, because it does not word what is sent.
 - Bad: a fixed list of reasons does not fit every case. The owner's
   own note covers the rest, and an owner can reveal too much in it.
-- Bad: every created role adds to the public list of roles in the
-  profile (ADR-0007).
+- A created role is shown to the contact who asked for it, not to
+  everyone (ADR-0009).
 - Bad: `privacy.md` so far describes what the owner shares. To judge
   a role request it also has to say which roles the owner accepts as
   a reader. That widens its format (#30).
@@ -369,6 +371,7 @@ exists, Amelia that the grant is made. Neither agent can do either.
 - Related issues: #23 (group agent), #25 (owner interface and CLI),
   #30 (format of `privacy.md`), #32 (discovery), #37 (confirmation
   modes), #12 (Solid server)
+- ADR-0009 (how two people become contacts, who sees which roles)
 - ADR-0001 (direct communication after the prototype), ADR-0002
   (proposals need confirmation, grant directory), ADR-0005 (foreign
   text is data), ADR-0007 (agent WebIDs, owner tool, sign-in)

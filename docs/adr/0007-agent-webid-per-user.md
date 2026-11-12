@@ -71,11 +71,12 @@ Concretely:
 - A user can add role agents: one agent WebID per role the user acts
   in, for example a work agent and a family agent. Roles are optional;
   a user without roles has the default agent only.
-- The user's profile lists the user's agents and marks which one is
-  the default and what role each other one stands for. The properties
-  are part of the vocabulary and not named here. After the prototype
-  the profile also names a contact agent (ADR-0008), which is not a
-  memory agent and reads no memory.
+- The user's public profile names the default agent. Role agents and
+  what each role stands for are not public: the user shows them per
+  contact in a role view (ADR-0009; an earlier draft listed all agents
+  in the profile). The properties are part of the vocabulary and not
+  named here. After the prototype the profile also names a contact
+  agent (ADR-0008), which is not a memory agent and reads no memory.
 - The memory server signs in with agent WebIDs and holds only their
   credentials, never the user's.
 - The role a session acts in is the role agent it signs in as. This is
@@ -106,7 +107,10 @@ Concretely:
   - In one role: the owner tool enters the person's own WebID and the
     agent of that role. A session in another role, or in none, holds
     no credentials that read it.
-  The owner tool reads the agents from the person's profile. The group
+  The owner tool reads the default agent from the person's profile
+  and the role agents from the role view the person showed to the
+  owner. Sharing in one role therefore needs a role the person has
+  shown; otherwise the owner shares in every role. The group
   document records which person each agent WebID belongs to, so that
   the owner's overview shows people.
 - What is shared with a person is readable by the person signed in as
@@ -115,7 +119,9 @@ Concretely:
   outside the system. The owner enters it once in the owner tool,
   which loads the profile and shows the name and the agents for
   confirmation, and then keeps the person as a contact in an address
-  book in the owner's Pod. There is no directory of users.
+  book in the owner's Pod. There is no directory of users. After the
+  prototype two people become contacts through an invitation link
+  (ADR-0009).
 - A reader's memory server makes its requests to other owners' Pods
   under the agent WebIDs the session is signed in as.
 - `prov:wasAttributedTo` (ADR-0004) carries the agent WebID for an item
@@ -150,7 +156,7 @@ reader's own software. With one agent per role the owner decides the
 role when the grant is made, and the Solid server enforces it. A grant
 directory (ADR-0002, #32) exists per agent.
 
-When an owner finds no fitting role in a person's profile, the owner
+When an owner finds no fitting role among those a person has shown, the owner
 shares with every role or asks the person for a role. The request is
 made outside the system in the prototype and through the contact agent
 afterwards (ADR-0008).
@@ -219,8 +225,9 @@ the tools and everything else in the memory server.
   session in the other role or read as themselves. It also holds only
   if a session cannot reach the credentials of the other roles, which
   depends on where credentials are stored (open, below).
-- Bad: the profile is public, so the roles a person has defined are
-  public too.
+- The roles a person has defined are not public; who sees which role
+  is decided per contact (ADR-0009). What stays visible, and what that
+  costs, is listed there.
 - Bad: an owner has to understand the roles of the person they share
   with. A wrong choice shares too widely (every role) or is not found
   by the session that needs it.
@@ -322,6 +329,7 @@ the tools and everything else in the memory server.
 - ADR-0001 (indirect collaboration in the prototype, Project Pod),
   ADR-0002 (who writes group documents and ACLs, grant directory),
   ADR-0004 (provenance), ADR-0005 (memory server, one instance per
-  user, acting context), ADR-0008 (contact agent, role requests)
+  user, acting context), ADR-0008 (contact agent, role requests),
+  ADR-0009 (contacts by invitation, role views)
 - Solid-OIDC: https://solidproject.org/TR/oidc
 - WAC: https://solidproject.org/TR/wac
