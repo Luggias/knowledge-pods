@@ -14,7 +14,7 @@ and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
 Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0008 in PR #28, the architecture page in PR #35.
+PR #27, ADR-0004 to ADR-0009 in PR #28, the architecture page in PR #35.
 
 ## Limitations to state openly
 
@@ -129,6 +129,19 @@ levels, worked out in ADR-0002:
   confirmed once against the profile and kept in an address book in
   the owner's Pod. There is no directory of users, by design of Solid:
   ADR-0007.
+- Two people become contacts through an invitation link with a
+  one-time code, opened by the invited person's own owner tool and
+  confirmed on both sides (designed, built after the prototype). The
+  code is a permission in the inviting person's Pod, not a sign-in.
+  The roles of a person are not public: they are shown per contact in
+  a role view, so that which areas of life someone keeps apart is
+  itself shared by relationship. Limits to state: the WebID document
+  of a role agent stays readable and its WebID appears as the author
+  of items, so only the list and the meaning of roles are hidden;
+  sharing in one role needs a contact; a link can be intercepted:
+  ADR-0009.
+- The owner tool has to work as a web app and as a locally deployed
+  app; what differs between the two is recorded for #25: ADR-0009.
 - The general rule behind the acting context and the agent WebID: a
   setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
