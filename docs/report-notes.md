@@ -106,7 +106,10 @@ levels, worked out in ADR-0002:
   sharing comes from the owner's decisions, not from incoming text.
   What is sent to another person is put together by code from fields
   the owner chose, never worded by the model; a refusal can carry a
-  reason from a fixed list and a note the owner typed.
+  reason from a fixed list and a note the owner typed. The sender of
+  a message is known from the container it lies in (one per contact,
+  enforced by the Solid server); signed messages are the later
+  extension, and both together would be the cleanest design.
   Limits: a third identity per user, and an inbox that known contacts
   write to: ADR-0008.
 - A role is an agent WebID (2026-11-12). Every user has a default
