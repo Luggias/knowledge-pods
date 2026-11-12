@@ -37,9 +37,10 @@ what the system does about each.
 The report should show for every rule whether the Solid server, our
 code or a model enforces it. The table is on the architecture page
 (view "Guardrails"). The classification and `onwardSharing` are soft;
-the report says so. Role scoping in `recall` was soft while the model
-passed the role and is enforced in code since the role is a setting
-(see "Decisions worth explaining").
+the report says so. Role scoping in `recall` went through three
+stages: soft while the model passed the role, enforced in our code
+when the role became a setting, and enforced by the Solid server since
+a role is an agent WebID (see "Decisions worth explaining").
 
 ## How far contextual integrity is supported
 
@@ -49,10 +50,11 @@ levels, worked out in ADR-0002:
 
 1. Who may read at all: ACL per group, enforced by the Solid server.
    Guaranteed.
-2. In which role a reader acts: a setting of the reader's memory
-   server that the model cannot change (ADR-0005). It keeps a reader's
-   contexts apart; it does not protect an owner from a reader who
-   chooses another role.
+2. In which role a reader acts: the owner grants to the agent of a
+   role and the Solid server enforces it (ADR-0007). A session in
+   another role cannot reach the grant. Hard between sessions, not
+   against the person, who holds the credentials of all their roles
+   and can read as themselves.
 3. What happens after reading: `onwardSharing` and derived items.
    Supported, not enforced.
 
@@ -74,9 +76,11 @@ levels, worked out in ADR-0002:
     for access rules.
   - Limit: the setting keeps the contexts of one reader apart. It does
     not protect an owner from a reader who sets another role on
-    purpose; only the ACLs do.
-- The memory server signs in with an agent WebID of its own, one per
-  user, and holds no `acl:Control`; group documents and ACLs are
+    purpose; only the ACLs do. Since 2026-11-12 the setting names the
+    role agent a session signs in as (next entry but two).
+- The memory server signs in with an agent WebID of its own (one per
+  user at first, a default agent plus role agents since 2026-11-12)
+  and holds no `acl:Control`; group documents and ACLs are
   changed only by the owner tool signed in as the user. The reason is
   least privilege: the process that receives text from other people's
   memory cannot change who reads what. Limit: the agent still reads
@@ -101,6 +105,20 @@ levels, worked out in ADR-0002:
   sharing comes from the owner's decisions, not from incoming text.
   Limits: a third identity per user, and an inbox that known contacts
   write to: ADR-0008.
+- A role is an agent WebID (2026-11-12). Every user has a default
+  agent and can add one agent per role; an owner shares with a person
+  in every role (default agent) or in one role (that agent), with
+  nothing preselected. Reason: the earlier design matched the owner's
+  group names against the reader's role names, which nothing defined,
+  and left the separation to the reader's software. Limits: more
+  identities, roles are public in the profile, owners have to
+  understand the reader's roles, and the separation does not hold
+  against the person. Open: what a role agent may do in the user's
+  own Pod: ADR-0007, ADR-0002.
+- People are found by hand: a WebID is passed on outside the system,
+  confirmed once against the profile and kept in an address book in
+  the owner's Pod. There is no directory of users, by design of Solid:
+  ADR-0007.
 - The general rule behind the acting context and the agent WebID: a
   setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
