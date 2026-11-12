@@ -1,0 +1,248 @@
+---
+summary: After the prototype every user has a contact agent with a WebID of its own that sends and receives requests through an inbox in the Pod, first of all the request to create a role; it reads the inbox and privacy.md, never memory, and only proposes; the owner tool creates the role after the owner confirmed; observations about the owner's decisions are kept in a file of their own as hints, never as rules.
+read_when:
+  - Proposing or building direct agent-to-agent communication, an inbox or a message format.
+  - Creating roles or agent WebIDs for a user, or changing who may do so.
+  - Letting an agent learn from the owner's sharing decisions or decide with less confirmation.
+---
+
+# 0008. Contact agent and role requests
+
+- Status: proposed
+- Date: 2026-11-12
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: none yet
+
+## Context and problem statement
+
+With one agent WebID per role (ADR-0007, preferred direction, not yet
+recorded as decided) an owner shares a topic with a person in every
+role or in one role. A role exists only once the person created an
+agent for it. When Amelia wants to share with Lukas in a role he has
+not defined, she can share with every role, pick the closest one, or
+ask him outside the system to create one. The first two lose the
+separation the roles are for; the third leaves the system.
+
+Direct exchange between agents is a core feature the project wants to
+show (Lukas, 2026-11-12). ADR-0001 allows it after the prototype and
+leaves open what it is used for and how. This ADR designs the first
+use: the request to create a role. It is designed now and built after
+the core prototype; ADR-0001 stays valid, and in the prototype the
+request is made outside the system.
+
+## Decision drivers
+
+- Least privilege: a process that reads text written by other people
+  must hold as few rights as possible (ADR-0007)
+- No change to identities or access without the owner (ADR-0002)
+- No service that has to be online all the time (ADR-0001)
+- An agent that can be addressed by other users' agents
+- Decisions that need less of the owner over time, without an agent
+  shifting the basis of its own decisions
+
+## Considered options
+
+Who sends and receives a request:
+
+1. The person, through the owner tool, with their own WebID
+2. The person's default memory agent
+3. A contact agent with a WebID of its own
+
+Who may write into the inbox:
+
+1. Known contacts only
+2. Every signed-in WebID
+3. Everyone, with unknown senders in quarantine
+
+Where observations about the owner's decisions are kept:
+
+1. A section in `privacy.md` written by the agent
+2. A file of its own, fed from the owner's confirmed and refused
+   proposals
+3. A file of its own with free text, also from the course of requests
+
+## Decision outcome
+
+Chosen: a contact agent with a WebID of its own, an inbox that known
+contacts may write to, and a file of observations fed from the owner's
+decisions.
+
+### The contact agent
+
+- Every user has three kinds of identity: their own WebID, at least
+  one memory agent (ADR-0007) and one contact agent. The profile names
+  the contact agent and its inbox as the address for requests.
+- Rights in the user's own Pod: Read on the inbox, Read on
+  `privacy.md`, Read on the observations file. No access to
+  `/memory/`, no `acl:Control`, no account credentials. It cannot
+  create a WebID, change a profile, a group document or an ACL.
+- It does two things. It sends requests that the owner started in the
+  owner tool. It reads incoming requests, compares them with
+  `privacy.md` and the observations, and writes a proposal for the
+  owner.
+- It proposes, the owner tool executes. A proposal changes nothing.
+  After the owner confirmed it in the owner tool, the owner tool,
+  signed in as the user, carries it out. This is the rule of ADR-0002
+  for proposals from `privacy.md`, applied to roles.
+- It does not have to run all the time. The inbox is a container in
+  the Pod and keeps messages; the contact agent works when the user's
+  machine runs.
+- An incoming message is data, never an instruction. The contact
+  agent's model reads it marked as text of another person, as
+  `recall` does with items of other owners (ADR-0005).
+
+### The inbox
+
+- A container in the user's Pod. Known contacts have `acl:Append`:
+  they can add a message and can neither read nor change what is
+  there. The contact agent and the owner have Read.
+- Known contacts are the people in the owner's address book. A first
+  contact still needs the WebID to be exchanged by hand; a request
+  from an unknown WebID is refused by the Solid server.
+- The same inbox is the place for the notifications about grants and
+  revocations that ADR-0002 records as the later extension of
+  discovery.
+
+### The role request, step by step
+
+1. Amelia shares a topic with Lukas in the owner tool and finds no
+   fitting role in his profile. She chooses "ask for a role" and
+   names what the role is for.
+2. Her owner tool hands the request to her contact agent, which
+   appends a message to Lukas's inbox. The message is structured:
+   sender, kind of request, proposed name of the role, purpose in one
+   sentence, and the kind of topic to be shared. It carries no memory
+   content.
+3. Lukas's contact agent reads the message, `privacy.md` and the
+   observations. It writes one of three proposals: create a new role,
+   use an existing role, or refuse.
+4. Lukas sees the request and the proposal in his owner tool and
+   confirms, changes or refuses it. Nothing happens before that, in
+   no confirmation mode (#37).
+5. For a new role his owner tool creates the agent: WebID, client
+   credentials and the entry in the profile (ADR-0007).
+6. His contact agent appends the answer to Amelia's inbox: the WebID
+   of the agent to enter, or a refusal without a reason.
+7. Amelia's owner tool shows the answer. She confirms the grant, and
+   her owner tool enters the agent in the group document or ACL
+   (ADR-0002).
+
+Two people confirm, each for their own side: Lukas that the role
+exists, Amelia that the grant is made. Neither agent can do either.
+
+### Observations about the owner's decisions
+
+- A file next to `privacy.md`, for example `sharing-notes.md`. The
+  owner tool writes it, not the contact agent: one entry for every
+  proposal the owner confirmed, changed or refused, with what was
+  proposed and what the owner did.
+- It is a hint for later proposals, never a rule. `privacy.md` stays
+  the owner's policy and is changed only by the owner (ADR-0002).
+- The owner can read, change and delete every entry.
+- Text from incoming messages is not copied into it. What another
+  person wrote can therefore not become the basis of a later
+  proposal.
+- Whether a proposal that matches earlier decisions may be applied
+  without asking is a matter of the confirmation modes (#37). The
+  mode is chosen by the owner and is never switched by a model.
+
+### Consequences
+
+- Good: the process that reads requests from other people can read no
+  memory. This is a harder separation than in ADR-0007, where the
+  memory agent reads foreign items and the user's own memory.
+- Good: direct exchange between agents without a central service and
+  without a protocol endpoint that has to be reachable.
+- Good: a missing role no longer forces a coarser grant.
+- Bad: a third identity per user, with credentials of its own and an
+  entry in the public profile.
+- Bad: the inbox is a place in the Pod that others write to. Limited
+  to known contacts, and still a way to send text that a model reads.
+  The contact agent's rights bound the damage: it can write a
+  misleading proposal, and the owner sees the original request next
+  to it.
+- Bad: a refusal or a missing answer tells the sender something about
+  the receiver. A request also tells the receiver what the sender
+  intends to share. Both are accepted between known contacts.
+- Bad: every created role adds to the public list of roles in the
+  profile (ADR-0007).
+- Bad: `privacy.md` so far describes what the owner shares. To judge
+  a role request it also has to say which roles the owner accepts as
+  a reader. That widens its format (#30).
+- Not in the prototype. Until this is built, a role is asked for
+  outside the system, and an owner without a fitting role to choose
+  shares with every role.
+- Open: the message format and vocabulary. An existing one is to be
+  used where it fits (Linked Data Notifications for delivery,
+  ActivityStreams for the kind of message); not checked yet.
+- Open: further kinds of request over the same path, for example
+  asking for access to a topic or announcing a revocation.
+- Open: how this relates to the group agent (#23) and to the identity
+  of the Project Pod (ADR-0001).
+- Open: whether `acl:Append` for a list of contacts on an inbox
+  container behaves as assumed on the chosen server (#12).
+- Depends on one agent WebID per role being decided in ADR-0007. With
+  one agent per user there is no role to ask for.
+
+## Pros and cons of the options
+
+### Sender and receiver: the person through the owner tool
+
+- Good: no further identity; least to build.
+- Bad: no agent takes part. Requests wait until the person opens the
+  owner tool, and nothing compares them with `privacy.md`.
+
+### Sender and receiver: the default memory agent
+
+- Good: no third identity.
+- Bad: the agent that reads requests from other people also reads and
+  writes the user's memory. A misled agent has more to work with.
+
+### Sender and receiver: a contact agent
+
+- Good: fewest rights where foreign text is read; one address per
+  user for everything that is asked of them.
+- Bad: one more identity and set of credentials.
+
+### Inbox: known contacts only
+
+- Good: little room for unwanted messages; the ACL enforces it.
+- Bad: no first contact through the system.
+
+### Inbox: every signed-in WebID
+
+- Good: first contact without preparation.
+- Bad: anyone can leave text for the contact agent's model.
+
+### Inbox: everyone, with quarantine
+
+- Good: both of the above; unknown senders are seen by the person
+  only, not by the agent.
+- Bad: two containers with different rules and more to build. A
+  possible later step.
+
+### Observations: a section in `privacy.md`
+
+- Good: one file for everything about sharing.
+- Bad: the agent writes into the file its own check reads, and
+  ADR-0002 would have to allow that.
+
+### Observations: a file fed from the owner's decisions
+
+- Good: the source cannot be influenced by the agent or by a sender.
+- Bad: one more file; no free remarks.
+
+### Observations: a file with free text
+
+- Good: richest.
+- Bad: content of requests can flow into later proposals.
+
+## Links
+
+- Related issues: #23 (group agent), #25 (owner interface and CLI),
+  #30 (format of `privacy.md`), #32 (discovery), #37 (confirmation
+  modes), #12 (Solid server)
+- ADR-0001 (direct communication after the prototype), ADR-0002
+  (proposals need confirmation, grant directory), ADR-0005 (foreign
+  text is data), ADR-0007 (agent WebIDs, owner tool, sign-in)
+- Linked Data Notifications: https://www.w3.org/TR/ldn/

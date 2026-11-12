@@ -98,7 +98,9 @@ only indirectly, through shared memory (ADR-0001). An agent WebID gives
 an agent an address of its own, which direct communication needs. After
 the prototype, agents may communicate directly over an existing
 protocol. Which protocol, and where messages arrive, is not decided
-here.
+here. ADR-0008 designs the first use: a contact agent per user, a
+third kind of identity next to the user and the memory agent, that
+asks for and proposes roles through an inbox in the Pod.
 
 Later extension to Option 3: the list of agents in the profile gets
 one entry per harness, each with its own credentials. ACLs and
