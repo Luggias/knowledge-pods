@@ -60,8 +60,10 @@ Concretely:
   which let the model name the role, and with it which memory is
   searched. The acting context is a setting of the memory server that
   the user chooses, for example per project folder, in the
-  configuration, the CLI or the owner interface. The server searches
-  only the containers granted to that role's group (ADR-0002). The same
+  configuration, the CLI or the owner interface. The setting names
+  the role agent the session signs in as, next to the user's default
+  agent (ADR-0007); the server searches what was granted to these two
+  (ADR-0002). The same
   holds for the confirmation mode (#37): settings that decide what is
   read or released are never reachable through a tool call.
 - What `recall` returns:
@@ -96,8 +98,9 @@ Concretely:
   single item to where others can read it.
 - Each user runs their own instance of the MCP server (the "memory
   server" in ADR-0002). It acts for that one user. It signs in to Solid
-  servers with the user's agent WebID and holds the credentials of that
-  WebID only, not the user's own (ADR-0007). It has no `acl:Control`
+  servers with the user's agent WebIDs, the default agent and the
+  role agent of the session, and holds their credentials only, not the
+  user's own (ADR-0007). It has no `acl:Control`
   and cannot change group documents or ACLs.
 - All classification, policy checks and escalation ("ask the user") happen
   in the server. The harness only calls tools; it cannot bypass the Pod's

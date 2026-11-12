@@ -15,8 +15,8 @@ read_when:
 
 ## Context and problem statement
 
-With one agent WebID per role (ADR-0007, preferred direction, not yet
-recorded as decided) an owner shares a topic with a person in every
+With a default agent and one agent WebID per role (ADR-0007) an owner
+shares a topic with a person in every
 role or in one role. A role exists only once the person created an
 agent for it. When Amelia wants to share with Lukas in a role he has
 not defined, she can share with every role, pick the closest one, or
@@ -69,8 +69,11 @@ decisions.
 
 ### The contact agent
 
-- Every user has three kinds of identity: their own WebID, at least
-  one memory agent (ADR-0007) and one contact agent. The profile names
+- Every user has three kinds of identity: their own WebID, memory
+  agents (a default agent and optional role agents, ADR-0007) and
+  exactly one contact agent. Once this stage is built the contact
+  agent is set up for every user together with the default agent and
+  cannot be left out; in the prototype there is none. The profile names
   the contact agent and its inbox as the address for requests.
 - Rights in the user's own Pod: Read on the inbox, Read on
   `privacy.md`, Read on the observations file. No access to
@@ -181,8 +184,9 @@ exists, Amelia that the grant is made. Neither agent can do either.
   of the Project Pod (ADR-0001).
 - Open: whether `acl:Append` for a list of contacts on an inbox
   container behaves as assumed on the chosen server (#12).
-- Depends on one agent WebID per role being decided in ADR-0007. With
-  one agent per user there is no role to ask for.
+- Builds on the role agents of ADR-0007. A new role concerns only the
+  owner who asked for it: grants made in every role name the default
+  agent and are unaffected.
 
 ## Pros and cons of the options
 

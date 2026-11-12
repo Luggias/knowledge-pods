@@ -1,12 +1,13 @@
 ---
-summary: The memory server signs in to Solid servers with an agent WebID of its own, one per user, not with the user's WebID; it holds no acl:Control, so group documents and ACLs are changed only by the owner tool signed in as the user; it signs in with client credentials behind one sign-in module; one WebID per harness or per role is a possible later extension.
+summary: The memory server signs in to Solid servers with an agent WebID of its own, not with the user's WebID; every user has a default agent and can add one agent per role, so an owner shares with a person in every role or in one role and the Solid server enforces it; agents hold no acl:Control, so group documents and ACLs are changed only by the owner tool signed in as the user; sign-in uses client credentials behind one sign-in module; one WebID per harness is a possible later extension.
 read_when:
   - Implementing sign-in of the memory server, the CLI or the owner interface.
   - Writing group documents or ACLs (whose WebID is entered as a reader).
   - Proposing agent-to-agent communication, a group agent or sharing with a single agent.
+  - Creating roles, choosing the role a session acts in, or sharing with a person in one role.
 ---
 
-# 0007. One agent WebID per user for the memory server
+# 0007. Agent WebIDs for the memory server: a default agent and one per role
 
 - Status: proposed
 - Date: 2026-11-11
@@ -46,6 +47,8 @@ Identity:
 1. The memory server signs in with the user's own WebID
 2. One agent WebID per user, separate from the user's WebID
 3. One agent WebID per harness (Claude Code, Codex and so on)
+4. A default agent WebID per user plus one agent WebID per role the
+   user acts in
 
 Sign-in without a browser:
 
@@ -54,21 +57,34 @@ Sign-in without a browser:
 
 ## Decision outcome
 
-Identity: "Option 2", built so that Option 3 is an extension and not a
-redesign. Sign-in: "Option 1", behind one sign-in module so that
+Identity: "Option 4" (2026-11-12; Option 2 was chosen on 2026-11-11
+and is its case without roles), built so that Option 3 is an extension
+and not a redesign. Sign-in: "Option 1", behind one sign-in module so that
 Option 2 can be added later.
 
 Concretely:
 
-- Every user has two identities: their own WebID, which stands for the
-  person, and an agent WebID, which stands for the software acting for
-  them.
-- The user's profile lists the user's agents. The list has exactly one
-  entry in the prototype. The property that links person and agent is
-  part of the vocabulary and not named here.
-- The memory server signs in with the agent WebID and holds only the
-  credentials of that WebID, never the user's.
-- In the user's own Pod the agent WebID gets `acl:Read` and `acl:Write`
+- Every user has their own WebID, which stands for the person, and
+  agent WebIDs, which stand for the software acting for them.
+- Every user has exactly one default agent. It is set up with the Pod
+  and cannot be left out.
+- A user can add role agents: one agent WebID per role the user acts
+  in, for example a work agent and a family agent. Roles are optional;
+  a user without roles has the default agent only.
+- The user's profile lists the user's agents and marks which one is
+  the default and what role each other one stands for. The properties
+  are part of the vocabulary and not named here. After the prototype
+  the profile also names a contact agent (ADR-0008), which is not a
+  memory agent and reads no memory.
+- The memory server signs in with agent WebIDs and holds only their
+  credentials, never the user's.
+- The role a session acts in is the role agent it signs in as. This is
+  the acting context of ADR-0005: a setting of the memory server that
+  the user chooses, never reachable through a tool call. A session
+  with a role signs in as that role agent and as the default agent; a
+  session without a role signs in as the default agent only. No
+  session signs in as two role agents.
+- In the user's own Pod the default agent gets `acl:Read` and `acl:Write`
   on `/memory/` and everything below it, and `acl:Read` on
   `privacy.md`. It gets `acl:Control` nowhere. It can therefore neither
   read nor change an ACL, and it cannot change a group document.
@@ -77,15 +93,31 @@ Concretely:
   the user's own WebID. The owner tool is started by the user. It is
   not reachable through a tool call, following the rule of ADR-0005 for
   settings that decide what is read or released.
-- Sharing stays a statement about people. The owner names a person; the
-  owner tool looks up that person's agents in the person's profile and
-  enters the person's own WebID and the agent WebIDs as members of the
-  group (ADR-0002). What is shared with a person is therefore readable
-  by the person signed in as themselves, for example in a browser, and
-  by their agent. The group document records which person each agent
-  WebID belongs to, so that the owner's overview shows people.
+- What a role agent may read and write in the user's own Pod is not
+  decided (see Consequences). Until it is, this ADR describes the
+  rights of the default agent only.
+- Sharing stays a statement about people. The owner names a person
+  from their address book and chooses, with nothing preselected,
+  whether to share with that person in every role or in one role:
+  - In every role: the owner tool enters the person's own WebID and
+    the person's default agent. Every session of that person reads it,
+    because every session also signs in as the default agent. A role
+    the person adds later needs no change on the owner's side.
+  - In one role: the owner tool enters the person's own WebID and the
+    agent of that role. A session in another role, or in none, holds
+    no credentials that read it.
+  The owner tool reads the agents from the person's profile. The group
+  document records which person each agent WebID belongs to, so that
+  the owner's overview shows people.
+- What is shared with a person is readable by the person signed in as
+  themselves, for example in a browser, in both cases.
+- How an owner learns the WebID of a person: the person passes it on
+  outside the system. The owner enters it once in the owner tool,
+  which loads the profile and shows the name and the agents for
+  confirmation, and then keeps the person as a contact in an address
+  book in the owner's Pod. There is no directory of users.
 - A reader's memory server makes its requests to other owners' Pods
-  under the reader's agent WebID.
+  under the agent WebIDs the session is signed in as.
 - `prov:wasAttributedTo` (ADR-0004) carries the agent WebID for an item
   the memory server wrote and the user's WebID for an item the user
   entered by hand.
@@ -109,17 +141,19 @@ one agent of a person and not with another. Nothing in the structure
 changes; the cost is one more identity to set up and to enter per
 harness.
 
-Noted, not decided: the list of agents can also be ordered by role
-instead of by harness, one agent WebID per role a person acts in (for
-example a work agent and a family agent). An owner then enters only
-the agent of the fitting role in a group, and the Solid server
-enforces the separation of roles that ADR-0002 leaves to a setting of
-the reader's memory server: a work session does not hold the
-credentials that read family memory. This is the preferred direction
-(Lukas, 2026-11-11). How a reader finds what is shared with it is
-settled apart from it, by a grant directory per reader (ADR-0002,
-#32); with one agent WebID per role there would be one directory per
-agent.
+Why roles are agents (decided 2026-11-12, noted as the preferred
+direction the day before): an earlier draft kept the role as a setting
+of the reader's memory server and matched it against the names of the
+owner's groups. Nothing said how an owner's group "family" relates to
+a reader's role "private", and the separation was enforced only by the
+reader's own software. With one agent per role the owner decides the
+role when the grant is made, and the Solid server enforces it. A grant
+directory (ADR-0002, #32) exists per agent.
+
+When an owner finds no fitting role in a person's profile, the owner
+shares with every role or asks the person for a role. The request is
+made outside the system in the prototype and through the contact agent
+afterwards (ADR-0008).
 
 ### Sign-in
 
@@ -173,13 +207,36 @@ the tools and everything else in the memory server.
 - Good: an item shows whether an agent or the user wrote it.
 - Good: an agent is addressable; the group agent and the Project Pod
   need no special case.
-- Bad: two identities and two sign-ins to set up per user.
+- Good: the role a memory item is shared for is part of the grant and
+  is enforced by the Solid server, not by a setting of the reader.
+- Good: a grant in every role does not grow with the reader's roles
+  and needs no follow-up when the reader adds one.
+- Bad: at least two identities and two sign-ins to set up per user,
+  and one more of each per role.
+- Bad: the separation of roles holds between sessions, not against the
+  person. All credentials of a person are on that person's machine; a
+  person who wants to read family memory during work can start a
+  session in the other role or read as themselves. It also holds only
+  if a session cannot reach the credentials of the other roles, which
+  depends on where credentials are stored (open, below).
+- Bad: the profile is public, so the roles a person has defined are
+  public too.
+- Bad: an owner has to understand the roles of the person they share
+  with. A wrong choice shares too widely (every role) or is not found
+  by the session that needs it.
+- Open: what a role agent may read and write in the user's own Pod.
+  Either every agent reads all of the user's own memory, and roles
+  separate only what others shared; or the owner assigns own topics
+  to roles and a role agent reads and writes only those. The second
+  touches ADR-0003 and the hold-back rule and decides which agent a
+  session writes as. To decide together with the hold-back rule.
+- Open: whether a session may combine roles, what happens to grants
+  when a role is renamed or deleted, and how many roles a person can
+  sensibly keep.
 - Bad: a grant names an agent WebID. When a person replaces their
   agent, every owner who shares with that person has to enter the new
   WebID. The owner tool can read the profiles again; when it does so is
   open.
-- Bad: the profile is public, so the list of a person's agents is
-  public too.
 - Bad: the owner tool trusts the profile of the person it shares with.
   Accepted: the person controls their own profile, and naming a wrong
   agent there only harms themselves.
@@ -225,6 +282,15 @@ the tools and everything else in the memory server.
 - Good: provenance and an address for the agent.
 - Bad: a second identity per user; grants depend on it.
 
+### Option 4: a default agent plus one agent WebID per role
+
+- Good: everything of Option 2; in addition "share with this person in
+  this role" can be expressed and is enforced by the Solid server.
+- Good: no mapping between an owner's group names and a reader's role
+  names is needed.
+- Bad: more identities and credentials; roles are public; owners have
+  to choose a role.
+
 ### Option 3: one agent WebID per harness
 
 - Good: the only option in which "share with this agent" can be
@@ -254,7 +320,8 @@ the tools and everything else in the memory server.
 - Issue #31; related #12 (Solid server), #23 (group agent), #25 (owner
   interface and CLI), #32 (discovery)
 - ADR-0001 (indirect collaboration in the prototype, Project Pod),
-  ADR-0002 (who writes group documents and ACLs), ADR-0004
-  (provenance), ADR-0005 (memory server, one instance per user)
+  ADR-0002 (who writes group documents and ACLs, grant directory),
+  ADR-0004 (provenance), ADR-0005 (memory server, one instance per
+  user, acting context), ADR-0008 (contact agent, role requests)
 - Solid-OIDC: https://solidproject.org/TR/oidc
 - WAC: https://solidproject.org/TR/wac
