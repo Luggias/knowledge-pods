@@ -109,7 +109,10 @@ levels, worked out in ADR-0002:
   reason from a fixed list and a note the owner typed. The sender of
   a message is known from the container it lies in (one per contact,
   enforced by the Solid server); signed messages are the later
-  extension, and both together would be the cleanest design.
+  extension, and both together would be the cleanest design. The
+  contact agent is a process of its own; it appends proposals to one
+  container and reads confirmed messages from an outbox that only the
+  owner tool writes, so it cannot invent a message.
   Limits: a third identity per user, and an inbox that known contacts
   write to: ADR-0008.
 - A role is an agent WebID (2026-11-12). Every user has a default
