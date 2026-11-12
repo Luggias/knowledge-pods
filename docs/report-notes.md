@@ -77,7 +77,8 @@ levels, worked out in ADR-0002:
   - Limit: the setting keeps the contexts of one reader apart. It does
     not protect an owner from a reader who sets another role on
     purpose; only the ACLs do. Since 2026-11-12 the setting names the
-    role agent a session signs in as (next entry but two).
+    role agent a session signs in as (see the entry on roles
+    below).
 - The memory server signs in with an agent WebID of its own (one per
   user at first, a default agent plus role agents since 2026-11-12)
   and holds no `acl:Control`; group documents and ACLs are
