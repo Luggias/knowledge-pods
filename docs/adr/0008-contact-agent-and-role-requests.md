@@ -125,13 +125,33 @@ decisions.
 5. For a new role his owner tool creates the agent: WebID, client
    credentials and the entry in the profile (ADR-0007).
 6. His contact agent appends the answer to Amelia's inbox: the WebID
-   of the agent to enter, or a refusal without a reason.
+   of the agent to enter, or a refusal. A refusal can carry a reason
+   (see "What leaves the Pod" below).
 7. Amelia's owner tool shows the answer. She confirms the grant, and
    her owner tool enters the agent in the group document or ACL
    (ADR-0002).
 
 Two people confirm, each for their own side: Lukas that the role
 exists, Amelia that the grant is made. Neither agent can do either.
+
+### What leaves the Pod
+
+- An outgoing message is put together by code from fixed fields that
+  the owner chose or confirmed in the owner tool. The contact agent's
+  model writes proposals for its own owner only; no text it wrote is
+  sent to another person. The model has read `privacy.md` and text of
+  other people, so its wording must not cross that border.
+- A refusal can carry a reason, so that the sender can adjust the
+  request (decided 2026-11-12; an earlier draft sent refusals without
+  a reason). The owner picks the reason from a fixed list, for example
+  "use the existing role named here", "purpose too broad", "not now"
+  and "no reason given". "No reason given" is preselected.
+- The owner can add a note in their own words. The owner types it;
+  the model does not draft it.
+- The model may suggest which reason from the list fits. The owner
+  sees the suggestion and decides.
+- The list of reasons is part of the message vocabulary and not fixed
+  here.
 
 ### Observations about the owner's decisions
 
@@ -165,8 +185,13 @@ exists, Amelia that the grant is made. Neither agent can do either.
   misleading proposal, and the owner sees the original request next
   to it.
 - Bad: a refusal or a missing answer tells the sender something about
-  the receiver. A request also tells the receiver what the sender
-  intends to share. Both are accepted between known contacts.
+  the receiver, a reason tells more. A request also tells the receiver
+  what the sender intends to share. Both are accepted between known
+  contacts; what a reason reveals is the owner's choice.
+- Good: a misled contact agent cannot send the owner's policy to a
+  sender, because it does not word what is sent.
+- Bad: a fixed list of reasons does not fit every case. The owner's
+  own note covers the rest, and an owner can reveal too much in it.
 - Bad: every created role adds to the public list of roles in the
   profile (ADR-0007).
 - Bad: `privacy.md` so far describes what the owner shares. To judge
