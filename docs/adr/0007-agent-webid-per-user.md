@@ -114,8 +114,10 @@ the agent of the fitting role in a group, and the Solid server
 enforces the separation of roles that ADR-0002 leaves to a setting of
 the reader's memory server: a work session does not hold the
 credentials that read family memory. This is the preferred direction
-(Lukas, 2026-11-11). It is decided together with how a reader finds
-what is shared with it (#32), because it changes that answer.
+(Lukas, 2026-11-11). How a reader finds what is shared with it is
+settled apart from it, by a grant directory per reader (ADR-0002,
+#32); with one agent WebID per role there would be one directory per
+agent.
 
 ### Sign-in
 
