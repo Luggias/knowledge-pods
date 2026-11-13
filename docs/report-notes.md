@@ -108,8 +108,10 @@ levels, worked out in ADR-0002:
   membership change rewrites every ACL of the group, so a removal can
   be in effect in some topics and not yet in others; it counts as done
   only after every ACL was read back. A point for the report: the WAC
-  specification leaves open how a server obtains the group document:
-  ADR-0002.
+  specification leaves open how a server obtains the group document.
+  The comparison of both options with an example, what the server
+  would have to do and what a switch changes are in the section
+  "Switching to Option 1": ADR-0002.
 - Direct exchange between agents, designed and not built in the
   prototype: every user has a contact agent with a WebID of its own
   that asks another user's contact agent for a role through an inbox
