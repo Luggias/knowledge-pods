@@ -97,6 +97,19 @@ levels, worked out in ADR-0002:
   2026-11-12. Later extension: notifications into the reader's inbox.
   Limits: a directory can be out of date, and its address may reveal
   that an owner shares with a person: ADR-0002, #32.
+- Groups are written out as `acl:agent` lines in every topic ACL, one
+  block per group, instead of `acl:agentGroup` (2026-11-13). Reason: on
+  Community Solid Server 7.1.9 `acl:agentGroup` only works with a
+  publicly readable group document, which would expose membership
+  (spike in #9). The group document stays the source of membership and
+  the owner tool brings the ACLs in line with it. `acl:agentGroup` is
+  kept as the described alternative with a condition for switching;
+  the switch changes how one module writes an ACL. Limits to state: a
+  membership change rewrites every ACL of the group, so a removal can
+  be in effect in some topics and not yet in others; it counts as done
+  only after every ACL was read back. A point for the report: the WAC
+  specification leaves open how a server obtains the group document:
+  ADR-0002.
 - Direct exchange between agents, designed and not built in the
   prototype: every user has a contact agent with a WebID of its own
   that asks another user's contact agent for a role through an inbox
@@ -207,6 +220,7 @@ and the answer is recorded in the ADR.
 Statements taken from the Solid and WAC specifications that still need
 a test against the local Solid server (#12): ACLs are not merged;
 `acl:Append` on a container allows creating and denies changing;
-container listings show the names of all items; whether a group
-document has to be public for `acl:agentGroup`. Until tested, the
-report must not present them as observed.
+container listings show the names of all items; whether `If-Match` is
+honoured for ACL documents. Until tested, the report must not present
+them as observed. Tested in a spike (#9, CSS 7.1.9): a group document
+has to be public for `acl:agentGroup`.
