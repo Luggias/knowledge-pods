@@ -1,15 +1,15 @@
 ---
-summary: Access control uses Web Access Control (WAC); readers of a topic are groups (acl:agentGroup) or individual WebIDs (acl:agent); group documents and ACLs are the source of truth for access, written by the owner tool signed in as the owner, never by the memory server; a person is entered with their own WebID and either their default agent (every role) or one role agent, as the owner chooses; a reader learns its grants from a grant directory the owner tool writes per agent, derived from the ACLs and deciding nothing; privacy.md holds policy and can only propose changes to them.
+summary: Access control uses Web Access Control (WAC); readers of a topic are groups or individual WebIDs, both written as acl:agent lines, one authorization block per group; the group document states who is a member and the owner tool brings the ACLs in line with it, signed in as the owner, never as the memory server; acl:agentGroup is kept as the described alternative with a condition for switching; a person is entered with their own WebID and either their default agent (every role) or one role agent, as the owner chooses; a reader learns its grants from a grant directory the owner tool writes per agent, derived from the ACLs and deciding nothing; privacy.md holds policy and can only propose changes to them.
 read_when:
   - Writing or generating ACLs, group documents or privacy.md.
   - Mapping roles or contexts to who may read a container.
   - Choosing or configuring the Solid server (WAC vs ACP support).
 ---
 
-# 0002. WAC with agent groups
+# 0002. WAC with groups written out per topic
 
 - Status: proposed
-- Date: 2026-11-05
+- Date: 2026-11-13
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
 
@@ -40,9 +40,32 @@ must not require touching every ACL.
 
 ## Decision outcome
 
-Chosen option: "Option 1", because WAC's `acl:agentGroup` is the standard
-way to grant access to a group, keeps membership in exactly one document
-per group, and was suggested by the supervisor as the fitting mechanism.
+Chosen option: "Option 2", because it is the one that was tested and
+keeps group membership private. Option 1 was chosen first (2026-11-05):
+`acl:agentGroup` is the standard way to grant access to a group and was
+suggested by the supervisor. A spike on Community Solid Server 7.1.9
+(#9, 2026-11-12) showed that this server reads the group document
+without credentials, so `acl:agentGroup` only works when the group
+document is publicly readable. That would expose who is in which group.
+The WAC specification does not say how a server obtains the group
+document, so other servers may behave differently.
+
+Option 1 is not discarded. It stays the described alternative, and the
+design is built so that switching to it is a different way of writing
+the ACL, not a new architecture:
+
+- The group document is the source of membership in both options.
+- The translation from groups to ACLs is one module of the owner tool.
+  Nothing else knows how a group appears in an ACL.
+- Every group has an authorization block of its own in the ACL (see
+  below). Switching replaces the `acl:agent` lines of that block by one
+  `acl:agentGroup` line.
+- Condition for switching: the Solid server reads a group document that
+  is not publicly readable, with an authorization of its own, when the
+  document lies in the owner's Pod. The test is check 1 of the spike
+  (#9), run against the server in question. It is repeated when the
+  Solid server or its version changes (#12), or after we extend the
+  server ourselves.
 
 Two servers are involved and are kept apart in this ADR: the Solid
 server hosts the Pod and enforces ACLs on every request; the memory
@@ -59,9 +82,29 @@ changes access.
 Concretely:
 
 - Group documents and ACLs in the owner's Pod are the source of truth
-  for access. There is no second description of who may read what that
-  they are derived from, so the two cannot drift apart. What is derived
-  from them, the grant directory below, never decides access.
+  for access, with separate tasks. The group document states who is a
+  member of a group. The ACL of a topic states which groups and which
+  individuals read that topic, and it is what the Solid server
+  enforces. The Solid server never reads a group document. What is
+  derived from both, the grant directory below, never decides access.
+- The group blocks of an ACL follow from the group documents, so the
+  two can differ, for example after a change that stopped half-way.
+  The group document is the desired state: on every run the owner
+  tool compares each group block with its group document and brings
+  the block in line. A change to a group writes the group document
+  first, then every ACL that has a block for the group, and reads
+  every one of them back. Only then does the change count as done.
+  Until then the owner tool shows it as not in effect yet ("removal
+  of Lukas from family not in effect in 2 of 5 topics") and completes
+  it on its next run without asking again, because the owner already
+  ordered it.
+- The group blocks belong to the owner tool. A change made to one by
+  hand is overwritten by the next run; individual grants have a block
+  of their own and are never touched by that comparison.
+- Every write to a group document or an ACL is conditional on the
+  version the owner tool read (`If-Match`). If another device of the
+  owner changed the document in between, the Solid server refuses,
+  and the owner tool reads again and compares again.
 - The owner defines groups, their members and the readers of each topic
   in the owner interface, or with CLI commands until that exists (#25).
   These are structured data: a form is safer than free text, where a
@@ -101,13 +144,27 @@ Concretely:
 - The owner tool writes one group document per group, e.g.
   `/groups/family.ttl` containing a `vcard:Group` with
   `vcard:hasMember` per WebID (each person and each of their agents),
-  and one ACL per topic container whose authorization uses
-  `acl:agentGroup` with `acl:Read` and `acl:default` so that contained
-  memory items inherit the grant.
-- A topic can also be granted to a single person. The ACL then carries
-  `acl:agent` lines for the WebID of that person and of the agent
-  chosen as above next to the `acl:agentGroup` lines. Topics are the unit of
-  sharing; groups and individuals are both just readers of a topic.
+  and one ACL per topic container. The ACL has one authorization block
+  per group that reads the topic. The block carries one `acl:agent`
+  line per member, `acl:Read`, `acl:default` so that contained memory
+  items inherit the grant, and a reference to the group document it
+  was written from. The reference is how the owner tool knows which
+  lines belong to which group; the property used for it belongs to
+  the specification. It tells readers nothing, because an ACL can
+  only be read with `acl:Control`.
+- A topic can also be granted to a single person. The ACL then has a
+  further block for individual grants, with `acl:agent` lines for the
+  WebID of that person and of the agent chosen as above. A WebID can
+  stand in several blocks; it loses access only when it is in none.
+  Topics are the unit of sharing; groups and individuals are both
+  just readers of a topic.
+- On every run the owner tool also compares the agents entered as
+  readers with the profile and the role view of the person they
+  belong to. An agent that no longer exists or was replaced is
+  reported, and the owner confirms removing or replacing the entry. A
+  new role agent changes nothing: a grant in every role names the
+  default agent. A message through the contact agent (ADR-0008) is
+  the later extension.
 - A reader learns what is shared with it from a grant directory. For
   every agent WebID entered as a reader the owner tool writes one
   document in the owner's Pod that lists the containers granted to
@@ -124,7 +181,7 @@ Concretely:
   directory is not found by the reader. The owner tool rewrites the
   directories concerned with every change to groups or readers.
 - A group document lists members only and is readable by the owner, not
-  by the members (subject to what the Solid server needs, see below).
+  by the members and not by the public.
 - Roles: the role a reader acts in is the role agent the reader's
   session signs in as, next to the reader's default agent (ADR-0007).
   The session reads the grant directories of these two agents and
@@ -138,11 +195,56 @@ Concretely:
 
 ### Consequences
 
-- Good: adding or removing a member changes one group document.
-- Good: one state instead of two. An earlier draft made `privacy.md`
-  the source and generated the ACLs from it; a generator that stops
-  half-way would have left old and new rights mixed, and a revocation
-  could have failed unnoticed.
+- Good: works the same on every WAC server, costs the Solid server no
+  extra request per check, and the Solid server learns lists of
+  WebIDs per topic, not the names and members of groups.
+- Bad: adding or removing a member rewrites every ACL that has a
+  block for the group. The decision driver "membership changes
+  without rewriting every ACL" is not met. With `acl:agentGroup` a
+  removal would be one write that takes effect everywhere at once;
+  here it can be in effect in some topics and not in others until
+  the owner tool has finished. That is why a removal counts as done
+  only after every ACL was read back, and why an unfinished one is
+  shown to the owner.
+- Bad: two states instead of one for group membership, the group
+  document and the group blocks. An earlier draft made `privacy.md`
+  the source and generated the ACLs from it, which was rejected
+  because a generator that stops half-way leaves old and new rights
+  mixed and a revocation can fail unnoticed. The same risk exists
+  here on a smaller scale. It is accepted because the group document
+  is structured data written by the same tool, the comparison runs
+  on every start, and an unfinished change is visible.
+- Bad: an unfinished change that gives access is completed on the
+  next run without asking again. Accepted: the owner ordered it, and
+  it comes from the owner's own entry, not from a proposal.
+- Considered for the case that group document and ACL differ: the
+  group document as desired state (chosen); a journal of ordered
+  changes in the Pod with the ACL as the only truth (one more
+  document and logic of its own for resuming); only reporting the
+  difference and letting the owner decide each one (an interrupted
+  removal stays open until the owner acts).
+- Considered for marking which lines belong to a group: one block
+  per group with a reference to the group document (chosen); a list
+  of topics in the group document (the assignment would stand in two
+  places, and individual grants could not be told apart in the ACL);
+  a separate assignment document from which the ACLs are generated
+  (a third place that can differ, close to the rejected `privacy.md`
+  draft).
+- Considered for two devices changing access at once: conditional
+  writes (chosen); a lock document in the Pod (stale locks after a
+  stop need an expiry rule); naming it as a limitation. To verify on
+  the chosen server (#12): that `If-Match` is honoured for ACL
+  documents.
+- Other ways to keep a removal in one place were considered and
+  rejected (2026-11-13): a group document that is public under an
+  address that is hard to guess (protection hangs on a URL); a
+  parent container per group of readers with `acl:default` (breaks
+  when a topic has two groups, against ADR-0003); a WebID for the
+  group whose credentials the members share (a removal means new
+  credentials for everyone); a service in front of the Pod that
+  checks groups itself (has to run always, against ADR-0001). ACP
+  might allow one policy for several resources; whether the server
+  evaluates that was not tested.
 - Bad: there is no single file that shows all rules at a glance. The
   owner interface and the CLI have to render that overview from the
   group documents and ACLs, which the owner can read.
@@ -164,10 +266,6 @@ Concretely:
   grant, including the owner's. Per-item overrides (ADR-0003, Option 4)
   therefore replace the topic rule for that item and must be generated
   as complete ACLs.
-- Bad: the Solid server must be able to read the group document when
-  checking access. To verify on the chosen server (#12): whether the
-  group document must be publicly readable, which would expose group
-  membership. If so, fall back to Option 2 for the generated ACLs.
 - Good: a reader does not have to guess from refused requests what it
   may read. The grant directory names no group: the role is carried
   by the agent the grant was made to, so a reader needs no mapping
@@ -217,7 +315,7 @@ Concretely:
   topics and readers an owner has.
 - Contextual integrity is supported on three levels, and guaranteed
   only on the first:
-  1. Who may read at all: the ACL per group, enforced by the Solid
+  1. Who may read at all: the ACL of the topic, enforced by the Solid
      server. Hard.
   2. In which role a reader acts: the owner grants to the agent of a
      role, and the Solid server enforces that only this agent reads.
@@ -235,14 +333,21 @@ Concretely:
 
 ### Option 1: WAC with `acl:agentGroup`
 
-- Good: standard mechanism, membership in one place, small ACLs.
-- Bad: server-side group fetch; visibility of the group document to verify.
+- Good: standard mechanism, membership in one place, small ACLs; a
+  membership change is one write and takes effect everywhere at once.
+- Bad: the server fetches the group document on every check. On CSS
+  7.1.9 it does so without credentials, so the document has to be
+  public (#9). How a server obtains it is not specified, so behaviour
+  differs between servers.
+- Bad: an ACL could point to a group document in another Pod; whoever
+  controls that Pod would then decide who reads the owner's memory.
 
 ### Option 2: WAC with expanded `acl:agent` lists
 
-- Good: no group fetch; works on every WAC server.
-- Bad: every membership change rewrites every ACL of that group; ACLs grow
-  with group size. Acceptable as a fallback since ACLs are generated.
+- Good: no group fetch; works on every WAC server; group membership
+  stays private; tested in the spike (#9).
+- Bad: every membership change rewrites every ACL of that group and can
+  stop half-way; ACLs grow with group size.
 
 ### Option 3: ACP with expanded matchers
 
@@ -257,5 +362,7 @@ Concretely:
   tool)
 - Supervisor reply 2026-11-05: groups via `acl:agentGroup`, keep the
   system extensible to more granular access, as nice-to-have
+- Spike on group documents (CSS 7.1.9), result and proposal:
+  https://github.com/Luggias/knowledge-pods/issues/9#issuecomment-6837286523
 - WAC: https://solidproject.org/TR/wac
 - ACP: https://solidproject.org/TR/acp
