@@ -329,6 +329,97 @@ Concretely:
      derived items (ADR-0003, ADR-0005, #34). Soft.
   WAC itself has no notion of role; the role is an identity.
 
+## Switching to Option 1
+
+Recorded so that the switch can be made without a new design, and so
+that the report can show what Option 2 gives up.
+
+What Option 1 does better. An ACL under Option 1 refers to the group;
+under Option 2 it holds a copy of the member list. A copy has to be
+updated in every place it stands. Example: the group "family" reads
+five topics and one member is removed.
+
+| | Option 1 | Option 2 (now) |
+|---|---|---|
+| Writes for the removal | 1 (group document) | 6 (group document, 5 ACLs) |
+| In effect | at once in all topics | topic by topic |
+| Stop after the third write | cannot happen | member still reads 2 topics |
+
+The number of writes grows with the topics of a group, not with its
+members. The removal is the critical direction: an addition that
+stops half-way is noticed by the person who cannot read, a removal
+that stops half-way is noticed by nobody. Option 2 answers this with
+the read-back and the status shown to the owner; that makes a
+half-done removal visible, it does not make the removal one step.
+
+The same block today and after the switch (illustration; the
+property for the reference belongs to the specification):
+
+```turtle
+# Option 2 (now)
+<#family> a acl:Authorization ;
+    acl:agent <https://anna.example/profile/card#me> ,
+              <https://anna.example/agents/default#id> ,
+              <https://ben.example/profile/card#me> ,
+              <https://ben.example/agents/default#id> ;
+    rdfs:seeAlso </groups/family.ttl#group> ;
+    acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .
+
+# Option 1 (after the switch)
+<#family> a acl:Authorization ;
+    acl:agentGroup </groups/family.ttl#group> ;
+    acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .
+```
+
+What the Solid server has to do. On CSS 7.1.9 the access check
+fetches the group document over HTTP without credentials on every
+request, so only a public document can be read (found in the spike,
+#9, and in the server's source: the checker for `acl:agentGroup` has
+no access to the server's own storage). Needed instead: for a group
+document in the same Pod, the server reads it from its own storage
+with its own authorization, whatever the ACL of the group document
+says. This can come from a later version, from another server, or
+from an extension of the checker that we write ourselves.
+
+Test before switching, against the server in question:
+
+1. Check 1 of the spike (#9): a group document readable by the owner
+   only, an ACL with `acl:agentGroup`, a member reads the topic.
+2. A member is removed from the group document; the member's next
+   request is refused, without any change to an ACL.
+3. A request by someone who is not a member cannot read the group
+   document.
+
+What changes in our design:
+
+- The module of the owner tool that translates groups to ACLs writes
+  one `acl:agentGroup` line per group block. Nothing else knows the
+  difference.
+- A membership change writes the group document and no ACL. The
+  comparison of group blocks with group documents, the read-back and
+  the status "not in effect yet" are no longer needed for membership.
+  An ACL is still written when a group gains or loses a topic.
+- All ACLs of a Pod are written anew in one run. There is no mixed
+  state to support (no live users).
+
+What does not change:
+
+- Group documents, their address, their content and who can read them.
+- One block per group and a block for individual grants.
+- Individual grants stay `acl:agent` lines.
+- Conditional writes and the check of entered agents on every run.
+- The grant directory. It is still rewritten for every agent
+  concerned by a membership change, so it can still lag behind. Access
+  cannot: the directory decides nothing.
+- ACLs refer only to group documents in the owner's own Pod. A group
+  document in another Pod would let someone else decide who reads the
+  owner's memory.
+
+What Option 1 costs, to weigh at the time of the switch: the server
+reads the group document on every check (a cost per request unless
+the server caches it), and the server sees the names and members of
+groups, not only lists of WebIDs per topic.
+
 ## Pros and cons of the options
 
 ### Option 1: WAC with `acl:agentGroup`
