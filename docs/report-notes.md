@@ -108,8 +108,11 @@ levels, worked out in ADR-0002:
   topic container can hold unreviewed items; the review depends on our
   owner tool and is skipped by another Solid client; an item can
   arrive between the list and the ACL; a release is coarse; a rule
-  tightened later does not reach released items. Open: how the memory
-  server knows that a topic has readers: ADR-0003, ADR-0006.
+  tightened later does not reach released items. The memory server
+  can read no ACL, so it learns which topics have readers from a list
+  the owner tool keeps; the list is entered before the ACL is written
+  and removed after the last reader is gone, so that it errs towards
+  holding back: ADR-0003, ADR-0006.
 - In the user's own Pod every agent reads and writes all memory in the
   prototype; roles separate what others shared, not the user's own
   memory. The hold-back rule and the review are therefore enforced by
