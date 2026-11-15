@@ -1,0 +1,33 @@
+## A. conditional writes on the .acl of a topic (hosted CSS)
+PASS  GET on the .acl returns an ETag: got true
+PASS  reader reads the topic before any change: got 200
+PASS  device 1: PUT with If-Match = current ETag succeeds: got true
+PASS  ETag changes after the write: got true
+PASS  removal by device 1 is in effect: got 403
+PASS  device 2: PUT with the old ETag is refused: got 412
+PASS  after the refusal the .acl is unchanged (same ETag): got "\"1794741553000-text/turtle\""
+PASS  after the refusal neither reader nor member reads: got [403,403]
+PASS  device 2: retry with the fresh ETag succeeds: got true
+PASS  member reads after the retry: got 200
+PASS  FINDING: PUT with If-Match on a missing .acl creates it (RFC 9110: 412): got 201
+PASS  If-None-Match: * on an existing .acl is refused (create only): got 412
+PASS  PATCH on the .acl with an old ETag is refused: got 412
+PASS  reader still cannot read after the refused PATCH: got 403
+
+## A. conditional writes on the group document
+PASS  device 1 changes the group document with If-Match: got true
+PASS  device 2 with the old ETag is refused: got 412
+PASS  group document holds the change of device 1: got false
+
+## B. one block per group with rdfs:seeAlso, plus a block for individual grants
+PASS  CSS keeps rdfs:seeAlso in the stored .acl: got true
+PASS  reader (family, friends) and member (friends, individual) read: got [200,200]
+PASS  item inside the topic is inherited: got 200
+PASS  reader removed from friends only, still in family: still reads: got 200
+PASS  reader removed from family too, in no block: refused: got 403
+PASS  member removed from friends, individual grant stays: still reads: got 200
+PASS  member in no block: refused: got 403
+PASS  reader cannot read the .acl (block names and seeAlso stay private): got 403
+
+cleanup: 5 of 5 resources deleted, spike root now 404
+25 of 25 checks passed

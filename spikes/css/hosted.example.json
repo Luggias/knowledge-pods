@@ -1,0 +1,17 @@
+{
+  "base": "https://wiser-solid-xi.interactions.ics.unisg.ch",
+  "tokens": {
+    "owner": {
+      "id": "<client credentials id>",
+      "secret": "<client credentials secret>"
+    },
+    "reader": {
+      "id": "<client credentials id>",
+      "secret": "<client credentials secret>"
+    },
+    "member": {
+      "id": "<client credentials id>",
+      "secret": "<client credentials secret>"
+    }
+  }
+}
