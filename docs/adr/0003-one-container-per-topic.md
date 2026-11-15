@@ -55,10 +55,11 @@ Concretely:
   one Pod, not one Pod per topic.
 - `/memory/` itself carries an ACL that grants access to the owner and
   to the owner's agents only (the default agent and the role agents,
-  all without `acl:Control`, ADR-0007), with `acl:default`. A topic container without readers, and
-  `/memory/private/`, inherit it; a topic container with readers gets
-  its own ACL, which also restates the rights of the owner and of the
-  owner's agents (ADR-0002: ACLs are not merged).
+  all without `acl:Control`, ADR-0007), with `acl:default`. A topic
+  container without readers, and `/memory/private/`, inherit it; a
+  topic container with readers gets its own ACL, which also restates
+  the rights of the owner and of the owner's agents (ADR-0002: ACLs
+  are not merged).
 - The readers of a topic are groups and individual WebIDs (for example
   health: family; food: family and friends). The owner sets them in the
   owner interface or the CLI, and they are stored as the topic
