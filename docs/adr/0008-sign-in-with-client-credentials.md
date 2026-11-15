@@ -1,0 +1,130 @@
+---
+summary: Agents sign in to Solid servers with client credentials, an id and a secret issued for the agent WebID, behind one sign-in module; no browser is involved; signing in through a browser with a stored refresh token is the described alternative.
+read_when:
+  - Implementing sign-in of the memory server, the CLI or another agent.
+  - Creating, storing or deleting the credentials of an agent.
+  - Choosing the Solid server (it has to offer client credentials).
+---
+
+# 0008. Sign-in with client credentials
+
+- Status: proposed
+- Date: 2026-11-15
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: #31
+
+## Context and problem statement
+
+The memory server signs in as an agent, not as the user (ADR-0005). It
+runs without a person in front of it: as a process started by a
+harness, in the CLI, and in scripted evaluation runs (ADR-0012). The
+usual sign-in of Solid, Solid-OIDC, leads through a browser.
+
+## Decision drivers
+
+- Works without a person: CLI and scripted evaluation runs
+- The access of one agent can be ended without touching the user or
+  other agents
+- Does not bind the design to one way of signing in
+- Works on any Solid server, if possible
+
+## Considered options
+
+1. Client credentials: an id and a secret bound to the agent WebID
+2. Sign-in in a browser once, then a stored refresh token
+
+## Decision outcome
+
+Chosen option: "Option 1", behind one sign-in module, so that Option 2
+can be added later.
+
+Rules:
+
+- An agent signs in with client credentials: an id and a secret that
+  the Solid server issued for the agent's WebID. It exchanges them for
+  a short-lived access token and renews that token itself.
+- The user creates the client credentials in the owner tool, signed
+  in to their account (ADR-0009). An agent never sees the login of the
+  account.
+- Every agent WebID has its own client credentials. Deleting them on
+  the Solid server ends that agent's access.
+- Sign-in lives in one module. The module hands out a connection that
+  is signed in as a given WebID; nothing else knows how the token was
+  obtained. Client credentials are its only implementation in the
+  prototype.
+
+### Consequences
+
+- Good: no browser, ever, for an agent; scripted runs work.
+- Good: an agent needs no login of its own; credentials can be deleted
+  per agent.
+- Bad: client credentials are a feature of the Solid server, described
+  for the Community Solid Server, and not something every Solid server
+  offers. The prototype runs only against a server that has them. The
+  sign-in module keeps that dependency in one place.
+- Bad: the secret does not expire. Whoever copies it from the user's
+  machine acts as the agent until the user deletes it. They cannot
+  change access, since an agent holds no `acl:Control` (ADR-0005).
+
+### Later steps
+
+Switching to Option 2, a stored refresh token. Unchanged by it: the
+WebIDs, group documents and ACLs, the tools and everything else in the
+memory server. It would need:
+
+1. A second implementation of the sign-in module: the Solid-OIDC
+   sign-in in a browser, a local address that receives the answer, and
+   a key pair for DPoP that the agent creates and keeps.
+2. A way for the agent to identify itself as a client to the Solid
+   server: a client identifier document or a registration.
+3. A login of its own for the agent WebID at the Solid server.
+4. Handling of expiry: a refresh token ends at some point. The tools
+   then fail with a message that names the cause and asks the user to
+   sign in again; nothing is read or written until then.
+5. Storage for the refresh token and the DPoP key, under the same
+   rules as for the secret.
+6. For scripted evaluation runs, a valid sign-in before the run
+   starts; a run cannot sign in by itself.
+
+### Open points
+
+- Where the credentials are stored on the user's machine, so that a
+  session reaches only those of its own agents. Never in the
+  repository (#31).
+- How a web version of the owner tool hands credentials to the machine
+  an agent runs on (#25).
+
+### Not verified
+
+- Read in the documentation of the Community Solid Server, not tested:
+  one account can have several WebIDs linked to it, and client
+  credentials are issued per linked WebID (#12). If it does not hold
+  on the chosen server, this ADR and ADR-0005 have to be revisited
+  before they are accepted.
+- Not answered by that documentation: whether the WebID document of an
+  agent can live at any path inside the Pod, and whether deleting
+  client credentials ends access at once or only when the issued token
+  expires (#12).
+
+## Pros and cons of the options
+
+### Option 1: Client credentials
+
+- Good: no browser; the agent needs no login; credentials per agent.
+- Bad: depends on a feature of the Solid server; a secret without
+  expiry on the user's machine.
+
+### Option 2: Browser sign-in with a stored refresh token
+
+- Good: the standard Solid-OIDC way; works on every Solid server that
+  follows the specification.
+- Bad: the agent WebID needs a login of its own; the refresh token
+  ends, and tools then fail in the middle of work until the user signs
+  in again; scripted evaluation runs become fragile.
+
+## Links
+
+- Issue #31; related #12 (Solid server), #25 (owner tool)
+- ADR-0005 (agents), ADR-0009 (owner tool creates credentials),
+  ADR-0012 (CLI and evaluation runs)
+- Solid-OIDC: https://solidproject.org/TR/oidc
