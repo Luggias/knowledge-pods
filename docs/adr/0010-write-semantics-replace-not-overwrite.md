@@ -104,7 +104,7 @@ holds; links name an identifier.
 
 - `remember` classifies the content first (ADR-0006). It then looks
   for valid items in the same topic container of the caller's own Pod
-  that say something similar (search is #33) and lets an LLM decide,
+  that say something similar (ADR-0011) and lets an LLM decide,
   through the endpoint that also classifies:
   - add: nothing similar exists; the item is written as new;
   - replace: an existing item says the same thing differently or is
@@ -223,8 +223,8 @@ Two things are recorded on an item, independent of each other
   what holds when two valid items contradict each other; how an
   author takes back an item that cannot be removed; whether the
   administrators can set these rules (idea in #10).
-- Open: whether the memory server extracts single facts from a
-  conversation itself (#24); the check assumes one fact per call.
+- The check runs once per fact: the memory server splits what it is
+  given into single facts first (ADR-0006).
 - Open: whether the owner tool or a setting lets `remember` withdraw
   on the user's explicit request, with confirmation. Not in the
   prototype.
@@ -312,11 +312,12 @@ Two things are recorded on an item, independent of each other
 
 ## Links
 
-- Issue #10; related #33 (search), #24 (use of Mem0, fact
-  extraction), #36 (lifecycle of the Project Pod), #25 (owner tool)
+- Issue #10; related #33 (search), #24 (use of Mem0), #36 (lifecycle
+  of the Project Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0003 (hold-back rule,
   review before a grant), ADR-0004 (item format and fields), ADR-0005
   (tools, text of other owners), ADR-0006 (`remember`, `promote`,
-  confirmation), ADR-0007 (owner tool, agent rights)
+  confirmation), ADR-0007 (owner tool, agent rights), ADR-0011
+  (search before a write)
 - Mem0, operations per extracted fact: Chhikara et al. 2025,
   arXiv:2504.19413

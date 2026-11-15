@@ -81,18 +81,32 @@ described in full as the step to take once harnesses support it.
 Called by the model in the harness, on its own judgement from the tool
 description or because the user asked. The memory server then:
 
-1. classifies the content: one topic from the owner's topic list, a
-   sensitivity and a confidence, plus the remaining fields of ADR-0004;
+1. splits the content into single facts and classifies each: one
+   topic from the owner's topic list, a sensitivity and a confidence,
+   plus the remaining fields of ADR-0004. Both happen in one LLM
+   call. Every fact becomes an item of its own, and the steps below
+   run once per fact;
 2. checks whether a similar item exists in that topic and decides to
-   add, to replace or to do nothing (ADR-0010); if nothing is to be
-   done it returns the existing item and stops;
+   add, to replace or to do nothing (ADR-0010, search in ADR-0011);
+   if nothing is to be done it reports the existing item;
 3. builds the item as JSON-LD with its provenance (ADR-0004);
 4. chooses the container: the topic's container, or `/memory/private/`
    if the item has to be held back (rule in ADR-0003: the topic has
    readers and the item meets a rule for confirmation);
-5. writes the item into the caller's own Pod and returns its
-   identifier, what happened (added, replaced, unchanged) and whether
-   it was held back.
+5. writes the item into the caller's own Pod.
+
+It returns, for every fact, the identifier of the item, what happened
+(added, replaced, unchanged) and whether it was held back.
+
+Why the memory server splits (decided 2026-11-15; an earlier draft
+assumed that the calling model passes one fact per call): topic and
+sensitivity are properties of a fact, not of a sentence. "I eat
+vegetarian, and my brother has diabetes" as one item would get one
+topic and one sensitivity; either the harmless half is held back or
+the sensitive half goes out with it. Left to the calling model, the
+result would depend on the harness, which the classification by the
+memory server is meant to prevent. The memory server sees only what
+the model passes as `content`, not the conversation.
 
 In the prototype `remember` never writes outside the caller's own Pod.
 
@@ -173,7 +187,9 @@ If no confirmation is obtained, a direct write is stored in
 `/memory/private/` of the caller's own Pod instead.
 
 How it is obtained. Two ways lead to a confirmation, and the tools
-offer no third:
+offer no third. When one call yields several facts that need
+confirmation, they are asked about in one question with one answer
+per fact:
 
 1. In the conversation. If the client declared the elicitation
    capability, the memory server asks the user through MCP
@@ -342,10 +358,13 @@ form and should replace it when harnesses support it.
   accepted broken links.
 - Bad: a copy in the Project Pod does not follow later changes of the
   original (#10).
-- Not decided here: who turns a conversation into single facts. This
-  ADR assumes the calling model passes one fact as `content`; whether
-  the memory server extracts facts itself depends on how Mem0 is used
-  (#24). Changing, withdrawing and deleting an item are ADR-0010.
+- Bad: splitting is one more thing the LLM call can get wrong: it can
+  cut a fact in two, merge two, or drop one. Invalid output holds
+  everything back, as with classification.
+- Bad: one `remember` can now write several items and ask about
+  several of them.
+- Changing, withdrawing and deleting an item are ADR-0010. How Mem0
+  is used beyond its approach to writing is #24.
 
 ## Pros and cons of the options
 

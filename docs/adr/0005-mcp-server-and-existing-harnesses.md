@@ -54,7 +54,8 @@ remains after M4.
 Concretely:
 
 - The MCP server exposes at least `remember(content)`,
-  `recall(query)` and `promote(item, target)`.
+  `recall(query, topics)` with `topics` optional, and
+  `promote(item, target)`.
 - The role the user acts in (the acting context) is not a tool
   parameter. An earlier draft had `recall(query, acting_context)`,
   which let the model name the role, and with it which memory is
@@ -65,7 +66,10 @@ Concretely:
   agent (ADR-0007); the server searches what was granted to these two
   (ADR-0002). The same
   holds for the confirmation mode (#37): settings that decide what is
-  read or released are never reachable through a tool call.
+  read or released are never reachable through a tool call. The
+  optional `topics` of `recall` is not such a setting: it narrows a
+  search to some of the containers the session may read anyway and
+  cannot add one (ADR-0011).
 - What `recall` returns:
   - Items of the caller's own Pod and items of other owners are
     returned apart. Every item of another owner carries its author, the
@@ -83,8 +87,8 @@ Concretely:
   - `recall` takes a `limit` with a small default and returns the best
     matches first, by relevance and then by recency, in a short form
     (content, topic, author, date) instead of the full JSON-LD, within
-    an overall size limit. The numbers and how relevance is computed
-    follow from the search decision (#33) and the evaluation (#14).
+    an overall size limit. How items are fetched and selected is
+    ADR-0011; the numbers follow from the evaluation (#14).
 - What `remember` and `promote` do, who classifies, and how the user's
   confirmation is obtained is decided in ADR-0006. This ADR fixes only
   that these tools exist and where they run.
