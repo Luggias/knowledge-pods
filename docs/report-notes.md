@@ -14,7 +14,7 @@ and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
 Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0010 in PR #28, the architecture page in PR #35.
+PR #27, ADR-0004 to ADR-0011 in PR #28, the architecture page in PR #35.
 
 ## Limitations to state openly
 
@@ -67,7 +67,9 @@ levels, worked out in ADR-0002:
   parameter of `recall`. The tool changed from
   `recall(query, acting_context)` to `recall(query)`; the filter by
   topic and role is unchanged, only the origin of the role differs:
-  ADR-0005 (commit `32b0ddd`), ADR-0002. The reasons:
+  ADR-0005 (commit `32b0ddd`), ADR-0002. An optional `topics` was
+  added later; it only narrows a search and is not such a setting
+  (ADR-0011). The reasons:
   - The role decides which memory is searched. As a tool parameter the
     model named the role and so chose what is read, for example after
     a prompt injection in an item of another owner.
@@ -207,6 +209,21 @@ levels, worked out in ADR-0002:
   estimate and costs a second LLM call; rules for the Project Pod
   (who replaces whose item, contradictions, taking back) are open:
   ADR-0010.
+- Nothing is kept between requests (agreed 2026-11-11 in #33,
+  recorded 2026-11-15). `recall` fetches the items fresh from the
+  Pods, selects in memory and discards them: with few items it
+  returns all, with many it runs a full-text search. No index, no
+  vector store. The reason is the revocation: a copy on the reader's
+  side lies outside the owner's ACL. The model can narrow a search to
+  topics and can never widen it. Limits to state: latency grows with
+  the number of items and is not measured yet; full-text search
+  misses paraphrases; a wrong topic finds nothing. Noted next step:
+  an index for the user's own items only, where the revocation
+  argument does not hold: ADR-0011.
+- The memory server splits what it is given into single facts and
+  classifies each, because topic and sensitivity belong to a fact,
+  not to a sentence, and the result must not depend on the harness:
+  ADR-0006.
 - Natural-language content in a typed envelope: ADR-0004.
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0005.
@@ -247,7 +264,8 @@ levels, worked out in ADR-0002:
 ## Open at the time of writing
 
 The report has to say what was not built or not decided. Current list:
-sign-in of the memory server (#31), discovery (#32), search (#33),
+sign-in of the memory server (#31), discovery (#32), the latency
+measurement for search (#33),
 context-aware sharing beyond topics (#34), lifecycle of the Project Pod
 (#36), confirmation modes (#37), write semantics in the Project Pod
 (#10), format of
