@@ -11,7 +11,7 @@ read_when:
 - Status: proposed
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: none yet
+- Issue: #42
 
 ## Context and problem statement
 
@@ -110,7 +110,7 @@ Rules:
 
 ### Open points
 
-- How long an invitation lasts by default (no issue yet).
+- How long an invitation lasts by default (#42).
 - How a link reaches a local app: a link scheme of its own, or
   pasting it (#25).
 

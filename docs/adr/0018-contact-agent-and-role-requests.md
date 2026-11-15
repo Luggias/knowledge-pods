@@ -11,7 +11,7 @@ read_when:
 - Status: proposed
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: none yet
+- Issue: #42
 
 ## Context and problem statement
 
@@ -244,14 +244,14 @@ Observations about the owner's decisions:
 - The format and the vocabulary of messages, including the list of
   reasons. An existing one is to be used where it fits: Linked Data
   Notifications for delivery, ActivityStreams for the kind of message
-  (no issue yet).
+  (#42).
 - What `privacy.md` says about which roles the owner accepts as a
   reader (#30).
 - How long proposals and entries of the outbox are kept, and who
-  removes them (no issue yet).
+  removes them (#42).
 - What exactly an entry of the observations holds. Recording the
   proposal lets text that came from a message reach later proposals
-  after all; fixed fields would avoid it (no issue yet).
+  after all; fixed fields would avoid it (#42).
 - What happens when a role is renamed or deleted, and how many roles
   a request can lead to (#31).
 - How this relates to a group agent and to the identity of the Project
