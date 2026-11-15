@@ -77,7 +77,8 @@ description or because the user asked. The memory server then:
    sensitivity and a confidence, plus the remaining fields of ADR-0004;
 2. builds the item as JSON-LD with its provenance (ADR-0004);
 3. chooses the container: the topic's container, or `/memory/private/`
-   if the item has to be held back (rule in ADR-0003);
+   if the item has to be held back (rule in ADR-0003: the topic has
+   readers and the item meets a rule for confirmation);
 4. writes the item into the caller's own Pod and returns its URL and
    whether it was held back.
 
@@ -143,6 +144,13 @@ Otherwise the write happens without asking. `remember` does not block
 on the answer: it writes the item to `/memory/private/` first, so
 nothing is lost if the user does not answer.
 
+A topic without readers is not a container that others can read: an
+item goes there directly, also when it meets a rule above. The check
+for such items is made later, by the owner tool, before the topic
+gets its first readers (ADR-0003). A confirmed item is marked as
+released (`releasedAt`, ADR-0004), whoever obtained the confirmation,
+so that it is not asked again.
+
 A write into the Project Pod is always confirmed, whatever the topic
 and the sensitivity, through `remember` with a target as well as
 through `promote`. The Project Pod is append-only (ADR-0001): the
@@ -178,6 +186,8 @@ the answer to the server. The model does not see or relay the answer.
   is asked, for example an automatic and a manual mode in the owner
   interface (#25). Not decided; until then the rules in this ADR are
   the only behaviour.
+- Bad: the memory server has to know whether a topic has readers and
+  can read no ACL. How it learns that is open (ADR-0003).
 - Good: `promote` gives the confirmation of ADR-0003 a defined action:
   confirming a held-back item means promoting it.
 - Good: who may read an item does not depend on which harness wrote

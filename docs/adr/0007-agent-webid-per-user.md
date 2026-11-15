@@ -94,9 +94,9 @@ Concretely:
   the user's own WebID. The owner tool is started by the user. It is
   not reachable through a tool call, following the rule of ADR-0005 for
   settings that decide what is read or released.
-- What a role agent may read and write in the user's own Pod is not
-  decided (see Consequences). Until it is, this ADR describes the
-  rights of the default agent only.
+- A role agent gets the same rights in the user's own Pod as the
+  default agent (decided 2026-11-15 for the prototype). Roles separate
+  what others shared with the user, not the user's own memory.
 - Sharing stays a statement about people. The owner names a person
   from their address book and chooses, with nothing preselected,
   whether to share with that person in every role or in one role:
@@ -231,12 +231,36 @@ the tools and everything else in the memory server.
 - Bad: an owner has to understand the roles of the person they share
   with. A wrong choice shares too widely (every role) or is not found
   by the session that needs it.
-- Open: what a role agent may read and write in the user's own Pod.
-  Either every agent reads all of the user's own memory, and roles
-  separate only what others shared; or the owner assigns own topics
-  to roles and a role agent reads and writes only those. The second
-  touches ADR-0003 and the hold-back rule and decides which agent a
-  session writes as. To decide together with the hold-back rule.
+- Bad: in the user's own Pod every agent reads and writes all memory.
+  A work session can read the user's own family memory, and it
+  reaches the model provider of that session. Accepted for the
+  prototype: it is the user's own memory in a session the user
+  started.
+- Bad: that an item is held back or reviewed before others can read
+  it (ADR-0003, ADR-0006) is enforced by the memory server's code and
+  by the owner tool, not by the Pod. The Solid server would accept a
+  direct write of any agent into a topic that has readers.
+- Next step, noted and not built in the prototype: in a topic that
+  has readers the agents get `acl:Read` only. They write into
+  `/memory/private/` and into topics without readers; moving an item
+  into a topic with readers is done by the owner tool, signed in as
+  the user. The rule "reviewed before shared" is then enforced by the
+  Solid server, and a memory server that was misled by text of other
+  people cannot share anything. The owner tool writes the ACL of such
+  a topic anyway (ADR-0002) and would set the agents' rights there.
+  The cost: an item for a shared topic, also a harmless one, waits
+  until the owner tool runs, which a team that collects project
+  memory would notice.
+- Considered and not pursued for separating the user's own memory by
+  role: assigning own topics to roles, so that a role agent reads
+  only those (needs an assignment per topic, takes rights from the
+  default agent that every session uses, and leaves open where
+  private items of a role go); and one Pod per role (on the same
+  Solid server a Pod boundary is an ACL boundary under another
+  address, while groups, address book, inbox and directories would
+  exist once per Pod; it makes sense only where a role is to live
+  with another provider, for example a work Pod at an employer).
+  Nothing in the design assumes that a user has one Pod only.
 - Open: whether a session may combine roles, what happens to grants
   when a role is renamed or deleted, and how many roles a person can
   sensibly keep.

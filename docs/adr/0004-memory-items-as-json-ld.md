@@ -60,6 +60,7 @@ Item schema (one file per item, e.g.
 | `sensitivity` | `low`, `medium`, `high` | Classifier's estimate; `medium` and `high` require the user's confirmation before the item reaches readers (ADR-0003, ADR-0006) |
 | `confidence` | 0 to 1 | Classifier confidence at write time; below the threshold in `privacy.md` the item is held back (ADR-0003) |
 | `onwardSharing` | `allowed`, `ask`, `forbidden` | Transmission principle: may a reader pass it on. Returned with every recalled item; the reader's agent is told to respect it (ADR-0005). Not enforceable against a reader |
+| `releasedAt` | xsd:dateTime | Optional. When the owner confirmed that the item may be read by the readers of its topic. Set on confirmation, by the memory server or the owner tool; an item that met no rule for confirmation carries none (ADR-0003) |
 | `occurredAt` | xsd:dateTime | Episodic items only: when the event happened |
 | `prov:wasAttributedTo` | IRI | The agent (WebID) that wrote the item |
 | `prov:generatedAtTime` | xsd:dateTime | When it was written |
