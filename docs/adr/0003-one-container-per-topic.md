@@ -117,6 +117,11 @@ Concretely:
   - The memory server reads the list for every `remember` and every
     `promote`. If it cannot read it, it treats every topic as shared
     and holds back; the write path fails closed (ADR-0006).
+  - On every run the owner tool compares the list with the ACLs and
+    corrects it, in the same pass as the grant directories
+    (ADR-0002). A topic that has readers and is missing from the
+    list is entered first and reported, since items may have reached
+    it without being held back.
   - The list names topics, not readers. Who reads a topic stays in
     the ACL, which the agents cannot read.
   - Unlike the grant directory (ADR-0002) the list is not only a

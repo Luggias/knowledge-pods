@@ -182,7 +182,12 @@ Concretely:
   decides nothing. The Solid server checks the ACL on every request. A
   container listed by mistake is refused; a container missing from the
   directory is not found by the reader. The owner tool rewrites the
-  directories concerned with every change to groups or readers.
+  directories concerned with every change to groups or readers. On
+  every run it also works out from the ACLs what each directory has
+  to list, compares and rewrites what differs (decided 2026-11-15),
+  in the same pass in which it compares the group blocks with the
+  group documents. A directory left out of date by a stop is
+  therefore corrected by the next run.
 - A group document lists members only and is readable by the owner, not
   by the members and not by the public.
 - Roles: the role a reader acts in is the role agent the reader's
@@ -278,8 +283,10 @@ Concretely:
 - Bad: the grant directory is a second description of access next to
   the ACLs and can be out of date, for example when the owner tool
   stops half-way through rewriting several directories. Accepted
-  because it decides nothing; what happens after such a stop is part of
-  the handling of partial failures, which has no issue yet.
+  because it decides nothing, and because the comparison on every run
+  corrects it. Until that run a reader may not find a container it
+  may read, or be refused one that is still listed. The price is that
+  every run reads all directories.
 - Bad: the address of a directory can be computed by anyone who knows
   the reader's WebID. Depending on the Solid server, the answer to a
   request without access may show whether the document exists, and so
