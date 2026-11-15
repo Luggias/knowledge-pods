@@ -14,7 +14,7 @@ and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
 Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0009 in PR #28, the architecture page in PR #35.
+PR #27, ADR-0004 to ADR-0010 in PR #28, the architecture page in PR #35.
 
 ## Limitations to state openly
 
@@ -194,6 +194,19 @@ levels, worked out in ADR-0002:
 - Policy is applied when an item is written, not when it is read, and
   why a check on the owner's side at read time is not possible:
   ADR-0003.
+- An item is replaced, never overwritten (2026-11-15). A changed fact
+  is a new item that names the one it replaces; which item is valid
+  follows from these links, the same way in the own Pod and in the
+  append-only Project Pod, and per reader. Before writing, `remember`
+  looks for similar items and may add, replace or do nothing, after
+  Mem0's approach, but never withdraws or deletes: what a model
+  decides stays reversible. Deleting for good exists in the owner
+  tool only. Links name an identifier that survives a move, and a
+  move writes first and deletes afterwards. Limits to state: items
+  accumulate; a replaced version stays readable; the check is an
+  estimate and costs a second LLM call; rules for the Project Pod
+  (who replaces whose item, contradictions, taking back) are open:
+  ADR-0010.
 - Natural-language content in a typed envelope: ADR-0004.
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0005.
@@ -226,8 +239,8 @@ levels, worked out in ADR-0002:
 ## Deviations from the proposal
 
 - Use of Mem0: library, concepts or baseline, to be decided in #24. The
-  check before writing (add, update, delete, no change) follows Mem0's
-  approach; see the comment on #10.
+  check before writing follows Mem0's approach and deliberately takes
+  over only part of it (add, replace, no change; no delete): ADR-0010.
 - The proposal cites Collaborative Memory with the wrong authors. The
   correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
 
@@ -236,7 +249,8 @@ levels, worked out in ADR-0002:
 The report has to say what was not built or not decided. Current list:
 sign-in of the memory server (#31), discovery (#32), search (#33),
 context-aware sharing beyond topics (#34), lifecycle of the Project Pod
-(#36), confirmation modes (#37), write semantics (#10), format of
+(#36), confirmation modes (#37), write semantics in the Project Pod
+(#10), format of
 `privacy.md` (#30). Remove an entry when its ADR is accepted.
 
 ## Questions for the supervisors
