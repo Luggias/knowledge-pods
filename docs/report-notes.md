@@ -97,6 +97,26 @@ levels, worked out in ADR-0002:
   2026-11-12. Later extension: notifications into the reader's inbox.
   Limits: a directory can be out of date, and its address may reveal
   that an owner shares with a person: ADR-0002, #32.
+- Readers are added to a topic only after a review (2026-11-15).
+  Before a topic gets its first readers, the owner tool lists the
+  items in it that meet a rule for confirmation and were not released;
+  declined items move to the private container, and only then is the
+  ACL written. A release holds for the topic, so later readers see
+  released items without a new question. This closes a gap: a topic
+  filled while nobody read it was shown in full by a later grant.
+  Limits to state, compared with always holding such items back: a
+  topic container can hold unreviewed items; the review depends on our
+  owner tool and is skipped by another Solid client; an item can
+  arrive between the list and the ACL; a release is coarse; a rule
+  tightened later does not reach released items. Open: how the memory
+  server knows that a topic has readers: ADR-0003, ADR-0006.
+- In the user's own Pod every agent reads and writes all memory in the
+  prototype; roles separate what others shared, not the user's own
+  memory. The hold-back rule and the review are therefore enforced by
+  our code, not by the Pod. Noted next step: agents get read access
+  only in topics with readers, so that the Solid server enforces
+  "reviewed before shared". Considered and not pursued: own topics per
+  role, and one Pod per role: ADR-0007.
 - Groups are written out as `acl:agent` lines in every topic ACL, one
   block per group, instead of `acl:agentGroup` (2026-11-13). Reason: on
   Community Solid Server 7.1.9 `acl:agentGroup` only works with a
@@ -138,8 +158,7 @@ levels, worked out in ADR-0002:
   and left the separation to the reader's software. Limits: more
   identities, roles are public in the profile, owners have to
   understand the reader's roles, and the separation does not hold
-  against the person. Open: what a role agent may do in the user's
-  own Pod: ADR-0007, ADR-0002.
+  against the person: ADR-0007, ADR-0002.
 - People are found by hand: a WebID is passed on outside the system,
   confirmed once against the profile and kept in an address book in
   the owner's Pod. There is no directory of users, by design of Solid:
