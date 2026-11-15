@@ -61,6 +61,9 @@ Item schema (one file per item, e.g.
 | `confidence` | 0 to 1 | Classifier confidence at write time; below the threshold in `privacy.md` the item is held back (ADR-0003) |
 | `onwardSharing` | `allowed`, `ask`, `forbidden` | Transmission principle: may a reader pass it on. Returned with every recalled item; the reader's agent is told to respect it (ADR-0005). Not enforceable against a reader |
 | `releasedAt` | xsd:dateTime | Optional. When the owner confirmed that the item may be read by the readers of its topic. Set on confirmation, by the memory server or the owner tool; an item that met no rule for confirmation carries none (ADR-0003) |
+| `confirmation` | `waiting`, `declined` | Optional. Set on an item in `/memory/private/` that was held back: it waits for the owner's confirmation, or the owner declined it. An item there without this field is simply private (ADR-0006, ADR-0010) |
+| `supersedes` | identifier of an item | Optional. The item this one replaces. An item is replaced when a valid item the reader can read names it here; content is never overwritten (ADR-0010) |
+| `invalidatedAt` | xsd:dateTime | Optional. When the owner withdrew the item without a replacement (ADR-0010) |
 | `occurredAt` | xsd:dateTime | Episodic items only: when the event happened |
 | `prov:wasAttributedTo` | IRI | The agent (WebID) that wrote the item |
 | `prov:generatedAtTime` | xsd:dateTime | When it was written |
@@ -72,8 +75,9 @@ a container sees the names of all items in its listing, including items
 they may not open, so a name such as `nut-allergy` would disclose the
 content by itself. Today all items of a container have the same readers
 (ADR-0003), so nothing leaks either way; opaque names keep that true if
-per-item overrides are added later, and they avoid renaming items when
-their content is updated.
+per-item overrides are added later. The identifier never changes, also
+when the item is moved to another container, and links between items
+name it instead of the URL (ADR-0010).
 
 The JSON-LD context is embedded in every item for now (no hosted context
 to fetch); the vocabulary is ours, under a placeholder namespace until a
@@ -171,14 +175,15 @@ Example, procedural (only if #7 puts procedural memory in scope):
   it (the link is an address, not content); drop or generalise
   `prov:wasDerivedFrom` when an item is written into a container with
   readers; keep reader-invisible metadata in a second resource next to
-  the item. To decide with write semantics (#10).
+  the item. Not settled by ADR-0010; still open.
 - Bad: with opaque names a person browsing the Pod cannot tell items
   apart by file name; inspecting a Pod needs the CLI (ADR-0005) or
   opening the items.
 - Bad: we own a small vocabulary and must keep it stable; the placeholder
   namespace must be replaced before publishing.
-- Open: write semantics (update, delete, supersede) are #10; the schema
-  leaves room for a `supersedes` link.
+- Write semantics are ADR-0010: an item is replaced, never
+  overwritten. The fields `supersedes`, `invalidatedAt` and
+  `confirmation` above come from there.
 
 ## Pros and cons of the options
 

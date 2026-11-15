@@ -12,7 +12,8 @@ read_when:
 - Status: proposed
 - Date: 2026-11-10
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: none of its own yet; refines #11, touches #10
+- Issue: none of its own yet; refines #11; write semantics are
+  ADR-0010 (#10)
 
 ## Context and problem statement
 
@@ -82,12 +83,16 @@ description or because the user asked. The memory server then:
 
 1. classifies the content: one topic from the owner's topic list, a
    sensitivity and a confidence, plus the remaining fields of ADR-0004;
-2. builds the item as JSON-LD with its provenance (ADR-0004);
-3. chooses the container: the topic's container, or `/memory/private/`
+2. checks whether a similar item exists in that topic and decides to
+   add, to replace or to do nothing (ADR-0010); if nothing is to be
+   done it returns the existing item and stops;
+3. builds the item as JSON-LD with its provenance (ADR-0004);
+4. chooses the container: the topic's container, or `/memory/private/`
    if the item has to be held back (rule in ADR-0003: the topic has
    readers and the item meets a rule for confirmation);
-4. writes the item into the caller's own Pod and returns its URL and
-   whether it was held back.
+5. writes the item into the caller's own Pod and returns its
+   identifier, what happened (added, replaced, unchanged) and whether
+   it was held back.
 
 In the prototype `remember` never writes outside the caller's own Pod.
 
@@ -105,7 +110,9 @@ caller's own Pod; items of other owners cannot be promoted. `target` is
 a container.
 
 - Target in the caller's own Pod (prototype): the item is moved, not
-  copied, so that the fact stays stored once. The typical case is
+  copied, so that the fact stays stored once. A move writes at the
+  target first and deletes at the source afterwards, and the item
+  keeps its identifier (ADR-0010). The typical case is
   releasing a held-back item from `/memory/private/` into its topic
   container.
 - Target in the Project Pod (stage 2 of ADR-0001): the item is copied.
@@ -320,10 +327,9 @@ form and should replace it when harnesses support it.
   there and only the owner tool confirms.
 - Bad: a tool call that waits for the user lasts as long as the user
   takes, and the model waits with it.
-- Open: how an item in `/memory/private/` shows that it is waiting,
-  or that the owner declined it, as distinct from an item that is
-  simply private. A field of the item is the obvious place (ADR-0004);
-  not decided.
+- An item in `/memory/private/` shows that it is waiting, or that
+  the owner declined it, in the field `confirmation` (ADR-0004,
+  ADR-0010); an item there without the field is simply private.
 - Bad: the question shows the content of the item in the client. No
   new exposure: the model passed that content to `remember` itself.
 - Bad: rules 2 and 3 can ask often; how often is unknown until the
@@ -331,15 +337,15 @@ form and should replace it when harnesses support it.
 - Bad: two tools instead of one. In the prototype an item reaches
   readers only if the model calls `promote` or the classification puts
   it into a shared topic container.
-- Bad: moving an item changes its URL. Items that point to it through
-  `prov:wasDerivedFrom` then point to nothing. Accepted for the
-  prototype; write semantics (#10) decide whether links are updated.
+- Moving an item changes its URL. Links between items therefore name
+  the identifier, which a move keeps (ADR-0010); an earlier draft
+  accepted broken links.
 - Bad: a copy in the Project Pod does not follow later changes of the
   original (#10).
 - Not decided here: who turns a conversation into single facts. This
   ADR assumes the calling model passes one fact as `content`; whether
   the memory server extracts facts itself depends on how Mem0 is used
-  (#24). Update and delete are #10.
+  (#24). Changing, withdrawing and deleting an item are ADR-0010.
 
 ## Pros and cons of the options
 
