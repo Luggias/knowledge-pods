@@ -159,7 +159,8 @@ Rights of the agents in the user's own Pod:
 - Bad: the memory server can do everything the user can, including
   changing ACLs, in a process that receives text from other people.
 - Bad: an agent's write cannot be told from the user's own, and an
-  agent has no address.
+  agent has no address; messages for it would arrive in the person's
+  own inbox.
 
 ### Option 2: One agent WebID per user
 

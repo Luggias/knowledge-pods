@@ -172,6 +172,12 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
   approval before it is introduced (#5).
 - How Mem0 is used beyond its approach to writing (#24).
 
+### Not verified
+
+- The comparison with Mem0, Collaborative Memory and Letta in the
+  options below is from our reading so far and is to be checked
+  against the sources before this ADR is accepted (#17).
+
 ## Pros and cons of the options
 
 ### Where a write goes, Option 1: explicit scope parameter
@@ -221,7 +227,8 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 
 ### Who classifies, Option 2: MCP sampling
 
-- Good: no key of our own; the harness's model is used.
+- Good: no key of our own and no extra cost; the model the user
+  already uses.
 - Bad: depends on the client supporting sampling, which is not
   verified (#26); the CLI has no client to sample from, so a second
   way would be needed anyway; the model that classifies differs per
@@ -251,3 +258,6 @@ stages. It stays, with the job defined above.
   ADR-0015 (confirmation), ADR-0016 (check before a write, moving)
 - Model Context Protocol, sampling:
   https://modelcontextprotocol.io/specification
+- Chhikara et al. 2025, Mem0, arXiv:2504.19413
+- Rezazadeh et al. 2025, Collaborative Memory, arXiv:2505.18279
+- Letta (shared memory blocks): https://docs.letta.com/

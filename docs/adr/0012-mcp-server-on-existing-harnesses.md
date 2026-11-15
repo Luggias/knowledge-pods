@@ -42,7 +42,7 @@ Harness:
 
 1. Existing harnesses (Claude Code, Codex) as MCP clients
 2. An own minimal agent loop
-3. A plugin for an extensible harness
+3. A plugin for an extensible harness, for example the DeepSeek harness
 
 ## Decision outcome
 
@@ -51,6 +51,10 @@ same core, on existing harnesses (harness, Option 1).
 
 The memory server:
 
+- Two servers are kept apart throughout the ADRs. The Solid server
+  hosts a Pod and enforces its ACLs on every request. The memory server
+  is our own component: this MCP server, which runs on behalf of one
+  user and talks to Solid servers over HTTP.
 - The MCP server is the memory server. It acts for one user. A harness
   starts it once per session (ADR-0005).
 - It signs in to Solid servers as the user's agents and holds no
@@ -106,10 +110,12 @@ What `recall` returns:
 Harness and CLI:
 
 - The prototype and the demo run on Claude Code and Codex connected to
-  the MCP server.
+  the MCP server. Both students use these harnesses already.
 - A CLI wraps the same core, with the same functions and no second
   implementation, so that evaluation scenarios can be scripted and a
-  Pod can be inspected without an LLM.
+  Pod can be inspected without an LLM. This follows the repository's
+  default of small CLIs for development tooling; the MCP server is the
+  product interface, which this ADR decides.
 - The CLI commands that change groups, members and readers are part of
   the owner tool. They run signed in as the user and are not available
   to the memory server (ADR-0009).

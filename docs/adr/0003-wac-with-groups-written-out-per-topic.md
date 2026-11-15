@@ -185,7 +185,8 @@ What does not change:
 - ACLs refer only to group documents in the owner's own Pod.
 
 What Option 1 costs: the server reads the group document on every
-check, and it sees the names and members of groups.
+check, a cost per request unless the server caches it, and it sees the
+names and members of groups.
 
 ### Not verified
 

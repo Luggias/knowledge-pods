@@ -141,7 +141,9 @@ support it.
   - The answer does not pass through the client. Neither the model
     nor a harness that answers by itself can produce a confirmation.
   - The confirmation is made where the owner changes access anyway,
-    by the identity that is allowed to (ADR-0009).
+    by the identity that is allowed to (ADR-0009). With the later step
+    of ADR-0005, agents without write access to shared topics, the
+    owner tool has to carry out the move in any case.
   - The page can show more than a form: the item, its topic, who
     reads the topic, and the other waiting items.
   - It works with both forms of the owner tool (ADR-0009): a web app
@@ -155,7 +157,9 @@ support it.
 - What it requires of the client: the capability `elicitation` with
   `url`; showing the full URL before consent; not opening or fetching
   it without consent.
-- What it costs: the user leaves the conversation for a browser; the
+- What it costs: the user leaves the conversation for a browser, for
+  every item that needs confirmation unless the page handles several
+  at once; the
   notice of completion is optional and the client need not repeat the
   call, so the conversation may not learn the outcome; it needs an
   owner tool with a page per waiting item, which the CLI alone cannot

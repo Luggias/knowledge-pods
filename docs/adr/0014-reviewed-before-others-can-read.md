@@ -103,7 +103,9 @@ this order:
    model. Earlier versions of items are included (ADR-0016);
 3. it moves every item the owner declines to `/memory/private/` and
    reads the container back;
-4. it marks every item the owner accepts as released;
+4. it marks every item the owner accepts as released. Earlier versions
+   of items would become readable too; the owner tool offers to delete
+   them (ADR-0016);
 5. it writes the ACL;
 6. it searches once more, and moves to `/memory/private/` and reports
    any item that arrived in between and meets a rule.

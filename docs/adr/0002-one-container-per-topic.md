@@ -87,7 +87,8 @@ Policy is applied when an item is written, not when it is read:
 
 ### Consequences
 
-- Good: one dimension, the topic, explains every grant.
+- Good: one dimension, the topic, explains every grant; easy to show
+  in the report and to reason about.
 - Good: a rule change edits one ACL; there are no copies to keep in
   line.
 - Bad: all items of a topic share the same readers.
@@ -108,8 +109,10 @@ scope for the prototype:
   appointment" for others.
 
 Both are solved by a derived item, not by a view on an existing one:
-the coarser statement is written as an item of its own into a topic
-with wider readers and names its source. When such items are produced
+the coarser statement, for example "not available on Friday", is
+written by the owner's memory server as an item of its own into a
+topic with wider readers and names its source in
+`prov:wasDerivedFrom` (ADR-0011). When such items are produced
 is not decided (#34).
 
 ### Later steps

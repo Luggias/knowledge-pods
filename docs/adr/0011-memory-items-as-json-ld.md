@@ -25,8 +25,8 @@ the policy code and Solid.
 
 ## Decision drivers
 
-- Valid RDF in the Pod, without forcing us to turn sentences into
-  triples
+- Valid RDF in the Pod, for interoperability and later Linked Data
+  queries, without forcing us to turn sentences into triples
 - Plain JSON for our code and for LLMs that read and write items
 - Metadata that the policy code can check deterministically
 - One item per resource, fitting the layout of ADR-0002

@@ -170,9 +170,12 @@ The role request, step by step:
    observations. It appends one of three proposals: create a new
    role, use an existing role, or refuse.
 4. Lukas sees the request and the proposal in his owner tool and
-   confirms, changes or refuses it. Nothing happens before that.
+   confirms, changes or refuses it. Nothing happens before that, in
+   any confirmation mode that may be introduced later (#37).
 5. For a new role his owner tool creates the agent and shows the role
-   to Amelia in her role view (ADR-0005, ADR-0007).
+   to Amelia in her role view (ADR-0005, ADR-0007). For the answer "use
+   this existing role" it shows that role to Amelia; like every answer
+   it needs Lukas's confirmation, because the role is his.
 6. His owner tool writes the answer into his outbox, and his contact
    agent appends it to his container in Amelia's inbox: the WebID of
    the agent to enter, or a refusal.
@@ -191,11 +194,16 @@ Observations about the owner's decisions:
   the owner's policy and is changed only by the owner (ADR-0010).
 - The owner can read, change and delete every entry.
 - Text from incoming messages is not copied into it.
+- Whether a proposal that matches earlier decisions may be applied
+  without asking is a matter of the confirmation modes (#37). The mode
+  is chosen by the owner and is never switched by a model.
 
 ### Consequences
 
 - Good: the process that reads requests from other people can read no
-  memory and can word nothing that is sent.
+  memory and can word nothing that is sent. This is a harder
+  separation than for the memory server, which reads items of other
+  owners and the user's own memory (ADR-0005).
 - Good: direct exchange between agents without a central service and
   without an endpoint that has to be reachable.
 - Good: a missing role no longer forces a coarser grant, and a role
