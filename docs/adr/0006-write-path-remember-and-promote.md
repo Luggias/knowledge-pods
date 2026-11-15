@@ -186,8 +186,10 @@ the answer to the server. The model does not see or relay the answer.
   is asked, for example an automatic and a manual mode in the owner
   interface (#25). Not decided; until then the rules in this ADR are
   the only behaviour.
-- Bad: the memory server has to know whether a topic has readers and
-  can read no ACL. How it learns that is open (ADR-0003).
+- The memory server has to know whether a topic has readers and can
+  read no ACL. It reads the list of shared topics that the owner tool
+  keeps (ADR-0003). If it cannot read the list, it treats every topic
+  as shared and holds back.
 - Good: `promote` gives the confirmation of ADR-0003 a defined action:
   confirming a held-back item means promoting it.
 - Good: who may read an item does not depend on which harness wrote

@@ -87,8 +87,9 @@ Concretely:
   session signs in as two role agents.
 - In the user's own Pod the default agent gets `acl:Read` and `acl:Write`
   on `/memory/` and everything below it, and `acl:Read` on
-  `privacy.md`. It gets `acl:Control` nowhere. It can therefore neither
-  read nor change an ACL, and it cannot change a group document.
+  `privacy.md` and on the list of shared topics (ADR-0003). It gets
+  `acl:Control` nowhere. It can therefore neither read nor change an
+  ACL, and it cannot change a group document.
 - Group documents and ACLs are changed only by the owner tool: the
   owner interface, or the CLI until that exists (#25), signed in with
   the user's own WebID. The owner tool is started by the user. It is
