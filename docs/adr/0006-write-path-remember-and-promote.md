@@ -1,5 +1,5 @@
 ---
-summary: remember classifies an item and writes it into the caller's own Pod, or in stage 2 directly into the Project Pod when that target is named; promote passes an existing item on; every write into the Project Pod is confirmed by the user; the memory server classifies with its own LLM call; confirmation is asked from the user directly (MCP elicitation), never taken from the model.
+summary: remember classifies an item and writes it into the caller's own Pod, or in stage 2 directly into the Project Pod when that target is named; promote passes an existing item on; every write into the Project Pod is confirmed by the user; the memory server classifies with its own LLM call; confirmation is asked from the user directly, inside the tool call through MCP elicitation where the client supports it and in the owner tool otherwise, never taken from the model; elicitation in URL mode, pointing to the owner tool, is described as the step to take once harnesses support it.
 read_when:
   - Implementing or changing remember or promote.
   - Deciding where a new memory item is written or how it reaches others.
@@ -60,13 +60,20 @@ How the user's confirmation is obtained:
    and calls the tool again stating that the user agreed
 2. Directly: the memory server asks the user through the MCP client
    (elicitation), bypassing the model
+3. In the owner tool only: `remember` never asks; held-back items
+   wait and are confirmed in the owner tool
+4. Option 2 where the client supports it, with Option 3 as the net
+   below it
+5. Elicitation in URL mode: the question points to a page of the
+   owner tool, and the user confirms there
 
 ## Decision outcome
 
 Where a write goes: "Option 3" in the prototype; in stage 2 of ADR-0001
 it is combined with a named target (Option 1) for writes into the
 Project Pod. Who classifies: "Option 1". How the confirmation is
-obtained: "Option 2".
+obtained: "Option 4" (2026-11-15; Option 2 before), with Option 5
+described in full as the step to take once harnesses support it.
 
 ### remember(content)
 
@@ -140,9 +147,9 @@ user confirms if at least one of these holds (same rule as ADR-0003):
 3. its classification is uncertain,
 4. it is about a person other than the owner.
 
-Otherwise the write happens without asking. `remember` does not block
-on the answer: it writes the item to `/memory/private/` first, so
-nothing is lost if the user does not answer.
+Otherwise the write happens without asking. An item that needs
+confirmation is written to `/memory/private/` first and asked about
+afterwards, so nothing is lost if the user does not answer.
 
 A topic without readers is not a container that others can read: an
 item goes there directly, also when it meets a rule above. The check
@@ -158,16 +165,111 @@ author cannot take an item back, so the rule above is not enough there.
 If no confirmation is obtained, a direct write is stored in
 `/memory/private/` of the caller's own Pod instead.
 
-How it is obtained. The memory server asks the user itself, through
-MCP elicitation: the client shows the question to the user and returns
-the answer to the server. The model does not see or relay the answer.
+How it is obtained. Two ways lead to a confirmation, and the tools
+offer no third:
 
+1. In the conversation. If the client declared the elicitation
+   capability, the memory server asks the user through MCP
+   elicitation (form mode), inside the tool call that wrote the item,
+   and waits for the answer. On `accept` it moves the item to its
+   topic container and marks it as released. On `decline` the item
+   stays in `/memory/private/` and is not asked about again. On
+   `cancel`, or when the call ends before an answer came, the item
+   stays there as waiting.
+2. In the owner tool. Every waiting item appears in the owner tool,
+   in the list that also holds the items to review before a grant
+   (ADR-0003). The owner confirms or declines there. This is the only
+   way when the client does not support elicitation, and the net
+   below the first way otherwise.
+
+Rules:
+
+- The item is written before the question is sent. A tool call can
+  run into a time limit of the harness while the user thinks; the
+  item is then stored and waiting, not lost.
+- An earlier draft said that `remember` "does not block on the
+  answer". That could be read as: the tool returns and the question
+  comes later. The specification describes elicitation as nested
+  inside other server features and no form-mode flow in which a tool
+  returns first and asks afterwards (read in the versions of
+  2025-06-18 and 2025-11-25). The tool call therefore waits, and what
+  does not depend on the answer is that the item is kept.
+- The memory server does not send an elicitation request to a client
+  that did not declare the capability; the specification forbids it.
 - The tools have no parameter by which a caller can state that the
   user agreed. A statement of the model is never accepted as
   confirmation.
-- If no answer can be obtained (the client does not support
-  elicitation, the user declines or does not respond), the item stays
-  in `/memory/private/`. The write path fails closed.
+- Whether the model sees the question or the answer is not settled
+  by the specification; it is up to the client. What the design
+  relies on is narrower: the answer reaches the memory server through
+  the protocol and not through a tool call, so the model cannot give
+  it.
+- If no answer can be obtained, the item stays in `/memory/private/`.
+  The write path fails closed.
+
+Elicitation in URL mode (Option 5), not built in the prototype. The
+specification of 2025-11-25 adds a second mode next to the form. It
+is recorded here in full because it fits this design better than the
+form and should replace it when harnesses support it.
+
+- What it is: the server sends the client a message, a URL and an
+  identifier for the elicitation. The client shows the full URL,
+  asks the user for consent and opens it in a browser. The
+  specification describes the mode as meant for interactions that
+  must not pass through the MCP client.
+- How we would use it: the URL is a page of the owner tool that
+  shows the waiting item. The user confirms or declines there,
+  signed in as themselves, and the owner tool carries the decision
+  out. The memory server learns the outcome from the Pod.
+- Flow: `remember` writes the item to `/memory/private/` and answers
+  with the error the specification defines for this case
+  (`URLElicitationRequiredError`, code -32042), which lists the
+  elicitation to complete. The client opens the page after the user
+  consented. An `accept` from the client only says that the user
+  agreed to open the page, not that the item was confirmed. When the
+  owner tool is done, the memory server may send
+  `notifications/elicitation/complete`; the client may then repeat
+  the tool call, which finds the item released or declined.
+- What it gains over the form:
+  - The answer does not pass through the client. Neither the model
+    nor a harness that answers questions by itself can produce a
+    confirmation.
+  - The confirmation is made where the owner changes access anyway,
+    by the identity that is allowed to (ADR-0007). With the next
+    step noted there, agents without write access to shared topics,
+    the owner tool has to carry out the move in any case.
+  - The page can show more than a form: the item, its topic, who
+    reads the topic, and the other waiting items.
+  - It works with both forms of the owner tool (ADR-0009): a web app
+    has a URL, and a local app shows its interface in a browser on
+    the user's machine.
+- What it requires of us, from the specification:
+  - The URL carries no content of the item and nothing about the
+    user, only a reference. It is not signed in already; the user
+    signs in to the owner tool as usual.
+  - The owner tool checks that the person who opens the page is the
+    owner of the Pod the item is in. The specification requires the
+    server to make sure that the user who completes the flow is the
+    user who started it.
+  - HTTPS outside development.
+- What it requires of the client: the capability `elicitation` with
+  `url`; showing the full URL before consent; not opening or
+  fetching it without consent.
+- What it costs and what is not known:
+  - The mode is new in 2025-11-25, and the specification says that
+    its design may change in later revisions.
+  - Whether Claude Code, Codex and Gemini CLI support it is not
+    checked (#26). Until then the form stays the first way.
+  - The user leaves the conversation for a browser, for every item
+    that needs confirmation unless the page handles several at once.
+  - The completion notice is optional and the client need not repeat
+    the call, so the conversation may not learn the outcome. The
+    item itself is not affected.
+  - It needs an owner tool with a page per waiting item (#25); the
+    CLI alone cannot be the target of a URL.
+- Condition for switching: #26 shows that the harnesses used for the
+  prototype and the demo declare the URL mode. The switch replaces
+  the first way above; the second way and the rules stay.
 
 ### Consequences
 
@@ -204,12 +306,26 @@ the answer to the server. The model does not see or relay the answer.
   that it is correct.
 - Good: the confirmation is enforced in code. A model that is mistaken
   or manipulated cannot release an item by claiming the user agreed.
-- Bad: depends on the harness supporting elicitation. To verify for
-  Claude Code, Codex and Gemini CLI in #26. Where it is missing, items
-  that need confirmation stay private.
-- Open: the way to confirm without elicitation. Candidate: the CLI
-  lists held-back items and promotes them on the user's command, since
-  the CLI is operated by the user and not by a model. Not decided.
+- Good: a harness without elicitation no longer leaves items private
+  for good. They wait and are confirmed in the owner tool; in the
+  prototype that is the CLI, which is operated by the user and not by
+  a model (#25).
+- Bad: two ways to build and to test.
+- Bad: with the form the answer passes through the client. A harness
+  that runs unattended could answer an elicitation by itself; an
+  `accept` produced that way would be a confirmation without a
+  person. To verify for Claude Code, Codex and Gemini CLI in #26: that
+  the form is shown to a person and never answered automatically. If
+  that cannot be shown for a harness, the first way is switched off
+  there and only the owner tool confirms.
+- Bad: a tool call that waits for the user lasts as long as the user
+  takes, and the model waits with it.
+- Open: how an item in `/memory/private/` shows that it is waiting,
+  or that the owner declined it, as distinct from an item that is
+  simply private. A field of the item is the obvious place (ADR-0004);
+  not decided.
+- Bad: the question shows the content of the item in the client. No
+  new exposure: the model passed that content to `remember` itself.
 - Bad: rules 2 and 3 can ask often; how often is unknown until the
   classifier runs on real conversations (evaluation, #14).
 - Bad: two tools instead of one. In the prototype an item reaches
@@ -288,16 +404,43 @@ the answer to the server. The model does not see or relay the answer.
 - Good: the answer comes from the user through the client, not from
   the model; enforceable and testable.
 - Bad: needs client support; adds an interruption for the user.
+- Bad: as the only way, items stay private wherever the client lacks
+  elicitation.
+
+### Confirmation, Option 3: in the owner tool only
+
+- Good: no dependency on elicitation; the answer cannot be produced
+  by a model or a harness.
+- Bad: every confirmation is a separate trip to the owner tool; the
+  user is not asked at the moment the question arises.
+
+### Confirmation, Option 4: elicitation with the owner tool below it
+
+- Good: asks in the conversation where that is possible and loses
+  nothing where it is not.
+- Bad: two ways; the form still passes through the client.
+
+### Confirmation, Option 5: elicitation in URL mode
+
+- Good: asked in the conversation, answered outside the client, in
+  the owner tool; see the section above.
+- Bad: new in the specification and not checked in the harnesses;
+  needs an owner tool with pages.
 
 ## Links
 
 - ADR-0001 (stages of team memory), ADR-0003 (containers, hold-back
-  rule), ADR-0004 (item format), ADR-0005 (tools and where they run)
+  rule, review before a grant), ADR-0004 (item format), ADR-0005
+  (tools and where they run), ADR-0007 (owner tool), ADR-0009 (forms
+  of the owner tool)
 - Issues #10 (write semantics), #11 (agent integration), #24 (use of
   Mem0), #26 (harness research: elicitation and sampling support), #5
   (stack, LLM provider), #14 (evaluation)
 - Model Context Protocol specification (elicitation, sampling):
   https://modelcontextprotocol.io/specification
+- Elicitation, read on 2026-11-15 in the versions of 2025-06-18 and
+  2025-11-25 (form and URL mode):
+  https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation
 - Chhikara et al. 2025, Mem0, arXiv:2504.19413
 - Rezazadeh et al. 2025, Collaborative Memory, arXiv:2505.18279
 - Letta (shared memory blocks): https://docs.letta.com/
