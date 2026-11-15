@@ -188,7 +188,9 @@ The list of shared topics:
 - How often the rules ask, and whether the threshold holds, on real
   conversations (#14).
 - Whether confirmation modes that relax or tighten these rules are
-  introduced. The prototype has none (#37).
+  introduced, for example an automatic and a manual mode in the owner
+  tool. The prototype has none; the rules of this ADR are the only
+  behaviour (#37).
 
 ## Pros and cons of the options
 

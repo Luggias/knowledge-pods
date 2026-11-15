@@ -138,9 +138,11 @@ The search before a write:
   items; their Pod is usually the largest one a request reads.
   Condition: the measured latency is not acceptable for the user's own
   Pod. It would need a way to notice that an item was added, replaced
-  or deleted from another device, a place for the index on the user's
-  machine, and the rule that it never holds an item of another owner.
-  Embeddings of the user's own items would then be possible as well.
+  or deleted from another device, for example from what a container
+  listing says about its items (to verify, #12), a place for the
+  index on the user's machine, and the rule that it never holds an
+  item of another owner. Embeddings of the user's own items would
+  then be possible as well.
 
 ### Open points
 

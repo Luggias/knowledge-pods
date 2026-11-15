@@ -146,7 +146,8 @@ Rights of the agents in the user's own Pod:
 - Where the agents run, on the user's machine or hosted, and where
   their credentials are stored, so that a session reaches only its
   own. Never in the repository (#40, #31).
-- Whether a session may combine roles (#31).
+- Whether a session may combine roles, and how many roles a person
+  can sensibly keep (#31).
 - What happens to grants when a role is renamed or deleted, beyond the
   report in ADR-0009 (#31).
 
@@ -180,6 +181,11 @@ Rights of the agents in the user's own Pod:
 - Good: everything of Option 2; in addition the role is part of the
   grant and enforced by the Solid server.
 - Bad: more identities and credentials.
+
+One memory server per user that serves all sessions was considered
+instead of one per session. It would be a single process to run, but
+it would hold the credentials of all roles, and the separation of
+roles would then hold only in its code.
 
 Ways to separate the user's own memory by role were considered and not
 pursued: assigning own topics to roles (needs an assignment per topic,

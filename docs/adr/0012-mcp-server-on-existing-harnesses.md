@@ -69,7 +69,9 @@ The tools:
   what is set per topic by the owner in the owner tool (ADR-0009). An
   ACL for a single item would be an exception inside a topic
   (ADR-0002); adding a recipient to a topic would share the whole
-  topic; writing into the recipient's Pod is against ADR-0001.
+  topic; moving the item to another topic would file it under a topic
+  that no longer describes it; writing into the recipient's Pod is
+  against ADR-0001.
 - There is no tool that changes or forgets an item (ADR-0016), and
   none that changes access (ADR-0009).
 
@@ -185,7 +187,8 @@ Harness and CLI:
 ### Harness, Option 3: Plugin for an extensible harness
 
 - Good: control over the steps before a turn without a whole loop.
-- Bad: binds the demo to one harness.
+- Bad: binds the demo to one harness. To evaluate after the harness
+  research (#26).
 
 ## Links
 

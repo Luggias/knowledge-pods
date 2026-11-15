@@ -193,7 +193,8 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
   and to a pull request.
 - Bad: an extra tool and an extra step. As the only way into the
   Project Pod it would mean two calls and two copies for every team
-  fact; hence the named target.
+  fact; the copies drift apart, and a reader who may read both places
+  finds the fact twice. Hence the named target.
 
 ### Where a write goes, Option 4: jointly writable memory
 
@@ -221,8 +222,10 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 ### Who classifies, Option 2: MCP sampling
 
 - Good: no key of our own; the harness's model is used.
-- Bad: depends on the client supporting sampling; the model that
-  classifies differs per harness.
+- Bad: depends on the client supporting sampling, which is not
+  verified (#26); the CLI has no client to sample from, so a second
+  way would be needed anyway; the model that classifies differs per
+  harness.
 
 ### Who classifies, Option 3: the calling model passes the values
 
@@ -230,6 +233,14 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 - Bad: the same sentence can land in different topics depending on
   the harness, and with it who may read it; text in the conversation
   can steer the values.
+
+Whether `promote` belongs in the prototype was considered. Without a
+Project Pod its first purpose, moving a held-back item after a
+confirmation, is done by the memory server and the owner tool
+(ADR-0015). Dropping it until the Project Pod exists would leave two
+tools, but the user could then have nothing filed under another topic
+from the conversation, and the set of tools would change between the
+stages. It stays, with the job defined above.
 
 ## Links
 

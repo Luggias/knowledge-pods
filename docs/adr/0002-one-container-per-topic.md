@@ -145,13 +145,28 @@ is not decided (#34).
 
 - Good: any sharing pattern is possible.
 - Bad: one ACL per item to write and to keep in line; rules scattered
-  over hundreds of ACLs; hard to audit.
+  over hundreds of ACLs; hard to audit. The requests for items are the
+  same as in Option 1.
 
 ### Option 4: Per topic with per-item overrides
 
 - Good: handles aggregated data and levels of detail.
 - Bad: two mechanisms to explain and to test; not needed for the first
   use case.
+
+Who decides the list of topics was considered in three forms: the
+owner's list with a default to start from (chosen); the memory server
+creates a topic when none fits (a model would decide the structure
+that the grants hang on); one fixed list for everyone (a topic for a
+project cannot be expressed).
+
+What holds for a fact that fits several topics was considered in three
+forms: one topic, the others as tags (chosen; the readers of the
+second topic do not see the item unless a derived item is written for
+them); the stricter of the fitting topics (needs a ranking of topics
+that someone has to maintain); a copy in every fitting topic (a
+resource is in exactly one container, so a second placement is a copy,
+against "each fact once", and copies drift).
 
 ## Links
 

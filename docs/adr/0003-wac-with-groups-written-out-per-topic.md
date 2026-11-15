@@ -112,6 +112,14 @@ under Option 2 it holds a copy of the member list. Example: the group
 | In effect | at once in all topics | topic by topic |
 | Stop after the third write | cannot happen | member still reads 2 topics |
 
+The number of writes grows with the topics of a group, not with its
+members. The removal is the critical direction: an addition that stops
+half-way is noticed by the person who cannot read; a removal that
+stops half-way is noticed by nobody. Option 2 answers this by reading
+every ACL back and showing the owner what is not in effect yet
+(ADR-0009). That makes a half-done removal visible; it does not make
+the removal one step.
+
 The same block in both forms (illustration; the property for the
 reference belongs to the specification):
 
@@ -131,10 +139,18 @@ reference belongs to the specification):
     acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .
 ```
 
-Condition for switching: the Solid server reads a group document that
-is not publicly readable, with an authorization of its own, when the
-document lies in the owner's Pod. This can come from a later version
-of the server, from another server, or from an extension we write.
+What the Solid server has to do. Community Solid Server 7.1.9 fetches
+the group document over HTTP without credentials on every check, so it
+can read only a public document; its check for `acl:agentGroup` has no
+access to the server's own storage (found in the spike and in the
+server's source, #9). Needed instead: for a group document in the same
+Pod, the server reads it from its own storage with its own
+authorization, whatever the ACL of the group document says.
+
+Condition for switching: the Solid server does that. It can come from
+a later version of the server, from another server, or from an
+extension of the check that we write ourselves. The test below is
+repeated when the server or its version changes (#12).
 
 Test before switching, against the server in question:
 
@@ -144,12 +160,29 @@ Test before switching, against the server in question:
    request is refused without any change to an ACL.
 3. Someone who is not a member cannot read the group document.
 
-What changes with the switch: the part of the owner tool that turns
-groups into ACLs writes one `acl:agentGroup` line per group block; a
-change of membership writes the group document and no ACL; all ACLs of
-a Pod are written anew in one run. What does not change: group
-documents, one block per group, individual grants as `acl:agent`
-lines, and the grant directory (ADR-0004).
+What changes with the switch:
+
+- The part of the owner tool that turns groups into ACLs writes one
+  `acl:agentGroup` line per group block. Nothing else knows the
+  difference.
+- A change of membership writes the group document and no ACL.
+  Comparing group blocks with group documents, reading ACLs back and
+  the status "not in effect yet" are no longer needed for membership.
+  An ACL is still written when a group gains or loses a topic.
+- All ACLs of a Pod are written anew in one run. There is no mixed
+  state to support; the project has no live users.
+
+What does not change:
+
+- Group documents, their address, their content and who can read them.
+- One block per group and a block for individual grants.
+- Individual grants stay `acl:agent` lines.
+- Conditional writes and the check of entered agents on every run
+  (ADR-0009).
+- The grant directory (ADR-0004). It is still rewritten for every
+  agent concerned by a change of membership, so it can still lag
+  behind. Access cannot: the directory decides nothing.
+- ACLs refer only to group documents in the owner's own Pod.
 
 What Option 1 costs: the server reads the group document on every
 check, and it sees the names and members of groups.
@@ -196,6 +229,14 @@ check, and it sees the names and members of groups.
   in our setting; the development server defaults to WAC. Whether one
   policy for several resources would keep a removal in one place was
   not tested.
+
+How the owner tool knows which lines of an ACL belong to which group
+was considered in three forms: one block per group with a reference
+to the group document (chosen); a list of topics in the group document
+(the assignment would stand in two places, and individual grants could
+not be told apart in the ACL); a separate assignment document from
+which the ACLs are generated (a third place that can differ, close to
+generating ACLs from `privacy.md`, which ADR-0010 rejects).
 
 Other ways to keep a removal in one place were rejected: a public group
 document under an address that is hard to guess (protection hangs on a

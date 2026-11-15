@@ -84,8 +84,8 @@ of observations written from the owner's decisions (Option 2).
 The contact agent:
 
 - Every user has exactly one contact agent, with a WebID of its own,
-  next to their default agent and role agents (ADR-0005). Once this stage is built it
-  is set up for every user and cannot be left out.
+  next to their default agent and role agents (ADR-0005). Once this
+  stage is built it is set up for every user and cannot be left out.
 - The profile names the contact agent and its inbox as the address
   for requests.
 - It is a process of its own with its own credentials. It never runs
@@ -265,7 +265,8 @@ Observations about the owner's decisions:
 - That `acl:Append` for one WebID on a container behaves as assumed
   on the chosen server (#12).
 - Whether Linked Data Notifications and ActivityStreams fit; neither
-  was checked.
+  was checked. What is said above about ActivityPub, the Agent2Agent
+  protocol and DIDComm is from memory and was not checked either.
 - Whether the answer to a request without access shows that a
   contact's container exists (#12).
 
@@ -303,7 +304,8 @@ Observations about the owner's decisions:
 
 - Good: both of the above; unknown senders are seen by the person
   only.
-- Bad: two containers with different rules and more to build.
+- Bad: two containers with different rules and more to build. A
+  possible later step.
 
 ### Sender, Option 1: one container per contact
 
@@ -349,6 +351,21 @@ Observations about the owner's decisions:
 - Good: the process with the model would not write to other Pods.
 - Bad: one identity used by two programs; the process with the model
   holds the same credentials anyway.
+
+What a refusal tells the sender was considered in four forms: nothing
+(the sender cannot adjust the request and has to guess); a reason from
+a fixed list that the owner picks; that plus a note the owner types
+(chosen); a reason worded by the model (text of another person could
+steer what leaves the Pod, and the model has read `privacy.md`).
+
+Ways of exchange between agents that do not rest on a container in the
+Pod were looked at and not pursued: ActivityPub (inbox and outbox per
+actor, delivered between servers; needs a server of its own per user
+that can be reached); the Agent2Agent protocol (an agent publishes a
+description and takes tasks at an HTTP endpoint; needs an endpoint
+that is always reachable, against ADR-0001); DIDComm (signed and
+encrypted messages between identities; solves the proof of the sender
+and brings a second system of identity next to WebIDs).
 
 ### Observations, Option 1: a section in `privacy.md`
 

@@ -42,6 +42,7 @@ names their roles in theirs.
 3. One agent per person is entered; the role is a setting of the
    reader's memory server, which matches it against the owner's groups
 4. The owner chooses: the person in every role, or in one role
+5. As 4, but only agents are entered, never the person's own WebID
 
 ## Decision outcome
 
@@ -104,6 +105,22 @@ What follows for the reader (ADR-0005):
 - A person who reads signed in as themselves does so outside their
   memory server. Nothing marks what they read as text of someone else,
   and no role applies; only the ACL does.
+- An owner can decide who may read, and not in which role that person
+  then uses what they read. Three ways lead around the role, and only
+  the first exists because the person's own WebID is entered: reading
+  as the person in a browser; starting a session in another role;
+  reading with an agent's credentials outside the memory server.
+- Taken together, the design supports contextual integrity on three
+  levels and guarantees only the first:
+  1. Who may read at all: the ACL of the topic, enforced by the Solid
+     server (ADR-0003).
+  2. In which role a reader acts: the owner grants to the agent of a
+     role, and the Solid server enforces that only this agent reads.
+     This holds between sessions, also when a model is misled, and not
+     against the person.
+  3. What happens to an item after it was read: `onwardSharing` and
+     derived items (ADR-0002, ADR-0012). Not enforced.
+  WAC has no notion of role; the role is an identity.
 
 ## Pros and cons of the options
 
@@ -133,6 +150,26 @@ What follows for the reader (ADR-0005):
 - Good: the owner decides; the Solid server enforces; no mapping.
 - Bad: the owner has to choose and has to understand the reader's
   roles.
+
+### Option 5: As Option 4, without the person's own WebID
+
+- Good: a person cannot read in a browser what was shared with one of
+  their roles; one of the three ways around the role is closed.
+- Bad: a person cannot read what was shared with them except through
+  an agent. The other two ways stay open, since the person holds the
+  credentials of all their agents.
+
+What is preselected when an owner shares with a person who has several
+roles was considered in three forms: nothing, the owner has to choose
+(chosen); one role, suggested from the group (needs roles to be named
+alike on both sides); every role (shares most by default).
+
+What "every role" means when the person adds a role later was
+considered before the default agent existed: asking the owner to enter
+the new agent, entering it automatically (the reader could widen their
+own access by creating roles), or keeping the agents of the time of
+the grant. With a default agent that every session signs in as, the
+question does not arise.
 
 ## Links
 

@@ -43,6 +43,9 @@ How an owner learns the WebID of a person:
 
 1. A directory in which people are looked up by name
 2. The person passes it on outside the system
+3. Through people the owner already knows: profiles point to other
+   people
+4. A document of a team that lists its members
 
 ## Decision outcome
 
@@ -151,6 +154,19 @@ The profile and the role views:
 - Good: no central place; this is how a WebID is meant to be used.
 - Bad: a step by hand per person; who the WebID belongs to is checked
   by a person looking at a profile.
+
+### WebIDs, Option 3: through people the owner already knows
+
+- Good: no central place and no step by hand.
+- Bad: profiles would have to list whom a person knows, which
+  publishes relationships; too much for the prototype.
+
+### WebIDs, Option 4: a document of a team
+
+- Good: fits the software team: one place lists the members.
+- Bad: only for groups that have a common place. It belongs with the
+  Project Pod (ADR-0001); until that exists it would lie in one
+  member's Pod.
 
 ## Links
 

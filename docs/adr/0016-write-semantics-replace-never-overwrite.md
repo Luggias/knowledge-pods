@@ -183,6 +183,8 @@ topic. Deleted is not a state: the item is gone.
   conversation.
 - Bad: a declined new version leaves an outdated one visible until
   the owner acts.
+- Bad: the rule for two copies asks the owner again after a
+  confirmation that was interrupted.
 
 ### Limits
 
