@@ -198,7 +198,18 @@ levels, worked out in ADR-0002:
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0005.
 - Confirmation from the user directly, never through the model, and
-  why the tools have no parameter for it: ADR-0006.
+  why the tools have no parameter for it. Two ways (2026-11-15): asked
+  inside the tool call through MCP elicitation where the harness
+  supports it, and in the owner tool otherwise; the item is stored
+  before the question is sent. Points for the report: the
+  specification describes elicitation as nested in a call, so a
+  question after the tool returned is not covered; it leaves open
+  whether the model sees the answer; a harness running unattended
+  could answer by itself, which has to be ruled out per harness
+  (#26). Elicitation in URL mode (MCP 2025-11-25), with the owner
+  tool as the page, is described in full as the better fit and not
+  built: the answer would not pass through the client at all:
+  ADR-0006.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0006.
 
