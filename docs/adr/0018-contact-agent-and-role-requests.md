@@ -84,7 +84,7 @@ of observations written from the owner's decisions (Option 2).
 The contact agent:
 
 - Every user has exactly one contact agent, with a WebID of its own,
-  next to their memory agents (ADR-0005). Once this stage is built it
+  next to their default agent and role agents (ADR-0005). Once this stage is built it
   is set up for every user and cannot be left out.
 - The profile names the contact agent and its inbox as the address
   for requests.
