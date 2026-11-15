@@ -72,9 +72,10 @@ server hosts the Pod and enforces ACLs on every request; the memory
 server is our own component (the MCP server of ADR-0005), runs on behalf
 of one user and talks to Solid servers over HTTP.
 
-Two identities are involved on the owner's side (ADR-0007). The memory
-server signs in with the user's agent WebID, which has no
-`acl:Control`: it can neither read nor change an ACL or a group
+Two kinds of identity are involved on the owner's side (ADR-0007).
+The memory server signs in with the user's agent WebIDs, the default
+agent and the role agent of the session. They have no `acl:Control`:
+the memory server can neither read nor change an ACL or a group
 document. The owner tool is the owner interface, or the CLI until that
 exists (#25), signed in with the user's own WebID. Only the owner tool
 changes access.
@@ -120,7 +121,7 @@ Concretely:
   every role, the person's default agent, or, for one role, the agent
   of that role (ADR-0007). The group document records which person
   each agent WebID belongs to.
-- `privacy.md` (readable by the owner and the owner's agent, changed
+- `privacy.md` (readable by the owner and the owner's agents, changed
   only by the owner) holds policy: what the owner wants in their own
   words, the topics that require confirmation and the confidence
   threshold (ADR-0003). It is input for the policy check, not an access
@@ -282,8 +283,11 @@ Concretely:
 - Bad: the address of a directory can be computed by anyone who knows
   the reader's WebID. Depending on the Solid server, the answer to a
   request without access may show whether the document exists, and so
-  whether an owner shares anything with a given person. To verify on
-  the chosen server (#12).
+  whether an owner shares anything with a given person. Reported for
+  Community Solid Server 7.1.9 from a spike (#9, spike 2): the answer
+  is the same, 403, for a directory that exists and one that does
+  not. The spike is not in the repository; to repeat when the server
+  or its version changes (#12).
 - How a reader learns of its grants (#32) was considered in three
   forms, 2026-11-12:
   1. A list of containers in the group document, readable by the
@@ -451,8 +455,9 @@ groups, not only lists of WebIDs per topic.
 ## Links
 
 - Issue #9 (mechanism part); #32 (discovery); ADR-0001 (where memory
-  lives); ADR-0003 (granularity, topics); ADR-0007 (agent WebID, owner
-  tool)
+  lives); ADR-0003 (granularity, topics, review before a grant);
+  ADR-0005 (acting context); ADR-0007 (agent WebIDs, owner tool);
+  ADR-0008 (contact agent, inbox); ADR-0009 (role views)
 - Supervisor reply 2026-11-05: groups via `acl:agentGroup`, keep the
   system extensible to more granular access, as nice-to-have
 - Spike on group documents (CSS 7.1.9), result and proposal:
