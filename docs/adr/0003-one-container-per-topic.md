@@ -91,16 +91,36 @@ Concretely:
   the owner as a list. The values it needs were stored with the item
   when it was written (ADR-0004), so the search needs no model. The
   order is fixed, so that a stop falls on the safe side:
-  1. search and show the list;
-  2. move every item the owner declines to `/memory/private/` and
+  1. enter the topic in the list of shared topics (below), so that
+     the memory server holds back from now on;
+  2. search and show the list;
+  3. move every item the owner declines to `/memory/private/` and
      read the container back;
-  3. mark every item the owner accepts as released (`releasedAt`,
+  4. mark every item the owner accepts as released (`releasedAt`,
      ADR-0004);
-  4. write the ACL;
-  5. search once more, and move to `/memory/private/` and report any
+  5. write the ACL;
+  6. search once more, and move to `/memory/private/` and report any
      item that arrived in between and meets a rule.
   A grant that was interrupted and is completed on a later run
   (ADR-0002) starts again at step 1.
+- The memory server learns which topics have readers from a list of
+  shared topics (decided 2026-11-15). It can read no ACL (ADR-0007),
+  and the hold-back rule depends on knowing it. The owner tool keeps
+  one document in the owner's Pod that names the topics with readers;
+  the owner's agents can read it and nobody else. Its place and
+  format belong to the specification.
+  - The owner tool enters a topic before it writes the ACL that
+    gives the topic readers, and removes it only after the last
+    reader is gone and the ACL was read back. An entry that is out
+    of date therefore holds back too much and never too little.
+  - The memory server reads the list for every `remember` and every
+    `promote`. If it cannot read it, it treats every topic as shared
+    and holds back; the write path fails closed (ADR-0006).
+  - The list names topics, not readers. Who reads a topic stays in
+    the ACL, which the agents cannot read.
+  - Unlike the grant directory (ADR-0002) the list is not only a
+    hint: it decides whether the memory server holds an item back.
+    It decides nothing about access; that stays with the ACL.
 - A release holds for the topic, not for the readers the topic had at
   the time. When further readers are added to a topic, or a member is
   added to a group that reads it, released items are not asked again;
@@ -171,8 +191,9 @@ Concretely:
     owner who adds readers with another Solid client, signed in as
     themselves, gets no review.
   - Between the list and the ACL an item can arrive that is not on
-    the list. Step 5 catches it after the fact; for a moment a reader
-    could have read it.
+    the list, if the memory server did not read the list of shared
+    topics in time. Step 6 catches it after the fact; for a moment a
+    reader could have read it.
   - Whether an item was released is a field of the item, not its
     place. Every tool that adds readers has to respect the field.
   - An owner who shares a topic that was private for long faces a
@@ -186,13 +207,14 @@ Concretely:
 - Bad: a rule that is tightened later (a topic newly marked in
   `privacy.md`, a lower threshold) does not reach items that were
   released before.
-- Open: how the memory server knows that a topic has readers. The
-  hold-back rule depends on it, and the memory server can read no ACL
-  (ADR-0007). Candidate: the owner tool keeps a document, readable by
-  the owner's agents, that lists the topics with readers; it adds a
-  topic before it writes the ACL and removes it after the last reader
-  is gone, so that a stale entry holds back too much and never too
-  little. Not decided.
+- Bad: the list of shared topics is one more document that follows
+  from the ACLs and can differ from them, and one more request per
+  write. Considered instead: the memory server asks the owner tool
+  (which would have to run), and holding back whenever in doubt
+  (which is the rejected form "always hold back" by another route).
+- Bad: the list is written by the owner tool only. A grant made with
+  another Solid client leaves the topic off the list, and the memory
+  server then writes into a shared topic without holding back.
 - Bad: rule 4 only reduces a risk it cannot remove. An owner can store
   and share what they know about someone else, and that person's own
   rules never apply; as between people. The trigger makes the owner
