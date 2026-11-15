@@ -97,7 +97,9 @@ Concretely:
   Until then the owner tool shows it as not in effect yet ("removal
   of Lukas from family not in effect in 2 of 5 topics") and completes
   it on its next run without asking again, because the owner already
-  ordered it.
+  ordered it. A change that gives a topic its first readers passes
+  the review of ADR-0003 first, and passes it again when it is
+  completed on a later run.
 - The group blocks belong to the owner tool. A change made to one by
   hand is overwritten by the next run; individual grants have a block
   of their own and are never touched by that comparison.

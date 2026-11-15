@@ -81,6 +81,34 @@ Concretely:
   by the owner; rules 2 to 4 are additional triggers that rest on the
   classifier's estimate. After the user confirmed, the item is moved to
   its topic container (`promote`, ADR-0006).
+- A topic without readers takes every item directly, also one that
+  meets a rule above: nobody else can read it, and `/memory/private/`
+  stays the place for what is meant to be private.
+- Readers are therefore added to a topic only after a review
+  (decided 2026-11-15). Before the owner tool writes an ACL that gives
+  a topic its first readers, it searches the topic for items that
+  meet a rule above and are not marked as released, and shows them to
+  the owner as a list. The values it needs were stored with the item
+  when it was written (ADR-0004), so the search needs no model. The
+  order is fixed, so that a stop falls on the safe side:
+  1. search and show the list;
+  2. move every item the owner declines to `/memory/private/` and
+     read the container back;
+  3. mark every item the owner accepts as released (`releasedAt`,
+     ADR-0004);
+  4. write the ACL;
+  5. search once more, and move to `/memory/private/` and report any
+     item that arrived in between and meets a rule.
+  A grant that was interrupted and is completed on a later run
+  (ADR-0002) starts again at step 1.
+- A release holds for the topic, not for the readers the topic had at
+  the time. When further readers are added to a topic, or a member is
+  added to a group that reads it, released items are not asked again;
+  the owner tool shows how many items the new readers will see and
+  offers the list. This follows from the layout: a topic has one set
+  of readers, and placing an item in a topic shares it with them. An
+  item meant for some of a topic's readers only belongs in another
+  topic or in `/memory/private/`.
 - No exceptions inside a topic: an item that must not follow its topic's
   rule goes to `/memory/private/` (for example therapy notes do not go to
   `/memory/health/`).
@@ -125,6 +153,46 @@ Concretely:
   settle before M3: most restrictive topic, or primary topic plus links).
   Placing it in two topics is not possible, because a resource is in
   exactly one container; a second placement would be a copy.
+- Good: a later grant no longer exposes items the owner was never
+  asked about. An earlier draft checked an item only when its topic
+  already had readers; a topic filled for a year and shared afterwards
+  showed everything at once.
+- When that check happens was considered in four forms (2026-11-15):
+  no check at the grant (the gap above); a review when readers are
+  added (chosen); always holding back an item that meets a rule in
+  `/memory/private/` and asking when the topic gets readers; asking at
+  once for every such item, also while nobody reads.
+- What the chosen form costs, compared with always holding back:
+  - A topic container holds items that were never reviewed. That a
+    topic is safe to share is not a property of the container; it
+    holds only after the review ran.
+  - The review is made by our owner tool. The memory server cannot
+    get around it, because it cannot change an ACL (ADR-0007). An
+    owner who adds readers with another Solid client, signed in as
+    themselves, gets no review.
+  - Between the list and the ACL an item can arrive that is not on
+    the list. Step 5 catches it after the fact; for a moment a reader
+    could have read it.
+  - Whether an item was released is a field of the item, not its
+    place. Every tool that adds readers has to respect the field.
+  - An owner who shares a topic that was private for long faces a
+    long list.
+  What it gains: `/memory/private/` holds no waiting list, the
+  owner's own items lie where their topic says, and nothing is moved
+  as long as nobody else reads.
+- Bad: a release is coarse. One confirmation covers every later
+  reader of the topic; the owner sees a number and can open the list,
+  and is not made to.
+- Bad: a rule that is tightened later (a topic newly marked in
+  `privacy.md`, a lower threshold) does not reach items that were
+  released before.
+- Open: how the memory server knows that a topic has readers. The
+  hold-back rule depends on it, and the memory server can read no ACL
+  (ADR-0007). Candidate: the owner tool keeps a document, readable by
+  the owner's agents, that lists the topics with readers; it adds a
+  topic before it writes the ACL and removes it after the last reader
+  is gone, so that a stale entry holds back too much and never too
+  little. Not decided.
 - Bad: rule 4 only reduces a risk it cannot remove. An owner can store
   and share what they know about someone else, and that person's own
   rules never apply; as between people. The trigger makes the owner
