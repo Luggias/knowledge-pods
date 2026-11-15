@@ -33,6 +33,25 @@ Chosen option: "Option A", because ...
 - Good: ...
 - Bad: ...
 
+### Limits
+
+- What the decision does not achieve. Leave the section out if empty.
+
+### Later steps
+
+- A described step that is not built, with the condition for taking
+  it. Leave the section out if empty.
+
+### Open points
+
+- An undecided point and the issue that tracks it (#N). Leave the
+  section out if empty.
+
+### Not verified
+
+- A statement that still needs a test and the issue that tracks it
+  (#N). Leave the section out if empty.
+
 ## Pros and cons of the options
 
 ### Option A
