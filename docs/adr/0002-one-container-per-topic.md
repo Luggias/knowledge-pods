@@ -123,8 +123,8 @@ is not decided (#34).
 ### Open points
 
 - The default list of topics. The categories of Mem0 are the working
-  list; research on which kinds of personal data people share with
-  which groups would be a better basis (#9).
+  list until research on which kinds of personal data people share
+  with which groups gives a better one (#29).
 - What happens to the items of a topic that the owner removes or
   renames (#25).
 
@@ -155,7 +155,8 @@ is not decided (#34).
 
 ## Links
 
-- Issue #9; related #34 (sharing beyond topics), #25 (owner tool)
+- Issue #9; related #29 (default list of topics), #34 (sharing beyond
+  topics), #25 (owner tool)
 - ADR-0001 (one Pod per user), ADR-0003 (who reads a topic), ADR-0011
   (item format, tags), ADR-0013 (choosing the topic), ADR-0014 (when an
   item is held back)

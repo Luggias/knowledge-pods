@@ -143,9 +143,9 @@ Rights of the agents in the user's own Pod:
 
 ### Open points
 
-- Where the credentials of the agents are stored on the user's
-  machine, so that a session reaches only its own. Never in the
-  repository (#31).
+- Where the agents run, on the user's machine or hosted, and where
+  their credentials are stored, so that a session reaches only its
+  own. Never in the repository (#40, #31).
 - Whether a session may combine roles (#31).
 - What happens to grants when a role is renamed or deleted, beyond the
   report in ADR-0009 (#31).
@@ -191,7 +191,8 @@ exist once per Pod).
 
 ## Links
 
-- Issue #31; related #23 (group agent), #25 (owner tool)
+- Issue #31; related #23 (group agent), #25 (owner tool), #40 (where
+  agents run)
 - ADR-0003 (ACLs), ADR-0006 (sharing in a role), ADR-0008 (sign-in),
   ADR-0009 (owner tool), ADR-0011 (provenance), ADR-0012 (settings and
   tool parameters), ADR-0014 (review before sharing)
