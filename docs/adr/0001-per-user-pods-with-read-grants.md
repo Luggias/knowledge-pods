@@ -122,9 +122,10 @@ person's control.
   - Contradictions: two members append "review on Monday" and "review
     on Tuesday"; both items stand side by side. No rule yet for which
     one holds (write semantics, #10).
-  - Versioning: a fact that changes cannot be edited in place. It needs
-    a new item that replaces the old one, a rule for who may replace
-    whose item, and a way for `recall` to find the valid one (#10).
+  - Versioning: a fact that changes cannot be edited in place. A new
+    item replaces the old one by naming it, and `recall` works out
+    the valid one from these links; the same rule holds in a member's
+    own Pod (ADR-0010). Still open: who may replace whose item.
   - Ordering: every item has a timestamp, but it comes from the
     member's machine and is not reliably comparable across members.
   - Deletion: with append-only an author cannot remove their own item;
@@ -171,7 +172,8 @@ Where the combined layer of Option 3 lives:
   Pod)
 - ADR-0003 (topic containers), ADR-0004 (one resource per item),
   ADR-0006 (`remember` and `promote`), ADR-0007 (agent WebID),
-  ADR-0008 (contact agent, role requests)
+  ADR-0008 (contact agent, role requests), ADR-0010 (replacing an
+  item)
 - Supervisor meeting 2026-10-01: shared Pods first, combined memory later;
   agent-to-agent collaboration indirect via memory
 - Solid Protocol: https://solidproject.org/TR/protocol
