@@ -95,8 +95,10 @@ levels, worked out in ADR-0002:
   contradiction that a list of containers in the group document was a
   second description of access. Decided with reservations on
   2026-11-12. Later extension: notifications into the reader's inbox.
-  Limits: a directory can be out of date, and its address may reveal
-  that an owner shares with a person: ADR-0002, #32.
+  Limits: a directory can be out of date until the owner tool runs
+  again (it compares directories with the ACLs on every run), and its
+  address may reveal that an owner shares with a person: ADR-0002,
+  #32.
 - Readers are added to a topic only after a review (2026-11-15).
   Before a topic gets its first readers, the owner tool lists the
   items in it that meet a rule for confirmation and were not released;
