@@ -13,7 +13,8 @@
   `/architecture-docs`, `/consistency-check`, `/readiness`); they take
   precedence over general-purpose skills for the same task. Process
   skills (brainstorming, planning, TDD, debugging) apply before
-  implementation when installed, and only after `/readiness` allows it.
+  implementation when installed, and only for a component `/readiness`
+  found ready (`docs/agents/documentation.md`).
 - **Clarifying questions:** use the AskUserQuestion tool with 2 to 4
   concrete options and a recommended first option.
 - **Permissions:** `.claude/settings.json` denies access to `.env*`. Do not

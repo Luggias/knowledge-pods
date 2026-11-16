@@ -124,7 +124,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     ADRs.
   - `/consistency-check` before a PR that touches more than one
     documentation layer, and before ADRs are accepted.
-  - `/readiness` before any implementation plan or implementation.
+  - `/readiness` before implementing a component, and to list what
+    blocks a plan.
   Other harnesses follow the same procedures by reading the `SKILL.md`
   files directly.
 
@@ -141,9 +142,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   drawbacks; the students decide. An unresolved question becomes a
   `decision` issue and an "Open point" in the document, never ADR text
   written as if decided.
-- **No implementation plan and no implementation before readiness.** The
-  `readiness` skill must find the parts concerned ready: ADRs accepted,
-  specifications complete, no blocking open point.
+- **No implementation of a component before it is ready;** a plan may
+  list what is still blocked. Rule: `docs/agents/documentation.md`
+  ("Plan and implementation").
 - **Principles:** context boundaries and decentralization through Solid
   Pods are requirements for every component
   (`docs/architecture/overview.md#principles`). "Contextual integrity"

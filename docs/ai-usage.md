@@ -35,7 +35,7 @@ along the way.
 |---|---|---|
 | Instructions | soft | `AGENTS.md`, `docs/agents/`, ADRs as architecture guardrails |
 | Workflows | soft | Claude Code skills `/pickup`, `/issue`, `/pr`, `/handoff`; for architecture work `/architecture-review`, `/adr`, `/architecture-docs`, `/consistency-check`, `/readiness` |
-| Documentation layers | soft | ADRs, architecture, specifications and plan, each resting on the one above; no decision below the ADRs; no plan before readiness (`docs/agents/documentation.md`) |
+| Documentation layers | soft | ADRs, architecture, specifications and plan, each resting on the one above; no decision below the ADRs; no implementation of a component before it is ready (`docs/agents/documentation.md`) |
 | Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
 | CI | hard | The same checks on every push and PR |

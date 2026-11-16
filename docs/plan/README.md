@@ -13,9 +13,9 @@ blocked until the decision is recorded (`docs/agents/documentation.md`).
 
 ## When a plan may be written
 
-Only for the parts that the skill `readiness` found ready: their ADRs
-accepted, their specifications complete, no blocking open point. A plan
-for parts that are not ready is not written.
+At any time; parts that are not ready are listed under "Blocked by". When
+implementation may start: `docs/agents/documentation.md` ("Plan and
+implementation").
 
 ## What a plan contains
 
@@ -28,7 +28,9 @@ for parts that are not ready is not written.
 4. **Validation:** how a phase is verified as a whole.
 5. **Constraints:** what the implementation must respect (hard rules in
    `AGENTS.md`, limits in the ADRs).
-6. **Blocked by:** open decisions that keep a part out of the plan.
+6. **Blocked by:** per part that is not ready, what blocks it (a
+   `proposed` ADR, a missing specification, an open decision), each with
+   its issue. Tasks of such a part stay blocked.
 
 ## From plan to work
 

@@ -89,19 +89,29 @@ describes one. They are stated once, in
    `architecture-docs`).
 6. Complete and validate the technical specifications.
 7. Check all layers against each other (skill `consistency-check`).
-8. Repeat from step 2 until the architecture is complete and ready (skill
-   `readiness`).
-9. Write the implementation plan (`docs/plan/`).
-10. Implement.
+8. Repeat from step 2 until the architecture is complete (skill
+   `readiness` reports what is missing per component).
+9. Write and keep the implementation plan (`docs/plan/`); this can start
+   before step 8 is finished.
+10. Implement each component once it is ready.
 
 Rules:
 
 - A decision is complete only when it is agreed by both students,
   recorded in an ADR, and every affected layer reflects it.
-- An implementation plan is written only after the `readiness` skill has
-  found the parts it covers ready. A plan never resolves an architectural
-  question; it is blocked by it.
-- Implementation of a part begins only when its plan exists.
+- **Plan and implementation.** This is the one home of this rule; other
+  documents link here.
+  - An implementation plan may be written at any time. It decides
+    nothing: every part that rests on a `proposed` ADR, a missing
+    specification or an open `decision` issue is listed under "Blocked
+    by" with that issue, and its tasks stay blocked. A plan never
+    resolves an architectural question.
+  - Implementation of a component begins only when the skill `readiness`
+    found that component ready and its tasks are in the plan. Readiness
+    is judged per component: one component can be built while others
+    are still blocked.
+  - `readiness` reports; it forbids no plan. What it finds missing goes
+    into the plan under "Blocked by".
 - ADRs, architecture documentation and specifications are living
   documents and change together.
 

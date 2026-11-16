@@ -92,9 +92,9 @@ New issues use the issue forms (decision, task, research, bug).
 
 ## Implementation planning
 
-No implementation plan and no implementation before the parts concerned
-are ready: their ADRs accepted, their specifications complete, no
-blocking open point. The format of a plan:
+When a plan may be written and when implementation may start:
+[docs/agents/documentation.md](../docs/agents/documentation.md)
+("Plan and implementation"). The format of a plan:
 [docs/plan/README.md](../docs/plan/README.md).
 
 ## Review

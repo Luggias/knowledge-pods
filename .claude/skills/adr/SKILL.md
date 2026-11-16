@@ -20,7 +20,7 @@ This skill is the procedure; it does not repeat the rules.
 ## 2. Is it decided?
 
 - Only the students decide. A decision is something the user said, in
-  this conversation or in a cited issue or meeting note.
+  this conversation or in a cited issue.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
 - Never write an open question as if it were answered.

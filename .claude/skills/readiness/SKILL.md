@@ -1,13 +1,14 @@
 ---
 name: readiness
-description: Decide, component by component, whether knowledge-pods is ready for implementation planning - decisions accepted, architecture and specifications complete and precise, no blocking contradiction - and produce an explicit verdict with blockers. Use before writing any implementation plan, before starting implementation of a component, or when asked whether the project is ready.
+description: Decide, component by component, whether knowledge-pods is ready for implementation - decisions accepted, architecture and specifications complete and precise, no blocking contradiction - and produce an explicit verdict with blockers. Use before starting implementation of a component, when writing or updating the implementation plan (to list what blocks each part), or when asked whether the project is ready.
 ---
 
 # Readiness
 
-Rules: `docs/agents/documentation.md` ("The governing workflow") and
-`docs/plan/README.md`. Documents existing is not readiness; their
-completeness and quality are.
+Rules: `docs/agents/documentation.md` ("Plan and implementation") and
+`docs/plan/README.md`. This skill reports; it forbids no plan.
+Documents existing is not readiness; their completeness and quality
+are.
 
 ## 1. Choose the scope
 
@@ -54,6 +55,8 @@ components are.
 
 ## 5. After the verdict
 
-- Not ready: list what has to happen next, in order; do not write a plan.
-- Ready: the plan for exactly those components may be written in
-  `docs/plan/` (format there). The students decide whether to start it.
+- Not ready: list what has to happen next, in order. In the plan, the
+  blockers go under "Blocked by" and the component's tasks stay blocked;
+  nothing of the component is implemented.
+- Ready: the component may be implemented once its tasks are in the plan
+  (`docs/plan/`). The students decide whether to start it.
