@@ -24,8 +24,17 @@ preferences of family and friends._
 
 ## How it works
 
-_To be written: architecture overview and diagram (Solid Pods, access
-control, memory model, agent integration)._
+Each person's memory lives in their own Solid Pod, sorted into topics. An
+LLM agent reads and writes it through our memory server, an MCP server
+that signs in as an agent of the person, never as the person. The owner
+shares a topic with people or groups, in every role or in one role, by
+granting read access in their Pod; the Solid server enforces it. Only the
+owner's own tool can change who reads what, and an item that needs it is
+confirmed by the owner before others can read it.
+
+The architecture in detail:
+[docs/architecture/overview.md](docs/architecture/overview.md). Status:
+the decisions behind it are proposed, not yet accepted.
 
 ## Getting started
 
@@ -49,11 +58,17 @@ was agent-assisted. Details and lessons learned:
 
 ## Documentation
 
+Start with [docs/README.md](docs/README.md): the map of all
+documentation and the reading order.
+
 | Document | Content |
 |---|---|
+| [docs/README.md](docs/README.md) | Map of the documentation, reading order |
 | [AGENTS.md](AGENTS.md) | Rules for AI agents and humans working in this repo |
 | [docs/adr/](docs/adr/) | Architecture decision records |
-| [docs/agents/](docs/agents/) | Commit style, ADR workflow, issue rules |
+| [docs/architecture/](docs/architecture/) | Architecture overview, data flows, threat model |
+| [docs/glossary.md](docs/glossary.md) | Terms |
+| [docs/agents/](docs/agents/) | Documentation layers, ADR workflow, commit style, issue rules |
 | [docs/ai-usage.md](docs/ai-usage.md) | How we use AI agents, guardrails, lessons learned |
 | [docs/architecture.html](docs/architecture.html) | Architecture model (draft): prototype views and target architecture; open in a browser |
 | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) | How to contribute |

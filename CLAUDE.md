@@ -8,8 +8,12 @@
   "Generated with Claude Code" footer. Leave such lines out; mark AI use with
   `agent_assisted: true` in the PR header instead.
 - **Skills:** use `/pickup` when starting on an issue and `/handoff` when
-  stopping. Process skills (brainstorming, planning, TDD, debugging) apply
-  before implementation when installed.
+  stopping. For architecture work use the project skills listed in
+  AGENTS.md section 4 (`/architecture-review`, `/adr`,
+  `/architecture-docs`, `/consistency-check`, `/readiness`); they take
+  precedence over general-purpose skills for the same task. Process
+  skills (brainstorming, planning, TDD, debugging) apply before
+  implementation when installed, and only after `/readiness` allows it.
 - **Clarifying questions:** use the AskUserQuestion tool with 2 to 4
   concrete options and a recommended first option.
 - **Permissions:** `.claude/settings.json` denies access to `.env*`. Do not

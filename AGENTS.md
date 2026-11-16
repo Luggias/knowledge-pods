@@ -93,8 +93,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 
 ## 4. Workflow
 
-- **Session start:** run `scripts/docs-list` and read every doc whose
-  `read_when` matches the task. Then `gh issue list` for the backlog.
+- **Session start:** read `docs/README.md` (map and reading order), run
+  `scripts/docs-list` and read every doc whose `read_when` matches the
+  task. Then `gh issue list` for the backlog.
 - **Backlog = GitHub Issues** plus the GitHub Project board. Labels, the
   decision flow and how to write an issue: `docs/agents/issues.md`.
 - **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
@@ -111,12 +112,42 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   structure (agents, `/issue`): `docs/agents/issues.md`.
 - **Commits:** Conventional Commits with a body that explains why:
   `docs/agents/commit-style.md`.
-- **Skills (Claude Code):** `/pickup` to start on an issue, `/issue` to
-  create one, `/pr` to open a pull request, `/handoff` to leave state for
-  the next person or session.
+- **Skills (Claude Code, `.claude/skills/`):**
+  - `/pickup` to start on an issue, `/issue` to create one, `/pr` to open
+    a pull request, `/handoff` to leave state for the next person or
+    session.
+  - `/architecture-review` to review the architecture critically, one
+    finding at a time.
+  - `/adr` whenever a decision is taken or an ADR is written, changed,
+    superseded, deprecated or rejected.
+  - `/architecture-docs` to bring `docs/architecture/` in line with the
+    ADRs.
+  - `/consistency-check` before a PR that touches more than one
+    documentation layer, and before ADRs are accepted.
+  - `/readiness` before any implementation plan or implementation.
+  Other harnesses follow the same procedures by reading the `SKILL.md`
+  files directly.
 
 ## 5. Architecture and decisions
 
+- **Four documentation layers:** ADRs (`docs/adr/`, why), architecture
+  (`docs/architecture/`, what), specifications (`docs/spec/`, exactly
+  how), implementation plan (`docs/plan/`, in what order). A lower layer
+  never decides. Rules: `docs/agents/documentation.md`.
+- **Decide, Document, Validate, Proceed.** A decision is complete only
+  when both students agreed, it is recorded in an ADR, and every affected
+  layer reflects it.
+- **No architectural decision by an agent.** Agents propose options with
+  drawbacks; the students decide. An unresolved question becomes a
+  `decision` issue and an "Open point" in the document, never ADR text
+  written as if decided.
+- **No implementation plan and no implementation before readiness.** The
+  `readiness` skill must find the parts concerned ready: ADRs accepted,
+  specifications complete, no blocking open point.
+- **Principles:** context boundaries and decentralization through Solid
+  Pods are requirements for every component
+  (`docs/architecture/overview.md#principles`). "Contextual integrity"
+  means only the privacy theory; terms are in `docs/glossary.md`.
 - `README.md` describes the intended outcome (README-driven design). It is
   written before the code it describes.
 - Architecture decisions are ADRs in `docs/adr/` (MADR format, see
@@ -150,14 +181,22 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 4. ADRs written or updated for every architecture decision taken.
 5. Every doc the change made wrong (README, `docs/`, `.env.example`,
    `.github/*`) is corrected in the same PR.
+6. Architecture documentation and specifications still match the ADRs
+   the change touches.
 
 ## 8. Where things live
 
 | Path | Content |
 |---|---|
 | `README.md` | Intended outcome, status, setup |
+| `docs/README.md` | Map of the documentation, reading order |
 | `docs/adr/` | Architecture decision records |
-| `docs/agents/` | Commit style, ADR workflow, issue rules, PR/issue metadata |
+| `docs/architecture/` | Architecture: overview, data flows, threat model |
+| `docs/spec/` | Technical specifications |
+| `docs/plan/` | Implementation plan |
+| `docs/glossary.md` | Terms used across the repository |
+| `docs/agents/` | Documentation layers, ADR workflow, commit style, issue rules, PR/issue metadata |
+| `docs/report-notes.md` | Points the project report must cover |
 | `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |

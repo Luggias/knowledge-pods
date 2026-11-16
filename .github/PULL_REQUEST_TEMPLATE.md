@@ -42,3 +42,4 @@ clean"), not "tests pass". Name what was not run and why.
 - [ ] Pre-commit hook and CI pass (gitleaks, no em dash, no `shared-data/`)
 - [ ] ADRs written or updated for decisions taken
 - [ ] Every doc this change made wrong is corrected in this PR
+- [ ] Architecture docs and specifications still match the ADRs this PR touches
