@@ -163,6 +163,11 @@ The list of shared topics:
 
 ### Limits
 
+- A misled model can read a private item with `recall` and store its
+  content again with `remember`. The new item is a new fact to the
+  memory server and reaches a shared topic without a question if it
+  meets no rule. The tools cannot tell a copy from a new fact; marking
+  the topic in `privacy.md` is the dependable protection.
 - The review is made by our owner tool. An owner who adds readers with
   another Solid client, signed in as themselves, gets no review, and
   the topic is missing from the list of shared topics until the owner

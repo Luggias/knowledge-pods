@@ -100,6 +100,9 @@ A change of membership:
   document first, then every ACL that has a block for the group, and
   reads every one of them back. Only then does the change count as
   done.
+- A removal whose write fails is retried at once, in the same run.
+  Only what still fails is left for the next run. A removal is the
+  critical direction (ADR-0003).
 - Until then the owner tool shows it as not in effect yet, for example
   "removal of Lukas from family not in effect in 2 of 5 topics", and
   completes it on its next run without asking again, because the owner
@@ -109,6 +112,10 @@ A change of membership:
 - The group blocks of an ACL belong to the owner tool. A change made
   to one by hand is overwritten by the next run. The block for
   individual grants is not touched by that.
+- When the ACL of a topic is missing, the owner tool writes it in full
+  from the group documents and the readers of the topic, and reads it
+  back. A condition does not protect this write: a PUT with `If-Match`
+  on a missing ACL creates it (spike 5, #43).
 
 On every run the owner tool compares and corrects:
 
@@ -120,7 +127,9 @@ On every run the owner tool compares and corrects:
 - the agents entered as readers with the profile and the role view of
   the person they belong to. An agent that no longer exists or was
   replaced is reported, and the owner confirms removing or replacing
-  the entry. A new role agent changes nothing (ADR-0006).
+  the entry; removing is preselected. A role view that the person
+  withdrew is reported in the same way for the agents it listed
+  (ADR-0007). A new role agent changes nothing (ADR-0006).
 
 Two devices:
 
@@ -157,6 +166,10 @@ Two devices:
 - An owner who changes access with another Solid client, signed in as
   themselves, bypasses the owner tool: no review runs, and the derived
   documents are wrong until the owner tool runs again.
+- A group block deleted by hand is not noticed. Only the ACLs record
+  which topics a group reads, so the comparison has nothing to compare
+  it with. It fails closed: the members lose that topic without a
+  report (spike 6, #43).
 
 ### Open points
 
@@ -175,9 +188,8 @@ Two devices:
   writer is refused with 412. Not yet verified on the Solid server
   chosen for the project (#12).
 - Found in the same test: a PUT with `If-Match` on an ACL that does
-  not exist creates it (201). The condition therefore does not
-  protect the creation of an ACL. How a missing ACL is written is an
-  open point from the review of #41.
+  not exist creates it (201). Hence the rule above for a missing
+  ACL.
 
 ## Pros and cons of the options
 

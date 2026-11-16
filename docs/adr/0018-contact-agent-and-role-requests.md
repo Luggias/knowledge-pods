@@ -124,9 +124,12 @@ The inbox:
 
 - The inbox is a container in the user's Pod with one container per
   contact below it. The contact agent of that contact, and nobody
-  else, has `acl:Append` there: it can add a message and can neither
-  read nor change what is there. The owner and the owner's contact
-  agent can read all of them.
+  else, has `acl:Append` there, granted on the container itself
+  (`acl:accessTo`) and never inherited by its messages
+  (`acl:default`): it can add a message and can neither read nor
+  change what is there. Inherited Append would let the sender add to
+  a message that already lies there (spike 4, #43). The owner and the
+  owner's contact agent can read all of them.
 - The sender of a message is the contact whose container it lies in.
   The Solid server enforces that. A sender named inside a message is
   not trusted.
@@ -270,8 +273,11 @@ Observations about the owner's decisions:
 
 ### Not verified
 
-- That `acl:Append` for one WebID on a container behaves as assumed
-  on the chosen server (#12).
+- Tested on Community Solid Server 7.1.9, locally and on the hosted
+  server (spike 4, #43): `acl:Append` for one WebID on a container
+  lets it add a message and neither read nor change what is there,
+  when granted without `acl:default`. Not yet verified on the Solid
+  server chosen for the project (#12).
 - Whether Linked Data Notifications and ActivityStreams fit; neither
   was checked. What is said above about ActivityPub, the Agent2Agent
   protocol and DIDComm is from memory and was not checked either.

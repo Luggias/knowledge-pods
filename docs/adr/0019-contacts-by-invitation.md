@@ -48,7 +48,9 @@ The invitation, step by step:
 
 1. Lukas starts an invitation in his owner tool. It creates a
    container with an address that cannot be guessed in his Pod, with
-   `acl:Append` for every signed-in WebID, and builds a link from it.
+   `acl:Append` for every signed-in WebID on the container itself,
+   never inherited by what lies in it (as in ADR-0018), and builds a
+   link from it.
 2. The link carries data only: Lukas's WebID, the WebID of his contact
    agent and the address of that container. The address is the
    one-time code. Lukas sends the link to Amelia over any channel.
@@ -117,7 +119,8 @@ Rules:
 ### Not verified
 
 - That a container which every signed-in WebID may append to behaves
-  as assumed on the chosen server (#12).
+  as `acl:Append` for one WebID did in spike 4 (#43); not tested for
+  every signed-in WebID, and not on the chosen server (#12).
 
 ## Pros and cons of the options
 

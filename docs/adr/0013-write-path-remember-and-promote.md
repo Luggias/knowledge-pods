@@ -97,6 +97,13 @@ Pod; items of other owners cannot be promoted. `target` is a container.
   readers and the item meets a rule for confirmation, it is held back
   and the user is asked (ADR-0014, ADR-0015). It has no rights that
   `remember` lacks, and it is not the way a confirmation is given.
+- An item in `/memory/private/` lies there because the owner put it
+  there, declined it or has not answered yet. A `promote` from there
+  into a topic with readers therefore always asks the owner, whatever
+  the four rules say: an estimate must not overrule the owner.
+- An item marked as declined cannot be promoted. The memory server
+  refuses the call; only the owner releases such an item, in the owner
+  tool (ADR-0015).
 
 ### Classification
 

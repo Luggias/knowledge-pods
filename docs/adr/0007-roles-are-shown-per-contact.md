@@ -73,7 +73,10 @@ The profile and the role views:
   contact's WebID, as with the grant directory (ADR-0004).
 - Nothing is shown by default. The default agent is visible to
   everyone through the profile.
-- The owner can change a role view at any time in the owner tool.
+- The owner can change a role view at any time in the owner tool. A
+  person who withdraws a role view from a contact makes that contact's
+  owner tool report the agents it listed like agents that are gone
+  (ADR-0009); grants to them stay until that owner removes them.
 - An owner who shares with a person reads the default agent from that
   person's profile and the role agents from the role view the person
   showed them (ADR-0006).

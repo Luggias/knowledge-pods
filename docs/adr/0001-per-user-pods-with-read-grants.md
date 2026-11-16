@@ -74,10 +74,13 @@ Stage 2, after the prototype:
   project notes.
 - Data of stage 1 is not migrated, and stage 1 is not kept alongside.
   The project has no live users.
-- The team gets `acl:Read` and `acl:Append` on the memory containers of
-  the Project Pod, not `acl:Write`. With one resource per item
-  (ADR-0011), members add items and cannot overwrite or delete items
-  of others.
+- The team gets `acl:Read` on the memory containers of the Project Pod,
+  inherited by the items (`acl:default`), and `acl:Append` on each
+  container itself only (`acl:accessTo`, not inherited), never
+  `acl:Write`. With one resource per item (ADR-0011), members add items
+  and cannot overwrite, delete or append to items of others. Append
+  inherited by the items would let a member add to an item of someone
+  else (spike 4, #43).
 - `acl:Control` on the Project Pod is held by all members, so that no
   single member owns the team's memory.
 - Agents may also communicate directly over an existing protocol. The
@@ -135,8 +138,10 @@ All concern stage 2.
 
 ### Not verified
 
-- That `acl:Append` on a container allows creating new items and denies
-  changing or deleting existing ones on the chosen server (#12).
+- Tested for an inbox on Community Solid Server 7.1.9 (spike 4, #43):
+  `acl:Append` on a container, not inherited, allows creating new
+  resources and denies changing existing ones. Not tested for a
+  Project Pod, and not on the chosen server (#12).
 
 ## Pros and cons of the options
 

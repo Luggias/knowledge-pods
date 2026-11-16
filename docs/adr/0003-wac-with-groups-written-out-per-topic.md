@@ -63,6 +63,10 @@ Rules:
   `acl:agent` lines.
 - A WebID can stand in several blocks. It loses access only when it is
   in none.
+- A group without members keeps its block in every ACL of its topics,
+  with no `acl:agent` line. The block grants nothing, and the topics
+  stay assigned to the group (tested in spike 6, #43). Without the
+  block, the ACLs would no longer record which topics the group reads.
 - An ACL refers only to group documents in the owner's own Pod.
 - Which WebIDs are entered for a person is ADR-0006. Who writes group
   documents and ACLs, and how the two are kept in line, is ADR-0009.
