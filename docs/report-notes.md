@@ -13,7 +13,8 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0019 are in PR #41 and not on `main` yet.
+ADR-0001 to ADR-0019 are on `main`. Fifteen are accepted; ADR-0004,
+ADR-0013, ADR-0018 and ADR-0019 are still proposed.
 
 ## Limitations to state openly
 
@@ -162,9 +163,10 @@ levels, worked out in ADR-0006:
   nothing preselected. Reason: the earlier design matched the owner's
   group names against the reader's role names, which nothing defined,
   and left the separation to the reader's software. Limits: more
-  identities, roles are public in the profile, owners have to
-  understand the reader's roles, and the separation does not hold
-  against the person: ADR-0005, ADR-0006.
+  identities, owners have to understand the reader's roles, and the
+  separation does not hold against the person. Roles are not public:
+  they are shown per contact in a role view (entry on invitations
+  below): ADR-0005, ADR-0006, ADR-0007.
 - People are found by hand: a WebID is passed on outside the system,
   confirmed once against the profile and kept in an address book in
   the owner's Pod. There is no directory of users, by design of Solid:
@@ -215,7 +217,10 @@ levels, worked out in ADR-0006:
   vector store. The reason is the revocation: a copy on the reader's
   side lies outside the owner's ACL. The model can narrow a search to
   topics and can never widen it. Limits to state: latency grows with
-  the number of items and is not measured yet; full-text search
+  the number of items; first values for one Pod on the hosted server
+  are 100 items in 2.6 s in parallel and 6.2 s one by one (spikes in
+  `spikes/css/`, #43), reading across two Pods is not measured yet;
+  full-text search
   misses paraphrases; a wrong topic finds nothing. Noted next step:
   an index for the user's own items only, where the revocation
   argument does not hold: ADR-0017.
@@ -262,13 +267,22 @@ levels, worked out in ADR-0006:
 
 ## Open at the time of writing
 
-The report has to say what was not built or not decided. Current list:
-sign-in of the memory server (#31), discovery (#32), the latency
-measurement for search (#33),
-context-aware sharing beyond topics (#34), lifecycle of the Project Pod
-(#36), confirmation modes (#37), write semantics in the Project Pod
-(#10), format of
-`privacy.md` (#30). Remove an entry when its ADR is accepted.
+The report has to say what was not built or not decided. An accepted
+ADR can still leave a point open; such points are listed here too.
+Current list:
+
+- Still proposed: discovery through the grant directory (ADR-0004,
+  #32), the write path (ADR-0013), the contact agent and invitations
+  (ADR-0018, ADR-0019, #42).
+- Open points of accepted ADRs: where agent credentials are stored and
+  where agents run (ADR-0008, #31, #40); latency of reading across two
+  Pods (ADR-0017, #33); format of `privacy.md` (ADR-0010, #30); write
+  semantics in the Project Pod (ADR-0016, #10).
+- Not decided by any ADR: context-aware sharing beyond topics (#34),
+  lifecycle of the Project Pod (#36), confirmation modes; the prototype
+  has none (#37).
+
+Remove an entry when the point is decided.
 
 ## Questions for the supervisors
 
@@ -283,12 +297,24 @@ and the answer is recorded in the ADR.
   document of our own design where the ecosystem may already have a
   convention, and the directory can be out of date.
 
-## Not verified on a server
+## Verified on a server
 
-Statements taken from the Solid and WAC specifications that still need
-a test against the local Solid server (#12): ACLs are not merged;
-`acl:Append` on a container allows creating and denies changing;
-container listings show the names of all items; whether `If-Match` is
-honoured for ACL documents. Until tested, the report must not present
-them as observed. Tested in a spike (#9, CSS 7.1.9): a group document
-has to be public for `acl:agentGroup`.
+Statements taken from the Solid and WAC specifications, tested with
+the spikes in `spikes/css/` (#43) on Community Solid Server 7.1.9,
+locally and on the supervisors' hosted server:
+
+- ACLs are not merged: a topic ACL that does not name the owner locks
+  the owner out of that topic.
+- `acl:Append` on a container lets a sender create a message and
+  denies changing or extending it, as long as it is granted without
+  `acl:default` (ADR-0018).
+- A reader's container listing shows the names of all items.
+- `If-Match` is honoured for ACL documents; a write with an old ETag
+  is refused with 412. A PUT with `If-Match` on a missing ACL creates
+  it (201) instead of refusing it (ADR-0009).
+- A group document has to be public for `acl:agentGroup` (#9,
+  ADR-0003).
+
+The report may present these as observed on CSS 7.1.9. Whether the
+Solid server chosen for the project behaves the same is open until it
+is chosen (#12).
