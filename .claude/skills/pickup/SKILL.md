@@ -22,5 +22,7 @@ Goal: understand the task fully and agree on a plan before changing anything.
    each, recommendation first) before planning further.
 6. **Propose a plan.** Branch name `<type>/<slug>`, steps, files touched,
    tests to write first, how "Done when" will be verified. For a `decision`
-   issue the plan is: options with costs, recommendation, ADR draft.
+   issue the plan is: options with costs, recommendation, ADR draft (skill
+   `adr`). For an implementation issue, run the skill `readiness` first;
+   if the component is not ready, stop and say what blocks it.
 7. **Wait for approval.** No branch, no edits until the user agrees.
