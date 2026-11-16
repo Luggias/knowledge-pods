@@ -8,7 +8,7 @@ read_when:
 
 # 0012. MCP server as the agent interface, on existing harnesses
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11

@@ -8,7 +8,7 @@ read_when:
 
 # 0005. Agent identities: a default agent and one per role
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #31

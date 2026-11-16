@@ -8,7 +8,7 @@ read_when:
 
 # 0001. Per-user Pods with read grants
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #8

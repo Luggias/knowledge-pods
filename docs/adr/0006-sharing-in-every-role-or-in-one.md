@@ -8,7 +8,7 @@ read_when:
 
 # 0006. Sharing with a person in every role or in one
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32

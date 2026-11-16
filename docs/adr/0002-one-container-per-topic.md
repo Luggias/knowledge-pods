@@ -8,7 +8,7 @@ read_when:
 
 # 0002. One container per topic
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9

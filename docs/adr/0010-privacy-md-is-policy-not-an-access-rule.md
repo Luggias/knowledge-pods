@@ -8,7 +8,7 @@ read_when:
 
 # 0010. privacy.md is policy, never an access rule
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #30

@@ -8,7 +8,7 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25

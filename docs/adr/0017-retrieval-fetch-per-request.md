@@ -8,7 +8,7 @@ read_when:
 
 # 0017. Retrieval: fetch per request, select in memory, keep nothing
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #33

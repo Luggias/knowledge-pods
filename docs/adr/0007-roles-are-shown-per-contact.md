@@ -8,7 +8,7 @@ read_when:
 
 # 0007. Roles are shown per contact
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32

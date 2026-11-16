@@ -8,7 +8,7 @@ read_when:
 
 # 0003. WAC with groups written out per topic
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9

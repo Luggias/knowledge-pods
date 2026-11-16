@@ -8,7 +8,7 @@ read_when:
 
 # 0015. How the owner confirms
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11

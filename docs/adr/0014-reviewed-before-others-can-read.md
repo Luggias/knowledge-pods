@@ -8,7 +8,7 @@ read_when:
 
 # 0014. An item is reviewed before others can read it
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
