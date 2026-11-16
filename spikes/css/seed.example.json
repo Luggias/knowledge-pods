@@ -1,0 +1,29 @@
+[
+  {
+    "email": "owner@example.test",
+    "password": "choose-a-local-test-password",
+    "pods": [
+      {
+        "name": "owner"
+      }
+    ]
+  },
+  {
+    "email": "reader@example.test",
+    "password": "choose-a-local-test-password",
+    "pods": [
+      {
+        "name": "reader"
+      }
+    ]
+  },
+  {
+    "email": "member@example.test",
+    "password": "choose-a-local-test-password",
+    "pods": [
+      {
+        "name": "member"
+      }
+    ]
+  }
+]

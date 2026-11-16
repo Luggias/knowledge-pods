@@ -1,0 +1,34 @@
+PASS  reader adds the default agent to the profile: got true
+## D2. group document as desired state (hosted CSS, 5 topics)
+PASS  add reader to family: done after read-back, 5 writes: got [true,5]
+PASS  reader reads all 5 topics: got [200,200,200,200,200]
+PASS  member reads t1 (friends) and t2 (individual) only: got [200,200,403,403,403]
+PASS  removal stops after group document and 3 of 5 ACLs: got [true,3]
+PASS  RISK: reader still reads the 2 topics not yet written: got [403,403,403,200,200]
+PASS  next run sees the difference: got ["family.ttl#group: not in effect in 2 of 5 topics"]
+PASS  next run completes it without a new order: done, 2 writes: got [true,2]
+PASS  reader reads no topic any more: got [403,403,403,403,403]
+PASS  friends block and individual grant untouched: member still reads t1, t2: got [200,200,403,403,403]
+PASS  empty group block with seeAlso is accepted and grants nothing: got ["https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike6-mwhv8gej/groups/family.ttl#group"]
+PASS  hand edit: member added to the family block of t3 reads t3: got 200
+PASS  compare reports the hand edit: got ["family.ttl#group: not in effect in 1 of 5 topics"]
+PASS  next run overwrites the hand edit: got 403
+PASS  second device writes in between: owner tool gets 412, reads again, finishes: got [true,true]
+PASS  both changes hold: reader out everywhere, member individual on t4: got [[403,403,403,403,403],200]
+PASS  GAP: family block of t5 deleted by hand, compare sees nothing: got []
+PASS  GAP: reader lost t5 without notice (fails closed): got 403
+   one compare run over 5 topics: 238 ms
+
+## D4. entered agents against profile and role view
+PASS  owner reads the reader's profile and role view; member and anonymous cannot read the role view: got [200,200,403,401]
+PASS  everything entered is listed: no report: got []
+PASS  reader adds a role agent: no report: got []
+PASS  reader replaces the default agent: reported: got ["agents/default#id of reader: not listed any more (replaced?)"]
+PASS  until the owner confirms, the old agent stays in the ACL: got true
+PASS  owner confirms: new agent in, old agent out: got [true,false]
+PASS  reader deletes the work agent: reported as gone: got ["agents/work#id of reader: no longer exists"]
+PASS  OPEN: reader withdraws the role view; ADR says nothing, spike reports it: got ["agents/work#id of reader: no longer exists","role view of reader not readable (403)"]
+   one agent check (1 person, 2 agents): 136 ms
+
+cleanup: 18 of 18 resources deleted, roots now 404 / 404, profile clean: true
+26 of 26 checks passed

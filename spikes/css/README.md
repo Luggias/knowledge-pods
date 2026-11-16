@@ -1,0 +1,42 @@
+# Spikes on Community Solid Server
+
+Throwaway scripts that test assumptions of the ADRs against Community
+Solid Server (CSS) 7.1.9, locally and on the hosted server of the
+supervisors (#12). They are evidence for decisions, not product code, and
+do not decide the stack (#5).
+
+| Script | Question | Issue / ADR | Result |
+|---|---|---|---|
+| `spike.mjs` | Must a group document be public for `acl:agentGroup`? Inheritance, listings, owner lock-out | #9, ADR-0003 | public only; check 1 is the test for switching to Option 1 |
+| `spike2.mjs` | Grant directory per reader; group document readable by the owner only | #9, ADR-0003, ADR-0004 | directory works; owner-only group document fails (403) |
+| `spike3.mjs` | Members as `acl:agent` lines, no group document | #9, ADR-0003 | 14 of 14 |
+| `spike-hosted.mjs` | Same checks as spike and spike3 on the hosted server, latency | #12, #9, #33 | 22 of 22 same as local, see `hosted-result.txt` |
+| `spike4.mjs` | Inbox via `acl:Append`, contact agent with its own WebID | #40, ADR-0018 | local 22 of 22, hosted 13 of 13 |
+| `spike5.mjs` | `If-Match` on `.acl` and group documents; one block per group with `rdfs:seeAlso`; WebID in several blocks | #9, ADR-0003, ADR-0009 | 25 of 25 local and hosted, see `hosted-result-spike5.txt` |
+| `spike6.mjs` | Decisions 2 and 4 from #9 (now in ADR-0009): group document as desired state (interrupted removal, next run, hand edits, second device), check of entered agents against profile and role view. Contains a minimal owner tool; uses `n3`, which comes with CSS | #9, ADR-0003, ADR-0007, ADR-0009 | 26 of 26 local and hosted, see `hosted-result-spike6.txt` |
+
+## Run
+
+Node 20 or later.
+
+```bash
+cd spikes/css
+npm install
+cp seed.example.json seed.json        # local test accounts, choose passwords
+npm start                             # local CSS on port 3000, data in ./data
+```
+
+In a second terminal:
+
+```bash
+node spike5.mjs
+```
+
+`spike4.mjs` and `spike5.mjs` also run against the hosted server with
+`node spike5.mjs hosted`, `spike-hosted.mjs` only there. They need
+`hosted.json` (copy `hosted.example.json`) with one client credentials
+token per test account (`owner`, `reader`, `member`), created in the
+account page of the hosted server.
+
+`seed.json`, `hosted.json` and `data/` are git-ignored. Every script
+creates a fresh root per run and deletes it at the end.

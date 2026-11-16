@@ -125,7 +125,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   superseding it, not a workaround.
 - Stack, package manager, test runner and directory layout are **not
   decided yet** (pending ADR). Do not introduce a language, framework or
-  dependency before that ADR is accepted.
+  dependency before that ADR is accepted. Scripts under `spikes/` may
+  carry dependencies of their own: they are evidence for decisions, not
+  product code, and decide nothing about the stack.
 
 ## 6. Engineering defaults
 

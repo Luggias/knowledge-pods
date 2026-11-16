@@ -1,0 +1,11 @@
+{
+  "name": "css-spike",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "community-solid-server -c @css:config/file.json -f ./data --seedConfig ./seed.json -p 3000"
+  },
+  "dependencies": {
+    "@solid/community-server": "7.1.9"
+  }
+}

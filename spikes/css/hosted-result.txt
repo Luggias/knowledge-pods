@@ -1,0 +1,38 @@
+SAME  owner creates the spike container: got 201
+run mwf4pqqa, root https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike-mwf4pqqa/
+
+## A acl:agentGroup: who must be able to read the group document (spike.mjs test 1)
+SAME  group document "owner only": topic container [group member, non-member, anonymous]: got [403,403,401]
+SAME  group document "members may read": topic container [group member, non-member, anonymous]: got [403,403,401]
+SAME  group document "public may read": topic container [group member, non-member, anonymous]: got [200,403,401]
+SAME  revocation through the group document, right after the change [removed, added]: got [403,200]
+
+## B inheritance and listing (spike.mjs tests 2 and 3)
+SAME  memory/private/ without own ACL [owner, reader, anonymous]: got [200,403,401]
+SAME  topic ACL that does not name the owner [owner, reader]: got [403,200]
+SAME  reader reads the topic ACL itself: got 403
+SAME  item inside a granted topic [reader, member]: got [200,403]
+SAME  reader write attempt: got 403
+SAME  parent containers for the reader [memory/, spike root]: got [403,403]
+SAME  reader's listing contains the item name: got true
+
+## C members as acl:agent lines, no group document (spike3.mjs)
+SAME  health container [reader, outsider, anonymous]: got [200,403,401]
+SAME  item inside health (rule is inherited): got [200,403,401]
+SAME  food container: got [200,403,401]
+SAME  health/.acl, the only place where members are listed: got [403,403,401]
+SAME  owner reads health/.acl: got 200
+SAME  response to reader mentions other members: got false
+SAME  reader cannot write: got 403
+SAME  after adding the outsider: health container: got [200,200,401]
+SAME  after removing reader: health container (revoked at once): got [403,200,401]
+SAME  after removing reader: item inside health: got [403,200,401]
+
+## D latency over the network: listing plus one request per item
+   local (localhost): 100 items about 0.25 to 0.5 s
+   10 items (10 listed): write 312 ms, list 97 ms, fetch one by one 653 ms, fetch 10 in parallel 258 ms
+   100 items (100 listed): write 2638 ms, list 151 ms, fetch one by one 6211 ms, fetch 10 in parallel 2574 ms
+
+cleanup: 131 of 131 resources deleted, spike root now 404
+
+22 of 22 checks give the same result as the local server
