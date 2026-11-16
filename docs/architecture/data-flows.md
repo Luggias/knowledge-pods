@@ -7,8 +7,12 @@ read_when:
 
 # Data flows
 
-> **Status:** describes ADR-0001 to ADR-0019, `proposed` in PR #41. Each
-> flow names the ADR that decides it; the ADR is authoritative.
+> **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0003,
+> ADR-0005 to ADR-0012 and ADR-0014 to ADR-0017 are accepted. ADR-0004
+> (grant directory), ADR-0013 (write path), ADR-0018 and ADR-0019
+> (contact agent, invitation) are still proposed; what rests on them can
+> still change. Each flow names the ADR that decides it; the ADR is
+> authoritative.
 
 Notation: each step names the component and, in brackets, the WebID it
 acts as.
@@ -90,7 +94,10 @@ Decided in ADR-0003, ADR-0009.
 
 1. Owner tool (person): writes the group document.
 2. Owner tool: rewrites every ACL that has a block for the group, each
-   conditional on the version read, and reads each back.
+   conditional on the version read, and reads each back. A removal
+   whose write fails is retried at once. A group without members keeps
+   an empty block, so its topics stay assigned. A missing ACL is
+   written in full.
 3. Owner tool: rewrites the grant directories concerned.
 4. Until every ACL was read back, the change is shown as not in effect.
    A new member who makes a topic readable for the first time passes the
@@ -116,8 +123,12 @@ Decided in ADR-0016.
 - Delete: owner tool (person) removes the resource; by default with the
   earlier versions in its chain.
 - Move (`promote` or after a confirmation): write at the target, read
-  back, delete at the source. Two copies after a stop are resolved
-  towards `/memory/private/`.
+  back, delete at the source. Two copies after a stop: the one in
+  `/memory/private/` stays; otherwise the one at the source stays, the
+  move counts as not done, and the owner tool reports it.
+- `promote` out of `/memory/private/` into a topic with readers always
+  asks the owner; an item the owner declined cannot be promoted
+  (ADR-0013).
 
 ## Each run of the owner tool
 
@@ -128,7 +139,11 @@ Decided in ADR-0009, ADR-0014.
 3. Compare grant directories and the list of shared topics with the
    ACLs; report a shared topic missing from the list.
 4. Compare entered agents with profiles and role views; report agents
-   that are gone or replaced.
+   that are gone or replaced, and the agents of a role view the person
+   withdrew. Removing them is preselected; the owner confirms.
+
+A group block deleted by hand is not noticed by these comparisons; the
+members lose that topic without a report (limit of ADR-0009).
 
 ## After the prototype
 

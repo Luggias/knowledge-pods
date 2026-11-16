@@ -8,7 +8,7 @@ read_when:
 
 # Threat model
 
-> **Status:** collects what ADR-0001 to ADR-0019 (`proposed`, PR #41)
+> **Status:** collects what ADR-0001 to ADR-0019
 > decide and accept about protection. It adds no decision. Where it names
 > a gap that no ADR covers, it marks it as an open point.
 
@@ -55,9 +55,11 @@ read_when:
 | Group membership becomes public | Group documents readable by the owner only; groups written out in ACLs | Solid server | ADR-0003 |
 | Others learn which roles a person has | Role views per contact; profile names the default agent only | Solid server | ADR-0007 |
 | A contact sends a message in the name of another | One inbox container per contact | Solid server | ADR-0018 |
+| A sender changes a message already in the inbox, or a team member adds to another's item | `acl:Append` on the container only, never inherited | Solid server | ADR-0018, ADR-0001 |
+| A model moves a private or declined item into a shared topic | `promote` out of `/memory/private/` always asks; a declined item cannot be promoted | Our code | ADR-0013 |
 | A contact's message steers what is sent back | Outgoing messages put together by code from confirmed fields | Our code | ADR-0018 |
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
-| Two devices of the owner overwrite each other | Conditional writes | Solid server (if honoured, #12) | ADR-0009 |
+| Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9) | ADR-0009 |
 
 ## Who the design does not protect against
 
@@ -72,6 +74,8 @@ These are accepted limits. Each is stated in the ADR named.
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
+| A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
+| A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
@@ -111,8 +115,10 @@ with read access only in topics that have readers (ADR-0005).
   (#31, #40).
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
-- **Assumption:** the Solid server honours conditional writes for ACL
-  documents; not verified (#12).
+- **Not verified:** that the Solid server chosen for the project
+  honours conditional writes on ACL documents. Tested on Community
+  Solid Server 7.1.9 (spike 5, #43); the server is not chosen yet
+  (#12).
 
 ## Links
 

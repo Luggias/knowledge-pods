@@ -34,7 +34,7 @@ confirmed by the owner before others can read it.
 
 The architecture in detail:
 [docs/architecture/overview.md](docs/architecture/overview.md). Status:
-the decisions behind it are proposed, not yet accepted.
+fifteen of the nineteen decisions behind it are accepted.
 
 ## Getting started
 
