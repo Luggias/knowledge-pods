@@ -13,8 +13,7 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-Some sources below are not on `main` yet: ADR-0001 to ADR-0003 are in
-PR #27, ADR-0004 to ADR-0011 in PR #28, the architecture page in PR #35.
+ADR-0001 to ADR-0019 are in PR #41 and not on `main` yet.
 
 ## Limitations to state openly
 
@@ -23,12 +22,12 @@ what the system does about each.
 
 | Limitation | What we do about it | Source |
 |---|---|---|
-| Memory about third parties: an owner can store and share what they know about someone else; that person's rules never apply | An item about a person other than the owner is held back until the owner confirms | ADR-0003 (rule 4), ADR-0006 |
-| Passing on: a reader's agent can store what it read and share it from the reader's Pod | `onwardSharing` is returned with every item and a well-meaning agent respects it; soft guardrail | ADR-0005, ADR-0004 |
-| Sharing with a person means sharing with that person's tools: the model provider of the reader's harness sees what the reader recalls | An owner controls only their own side (own key, local model); stated in README and report | ADR-0005 |
-| Memory poisoning: shared items are text from someone else in the reader's agent | Foreign items are returned apart and marked as data; procedural memory only after adoption; a sandbox is the harness's job | ADR-0005 |
+| Memory about third parties: an owner can store and share what they know about someone else; that person's rules never apply | An item about a person other than the owner is held back until the owner confirms | ADR-0014 (rule 4), ADR-0015 |
+| Passing on: a reader's agent can store what it read and share it from the reader's Pod | `onwardSharing` is returned with every item and a well-meaning agent respects it; soft guardrail | ADR-0012, ADR-0011 |
+| Sharing with a person means sharing with that person's tools: the model provider of the reader's harness sees what the reader recalls | An owner controls only their own side (own key, local model); stated in README and report | ADR-0012 |
+| Memory poisoning: shared items are text from someone else in the reader's agent | Foreign items are returned apart and marked as data; procedural memory only after adoption; a sandbox is the harness's job | ADR-0012 |
 | Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | Architecture page, target view |
-| Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0003, ADR-0006 |
+| Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
 
@@ -46,12 +45,12 @@ a role is an agent WebID (see "Decisions worth explaining").
 
 The project claims privacy-aware sharing informed by contextual
 integrity. The report has to say precisely how far that goes. Three
-levels, worked out in ADR-0002:
+levels, worked out in ADR-0006:
 
 1. Who may read at all: ACL per group, enforced by the Solid server.
    Guaranteed.
 2. In which role a reader acts: the owner grants to the agent of a
-   role and the Solid server enforces it (ADR-0007). A session in
+   role and the Solid server enforces it (ADR-0005, ADR-0006). A session in
    another role cannot reach the grant. Hard between sessions, not
    against the person, who holds the credentials of all their roles
    and can read as themselves.
@@ -62,14 +61,14 @@ levels, worked out in ADR-0002:
 
 - ACLs and group documents are the source of truth for access;
   `privacy.md` holds policy and can only propose. Every change from a
-  proposal needs the owner's confirmation, removals included: ADR-0002.
+  proposal needs the owner's confirmation, removals included: ADR-0009, ADR-0010.
 - The acting context is a setting of the memory server, not a
   parameter of `recall`. The tool changed from
   `recall(query, acting_context)` to `recall(query)`; the filter by
   topic and role is unchanged, only the origin of the role differs:
-  ADR-0005 (commit `32b0ddd`), ADR-0002. An optional `topics` was
+  ADR-0012 (draft commit `32b0ddd`), ADR-0005. An optional `topics` was
   added later; it only narrows a search and is not such a setting
-  (ADR-0011). The reasons:
+  (ADR-0017). The reasons:
   - The role decides which memory is searched. As a tool parameter the
     model named the role and so chose what is read, for example after
     a prompt injection in an item of another owner.
@@ -90,7 +89,7 @@ levels, worked out in ADR-0002:
   and writes all memory content. One WebID per harness is the later
   extension that makes "share with this agent" expressible; direct
   agent-to-agent communication over an existing protocol is allowed
-  after the prototype: ADR-0007, ADR-0001.
+  after the prototype: ADR-0005, ADR-0009, ADR-0001.
 - A reader learns what is shared with it from a grant directory that
   the owner tool writes per reader, derived from the ACLs and deciding
   nothing; the group document lists members only. This resolves the
@@ -99,7 +98,7 @@ levels, worked out in ADR-0002:
   2026-11-12. Later extension: notifications into the reader's inbox.
   Limits: a directory can be out of date until the owner tool runs
   again (it compares directories with the ACLs on every run), and its
-  address may reveal that an owner shares with a person: ADR-0002,
+  address may reveal that an owner shares with a person: ADR-0004,
   #32.
 - Readers are added to a topic only after a review (2026-11-15).
   Before a topic gets its first readers, the owner tool lists the
@@ -116,14 +115,14 @@ levels, worked out in ADR-0002:
   can read no ACL, so it learns which topics have readers from a list
   the owner tool keeps; the list is entered before the ACL is written
   and removed after the last reader is gone, so that it errs towards
-  holding back: ADR-0003, ADR-0006.
+  holding back: ADR-0014.
 - In the user's own Pod every agent reads and writes all memory in the
   prototype; roles separate what others shared, not the user's own
   memory. The hold-back rule and the review are therefore enforced by
   our code, not by the Pod. Noted next step: agents get read access
   only in topics with readers, so that the Solid server enforces
   "reviewed before shared". Considered and not pursued: own topics per
-  role, and one Pod per role: ADR-0007.
+  role, and one Pod per role: ADR-0005.
 - Groups are written out as `acl:agent` lines in every topic ACL, one
   block per group, instead of `acl:agentGroup` (2026-11-13). Reason: on
   Community Solid Server 7.1.9 `acl:agentGroup` only works with a
@@ -138,7 +137,7 @@ levels, worked out in ADR-0002:
   specification leaves open how a server obtains the group document.
   The comparison of both options with an example, what the server
   would have to do and what a switch changes are in the section
-  "Switching to Option 1": ADR-0002.
+  "Switching to Option 1": ADR-0003.
 - Direct exchange between agents, designed and not built in the
   prototype: every user has a contact agent with a WebID of its own
   that asks another user's contact agent for a role through an inbox
@@ -156,7 +155,7 @@ levels, worked out in ADR-0002:
   container and reads confirmed messages from an outbox that only the
   owner tool writes, so it cannot invent a message.
   Limits: a third identity per user, and an inbox that known contacts
-  write to: ADR-0008.
+  write to: ADR-0018.
 - A role is an agent WebID (2026-11-12). Every user has a default
   agent and can add one agent per role; an owner shares with a person
   in every role (default agent) or in one role (that agent), with
@@ -165,7 +164,7 @@ levels, worked out in ADR-0002:
   and left the separation to the reader's software. Limits: more
   identities, roles are public in the profile, owners have to
   understand the reader's roles, and the separation does not hold
-  against the person: ADR-0007, ADR-0002.
+  against the person: ADR-0005, ADR-0006.
 - People are found by hand: a WebID is passed on outside the system,
   confirmed once against the profile and kept in an address book in
   the owner's Pod. There is no directory of users, by design of Solid:
@@ -180,22 +179,22 @@ levels, worked out in ADR-0002:
   of a role agent stays readable and its WebID appears as the author
   of items, so only the list and the meaning of roles are hidden;
   sharing in one role needs a contact; a link can be intercepted:
-  ADR-0009.
+  ADR-0007, ADR-0019.
 - The owner tool has to work as a web app and as a locally deployed
   app; what differs between the two is recorded for #25: ADR-0009.
 - The general rule behind the acting context and the agent WebID: a
   setting that decides what is read or
   released (acting context, confirmation mode) is never reachable
   through a tool call. The model must never switch the confirmation
-  mode itself: ADR-0005, #37.
+  mode itself: ADR-0012, #37.
 
 - Per-user Pods with read grants first, a Project Pod later, and why a
   Project Pod is compatible with decentralization: ADR-0001.
 - Sharing by topic, not by recipient, and what that costs (one set of
-  readers per topic): ADR-0003.
+  readers per topic): ADR-0002.
 - Policy is applied when an item is written, not when it is read, and
   why a check on the owner's side at read time is not possible:
-  ADR-0003.
+  ADR-0002.
 - An item is replaced, never overwritten (2026-11-15). A changed fact
   is a new item that names the one it replaces; which item is valid
   follows from these links, the same way in the own Pod and in the
@@ -208,7 +207,7 @@ levels, worked out in ADR-0002:
   accumulate; a replaced version stays readable; the check is an
   estimate and costs a second LLM call; rules for the Project Pod
   (who replaces whose item, contradictions, taking back) are open:
-  ADR-0010.
+  ADR-0016.
 - Nothing is kept between requests (agreed 2026-11-11 in #33,
   recorded 2026-11-15). `recall` fetches the items fresh from the
   Pods, selects in memory and discards them: with few items it
@@ -219,14 +218,14 @@ levels, worked out in ADR-0002:
   the number of items and is not measured yet; full-text search
   misses paraphrases; a wrong topic finds nothing. Noted next step:
   an index for the user's own items only, where the revocation
-  argument does not hold: ADR-0011.
+  argument does not hold: ADR-0017.
 - The memory server splits what it is given into single facts and
   classifies each, because topic and sensitivity belong to a fact,
   not to a sentence, and the result must not depend on the harness:
-  ADR-0006.
-- Natural-language content in a typed envelope: ADR-0004.
+  ADR-0013.
+- Natural-language content in a typed envelope: ADR-0011.
 - MCP server on existing harnesses instead of an own agent loop:
-  ADR-0005.
+  ADR-0012.
 - Confirmation from the user directly, never through the model, and
   why the tools have no parameter for it. Two ways (2026-11-15): asked
   inside the tool call through MCP elicitation where the harness
@@ -239,25 +238,25 @@ levels, worked out in ADR-0002:
   (#26). Elicitation in URL mode (MCP 2025-11-25), with the owner
   tool as the page, is described in full as the better fit and not
   built: the answer would not pass through the client at all:
-  ADR-0006.
+  ADR-0015.
 - The memory server classifies itself, so that who may read an item
-  does not depend on the harness: ADR-0006.
+  does not depend on the harness: ADR-0013.
 
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
-- ACP instead of WAC: ADR-0002.
-- A public list of grants under pseudonymous identifiers: ADR-0002.
-- One ACL per item: ADR-0003.
-- A `share(item, recipient)` tool: ADR-0005.
+- ACP instead of WAC: ADR-0003.
+- A public list of grants under pseudonymous identifiers: ADR-0004.
+- One ACL per item: ADR-0002.
+- A `share(item, recipient)` tool: ADR-0012.
 - Always writing to the own Pod first and promoting afterwards:
-  ADR-0006.
+  ADR-0013.
 
 ## Deviations from the proposal
 
 - Use of Mem0: library, concepts or baseline, to be decided in #24. The
   check before writing follows Mem0's approach and deliberately takes
-  over only part of it (add, replace, no change; no delete): ADR-0010.
+  over only part of it (add, replace, no change; no delete): ADR-0016.
 - The proposal cites Collaborative Memory with the wrong authors. The
   correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
 
@@ -276,7 +275,7 @@ context-aware sharing beyond topics (#34), lifecycle of the Project Pod
 Decisions taken with reservations. Remove an entry when it is answered
 and the answer is recorded in the ADR.
 
-- Discovery (ADR-0002, #32): a reader finds its grants in a grant
+- Discovery (ADR-0004, #32): a reader finds its grants in a grant
   directory per reader, at an address that follows from its WebID. Is
   that the fitting way in Solid, or should notifications (Linked Data
   Notifications) or an existing discovery mechanism such as type
