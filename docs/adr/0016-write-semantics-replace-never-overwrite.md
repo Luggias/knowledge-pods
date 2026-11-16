@@ -146,12 +146,24 @@ Identifier, links and moves:
   can read.
 - A move writes the item at the target, reads it back and only then
   deletes it at the source. A stop in between leaves two copies with
-  the same identifier, never none.
+  the same identifier, never none. A move cannot be one step: the
+  Solid Protocol defines no method to move or copy a resource, and
+  Community Solid Server 7.1.9 handles GET, HEAD, POST, PUT, PATCH and
+  DELETE and answers every other method with 405 (its operation
+  handlers, read in the source of v7.1.9).
 - Two copies with the same identifier are resolved on the next run of
-  the memory server or the owner tool by one rule: if one of them lies
-  in `/memory/private/`, that one is kept and the other is deleted. A
-  confirmation that was interrupted is then asked again; nothing is
-  shared that was not confirmed.
+  the memory server or the owner tool, in this order:
+  1. If one of them lies in `/memory/private/`, that one is kept and
+     the other is deleted. A confirmation that was interrupted is then
+     asked again; nothing is shared that was not confirmed.
+  2. Otherwise the copy at the source is kept and the copy at the
+     target is deleted: the move counts as not done (decided
+     2026-11-16, from Amelia's review of #41). The owner tool reports
+     the interrupted move, and the owner can repeat it. Example: an
+     item moved from `sport` (friends read it) to `health` (family
+     only) stays in `sport`, and the owner is told.
+  The source is recognised by the older modification date of the
+  resource.
 
 The states of an item. Two things are recorded on an item, independent
 of each other (fields in ADR-0011):
@@ -184,7 +196,15 @@ topic. Deleted is not a state: the item is gone.
 - Bad: a declined new version leaves an outdated one visible until
   the owner acts.
 - Bad: the rule for two copies asks the owner again after a
-  confirmation that was interrupted.
+  confirmation that was interrupted, and an interrupted move between
+  two topics has to be repeated by the owner. Until the next run both
+  copies are readable by the readers of their topics.
+- Keeping the copy with fewer readers was considered and rejected: the
+  memory server cannot read ACLs and does not know which topic that
+  is, there is no answer when both have the same number of readers,
+  and fewer readers are other people, not the more fitting ones.
+  Leaving both copies until the owner decides was rejected too: it
+  keeps two sets of readers that nobody confirmed.
 
 ### Limits
 
@@ -207,6 +227,12 @@ topic. Deleted is not a state: the item is gone.
   Pod can set these rules (#10, #36).
 - Whether the user can have an item withdrawn from the conversation,
   with a confirmation (#10).
+
+### Not verified
+
+- That the modification date tells the source from the target on the
+  chosen server: the target copy is written later, so its date should
+  be newer (#12).
 
 ## Pros and cons of the options
 
