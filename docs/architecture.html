@@ -345,7 +345,7 @@ footer a { color: var(--muted); text-decoration: underline; }
 
 <section class="hero">
   <div class="wrap">
-    <div class="status">Nineteen decisions, proposed in pull request #41, binding once both of us accept them</div>
+    <div class="status">Nineteen decisions: fifteen accepted, four still proposed</div>
     <h1>Your memory stays in your Pod.</h1>
     <p class="lead">Pods of Knowledge is a memory layer for LLM agents. Each person's memory lives in their own <span class="term" data-term="pod">Solid Pod</span>. Agents read and write it through a <span class="term" data-term="memory-server">memory server</span>, and people share <strong>selected topics</strong> with other people by granting read access in their own Pod. Nobody in the middle holds anyone's memory.</p>
 
@@ -628,7 +628,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     { n: 3, g: "where", t: "WAC with groups written out per topic", s: "Every group appears as lines of WebIDs in the ACL of each topic; group documents stay private.",
       why: "On the Community Solid Server, acl:agentGroup only works with a public group document, which would expose who is in which group. Writing groups out works on every WAC server.",
       rej: [["acl:agentGroup", "the group document would have to be public; kept as the alternative with a test for switching"], ["ACP", "no group concept either; another vocabulary for no gain"], ["A public group document under a secret address", "protection would hang on a URL"]],
-      lim: ["A membership change rewrites every ACL of the group, so a removal takes effect topic by topic.", "Membership stands in two places that can differ."] },
+      lim: ["A membership change rewrites every ACL of the group, so a removal takes effect topic by topic.", "Membership stands in two places that can differ.", "A group without members keeps an empty block, so its topics stay assigned."] },
     { n: 4, g: "where", t: "Discovery through a grant directory", s: "A reader learns what is shared with it from a document per reading agent, derived from the ACLs.",
       why: "A reader can read neither ACLs nor the owner's containers. The directory tells it what to read without revealing groups or other readers.",
       rej: [["Trying the layout", "a refusal per topic not shared"], ["A list in the group document", "members would see each other"], ["A public list under pseudonyms", "pseudonyms of known WebIDs can be computed"], ["Notifications now", "an inbox and a message format too early; kept as the later step"]],
@@ -652,7 +652,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     { n: 9, g: "who", t: "The owner tool is the only writer of access", s: "Only the owner's tool, signed in as the person, changes groups, ACLs and the documents derived from them.",
       why: "Who reads what is the owner's decision. Every run compares and corrects what was derived, and a change that stopped half-way is shown and completed.",
       rej: [["The memory server with acl:Control", "the process that reads other people's text could change access"], ["A generator from a policy file", "two states, and a revocation could fail unnoticed"], ["A lock document", "stale locks need an expiry rule"]],
-      lim: ["Changing access with another Solid client bypasses the review.", "Every run reads all derived documents."] },
+      lim: ["Changing access with another Solid client bypasses the review.", "Every run reads all derived documents.", "A group block deleted by hand is not noticed; its members lose the topic silently."] },
     { n: 10, g: "who", t: "privacy.md is policy, never an access rule", s: "The owner's wishes in their own words can only lead to proposals; every change is confirmed.",
       why: "A step that reads free text must never decide who reads what. Removals are confirmed too, marked as recommended.",
       rej: [["privacy.md as the source of ACLs", "two states; a generator that stops half-way mixes old and new rights"], ["Forms only", "nothing in the owner's own words"]],
@@ -666,13 +666,13 @@ footer a { color: var(--muted); text-decoration: underline; }
       rej: [["A CLI only", "no typed tool interface"], ["A library", "binds to one harness"], ["An own agent loop", "weeks of work; a stretch goal"]],
       lim: ["Shared memory can steer another person's agent; items of others are marked as data.", "What a reader recalls goes to the reader's model provider."] },
     { n: 13, g: "items", t: "Write path: remember and promote", s: "The memory server splits text into facts, classifies each itself and writes into the owner's Pod.",
-      why: "Topic and sensitivity belong to a fact, not to a sentence, and must not depend on the harness.",
+      why: "Topic and sensitivity belong to a fact, not to a sentence, and must not depend on the harness. Moving an item out of the private container into a shared topic always asks you, and an item you declined cannot be moved at all.",
       rej: [["A scope parameter per call", "one wrong argument shares a private item"], ["Classification decides the destination", "an estimate writing into memory others own"], ["MCP sampling", "depends on the client; the CLI has none"], ["The model passes the values", "text in the conversation steers who may read"]],
       lim: ["Classification is an estimate whoever makes it.", "A cost and one more provider per call."] },
     { n: 14, g: "items", t: "Reviewed before others can read", s: "Sensitive items wait for the owner; before a topic gets its first readers, the owner reviews it.",
       why: "A topic filled while nobody read it would otherwise be shown in full by a later grant.",
       rej: [["Check only when readers exist", "a later grant shows everything"], ["Always hold back", "the private container becomes a waiting list"], ["Ask at once for everything", "questions while nobody can read"]],
-      lim: ["A release covers every later reader of the topic.", "A rule tightened later does not reach released items.", "The review depends on the owner tool."] },
+      lim: ["A release covers every later reader of the topic.", "A rule tightened later does not reach released items.", "The review depends on the owner tool.", "A misled model can read a private item and store its content again as a new fact."] },
     { n: 15, g: "items", t: "How the owner confirms", s: "Asked in the conversation where the harness can, in the owner tool otherwise, never through the model.",
       why: "A model that claims the user agreed must not release anything. The item is stored before the question is asked.",
       rej: [["Through the model", "the model could state an agreement that was never given"], ["The owner tool only", "never asked at the moment"], ["URL mode now", "new and unchecked in harnesses; described as the next step"]],
@@ -680,13 +680,13 @@ footer a { color: var(--muted); text-decoration: underline; }
     { n: 16, g: "items", t: "Replace, never overwrite", s: "A changed fact is a new item that names the old one; what a model decides stays reversible.",
       why: "One rule for the own Pod and the append-only Project Pod, and every decision of the check can be undone.",
       rej: [["Overwrite in place", "no history, and a wrong decision is final"], ["The check may delete", "an estimate would remove memory for good"], ["A new version inherits the release", "a more sensitive change goes out unasked"]],
-      lim: ["Items accumulate; a replaced version stays readable.", "Validity has to be worked out from links."] },
+      lim: ["Items accumulate; a replaced version stays readable.", "Validity has to be worked out from links.", "A move between two topics that stops half-way is undone and reported; you repeat it."] },
     { n: 17, g: "items", t: "Fetch per request, keep nothing", s: "recall reads fresh from the Pods, selects in memory and discards everything afterwards.",
       why: "Any copy on the reader's side lies outside the owner's ACL and survives a revocation.",
       rej: [["A keyword index", "keeps other people's text outside their ACL"], ["Embeddings", "the same, plus a cost and a provider"], ["Topic assignment by an LLM", "a call per recall"]],
       lim: ["Latency grows with the number of items and is not measured yet.", "Full-text search misses paraphrases."] },
     { n: 18, g: "later", t: "Contact agent and role requests", s: "A separate agent exchanges requests through an inbox with one container per contact, and only proposes.",
-      why: "The process that reads other people's requests can read no memory and words nothing that is sent.",
+      why: "The process that reads other people's requests can read no memory and words nothing that is sent. Each contact may only append to its own container, and never to what already lies there.",
       rej: [["The default agent handles requests", "it also reads memory"], ["Every signed-in WebID may write", "anyone could leave text for the model"], ["Signed messages only", "our own check could fail silently; signatures are the later step"]],
       lim: ["An inbox is a place others write to.", "A refusal tells the sender something."] },
     { n: 19, g: "later", t: "Contacts by invitation", s: "One link with a one-time code makes two people contacts; both confirm; no link ever signs anyone in.",
@@ -695,6 +695,7 @@ footer a { color: var(--muted); text-decoration: underline; }
       lim: ["A link can be intercepted; the inviter confirms who redeemed it.", "WAC has no right that can be used once."] }
   ];
   var LATER = { 18: 1, 19: 1 };
+  var PROPOSED = { 4: 1, 13: 1, 18: 1, 19: 1 };
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function pad(n) { return "ADR-" + ("000" + n).slice(-4); }
@@ -713,6 +714,7 @@ footer a { color: var(--muted); text-decoration: underline; }
       d.innerHTML =
         "<summary><span class=\"num\">" + pad(a.n) + "</span><span><span class=\"t\">" + esc(a.t) +
         (LATER[a.n] ? "<span class=\"stage-tag\">after the prototype</span>" : "") +
+        (PROPOSED[a.n] ? "<span class=\"stage-tag\">proposed</span>" : "") +
         "</span><span class=\"s\">" + esc(a.s) + "</span></span><span class=\"chev\" aria-hidden=\"true\"></span></summary>" +
         "<div class=\"body\"><div class=\"full\"><h4>Why</h4><p class=\"why\">" + esc(a.why) + "</p></div>" +
         "<div class=\"rej\"><h4>Rejected</h4><ul>" + rej + "</ul></div>" +
@@ -895,11 +897,13 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["A misled model changes who reads what", "Agents hold no control; only the owner tool changes access", "solid", 9],
     ["Group membership or a person's roles become public", "Private group documents; role views per contact", "solid", 7],
     ["A contact sends a message in another's name", "One inbox container per contact", "solid", 18],
+    ["A sender changes a message already in the inbox", "Append on the container only, never inherited", "solid", 18],
     ["A model claims the user agreed", "No parameter for a confirmation; the answer comes from the person", "code", 15],
     ["A sensitive item lands in a shared topic", "Hold-back rule and the list of shared topics, failing closed", "code", 14],
     ["A later grant shows items nobody looked at", "Review before the first readers", "code", 14],
     ["A model overwrites or deletes memory", "Replace, never overwrite; deleting only in the owner tool", "code", 16],
     ["A copy of someone's memory outlives a revocation", "Nothing kept between requests", "code", 17],
+    ["A model moves a private or declined item into a shared topic", "Moving out of private always asks; declined items cannot be moved", "code", 13],
     ["Text in shared memory steers the reader's agent", "Items of others marked as data; procedures only after adoption", "model", 12],
     ["A reader passes an item on", "onwardSharing returned with every item", "model", 12],
     ["Something becomes readable without the owner", "Every grant and every confirmation is made by the person", "person", 9]
@@ -930,7 +934,9 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["Third parties an owner writes about", "Their own rules never apply; the owner is asked.", 14],
     ["Changes made with another Solid client", "They skip the owner tool's review.", 9],
     ["Anyone who copies an agent's secret", "It works until deleted, without control over access.", 8],
-    ["The host of a Project Pod", "WAC has no joint decision.", 1]
+    ["The host of a Project Pod", "WAC has no joint decision.", 1],
+    ["A model that re-stores private content", "It can recall a private item and remember it as new.", 14],
+    ["A group block deleted by hand", "Nothing is left to compare it with.", 9]
   ];
   document.getElementById("notp").innerHTML = NOTP.map(function (n) { return "<li>" + esc(n[0]) + "<span>" + esc(n[1]) + " " + adrRefs([n[2]]) + "</span></li>"; }).join("");
 
