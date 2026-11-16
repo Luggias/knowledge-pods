@@ -1,4 +1,4 @@
-// Spike 6 (#9, ADR-0002 Option 2): decisions 2 and 4 from Lukas's comment of 2026-11-13.
+// Spike 6 (#9, ADR-0009, ADR-0007): decisions 2 and 4 from Lukas's comment of 2026-11-13.
 // Both are logic of the owner tool, which does not exist yet. This script contains a minimal
 // owner tool (compare, sync, check of entered agents) and tests it against CSS:
 //  D2. The group document is the desired state. A change writes the group document, then every

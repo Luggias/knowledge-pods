@@ -1,5 +1,5 @@
 // Spike 4 (issue #40): do agents have to run on a server, or is "local" enough?
-// Tests the inbox of ADR-0008 on CSS: a sender leaves a message while no process of the
+// Tests the inbox of ADR-0018 on CSS: a sender leaves a message while no process of the
 // receiver runs; the receiver's contact agent finds it later. Also checks that the contact
 // agent is an identity of its own with fewer rights than a memory agent.
 //
@@ -188,7 +188,7 @@ try {
   check('the message is readable and unchanged', [got.status, body.includes('share health topic'), body.includes('added later')], [200, true, false]);
 
   if (NAMES.ownerContact) {
-    console.log('\n4. Rights of the contact agent in the owner\'s own Pod (ADR-0008)');
+    console.log('\n4. Rights of the contact agent in the owner\'s own Pod (ADR-0018)');
     check('contact agent reads privacy.md', await get('ownerContact', privacy), 200);
     check('contact agent reads no memory (container, item)', [await get('ownerContact', memory), await get('ownerContact', item)], [403, 403]);
     check('contact agent cannot delete or change an incoming message', [

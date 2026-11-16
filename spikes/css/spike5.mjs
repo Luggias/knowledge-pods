@@ -1,4 +1,4 @@
-// Spike 5 (#9, ADR-0002 Option 2): checks the decisions Lukas asked about on 2026-11-13.
+// Spike 5 (#9, ADR-0003 Option 2, ADR-0009): checks the decisions Lukas asked about on 2026-11-13.
 //  A. Conditional writes: does CSS honour If-Match / If-None-Match on PUT and PATCH to an .acl
 //     document and to a group document (two devices of the owner changing access at once)?
 //  B. One authorization block per group with rdfs:seeAlso to the group document, plus a block
