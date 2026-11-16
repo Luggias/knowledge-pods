@@ -1,16 +1,10 @@
 {
   "name": "css-spike",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "license": "UNLICENSED",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "community-solid-server -c @css:config/file.json -f ./data --seedConfig ./seed.json -p 3000"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@solid/community-server": "7.1.9"
   }
