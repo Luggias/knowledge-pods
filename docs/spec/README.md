@@ -1,0 +1,40 @@
+---
+summary: The technical specifications layer - what a specification contains, which specifications the ADRs require, their status and what each depends on. No specification is written yet.
+read_when:
+  - Writing a specification, or implementing a format, a tool contract or a document in the Pod.
+  - An ADR says a detail "belongs to the specification".
+---
+
+# Technical specifications
+
+Specifications define exactly how each part behaves: formats, schemas,
+vocabularies, tool contracts, invariants, validation and errors. They
+stay inside the boundaries the architecture draws and decide nothing
+that an ADR has not decided (`docs/agents/documentation.md`).
+
+## What a specification contains
+
+- The ADRs and architecture documents it rests on.
+- The contract: every field, parameter and value, with its type and
+  whether it is required.
+- Invariants that must always hold.
+- Validation and the error for each invalid input.
+- Examples that walk through the contract.
+- Open points and assumptions, marked as in
+  `docs/agents/documentation.md`.
+
+## Required specifications
+
+None is written yet. The ADRs defer the following details to them.
+
+| Specification | Covers | Deferred from | Depends on | Status |
+|---|---|---|---|---|
+| Pod layout and documents | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | #12 (Solid server) | Not started |
+| Memory item vocabulary | Namespace, JSON-LD context, terms and their types | ADR-0011 | #6 (namespace) | Not started |
+| Profile and agents | How a profile names the default agent and the contact agent; properties that link person and agent | ADR-0005, ADR-0007 | #12 | Not started |
+| MCP tools | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages | ADR-0012, ADR-0013, ADR-0015, ADR-0017 | #5 (stack) | Not started |
+| Owner tool | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands | ADR-0009, ADR-0014 | #25 (interfaces) | Not started |
+| Messages between contact agents | Format, vocabulary, reasons for refusal | ADR-0018, ADR-0019 | #42 | Not started, after the prototype |
+
+When a specification is written, it gets its own file in this folder,
+with front matter, and this table points to it.

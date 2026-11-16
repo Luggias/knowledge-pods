@@ -1,0 +1,39 @@
+---
+summary: The implementation planning layer - when a plan may be written, what it must contain and how it becomes issues. No plan is written yet.
+read_when:
+  - Asked to plan implementation, or to start implementing a component.
+  - Creating implementation issues for a milestone.
+---
+
+# Implementation planning
+
+A plan turns accepted ADRs and finished specifications into work. It
+never resolves an architectural question: a plan that needs a decision is
+blocked until the decision is recorded (`docs/agents/documentation.md`).
+
+## When a plan may be written
+
+Only for the parts that the skill `readiness` found ready: their ADRs
+accepted, their specifications complete, no blocking open point. A plan
+for parts that are not ready is not written.
+
+## What a plan contains
+
+1. **Basis:** the ADRs, architecture documents and specifications it
+   implements.
+2. **Phases:** in order, each with what it delivers.
+3. **Tasks:** per phase, each with the specification it implements, the
+   tasks it depends on, the tests to write first, and a "Done when" that
+   someone else can check.
+4. **Validation:** how a phase is verified as a whole.
+5. **Constraints:** what the implementation must respect (hard rules in
+   `AGENTS.md`, limits in the ADRs).
+6. **Blocked by:** open decisions that keep a part out of the plan.
+
+## From plan to work
+
+The plan is a file in this folder. Each task becomes a `task` issue
+(`docs/agents/issues.md`) with its dependencies as "blocked by" and its
+milestone; the plan links to the issues.
+
+No plan is written yet.

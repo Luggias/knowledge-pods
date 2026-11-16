@@ -1,0 +1,43 @@
+---
+summary: One definition per term used across the repository, each pointing to the ADR that decides it.
+read_when:
+  - Writing or reviewing any document, issue or pull request.
+  - A term seems to be used in two ways.
+---
+
+# Glossary
+
+Use these terms, with these meanings, in every document. A definition
+points to the ADR that decides the concept; the ADR is authoritative.
+Terms are in alphabetical order.
+
+| Term | Meaning | Decided in |
+|---|---|---|
+| ACL | An access control list of Web Access Control. It states who may read or write a container or resource, and the Solid server enforces it on every request | ADR-0003 |
+| Agent | Software that acts for a person under a WebID of its own. Here: the default agent, the role agents and the contact agent of a user | ADR-0005 |
+| Contact agent | The agent that exchanges requests with other users' contact agents through the inbox. Reads no memory; only proposes. After the prototype | ADR-0018 |
+| Context boundaries | The engineering principle that every component owns its responsibility and its data and talks to others only through explicit interfaces. Not to be confused with contextual integrity | `docs/architecture/overview.md` |
+| Contextual integrity | Nissenbaum's theory of privacy: whether a flow of information is appropriate depends on the context, the roles and the recipients. The project supports it on three levels | ADR-0006, `docs/architecture/threat-model.md` |
+| Default agent | The agent every user has. Every session signs in as it. Sharing "in every role" names it | ADR-0005, ADR-0006 |
+| Grant directory | A document in the owner's Pod, one per reading agent, that lists the containers granted to that agent. Derived from the ACLs; decides nothing | ADR-0004 |
+| Group document | A document in the owner's Pod that states who is a member of a group. Readable by the owner only; the Solid server never reads it | ADR-0003 |
+| Harness | The agent application a user works in, for example Claude Code or Codex. It calls the memory server's tools | ADR-0012 |
+| Item | One memory item: one JSON-LD resource with natural-language content and metadata | ADR-0011 |
+| List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |
+| Memory server | Our MCP server. Runs once per session of a harness, acts for one user, signs in as that user's agents | ADR-0005, ADR-0012 |
+| Owner | The person whose Pod an item lies in | ADR-0001 |
+| Owner tool | The owner interface, and the CLI commands of the owner until that exists. Signed in as the user; the only writer of access | ADR-0009 |
+| Pod | A user's personal data store on a Solid server. Memory lives in the owner's Pod | ADR-0001 |
+| `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals | ADR-0010 |
+| Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
+| Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
+| Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |
+| Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
+| Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
+| Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
+| Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent | ADR-0005 |
+| Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
+| Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
+| Topic | A subject such as health or a project. One container per topic; an item has exactly one | ADR-0002 |
+| WebID | An identifier for a person or an agent, a URL that leads to a profile | ADR-0005 |
+| Withdraw | Marking an item as no longer valid (`invalidatedAt`). Deleting for good is separate | ADR-0016 |
