@@ -6,7 +6,7 @@ read_when:
 
 # NNNN. Short title of the decision
 
-- Status: proposed | accepted | superseded by ADR-NNNN
+- Status: proposed | accepted | superseded by ADR-NNNN | deprecated | rejected
 - Date: YYYY-MM-DD
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #N
