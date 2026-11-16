@@ -169,8 +169,15 @@ Two devices:
 
 ### Not verified
 
-- That `If-Match` is honoured for ACL documents on the chosen server
-  (#12).
+- Tested on Community Solid Server 7.1.9, locally and on the hosted
+  server, with the spikes in `spikes/css/` (spike 5, #43): `If-Match`
+  is honoured on ACL documents and on group documents; a second
+  writer is refused with 412. Not yet verified on the Solid server
+  chosen for the project (#12).
+- Found in the same test: a PUT with `If-Match` on an ACL that does
+  not exist creates it (201). The condition therefore does not
+  protect the creation of an ACL. How a missing ACL is written is an
+  open point from the review of #41.
 
 ## Pros and cons of the options
 

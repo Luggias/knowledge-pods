@@ -96,13 +96,12 @@ memory server. It would need:
 
 ### Not verified
 
-- Read in the documentation of the Community Solid Server, not tested:
-  one account can have several WebIDs linked to it, and client
-  credentials are issued per linked WebID (#12). If it does not hold
-  on the chosen server, this ADR and ADR-0005 have to be revisited
-  before they are accepted.
-- Not answered by that documentation: whether the WebID document of an
-  agent can live at any path inside the Pod, and whether deleting
+- Tested on the hosted Community Solid Server 7.1.9 (spikes in
+  `spikes/css/`, #43): one account with two Pods, each with its own
+  WebID, and sign-in with client credentials per WebID work. Not yet
+  verified on the Solid server chosen for the project (#12).
+- Not tested: whether the WebID document of an agent can live at a
+  path inside the same Pod as the person's, and whether deleting
   client credentials ends access at once or only when the issued token
   expires (#12).
 

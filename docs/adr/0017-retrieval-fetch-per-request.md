@@ -159,8 +159,10 @@ The search before a write:
 
 ### Not verified
 
-- The latency of reading a stated number of items across at least two
-  Pods on the local Solid server (#33, #12).
+- Measured with the spikes in `spikes/css/` (#43), one Pod: locally
+  100 items in 0.25 to 0.5 s and 500 items in 2.4 to 3.7 s; on the
+  hosted server 100 items in 2.6 s in parallel and 6.2 s one by one.
+  Not yet measured: reading across two Pods (#33, #12).
 - Whether the chosen Solid server offers a query of its own
   (Option 4) (#12).
 

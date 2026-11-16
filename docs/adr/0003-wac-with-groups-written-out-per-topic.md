@@ -190,14 +190,17 @@ names and members of groups.
 
 ### Not verified
 
-- The results below come from spikes on Community Solid Server 7.1.9
-  that are described in #9 and not kept in the repository: with
-  `acl:agentGroup` and a group document readable by the owner only, a
-  member is refused; with `acl:agent` lines a member reads the
+- Tested on Community Solid Server 7.1.9, locally and on the hosted
+  server of the supervisors, with the spikes in `spikes/css/` (#43):
+  with `acl:agentGroup` and a group document readable by the owner
+  only, a member is refused; with `acl:agent` lines a member reads the
   container and its items, a non-member is refused, a removed member
   is refused on the next request, and nobody without `acl:Control`
-  reads the ACL. To repeat when the server or its version changes
-  (#12).
+  reads the ACL. One block per group with a reference to the group
+  document is accepted, and a WebID that stands in two blocks loses
+  access only when it is in none (spike 5). Not yet verified on the
+  Solid server chosen for the project; to repeat when the server or
+  its version changes (#12).
 - That ACLs are not merged, on the chosen server (#12).
 
 ## Pros and cons of the options
@@ -253,7 +256,7 @@ against ADR-0001).
 - ADR-0002 (topics), ADR-0004 (how a reader learns its grants),
   ADR-0006 (which WebIDs are entered for a person), ADR-0009 (who
   writes access and how it is kept in line)
-- Figure: `assets/0002-group-document-before-now.png`
+- Figure: `assets/0003-group-document-before-now.png`
 - Supervisor reply 2026-11-05: groups via `acl:agentGroup`, keep the
   system extensible to more granular access
 - Spike results and proposal:
