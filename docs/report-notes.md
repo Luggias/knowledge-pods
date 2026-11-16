@@ -301,7 +301,7 @@ and the answer is recorded in the ADR.
 
 Statements taken from the Solid and WAC specifications, tested with
 the spikes in `spikes/css/` (#43) on Community Solid Server 7.1.9,
-locally and on the supervisors' hosted server:
+locally and on a hosted server:
 
 - ACLs are not merged: a topic ACL that does not name the owner locks
   the owner out of that topic.
