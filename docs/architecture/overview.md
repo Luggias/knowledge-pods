@@ -88,7 +88,7 @@ principle is called context boundaries (`docs/glossary.md`).
 | Address book and role views | ADR-0007 |
 | Sign-in | ADR-0008 |
 | Owner tool | ADR-0009 |
-| `privacy.md` | ADR-0010 |
+| `privacy.md` | ADR-0010, ADR-0024 |
 | Items | ADR-0011 |
 | Memory server and tools | ADR-0012 |
 | Writing | ADR-0013, ADR-0014, ADR-0015, ADR-0016 |

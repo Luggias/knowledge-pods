@@ -1,8 +1,8 @@
 ---
 # Read by the memory server. Everything below this block is read by
 # language models and the owner tool, never as a rule.
-confidence_threshold: 0.7    # below it, an item waits for my confirmation
-always_ask:                  # topics whose items always wait for my confirmation
+confidence_threshold: 0.7    # below it, an item in a shared topic waits for my confirmation
+always_ask:                  # topics whose items always wait for my confirmation once the topic is shared
   - health
   - finances
 ---
@@ -17,12 +17,13 @@ change it proposes from this file needs my confirmation.
 
 ## My data
 
-Topics are created in the owner tool. Topics listed under `always_ask`
-above always wait for my confirmation before anyone else can read
-them. Every other item is held back when the system rates it as
-medium or high sensitivity, when it is unsure, or when it is about
-someone other than me. Here I explain why I treat topics as I do, and
-any nuance.
+Topics are created in the owner tool. Nothing is held back in a topic
+that nobody else reads. In a topic that others read, an item waits for
+my confirmation if its topic is listed under `always_ask` above, if
+the system rates it as medium or high sensitivity, if it is unsure,
+or if it is about someone other than me. Before a topic gets its first
+reader, the owner tool shows me what it holds. Here I explain why I
+treat topics as I do, and any nuance.
 
 Health data is private. Allergies may be shared with anyone I cook
 with; diagnoses never.

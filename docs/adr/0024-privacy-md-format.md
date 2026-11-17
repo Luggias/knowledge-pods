@@ -58,8 +58,9 @@ The file:
   - `confidence_threshold`: a number between 0 and 1; 0.7 at the
     start (ADR-0010, ADR-0014 rule 3);
   - `always_ask`: identifiers of topics from the owner's topic list
-    whose items always wait for the owner's confirmation (ADR-0014
-    rule 1).
+    whose items always wait for the owner's confirmation once the
+    topic has readers (ADR-0014 rule 1; a topic without readers takes
+    every item).
 - Below it, four sections with fixed headings, in this order: "My
   data", "People", "Contexts", "In general". Each holds free text.
   "In general" says how to treat everything the other sections do
@@ -144,6 +145,12 @@ Validation:
 
 ### Limits
 
+- The free text is itself sensitive: a sentence such as "@anna may know
+  about my health" says something about the owner and about Anna. It is
+  read by every agent of the owner, and after the prototype by the
+  contact agent, which also handles messages from other people
+  (ADR-0018).
+
 - The free text informs estimates; it enforces nothing. A wish such as
   "do not store guesses about my health" or "ask me at the end of the
   day" is read by the model and is not a rule (#37).
@@ -158,6 +165,10 @@ Validation:
   edit the file by hand.
 
 ### Open points
+
+- How the web form reads a file back: how its tables become Markdown
+  and back, and how template text is told from the owner's own text.
+  The form comes after the prototype (ADR-0009).
 
 - What "Contexts" says about which roles the owner accepts as a reader,
   as input for the contact agent (ADR-0010, ADR-0018, #42).
