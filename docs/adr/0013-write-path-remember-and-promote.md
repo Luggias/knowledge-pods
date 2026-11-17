@@ -179,18 +179,14 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
   approval before it is introduced (#5).
 - How Mem0 is used beyond its approach to writing (#24).
 
-### Not verified
-
-- The comparison with Mem0, Collaborative Memory and Letta in the
-  options below is from our reading so far and is to be checked
-  against the sources before this ADR is accepted (#17).
-
 ## Pros and cons of the options
 
 ### Where a write goes, Option 1: explicit scope parameter
 
-- Good: simple; one tool. Mem0 scopes memory this way through
-  identifiers passed on each call.
+- Good: simple; one tool. Mem0 scopes memory this way: every call
+  passes identifiers (`user_id`, `agent_id`, `app_id`, `run_id`) that
+  decide where a memory belongs and where a search looks (Mem0
+  documentation, "Add Memory").
 - Bad: the model decides on every call; one wrong argument puts a
   private item into team memory.
 
@@ -201,9 +197,12 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 
 ### Where a write goes, Option 3: remember, then promote
 
-- Good: private by default, passing on is explicit; close to the
-  private and shared memory with write rules in Collaborative Memory,
-  and to a pull request.
+- Good: private by default, passing on is explicit; close to a pull
+  request, and to Collaborative Memory, which keeps private and shared
+  memory apart, records the provenance of every fragment and applies a
+  write policy to what enters shared memory (Rezazadeh et al. 2025,
+  sections 3.2 and 3.4). There the write policy transforms content,
+  for example by redacting it; it does not decide who may write.
 - Bad: an extra tool and an extra step. As the only way into the
   Project Pod it would mean two calls and two copies for every team
   fact; the copies drift apart, and a reader who may read both places
@@ -212,8 +211,12 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 ### Where a write goes, Option 4: jointly writable memory
 
 - Good: one shared state, as with memory blocks attached to several
-  agents in Letta.
+  agents in Letta: an edit by one agent is seen by all.
 - Bad: needs the conflict handling ADR-0001 avoids; no owner per item.
+  Letta shows the cost: a block has no owner and no per-agent rights,
+  concurrent rewrites lose updates (last write wins), and its
+  documentation advises designating one agent as owner by convention.
+  Letta itself no longer recommends shared blocks for new work.
 
 ### Who splits, Option 1: the calling model
 
@@ -267,4 +270,8 @@ stages. It stays, with the job defined above.
   https://modelcontextprotocol.io/specification
 - Chhikara et al. 2025, Mem0, arXiv:2504.19413
 - Rezazadeh et al. 2025, Collaborative Memory, arXiv:2505.18279
-- Letta (shared memory blocks): https://docs.letta.com/
+- Mem0 documentation, "Add Memory":
+  https://docs.mem0.ai/core-concepts/memory-operations/add
+- Letta documentation, memory blocks and shared memory (v1 SDK):
+  https://docs.letta.com/v1-sdk/memory/shared-memory/
+- Sources checked on 2026-11-17 (#17).

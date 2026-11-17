@@ -276,7 +276,10 @@ levels, worked out in ADR-0006:
 
 ## Deviations from the proposal
 
-- Use of Mem0: library, concepts or baseline, to be decided in #24. The
+- Use of Mem0: library, concepts or baseline, to be decided in #24.
+  The paper describes ADD, UPDATE, DELETE and NOOP per extracted fact;
+  the current product documentation describes adding only (checked
+  2026-11-17), so the report cites the paper for the operations. The
   check before writing follows Mem0's approach and deliberately takes
   over only part of it (add, replace, no change; no delete): ADR-0016.
 - The proposal cites Collaborative Memory with the wrong authors. The
