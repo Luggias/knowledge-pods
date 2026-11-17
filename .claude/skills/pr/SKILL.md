@@ -28,4 +28,17 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    `gh pr create --title "..." --body-file - --reviewer <other student>`
    (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
-6. **Hand over** the PR link. Never merge.
+6. **Update the board** (`docs/agents/issues.md`, "Project board"): set
+   every issue the PR closes or refers to to "In review", and add any
+   that is not on the board yet:
+   - project and field:
+     `gh project view 3 --owner Luggias --format json --jq .id`,
+     `gh project field-list 3 --owner Luggias --format json`
+     (field "Status", option "In review")
+   - item of the issue:
+     `gh project item-list 3 --owner Luggias --limit 200 --format json`
+   - set it:
+     `gh project item-edit --id <item> --project-id <project>
+     --field-id <field> --single-select-option-id <option>`
+   Report which issues were moved.
+7. **Hand over** the PR link. Never merge.
