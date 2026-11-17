@@ -86,8 +86,10 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 - **Editing.** Edit files with the agent's edit tool, not `sed`. Ad-hoc bulk
   edits on macOS use `gsed`, never BSD `sed -i`. Scripts committed to the
   repo or run in CI must be portable (CI is Linux: no `gsed`).
-- **No dev server in agent mode** (it blocks the loop). Verify with build
-  and test commands instead.
+- **No long-running server in the foreground** (it blocks the loop).
+  Allowed: a server that a test or script starts and stops itself, and
+  a server in the background that the agent stops before it ends its
+  turn. Verify with build and test commands.
 - **Costs.** Free tiers first. Ask before introducing or raising any
   recurring cost (LLM API spend, hosting, paid Solid providers).
 
