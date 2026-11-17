@@ -24,8 +24,8 @@ evaluation run.
 ## Basis
 
 - Decisions: ADR-0001 to ADR-0017 and ADR-0020 in `docs/adr/`. All
-  are accepted except ADR-0004 (grant directory) and ADR-0013 (write
-  path), which are still proposed and block the parts named below.
+  are accepted except ADR-0004 (grant directory), which is still
+  proposed and blocks the parts named below.
 - Architecture: `docs/architecture/overview.md` (components and
   boundaries), `docs/architecture/data-flows.md` (the flows built
   here), `docs/architecture/threat-model.md` (what the code must
@@ -71,7 +71,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Solid server for development and tests | #12 | Community Solid Server 7.3.0 locally for development and tests (in-memory per test run); a hosted CSS for runs across two machines | ADR-0021, drafted, to be accepted | Pod layout and profile specifications; integration tests |
 | Where agents run | #40 | Locally, next to the harness; a hosted runtime later | New ADR | Memory server start-up |
 | Where agent credentials are stored | #31 | Outside the repository, per user, readable only by that user's agents | New ADR or update of ADR-0008 | Every sign-in |
-| Write path | #11 | ADR-0013 as written | Accept ADR-0013 | `remember`, `promote`, MCP tools specification |
+| Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
 | Primary use case | #13 | Not yet proposed | New ADR | Default topic list, test scenarios |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
@@ -109,7 +109,7 @@ is still blocked.
 | 0.1 Accept the stack ADR (ADR-0020) | #5 | Done: accepted 2026-11-17 |
 | 0.2 Accept the Solid server ADR (ADR-0021) | #12 | ADR accepted; setup in README and `.env.example`; the spikes re-run on the version chosen (they ran on 7.1.9, the current release is 7.3.0) |
 | 0.3 ADR for the agent runtime and credential storage | #40, #31 | ADR accepted |
-| 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR |
+| 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
 | 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
 
@@ -192,7 +192,6 @@ errors, examples.
 |---|---|---|
 | Specifications 1.2 and 1.3, integration tests | ADR-0021 (Solid server) proposed | #12 |
 | Memory server start-up, every sign-in | Agent runtime and credential storage | #40, #31 |
-| `remember`, `promote`, specification 1.4 | ADR-0013 proposed | #11 |
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Default topic list, test scenarios | Primary use case | #13 |
 | Evaluation run (5.4) | Evaluation approach | #14 |

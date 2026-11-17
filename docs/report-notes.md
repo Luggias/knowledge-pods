@@ -13,8 +13,8 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0020 are on `main`. Sixteen are accepted; ADR-0004,
-ADR-0013, ADR-0018 and ADR-0019 are still proposed.
+ADR-0001 to ADR-0021 are on `main`. Seventeen are accepted; ADR-0004,
+ADR-0018, ADR-0019 and ADR-0021 are still proposed.
 
 ## Limitations to state openly
 
@@ -207,7 +207,15 @@ levels, worked out in ADR-0006:
   Mem0's approach, but never withdraws or deletes: what a model
   decides stays reversible. Deleting for good exists in the owner
   tool only. Links name an identifier that survives a move, and a
-  move writes first and deletes afterwards. Limits to state: items
+  move writes first and deletes afterwards. Why not Mem0's UPDATE,
+  which overwrites in place: a wrong estimate of the check would be
+  final; the model making it may have text of other owners in its
+  context, so an overwrite could be steered from outside; the
+  Project Pod is append-only, so overwriting would need a second
+  rule; and an overwritten shared item would reach readers without
+  passing the review of ADR-0014, while a replacing item waits in
+  the private container until it is released. For `recall` the
+  result is the same as an update. Limits to state: items
   accumulate; a replaced version stays readable; the check is an
   estimate and costs a second LLM call; rules for the Project Pod
   (who replaces whose item, contradictions, taking back) are open:
@@ -276,7 +284,10 @@ levels, worked out in ADR-0006:
 
 ## Deviations from the proposal
 
-- Use of Mem0: library, concepts or baseline, to be decided in #24. The
+- Use of Mem0: library, concepts or baseline, to be decided in #24.
+  The paper describes ADD, UPDATE, DELETE and NOOP per extracted fact;
+  the current product documentation describes adding only (checked
+  2026-11-17), so the report cites the paper for the operations. The
   check before writing follows Mem0's approach and deliberately takes
   over only part of it (add, replace, no change; no delete): ADR-0016.
 - The proposal cites Collaborative Memory with the wrong authors. The
