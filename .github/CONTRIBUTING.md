@@ -7,6 +7,35 @@ The binding rules for humans and AI agents are in
 [AGENTS.md](../AGENTS.md). This file covers setup and collaboration; it
 links rather than repeats.
 
+## Onboarding
+
+Read in this order before your first change:
+
+1. [README.md](../README.md): what the project is.
+2. [docs/README.md](../docs/README.md): where everything is documented.
+3. [AGENTS.md](../AGENTS.md): binding rules, for humans as well.
+4. [docs/glossary.md](../docs/glossary.md): the terms we use.
+5. [docs/architecture/overview.md](../docs/architecture/overview.md):
+   the system, its components and their boundaries.
+6. The ADRs for the area you work on ([docs/adr/](../docs/adr/)).
+7. [docs/agents/documentation.md](../docs/agents/documentation.md): how
+   the documentation layers work together.
+
+Then run the setup below and pick an issue.
+
+## Documentation layers
+
+| Layer | Answers | Location |
+|---|---|---|
+| ADRs | Why, and what was rejected | [docs/adr/](../docs/adr/) |
+| Architecture | What the system looks like | [docs/architecture/](../docs/architecture/) |
+| Specifications | Exactly how each part behaves | [docs/spec/](../docs/spec/) |
+| Implementation plan | In what order it is built | [docs/plan/](../docs/plan/) |
+
+A lower layer never decides; a change that makes another layer wrong
+corrects it in the same PR. Details:
+[docs/agents/documentation.md](../docs/agents/documentation.md).
+
 ## Setup
 
 Prerequisites:
@@ -49,8 +78,24 @@ identities). Nothing is shared through the repository; see `.env.example`.
 
 New issues use the issue forms (decision, task, research, bug).
 
-Design decisions are recorded as ADRs:
-[docs/agents/adr-workflow.md](../docs/agents/adr-workflow.md).
+## Architectural changes
+
+- A change that is costly to reverse or that other work depends on needs
+  an ADR. When in doubt, it does
+  ([adr-workflow.md](../docs/agents/adr-workflow.md#when-to-write-one)).
+- Propose it as a `decision` issue with 2 to 4 options and their
+  drawbacks; discuss it before writing the ADR.
+- Write the ADR as `proposed`. Both students accept it; an accepted ADR
+  is changed only by a new ADR that supersedes it.
+- Bring the architecture documentation and the specifications in line in
+  the same PR or the next one.
+
+## Implementation planning
+
+When a plan may be written and when implementation may start:
+[docs/agents/documentation.md](../docs/agents/documentation.md)
+("Plan and implementation"). The format of a plan:
+[docs/plan/README.md](../docs/plan/README.md).
 
 ## Review
 

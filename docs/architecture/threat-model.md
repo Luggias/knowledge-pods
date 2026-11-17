@@ -1,0 +1,127 @@
+---
+summary: Who the design protects against whom, which mechanism enforces each protection (Solid server, our code, a model, a person), the three levels on which contextual integrity is supported, and the limits the ADRs accept.
+read_when:
+  - Making or reviewing any decision about access, sharing, confirmation or agents.
+  - Writing the parts of the report about privacy, security or limitations.
+  - Claiming that the system prevents something.
+---
+
+# Threat model
+
+> **Status:** collects what ADR-0001 to ADR-0019
+> decide and accept about protection. It adds no decision. Where it names
+> a gap that no ADR covers, it marks it as an open point.
+
+## What is protected
+
+| Asset | Why it matters |
+|---|---|
+| Memory items | Personal facts about the owner and about third parties |
+| Who may read what (ACLs) | Deciding this is the owner's right |
+| Group membership and roles | Who is in "family", and which areas of life a person keeps apart, is personal information itself (ADR-0003, ADR-0007) |
+| The owner's confirmation | It is what makes an item readable by others (ADR-0014, ADR-0015) |
+| Credentials of agents | Whoever holds them acts as the agent (ADR-0008) |
+
+## Trust boundaries
+
+1. **Owner's Pod and Solid server.** Trusted to store data and enforce
+   ACLs. The owner's Solid server is the only place where access is
+   enforced for the owner (ADR-0003).
+2. **Owner tool.** Runs as the person. The only component allowed to
+   change access (ADR-0009).
+3. **Memory server.** Runs as an agent. Receives text written by other
+   people, so it is treated as possibly misled: it can read and write
+   memory and cannot change access (ADR-0005).
+4. **Model and harness.** Outside our control. Their output is never
+   taken as the owner's decision (ADR-0012, ADR-0015).
+5. **Reader's side.** Software and machine of another person. The owner
+   controls nothing there (ADR-0002, ADR-0012).
+
+## Who the design protects against
+
+| Threat | Protection | Enforced by | Decided in |
+|---|---|---|---|
+| A reader reads a topic not shared with them | ACL per topic | Solid server | ADR-0003 |
+| A session in one role reads what was shared for another role | Grant to the agent of that role; the session holds no credentials for it | Solid server | ADR-0005, ADR-0006 |
+| A misled model changes who reads what | Agents hold no `acl:Control`; access is changed only by the owner tool | Solid server | ADR-0005, ADR-0009 |
+| A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
+| A harness answers a question to the user by itself | The question in the conversation is switched off for such a harness | Our code, per harness after #26 | ADR-0015 |
+| A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
+| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers | Our code (owner tool) | ADR-0014 |
+| A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool | Our code | ADR-0016 |
+| Text from another person's memory steers the reader's agent (memory poisoning) | Items of others returned apart and marked as data; procedural memory only after adoption | Our code (marking), model (respecting it) | ADR-0012 |
+| A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |
+| A copy of another owner's memory outlives a revocation | Nothing is kept between requests | Our code | ADR-0017 |
+| Group membership becomes public | Group documents readable by the owner only; groups written out in ACLs | Solid server | ADR-0003 |
+| Others learn which roles a person has | Role views per contact; profile names the default agent only | Solid server | ADR-0007 |
+| A contact sends a message in the name of another | One inbox container per contact | Solid server | ADR-0018 |
+| A sender changes a message already in the inbox, or a team member adds to another's item | `acl:Append` on the container only, never inherited | Solid server | ADR-0018, ADR-0001 |
+| A model moves a private or declined item into a shared topic | `promote` out of `/memory/private/` always asks; a declined item cannot be promoted | Our code | ADR-0013 |
+| A contact's message steers what is sent back | Outgoing messages put together by code from confirmed fields | Our code | ADR-0018 |
+| A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
+| Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9) | ADR-0009 |
+
+## Who the design does not protect against
+
+These are accepted limits. Each is stated in the ADR named.
+
+| Not protected | Why | ADR |
+|---|---|---|
+| A reader who wants to use what they read in another role | The reader holds the credentials of all their roles and can read as themselves | ADR-0005, ADR-0006 |
+| A reader who passes an item on | `onwardSharing` is a soft guardrail | ADR-0012 |
+| What a reader already read, after a revocation | It stays in their model's context and memory | ADR-0017 |
+| The model provider of the reader | What a reader recalls is sent to the provider of the reader's harness | ADR-0012 |
+| Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
+| An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
+| Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
+| A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
+| A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
+| The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
+| A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
+| Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
+
+## Contextual integrity
+
+The project claims privacy-aware sharing informed by contextual
+integrity. It is supported on three levels and guaranteed only on the
+first (ADR-0006):
+
+1. **Who may read at all.** The ACL of the topic, enforced by the Solid
+   server. Hard.
+2. **In which role a reader acts.** The owner grants to the agent of a
+   role, and the Solid server enforces that only this agent reads. Hard
+   between sessions, also when a model is misled; not against the person.
+3. **What happens to an item after it was read.** `onwardSharing` and
+   derived items. Supported, not enforced.
+
+WAC has no notion of role; the role is an identity.
+
+## Where each rule is enforced
+
+| Enforced by | Rules |
+|---|---|
+| Solid server | Who reads a topic; which agent reads in which role; agents cannot change access; group membership private; sender of a message |
+| Our code | Hold-back rule; review before a grant; confirmation never from the model; replace, never overwrite; nothing kept between requests; outgoing messages from confirmed fields |
+| A model | Respecting `onwardSharing`; treating items of others as data |
+| A person | Every confirmation; every grant; deleting for good |
+
+Later step that moves a rule from our code to the Solid server: agents
+with read access only in topics that have readers (ADR-0005).
+
+## Open points
+
+- **Open point:** where credentials of agents are stored, so that a
+  session reaches only its own; the separation of roles depends on it
+  (#31, #40).
+- **Open point:** whether each harness can be kept from answering
+  elicitation by itself (#26).
+- **Not verified:** that the Solid server chosen for the project
+  honours conditional writes on ACL documents. Tested on Community
+  Solid Server 7.1.9 (spike 5, #43); the server is not chosen yet
+  (#12).
+
+## Links
+
+- `docs/architecture/overview.md`, `docs/architecture/data-flows.md`
+- `.github/SECURITY.md` (how to report a vulnerability)
+- Nissenbaum, Contextual Integrity
