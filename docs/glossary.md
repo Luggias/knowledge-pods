@@ -28,7 +28,7 @@ Terms are in alphabetical order.
 | Owner | The person whose Pod an item lies in | ADR-0001 |
 | Owner tool | The owner interface, and the CLI commands of the owner until that exists. Signed in as the user; the only writer of access | ADR-0009 |
 | Pod | A user's personal data store on a Solid server. Memory lives in the owner's Pod | ADR-0001 |
-| `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals | ADR-0010 |
+| `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals. Front matter with the confidence threshold and the topics that always ask, four sections of free text | ADR-0010, ADR-0024 |
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
 | Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
 | Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |

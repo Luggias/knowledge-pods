@@ -15,6 +15,11 @@ IFS='
 set -f
 for file in $(find "$root/docs" -name '*.md' | sort); do
   rel=${file#"$root"/}
+  # Example files carry the front matter of their own format, not ours.
+  case $rel in
+    docs/examples/README.md) ;;
+    docs/examples/*) continue ;;
+  esac
   out=$(awk '
     NR == 1 && $0 != "---" { exit 2 }
     NR > 1 && $0 == "---" { done = 1; exit }

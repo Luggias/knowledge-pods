@@ -66,6 +66,18 @@ levels, worked out in ADR-0006:
 - ACLs and group documents are the source of truth for access;
   `privacy.md` holds policy and can only propose. Every change from a
   proposal needs the owner's confirmation, removals included: ADR-0009, ADR-0010.
+- The format of `privacy.md` (proposed 2026-11-17): a front matter
+  block holds the two values code reads exactly (the confidence
+  threshold and the topics that always ask), four fixed sections hold
+  free text (my data, people, contexts, in general). The structure
+  grew out of three dimensions Lukas laid out early on (kinds of data,
+  recipients, contexts); only the first is enforced, per topic, the
+  others inform the classification and proposals. A web form generates
+  the same file from a template, without an LLM, so no estimate stands
+  between the owner and their own policy. Limits to state: CLI owners
+  edit YAML by hand; mentioned contacts are visible to the owner's
+  agents; confidentiality inside a topic can only be described:
+  ADR-0024.
 - The acting context is a setting of the memory server, not a
   parameter of `recall`. The tool changed from
   `recall(query, acting_context)` to `recall(query)`; the filter by
