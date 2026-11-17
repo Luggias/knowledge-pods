@@ -9,9 +9,9 @@ read_when:
 # Architecture overview
 
 > **Status:** describes the architecture of ADR-0001 to ADR-0019.
-> ADR-0001 to ADR-0003, ADR-0005 to ADR-0012 and ADR-0014 to ADR-0017
-> are accepted. ADR-0004 (grant directory), ADR-0013 (write path),
-> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
+> ADR-0001 to ADR-0003 and ADR-0005 to ADR-0017 are accepted.
+> ADR-0004 (grant directory), ADR-0018 and ADR-0019 (contact agent,
+> invitation) are still proposed;
 > what rests on them can still change. This document decides
 > nothing; every statement links to the ADR that does.
 

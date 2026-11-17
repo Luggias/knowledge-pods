@@ -8,7 +8,7 @@ read_when:
 
 # 0013. Write path: remember and promote
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11

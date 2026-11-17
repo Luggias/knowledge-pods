@@ -13,8 +13,8 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0020 are on `main`. Sixteen are accepted; ADR-0004,
-ADR-0013, ADR-0018 and ADR-0019 are still proposed.
+ADR-0001 to ADR-0021 are on `main`. Seventeen are accepted; ADR-0004,
+ADR-0018, ADR-0019 and ADR-0021 are still proposed.
 
 ## Limitations to state openly
 

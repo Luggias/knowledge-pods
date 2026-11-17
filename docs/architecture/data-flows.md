@@ -7,12 +7,11 @@ read_when:
 
 # Data flows
 
-> **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0003,
-> ADR-0005 to ADR-0012 and ADR-0014 to ADR-0017 are accepted. ADR-0004
-> (grant directory), ADR-0013 (write path), ADR-0018 and ADR-0019
-> (contact agent, invitation) are still proposed; what rests on them can
-> still change. Each flow names the ADR that decides it; the ADR is
-> authoritative.
+> **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0003 and
+> ADR-0005 to ADR-0017 are accepted. ADR-0004 (grant directory),
+> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
+> what rests on them can still change. Each flow names the ADR that
+> decides it; the ADR is authoritative.
 
 Notation: each step names the component and, in brackets, the WebID it
 acts as.
