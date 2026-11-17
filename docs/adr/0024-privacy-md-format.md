@@ -57,7 +57,9 @@ The file:
 - A front matter block at the top holds exactly two values:
   - `confidence_threshold`: a number between 0 and 1; 0.7 at the
     start (ADR-0010, ADR-0014 rule 3);
-  - `always_ask`: identifiers of topics from the owner's topic list
+  - `always_ask`: identifiers of topics from the owner's topic list. The
+    identifier of a topic is the name of its container (ADR-0002):
+    `health` for `/memory/health/`. The list may be empty
     whose items always wait for the owner's confirmation once the
     topic has readers (ADR-0014 rule 1; a topic without readers takes
     every item).
@@ -89,17 +91,29 @@ What is not in the file:
 
 People from the address book:
 
-- The free text can mention a contact as `@name`. The owner tool
-  resolves it against the address book (ADR-0007) and warns about a
-  name it cannot resolve.
+- In the prototype, `@name` in the free text is plain text; nothing
+  resolves it.
+- With the web form, a mention names a contact by a handle that is
+  unique in the address book (ADR-0007), not by the display name; the
+  owner tool resolves it and warns about a handle it cannot resolve.
 - The file is readable by the owner's agents (ADR-0005). A contact
   mentioned in it is visible to them, while the address book is
   readable by the owner only. The editor says so.
 
+Renaming and deleting a topic:
+
+- Renaming a topic in `always_ask` happens in this order, so that rule
+  1 of ADR-0014 never lapses: the owner tool adds the new identifier,
+  renames the container, then removes the old identifier.
+- Deleting a topic removes its identifier from `always_ask` after the
+  container is gone.
+
 Editing:
 
-- Command line: the owner edits the file directly. The owner tool
-  validates it on every save it makes and on request.
+- Command line: one owner tool command fetches the file from the Pod,
+  opens it in the owner's editor, validates it, writes it back
+  conditional on the version it fetched (`If-Match`, ADR-0009) and
+  starts the review of ADR-0010.
 - Web interface (after the prototype, ADR-0009): a form with a table of
   topics (a checkbox for "always ask" and a reason), a slider for the
   threshold, tables for groups, kinds of people and contexts with
@@ -113,15 +127,21 @@ Editing:
 - Saving a changed file leads to the review of ADR-0010: the owner tool
   shows the proposals that follow from it, one line per change.
 
-Validation:
+Validation. The file is invalid if any of these holds:
 
-- `confidence_threshold` missing or outside 0 to 1, an identifier in
-  `always_ask` that is not in the topic list, or a front matter block
-  that cannot be parsed: the owner tool refuses to save and names the
-  line.
-- If the memory server finds the file invalid or cannot read it, it
-  holds every item back (ADR-0014), as if every topic required
-  confirmation, and reports it.
+- the front matter cannot be parsed, or is missing;
+- `confidence_threshold` is missing, is not a number (`0,7` is not),
+  or is not strictly between 0 and 1;
+- `always_ask` is missing or not a list; an empty list is valid;
+- `always_ask` names an identifier that is not in the topic list;
+- the front matter has a key other than these two.
+
+The owner tool refuses to save an invalid file and names the line. If
+the memory server finds the file invalid or cannot read it, it treats
+every topic as listed in `always_ask` and reports it: in a topic with
+readers every item waits for the owner's confirmation, and a topic
+without readers takes every item, as ADR-0014 says. This adds the case
+of an invalid file to ADR-0014 without changing its rules.
 
 ### Consequences
 
@@ -133,10 +153,12 @@ Validation:
 - Good: everything the owner wants and cannot be enforced (kinds of
   people, contexts, combined or inferred information) still has a place
   where the model reads it.
-- Bad: CLI owners edit a YAML block by hand; a typo blocks saving or
-  holds every item back until it is fixed.
+- Bad: CLI owners edit a YAML block by hand; a typo blocks saving, and
+  a file broken in the Pod makes every shared topic ask until it is
+  fixed.
 - Bad: "always ask" lives in this file while the topics live in the
-  owner tool; renaming or deleting a topic has to update `always_ask`.
+  owner tool; renaming or deleting a topic changes both, in a fixed
+  order.
 - Bad: contacts mentioned in the file are visible to the owner's
   agents.
 - Bad: reading a file back into the form depends on the fixed headings;
@@ -144,6 +166,11 @@ Validation:
   form section by section.
 
 ### Limits
+
+- A change made with another Solid client, signed in as the owner, is
+  neither validated nor reviewed (as for access in ADR-0009). The
+  memory server still falls back as described when the file is
+  invalid.
 
 - The free text is itself sensitive: a sentence such as "@anna may know
   about my health" says something about the owner and about Anna. It is
@@ -165,6 +192,9 @@ Validation:
   edit the file by hand.
 
 ### Open points
+
+- Mentions with handles, and what happens to a mention when its
+  contact is renamed or removed; with the web form.
 
 - How the web form reads a file back: how its tables become Markdown
   and back, and how template text is told from the owner's own text.
