@@ -8,7 +8,7 @@ read_when:
 
 # 0024. privacy.md format
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #30

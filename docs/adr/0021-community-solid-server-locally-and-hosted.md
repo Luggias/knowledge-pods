@@ -8,7 +8,7 @@ read_when:
 
 # 0021. Community Solid Server, locally and hosted
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #12

@@ -8,7 +8,7 @@ read_when:
 
 # 0022. Agents run locally
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #40

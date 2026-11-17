@@ -13,9 +13,8 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0023 are on `main`. Seventeen are accepted; ADR-0004,
-ADR-0018, ADR-0019, ADR-0021, ADR-0022 and ADR-0023 are still
-proposed.
+ADR-0001 to ADR-0024 are on `main`. Twenty-one are accepted; ADR-0004,
+ADR-0018 and ADR-0019 are still proposed.
 
 ## Limitations to state openly
 
@@ -66,7 +65,7 @@ levels, worked out in ADR-0006:
 - ACLs and group documents are the source of truth for access;
   `privacy.md` holds policy and can only propose. Every change from a
   proposal needs the owner's confirmation, removals included: ADR-0009, ADR-0010.
-- The format of `privacy.md` (proposed 2026-11-17): a front matter
+- The format of `privacy.md` (accepted 2026-11-17): a front matter
   block holds the two values code reads exactly (the confidence
   threshold and the topics that always ask), four fixed sections hold
   free text (my data, people, contexts, in general). The structure
@@ -261,7 +260,7 @@ levels, worked out in ADR-0006:
   models; the component boundaries allow rewriting one component
   later. Limit: the Python memory research tools cannot be used as
   libraries: ADR-0020.
-- Community Solid Server as the only server (proposed 2026-11-17):
+- Community Solid Server as the only server (accepted 2026-11-17):
   7.3.0 locally, a fresh in-memory server per test run, a hosted CSS
   for runs across two machines. Point for the report: every claim
   about access is observed on CSS; the Solid Protocol leaves room that
@@ -273,7 +272,7 @@ levels, worked out in ADR-0006:
   the reference to the group document, `If-Match`) has to be exact
   and Inrupt's ACL functions were not tested for it: ADR-0020.
 - Agents run locally, started by the harness over MCP stdio, and
-  their credentials lie in a file per agent (proposed 2026-11-17).
+  their credentials lie in a file per agent (accepted 2026-11-17).
   Limits to state: every device has to be set up; nothing runs while
   the machine is off, which matters for the contact agent later; the
   secret lies unencrypted, and the separation between a user's roles
@@ -325,12 +324,12 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the write path (ADR-0013), the contact agent and invitations
-  (ADR-0018, ADR-0019, #42).
-- Open points of accepted ADRs: where agent credentials are stored and
-  where agents run (ADR-0008, #31, #40); latency of reading across two
-  Pods (ADR-0017, #33); format of `privacy.md` (ADR-0010, #30); write
-  semantics in the Project Pod (ADR-0016, #10).
+  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
+- Open points of accepted ADRs: latency of reading across two Pods
+  (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
+  the repository layout and hook tooling (ADR-0020, #5); the
+  classification provider (ADR-0013); reading a `privacy.md` back
+  into the web form (ADR-0024).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
