@@ -231,6 +231,15 @@ levels, worked out in ADR-0006:
   not to a sentence, and the result must not depend on the harness:
   ADR-0013.
 - Natural-language content in a typed envelope: ADR-0011.
+- TypeScript as the stack (proposed 2026-11-17), chosen for its fit
+  with the Solid and MCP ecosystems: a registry check found a
+  maintained Solid client only for TypeScript. Points for the report:
+  Rust and Go would be faster and leaner per instance, which matters
+  only for a hosted runtime serving many users, since each user runs
+  their own memory server and most time is spent waiting for Pods and
+  models; the component boundaries allow rewriting one component
+  later. Limit: the Python memory research tools cannot be used as
+  libraries: ADR-0020.
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0012.
 - Confirmation from the user directly, never through the model, and
