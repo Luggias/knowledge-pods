@@ -59,7 +59,7 @@ read_when:
 | A model moves a private or declined item into a shared topic | `promote` out of `/memory/private/` always asks; a declined item cannot be promoted | Our code | ADR-0013 |
 | A contact's message steers what is sent back | Outgoing messages put together by code from confirmed fields | Our code | ADR-0018 |
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
-| Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9) | ADR-0009 |
+| Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 
 ## Who the design does not protect against
 
@@ -115,10 +115,10 @@ with read access only in topics that have readers (ADR-0005).
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
-- **Not verified:** that Community Solid Server 7.3.0, the version
+- **Verified locally:** Community Solid Server 7.3.0, the version
   chosen in ADR-0021, honours conditional writes on ACL documents as
-  7.1.9 did in spike 5 (#43); the spikes are re-run before the tests
-  rely on it (#12).
+  7.1.9 did (spike 5, re-run on 2026-11-17). The hosted server was not
+  re-run (#12).
 
 ## Links
 

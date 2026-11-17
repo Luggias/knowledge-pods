@@ -68,7 +68,8 @@ local server keeps tests fast and independent.
 ### Consequences
 
 - Good: what the spikes observed holds for the server the code runs
-  on; the spikes are re-run on 7.3.0 before the tests rely on them.
+  on; the spikes were re-run locally on 7.3.0 on 2026-11-17 with the
+  same results as on 7.1.9.
 - Good: tests need no network and no accounts elsewhere, and start
   from an empty server every run.
 - Good: one server implementation, so the code is not tested against
@@ -95,8 +96,6 @@ local server keeps tests fast and independent.
 
 ### Not verified
 
-- That CSS 7.3.0 behaves as 7.1.9 did in the spikes (`spikes/css/`);
-  re-run before the first test relies on it (#12).
 - Which version the hosted server runs.
 - That `@inrupt/solid-client-authn-node` signs in with client
   credentials against CSS 7.3.0 (ADR-0020).
@@ -154,4 +153,4 @@ run (closer to development, slower, leftover data after a crash).
 - Issue #12; related #5 (stack), #40 (agent runtime), #31 (credentials)
 - ADR-0003 (WAC), ADR-0008 (client credentials), ADR-0009 (conditional
   writes), ADR-0018 (`acl:Append`), ADR-0020 (stack)
-- `spikes/css/` (the spikes on CSS 7.1.9)
+- `spikes/css/` (the spikes, on CSS 7.1.9 and locally on 7.3.0)
