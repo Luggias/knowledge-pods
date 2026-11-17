@@ -1,5 +1,5 @@
 ---
-summary: privacy.md is a Markdown file with a front matter block for the two values code reads (confidence threshold, topics that always ask) and four fixed sections of free text (my data, people, contexts, in general); CLI users edit the file directly, a web form generates the same file without an LLM and reads it back; the topic list and the enforced groups are not in it.
+summary: privacy.md is a Markdown file with a front matter block for the two values code reads (confidence threshold, topics that always ask) and four fixed sections of free text (my data, people, contexts, in general); CLI users edit it through one owner tool command, a web form generates the same file without an LLM and reads it back; the topic list and the enforced groups are not in it.
 read_when:
   - Reading, writing, validating or generating privacy.md.
   - Building the privacy settings of the owner tool, in the CLI or the web interface.
@@ -55,14 +55,14 @@ it keeps ADR-0010 and ADR-0014 as they are.
 The file:
 
 - A front matter block at the top holds exactly two values:
-  - `confidence_threshold`: a number between 0 and 1; 0.7 at the
-    start (ADR-0010, ADR-0014 rule 3);
-  - `always_ask`: identifiers of topics from the owner's topic list. The
-    identifier of a topic is the name of its container (ADR-0002):
-    `health` for `/memory/health/`. The list may be empty
-    whose items always wait for the owner's confirmation once the
-    topic has readers (ADR-0014 rule 1; a topic without readers takes
-    every item).
+  - `confidence_threshold`: a number strictly between 0 and 1; 0.7 at
+    the start (ADR-0010, ADR-0014 rule 3);
+  - `always_ask`: the identifiers of the topics whose items always
+    wait for the owner's confirmation once the topic has readers
+    (ADR-0014 rule 1; a topic without readers takes every item). Each
+    identifier is in the owner's topic list. The identifier of a topic
+    is the name of its container (ADR-0002): `health` for
+    `/memory/health/`. The list may be empty.
 - Below it, four sections with fixed headings, in this order: "My
   data", "People", "Contexts", "In general". Each holds free text.
   "In general" says how to treat everything the other sections do
@@ -103,10 +103,13 @@ People from the address book:
 Renaming and deleting a topic:
 
 - Renaming a topic in `always_ask` happens in this order, so that rule
-  1 of ADR-0014 never lapses: the owner tool adds the new identifier,
-  renames the container, then removes the old identifier.
-- Deleting a topic removes its identifier from `always_ask` after the
-  container is gone.
+  1 of ADR-0014 never lapses and the file stays valid at every step:
+  the owner tool enters the new name in the topic list, adds the new
+  identifier to `always_ask`, renames the container, removes the old
+  identifier from `always_ask`, and removes the old name from the
+  topic list.
+- Deleting a topic: the owner tool removes the container first, then
+  the identifier from `always_ask`, then the name from the topic list.
 
 Editing:
 
