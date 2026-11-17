@@ -1,8 +1,10 @@
 # Spikes on Community Solid Server
 
 Throwaway scripts that test assumptions of the ADRs against Community
-Solid Server (CSS) 7.1.9, locally and on the hosted server of the
-supervisors (#12). They are evidence for decisions, not product code, and
+Solid Server (CSS), locally and on the hosted server of the supervisors
+(#12). They first ran on 7.1.9; on 2026-11-17 the local runs were
+repeated on 7.3.0, the version of ADR-0021, with the same results (see
+below). They are evidence for decisions, not product code, and
 do not decide the stack (#5).
 
 | Script | Question | Issue / ADR | Result |
@@ -14,6 +16,17 @@ do not decide the stack (#5).
 | `spike4.mjs` | Inbox via `acl:Append`, contact agent with its own WebID | #40, ADR-0018 | local 22 of 22, hosted 13 of 13 |
 | `spike5.mjs` | `If-Match` on `.acl` and group documents; one block per group with `rdfs:seeAlso`; WebID in several blocks | #9, ADR-0003, ADR-0009 | 25 of 25 local and hosted, see `hosted-result-spike5.txt` |
 | `spike6.mjs` | Decisions 2 and 4 from #9 (now in ADR-0009): group document as desired state (interrupted removal, next run, hand edits, second device), check of entered agents against profile and role view. Contains a minimal owner tool; uses `n3`, which comes with CSS | #9, ADR-0003, ADR-0007, ADR-0009 | 26 of 26 local and hosted, see `hosted-result-spike6.txt` |
+
+## Re-run on 7.3.0
+
+On 2026-11-17 all six local scripts ran against CSS 7.3.0 (Node 24) with
+the same results as on 7.1.9: `spike3` 14 of 14, `spike4` 22 of 22,
+`spike5` 25 of 25, `spike6` 26 of 26; `spike` and `spike2` report the
+same status codes. The three findings still hold: `acl:agentGroup`
+needs a public group document, a PUT with `If-Match` on a missing `.acl`
+creates it (201), and `acl:Append` with `acl:default` lets a sender
+extend a message (205). The hosted server was not re-run; its version is
+not visible (ADR-0021).
 
 ## Run
 

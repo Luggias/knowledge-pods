@@ -122,7 +122,7 @@ try {
   check('device 2: retry with the fresh ETag succeeds', d2b.ok, true);
   check('member reads after the retry', await status('member', topic), 200);
 
-  // RFC 9110 says 412 here. CSS 7.1.9 creates the .acl instead (finding, see #9):
+  // RFC 9110 says 412 here. CSS 7.1.9 and 7.3.0 create the .acl instead (finding, see #9):
   // If-Match does not protect against a concurrent delete of an .acl.
   check('FINDING: PUT with If-Match on a missing .acl creates it (RFC 9110: 412)',
     (await put('owner', `${groups}.acl`, acl(), { 'if-match': e1 })).status, 201);

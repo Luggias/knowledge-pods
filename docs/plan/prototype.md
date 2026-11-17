@@ -31,7 +31,7 @@ evaluation run.
   here), `docs/architecture/threat-model.md` (what the code must
   enforce).
 - Evidence: the spikes in `spikes/css/`, run on Community Solid Server
-  7.1.9 locally and on a hosted server.
+  7.1.9 locally and on a hosted server, and locally on 7.3.0.
 - Specifications: none written yet; the five the prototype needs are
   tasks of phase 1 (`docs/spec/README.md`).
 
@@ -112,7 +112,7 @@ is still blocked.
 | Task | Depends on | Done when |
 |---|---|---|
 | 0.1 Accept the stack ADR (ADR-0020) | #5 | Done: accepted 2026-11-17 |
-| 0.2 Accept the Solid server ADR (ADR-0021) | #12 | ADR accepted (done 2026-11-17); setup in README and `.env.example`; the spikes re-run on the version chosen (they ran on 7.1.9, the current release is 7.3.0) |
+| 0.2 Accept the Solid server ADR (ADR-0021) | #12 | ADR accepted (done 2026-11-17); setup in README and `.env.example`; the spikes re-run on the version chosen (done 2026-11-17, locally on 7.3.0, same results) |
 | 0.3 Accept the ADRs for the agent runtime (ADR-0022) and credential storage (ADR-0023) | #40, #31 | Done: both accepted 2026-11-17 |
 | 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |

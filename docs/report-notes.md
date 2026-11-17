@@ -353,7 +353,8 @@ and the answer is recorded in the ADR.
 
 Statements taken from the Solid and WAC specifications, tested with
 the spikes in `spikes/css/` (#43) on Community Solid Server 7.1.9,
-locally and on a hosted server:
+locally and on a hosted server, and repeated locally on 7.3.0, the
+version of ADR-0021:
 
 - ACLs are not merged: a topic ACL that does not name the owner locks
   the owner out of that topic.
@@ -367,6 +368,6 @@ locally and on a hosted server:
 - A group document has to be public for `acl:agentGroup` (#9,
   ADR-0003).
 
-The report may present these as observed on CSS 7.1.9. Whether the
-Solid server chosen for the project behaves the same is open until it
-is chosen (#12).
+The report may present these as observed on CSS 7.1.9 and 7.3.0.
+Whether the hosted server, whose version is not visible, behaves the
+same on 7.3.0 was not re-checked (#12).
