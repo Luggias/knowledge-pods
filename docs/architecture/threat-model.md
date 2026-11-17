@@ -110,17 +110,15 @@ with read access only in topics that have readers (ADR-0005).
 
 ## Open points
 
-- **Open point:** where credentials of agents are stored, so that a
-  session reaches only its own; the separation of roles depends on it
-  (#31, #40). ADR-0023 proposes a file per agent: the separation
-  between roles is then enforced by our code, not by the operating
-  system; the keychain is its later step.
+- **Limit:** agent credentials lie in a file per agent (ADR-0023); the
+  separation between a user's roles is enforced by our code, not by
+  the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
-- **Not verified:** that the Solid server chosen for the project
-  honours conditional writes on ACL documents. Tested on Community
-  Solid Server 7.1.9 (spike 5, #43); the server is not chosen yet
-  (#12).
+- **Not verified:** that Community Solid Server 7.3.0, the version
+  chosen in ADR-0021, honours conditional writes on ACL documents as
+  7.1.9 did in spike 5 (#43); the spikes are re-run before the tests
+  rely on it (#12).
 
 ## Links
 

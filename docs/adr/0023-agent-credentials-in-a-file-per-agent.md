@@ -8,7 +8,7 @@ read_when:
 
 # 0023. Agent credentials in a file per agent
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #31
