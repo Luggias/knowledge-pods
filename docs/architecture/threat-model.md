@@ -112,7 +112,9 @@ with read access only in topics that have readers (ADR-0005).
 
 - **Open point:** where credentials of agents are stored, so that a
   session reaches only its own; the separation of roles depends on it
-  (#31, #40).
+  (#31, #40). ADR-0023 proposes a file per agent: the separation
+  between roles is then enforced by our code, not by the operating
+  system; the keychain is its later step.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
 - **Not verified:** that the Solid server chosen for the project

@@ -69,14 +69,19 @@ the separation by role (`docs/architecture/threat-model.md`).
 |---|---|---|---|---|
 | Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, accepted | Nothing; its open points (repository layout, hook tooling) are settled in task 0.5 |
 | Solid server for development and tests | #12 | Community Solid Server 7.3.0 locally for development and tests (in-memory per test run); a hosted CSS for runs across two machines | ADR-0021, drafted, to be accepted | Pod layout and profile specifications; integration tests |
-| Where agents run | #40 | Locally, next to the harness; a hosted runtime later | New ADR | Memory server start-up |
-| Where agent credentials are stored | #31 | Outside the repository, per user, readable only by that user's agents | New ADR or update of ADR-0008 | Every sign-in |
+| Where agents run | #40 | Locally: the harness starts the memory server over MCP stdio; MCP over HTTP later | ADR-0022, drafted, to be accepted | Memory server start-up |
+| Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, drafted, to be accepted | Every sign-in |
 | Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
 | Primary use case | #13 | Not yet proposed | New ADR | Default topic list, test scenarios |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
-| Classification model and provider | none yet | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Part of the stack ADR | Phase 5 |
+| Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, proposed in #57 | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
+| Default topic list | #29 | The working list of ADR-0002; a default list is being prepared | Update of ADR-0002 or none | Task 3.1, test scenarios |
+| Memory types in scope | #7 | Facts only | New ADR | Specification 1.1 |
+| Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
+| Owner tool as a command line; Claude Code as the first harness | #25, #26 | Decide and close the issues | New ADR for #25; result on #26 | Task 2.3, phase 3 |
+| Classification model and provider | none yet | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
 
 ### Stack candidates
 
@@ -108,7 +113,7 @@ is still blocked.
 |---|---|---|
 | 0.1 Accept the stack ADR (ADR-0020) | #5 | Done: accepted 2026-11-17 |
 | 0.2 Accept the Solid server ADR (ADR-0021) | #12 | ADR accepted; setup in README and `.env.example`; the spikes re-run on the version chosen (they ran on 7.1.9, the current release is 7.3.0) |
-| 0.3 ADR for the agent runtime and credential storage | #40, #31 | ADR accepted |
+| 0.3 Accept the ADRs for the agent runtime (ADR-0022) and credential storage (ADR-0023) | #40, #31 | Both accepted |
 | 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
 | 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
@@ -191,9 +196,10 @@ errors, examples.
 | Part | Blocked by | Issue |
 |---|---|---|
 | Specifications 1.2 and 1.3, integration tests | ADR-0021 (Solid server) proposed | #12 |
-| Memory server start-up, every sign-in | Agent runtime and credential storage | #40, #31 |
+| Memory server start-up, every sign-in | ADR-0022 and ADR-0023 proposed | #40, #31 |
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
-| Default topic list, test scenarios | Primary use case | #13 |
+| Default topic list, test scenarios | Primary use case; default topic list | #13, #29 |
+| Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 
 ## From plan to work

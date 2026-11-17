@@ -13,8 +13,9 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0021 are on `main`. Seventeen are accepted; ADR-0004,
-ADR-0018, ADR-0019 and ADR-0021 are still proposed.
+ADR-0001 to ADR-0023 are on `main`. Seventeen are accepted; ADR-0004,
+ADR-0018, ADR-0019, ADR-0021, ADR-0022 and ADR-0023 are still
+proposed.
 
 ## Limitations to state openly
 
@@ -254,6 +255,18 @@ levels, worked out in ADR-0006:
   about access is observed on CSS; the Solid Protocol leaves room that
   other servers fill differently, so the report does not claim "any
   Solid server": ADR-0021.
+- Inrupt only for sign-in (2026-11-17): items, documents and ACLs go
+  through a thin layer of our own on Inrupt's authenticated fetch,
+  because the ACL form of ADR-0003 and ADR-0009 (one block per group,
+  the reference to the group document, `If-Match`) has to be exact
+  and Inrupt's ACL functions were not tested for it: ADR-0020.
+- Agents run locally, started by the harness over MCP stdio, and
+  their credentials lie in a file per agent (proposed 2026-11-17).
+  Limits to state: every device has to be set up; nothing runs while
+  the machine is off, which matters for the contact agent later; the
+  secret lies unencrypted, and the separation between a user's roles
+  is enforced by our code, not by the operating system. The keychain
+  is the later step: ADR-0022, ADR-0023.
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0012.
 - Confirmation from the user directly, never through the model, and

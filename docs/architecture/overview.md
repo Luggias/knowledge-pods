@@ -136,7 +136,7 @@ The exact contracts belong to the specifications (`docs/spec/README.md`).
 | Address book | The person | Owner tool | The person | ADR-0007 |
 | List of shared topics | The person | Owner tool | The person's agents | ADR-0014 |
 | `privacy.md` | The person | The person | The person, their agents, the contact agent later | ADR-0010 |
-| Credentials of agents | The person | Owner tool creates them | The agent they belong to | ADR-0008; where they are stored is an open point (#31, #40) |
+| Credentials of agents | The person | Owner tool creates them | The agent they belong to | ADR-0008; where they are stored is proposed in ADR-0023 (#31) |
 
 Nothing that holds memory content outlives a request outside a Pod
 (ADR-0017).
@@ -170,8 +170,9 @@ flowchart LR
 Open points of single components stand in their ADRs. Those that cut
 across components:
 
-- **Open point:** where agents run and where their credentials are stored
-  (#40, #31).
+- **Open point:** where agents run and where their credentials are
+  stored; proposed in ADR-0022 (locally, over MCP stdio) and ADR-0023
+  (a file per agent) (#40, #31).
 - **Open point:** the Solid server for development and tests (#12).
 - **Open point:** the primary use case (#13).
 

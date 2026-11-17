@@ -60,7 +60,9 @@ local server keeps tests fast and independent.
 - Hosted server: a CSS reachable by both students, used for scripted
   runs across two machines, never by the automated tests. Its address
   and the credentials of its test accounts stay outside the repository
-  (`.env`, git-ignored); `.env.example` names the variables.
+  (`.env`, git-ignored); `.env.example` names the variables. These are
+  test accounts only; a real agent's credentials lie in a file of its
+  own (ADR-0023).
 - No test account holds personal data, locally or hosted.
 
 ### Consequences
