@@ -118,6 +118,9 @@ folder that can be committed.
 - That the owner tool can set, and the memory server can read, a
   file's access control list through PowerShell from Node.js, compared
   by SIDs; checked when the sign-in module is built (#31).
+- The Windows path as a whole: it is built in the prototype but not
+  tested, since neither student has a Windows machine and CI runs on
+  Linux. A Windows CI runner would test it.
 - That Node.js reaches the macOS Keychain without a prompt in every
   unattended run once access was allowed; checked before the later
   step.
