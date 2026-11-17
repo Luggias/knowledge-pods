@@ -37,6 +37,10 @@ scripted runs.
 2. The operating system's keychain
 3. The `env` block of the harness's MCP configuration
 4. An encrypted file, unlocked with a passphrase per session
+5. An encrypted file whose key lies in the operating system's store
+6. A password manager's command line (for example 1Password or
+   Bitwarden)
+7. A secret management service (for example HashiCorp Vault)
 
 ## Decision outcome
 
@@ -50,7 +54,10 @@ folder that can be committed.
   `%APPDATA%\knowledge-pods\agents\<agent>.json` on Windows.
 - The file is readable and writable only by the user. On Linux and
   macOS its mode is 600. On Windows its access control list grants
-  access to the current user only, with inherited permissions removed.
+  access to the current user only, with inherited permissions removed;
+  the owner tool sets and the memory server reads the list through
+  PowerShell (`Set-Acl`, `Get-Acl`), comparing security identifiers
+  (SIDs), which do not depend on the language of the system.
   The owner tool sets this when it writes the file, which it does when
   it creates the credentials (ADR-0008, ADR-0009); it deletes the file
   when the agent is removed.
@@ -82,8 +89,8 @@ folder that can be committed.
   misled.
 - Bad: the permission check differs per platform. Node.js reads a
   file's mode but not a Windows access control list; on Windows the
-  check runs the system's own `icacls` tool, one more path to build
-  and test before M3.
+  check goes through PowerShell, which adds about half a second to the
+  start and is one more path to build and test before M3.
 
 ### Limits
 
@@ -98,16 +105,22 @@ folder that can be committed.
 
 ### Later steps
 
-- Move the credentials to the operating system's keychain (Option 2).
-  Condition: role agents are built, or the project leaves the
-  prototype. The file layout stays the interface of the sign-in module
-  (ADR-0008), so only that module changes.
+- Move the credentials to the operating system's keychain (Option 2)
+  through `@napi-rs/keyring`, with the file as the fallback where no
+  keychain runs (CI, Linux without a Secret Service). Condition: the
+  core prototype is done, or role agents are built, whichever comes
+  first. It encrypts the secret and replaces the per-platform
+  permission checks with the system's own protection. Only the sign-in
+  module (ADR-0008) changes.
 
 ### Not verified
 
-- That `icacls` reports the access control list in a form the memory
-  server can check reliably, and that the owner tool can set it from
-  Node.js; checked when the sign-in module is built (#31).
+- That the owner tool can set, and the memory server can read, a
+  file's access control list through PowerShell from Node.js, compared
+  by SIDs; checked when the sign-in module is built (#31).
+- That Node.js reaches the macOS Keychain without a prompt in every
+  unattended run once access was allowed; checked before the later
+  step.
 
 ## Pros and cons of the options
 
@@ -121,14 +134,17 @@ folder that can be committed.
 
 macOS Keychain, the Secret Service on Linux (GNOME Keyring, KWallet)
 and the Windows Credential Manager, reached through a Node library.
+`@napi-rs/keyring` (2.1.2, 2026-10, MIT) ships prebuilt binaries for
+all three systems; `keytar` has had no release since 2022.
 
 - Good: encrypted at rest; on macOS an entry can be limited to the
   program that created it, and other programs have to ask the user,
   which separates agents more strongly than a file.
 - Good: the established place for secrets on a user's machine.
-- Bad: a native dependency and three platforms to test; on Linux a
-  Secret Service has to run, which is often missing on servers and in
-  CI.
+- Good: no permission check of our own on any platform.
+- Bad: a native dependency (prebuilt, nothing is compiled) and three
+  platforms to test; on Linux a Secret Service has to run, which is
+  often missing on servers and in CI, so a fallback is needed.
 - Bad: prompts can block an unattended run; a scripted run needs the
   keychain unlocked beforehand.
 - Bad: every process signed in as the user can still reach entries
@@ -149,6 +165,42 @@ and the Windows Credential Manager, reached through a Node library.
 - Good: encrypted at rest without a native dependency.
 - Bad: a passphrase per session, so no unattended runs, or a stored
   passphrase, which brings the problem back.
+
+### Option 5: An encrypted file, key in the operating system's store
+
+The file stays; it is encrypted with a key kept by the system: the
+Keychain on macOS, DPAPI on Windows, the Secret Service on Linux.
+
+- Good: encrypted at rest; the file can be backed up without exposing
+  the secret.
+- Bad: on Linux the key needs the same Secret Service as Option 2, so
+  it does not solve that problem; it adds encryption code of our own
+  on top of the store, two mechanisms instead of one.
+
+### Option 6: A password manager's command line
+
+- Good: strong protection; the secret follows the user across devices.
+- Bad: depends on which product the user has, often a paid one; it has
+  to be unlocked, so unattended runs need a session token kept
+  somewhere, which brings the problem back.
+
+### Option 7: A secret management service
+
+- Good: auditing, rotation, central revocation.
+- Bad: a service to run or pay for, reachable over the network; a
+  central component the project avoids (ADR-0001); far beyond a
+  prototype.
+
+The check on Windows was considered in three forms: `icacls` (no
+dependency, but its output uses localised names such as
+`VORDEFINIERT\Administratoren` and is fragile to parse), PowerShell
+comparing SIDs (chosen; robust, about half a second at start), and no
+check, relying on the user profile folder that other ordinary users
+cannot read by default (simplest, but no protection once someone
+changed the folder's permissions).
+
+Short-lived credentials instead of a secret that does not expire are
+the alternative of ADR-0008 (a stored refresh token), not of this ADR.
 
 ## Links
 
