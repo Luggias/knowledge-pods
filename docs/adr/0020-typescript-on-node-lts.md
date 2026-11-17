@@ -59,8 +59,15 @@ spikes already use it.
 - Tests: Vitest.
 - Lint and format: ESLint with `typescript-eslint` (type-aware rules)
   and Prettier.
-- Solid access: `@inrupt/solid-client` and
-  `@inrupt/solid-client-authn-node`. MCP: `@modelcontextprotocol/sdk`.
+- Solid sign-in: `@inrupt/solid-client-authn-node`, which turns client
+  credentials into an authenticated `fetch` (ADR-0008). Inrupt is used
+  for nothing else.
+- Solid access: a thin layer of our own on that `fetch`, with `n3` for
+  Turtle, reads and writes items, documents and ACLs, as the spikes
+  do. ACLs keep exactly the form ADR-0003 and ADR-0009 require: one
+  block per group, the reference to the group document, writes
+  conditional on the version read (`If-Match`).
+- MCP: `@modelcontextprotocol/sdk`.
 - Further dependencies are added only with the health check of
   `AGENTS.md` and recorded in the PR that adds them.
 - Scripts under `spikes/` keep their own dependencies (`AGENTS.md`,
@@ -112,8 +119,8 @@ spikes already use it.
 ### Not verified
 
 - That TypeScript 7 (new native compiler, 7.0.2 on 2026-11-17) works
-  with `typescript-eslint`, Vitest and the Inrupt libraries; checked
-  when the toolchain is set up (#5).
+  with `typescript-eslint`, Vitest and the Inrupt sign-in library;
+  checked when the toolchain is set up (#5).
 - That `@inrupt/solid-client-authn-node` signs in with client
   credentials against the Solid server chosen in #12; the spikes used
   the server's token endpoint directly.
@@ -192,6 +199,15 @@ Registry state on 2026-11-17, latest version and its release:
 
 Considered for each part, chosen first:
 
+- Solid access: Inrupt for sign-in only, our own layer for resources
+  and ACLs (one way to reach a Pod; the ACL form is ours to control;
+  a little more code of our own); Inrupt also for resources, our own
+  layer for ACLs only (less code, two ways to reach a Pod, Inrupt's
+  handling of JSON-LD items not checked); Inrupt for everything,
+  ACLs included (least code; whether its ACL functions keep one block
+  per group, the reference to the group document and `If-Match` is
+  not tested, and a different form would break the comparison of
+  ADR-0009).
 - Runtime: Node.js LTS (what the Solid server and the Inrupt libraries
   are tested on); Bun 1.4 (faster, more compatibility gaps); Deno
   (different module and permission model).
