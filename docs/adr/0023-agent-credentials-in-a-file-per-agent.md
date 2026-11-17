@@ -45,18 +45,27 @@ system without a native dependency, and keeps the secret out of every
 folder that can be committed.
 
 - Each agent's credentials lie in a file of their own in the user's
-  configuration folder (for example
-  `~/.config/knowledge-pods/agents/<agent>.json` on Linux and macOS),
-  outside every repository.
-- The file is readable and writable only by the user (mode 600). The
-  owner tool writes it when it creates the credentials (ADR-0008,
-  ADR-0009) and deletes it when the agent is removed.
+  configuration folder, outside every repository: for example
+  `~/.config/knowledge-pods/agents/<agent>.json` on Linux and macOS,
+  `%APPDATA%\knowledge-pods\agents\<agent>.json` on Windows.
+- The file is readable and writable only by the user. On Linux and
+  macOS its mode is 600. On Windows its access control list grants
+  access to the current user only, with inherited permissions removed.
+  The owner tool sets this when it writes the file, which it does when
+  it creates the credentials (ADR-0008, ADR-0009); it deletes the file
+  when the agent is removed.
 - The memory server is started with the name of its agent and reads
   only that agent's file. It never lists the folder.
-- The memory server refuses to start if the file is readable by other
-  users.
+- The memory server refuses to start if the file grants access to
+  anyone but the user: on Linux and macOS if its mode allows group or
+  others, on Windows if its access control list names another user or
+  group.
 - The secret is never written to a log, an error message or a tool
   result.
+- Agent credentials are only ever in this file. The environment file
+  of the repository holds the credentials of the test accounts used
+  for scripted runs against the hosted test server (ADR-0021), never
+  those of a real agent.
 
 ### Consequences
 
@@ -71,8 +80,16 @@ folder that can be committed.
   prototype nothing is to be separated; with role agents a session
   could read another role's file if the memory server were changed or
   misled.
+- Bad: the permission check differs per platform. Node.js reads a
+  file's mode but not a Windows access control list; on Windows the
+  check runs the system's own `icacls` tool, one more path to build
+  and test before M3.
 
 ### Limits
+
+- On Windows an administrator can always take ownership of the file
+  and read it; on Linux and macOS the root user can. The check keeps
+  out other ordinary users, not the machine's administrators.
 
 - Separation between the roles of one user is not enforced by the
   operating system. The separation by role that the Solid server
@@ -85,6 +102,12 @@ folder that can be committed.
   Condition: role agents are built, or the project leaves the
   prototype. The file layout stays the interface of the sign-in module
   (ADR-0008), so only that module changes.
+
+### Not verified
+
+- That `icacls` reports the access control list in a form the memory
+  server can check reliably, and that the owner tool can set it from
+  Node.js; checked when the sign-in module is built (#31).
 
 ## Pros and cons of the options
 

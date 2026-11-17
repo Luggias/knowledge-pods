@@ -76,7 +76,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Primary use case | #13 | Not yet proposed | New ADR | Default topic list, test scenarios |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
-| Format of `privacy.md` | #30 | Smallest form first; a scaffold is being written | Update of ADR-0010 if the format changes a rule | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
+| Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, proposed in #57 | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | The working list of ADR-0002; a default list is being prepared | Update of ADR-0002 or none | Task 3.1, test scenarios |
 | Memory types in scope | #7 | Facts only | New ADR | Specification 1.1 |
 | Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
