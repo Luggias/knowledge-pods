@@ -8,7 +8,7 @@ read_when:
 
 # 0020. TypeScript on Node.js LTS
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5

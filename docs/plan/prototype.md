@@ -23,9 +23,9 @@ evaluation run.
 
 ## Basis
 
-- Decisions: ADR-0001 to ADR-0017 in `docs/adr/`. Fifteen are
-  accepted; ADR-0004 (grant directory) and ADR-0013 (write path) are
-  still proposed and block the parts named below.
+- Decisions: ADR-0001 to ADR-0017 and ADR-0020 in `docs/adr/`. All
+  are accepted except ADR-0004 (grant directory) and ADR-0013 (write
+  path), which are still proposed and block the parts named below.
 - Architecture: `docs/architecture/overview.md` (components and
   boundaries), `docs/architecture/data-flows.md` (the flows built
   here), `docs/architecture/threat-model.md` (what the code must
@@ -67,7 +67,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 
 | Decision | Issue | Current proposal | ADR | Blocks |
 |---|---|---|---|---|
-| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, drafted, to be accepted | Every task with code; MCP tools specification |
+| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, accepted | Nothing; its open points (repository layout, hook tooling) are settled in task 0.5 |
 | Solid server for development and tests | #12 | Community Solid Server locally for development and tests; a hosted server for runs across two machines | New ADR | Pod layout and profile specifications; integration tests |
 | Where agents run | #40 | Locally, next to the harness; a hosted runtime later | New ADR | Memory server start-up |
 | Where agent credentials are stored | #31 | Outside the repository, per user, readable only by that user's agents | New ADR or update of ADR-0008 | Every sign-in |
@@ -106,7 +106,7 @@ is still blocked.
 
 | Task | Depends on | Done when |
 |---|---|---|
-| 0.1 Accept the stack ADR (ADR-0020) | #5 | ADR accepted |
+| 0.1 Accept the stack ADR (ADR-0020) | #5 | Done: accepted 2026-11-17 |
 | 0.2 ADR for the Solid server | #12 | ADR accepted; setup in README and `.env.example`; the spikes re-run on the version chosen (they ran on 7.1.9, the current release is 7.3.0) |
 | 0.3 ADR for the agent runtime and credential storage | #40, #31 | ADR accepted |
 | 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR |
@@ -190,7 +190,6 @@ errors, examples.
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Every task with code | ADR-0020 (stack) proposed | #5 |
 | Specifications 1.2 and 1.3, integration tests | Solid server ADR | #12 |
 | Memory server start-up, every sign-in | Agent runtime and credential storage | #40, #31 |
 | `remember`, `promote`, specification 1.4 | ADR-0013 proposed | #11 |

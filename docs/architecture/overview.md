@@ -68,6 +68,8 @@ principle is called context boundaries (`docs/glossary.md`).
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
 | Classification endpoint | An LLM the memory server calls to split, classify and compare | Nothing | (configured by the user) | Decide where an item goes by itself |
 
+Our components are written in TypeScript on Node.js (ADR-0020).
+
 ### After the prototype
 
 | Component | Responsibility | Decided in |
@@ -170,8 +172,6 @@ across components:
 
 - **Open point:** where agents run and where their credentials are stored
   (#40, #31).
-- **Open point:** the stack, which decides the MCP SDK and the language
-  of every component (#5).
 - **Open point:** the Solid server for development and tests (#12).
 - **Open point:** the primary use case (#13).
 

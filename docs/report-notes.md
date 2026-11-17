@@ -13,7 +13,7 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0019 are on `main`. Fifteen are accepted; ADR-0004,
+ADR-0001 to ADR-0020 are on `main`. Sixteen are accepted; ADR-0004,
 ADR-0013, ADR-0018 and ADR-0019 are still proposed.
 
 ## Limitations to state openly
@@ -231,7 +231,7 @@ levels, worked out in ADR-0006:
   not to a sentence, and the result must not depend on the harness:
   ADR-0013.
 - Natural-language content in a typed envelope: ADR-0011.
-- TypeScript as the stack (proposed 2026-11-17), chosen for its fit
+- TypeScript as the stack (accepted 2026-11-17), chosen for its fit
   with the Solid and MCP ecosystems: a registry check found a
   maintained Solid client only for TypeScript. Points for the report:
   Rust and Go would be faster and leaner per instance, which matters
