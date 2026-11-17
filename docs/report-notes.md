@@ -77,6 +77,16 @@ levels, worked out in ADR-0006:
   edit YAML by hand; mentioned contacts are visible to the owner's
   agents; confidentiality inside a topic can only be described:
   ADR-0024.
+- The default topic list (proposed 2026-11-17): ten topics, seven of
+  them from the information clusters of Olson, Grudin and Horvitz
+  2004, three of our own (food, hobbies, education). `always_ask` by
+  default where kinds of information were rated below 2.5 of 5
+  (salary 2.08, failures 2.17 and 2.48), plus health by decision.
+  Method worth a sentence in the report: the defaults are traceable to
+  data with a stated threshold, and the owner changes all of them.
+  Considered and dropped: suggesting readers per topic. Limits to
+  state: one small, old study (n = 30, US, 2004); a rating is
+  willingness to share, not permission: ADR-0025.
 - The acting context is a setting of the memory server, not a
   parameter of `recall`. The tool changed from
   `recall(query, acting_context)` to `recall(query)`; the filter by
