@@ -27,7 +27,7 @@ what the system does about each.
 | Passing on: a reader's agent can store what it read and share it from the reader's Pod | `onwardSharing` is returned with every item and a well-meaning agent respects it; soft guardrail | ADR-0012, ADR-0011 |
 | Sharing with a person means sharing with that person's tools: the model provider of the reader's harness sees what the reader recalls | An owner controls only their own side (own key, local model); stated in README and report | ADR-0012 |
 | Memory poisoning: shared items are text from someone else in the reader's agent | Foreign items are returned apart and marked as data; procedural memory only after adoption; a sandbox is the harness's job | ADR-0012 |
-| Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | Architecture page, target view |
+| Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | ADR-0017, `docs/architecture/threat-model.md` |
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
@@ -35,8 +35,10 @@ what the system does about each.
 ## Hard and soft guardrails
 
 The report should show for every rule whether the Solid server, our
-code or a model enforces it. The table is on the architecture page
-(view "Guardrails"). The classification and `onwardSharing` are soft;
+code or a model enforces it. The table is in
+`docs/architecture/threat-model.md` ("Where each rule is enforced"),
+shown on the architecture page in the section "Who keeps each
+promise". The classification and `onwardSharing` are soft;
 the report says so. Role scoping in `recall` went through three
 stages: soft while the model passed the role, enforced in our code
 when the role became a setting, and enforced by the Solid server since
