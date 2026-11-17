@@ -1,0 +1,204 @@
+---
+summary: Implementation plan for the core prototype (M3) and the sharing milestone (M4) - scope, components, phases with tasks and acceptance criteria, the decisions and ADRs still open, and what blocks each part.
+read_when:
+  - Planning or starting work on the prototype, or creating M3 and M4 issues.
+  - Checking what is in the prototype, what comes later and what still blocks a part.
+---
+
+# Implementation plan: core prototype
+
+> **Status:** draft for feedback, 2026-11-17. The plan decides
+> nothing (`docs/agents/documentation.md`, "Plan and implementation").
+> Parts that rest on a decision we have not taken yet, an ADR that is
+> still proposed or a specification that does not exist are listed
+> under "Blocked by"; they are built only once that is settled.
+
+## Goal
+
+By M3 (2026-11-27): memory stored in the user's own Pod, read-only
+sharing of a topic with another user, and agent access through an MCP
+server in an existing harness, end to end. By M4 (2026-12-03): the
+sharing rules hardened, classification by a real model, and an
+evaluation run.
+
+## Basis
+
+- Decisions: ADR-0001 to ADR-0017 in `docs/adr/`. Fifteen are
+  accepted; ADR-0004 (grant directory) and ADR-0013 (write path) are
+  still proposed and block the parts named below.
+- Architecture: `docs/architecture/overview.md` (components and
+  boundaries), `docs/architecture/data-flows.md` (the flows built
+  here), `docs/architecture/threat-model.md` (what the code must
+  enforce).
+- Evidence: the spikes in `spikes/css/`, run on Community Solid Server
+  7.1.9 locally and on a hosted server.
+- Specifications: none written yet; the five the prototype needs are
+  tasks of phase 1 (`docs/spec/README.md`).
+
+## Scope
+
+### In the prototype
+
+| Part | What it does | ADRs |
+|---|---|---|
+| Memory server | MCP server for one user, started once per session. Tools `remember(content)`, `recall(query, topics)`, `promote(item, target)` | ADR-0012, ADR-0013, ADR-0017 |
+| Write path | Splits content into facts, classifies each (topic, sensitivity, confidence), applies the hold-back rule, writes to a topic container or `/memory/private/`, replaces instead of overwriting | ADR-0013, ADR-0014, ADR-0016 |
+| Read path | Fetches items fresh from the own Pod and from Pods shared with the user, selects in memory, keeps nothing | ADR-0017 |
+| Confirmation | Asks the user inside the tool call (MCP elicitation) where the harness supports it; otherwise in the owner tool | ADR-0015 |
+| Owner tool | Command line, run by the person: topics, list of shared topics, sharing a topic with a reader (review before the first reader, ACL, grant directory), confirming waiting items, deleting | ADR-0009, ADR-0014, ADR-0003, ADR-0004 |
+| Identities | One person and one default agent per user, signing in with client credentials | ADR-0005, ADR-0008 |
+| Items | JSON-LD items in the user's Pod | ADR-0011 |
+
+Two users, each with their own Pod, one reader per shared topic.
+
+### After the prototype
+
+Designed in the ADRs, not built here: role agents (ADR-0005,
+ADR-0006), the contact agent and role requests (ADR-0018), contacts by
+invitation (ADR-0019), the Project Pod (ADR-0001), elicitation in URL
+mode (ADR-0015), an index for the user's own items (ADR-0017), the
+owner tool as a web app (ADR-0009).
+
+Consequence to state in the report: with one default agent the
+prototype shows the first and third level of contextual integrity, not
+the separation by role (`docs/architecture/threat-model.md`).
+
+## Open decisions and ADRs still to write
+
+| Decision | Issue | Current proposal | ADR | Blocks |
+|---|---|---|---|---|
+| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, drafted, to be accepted | Every task with code; MCP tools specification |
+| Solid server for development and tests | #12 | Community Solid Server locally for development and tests; a hosted server for runs across two machines | New ADR | Pod layout and profile specifications; integration tests |
+| Where agents run | #40 | Locally, next to the harness; a hosted runtime later | New ADR | Memory server start-up |
+| Where agent credentials are stored | #31 | Outside the repository, per user, readable only by that user's agents | New ADR or update of ADR-0008 | Every sign-in |
+| Write path | #11 | ADR-0013 as written | Accept ADR-0013 | `remember`, `promote`, MCP tools specification |
+| Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
+| Primary use case | #13 | Not yet proposed | New ADR | Default topic list, test scenarios |
+| Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
+| Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
+| Classification model and provider | none yet | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Part of the stack ADR | Phase 5 |
+
+### Stack candidates
+
+Criteria: a maintained Solid client with client-credentials sign-in, an
+official MCP SDK with elicitation, effort for two people in ten days,
+one toolchain for memory server, owner tool and tests, and how the
+choice holds up with many users, large teams and heavy traffic.
+
+| Language | Solid client | MCP SDK | Note |
+|---|---|---|---|
+| TypeScript | Mature (Inrupt libraries; the server itself) | Official | The spikes already run in it |
+| Python | Little maintained; client credentials to build ourselves | Official | Closest to memory research tooling |
+| Java | Inrupt client library | Official | Heavier toolchain for a CLI and a small server |
+| Rust | None mature | Official, younger | Solid sign-in and WAC handling to build ourselves |
+
+Only TypeScript has a maintained Solid client; Rust and Go would be
+faster and leaner per instance, which matters only for a hosted runtime
+serving many users. The full comparison, including speed and scaling,
+is in ADR-0020.
+
+## Phases
+
+Dates are targets. A phase can start for one component while another
+is still blocked.
+
+### Phase 0: Decisions and foundations (to 2026-11-20)
+
+| Task | Depends on | Done when |
+|---|---|---|
+| 0.1 Accept the stack ADR (ADR-0020) | #5 | ADR accepted |
+| 0.2 ADR for the Solid server | #12 | ADR accepted; setup in README and `.env.example`; the spikes re-run on the version chosen (they ran on 7.1.9, the current release is 7.3.0) |
+| 0.3 ADR for the agent runtime and credential storage | #40, #31 | ADR accepted |
+| 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR |
+| 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
+| 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
+
+### Phase 1: Specifications (2026-11-18 to 2026-11-21)
+
+Each specification follows `docs/spec/README.md`: contract, invariants,
+errors, examples.
+
+| Task | Rests on | Depends on | Done when |
+|---|---|---|---|
+| 1.1 Memory item vocabulary | ADR-0011 | nothing | Specification merged; example items validate against the context |
+| 1.2 Pod layout and documents | ADR-0002, ADR-0003, ADR-0004, ADR-0014 | 0.2, 0.4 | Specification merged |
+| 1.3 Profile and agents | ADR-0005, ADR-0008 | 0.2, 0.3 | Specification merged |
+| 1.4 MCP tools | ADR-0012, ADR-0013, ADR-0015, ADR-0017 | 0.1, 0.4 | Specification merged |
+| 1.5 Owner tool commands | ADR-0009, ADR-0014 | 1.2 | Specification merged |
+
+### Phase 2: Skeleton (2026-11-20 to 2026-11-22)
+
+| Task | Rests on | Tests first | Done when |
+|---|---|---|---|
+| 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server | Tests pass in CI |
+| 2.2 Memory server with `recall` over the own Pod | 1.1, 1.2, 1.4 | `recall` returns items of the named topics and nothing else | Tests pass; the server answers in Claude Code |
+| 2.3 Elicitation check in Claude Code: form shown to the person, never answered by the harness itself | 1.4 | Manual check, recorded | Result recorded on #26 and in ADR-0015 ("Not verified") |
+
+### Phase 3: Own memory end to end (2026-11-22 to 2026-11-25)
+
+| Task | Rests on | Tests first | Done when |
+|---|---|---|---|
+| 3.1 `remember`: split, classify, choose container, write | 1.4, ADR-0013, ADR-0014 | No topic: private; topic with readers and a rule met: private and waiting; failing list of shared topics: every topic counts as shared | Tests pass |
+| 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
+| 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016 | A replaced item is not returned; the old resource still exists | Tests pass |
+| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting | Tests pass |
+| 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
+
+### Phase 4: Sharing a topic with one reader (2026-11-24 to 2026-11-27, M3)
+
+| Task | Rests on | Tests first | Done when |
+|---|---|---|---|
+| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0009, ADR-0014 | Declined items move to private before the ACL is written; the ACL write is conditional and read back | Tests pass |
+| 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
+| 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
+| 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing` | ADR-0012, ADR-0017 | A revoked topic is no longer returned on the next call | Tests pass |
+| 4.5 End-to-end run with two users on two Pods | all above | Scripted run: share, recall by the reader, private item stays unreadable, revoke | Run passes locally and on the hosted server |
+
+### Phase 5: Hardening and evaluation (2026-11-27 to 2026-12-03, M4)
+
+| Task | Rests on | Done when |
+|---|---|---|
+| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics with the ACLs | ADR-0009 | Tests for a stopped change and a hand-edited ACL pass |
+| 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back |
+| 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
+| 5.4 Evaluation run | #14 | Results recorded |
+| 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
+
+## Validation
+
+- Every task with code has tests written first and running in CI
+  against a local Solid server.
+- Every access rule in the threat model that the prototype covers is
+  tested against the Solid server, not only in our code: a refused
+  read must come back as refused from the server.
+- Phase 4 ends with the scripted end-to-end run of task 4.5.
+
+## Constraints
+
+- Hard rules in `AGENTS.md`: no secrets or personal data in code,
+  tests or logs; agent credentials never in the repository; no
+  dependency before the stack ADR is accepted; free tiers first, any
+  recurring cost agreed by both students.
+- Access is enforced by the Solid server and our code, never only by a
+  prompt (`docs/architecture/threat-model.md`).
+- The memory server never changes access and never takes a
+  confirmation from the model (ADR-0005, ADR-0015).
+- Limits accepted in the ADRs stay limits; the plan does not try to
+  remove them.
+
+## Blocked by
+
+| Part | Blocked by | Issue |
+|---|---|---|
+| Every task with code | ADR-0020 (stack) proposed | #5 |
+| Specifications 1.2 and 1.3, integration tests | Solid server ADR | #12 |
+| Memory server start-up, every sign-in | Agent runtime and credential storage | #40, #31 |
+| `remember`, `promote`, specification 1.4 | ADR-0013 proposed | #11 |
+| Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
+| Default topic list, test scenarios | Primary use case | #13 |
+| Evaluation run (5.4) | Evaluation approach | #14 |
+
+## From plan to work
+
+Each task becomes a `task` issue in M3 or M4 with its dependencies as
+"blocked by" (`docs/agents/issues.md`). Tracked in #39.
