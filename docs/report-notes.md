@@ -240,6 +240,12 @@ levels, worked out in ADR-0006:
   models; the component boundaries allow rewriting one component
   later. Limit: the Python memory research tools cannot be used as
   libraries: ADR-0020.
+- Community Solid Server as the only server (proposed 2026-11-17):
+  7.3.0 locally, a fresh in-memory server per test run, a hosted CSS
+  for runs across two machines. Point for the report: every claim
+  about access is observed on CSS; the Solid Protocol leaves room that
+  other servers fill differently, so the report does not claim "any
+  Solid server": ADR-0021.
 - MCP server on existing harnesses instead of an own agent loop:
   ADR-0012.
 - Confirmation from the user directly, never through the model, and
