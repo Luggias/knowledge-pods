@@ -1,5 +1,5 @@
 ---
-summary: The implementation planning layer - when a plan may be written, what it must contain and how it becomes issues. No plan is written yet.
+summary: The implementation planning layer - when a plan may be written, what it must contain and how it becomes issues. The plan for the core prototype is prototype.md.
 read_when:
   - Asked to plan implementation, or to start implementing a component.
   - Creating implementation issues for a milestone.
@@ -38,4 +38,4 @@ The plan is a file in this folder. Each task becomes a `task` issue
 (`docs/agents/issues.md`) with its dependencies as "blocked by" and its
 milestone; the plan links to the issues.
 
-No plan is written yet.
+Plans: [prototype.md](prototype.md) (core prototype, M3 and M4).
