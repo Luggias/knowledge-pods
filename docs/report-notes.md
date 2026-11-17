@@ -207,7 +207,15 @@ levels, worked out in ADR-0006:
   Mem0's approach, but never withdraws or deletes: what a model
   decides stays reversible. Deleting for good exists in the owner
   tool only. Links name an identifier that survives a move, and a
-  move writes first and deletes afterwards. Limits to state: items
+  move writes first and deletes afterwards. Why not Mem0's UPDATE,
+  which overwrites in place: a wrong estimate of the check would be
+  final; the model making it may have text of other owners in its
+  context, so an overwrite could be steered from outside; the
+  Project Pod is append-only, so overwriting would need a second
+  rule; and an overwritten shared item would reach readers without
+  passing the review of ADR-0014, while a replacing item waits in
+  the private container until it is released. For `recall` the
+  result is the same as an update. Limits to state: items
   accumulate; a replaced version stays readable; the check is an
   estimate and costs a second LLM call; rules for the Project Pod
   (who replaces whose item, contradictions, taking back) are open:
