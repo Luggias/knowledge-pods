@@ -176,7 +176,7 @@ Two devices:
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#25).
+  app opens a link (#65).
 - Whether only removals should be completed without asking again, and
   changes that give access asked again (#25).
 
@@ -252,4 +252,4 @@ Two devices:
   ADR-0007 (address book, role views), ADR-0008 (credentials),
   ADR-0010 (proposals from `privacy.md`), ADR-0012 (memory server),
   ADR-0014 (review, list of shared topics), ADR-0015 (confirming),
-  ADR-0016 (withdrawing and deleting)
+  ADR-0016 (withdrawing and deleting), ADR-0021 (Solid server)
