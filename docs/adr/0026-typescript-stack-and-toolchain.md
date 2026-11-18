@@ -200,10 +200,18 @@ Libraries:
 
 ### Not verified
 
-- That Vitest, `tsx` and the Inrupt sign-in library work with
-  TypeScript 7 types; checked when the toolchain is set up (#5).
-- That `@inrupt/solid-client-authn-node` signs in with client
-  credentials against CSS 7.3.0 (ADR-0021).
+- That the toolchain works on Node.js 26, and that lefthook and
+  Prettier work in it; checked when the toolchain is set up (#5).
+- Checked by a spike on 2026-11-18, on Node.js 24.12, with a workspace
+  of a library on a given `fetch` and an entry package (PR #66):
+  the TypeScript 7.0.2 type check and build with project references
+  pass; ESLint with TypeScript 6.0.3 reports a forgotten `await`
+  across packages; Vitest 5.1.1 and `tsx` work; the Inrupt library
+  signs in with client credentials against CSS 7.3.0, locally, in 6
+  of 6 runs. Found in the same spike: a test that imports another
+  package fails without a build, because packages export `dist/`; an
+  alias to `src/` in the Vitest configuration lets tests run without
+  a build.
 
 ## Pros and cons of the options
 
