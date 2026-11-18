@@ -114,12 +114,12 @@ Distribution:
 
 - How the person signs in from the command line for the actions of the
   owner tool: a browser sign-in opened from the terminal, or client
-  credentials for the person's own WebID (#OWNER-SIGNIN). ADR-0008
+  credentials for the person's own WebID (#64). ADR-0008
   covers agents only.
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#25).
+  app opens a link (#65).
 
 ## Pros and cons of the options
 
@@ -165,7 +165,8 @@ Distribution:
 
 ## Links
 
-- Issue #25; related #39 (plan), #31 (identity)
+- Issue #25; related #39 (plan), #31 (identity), #64 (owner sign-in
+  from the command line), #65 (web app and local app)
 - Supersedes ADR-0009, together with ADR-0029
 - ADR-0008 (sign-in of agents), ADR-0012 (MCP server and command line),
   ADR-0022 (runtime), ADR-0023 (credentials), ADR-0024 (`privacy.md`),
