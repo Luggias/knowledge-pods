@@ -268,9 +268,11 @@ levels, worked out in ADR-0006:
   whose libraries run in Node and in a browser, so that the web app is
   a new package, not a restructuring; the code that writes ACLs is not
   part of the memory server. The command line covers every capability
-  permanently; harnesses reach memory through MCP only. ADR-0009 was
-  split: its rules on access went to ADR-0029, those on interfaces to
-  ADR-0028: ADR-0026, ADR-0027, ADR-0028, ADR-0029.
+  permanently; harnesses reach memory through MCP only. ADR-0028 amends
+  ADR-0009 instead of superseding it, since only one rule changes (the
+  command line as a stopgap) and 74 references to ADR-0009 stay valid;
+  a first draft split ADR-0009 into two new ADRs and was dropped for
+  that reason: ADR-0026, ADR-0027, ADR-0028.
 - Community Solid Server as the only server (accepted 2026-11-17):
   7.3.0 locally, a fresh in-memory server per test run, a hosted CSS
   for runs across two machines. Point for the report: every claim

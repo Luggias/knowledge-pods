@@ -37,7 +37,7 @@ This skill is the procedure; it does not repeat the rules.
 - Decision outcome: the rules that hold, without history.
 - Consequences (Good and Bad), Limits, Later steps (with condition), Open
   points and Not verified (each with its issue).
-- Links: the ADRs it depends on and the ones it supersedes; issues;
+- Links: the ADRs it depends on and the ones it supersedes or amends; issues;
   sources.
 - Use the terms of `docs/glossary.md`; add a term there if it is new.
 - History of the decision goes into the commit message and
@@ -50,7 +50,9 @@ This skill is the procedure; it does not repeat the rules.
   drawback, every limit, every open point must still be there. Report
   what you compared and what you restored.
 - `accepted`: do not rewrite. Write a new ADR that supersedes it, set the
-  old status to `superseded by ADR-NNNN`, link both ways. A correction
+  old status to `superseded by ADR-NNNN`, link both ways. When only some
+  rules change and the rest stays, write a new ADR that amends it
+  instead (`docs/agents/adr-workflow.md`, rule 7). A correction
   that changes no decision (typo, broken link) is allowed and says so.
 - `deprecated` or `rejected`: only on the students' explicit decision;
   state why and since when.

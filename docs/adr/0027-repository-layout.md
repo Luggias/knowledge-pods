@@ -16,10 +16,10 @@ read_when:
 ## Context and problem statement
 
 The code consists of several programs over one shared core: the memory
-server (ADR-0012), the owner tool (ADR-0029), a command line that
+server (ADR-0012), the owner tool (ADR-0009), a command line that
 covers everything (ADR-0028), and after the prototype a web version of
 the owner tool (ADR-0028) and a contact agent (ADR-0018). The memory
-server must never change access (ADR-0005, ADR-0029). How is the
+server must never change access (ADR-0005, ADR-0009). How is the
 repository organised so that the later programs are added without
 restructuring it, and so that the boundaries between components hold?
 
@@ -52,7 +52,7 @@ The packages:
 | `core` | Items and their validation (ADR-0011), Solid access on a given `fetch` (ADR-0026), topic list, `privacy.md` parser (ADR-0024) | Library |
 | `memory` | `remember`, `recall`, `promote`, classification, the hold-back rule (ADR-0013, ADR-0014, ADR-0016, ADR-0017) | Library |
 | `memory-server` | The MCP server around `memory` (ADR-0012, ADR-0022) | Entry |
-| `owner-tool` | Topics, sharing, the review before the first reader, confirmations, ACLs, groups, grant directories, agents and their credentials (ADR-0003, ADR-0004, ADR-0014, ADR-0015, ADR-0023, ADR-0029) | Library |
+| `owner-tool` | Topics, sharing, the review before the first reader, confirmations, ACLs, groups, grant directories, agents and their credentials (ADR-0003, ADR-0004, ADR-0009, ADR-0014, ADR-0015, ADR-0023) | Library |
 | `cli` | One command over `memory` and `owner-tool` (ADR-0028) | Entry |
 
 After the prototype, new packages next to these: `web` (the owner tool
@@ -130,7 +130,7 @@ package with several entry points.
 ## Links
 
 - Issue #5; related #25 (interfaces and distribution)
-- ADR-0005 (agents hold no `acl:Control`), ADR-0008 (sign-in), ADR-0012
-  (memory server), ADR-0018 (contact agent), ADR-0022 (runtime),
-  ADR-0023 (credentials), ADR-0026 (toolchain), ADR-0028 (interfaces,
-  web and local app), ADR-0029 (owner tool)
+- ADR-0005 (agents hold no `acl:Control`), ADR-0008 (sign-in), ADR-0009
+  (owner tool), ADR-0012 (memory server), ADR-0018 (contact agent),
+  ADR-0022 (runtime), ADR-0023 (credentials), ADR-0026 (toolchain),
+  ADR-0028 (interfaces, web and local app)

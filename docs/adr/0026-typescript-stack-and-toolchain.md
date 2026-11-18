@@ -20,7 +20,7 @@ Nothing can be implemented before the language and toolchain are fixed
 (`AGENTS.md`, section 5). The memory server, the owner tool, the
 command line and the tests have to sign in to Solid servers, read and
 write Pods and their ACLs, and expose MCP tools with elicitation
-(ADR-0008, ADR-0012, ADR-0015, ADR-0029). Which language does that with
+(ADR-0008, ADR-0009, ADR-0012, ADR-0015). Which language does that with
 the least code of our own, and what does the choice cost if the system
 later serves many users?
 
@@ -120,7 +120,7 @@ Libraries:
   for nothing else.
 - Solid access: a thin layer of our own on that `fetch`, with `n3` for
   Turtle, reads and writes items, documents and ACLs, as the spikes
-  do. ACLs keep exactly the form ADR-0003 and ADR-0029 require: one
+  do. ACLs keep exactly the form ADR-0003 and ADR-0009 require: one
   block per group, the reference to the group document, writes
   conditional on the version read (`If-Match`).
 - MCP: `@modelcontextprotocol/sdk`, over stdio first (ADR-0022).
@@ -327,7 +327,7 @@ Considered for each part, chosen first:
   ACLs included (least code; whether its ACL functions keep one block
   per group, the reference to the group document and `If-Match` is
   not tested, and a different form would break the comparison of
-  ADR-0029).
+  ADR-0009).
 - Runtime: Node.js LTS (what the Solid server and the Inrupt libraries
   are tested on); Bun 1.4 (faster, more compatibility gaps); Deno
   (different module and permission model).

@@ -1,5 +1,5 @@
 ---
-summary: Everything the project offers is usable from one command line, permanently, for memory (as the agent) and for every action of the owner (as the person); harnesses reach memory through the MCP server only; the owner tool also works as a web app and as a local app, built after the prototype; the cli and memory-server packages are published on npm, Homebrew later; supersedes ADR-0009 together with ADR-0029.
+summary: Everything the project offers is usable from one command line, permanently, for memory (as the agent) and for every action of the owner (as the person); harnesses reach memory through the MCP server only; the owner tool also works as a web app and as a local app, built after the prototype; the cli and memory-server packages are published on npm, Homebrew later; amends ADR-0009, whose command line was a stopgap.
 read_when:
   - Adding a capability, a command or a front end.
   - Deciding what is reachable through MCP, the command line or the web app.
@@ -17,7 +17,7 @@ read_when:
 
 The memory server is used by harnesses over MCP, with a thin command
 line over the same core (ADR-0012). The owner tool is the only writer
-of access (ADR-0029); ADR-0009 made its command line a stopgap "until
+of access (ADR-0009), which made its command line a stopgap "until
 the owner interface exists" and required that it work as a web app and
 as a local app. The project proposal asks for an interface to manage
 memory and its visibility, and #25 asks for the distribution channels.
@@ -30,7 +30,7 @@ its users?
 - Everything works without a harness: scripted runs, the evaluation,
   users who do not use an agent application
 - What changes access is never reachable through a tool call
-  (ADR-0012, ADR-0029)
+  (ADR-0012, ADR-0009)
 - One implementation of every capability, several front ends
   (ADR-0027)
 - Effort before M3; distribution effort
@@ -68,19 +68,26 @@ Interfaces:
   covers:
   - memory: `remember`, `recall`, `promote`, signed in as the user's
     agent (ADR-0008, ADR-0023);
-  - every action of the owner tool (ADR-0029): topics, groups and
+  - every action of the owner tool (ADR-0009): topics, groups and
     members, readers and sharing, the review before the first reader,
     confirming waiting items, withdrawing and deleting, the address
     book and role views, agents and their credentials, editing
     `privacy.md` (ADR-0024), signed in as the user.
 - Through MCP only the memory tools are reachable (ADR-0012). No action
-  of the owner tool is reachable through a tool call (ADR-0029).
-- The owner tool works as a web app and as an app installed on the
-  user's machine. Nothing in the design depends on one of the two. A
-  local app that shows its interface in a browser on the same machine
-  counts as a local app.
-- The web app and the local app are built after the prototype; the
-  command line is built first.
+  of the owner tool is reachable through a tool call (ADR-0009).
+- The owner tool also works as a web app and as a local app, as
+  ADR-0009 requires. Both are built after the prototype; the command
+  line is built first.
+
+Amendment of ADR-0009. This ADR replaces one rule of ADR-0009, under
+"The owner tool":
+
+> The owner tool is the owner interface, and the CLI commands of the
+> owner until that exists.
+
+It now reads: the owner tool is used through the command line,
+permanently, and through the web app and the local app once they
+exist. Every other rule of ADR-0009 stays in force.
 
 Distribution:
 
@@ -167,7 +174,8 @@ Distribution:
 
 - Issue #25; related #39 (plan), #31 (identity), #64 (owner sign-in
   from the command line), #65 (web app and local app)
-- Supersedes ADR-0009, together with ADR-0029
+- Amends ADR-0009 (the owner tool's command line is no longer a
+  stopgap)
 - ADR-0008 (sign-in of agents), ADR-0012 (MCP server and command line),
   ADR-0022 (runtime), ADR-0023 (credentials), ADR-0024 (`privacy.md`),
-  ADR-0026 (toolchain), ADR-0027 (layout), ADR-0029 (owner tool)
+  ADR-0026 (toolchain), ADR-0027 (layout)
