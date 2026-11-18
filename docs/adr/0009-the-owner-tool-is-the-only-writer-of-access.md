@@ -178,7 +178,7 @@ Two devices:
   credentials of the agents to the machine they run on; how a local
   app opens a link (#65).
 - Whether only removals should be completed without asking again, and
-  changes that give access asked again (#25).
+  changes that give access asked again (#69).
 
 ### Not verified
 
