@@ -260,6 +260,17 @@ levels, worked out in ADR-0006:
   models; the component boundaries allow rewriting one component
   later. Limit: the Python memory research tools cannot be used as
   libraries: ADR-0020.
+- The toolchain in detail (proposed 2026-11-18). A check of the tools
+  found that `typescript-eslint` does not support TypeScript 7 yet, so
+  TypeScript 7 builds and type-checks while 6.0.3 is installed for the
+  linter only, the one exception to "latest stable", chosen because
+  support for 7 is expected soon. The repository is an npm workspace
+  whose libraries run in Node and in a browser, so that the web app is
+  a new package, not a restructuring; the code that writes ACLs is not
+  part of the memory server. The command line covers every capability
+  permanently; harnesses reach memory through MCP only. ADR-0009 was
+  split: its rules on access went to ADR-0029, those on interfaces to
+  ADR-0028: ADR-0026, ADR-0027, ADR-0028, ADR-0029.
 - Community Solid Server as the only server (accepted 2026-11-17):
   7.3.0 locally, a fresh in-memory server per test run, a hosted CSS
   for runs across two machines. Point for the report: every claim

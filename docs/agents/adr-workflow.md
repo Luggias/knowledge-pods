@@ -41,8 +41,13 @@ access control, interfaces (API, MCP tools), dependencies, licence.
 7. An accepted ADR is never rewritten to reflect a later change of mind.
    A new ADR supersedes the old one: the old one's status becomes
    `superseded by ADR-NNNN`, and the new one names the ADR it replaces
-   under "Links". Corrections that change no decision (a broken link, a
-   typo) are allowed and say so in the commit message.
+   under "Links". When an old ADR holds rules that belong to two
+   different decisions, it is superseded by two new ADRs together: each
+   takes over the rules of its decision, every rule of the old ADR lands
+   in exactly one of them, and the old one's status becomes
+   `superseded by ADR-NNNN and ADR-MMMM`. Corrections that change no
+   decision (a broken link, a typo) are allowed and say so in the commit
+   message.
 
 ## Statuses
 
@@ -50,7 +55,7 @@ access control, interfaces (API, MCP tools), dependencies, licence.
 |---|---|
 | `proposed` | Draft. May be rewritten, split or renumbered |
 | `accepted` | Decided by both students. Changed only by superseding |
-| `superseded by ADR-NNNN` | Replaced by a later decision |
+| `superseded by ADR-NNNN` | Replaced by a later decision; `superseded by ADR-NNNN and ADR-MMMM` when its rules were split between two |
 | `deprecated` | No longer applies, and nothing replaces it, for example because the part it governs was dropped. States why and since when |
 | `rejected` | Proposed and not accepted. Kept so that the reasoning is not lost |
 
