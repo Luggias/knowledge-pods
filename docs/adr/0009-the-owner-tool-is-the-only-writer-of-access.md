@@ -183,10 +183,11 @@ Two devices:
 ### Not verified
 
 - Tested on Community Solid Server 7.1.9, locally and on the hosted
-  server, with the spikes in `spikes/css/` (spike 5, #43): `If-Match`
-  is honoured on ACL documents and on group documents; a second
-  writer is refused with 412. Not yet verified on the Solid server
-  chosen for the project (#12).
+  server, and locally on 7.3.0, the version of ADR-0021, with the
+  spikes in `spikes/css/` (spike 5, #43, #61): `If-Match` is honoured
+  on ACL documents and on group documents; a second writer is refused
+  with 412. Not re-run on the hosted server, whose version is not
+  visible (#12).
 - Found in the same test: a PUT with `If-Match` on an ACL that does
   not exist creates it (201). Hence the rule above for a missing
   ACL.
