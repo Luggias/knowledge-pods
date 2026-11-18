@@ -217,9 +217,9 @@ if #7 puts procedural memory in scope):
   items. Candidates: accept it (the link is an address, not content);
   drop or generalise `prov:wasDerivedFrom` when an item becomes
   readable by others; keep metadata that readers must not see in a
-  second resource next to the item (#6).
+  second resource next to the item (#68).
 - The namespace of the vocabulary is a placeholder and has to be
-  replaced by a stable IRI before anything is published (#6).
+  replaced by a stable IRI before anything is published (#68).
 - Which memory types are in scope; the procedural example depends on
   it (#7).
 

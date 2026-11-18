@@ -96,9 +96,11 @@ local server keeps tests fast and independent.
 
 ### Not verified
 
-- Which version the hosted server runs.
+- Which version the hosted server runs (#70).
 - That `@inrupt/solid-client-authn-node` signs in with client
-  credentials against CSS 7.3.0 (ADR-0020).
+  credentials against CSS 7.3.0 (ADR-0020): checked locally in the
+  toolchain spike on 2026-11-18, 6 of 6 runs (PR #66); not against the
+  hosted server (#70).
 
 ## Pros and cons of the options
 

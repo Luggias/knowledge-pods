@@ -114,13 +114,14 @@ Rules:
 
 - How long an invitation lasts by default (#42).
 - How a link reaches a local app: a link scheme of its own, or
-  pasting it (#25).
+  pasting it (#65).
 
 ### Not verified
 
 - That a container which every signed-in WebID may append to behaves
-  as `acl:Append` for one WebID did in spike 4 (#43); not tested for
-  every signed-in WebID, and not on the chosen server (#12).
+  as `acl:Append` for one WebID did in spike 4 (#43); re-run locally
+  on 7.3.0 for one WebID (#61); not tested for every signed-in WebID
+  (#70).
 
 ## Pros and cons of the options
 

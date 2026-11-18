@@ -115,9 +115,10 @@ Rules:
 
 - Tested on Community Solid Server 7.1.9 with the spikes in
   `spikes/css/` (spike 2, #43): a request without access gets the same
-  answer, 403, for a directory that exists and one that does not. Not
-  yet verified on the Solid server chosen for the project; to repeat
-  when the server or its version changes (#12).
+  answer, 403, for a directory that exists and one that does not. Re-run
+  locally on 7.3.0, the version of ADR-0021, with the same result
+  (#61); not re-run on the hosted server (#70). To repeat when the
+  server or its version changes.
 
 ## Pros and cons of the options
 

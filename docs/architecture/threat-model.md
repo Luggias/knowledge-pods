@@ -118,7 +118,7 @@ with read access only in topics that have readers (ADR-0005).
 - **Verified locally:** Community Solid Server 7.3.0, the version
   chosen in ADR-0021, honours conditional writes on ACL documents as
   7.1.9 did (spike 5, re-run on 2026-11-17). The hosted server was not
-  re-run (#12).
+  re-run (#70).
 
 ## Links
 

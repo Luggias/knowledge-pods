@@ -232,7 +232,7 @@ topic. Deleted is not a state: the item is gone.
 
 - That the modification date tells the source from the target on the
   chosen server: the target copy is written later, so its date should
-  be newer (#12).
+  be newer (#70).
 
 ## Pros and cons of the options
 

@@ -134,14 +134,16 @@ All concern stage 2.
 - What limits a member who holds `acl:Control`: regular exports or a
   voting step in a group agent are candidates (#23, #36).
 - Which protocol agents use to communicate directly, and whether
-  delivery into an inbox in the Pod counts as one for the supervisors.
+  delivery into an inbox in the Pod counts as one for the supervisors
+  (#42).
 
 ### Not verified
 
 - Tested for an inbox on Community Solid Server 7.1.9 (spike 4, #43):
   `acl:Append` on a container, not inherited, allows creating new
-  resources and denies changing existing ones. Not tested for a
-  Project Pod, and not on the chosen server (#12).
+  resources and denies changing existing ones. Re-run locally on
+  7.3.0, the version of ADR-0021, with the same result (#61). Not
+  tested for a Project Pod (#36).
 
 ## Pros and cons of the options
 

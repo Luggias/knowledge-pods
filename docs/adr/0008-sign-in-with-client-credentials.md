@@ -90,20 +90,22 @@ memory server. It would need:
 
 - Where the credentials are stored on the user's machine, so that a
   session reaches only those of its own agents. Never in the
-  repository (#31).
+  repository (settled: ADR-0023).
 - How a web version of the owner tool hands credentials to the machine
-  an agent runs on (#25).
+  an agent runs on (#65).
 
 ### Not verified
 
 - Tested on the hosted Community Solid Server 7.1.9 (spikes in
   `spikes/css/`, #43): one account with two Pods, each with its own
-  WebID, and sign-in with client credentials per WebID work. Not yet
-  verified on the Solid server chosen for the project (#12).
+  WebID, and sign-in with client credentials per WebID work. Sign-in
+  with client credentials was checked locally on 7.3.0 in the
+  toolchain spike (PR #66); one account with two Pods was not re-run
+  on 7.3.0 (#70).
 - Not tested: whether the WebID document of an agent can live at a
   path inside the same Pod as the person's, and whether deleting
   client credentials ends access at once or only when the issued token
-  expires (#12).
+  expires (#70).
 
 ## Pros and cons of the options
 

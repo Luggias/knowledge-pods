@@ -154,7 +154,7 @@ authorization, whatever the ACL of the group document says.
 Condition for switching: the Solid server does that. It can come from
 a later version of the server, from another server, or from an
 extension of the check that we write ourselves. The test below is
-repeated when the server or its version changes (#12).
+repeated when the server or its version changes (#70).
 
 Test before switching, against the server in question:
 
@@ -202,10 +202,11 @@ names and members of groups.
   is refused on the next request, and nobody without `acl:Control`
   reads the ACL. One block per group with a reference to the group
   document is accepted, and a WebID that stands in two blocks loses
-  access only when it is in none (spike 5). Not yet verified on the
-  Solid server chosen for the project; to repeat when the server or
-  its version changes (#12).
-- That ACLs are not merged, on the chosen server (#12).
+  access only when it is in none (spike 5). Re-run locally on 7.3.0,
+  the version of ADR-0021, with the same results (#61); not re-run on
+  the hosted server, whose version is not visible (#70). To repeat
+  when the server or its version changes.
+- That ACLs are not merged, on the chosen server (#70).
 
 ## Pros and cons of the options
 

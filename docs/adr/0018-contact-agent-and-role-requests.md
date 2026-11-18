@@ -257,7 +257,7 @@ Observations about the owner's decisions:
   Notifications for delivery, ActivityStreams for the kind of message
   (#42).
 - What `privacy.md` says about which roles the owner accepts as a
-  reader (#30).
+  reader (#42).
 - How long proposals and entries of the outbox are kept, and who
   removes them (#42).
 - What exactly an entry of the observations holds. Recording the
@@ -269,20 +269,21 @@ Observations about the owner's decisions:
   Pod (#23).
 - Whether the contact agent runs on the user's machine or is hosted.
   The design does not need it to be reachable, because the inbox keeps
-  messages; a hosted contact agent would answer sooner (#40).
+  messages; a hosted contact agent would answer sooner (#42).
 
 ### Not verified
 
 - Tested on Community Solid Server 7.1.9, locally and on the hosted
   server (spike 4, #43): `acl:Append` for one WebID on a container
   lets it add a message and neither read nor change what is there,
-  when granted without `acl:default`. Not yet verified on the Solid
-  server chosen for the project (#12).
+  when granted without `acl:default`. Re-run locally on 7.3.0 with
+  the same result (#61); not re-run on the hosted server (#70).
 - Whether Linked Data Notifications and ActivityStreams fit; neither
   was checked. What is said above about ActivityPub, the Agent2Agent
-  protocol and DIDComm is from memory and was not checked either.
+  protocol and DIDComm is from memory and was not checked either
+  (#42).
 - Whether the answer to a request without access shows that a
-  contact's container exists (#12).
+  contact's container exists (#70).
 
 ## Pros and cons of the options
 
