@@ -8,7 +8,7 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: accepted
+- Status: accepted, amended by ADR-0028
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -63,7 +63,8 @@ The owner tool:
 
 - The owner tool is the owner interface, and the CLI commands of the
   owner until that exists. It is signed in with the user's own WebID
-  and started by the user.
+  and started by the user. (Amended by ADR-0028: the command line is
+  a permanent interface, next to the web app and the local app.)
 - It is not reachable through a tool call. The memory server has
   neither its credentials nor a tool for what it does (ADR-0012).
 - It works as a web app and as an app installed on the user's machine.
@@ -247,6 +248,7 @@ Two devices:
 ## Links
 
 - Issue #25; related #12 (Solid server)
+- Amended by ADR-0028 (the owner tool's command line is permanent)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),
   ADR-0007 (address book, role views), ADR-0008 (credentials),

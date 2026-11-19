@@ -9,7 +9,7 @@ read_when:
 
 # 0026. TypeScript stack and toolchain
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5

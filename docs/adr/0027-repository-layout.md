@@ -8,7 +8,7 @@ read_when:
 
 # 0027. Repository layout
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5
