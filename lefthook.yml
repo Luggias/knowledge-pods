@@ -1,0 +1,49 @@
+# Git hooks (ADR-0026). Installed by `npm install`. Never bypass with
+# --no-verify; CI runs the same checks again.
+
+pre-commit:
+  parallel: true
+  commands:
+    # shared-data/ is local working material and never committed.
+    shared-data:
+      run: |
+        if git diff --cached --name-only | grep -q '^shared-data/'; then
+          echo "staged files under shared-data/ (local only, never commit):" >&2
+          git diff --cached --name-only | grep '^shared-data/' >&2
+          exit 1
+        fi
+    # No em dash (U+2014) in added lines.
+    em-dash:
+      run: |
+        emdash=$(printf '\342\200\224')
+        if git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -q "$emdash"; then
+          echo "em dash found in staged changes; use -, en dash, comma, colon or parentheses:" >&2
+          git diff --cached -U0 --no-color | grep -n "$emdash" >&2 || true
+          exit 1
+        fi
+    # Secret scanning. gitleaks is installed outside npm.
+    gitleaks:
+      run: |
+        if ! command -v gitleaks >/dev/null 2>&1; then
+          echo "gitleaks is not installed. Run 'brew install gitleaks' before committing." >&2
+          exit 1
+        fi
+        if ! gitleaks git --pre-commit --staged --redact --no-banner; then
+          echo "gitleaks found a potential secret. Rotate it and fix the commit; do not bypass." >&2
+          exit 1
+        fi
+    # Spikes carry their own configuration and deliberate errors.
+    lint:
+      glob: "*.{js,ts}"
+      exclude:
+        - "spikes/**"
+      run: npx eslint --no-warn-ignored {staged_files}
+    format:
+      run: npx prettier --check --ignore-unknown {staged_files}
+
+pre-push:
+  commands:
+    typecheck:
+      run: npm run typecheck
+    test:
+      run: npm test

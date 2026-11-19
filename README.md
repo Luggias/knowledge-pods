@@ -34,17 +34,35 @@ confirmed by the owner before others can read it.
 
 The architecture in detail:
 [docs/architecture/overview.md](docs/architecture/overview.md). Status:
-sixteen of the nineteen decisions behind it are accepted.
+twenty-three of the twenty-six decisions behind it are accepted.
 
 ## Getting started
 
-There is no code yet; this section grows with the repository setup.
+The repository is an npm workspace with the packages `core`, `memory`,
+`memory-server`, `owner-tool` and `cli` under `packages/` (ADR-0027).
+They are empty so far; this section grows with the code.
 
-Contributors: enable the pre-commit hook once per clone:
+You need Node.js 26 LTS (the version in `.nvmrc`) and gitleaks
+(`brew install gitleaks`). Then, once per clone:
 
 ```sh
-git config core.hooksPath .githooks
+npm install
 ```
+
+This also installs the git hooks (lefthook, ADR-0026). A clone that
+still used `.githooks/` is switched over by the same command.
+
+| Command | Does |
+|---|---|
+| `npm test` | Runs the tests; they start their own Solid server in memory |
+| `npm run lint` | ESLint with the type-aware rules |
+| `npm run format` | Formats code and configuration with Prettier (`format:check` only checks) |
+| `npm run typecheck` | Type check and build with TypeScript 7 |
+| `npm run solid` | Starts the local Solid server for development (below) |
+
+Before a commit the hooks run gitleaks, the checks for `shared-data/`
+and the em dash, and lint and format of the staged files; before a
+push the type check and the tests. CI runs all of them again.
 
 ### Solid server
 
@@ -56,17 +74,15 @@ We use Community Solid Server (CSS) 7.3.0 in two places (ADR-0021):
 | Data | `.data/css/` in the repository folder, git-ignored | On the server |
 | Accounts | Created by you, test data only | Three test accounts (owner, reader, member), test data only |
 
-Start the local server with Node.js 26 LTS (ADR-0026):
+CSS is a development dependency. Start the local server:
 
 ```sh
-npx @solid/community-server@7.3.0 -c @css:config/file.json -f .data/css -p 3000
+npm run solid
 ```
 
 Then open <http://localhost:3000>, create an account and a Pod, and
 create client credentials on the account page. Stop the server with
-Ctrl+C; delete `.data/css/` to start over. Once the repository has a
-`package.json`, CSS becomes a development dependency and this command
-an npm script.
+Ctrl+C; delete `.data/css/` to start over.
 
 The address of the hosted server and the credentials of its test
 accounts are not in the repository. Copy `.env.example` to `.env` and

@@ -67,7 +67,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   except the public template `.env.example`. If a value or change is needed,
   give the user the exact lines to paste. Enforced by `.claude/settings.json`
   and `.claude/hooks/block-env.sh`.
-- **gitleaks is mandatory.** The pre-commit hook (`.githooks/pre-commit`)
+- **gitleaks is mandatory.** The pre-commit hook (`lefthook.yml`)
   runs it; CI runs it on every push and PR. Never use `--no-verify`. No
   secrets and no personal data in code, tests, fixtures or logs.
 - **Authorship.** Commits are authored by the student responsible for the
@@ -206,6 +206,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 | `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |
-| `.githooks/` | Pre-commit hook (`git config core.hooksPath .githooks`) |
+| `packages/` | The npm workspace: `core`, `memory`, `memory-server`, `owner-tool`, `cli` (ADR-0027) |
+| `test/` | Tests against a Solid server, and the setup that starts it per test run (ADR-0021) |
+| `lefthook.yml` | Git hooks, installed by `npm install` |
 | `.github/` | PR template, issue forms, CODEOWNERS, CI |
 | `shared-data/` | Local working material, not part of the repository |

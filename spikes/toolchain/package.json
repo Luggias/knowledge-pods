@@ -1,0 +1,23 @@
+{
+  "name": "toolchain-spike",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "typecheck": "node node_modules/typescript-7/bin/tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "css": "community-solid-server -c @css:config/default.json --seedConfig ./seed.json -p 3100 -l warn",
+    "signin": "tsx packages/cli/src/signin.ts"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "typescript-7": "npm:typescript@7.0.2",
+    "typescript-eslint": "8.73.0",
+    "eslint": "10.15.0",
+    "vitest": "5.1.1",
+    "tsx": "4.23.15",
+    "@types/node": "^24",
+    "@solid/community-server": "7.3.0"
+  }
+}

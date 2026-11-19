@@ -14,9 +14,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Language-specific jobs (lint, typecheck, tests) are added together with
-# the stack ADR. Until then CI mirrors the pre-commit hook: repository
-# rules and secret scanning, in one job.
+# CI repeats what the git hooks run (lefthook.yml), since hooks can be
+# skipped locally: repository rules and secret scanning in one job, then
+# lint, type check and tests with the toolchain of ADR-0026.
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -39,3 +39,32 @@ jobs:
           # The job runs with read-only permissions; without this the
           # action's PR comment on findings fails with a 403.
           GITLEAKS_ENABLE_COMMENTS: "false"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+
+  # The tests start their own Solid server in memory (ADR-0021).
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm test

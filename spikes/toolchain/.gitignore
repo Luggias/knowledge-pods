@@ -1,0 +1,4 @@
+node_modules
+dist
+*.tsbuildinfo
+seed.json
