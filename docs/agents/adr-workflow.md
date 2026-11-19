@@ -1,5 +1,5 @@
 ---
-summary: When and how to write, review, accept, supersede, deprecate or reject an Architecture Decision Record (MADR), and how ADRs relate to decision issues and to the other documentation layers.
+summary: When and how to write, review, accept, supersede, amend, deprecate or reject an Architecture Decision Record (MADR), and how ADRs relate to decision issues and to the other documentation layers.
 read_when:
   - Making, proposing or reviewing a design or technology decision.
   - Closing an issue labelled decision.
@@ -41,15 +41,23 @@ access control, interfaces (API, MCP tools), dependencies, licence.
 7. An accepted ADR is never rewritten to reflect a later change of mind.
    A new ADR supersedes the old one: the old one's status becomes
    `superseded by ADR-NNNN`, and the new one names the ADR it replaces
-   under "Links". Corrections that change no decision (a broken link, a
-   typo) are allowed and say so in the commit message.
+   under "Links". When a later decision replaces only some rules of an
+   accepted ADR and the rest stays as decided, a new ADR amends it
+   instead: the new ADR quotes each rule it replaces and names the
+   amended ADR under "Links"; on acceptance of the new ADR, the old
+   one's status becomes `accepted, amended by ADR-NNNN` and each
+   replaced rule gets a one-line note pointing to the new ADR. Nothing
+   else in the old ADR changes, so references to it stay valid.
+   Corrections that change no decision (a broken link, a typo) are
+   allowed and say so in the commit message.
 
 ## Statuses
 
 | Status | Meaning |
 |---|---|
 | `proposed` | Draft. May be rewritten, split or renumbered |
-| `accepted` | Decided by both students. Changed only by superseding |
+| `accepted` | Decided by both students. Changed only by superseding or amending |
+| `accepted, amended by ADR-NNNN` | Still in force; the rules marked in it are replaced by a later ADR |
 | `superseded by ADR-NNNN` | Replaced by a later decision |
 | `deprecated` | No longer applies, and nothing replaces it, for example because the part it governs was dropped. States why and since when |
 | `rejected` | Proposed and not accepted. Kept so that the reasoning is not lost |
@@ -70,8 +78,8 @@ An ADR is never deleted; its number is never reused.
   does not achieve), "Later steps" (described and not built, with the
   condition for taking them), "Open points" and "Not verified". Every
   open or unverified point names the issue that tracks it.
-- An ADR names the ADRs it depends on, and the ones it supersedes, under
-  "Links".
+- An ADR names the ADRs it depends on, and the ones it supersedes or
+  amends, under "Links".
 - A rejected option is kept with its drawbacks. When an ADR is rewritten,
   compare it item by item with the previous version, so that no option,
   drawback or limit is lost (skill `adr`).

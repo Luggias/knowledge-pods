@@ -176,17 +176,18 @@ Two devices:
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#25).
+  app opens a link (#65).
 - Whether only removals should be completed without asking again, and
-  changes that give access asked again (#25).
+  changes that give access asked again (#69).
 
 ### Not verified
 
 - Tested on Community Solid Server 7.1.9, locally and on the hosted
-  server, with the spikes in `spikes/css/` (spike 5, #43): `If-Match`
-  is honoured on ACL documents and on group documents; a second
-  writer is refused with 412. Not yet verified on the Solid server
-  chosen for the project (#12).
+  server, and locally on 7.3.0, the version of ADR-0021, with the
+  spikes in `spikes/css/` (spike 5, #43, #61): `If-Match` is honoured
+  on ACL documents and on group documents; a second writer is refused
+  with 412. Not re-run on the hosted server, whose version is not
+  visible (#12).
 - Found in the same test: a PUT with `If-Match` on an ACL that does
   not exist creates it (201). Hence the rule above for a missing
   ACL.
@@ -251,4 +252,4 @@ Two devices:
   ADR-0007 (address book, role views), ADR-0008 (credentials),
   ADR-0010 (proposals from `privacy.md`), ADR-0012 (memory server),
   ADR-0014 (review, list of shared topics), ADR-0015 (confirming),
-  ADR-0016 (withdrawing and deleting)
+  ADR-0016 (withdrawing and deleting), ADR-0021 (Solid server)
