@@ -35,4 +35,7 @@ logs/
 .cache/
 coverage/
 
-# Language-specific entries are added together with the stack ADR.
+# Node.js and TypeScript (ADR-0026)
+node_modules/
+dist/
+*.tsbuildinfo

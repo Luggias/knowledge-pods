@@ -1,0 +1,72 @@
+import { builtinModules } from "node:module";
+import tseslint from "typescript-eslint";
+
+// The packages of ADR-0027 and what each may import from the workspace.
+const packages = {
+  core: [],
+  memory: ["core"],
+  "owner-tool": ["core"],
+  "memory-server": ["memory"],
+  cli: ["memory", "owner-tool"],
+};
+// Libraries run in Node and in a browser, so they import no Node module.
+const libraries = ["core", "memory", "owner-tool"];
+
+const nodeModules = {
+  paths: builtinModules.map((name) => ({
+    name,
+    message: "Libraries run in a browser too: no Node modules (ADR-0027).",
+  })),
+  patterns: [
+    {
+      regex: "^node:",
+      message: "Libraries run in a browser too: no Node modules (ADR-0027).",
+    },
+  ],
+};
+
+const packageRules = Object.entries(packages).map(([name, allowed]) => {
+  const forbidden = Object.keys(packages).filter(
+    (other) => other !== name && !allowed.includes(other),
+  );
+  const patterns = [
+    {
+      group: forbidden.flatMap((other) => [
+        `@knowledge-pods/${other}`,
+        `@knowledge-pods/${other}/*`,
+      ]),
+      message: `${name} does not depend on this package (ADR-0027).`,
+    },
+  ];
+  const isLibrary = libraries.includes(name);
+  return {
+    files: [`packages/${name}/src/**/*.ts`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        isLibrary
+          ? {
+              paths: nodeModules.paths,
+              patterns: [...nodeModules.patterns, ...patterns],
+            }
+          : { patterns },
+      ],
+    },
+  };
+});
+
+export default tseslint.config(
+  { ignores: ["**/dist/**", "**/node_modules/**", "spikes/**", ".data/**"] },
+  ...tseslint.configs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        // vitest.config.ts lies outside the packages and is type-checked with test/.
+        projectService: { allowDefaultProject: ["vitest.config.ts"] },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
+  ...packageRules,
+);

@@ -1,0 +1,11 @@
+# Prettier formats code and configuration. The documentation keeps its
+# hand-set line breaks.
+*.md
+docs/
+spikes/
+.claude/
+.github/ISSUE_TEMPLATE/
+.data/
+dist/
+coverage/
+package-lock.json

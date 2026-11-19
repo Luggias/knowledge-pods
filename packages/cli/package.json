@@ -1,0 +1,16 @@
+{
+  "name": "@knowledge-pods/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@knowledge-pods/memory": "*",
+    "@knowledge-pods/owner-tool": "*"
+  }
+}

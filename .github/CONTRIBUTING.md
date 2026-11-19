@@ -42,13 +42,13 @@ Prerequisites:
 
 - git, and gitleaks (`brew install gitleaks`)
 - Claude Code or another agent harness that reads `AGENTS.md` (optional)
-- Language toolchain: pending the stack ADR
+- Node.js 26 LTS, the version in `.nvmrc` (ADR-0026)
 
 Once per clone:
 
 ```sh
-git config core.hooksPath .githooks   # pre-commit: gitleaks, em dash, shared-data guard
-scripts/docs-list                     # index of docs and ADRs
+npm install         # dependencies and the git hooks (lefthook): gitleaks, em dash, shared-data guard, lint, format
+scripts/docs-list   # index of docs and ADRs
 ```
 
 Each developer uses their own accounts and keys (LLM providers, Solid test
