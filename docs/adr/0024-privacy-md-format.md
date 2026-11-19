@@ -197,15 +197,16 @@ of an invalid file to ADR-0014 without changing its rules.
 ### Open points
 
 - Mentions with handles, and what happens to a mention when its
-  contact is renamed or removed; with the web form.
+  contact is renamed or removed; with the web form (#65).
 
 - How the web form reads a file back: how its tables become Markdown
   and back, and how template text is told from the owner's own text.
-  The form comes after the prototype (ADR-0009).
+  The form comes after the prototype (ADR-0009, #65).
 
 - What "Contexts" says about which roles the owner accepts as a reader,
   as input for the contact agent (ADR-0010, ADR-0018, #42).
-- Where the file lies in the Pod; part of the Pod layout specification.
+- Where the file lies in the Pod; part of the Pod layout specification
+  (task 1.2 of the plan, #39).
 
 ## Pros and cons of the options
 

@@ -99,7 +99,7 @@ Proposals:
 ### Open points
 
 - The format of `privacy.md`: which parts are structured and which are
-  free text (#30).
+  free text (settled: ADR-0024).
 - Whether confirmation modes are introduced at all. The prototype has
   none; the rules of this ADR are the only behaviour (#37).
 

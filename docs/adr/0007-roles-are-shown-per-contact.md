@@ -118,16 +118,16 @@ The profile and the role views:
 ### Open points
 
 - Whether removing a contact tells the other side, and what happens to
-  the grants and the role view then (#25).
+  the grants and the role view then (#42).
 
 ### Not verified
 
 - That a Solid server has to read the WebID document of an agent that
-  signs in, against the Solid-OIDC specification (#12).
+  signs in, against the Solid-OIDC specification (#70).
 - Whether the answer to a request without access shows that a role
   view exists. The grant directory, which follows the same pattern,
   was reported not to show it (ADR-0004); the role view was not tested
-  (#12).
+  (#70).
 
 ## Pros and cons of the options
 

@@ -145,7 +145,7 @@ Rights of the agents in the user's own Pod:
 
 - Where the agents run, on the user's machine or hosted, and where
   their credentials are stored, so that a session reaches only its
-  own. Never in the repository (#40, #31).
+  own. Never in the repository (settled: ADR-0022, ADR-0023).
 - Whether a session may combine roles, and how many roles a person
   can sensibly keep (#31).
 - What happens to grants when a role is renamed or deleted, beyond the

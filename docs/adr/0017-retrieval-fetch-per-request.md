@@ -139,7 +139,7 @@ The search before a write:
   Condition: the measured latency is not acceptable for the user's own
   Pod. It would need a way to notice that an item was added, replaced
   or deleted from another device, for example from what a container
-  listing says about its items (to verify, #12), a place for the
+  listing says about its items (to verify, #70), a place for the
   index on the user's machine, and the rule that it never holds an
   item of another owner. Embeddings of the user's own items would
   then be possible as well.
@@ -149,11 +149,10 @@ The search before a write:
 - The number of items at which selection switches to full-text
   search, the default limit and the size limit (#14).
 - Which library does the full-text search in memory; it follows from
-  the stack. An in-memory SQLite full-text index was proposed (#5,
-  #33).
+  the stack. An in-memory SQLite full-text index was proposed (#33).
 - What to do if the measured latency is not acceptable for items of
   others. One file per topic was noted as a fallback; it would
-  contradict one resource per item (ADR-0011) (#9).
+  contradict one resource per item (ADR-0011) (#33).
 - Which Pods of others a reader asks, beyond entering them by hand
   (#32).
 
@@ -162,9 +161,9 @@ The search before a write:
 - Measured with the spikes in `spikes/css/` (#43), one Pod: locally
   100 items in 0.25 to 0.5 s and 500 items in 2.4 to 3.7 s; on the
   hosted server 100 items in 2.6 s in parallel and 6.2 s one by one.
-  Not yet measured: reading across two Pods (#33, #12).
+  Not yet measured: reading across two Pods (#33, #70).
 - Whether the chosen Solid server offers a query of its own
-  (Option 4) (#12).
+  (Option 4) (#70).
 
 ## Pros and cons of the options
 
