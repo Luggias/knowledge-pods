@@ -26,6 +26,9 @@ Thumbs.db
 .idea/
 .vscode/
 
+# Local Solid server data (README, "Solid server")
+.data/
+
 # Logs and caches
 logs/
 *.log
