@@ -38,13 +38,40 @@ sixteen of the nineteen decisions behind it are accepted.
 
 ## Getting started
 
-_To be written once the stack is decided._
+There is no code yet; this section grows with the repository setup.
 
 Contributors: enable the pre-commit hook once per clone:
 
 ```sh
 git config core.hooksPath .githooks
 ```
+
+### Solid server
+
+We use Community Solid Server (CSS) 7.3.0 in two places (ADR-0021):
+
+| | Local | Hosted |
+|---|---|---|
+| Used for | Development; the automated tests start their own server in memory | Scripted runs across two machines |
+| Data | `.data/css/` in the repository folder, git-ignored | On the server |
+| Accounts | Created by you, test data only | Three test accounts (owner, reader, member), test data only |
+
+Start the local server with Node.js 26 LTS (ADR-0026):
+
+```sh
+npx @solid/community-server@7.3.0 -c @css:config/file.json -f .data/css -p 3000
+```
+
+Then open <http://localhost:3000>, create an account and a Pod, and
+create client credentials on the account page. Stop the server with
+Ctrl+C; delete `.data/css/` to start over. Once the repository has a
+`package.json`, CSS becomes a development dependency and this command
+an npm script.
+
+The address of the hosted server and the credentials of its test
+accounts are not in the repository. Copy `.env.example` to `.env` and
+fill in the `SOLID_HOSTED_*` values; ask the other student for the
+address.
 
 ## How we work with AI agents
 
