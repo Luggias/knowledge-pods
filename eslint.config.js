@@ -25,6 +25,21 @@ const nodeModules = {
   ],
 };
 
+// The same for what Node provides without an import: a library does not
+// read the environment either (ADR-0027).
+const nodeGlobals = [
+  "process",
+  "Buffer",
+  "global",
+  "require",
+  "module",
+  "__dirname",
+  "__filename",
+].map((name) => ({
+  name,
+  message: "Libraries run in a browser too: no Node globals (ADR-0027).",
+}));
+
 const packageRules = Object.entries(packages).map(([name, allowed]) => {
   const forbidden = Object.keys(packages).filter(
     (other) => other !== name && !allowed.includes(other),
@@ -51,6 +66,9 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
             }
           : { patterns },
       ],
+      ...(isLibrary && {
+        "no-restricted-globals": ["error", ...nodeGlobals],
+      }),
     },
   };
 });

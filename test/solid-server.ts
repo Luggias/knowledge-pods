@@ -64,6 +64,14 @@ async function loadSignIn(base: string): Promise<void> {
   }
 }
 
+// Reads a JSON answer of the server and reports its status if it failed.
+async function answer<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    throw new Error(`Solid server: ${response.status} for ${response.url}`);
+  }
+  return (await response.json()) as T;
+}
+
 // Signs in to the account and creates client credentials, as the
 // account page of the server does.
 async function clientCredentials(
@@ -72,28 +80,26 @@ async function clientCredentials(
   pod: string,
 ): Promise<TestAccount> {
   const json = { "content-type": "application/json" };
-  const index = (await (
-    await fetch(`${base}.account/`)
-  ).json()) as AccountIndex;
-  const login = (await (
+  const index = await answer<AccountIndex>(await fetch(`${base}.account/`));
+  const login = await answer<{ authorization: string }>(
     await fetch(index.controls.password.login, {
       method: "POST",
       headers: json,
       body: JSON.stringify({ email: seed.email, password: seed.password }),
-    })
-  ).json()) as { authorization: string };
+    }),
+  );
   const token = { authorization: `CSS-Account-Token ${login.authorization}` };
-  const account = (await (
-    await fetch(`${base}.account/`, { headers: token })
-  ).json()) as AccountIndex;
+  const account = await answer<AccountIndex>(
+    await fetch(`${base}.account/`, { headers: token }),
+  );
   const webId = `${base}${pod}/profile/card#me`;
-  const created = (await (
+  const created = await answer<{ id: string; secret: string }>(
     await fetch(account.controls.account.clientCredentials, {
       method: "POST",
       headers: { ...token, ...json },
       body: JSON.stringify({ name: "test", webId }),
-    })
-  ).json()) as { id: string; secret: string };
+    }),
+  );
   return { webId, id: created.id, secret: created.secret };
 }
 
