@@ -200,8 +200,27 @@ Libraries:
 
 ### Not verified
 
-- That the toolchain works on Node.js 26, and that lefthook and
-  Prettier work in it; checked when the toolchain is set up (#5).
+- The Inrupt sign-in against the hosted server (#70), and that editors
+  pointed at TypeScript 7 show the same errors as the build.
+- Checked on 2026-11-19 on Node.js 26.13.1 with npm 11.20.0, in the
+  spike (`spikes/toolchain/`) and in the repository setup (#5):
+  - The spike gives the same results as on 24.12, named in the next
+    point, the Inrupt sign-in against CSS 7.3.0 included (6 of 6).
+  - lefthook 2.2.2: `npm install` installs the hooks. In a fresh clone
+    the pre-commit hook refused an em dash, a file under
+    `shared-data/`, a secret (gitleaks), a forgotten `await` and an
+    unformatted file, and let a clean commit pass; the pre-push hook
+    refused a type error and let a clean push pass.
+  - Prettier 3.10.1 formats code and configuration; the same files
+    pass ESLint, so the two do not contradict each other.
+  - Vitest starts CSS 7.3.0 in memory once per test run and stops it.
+- Found in the same setup: npm 11.20 does not run the install scripts
+  of dependencies unless they are allowed. The hooks are therefore
+  installed by the repository's own `prepare` script, not by
+  lefthook's install script; `esbuild` and `fsevents` work without
+  theirs. In a clone whose `core.hooksPath` still points to
+  `.githooks`, lefthook refuses to install; the `prepare` script
+  resets that setting.
 - Checked by a spike on 2026-11-18, on Node.js 24.12, with a workspace
   of a library on a given `fetch` and an entry package (PR #66):
   the TypeScript 7.0.2 type check and build with project references
