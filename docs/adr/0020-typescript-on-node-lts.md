@@ -8,7 +8,7 @@ read_when:
 
 # 0020. TypeScript on Node.js LTS
 
-- Status: accepted
+- Status: superseded by ADR-0026
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5

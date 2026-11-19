@@ -27,7 +27,7 @@ Gasser, supervised by Andrei Ciortea and Jannis Strecker-Bischoff.
   assistant that respects preferences of family or friends. One is built,
   the other at least instantiated conceptually, to show generality.
 
-Status: pre-alpha, no code yet. The stack is pending (see section 5).
+Status: pre-alpha, no code yet. The stack is decided (see section 5).
 
 ## 2. How to work with us
 
@@ -157,9 +157,10 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   `docs/agents/adr-workflow.md`). **Before changing an area, read the ADRs
   that cover it.** A change that violates an accepted ADR needs a new ADR
   superseding it, not a workaround.
-- Stack, package manager, test runner and directory layout are **not
-  decided yet** (pending ADR). Do not introduce a language, framework or
-  dependency before that ADR is accepted. Scripts under `spikes/` may
+- Stack, toolchain and directory layout are decided in ADR-0026
+  (TypeScript, npm, Vitest, ESLint, Prettier, lefthook) and ADR-0027
+  (npm workspace and its package rules). A new language, framework or
+  dependency needs an ADR before it is introduced. Scripts under `spikes/` may
   carry dependencies of their own: they are evidence for decisions, not
   product code, and decide nothing about the stack.
 

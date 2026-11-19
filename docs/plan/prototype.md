@@ -23,9 +23,10 @@ evaluation run.
 
 ## Basis
 
-- Decisions: ADR-0001 to ADR-0017 and ADR-0020 in `docs/adr/`. All
-  are accepted except ADR-0004 (grant directory), which is still
-  proposed and blocks the parts named below.
+- Decisions: ADR-0001 to ADR-0017 and ADR-0021 to ADR-0028 in
+  `docs/adr/` (ADR-0020 is superseded by ADR-0026). All are accepted
+  except ADR-0004 (grant directory), which is still proposed and blocks
+  the parts named below, and ADR-0018, ADR-0019 and ADR-0025.
 - Architecture: `docs/architecture/overview.md` (components and
   boundaries), `docs/architecture/data-flows.md` (the flows built
   here), `docs/architecture/threat-model.md` (what the code must
@@ -67,7 +68,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 
 | Decision | Issue | Current proposal | ADR | Blocks |
 |---|---|---|---|---|
-| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, accepted | Nothing; its open points (repository layout, hook tooling) are settled in task 0.5 |
+| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, superseded by ADR-0026 (toolchain) and ADR-0027 (layout), accepted 2026-11-19 | Nothing; set up in task 0.5 |
 | Solid server for development and tests | #12 | Community Solid Server 7.3.0 locally for development and tests (in-memory per test run); a hosted CSS for runs across two machines | ADR-0021, accepted | Pod layout and profile specifications; integration tests |
 | Where agents run | #40 | Locally: the harness starts the memory server over MCP stdio; MCP over HTTP later | ADR-0022, accepted | Memory server start-up |
 | Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, accepted | Every sign-in |
@@ -80,7 +81,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Default topic list | #29 | The working list of ADR-0002; a default list is being prepared | Update of ADR-0002 or none | Task 3.1, test scenarios |
 | Memory types in scope | #7 | Facts only | New ADR | Specification 1.1 |
 | Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
-| Owner tool as a command line; Claude Code as the first harness | #25, #26 | Decide and close the issues | New ADR for #25; result on #26 | Task 2.3, phase 3 |
+| Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
 
 ### Stack candidates
@@ -100,7 +101,7 @@ choice holds up with many users, large teams and heavy traffic.
 Only TypeScript has a maintained Solid client; Rust and Go would be
 faster and leaner per instance, which matters only for a hosted runtime
 serving many users. The full comparison, including speed and scaling,
-is in ADR-0020.
+is in ADR-0020; the toolchain in ADR-0026.
 
 ## Phases
 

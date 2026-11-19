@@ -26,7 +26,7 @@ Terms are in alphabetical order.
 | List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |
 | Memory server | Our MCP server. Runs once per session of a harness, acts for one user, signs in as that user's agents | ADR-0005, ADR-0012 |
 | Owner | The person whose Pod an item lies in | ADR-0001 |
-| Owner tool | The owner interface, and the CLI commands of the owner until that exists. Signed in as the user; the only writer of access | ADR-0009 |
+| Owner tool | The person's tool for everything that changes access: the command line, and after the prototype a web app and a local app. Signed in as the user; the only writer of access | ADR-0009, ADR-0028 |
 | Pod | A user's personal data store on a Solid server. Memory lives in the owner's Pod | ADR-0001 |
 | `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals. Front matter with the confidence threshold and the topics that always ask, four sections of free text | ADR-0010, ADR-0024 |
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |

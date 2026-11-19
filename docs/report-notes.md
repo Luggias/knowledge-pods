@@ -260,7 +260,7 @@ levels, worked out in ADR-0006:
   models; the component boundaries allow rewriting one component
   later. Limit: the Python memory research tools cannot be used as
   libraries: ADR-0020.
-- The toolchain in detail (proposed 2026-11-18). A check of the tools
+- The toolchain in detail (accepted 2026-11-19). A check of the tools
   found that `typescript-eslint` does not support TypeScript 7 yet, so
   TypeScript 7 builds and type-checks while 6.0.3 is installed for the
   linter only, the one exception to "latest stable", chosen because
@@ -337,12 +337,14 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
+  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
+  the default topic list (ADR-0025, #29).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the repository layout and hook tooling (ADR-0020, #5); the
-  classification provider (ADR-0013); reading a `privacy.md` back
-  into the web form (ADR-0024).
+  the classification provider (ADR-0013, #67); reading a `privacy.md`
+  back into the web form (ADR-0024, #65); how the owner signs in from
+  the command line (ADR-0028, #64); what differs between the web app
+  and the local app (ADR-0009, ADR-0028, #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).

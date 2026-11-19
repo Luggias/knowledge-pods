@@ -68,7 +68,13 @@ principle is called context boundaries (`docs/glossary.md`).
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
 | Classification endpoint | An LLM the memory server calls to split, classify and compare | Nothing | (configured by the user) | Decide where an item goes by itself |
 
-Our components are written in TypeScript on Node.js (ADR-0020).
+Our components are written in TypeScript on Node.js (ADR-0026), in one
+npm workspace: the libraries `core`, `memory` and `owner-tool`, which
+run in Node and in a browser and receive an authenticated `fetch`, and
+the entry packages `memory-server` and `cli`. The memory server does
+not contain the code that writes ACLs (ADR-0027). The command line
+covers memory and every action of the owner tool, permanently; a
+harness reaches memory only through MCP (ADR-0028).
 
 ### After the prototype
 
