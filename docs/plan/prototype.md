@@ -81,7 +81,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Memory types in scope | #7 | Facts only | New ADR | Specification 1.1 |
 | Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
 | Owner tool as a command line; Claude Code as the first harness | #25, #26 | Decide and close the issues | New ADR for #25; result on #26 | Task 2.3, phase 3 |
-| Classification model and provider | none yet | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
+| Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
 
 ### Stack candidates
 

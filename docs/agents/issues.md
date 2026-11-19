@@ -47,9 +47,9 @@ milestone whose outcome it contributes to (`gh issue edit <n> --milestone
 | Milestone | Due | Outcome |
 |---|---|---|
 | M1 Midterm | 2026-10-07 | Midterm presentation, repository setup |
-| M2 Architecture | 2026-10-28 | Core decisions as ADRs, README intended outcome |
-| M3 Core prototype | 2026-11-11 | Own-Pod memory, read-only sharing, agent access, first use case |
-| M4 Sharing and evaluation | 2026-11-25 | Context-aware sharing, second use case, evaluation |
+| M2 Architecture | 2026-11-16 | Core decisions as ADRs, README intended outcome |
+| M3 Core prototype | 2026-11-27 | Own-Pod memory, read-only sharing, agent access, first use case |
+| M4 Sharing and evaluation | 2026-12-03 | Context-aware sharing, second use case, evaluation |
 | M5 Final presentation | 2026-12-08 | Video (12-02), slides (12-06), presentation (12-08) |
 | M6 Documentation | 2027-01-15 | Repository, prototype docs, report, contribution evidence |
 
