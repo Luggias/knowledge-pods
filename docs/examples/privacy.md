@@ -5,6 +5,7 @@ confidence_threshold: 0.7    # below it, an item in a shared topic waits for my 
 always_ask:                  # topics whose items always wait for my confirmation once the topic is shared
   - health
   - finances
+  - personal
 ---
 
 # My privacy policy
