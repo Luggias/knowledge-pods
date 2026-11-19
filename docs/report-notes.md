@@ -273,6 +273,20 @@ levels, worked out in ADR-0006:
   command line as a stopgap) and 74 references to ADR-0009 stay valid;
   a first draft split ADR-0009 into two new ADRs and was dropped for
   that reason: ADR-0026, ADR-0027, ADR-0028.
+- Memory types (proposed 2026-11-19). All three long-term types of
+  CoALA are in scope: semantic facts, episodic events and procedural
+  rules, because shared conventions across harnesses are what sets the
+  software-team use case apart. Episodes are only ever added, so that
+  a model cannot hide a past decision as out of date. A rule taken
+  from the user's own conversation is held back until the owner
+  confirms it, also in a topic nobody reads. A first answer gave
+  procedural items no rule of their own; it was taken back once it
+  became clear that the hold-back of ADR-0014 protects other readers
+  only, so that a rule would have steered the user's own agent at
+  once, while rules of others already need adoption (ADR-0012). Point
+  for the report: a misclassification errs towards the safe side; a
+  rule taken for a fact steers nothing. ADR-0029, amending ADR-0014
+  and ADR-0016.
 - Community Solid Server as the only server (accepted 2026-11-17):
   7.3.0 locally, a fresh in-memory server per test run, a hosted CSS
   for runs across two machines. Point for the report: every claim
@@ -338,7 +352,8 @@ Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
   #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
-  the default topic list (ADR-0025, #29).
+  the default topic list (ADR-0025, #29), the memory types (ADR-0029,
+  #7).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`
