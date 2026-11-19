@@ -1,16 +1,42 @@
 // Starts one Community Solid Server per test run, in memory, with the
-// test accounts of seed.json, and stops it at the end (ADR-0021).
+// test accounts of seed.json, creates client credentials for each of
+// them and stops the server at the end (ADR-0021).
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { AppRunner } from "@solid/community-server";
 import type { TestProject } from "vitest/node";
 
+/** A test account with the client credentials of its WebID. */
+export interface TestAccount {
+  webId: string;
+  id: string;
+  secret: string;
+}
+
 declare module "vitest" {
   export interface ProvidedContext {
     /** Base URL of the Solid server of this test run, with a trailing slash. */
     solidServerUrl: string;
+    /** The test accounts by Pod name: owner, reader, member. */
+    solidAccounts: Record<string, TestAccount>;
   }
 }
+
+interface Seed {
+  email: string;
+  password: string;
+  pods: { name: string }[];
+}
+
+interface AccountIndex {
+  controls: {
+    password: { login: string };
+    account: { clientCredentials: string };
+  };
+}
+
+const seedPath = fileURLToPath(new URL("./seed.json", import.meta.url));
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -24,18 +50,71 @@ function freePort(): Promise<number> {
   });
 }
 
+// The server loads its sign-in library on the first request that needs
+// it, and through Jest when NODE_ENV is "test", which Vitest sets as
+// well. That fails with "jest is not defined". So the first such request
+// is made here, with NODE_ENV cleared; the library stays loaded.
+async function loadSignIn(base: string): Promise<void> {
+  const environment = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  try {
+    await fetch(`${base}.well-known/openid-configuration`);
+  } finally {
+    if (environment !== undefined) process.env.NODE_ENV = environment;
+  }
+}
+
+// Signs in to the account and creates client credentials, as the
+// account page of the server does.
+async function clientCredentials(
+  base: string,
+  seed: Seed,
+  pod: string,
+): Promise<TestAccount> {
+  const json = { "content-type": "application/json" };
+  const index = (await (
+    await fetch(`${base}.account/`)
+  ).json()) as AccountIndex;
+  const login = (await (
+    await fetch(index.controls.password.login, {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ email: seed.email, password: seed.password }),
+    })
+  ).json()) as { authorization: string };
+  const token = { authorization: `CSS-Account-Token ${login.authorization}` };
+  const account = (await (
+    await fetch(`${base}.account/`, { headers: token })
+  ).json()) as AccountIndex;
+  const webId = `${base}${pod}/profile/card#me`;
+  const created = (await (
+    await fetch(account.controls.account.clientCredentials, {
+      method: "POST",
+      headers: { ...token, ...json },
+      body: JSON.stringify({ name: "test", webId }),
+    })
+  ).json()) as { id: string; secret: string };
+  return { webId, id: created.id, secret: created.secret };
+}
+
 export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
   const port = await freePort();
+  const base = `http://localhost:${port}/`;
   const app = await new AppRunner().create({
-    shorthand: {
-      port,
-      loggingLevel: "error",
-      seedConfig: fileURLToPath(new URL("./seed.json", import.meta.url)),
-    },
+    shorthand: { port, loggingLevel: "error", seedConfig: seedPath },
   });
   await app.start();
-  project.provide("solidServerUrl", `http://localhost:${port}/`);
+  await loadSignIn(base);
+
+  const accounts: Record<string, TestAccount> = {};
+  for (const seed of JSON.parse(readFileSync(seedPath, "utf8")) as Seed[]) {
+    const pod = seed.pods[0].name;
+    accounts[pod] = await clientCredentials(base, seed, pod);
+  }
+
+  project.provide("solidServerUrl", base);
+  project.provide("solidAccounts", accounts);
   return () => app.stop();
 }

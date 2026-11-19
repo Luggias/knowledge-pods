@@ -21,3 +21,20 @@ test("a Pod is not writable without sign-in", async () => {
   });
   expect(response.status).toBe(401);
 });
+
+test("the client credentials of every test account get a token", async () => {
+  const accounts = inject("solidAccounts");
+  expect(Object.keys(accounts)).toEqual(["owner", "reader", "member"]);
+  for (const [name, account] of Object.entries(accounts)) {
+    expect(account.webId, name).toBe(`${base}${name}/profile/card#me`);
+    const response = await fetch(`${base}.oidc/token`, {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`${encodeURIComponent(account.id)}:${encodeURIComponent(account.secret)}`)}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: "grant_type=client_credentials&scope=webid",
+    });
+    expect(response.status, name).toBe(200);
+  }
+});

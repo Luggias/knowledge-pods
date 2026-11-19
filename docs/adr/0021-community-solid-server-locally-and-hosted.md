@@ -102,6 +102,14 @@ local server keeps tests fast and independent.
   toolchain spike on 2026-11-18, 6 of 6 runs (PR #66), and again on
   Node.js 26.13.1 on 2026-11-19 (#5); not against the hosted server
   (#70).
+- Found in the repository setup on 2026-11-19 (#5): started inside
+  Vitest, CSS 7.3.0 fails on the first sign-in request with "jest is
+  not defined". It loads its sign-in library through Jest whenever
+  `NODE_ENV` is `test`, which Vitest sets as well. The test setup makes
+  that first request itself with `NODE_ENV` cleared; after that the
+  client credentials of the three test accounts get a token. Starting
+  the server as a process of its own would avoid the dependence on
+  this detail of CSS and was not needed so far.
 
 ## Pros and cons of the options
 
