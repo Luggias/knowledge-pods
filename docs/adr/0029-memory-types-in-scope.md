@@ -8,7 +8,7 @@ read_when:
 
 # 0029. Memory types in scope
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-19
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #7

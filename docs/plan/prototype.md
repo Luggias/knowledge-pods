@@ -78,8 +78,8 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
-| Default topic list | #29 | The working list of ADR-0002; a default list is being prepared | Update of ADR-0002 or none | Task 3.1, test scenarios |
-| Memory types in scope | #7 | Semantic, episodic and procedural; episodes only added; a rule from `remember` in effect only after the owner confirmed it | ADR-0029, proposed | Specification 1.1, task 3.1 |
+| Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
+| Memory types in scope | #7 | Semantic, episodic and procedural; episodes only added; a rule from `remember` in effect only after the owner confirmed it | ADR-0029, accepted 2026-11-21; type rules in M3 (task 3.6) | Specification 1.1, task 3.6 |
 | Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
@@ -149,6 +149,7 @@ errors, examples.
 | 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016 | A replaced item is not returned; the old resource still exists | Tests pass |
 | 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting | Tests pass |
 | 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
+| 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
 
 ### Phase 4: Sharing a topic with one reader (2026-11-24 to 2026-11-27, M3)
 

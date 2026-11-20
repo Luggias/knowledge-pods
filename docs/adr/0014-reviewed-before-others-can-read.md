@@ -8,7 +8,7 @@ read_when:
 
 # 0014. An item is reviewed before others can read it
 
-- Status: accepted
+- Status: accepted, amended by ADR-0029
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -77,9 +77,10 @@ Rule 1 is the dependable one, because the owner writes it. Rules 2 to
 When an item is written (`remember`, `promote`):
 
 - If the topic has no readers, the item goes into the topic container,
-  also when it meets a rule. Nobody else can read it.
+  also when it meets a rule. (Amended by ADR-0029: not a procedural
+  item, which is held back until the owner confirms it.) Nobody else can read it.
 - If the topic has readers and the item meets no rule, it goes into
-  the topic container.
+  the topic container. (Amended by ADR-0029: not a procedural item.)
 - If the topic has readers and the item meets a rule, it is held back:
   it is written to `/memory/private/` with its topic and marked as
   waiting (ADR-0011), and the owner is asked (ADR-0015). When the owner
@@ -255,6 +256,7 @@ The list of shared topics:
 
 ## Links
 
+- Amended by ADR-0029 (procedural items are always held back)
 - Issue #9; related #14 (evaluation), #37 (confirmation modes)
 - ADR-0002 (topics), ADR-0005 (rights of agents), ADR-0009 (owner
   tool), ADR-0010 (`privacy.md`), ADR-0011 (fields of an item),

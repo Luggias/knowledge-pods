@@ -8,7 +8,7 @@ read_when:
 
 # 0025. Default topic list
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-17
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #29
@@ -67,8 +67,9 @@ The list:
   were rated below 2.5 on average (1 = never share, 5 = always share)
   in Olson et al.: salary 2.08, a large personal failure 2.17, a small
   one 2.48. `health` is added by decision: Olson rates health status
-  2.86 and pregnancy 3.03, but health is widely regarded as very
-  sensitive, and a wrong share cannot be taken back.
+  2.86 and pregnancy 3.03, but 55 % of U.S. adults call their health
+  and the medicines they take very sensitive (Pew Research Center
+  2014), and a wrong share cannot be taken back.
 - The defaults apply when a Pod is set up. The owner adds, renames and
   removes topics in the owner tool and changes `always_ask` in
   `privacy.md` (ADR-0002, ADR-0024).
@@ -101,15 +102,21 @@ The list:
   grant.
 - Whether credentials, card or account numbers may be stored at all is
   not decided here (#62).
+- A topic is shared with groups and people, but how close the owner
+  feels to a person predicts willingness to share better than the
+  group the person belongs to (Wiese et al. 2011). Groups approximate
+  closeness; sharing with a single person covers the rest (ADR-0006).
 
 ### Not verified
 
-- The recipient ratings from Lovato et al. 2026 (Fig. 2) and its venue;
-  only the abstract was read (#29).
+- Of the recipient ratings in Lovato et al. 2026, those for friend
+  (2.2) and stranger (5.9) were read in Fig. 2; those for relative,
+  employer, co-worker and acquaintance stem from a summary of Table 4
+  and agree with it, but were not read in the table itself (#29). The
+  study asks about personally identifiable data in general, not per
+  kind of information.
 - The nine information domains of CIMemories; only the abstract was
   read (#14).
-- The Pew Research Center figure on health as very sensitive (55 % in
-  2014), cited without a source so far (#29).
 
 ## Pros and cons of the options
 
@@ -163,7 +170,22 @@ disagreement in Olson).
   https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/tr-2004-138.pdf
 - Lovato, J., Hébert-Dufresne, L., et al. (2026). Taste for Privacy:
   How Context, Identity, and Lived-Experience Shape Information Sharing
-  Preferences. arXiv:2604.22025.
+  Preferences. ACM FAccT 2026. doi:10.1145/3805689.3812311,
+  arXiv:2604.22025. 782 students, 2023 and 2024.
+- Madden, M. (2014). Public Perceptions of Privacy and Security in the
+  Post-Snowden Era, chapter "Americans Consider Certain Kinds of Data
+  to be More Sensitive than Others". Pew Research Center, 12 November
+  2014. https://www.pewresearch.org/internet/2014/11/12/americans-consider-certain-kinds-of-data-to-be-more-sensitive-than-others/
+- Wiese, J., Kelley, P. G., Cranor, L. F., Dabbish, L., Hong, J. I.,
+  Zimmerman, J. (2011). Are You Close with Me? Are You Nearby?
+  Investigating Social Groups, Closeness, and Willingness to Share.
+  UbiComp 2011, 197 to 206. doi:10.1145/2030112.2030140
+- Liu, C., Huang, H.-Y., Albarracín, D., Bashir, M. (2019). Who Shares
+  What with Whom? Information Sharing Preferences in the Online and
+  Offline Worlds. AHFE 2018, AISC 782, 149 to 158.
+  doi:10.1007/978-3-319-94782-2_15. 201 U.S. participants; its
+  clusters of information keep health and finances apart, as the
+  topics here do.
 - Mireshghallah, N., Mangaokar, N., et al. (2025). CIMemories: A
   Compositional Benchmark for Contextual Integrity of Persistent Memory
   in LLMs. arXiv:2511.14937.

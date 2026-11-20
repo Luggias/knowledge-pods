@@ -77,7 +77,7 @@ levels, worked out in ADR-0006:
   edit YAML by hand; mentioned contacts are visible to the owner's
   agents; confidentiality inside a topic can only be described:
   ADR-0024.
-- The default topic list (proposed 2026-11-17): ten topics, seven of
+- The default topic list (accepted 2026-11-21): ten topics, seven of
   them from the information clusters of Olson, Grudin and Horvitz
   2004, three of our own (food, hobbies, education). `always_ask` by
   default where kinds of information were rated below 2.5 of 5
@@ -87,6 +87,16 @@ levels, worked out in ADR-0006:
   Considered and dropped: suggesting readers per topic. Limits to
   state: one small, old study (n = 30, US, 2004); a rating is
   willingness to share, not permission: ADR-0025.
+- Sources for the topic list, checked 2026-11-21: Pew 2014 (55 % call
+  health information very sensitive) and Lovato et al. 2026 (FAccT,
+  782 students; recipients ordered from friend to stranger) read in
+  the original. Wiese et al. 2011 found that closeness predicts
+  willingness to share better than group membership: a point for the
+  report, since groups only approximate closeness and sharing with a
+  single person covers the rest (ADR-0006). Guo et al. 2025 (preprint)
+  found that people accept fewer identifying details when an AI agent
+  shares for them than when they share themselves: an argument for
+  the confirmation before others can read (ADR-0014, ADR-0015).
 - The acting context is a setting of the memory server, not a
   parameter of `recall`. The tool changed from
   `recall(query, acting_context)` to `recall(query)`; the filter by
@@ -283,7 +293,7 @@ levels, worked out in ADR-0006:
   command line as a stopgap) and 74 references to ADR-0009 stay valid;
   a first draft split ADR-0009 into two new ADRs and was dropped for
   that reason: ADR-0026, ADR-0027, ADR-0028.
-- Memory types (proposed 2026-11-19). All three long-term types of
+- Memory types (accepted 2026-11-21, built in M3). All three long-term types of
   CoALA are in scope: semantic facts, episodic events and procedural
   rules, because shared conventions across harnesses are what sets the
   software-team use case apart. Episodes are only ever added, so that
@@ -361,9 +371,7 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
-  the default topic list (ADR-0025, #29), the memory types (ADR-0029,
-  #7).
+  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`

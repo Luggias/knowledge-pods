@@ -157,7 +157,7 @@ Harness and CLI:
 - How memory is loaded at the start of a session; automatic recall
   needs hooks that differ per harness (#26).
 - The default limit and the size limit of `recall` (#14).
-- Whether procedural memory is in scope (#7).
+- Whether procedural memory is in scope (settled: ADR-0029).
 
 ## Pros and cons of the options
 
