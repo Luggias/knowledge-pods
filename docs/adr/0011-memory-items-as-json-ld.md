@@ -54,7 +54,7 @@ What the item says:
 | `@id` | IRI | The address of the item. It changes when the item is moved |
 | `@type` | `MemoryItem` | Fixed |
 | `identifier` | IRI, `urn:uuid:…` | The identifier of the item. It never changes |
-| `memoryType` | `semantic`, `episodic`, `procedural` | CoALA type; which types are in scope is #7 |
+| `memoryType` | `semantic`, `episodic`, `procedural` | CoALA type; all three are in scope (ADR-0029) |
 | `topic` | name of a topic | Exactly one, from the owner's list (ADR-0002) |
 | `content` | string | The memory in natural language. Never changed after writing (ADR-0016) |
 | `subject` | IRI (WebID) or string | Whom or what the item is about |
@@ -164,7 +164,7 @@ Example, episodic (same context, abbreviated):
 ```
 
 Example, procedural, entered by hand, replacing an earlier item (only
-if #7 puts procedural memory in scope):
+now in scope, ADR-0029):
 
 ```json
 {
@@ -221,7 +221,7 @@ if #7 puts procedural memory in scope):
 - The namespace of the vocabulary is a placeholder and has to be
   replaced by a stable IRI before anything is published (#68).
 - Which memory types are in scope; the procedural example depends on
-  it (#7).
+  it (settled: ADR-0029).
 
 ## Pros and cons of the options
 

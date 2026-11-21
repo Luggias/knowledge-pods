@@ -8,7 +8,7 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted
+- Status: accepted, amended by ADR-0029
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -107,6 +107,8 @@ The check before a write:
   - add: nothing similar exists; the item is written as new;
   - replace: an existing item says the same thing differently or is
     out of date; the new item is written with `supersedes`;
+    (amended by ADR-0029: never for an episodic item, for which the
+    check chooses only between add and nothing)
   - nothing: the fact is stored already; no item is written, and the
     existing one is reported.
 - The check never withdraws an item without a replacement and never
@@ -174,7 +176,8 @@ of each other (fields in ADR-0011):
 | Is it still valid? | `invalidatedAt`, and `supersedes` on a later item | valid; replaced; withdrawn |
 
 Waiting and declined items lie in `/memory/private/` and keep their
-topic. Deleted is not a state: the item is gone.
+topic. On a procedural item, waiting also means that it is not in
+effect yet (ADR-0029). Deleted is not a state: the item is gone.
 
 ### Consequences
 
@@ -319,6 +322,7 @@ topic. Deleted is not a state: the item is gone.
 
 ## Links
 
+- Amended by ADR-0029 (episodic items are never replaced)
 - Issue #10; related #24 (use of Mem0), #36 (lifecycle of the Project
   Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0009 (owner tool), ADR-0011

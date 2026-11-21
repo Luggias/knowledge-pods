@@ -127,7 +127,7 @@ is not decided (#34).
 
 - The default list of topics. The categories of Mem0 are the working
   list until research on which kinds of personal data people share
-  with which groups gives a better one (#29).
+  with which groups gives a better one (settled: ADR-0025).
 - What happens to the items of a topic that the owner removes or
   renames (#69).
 

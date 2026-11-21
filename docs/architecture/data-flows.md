@@ -18,19 +18,23 @@ acts as.
 
 ## Remember
 
-Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016.
+Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
 
 1. The harness calls `remember(content)`.
 2. Memory server: splits `content` into single facts and classifies each
-   (topic from the owner's list, sensitivity, confidence) in one LLM call.
+   (topic from the owner's list, memory type, sensitivity, confidence) in
+   one LLM call.
    For every fact:
 3. Memory server: looks for similar valid items in the topic container
-   (ADR-0017) and lets the LLM decide: add, replace, or nothing.
+   (ADR-0017) and lets the LLM decide: add, replace, or nothing. An
+   episodic item is never replaced, only added (ADR-0029).
 4. Memory server (default or role agent): reads the list of shared
    topics. If it cannot, every topic counts as shared.
 5. Memory server: chooses the container.
    - No topic fits: `/memory/private/`, waiting for the owner to assign
      one.
+   - A procedural item: `/memory/private/`, marked as waiting, whether
+     or not the topic has readers (ADR-0029).
    - The topic has no readers: the topic container.
    - The topic has readers and the item meets no rule: the topic
      container.
@@ -50,7 +54,7 @@ an item that needs confirmation lies in `/memory/private/`.
 
 ## Recall
 
-Decided in ADR-0012, ADR-0017.
+Decided in ADR-0012, ADR-0017, ADR-0029.
 
 1. The harness calls `recall(query, topics)`.
 2. Memory server (default agent and role agent): works out the
@@ -62,7 +66,10 @@ Decided in ADR-0012, ADR-0017.
 5. Memory server: drops replaced and withdrawn items.
 6. Memory server: returns all items if they are few, or the best matches
    of a full-text search; own items and items of others apart, items of
-   others marked as data with author, Pod and `onwardSharing`.
+   others marked as data with author, Pod and `onwardSharing`. Own
+   confirmed procedural items come back as rules, own waiting ones as
+   proposed rules; procedural items of others only as data the user can
+   adopt (ADR-0029).
 7. Memory server: discards everything it fetched.
 
 ## Sharing a topic for the first time
