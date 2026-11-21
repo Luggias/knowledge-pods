@@ -9,7 +9,7 @@ read_when:
 # Memory item vocabulary
 
 > **Status:** draft, 2026-11-21. The ADRs this specification rests on
-> are accepted. Five points are open (see "Open points"); the namespace
+> are accepted. Six points are open (see "Open points"); the namespace
 > is a placeholder until #68 is decided.
 
 ## Rests on
@@ -327,6 +327,14 @@ Items that fail a check, each the first example with one change:
 - **Open point:** whether a reader may see `prov:wasDerivedFrom` of a
   shared item (#68). Until it is decided, the key is written as
   ADR-0011 has it.
+- **Open point:** what `prov:wasDerivedFrom` names for an item taken
+  from a conversation, and whether the key is required. The examples
+  of ADR-0011 link to a conversation, but no ADR decides that
+  conversations are stored in the Pod or what address a conversation
+  in a harness has. Candidates: optional, and absent for items from
+  `remember`; dropped; required, with conversations made addressable;
+  a session identifier of the harness (#68). The table above lists the
+  key as required until it is decided.
 - **Open point:** `subject` as a plain string. ADR-0011 allows "IRI
   (WebID) or string", and its examples use `"subject": "project-x"`.
   The context gives `subject` the type `@id`, so a JSON-LD processor
@@ -336,24 +344,43 @@ Items that fail a check, each the first example with one change:
   plain JSON our code reads is not affected; the RDF that other Solid
   applications read is. Candidates: allow IRIs only; drop the type
   from the context and write an IRI as `{ "@id": "…" }`; two keys, one
-  for an IRI and one for a name. No issue yet. The examples here use
-  IRIs only.
+  for an IRI and one for a name; optional, a WebID only, with a
+  separate yes or no for "about another person" (#78). The examples
+  here use IRIs only.
 - **Open point:** the `topic` of an item for which no topic could be
   chosen. ADR-0014 stores it in `/memory/private/` until the owner
   assigns a topic; ADR-0011 gives every item exactly one topic.
-  Candidates: `topic` is absent on such an item; a reserved value. No
-  issue yet. Until it is decided, `topic` is required as in ADR-0011.
+  Candidates: `topic` is absent on such an item; a reserved value; the
+  classifier always chooses one (#79). Until it is decided, `topic` is
+  required as in ADR-0011.
 - **Open point:** keys the tables do not name. Because of `@vocab`, a
   JSON-LD processor accepts any key, also a misspelled one, as a term
   of our vocabulary. Candidates: refuse an item with an unknown key;
-  ignore unknown keys, so that a later version can add one. No issue
-  yet; no check above covers it.
+  ignore unknown keys, so that a later version can add one (#80). No
+  check above covers it.
 
 ## Assumptions
 
 - **Assumption:** every key that ADR-0011 does not call optional is
   required, also `subject`, `tags` and `prov:wasDerivedFrom` on an item
   entered by hand. To confirm: both students.
+- **Assumption:** the details below are stated by no ADR and were
+  added while drafting. To confirm: both students.
+  - The content type `application/ld+json`, and the UUID in lower
+    case.
+  - `content` is not empty; `tags` may be empty and holds no tag
+    twice; `confidence` includes 0 and 1.
+  - An item has at most one of `confirmation` and `releasedAt`
+    (invariant 6), read from the table of states in ADR-0016.
+  - `supersedes` never names the item itself (invariant 7).
+  - The context is compared, not interpreted, read from "a fixed
+    context" in ADR-0026.
+  - An item is checked when it is read and before it is written; the
+    names of the nine errors, their order, and that the first failing
+    check gives the error.
+  - The third example (a waiting procedural item) is new. The other
+    three are those of ADR-0011 with the topic `work` and an IRI as
+    `subject`.
 - **Assumption:** times are written in UTC with `Z`, as in every
   example of ADR-0011. To confirm: both students.
 - **Assumption:** the name of a topic is checked against the owner's
