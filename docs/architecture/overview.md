@@ -176,7 +176,9 @@ flowchart LR
 Open points of single components stand in their ADRs. Those that cut
 across components:
 
-- **Open point:** the primary use case (#13).
+- **Open point:** the primary use case; proposed: the software team,
+  with the personal assistant instantiated conceptually (ADR-0033,
+  #13).
 
 ## Links
 

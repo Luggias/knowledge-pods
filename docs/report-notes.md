@@ -371,13 +371,15 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
+  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
+  namespace and provenance of shared items (ADR-0030, #68), owner
+  sign-in from the command line (ADR-0031, #64), secrets in memory
+  (ADR-0032, #62), the primary use case (ADR-0033, #13).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); how the owner signs in from
-  the command line (ADR-0028, #64); what differs between the web app
-  and the local app (ADR-0009, ADR-0028, #65).
+  back into the web form (ADR-0024, #65); what differs between the web
+  app and the local app (ADR-0009, ADR-0028, #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
