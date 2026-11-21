@@ -70,6 +70,19 @@ this version.
 "JSON" is the type of the value in the file. "RDF" is what a JSON-LD
 processor makes of it. "Req." says whether the key must be present.
 
+The same file is read in two ways. Our code reads it as plain JSON,
+where almost every value is a string. Another Solid application reads
+it as RDF, which tells more kinds of value apart; the context says
+which key holds which kind.
+
+| RDF type | Meaning | Example in the file |
+|---|---|---|
+| string | Plain text | `"health"` |
+| IRI | An address that names a resource, a person or an agent | `"https://pod.example/amelia/profile/card#me"` |
+| `xsd:dateTime` | A point in time | `"2026-11-05T10:12:00Z"` |
+| `xsd:double` | A number with decimals | `0.92` |
+| strings, unordered | Several texts; RDF keeps no order between them | `["allergy", "food"]` |
+
 What the item says:
 
 | Key | JSON | RDF | Req. | Value |
