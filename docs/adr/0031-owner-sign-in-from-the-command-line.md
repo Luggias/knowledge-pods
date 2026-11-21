@@ -1,9 +1,9 @@
 ---
-summary: The person signs in to the owner commands of the CLI with client credentials issued for their own WebID, kept in a file of its own beside the agents' files and never read by the memory server; sign-in through a browser (Solid-OIDC with a local redirect) is the cleaner solution and a later step.
+summary: The person signs in to the owner commands of the CLI with client credentials issued for their own WebID, kept in the operating system's keychain (never in a file) and never read by the memory server; sign-in through a browser (Solid-OIDC with a local redirect, no lasting secret) is the cleaner solution, described in full as a later step.
 read_when:
   - Implementing sign-in of the owner commands of the CLI.
   - Creating, storing or deleting the person's own credentials.
-  - Building the web app or the local app of the owner tool.
+  - Building the web app or the local app of the owner tool, or browser sign-in.
 ---
 
 # 0031. Owner sign-in from the command line
@@ -19,13 +19,15 @@ ADR-0028 makes the command line a full interface: every action of the
 owner tool (ADR-0009) runs from a terminal, signed in as the person,
 not as an agent. ADR-0008 decides sign-in for agents only. The person's
 WebID holds `acl:Control` on their Pod: whoever signs in as the person
-can read everything, change who reads what and delete data. The owner
-commands are needed in M3 (2026-11-27).
+can read everything, change who reads what and delete data. ADR-0023
+keeps agent secrets in a plain file, accepted because a copied agent
+secret cannot change access; that reason does not hold for the
+person's secret. The owner commands are needed in M3 (2026-11-27).
 
 ## Decision drivers
 
-- The person's credentials can change access; they must be at least as
-  well protected as an agent's
+- The person's credentials can change access; they must be better
+  protected than an agent's
 - Works on Community Solid Server 7.3.0 (ADR-0021)
 - Scripted runs and the evaluation need owner actions without a person
   present (setting up test users, topics and grants)
@@ -34,18 +36,29 @@ commands are needed in M3 (2026-11-27).
 
 ## Considered options
 
-1. Client credentials for the person's own WebID, stored like an
-   agent's (ADR-0023)
+How the person signs in:
+
+1. Client credentials for the person's own WebID
 2. Sign-in through a browser opened from the terminal (Solid-OIDC with
    a local redirect), token kept for the session only
 3. Sign-in through a browser once, then a stored refresh token
 4. The email and password of the Solid account, entered in the CLI
 
+Where the client credentials of Option 1 lie:
+
+a. A file, as for agents (ADR-0023)
+b. The operating system's keychain
+c. Nowhere: asked for in every session and kept in memory
+
 ## Decision outcome
 
-Chosen option: "Option 1", because it reuses the sign-in module of
-ADR-0008 and the storage of ADR-0023, needs no browser flow before M3,
-and lets scripted runs perform owner actions.
+Chosen options: "Option 1" with "Option b". Option 1 reuses the
+sign-in module of ADR-0008, needs no browser flow before M3 and lets
+scripted runs perform owner actions. Option b keeps the most powerful
+secret of the system encrypted at rest, at the cost of one native
+dependency that ADR-0023 already chose for its later step.
+
+Sign-in:
 
 - The person signs in to the owner commands with client credentials
   issued by the Solid server for their own WebID. They create them
@@ -54,35 +67,50 @@ and lets scripted runs perform owner actions.
   secret is read from a hidden prompt or from standard input, never
   from a command-line argument, which would end up in the shell
   history.
-- The credentials lie in a file of their own in the user's
-  configuration folder, for example
-  `~/.config/knowledge-pods/owner.json`, outside the folder of the
-  agents. The rules of ADR-0023 for the file apply: readable only by
-  the user, checked before use, the CLI refuses to sign in if anyone
-  else may read it, the secret never in a log, an error message or a
-  tool result.
-- Only the owner commands of the CLI read this file. The memory
-  server reads only its own agent's file (ADR-0023) and has no way to
-  name the owner file.
 - Sign-in goes through the sign-in module of ADR-0008, which hands out
   a connection signed in as the person's WebID.
-- A CLI command deletes the file. Deleting the credentials on the
+
+Storage:
+
+- The id and the secret lie in the operating system's keychain (macOS
+  Keychain, Windows Credential Manager, the Secret Service on Linux),
+  reached through `@napi-rs/keyring`, under one entry per WebID. On
+  macOS the entry is limited to the CLI, so other programs have to ask
+  the user.
+- They never lie in a file. Where no keychain is available (CI, Linux
+  without a Secret Service), the CLI refuses to store them and says
+  why.
+- Scripted runs and the evaluation sign in as the test accounts whose
+  credentials lie in the environment file of the repository (ADR-0021,
+  ADR-0023); the CLI reads them from there and never stores them. A
+  person's real credentials are never put there.
+- The secret never appears in a log, an error message or a tool
+  result.
+- Only the owner commands of the CLI read the entry. The memory server
+  reads only its own agent's file (ADR-0023) and has no way to name the
+  entry.
+- A CLI command deletes the entry. Deleting the credentials on the
   Solid server ends their use everywhere.
 
 ### Consequences
 
 - Good: no browser flow to build before M3; one sign-in module for
   agents and person.
-- Good: scripted runs and the evaluation can set up topics and grants
-  without a person present.
+- Good: the secret with full control of the Pod is encrypted at rest,
+  not in backups of the configuration folder, and on macOS not
+  readable by other programs without the user's consent.
+- Good: scripted runs and the evaluation work through the test
+  accounts, without a person and without a keychain.
 - Good: the memory server cannot reach the person's credentials, so a
   misled model still cannot change access (ADR-0009).
-- Bad: a secret that does not expire and holds full control of the
-  Pod lies unencrypted on disk. Any process running as the user, and
-  any backup of the folder, can read it. Whoever copies it can read
-  every item, grant access to anyone and delete data until the person
-  deletes the credentials on the Solid server. This is worse than a
-  copied agent secret, which cannot change access (ADR-0008).
+- Bad: the secret does not expire. Whoever gets it out of the keychain
+  can read every item, grant access to anyone and delete data until
+  the person deletes the credentials on the Solid server.
+- Bad: a native dependency (prebuilt, nothing is compiled) and three
+  platforms to test; the agents' secrets and the person's lie in two
+  different places.
+- Bad: on a machine without a keychain the person cannot use the owner
+  commands with their real account.
 - Bad: the person has to create the credentials by hand on the Solid
   server's account page; the CLI cannot create them without the
   account's password (Option 4).
@@ -92,31 +120,51 @@ and lets scripted runs perform owner actions.
 
 ### Limits
 
-- Nothing on the machine separates the owner file from a process that
-  runs as the user. The separation from the memory server is enforced
-  by our code, not by the operating system.
+- On Linux the Secret Service hands an entry to every process of the
+  user's session once the keyring is unlocked; on Windows the
+  Credential Manager does the same for processes of the user. Only
+  macOS limits the entry to one program. The keychain protects the
+  secret at rest and in backups, not against a malicious process that
+  runs as the user on Linux or Windows.
+- Whoever has the test accounts' credentials from the environment file
+  has full control of those test Pods; they hold no real data.
 
 ### Later steps
 
-The cleanest solution is Option 2. It is described here in full so
-that switching to it changes only the sign-in module.
-
-1. Sign-in through a browser (Option 2). The CLI starts a small
-   server on `localhost`, opens the person's browser at their identity
-   provider, and receives the answer at the local address. It creates
-   a key pair for DPoP and keeps the access token and the key in
-   memory only, for one session. Nothing that lasts lies on disk, so
-   there is nothing to copy; every sign-in is visible to the person
-   and protected by whatever their identity provider demands (password,
-   second factor). It works on every Solid server that follows
-   Solid-OIDC. It needs: a client identifier document for the CLI or a
-   registration, the local redirect server, the DPoP handling, and a
-   valid sign-in before every scripted run, which ends unattended owner
-   actions. Condition: after the prototype, or when the web app of the
-   owner tool is built, which needs the browser flow anyway (#65).
-2. Move the owner file into the operating system's keychain, together
-   with the agents' files (ADR-0023, Later steps). Condition: as in
-   ADR-0023; the owner file goes first, since it holds more power.
+1. Sign-in through a browser (Option 2), the cleanest solution: no
+   lasting secret exists at all. Condition: after the prototype, or
+   when the web app of the owner tool is built, which needs the
+   browser flow anyway (#65). What it takes, so that only the sign-in
+   module changes:
+   1. A client identifier document for the CLI, published at a stable
+      address (Solid-OIDC "Client Identifier"), naming the redirect
+      address `http://localhost:<port>/callback`, or a dynamic
+      registration where the identity provider offers it.
+   2. A key pair for DPoP, created per session and kept in memory
+      only; every request to the Pod carries a DPoP proof made with it.
+   3. The flow: the CLI starts a server on `localhost` on a free port,
+      opens the person's browser at their identity provider with an
+      authorization request (PKCE, a random `state`), receives the
+      code at the redirect address, checks `state`, exchanges the code
+      for an access token and an ID token bound to the DPoP key, and
+      stops the server.
+   4. The token lives in memory for one terminal session; nothing that
+      lasts lies on disk, so there is nothing to copy. Every sign-in
+      is visible to the person and protected by what their identity
+      provider demands (password, second factor).
+   5. When the token expires, owner commands stop with a message that
+      asks the person to sign in again; nothing is written until then.
+   6. Scripted runs keep using the test accounts (client
+      credentials), since a browser flow needs a person.
+   7. Tests: the flow against the Community Solid Server 7.3.0 in
+      memory, with a browser driven by the test; a refusal at the
+      identity provider; a wrong `state`; an expired token.
+   It works on every Solid server that follows Solid-OIDC, and it
+   removes Option 1 for the person; the keychain entry is then
+   deleted.
+2. The agents' files move into the keychain as described in ADR-0023
+   (Later steps); this ADR does not change that step or its
+   condition.
 
 ### Not verified
 
@@ -124,15 +172,21 @@ that switching to it changes only the sign-in module.
   a person's WebID that holds `acl:Control`, and that a connection
   signed in with them can write ACLs. Tested so far only for agent
   WebIDs (#70).
+- That `@napi-rs/keyring` stores and reads an entry from Node.js on
+  macOS without a prompt after the first consent, and on Linux with a
+  Secret Service; checked when the sign-in module is built (#64).
+  Its health (latest release, activity, licence) is checked again when
+  it is added.
+- The Windows path: built but not tested, as in ADR-0023.
 
 ## Pros and cons of the options
 
 ### Option 1: Client credentials for the person's own WebID
 
-- Good: no browser; reuses ADR-0008 and ADR-0023; unattended owner
-  actions for scripted runs.
-- Bad: a secret with full control that does not expire, unencrypted
-  on disk; created by hand; depends on a feature of the Solid server.
+- Good: no browser; reuses ADR-0008; unattended owner actions for
+  scripted runs.
+- Bad: a secret with full control that does not expire; created by
+  hand; depends on a feature of the Solid server.
 
 ### Option 2: Browser sign-in per session
 
@@ -141,15 +195,15 @@ that switching to it changes only the sign-in module.
   (second factor) applies; the cleanest solution.
 - Bad: a local redirect server, a client identifier and DPoP to build
   before M3; no owner actions without a person present, so scripted
-  runs and the evaluation need a workaround.
+  runs and the evaluation need the test accounts.
 
 ### Option 3: Browser once, then a stored refresh token
 
 - Good: a browser only for the first sign-in; works on every
   conforming Solid server.
 - Bad: the full browser flow of Option 2 still has to be built, and a
-  long-lived secret (the refresh token and the DPoP key) lies on disk
-  as in Option 1; the token ends at some point and owner commands then
+  long-lived secret (the refresh token and the DPoP key) is stored as
+  in Option 1; the token ends at some point and owner commands then
   fail until the person signs in again; how the Community Solid Server
   7.3.0 handles refresh was not tested.
 
@@ -163,12 +217,39 @@ that switching to it changes only the sign-in module.
   credentials; asking for it every time ends scripted runs. The
   account interface is specific to the Community Solid Server.
 
+### Option a: A file, as for agents
+
+- Good: no extra code and no dependency; the same mechanism as
+  ADR-0023; works on every system.
+- Bad: unencrypted on disk; every process of the user and every backup
+  of the folder can read it. ADR-0023 accepts this for agents because
+  their secret cannot change access; the person's can.
+
+### Option b: The operating system's keychain
+
+- Good: encrypted at rest; not in backups of the configuration folder;
+  on macOS limited to the CLI; the established place for such a
+  secret; the library was already chosen in ADR-0023.
+- Bad: a native dependency and three platforms to test; no keychain in
+  CI or on Linux without a Secret Service; on Linux and Windows other
+  processes of the user can still read the entry.
+
+### Option c: Asked for in every session
+
+- Good: nothing stored by us; no dependency.
+- Bad: the secret is pasted again and again and passes through the
+  clipboard; in practice it is kept in a password manager or a note,
+  so it is stored after all, only elsewhere; scripted runs need the
+  test accounts as with Option b.
+
 ## Links
 
 - Issue #64; related #65 (web app and local app), #70 (server checks)
 - ADR-0008 (sign-in module, client credentials), ADR-0009 (owner tool,
-  signed in as the person), ADR-0021 (Solid server), ADR-0023 (file
-  per agent), ADR-0028 (command line as a full interface)
+  signed in as the person), ADR-0021 (Solid server and test accounts),
+  ADR-0023 (agent credentials, `@napi-rs/keyring` as its later step),
+  ADR-0028 (command line as a full interface)
 - Solid-OIDC: https://solidproject.org/TR/oidc
 - Community Solid Server, client credentials:
   https://communitysolidserver.github.io/CommunitySolidServer/latest/usage/client-credentials/
+- `@napi-rs/keyring`: https://github.com/Brooooooklyn/keyring-node

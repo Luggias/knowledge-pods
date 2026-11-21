@@ -76,7 +76,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
 | Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, proposed | Test scenarios |
 | Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, proposed | Specification 1.1 |
-| Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, in a file of its own; browser sign-in as a later step | ADR-0031, proposed | Specification 1.5, owner commands |
+| Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, proposed | Specification 1.5, owner commands |
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, proposed | Specification 1.4, task 3.1 |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |

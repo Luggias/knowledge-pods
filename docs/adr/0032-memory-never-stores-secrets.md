@@ -119,11 +119,15 @@ ADR-0013 runs.
 
 ### Later steps
 
-- A stronger detector, for example one that also recognises secrets by
-  their randomness or by a model running locally, with a confidence
-  that would allow Option 4. Lukas named "Jev" (Typesafe) as a
-  candidate to look at; not identified or checked yet. Condition: after
-  the project deadline.
+- A stronger detector with a confidence per match, which would allow
+  Option 4: one that also recognises secrets by their randomness, or a
+  classification model. A candidate to look at is Jev by TypeSafe AI
+  (announced 2026, early access), a hosted model that returns typed,
+  probabilistic decisions and is offered for guardrails. Its
+  announcement describes no secret detection and gives no precision or
+  recall; and as a hosted service it would receive the content before
+  the check, which this ADR rules out, unless it runs after the
+  pattern check or locally. Condition: after the project deadline.
 
 ## Pros and cons of the options
 
@@ -172,3 +176,5 @@ ADR-0013 runs.
 - Olson, Grudin and Horvitz 2004, Microsoft Research MSR-TR-2004-138
 - Luhn check: ISO/IEC 7812-1; IBAN: ISO 13616
 - gitleaks: https://github.com/gitleaks/gitleaks
+- Jev: https://typesafe.ai/blog/introducing-system-one-models-and-jev
+  (vendor announcement)
