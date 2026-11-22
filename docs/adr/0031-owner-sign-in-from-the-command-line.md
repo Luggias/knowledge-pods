@@ -78,8 +78,11 @@ Storage:
   macOS the entry is limited to the CLI, so other programs have to ask
   the user.
 - They never lie in a file. Where no keychain is available (CI, Linux
-  without a Secret Service), the CLI refuses to store them and says
-  why.
+  without a Secret Service, for example a server reached over SSH),
+  the CLI refuses to store them and says why. The person then cannot
+  use the owner commands with their real account on that machine
+  until browser sign-in is built (Later steps, 1), which needs no
+  keychain and so works on every operating system.
 - Scripted runs and the evaluation sign in as the test accounts whose
   credentials lie in the environment file of the repository (ADR-0021,
   ADR-0023); the CLI reads them from there and never stores them. A
@@ -161,7 +164,13 @@ Storage:
       identity provider; a wrong `state`; an expired token.
    It works on every Solid server that follows Solid-OIDC, and it
    removes Option 1 for the person; the keychain entry is then
-   deleted.
+   deleted. Since nothing is stored, it also works on every operating
+   system, including machines without a keychain, where the person
+   cannot use the owner commands until then. On a machine without a
+   browser of its own, such as a server reached over SSH, the redirect
+   address lies on that machine: the person opens the sign-in link in
+   the browser of their own computer and forwards the port over SSH
+   (`ssh -L <port>:localhost:<port>`).
 2. The agents' files move into the keychain as described in ADR-0023
    (Later steps); this ADR does not change that step or its
    condition.
@@ -233,6 +242,15 @@ Storage:
 - Bad: a native dependency and three platforms to test; no keychain in
   CI or on Linux without a Secret Service; on Linux and Windows other
   processes of the user can still read the entry.
+
+Where no keychain is available, three behaviours were weighed:
+refusing (chosen; the secret is never unencrypted anywhere, but the
+owner commands cannot be used there with a real account until browser
+sign-in exists); a file with a warning (works everywhere, but brings
+back the unencrypted secret of Option a on exactly those machines, and
+warnings are clicked away); and asking once per terminal session,
+keeping the secret in memory (works everywhere and stores nothing, but
+the secret is pasted per session and passes through the clipboard).
 
 ### Option c: Asked for in every session
 
