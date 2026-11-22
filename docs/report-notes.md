@@ -342,6 +342,46 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- The decisions of 2026-11-21 and 2026-11-22 that unblocked the
+  specifications (proposed, PR #81). Lukas took them in two sessions,
+  each with options and drawbacks laid out first; Amelia's agreement
+  is what accepts them:
+  - Namespace and provenance (ADR-0030): a placeholder namespace until
+    hand-in, and no provenance link on items others may read, because
+    the link tells a reader that a private source exists and where.
+  - Owner sign-in (ADR-0031): first planned as a file like an agent's,
+    then changed to the keychain once it was clear that ADR-0023
+    accepts a plain file only because an agent's secret cannot change
+    access, and the person's can. Without a keychain the command line
+    refuses; browser sign-in is the described later step and covers
+    every operating system.
+  - Secrets (ADR-0032): refused by a pattern check before any LLM
+    call, so the secret never reaches the classification provider.
+    A hosted model (Jev, TypeSafe AI) was looked at and kept as a
+    later step: its announcement shows no secret detection and would
+    receive the content first.
+  - Use case (ADR-0033): the software team is built, because ADR-0025
+    and ADR-0029 already lean on it and its data needs no personal
+    data.
+  - The sign-in package (ADR-0034) and the app folder (ADR-0035) came
+    out of writing the specifications: a readiness check found no
+    package for the one sign-in module, and placing the documents of
+    specification 1.2 raised collisions with other applications in a
+    Pod. Lukas first leaned to the Pod root and changed to the app
+    folder after the comparison showed that agent WebIDs are hard to
+    move once other people's ACLs name them.
+  - Search (ADR-0036): decided now instead of left open, after a
+    benchmark that rebuilds the index per request as ADR-0017
+    requires. MiniSearch and Orama were close once both were tuned;
+    MiniSearch won on rank 1 and simplicity, Orama is the fallback.
+    Point for the report: the first, untuned run favoured MiniSearch
+    more than the tuned one, so settings belong to such a comparison.
+- Review findings worth a sentence (PR #82, 2026-11-22): Amelia's
+  review found that the ACL of the specification let anyone list the
+  role agents, which ADR-0007 keeps hidden, and that the role's local
+  name would have reached the server as the name of the client
+  credentials. Both leaks were invisible in the text and appeared
+  only when the ACL was run or the server's view was considered.
 
 ## Rejected alternatives worth a sentence
 
@@ -374,7 +414,9 @@ Current list:
   #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
   namespace and provenance of shared items (ADR-0030, #68), owner
   sign-in from the command line (ADR-0031, #64), secrets in memory
-  (ADR-0032, #62), the primary use case (ADR-0033, #13).
+  (ADR-0032, #62), the primary use case (ADR-0033, #13), the sign-in
+  package (ADR-0034), the app folder (ADR-0035), the search library
+  (ADR-0036, #33).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`
@@ -421,3 +463,31 @@ version of ADR-0021:
 The report may present these as observed on CSS 7.1.9 and 7.3.0.
 Whether the hosted server, whose version is not visible, behaves the
 same on 7.3.0 was not re-checked (#12).
+
+Added on 2026-11-22, locally on CSS 7.3.0 (spikes 7 and 8,
+specification 1.3):
+
+- An agent's WebID document can live in the person's own Pod and sign
+  in with client credentials of its own; without `solid:oidcIssuer`
+  the token is refused on every resource (401).
+- Deleting client credentials refuses new sign-ins at once; a token
+  issued before stays valid until it expires (600 s), so ending an
+  agent's access takes up to ten minutes (ADR-0008, Limits).
+- A container whose public block has `acl:default` and no
+  `acl:accessTo` cannot be listed without sign-in (401), while the
+  documents in it can be read (200).
+- A finding worth a paragraph: CSS keeps its WebID registration token
+  per WebID, not per account. With `storage/location/root.json` (the
+  default configuration) it asks for the token even inside the
+  account's own Pod, and while the token stands in the WebID document
+  any other account on the server can link that WebID, create client
+  credentials for it and act as it (201 on the victim's memory). With
+  `storage/location/pod.json` no token is needed and a second account
+  is refused. The framework never writes the token. Whether to report
+  this to the CSS maintainers is open.
+
+Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
+the index rebuilt per request, MiniSearch found the right item first
+in 10 to 11 of 12 queries at 13 ms for 3,000 items; no library found
+German compounds written apart, which supports ADR-0017's choice to
+let the model see all items while they are few.
