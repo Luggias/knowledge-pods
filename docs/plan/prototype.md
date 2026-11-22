@@ -179,8 +179,8 @@ both students, split by screen.
 | Task | Rests on | Done when |
 |---|---|---|
 | D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0037, ADR-0021 | A test account signs in and its Pod is read in the browser |
-| D.2 Screens: topics and readers, waiting items, sharing a topic, a reader's recall | ADR-0037; tasks 2.2, 3.4, 4.1, 4.4 where live | Each screen live or labelled "recorded" or "simulated" |
-| D.3 Recordings for the screens that are not live, made with `kp ... --json` | Specification 1.5 | Recordings in `demo/`, with their time |
+| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0037; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
+| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0037; specification 1.5 | The story of the presentation is complete |
 | D.4 Run-through of the presentation | D.1 to D.3 | Recorded on the demo video (2026-12-06) |
 
 ## Validation

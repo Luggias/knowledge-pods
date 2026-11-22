@@ -1,5 +1,5 @@
 ---
-summary: A demo web app for the presentation is built now, in demo/ outside the npm workspace, with Vite, React and TypeScript; it shows the core flows, signs in through the browser with Inrupt and calls our libraries where they exist, shows recorded or simulated data elsewhere and marks every such part visibly; it reimplements no rule, is not the owner tool's web app and is deleted when that exists.
+summary: A demo web app for the presentation is built now, in demo/ outside the npm workspace, with Vite, React and TypeScript; its core flow (a user stores a memory, shares it with another user, whose agent loads it into its context) runs live through browser sign-in and our libraries, while the rest may be prepared; it reimplements no rule, is not the owner tool's web app and is deleted when that exists.
 read_when:
   - Building or changing the demo app, or preparing the presentation and the demo video.
   - Adding a dependency to demo/, or deciding whether code belongs in demo/ or in a package.
@@ -26,8 +26,11 @@ browser front end needs no logic of its own.
 
 ## Decision drivers
 
-- A convincing presentation of the core flows by 2026-12-06
-- Honesty: the audience can tell what runs live and what does not
+- A convincing presentation of the core feature by 2026-12-06: one
+  user stores a memory and shares it, another user's agent loads it
+  into its context
+- Honesty: nothing the presentation shows as the system's function is
+  faked
 - Not at the cost of the core prototype (M3, M4)
 - Nothing built now that the real web app has to undo
 - No second implementation of any rule (ADR-0028: front ends have no
@@ -44,26 +47,39 @@ What is built:
 
 Where its data come from:
 
-A. Sign-in in the browser and our libraries, with recorded data where
-   a function is missing or too risky to run live
+A. Sign-in in the browser and our libraries for the core flow, with
+   prepared data for the rest
 B. A local server in `demo/` over the command line's functions
 C. Recorded data only
 
+How prepared parts are shown:
+
+a. Like live parts, without a label; the core flow is always live
+b. With a visible label "recorded" or "simulated" on every part that
+   is not live
+
 ## Decision outcome
 
-Chosen options: "Option 1" with "Option A", because they show the
-flows in the browser with real data wherever the core can provide it,
-and the browser sign-in is the one part the real web app needs anyway
-(ADR-0031, Later steps).
+Chosen options: "Option 1" with "Option A" and "Option a", because
+they show the core feature in the browser with real data, keep the
+presentation free of labels, and the browser sign-in is the one part
+the real web app needs anyway (ADR-0031, Later steps). Labels are not
+needed because the core flow, the only thing the presentation claims
+as working, is never prepared.
 
 What it is:
 
 - A web app for the presentation and the demo video. It is not the
   owner tool's web app of ADR-0009 and ADR-0028, and it is deleted
   when that exists; its browser sign-in may move into it.
-- It shows the core flows: signing in, the owner's topics and their
-  readers, items waiting for the owner with release or keep private,
-  sharing a topic with a contact, and what a reader then recalls.
+- Its core flow, the feature the presentation is about:
+  1. user A's agent stores a memory (`remember`);
+  2. A shares its topic with user B, deciding on the items that wait
+     for release (the review before the first reader, ADR-0014);
+  3. user B's agent loads A's memory into its context (`recall` across
+     Pods, ADR-0017), marked as data from A (ADR-0012).
+- Around it, as needed for the story: signing in, the owner's topics
+  and their readers, waiting items.
 
 Where it lives and what it uses:
 
@@ -80,19 +96,19 @@ Where it lives and what it uses:
 
 Data:
 
-- Live parts sign in through the browser with
+- The core flow runs live: it signs in through the browser with
   `@inrupt/solid-client-authn-browser` 5.0.3 (Solid-OIDC against the
-  local Community Solid Server, ADR-0021) and pass its `fetch` to the
-  libraries. They sign in as the test accounts of the local server.
-- Where a function is not built yet, or a live call is too risky in
-  front of an audience, a screen shows data recorded with
-  `kp ... --json` (specification 1.5) or written by hand.
-- Every recorded part carries a visible label "recorded" with the time
-  of recording; every part written by hand a label "simulated". Live
-  parts carry no label.
-- The demo reimplements no rule. Hard-coded data are display data
-  only; a decision such as which items are held back always comes from
-  the libraries or from a recording of them.
+  local Community Solid Server, ADR-0021), passes its `fetch` to the
+  libraries and calls `remember`, the sharing of the owner tool and
+  `recall` for real. It signs in as test accounts of the local server.
+- Everything else may be prepared: example memory seeded before the
+  presentation, accounts and contacts set up in advance, and screens
+  outside the core flow filled with data recorded with `kp ... --json`
+  (specification 1.5) or written by hand.
+- Prepared parts are shown like live ones, without a label.
+- The demo reimplements no rule. Prepared data are display data only;
+  a decision such as which items are held back always comes from the
+  libraries or from a recording of them.
 
 Who:
 
@@ -101,12 +117,17 @@ Who:
 
 ### Consequences
 
-- Good: the presentation shows the decisive moment in a form anyone
-  can follow; recorded fallbacks keep the demo working even if a live
-  call fails.
+- Good: the presentation shows the core feature in a form anyone can
+  follow, and it is real: a follow-up question ("show that live")
+  needs no excuse.
 - Good: the browser sign-in is built once and reused by the real web
   app.
-- Good: labels keep the presentation honest about what is built.
+- Good: no labels distract from the story.
+- Bad: the core flow has to work by 2026-12-05 (tasks 3.1, 4.1, 4.3,
+  4.4); without it there is no demo of the core feature, only of its
+  surroundings.
+- Bad: without labels the audience cannot tell prepared parts from
+  live ones; the presenters say it when asked.
 - Bad: time on the demo is time not on the core during M3 and M4; M3
   (2026-11-27) slips further.
 - Bad: it goes against the supervisors' request to put the UI on hold;
@@ -118,7 +139,7 @@ Who:
 
 - The demo shows what the core does; it is not evidence on its own.
   The evaluation (#14) is.
-- Recorded and simulated screens show behaviour at the time of
+- Prepared screens outside the core flow show behaviour at the time of
   recording, or as intended.
 
 ### Later steps
@@ -158,12 +179,13 @@ Who:
 - Good: all time on the core and the evaluation; ADR-0028 as it is.
 - Bad: the presentation shows terminals only.
 
-### Option A: Browser sign-in and the libraries, recorded fallbacks
+### Option A: Browser sign-in and the libraries for the core flow
 
-- Good: real data where available; the sign-in is reused later;
-  fallbacks per screen.
+- Good: the core feature runs for real; the sign-in is reused later;
+  the rest can be prepared per screen.
 - Bad: about half a day to set up the browser sign-in; test accounts
-  need passwords on the local server.
+  need passwords on the local server; the core flow must be built in
+  time.
 
 ### Option B: A local server over the command line
 
@@ -175,6 +197,23 @@ Who:
 
 - Good: the most robust.
 - Bad: shows nothing live.
+
+### Option a: Prepared parts without a label, core always live
+
+- Good: a clean presentation; honest, because what is claimed as
+  working is never prepared.
+- Bad: the audience cannot see which surrounding parts are prepared.
+
+### Option b: A label on every part that is not live
+
+- Good: the audience sees at a glance what is live.
+- Bad: labels distract from the story; not needed when the core flow
+  is live.
+
+Whether the core flow itself may be prepared was also weighed: it
+would make the demo independent of the core's progress, but the
+presentation would then show a function the system may not have,
+which a follow-up question would expose. Rejected.
 
 ## Links
 
