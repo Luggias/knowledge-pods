@@ -215,7 +215,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   reader.
 - **Open point:** where the owner's Pod address is configured for the
   command line (the same question as the user settings of
-  specification 1.4). No issue yet.
+  specification 1.4) (#102).
 - **Assumption:** every command that changes access runs the
   comparison of ADR-0009 first. To confirm: both students; it reads
   every group document and ACL each time (ADR-0009, Consequences).
