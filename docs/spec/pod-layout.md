@@ -341,9 +341,12 @@ owner's Pod (ADR-0007).
   tool's. No issue yet.
 - **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
   after the prototype (#36).
-- **Assumption:** the owner tool writes `<kp>`, `memory/`, `settings/`
-  and their ACLs when a Pod is set up, together with the default
-  topics. To confirm: specification 1.5.
+- Setting up a Pod in this layout is done by the owner tool, which
+  writes every ACL (ADR-0009): the app folder, `memory/`, `settings/`,
+  `agents/` and their ACLs, the default topics, an empty list of
+  shared topics and the `privacy.md` template, in that order (task 2.0
+  of the plan, decided by Lukas on 2026-11-22). The command is
+  specification 1.5. Until then, a test helper builds the same layout.
 
 ## Not verified
 

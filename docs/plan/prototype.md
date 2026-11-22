@@ -136,7 +136,8 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server | Tests pass in CI |
+| 2.0 Set up a Pod: the app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics, an empty list of shared topics, the `privacy.md` template (owner tool) | 1.2, 1.5, ADR-0035 | After setup every container and ACL of specification 1.2 exists and reads back; a second run changes nothing | Tests pass |
+| 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server, in a Pod that a test helper sets up in the layout of 1.2 (until 2.0 exists) | Tests pass in CI |
 | 2.2 Memory server with `recall` over the own Pod | 1.1, 1.2, 1.4 | `recall` returns items of the named topics and nothing else | Tests pass; the server answers in Claude Code |
 | 2.3 Elicitation check in Claude Code: form shown to the person, never answered by the harness itself | 1.4 | Manual check, recorded | Result recorded on #26 and in ADR-0015 ("Not verified") |
 
