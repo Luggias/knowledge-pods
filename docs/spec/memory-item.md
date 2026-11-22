@@ -8,9 +8,11 @@ read_when:
 
 # Memory item vocabulary
 
-> **Status:** draft, 2026-11-21. The ADRs this specification rests on
-> are accepted. Six points are open (see "Open points"); the namespace
-> is a placeholder until #68 is decided.
+> **Status:** draft, 2026-11-22. The ADRs this specification rests on
+> are accepted, except ADR-0030 (namespace, provenance of shared items)
+> and ADR-0037 (the empty `@id`), which are proposed; the parts that
+> rest on them say so and are proposed too. Five points are open (see
+> "Open points").
 
 ## Rests on
 
@@ -20,6 +22,9 @@ read_when:
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
 - ADR-0026: an item is read as plain JSON with a fixed context and
   validated with Zod.
+- ADR-0030 (proposed): the placeholder namespace; no
+  `prov:wasDerivedFrom` on an item others may read.
+- ADR-0037 (proposed): `@id` is written as the empty string.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
 This document decides nothing. Where the ADRs leave a detail open, it
@@ -38,7 +43,7 @@ is listed under "Open points" or "Assumptions".
 
 | Prefix | Namespace |
 |---|---|
-| (default) | `https://knowledge-pods.example/vocab#` (placeholder, #68) |
+| (default) | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030 proposed) |
 | `prov` | `http://www.w3.org/ns/prov#` |
 | `xsd` | `http://www.w3.org/2001/XMLSchema#` |
 
@@ -88,7 +93,7 @@ What the item says:
 | Key | JSON | RDF | Req. | Value |
 |---|---|---|---|---|
 | `@context` | object | | yes | The context above |
-| `@id` | string | IRI | yes | The address of the item, absolute |
+| `@id` | string | IRI | yes | Always the empty string `""`: the item is the resource it is read from (ADR-0037, proposed) |
 | `@type` | string | IRI | yes | `MemoryItem` |
 | `identifier` | string | IRI | yes | `urn:uuid:` and a UUID in lower case |
 | `memoryType` | string | string | yes | `semantic`, `episodic` or `procedural` |
@@ -98,15 +103,19 @@ What the item says:
 | `tags` | array of strings | strings, unordered | yes | May be empty; no tag twice |
 | `occurredAt` | string | `xsd:dateTime` | episodic only | When the event happened |
 
-`@id` and `identifier` are not the same. `@id` is the address of the
-file in the Pod: the Pod, the container and the file name. It changes
-when the item is moved. `identifier` is the fixed name of the item and
-never changes; links between items (`supersedes`) name it, so that
-they survive a move (ADR-0016).
+`@id` and `identifier` are not the same. `@id` stands for the address
+of the file in the Pod: the Pod, the container and the file name. It
+is written as the empty string, which JSON-LD reads as "the address
+this file was read from". The address therefore changes when the item
+is moved, and the file does not: nothing in it can name a wrong
+address (ADR-0037, proposed). `identifier` is the fixed name of the
+item and never changes; links between items (`supersedes`) name it, so
+that they survive a move (ADR-0016).
 
 | | Waiting in `/memory/private/` | After the owner confirmed |
 |---|---|---|
-| `@id` | `https://pod.example/amelia/memory/private/8c1f4e2a-….jsonld` | `https://pod.example/amelia/memory/health/8c1f4e2a-….jsonld` |
+| `@id` in the file | `""` | `""` |
+| What a JSON-LD processor reads | `https://pod.example/amelia/memory/private/8c1f4e2a-….jsonld` | `https://pod.example/amelia/memory/health/8c1f4e2a-….jsonld` |
 | `identifier` | `urn:uuid:8c1f4e2a-…` | `urn:uuid:8c1f4e2a-…` |
 
 The file name is not chosen by anyone. When an item is written, the
@@ -138,7 +147,7 @@ Where the item comes from:
 |---|---|---|---|---|
 | `prov:wasAttributedTo` | string | IRI | yes | The WebID of the agent that wrote the item, or of the user for an item entered by hand |
 | `prov:generatedAtTime` | string | `xsd:dateTime` | yes | When the item was written |
-| `prov:wasDerivedFrom` | string | IRI | yes | The address of a conversation or a document, or the `identifier` of another item |
+| `prov:wasDerivedFrom` | string | IRI | no | The address of a conversation or a document, or the `identifier` of another item. Absent on an item in a topic on the list of shared topics (ADR-0030, proposed) |
 
 A date and time is written as `YYYY-MM-DDThh:mm:ssZ`, with or without
 fractions of a second.
@@ -148,8 +157,9 @@ fractions of a second.
 1. The UUID in the file name and the UUID in `identifier` are the
    same. The identifier never changes, also when the item is moved
    (ADR-0011, ADR-0016).
-2. `@id` is the address the item lies at. A move writes the new
-   address into it (ADR-0011).
+2. `@id` is the empty string. The address of an item is the address it
+   is read from, and a move rewrites nothing in the item (ADR-0037,
+   proposed).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).
@@ -161,6 +171,8 @@ fractions of a second.
    (ADR-0016).
 8. An item says nothing about who may read it. Access lies in the ACL
    of its container only (ADR-0003).
+9. An item in a topic on the list of shared topics has no
+   `prov:wasDerivedFrom` (ADR-0030, proposed).
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016).
@@ -179,12 +191,14 @@ checks run in this order, and the first that fails gives the error.
 | 5 | Every value has the JSON type and the value of the tables above | `item-value:<key>` |
 | 6 | `occurredAt` is present if and only if `memoryType` is `episodic` | `item-occurred-at` |
 | 7 | Not both `confirmation` and `releasedAt` | `item-state` |
-| 8 | The file name is the UUID of `identifier` and `.jsonld` | `item-identifier` |
+| 8 | The file name in the address the item is read from, or is about to be written to, is the UUID of `identifier` and `.jsonld` | `item-identifier` |
 | 9 | `supersedes` differs from `identifier` | `item-supersedes` |
 
 Checks 1 to 7 and 9 need the item only; check 8 needs its address.
-Invariants 5 and 7 need the container and other items and are checked
-by the code that writes.
+Invariant 2 is covered by check 5: any `@id` but the empty string
+gives `item-value:@id`. Invariants 5, 7 and 9 need the container, the
+list of shared topics or other items and are checked by the code that
+writes.
 
 What a tool does with an item that fails a check, and how it reports
 the error, belongs to the MCP tools specification and the owner tool
@@ -192,7 +206,11 @@ specification (not written yet).
 
 ## Examples
 
-A semantic item, released, in a topic with readers:
+Since `@id` is empty, each example names the address it lies at.
+
+A semantic item, released, in a topic with readers, at
+`https://pod.example/amelia/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
+It has no `prov:wasDerivedFrom` (ADR-0030, proposed):
 
 ```json
 {
@@ -210,7 +228,7 @@ A semantic item, released, in a topic with readers:
     "releasedAt": { "@type": "xsd:dateTime" },
     "invalidatedAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld",
+  "@id": "",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14",
   "memoryType": "semantic",
@@ -223,12 +241,12 @@ A semantic item, released, in a topic with readers:
   "onwardSharing": "forbidden",
   "releasedAt": "2026-11-05T10:15:00Z",
   "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
-  "prov:generatedAtTime": "2026-11-05T10:12:00Z",
-  "prov:wasDerivedFrom": "https://pod.example/amelia/conversations/2026-11-05-01"
+  "prov:generatedAtTime": "2026-11-05T10:12:00Z"
 }
 ```
 
-An episodic item:
+An episodic item in a topic without readers, at
+`https://pod.example/amelia/memory/work/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld`:
 
 ```json
 {
@@ -246,7 +264,7 @@ An episodic item:
     "releasedAt": { "@type": "xsd:dateTime" },
     "invalidatedAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/work/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld",
+  "@id": "",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
   "memoryType": "episodic",
@@ -265,7 +283,8 @@ An episodic item:
 ```
 
 A procedural item from `remember`, held back and waiting for the
-owner (ADR-0029). It lies in `/memory/private/` and keeps its topic:
+owner (ADR-0029). It keeps its topic and lies at
+`https://pod.example/amelia/memory/private/5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035.jsonld`:
 
 ```json
 {
@@ -283,7 +302,7 @@ owner (ADR-0029). It lies in `/memory/private/` and keeps its topic:
     "releasedAt": { "@type": "xsd:dateTime" },
     "invalidatedAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/private/5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035.jsonld",
+  "@id": "",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035",
   "memoryType": "procedural",
@@ -302,7 +321,8 @@ owner (ADR-0029). It lies in `/memory/private/` and keeps its topic:
 ```
 
 A procedural item entered by hand in the owner tool, replacing an
-earlier one:
+earlier one, in a topic without readers, at
+`https://pod.example/amelia/memory/work/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld`:
 
 ```json
 {
@@ -320,7 +340,7 @@ earlier one:
     "releasedAt": { "@type": "xsd:dateTime" },
     "invalidatedAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/work/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld",
+  "@id": "",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183",
   "memoryType": "procedural",
@@ -343,6 +363,7 @@ Items that fail a check, each the first example with one change:
 | Change | Error |
 |---|---|
 | `"@vocab"` set to another namespace | `item-context` |
+| `"@id"` set to an address | `item-value:@id` |
 | `topic` removed | `item-missing:topic` |
 | `"sensitivity": "very high"` | `item-value:sensitivity` |
 | `"confidence": 1.2` | `item-value:confidence` |
@@ -350,21 +371,37 @@ Items that fail a check, each the first example with one change:
 | `"confirmation": "waiting"` added | `item-state` |
 | `identifier` with another UUID than the file name | `item-identifier` |
 
+## Terms defined in other specifications
+
+The namespace holds further terms that are not keys of a memory item.
+Each is defined in the specification named here; this table only makes
+every term of the vocabulary findable in one place.
+
+| Term | Defined in | Stands in |
+|---|---|---|
+| `kp:defaultAgent` | Profile and agents (`profile-and-agents.md`, PR #82) | The person's profile |
+| `kp:contactAgent` | Profile and agents (`profile-and-agents.md`, PR #82) | The person's profile, after the prototype |
+| `kp:Topic`, `kp:identifier` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:sharedTopic` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+
+`kp:` is the default namespace above. The file names become links once
+those specifications are merged.
+
 ## Open points
 
 - **Open point:** the namespace is a placeholder and has to be
-  replaced by a stable IRI before anything is published (#68).
-- **Open point:** whether a reader may see `prov:wasDerivedFrom` of a
-  shared item (#68). Until it is decided, the key is written as
-  ADR-0011 has it.
+  replaced by a stable IRI before hand-in, or before anything is
+  published (ADR-0030, proposed; #68).
 - **Open point:** what `prov:wasDerivedFrom` names for an item taken
-  from a conversation, and whether the key is required. The examples
-  of ADR-0011 link to a conversation, but no ADR decides that
-  conversations are stored in the Pod or what address a conversation
-  in a harness has. Candidates: optional, and absent for items from
-  `remember`; dropped; required, with conversations made addressable;
-  a session identifier of the harness (#68). The table above lists the
-  key as required until it is decided.
+  from a conversation. The examples of ADR-0011 link to a
+  conversation, but no ADR decides that conversations are stored in
+  the Pod or what address a conversation in a harness has. Candidates:
+  absent for items from `remember`; dropped; conversations made
+  addressable; a session identifier of the harness. Tracked in #68,
+  which closes with ADR-0030; it then needs an issue of its own. The
+  key is optional until it is decided.
 - **Open point:** `subject` as a plain string. ADR-0011 allows "IRI
   (WebID) or string", and its examples use `"subject": "project-x"`.
   The context gives `subject` the type `@id`, so a JSON-LD processor
@@ -392,8 +429,9 @@ Items that fail a check, each the first example with one change:
 ## Assumptions
 
 - **Assumption:** every key that ADR-0011 does not call optional is
-  required, also `subject`, `tags` and `prov:wasDerivedFrom` on an item
-  entered by hand. To confirm: both students.
+  required, also `subject` and `tags` on an item entered by hand.
+  `prov:wasDerivedFrom` is the exception, see the open point. To
+  confirm: both students.
 - **Assumption:** the details below are stated by no ADR and were
   added while drafting. To confirm: both students.
   - The content type `application/ld+json`, and the UUID in lower
@@ -426,6 +464,10 @@ Items that fail a check, each the first example with one change:
   of PROV-O with the type given in the tables. Not verified: the
   checks and their errors, which exist only once the validation is
   implemented (plan task 2.2).
-- That Community Solid Server 7.3.0 stores and returns a resource of
-  the content type `application/ld+json` unchanged, including the
-  order of keys and the embedded context (plan task 2.1).
+- Checked on 2026-11-22 against Community Solid Server 7.3.0 in
+  memory: an item is stored and returned byte for byte, context
+  included (review of PR #83). The same bytes with `"@id": ""`, written
+  to two addresses, are read by a JSON-LD processor as two items, each
+  with the address it was read from; the server's own Turtle of the
+  resource names it `<>`. Not verified: the file store and the hosted
+  server (#70).
