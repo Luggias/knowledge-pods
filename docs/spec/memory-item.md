@@ -403,9 +403,8 @@ those specifications are merged.
   conversation, but no ADR decides that conversations are stored in
   the Pod or what address a conversation in a harness has. Candidates:
   absent for items from `remember`; dropped; conversations made
-  addressable; a session identifier of the harness. Tracked in #68,
-  which closes with ADR-0030; it then needs an issue of its own. The
-  key is optional until it is decided.
+  addressable; a session identifier of the harness (#105). The key is
+  optional until it is decided.
 - **Open point:** `subject` as a plain string. ADR-0011 allows "IRI
   (WebID) or string", and its examples use `"subject": "project-x"`.
   The context gives `subject` the type `@id`, so a JSON-LD processor
