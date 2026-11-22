@@ -204,14 +204,15 @@ local name: `default.json`, `work.json`.
 The contract of the sign-in module (ADR-0008):
 
 - Input: the credentials file of one agent.
-- It requests a token at `<issuer>.oidc/token` with
-  `grant_type=client_credentials&scope=webid`, `id` and `secret` as
-  HTTP Basic credentials (each URL-encoded).
-- It checks that the `webid` claim of the access token equals `webId`
-  in the file, and refuses to go on otherwise.
-- It hands out a `fetch` that sends the token with every request and
-  renews it before it expires. CSS 7.3.0 issues tokens for 600 seconds
-  (spike 7).
+- It signs in with `@inrupt/solid-client-authn-node` (ADR-0026):
+  `Session.login` with `oidcIssuer` = `issuer`, `clientId` = `id`,
+  `clientSecret` = `secret`. Inrupt requests the token
+  (`grant_type=client_credentials`) and renews it; CSS 7.3.0 issues
+  tokens for 600 seconds (spike 7).
+- It checks that `session.info.webId` equals `webId` in the file, and
+  refuses to go on otherwise.
+- It hands out `session.fetch`, which the libraries receive
+  (ADR-0027).
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031,
   proposed).
@@ -268,7 +269,9 @@ then the old one is removed.
 
 - an agent document at `<pod>agents/default` and at
   `<pod>agents/<uuid>`, public to read, can be linked to the account
-  (with the registration token) and gets client credentials;
+  and gets client credentials (with the default configuration only
+  through the registration token, see spike 8; with `pod.json` without
+  it);
 - the agent signs in as its own WebID, writes and reads in `/memory/`
   with `acl:Read` and `acl:Write`, and can neither read nor write the
   ACL (403);
@@ -289,10 +292,15 @@ then the old one is removed.
 - with `@css:config/file.json`, the configuration of `npm run solid`,
   the same link succeeds at once without a token.
 
-Assumption: tests against the in-memory server of ADR-0021 set up
-agents by another way (a file-based configuration in a temporary
-folder, or the token path, which is harmless on a server with no
-other accounts). To be settled in task 2.1.
+The cause is one import of the configuration:
+`css:config/storage/location/root.json` (in `default.json`, which the
+test harness uses) makes the server root the storage of every
+resource, so CSS does not see the Pod as the account's own;
+`css:config/storage/location/pod.json` (in `file.json`) does. A
+configuration equal to `default.json` with `pod.json` instead, still
+in memory with nothing on disk (ADR-0021), links without a token, and
+spike 7 passes 18 of 18 against it. The test harness
+(`test/solid-server.ts`) therefore starts CSS with that configuration.
 
 ### Not verified
 
