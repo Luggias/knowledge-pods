@@ -74,7 +74,10 @@ run in Node and in a browser and receive an authenticated `fetch`, and
 the entry packages `memory-server` and `cli`. The memory server does
 not contain the code that writes ACLs (ADR-0027). Proposed: both entry
 packages sign in through a Node-only package `signin`, the one
-sign-in module of ADR-0008 (ADR-0034). The command line
+sign-in module of ADR-0008 (ADR-0034). Proposed: everything of ours in
+a Pod lies in `/knowledge-pods/`, grouped by who may read it, and the
+paths in these documents (`/memory/...`) are relative to that folder
+(ADR-0035). The command line
 covers memory and every action of the owner tool, permanently; a
 harness reaches memory only through MCP (ADR-0028).
 
