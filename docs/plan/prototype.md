@@ -203,6 +203,7 @@ errors, examples.
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Test scenarios | ADR-0033 proposed | #13 |
 | Specifications 1.1, 1.4, 1.5 | ADR-0030, ADR-0032, ADR-0031 proposed | #68, #62, #64 |
+| Task 2.1 (sign-in, Solid access as an agent) | ADR-0034 proposed (home of the sign-in module); specification 1.3 not merged | PR #81, PR #82 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 
