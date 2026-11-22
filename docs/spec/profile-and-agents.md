@@ -105,9 +105,7 @@ agent, and nothing else:
   resource (401, spike 7).
 - No name, label or description. What a role stands for is written
   only in role views (ADR-0007).
-- During creation the document briefly holds a fourth triple, the
-  registration token of CSS (see "Creating an agent"). It is removed
-  in the same procedure.
+- Never a registration token of CSS (see "Creating an agent", step 5).
 
 The ACL of `<pod>agents/`:
 
@@ -162,12 +160,14 @@ procedure only and never stores or logs them.
    `controls.password.login` with email and password; the answer holds
    the account token (`CSS-Account-Token`).
 5. Link the WebID to the account: `POST` to `controls.account.webId`
-   with `{ "webId": "<agent WebID>" }`. If CSS answers 400 asking for a
-   registration token, add the triple
-   `<#id> solid:oidcIssuerRegistrationToken "<token>"` to the agent
-   document, send the same request again, and remove the triple. CSS
-   7.3.0 asked for the token even for a WebID inside a Pod of the same
-   account (spike 7).
+   with `{ "webId": "<agent WebID>" }`. CSS links a WebID inside a Pod
+   that the same account created without further proof (with the
+   file-based configuration, spike 8). If CSS instead answers 400 and
+   asks for a registration token, the owner tool stops and reports it.
+   It never writes the token into the agent document: CSS keeps the
+   token per WebID, not per account, so while it stands in the
+   document any account on the server can link the agent WebID, create
+   client credentials for it and act as the agent (spike 8).
 6. Create the client credentials: `POST` to
    `controls.account.clientCredentials` with
    `{ "name": "<local name>", "webId": "<agent WebID>" }`. The answer
@@ -241,6 +241,7 @@ then the old one is removed.
 |---|---|
 | Wrong account email or password | Stop at step 4; nothing changed in the account; the agent document from step 3 stays and is reused on the next run |
 | WebID already linked to this account (400) | Treated as done; go on with step 6 |
+| CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token |
 | WebID linked to another account | Stop; report it; the person resolves it on the CSS account page |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
@@ -276,9 +277,28 @@ then the old one is removed.
 - deleting client credentials refuses new sign-ins; a token issued
   before still reads (valid for 600 seconds).
 
+`spikes/css/spike8.mjs`, same day, two configurations:
+
+- with the in-memory default configuration CSS asks for a registration
+  token even for a WebID in the account's own Pod (spike 7 linked that
+  way). The token is stored per WebID: a second account is told the
+  same token, links the agent WebID while the token stands in the
+  document (200), gets client credentials for it and writes into the
+  first person's `/memory/` as the agent (201). Hence step 5 never
+  writes the token;
+- with `@css:config/file.json`, the configuration of `npm run solid`,
+  the same link succeeds at once without a token.
+
+Assumption: tests against the in-memory server of ADR-0021 set up
+agents by another way (a file-based configuration in a temporary
+folder, or the token path, which is harmless on a server with no
+other accounts). To be settled in task 2.1.
+
 ### Not verified
 
-- The same on the hosted server, whose version is not visible (#70).
+- The same on the hosted server, whose version and configuration are
+  not visible; above all whether it links an agent WebID without a
+  token (#70).
 - The N3 Patch on the profile document that CSS created (task 2.1).
 - The error answers of CSS for a WebID linked to another account, and
   for a wrong account password (task 2.1).
