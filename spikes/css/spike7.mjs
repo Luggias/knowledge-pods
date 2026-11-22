@@ -13,7 +13,8 @@ const BASE = 'http://localhost:3200';
 const RUN = Date.now().toString(36);
 const POD = `person-${RUN}`;
 const personWebId = `${BASE}/${POD}/profile/card#me`;
-const agentDoc = (name) => `${BASE}/${POD}/agents/${name}`;
+const APP = `${BASE}/${POD}/knowledge-pods/`; // ADR-0035
+const agentDoc = (name) => `${APP}agents/${name}`;
 
 let ok = 0, all = 0;
 const check = (label, got, want) => {
@@ -57,10 +58,17 @@ const personCc = await credentials(personWebId);
 const person = await token(personCc.body);
 check('person signs in', webIdClaim(person.raw), personWebId);
 
-// The owner writes /agents/ readable by everyone (the Solid server must read a WebID document).
+// The app folder (ADR-0035): owner only, inherited by everything without an ACL of its own.
 const ttl = 'text/turtle';
-check('create /agents/', (await put(person, `${BASE}/${POD}/agents/`, ttl, '')).status, [201, 205]);
-check('ACL of /agents/: owner full, public read', (await put(person, `${BASE}/${POD}/agents/.acl`, ttl, `
+check('create app folder', (await put(person, APP, ttl, '')).status, [201, 205]);
+check('ACL of app folder: owner only', (await put(person, `${APP}.acl`, ttl, `
+@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+<#owner> a acl:Authorization ; acl:agent <${personWebId}> ; acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write, acl:Control .`)).status, [201, 205]);
+
+// The owner writes agents/ readable by everyone (the Solid server must read a WebID document).
+check('create /agents/', (await put(person, `${APP}agents/`, ttl, '')).status, [201, 205]);
+check('ACL of /agents/: owner full, public read', (await put(person, `${APP}agents/.acl`, ttl, `
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 <#owner> a acl:Authorization ; acl:agent <${personWebId}> ; acl:accessTo <./> ; acl:default <./> ;
@@ -120,7 +128,7 @@ if (noIssuerCc.status === 200) {
   const t = await token(noIssuerCc.body);
   console.log(`info it signs in: ${Boolean(t)}`);
   // 403 = token accepted, WebID simply not in the ACL; 401 = token refused.
-  const s = t ? (await fetch(`${BASE}/${POD}/memory/`, { headers: t })).status : 'none';
+  const s = t ? (await fetch(`${APP}memory/`, { headers: t })).status : 'none';
   console.log(`info its token on a resource it has no grant for: ${s}`);
 }
 
@@ -130,18 +138,18 @@ const role = await token(roleCc.body);
 check('role agent signs in as its own WebID', role && webIdClaim(role.raw), roleId);
 
 // Rights in /memory/ as in ADR-0005: agents Read and Write, no Control.
-await put(person, `${BASE}/${POD}/memory/`, ttl, '');
-await put(person, `${BASE}/${POD}/memory/.acl`, ttl, `
+await put(person, `${APP}memory/`, ttl, '');
+await put(person, `${APP}memory/.acl`, ttl, `
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
 <#owner> a acl:Authorization ; acl:agent <${personWebId}> ; acl:accessTo <./> ; acl:default <./> ;
   acl:mode acl:Read, acl:Write, acl:Control .
 <#agents> a acl:Authorization ; acl:agent <${defaultId}>, <${roleId}> ; acl:accessTo <./> ; acl:default <./> ;
   acl:mode acl:Read, acl:Write .`);
-const item = `${BASE}/${POD}/memory/${randomUUID()}.jsonld`;
+const item = `${APP}memory/${randomUUID()}.jsonld`;
 check('agent writes an item', (await put(agent, item, 'application/ld+json', '{"content":"x"}')).status, 201);
 check('agent reads the item', (await fetch(item, { headers: agent })).status, 200);
-check('agent cannot read the ACL', (await fetch(`${BASE}/${POD}/memory/.acl`, { headers: agent })).status, 403);
-check('agent cannot write the ACL', (await put(agent, `${BASE}/${POD}/memory/.acl`, ttl, '')).status, 403);
+check('agent cannot read the ACL', (await fetch(`${APP}memory/.acl`, { headers: agent })).status, 403);
+check('agent cannot write the ACL', (await put(agent, `${APP}memory/.acl`, ttl, '')).status, 403);
 check('unsigned request refused', (await fetch(item)).status, 401);
 
 // Deleting client credentials: new sign-in refused; what about a token already issued?

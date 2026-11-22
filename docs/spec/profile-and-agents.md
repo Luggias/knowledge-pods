@@ -1,5 +1,5 @@
 ---
-summary: How a person's profile names their default agent, what an agent's WebID document in /agents/ of the person's Pod contains, how the owner tool creates, checks and removes an agent and its client credentials on Community Solid Server 7.3.0, and how an agent signs in.
+summary: How a person's profile names their default agent, what an agent's WebID document in knowledge-pods/agents/ of the person's Pod contains, how the owner tool creates, checks and removes an agent and its client credentials on Community Solid Server 7.3.0, and how an agent signs in.
 read_when:
   - Implementing sign-in (task 2.1), the sign-in module or the agent commands of the owner tool.
   - Creating, checking or removing an agent, or reading another person's profile.
@@ -16,11 +16,12 @@ Rests on: ADR-0005 (agents and roles), ADR-0007 (profile and role
 views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
 agent), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0030 (namespace) and ADR-0031 (the person's sign-in); while those
-are proposed, these parts are proposed too.
+ADR-0030 (namespace), ADR-0031 (the person's sign-in) and ADR-0035
+(the app folder); while those are proposed, these parts are proposed
+too.
 
-Evidence: `spikes/css/spike7.mjs`, run against CSS 7.3.0 locally
-(18 of 18 checks), see "Verified" below.
+Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
+7.3.0 locally, see "Verified" below.
 
 ## Terms and prefixes
 
@@ -46,14 +47,16 @@ identity provider of a WebID).
 
 ## Addresses
 
-For a Pod at `<pod>` (for example `https://server.example/lukas/`):
+For a Pod at `<pod>` (for example `https://server.example/lukas/`),
+`<kp>` is the app folder `<pod>knowledge-pods/` (ADR-0035, proposed).
+Paths written as `/memory/...` below are relative to it.
 
 | Identity | WebID | Document |
 |---|---|---|
 | Person | `<pod>profile/card#me` (created by CSS with the Pod) | `<pod>profile/card` |
-| Default agent | `<pod>agents/default#id` | `<pod>agents/default` |
-| Role agent | `<pod>agents/<uuid>#id` | `<pod>agents/<uuid>` |
-| Contact agent (after the prototype) | `<pod>agents/contact#id` | `<pod>agents/contact` |
+| Default agent | `<kp>agents/default#id` | `<kp>agents/default` |
+| Role agent | `<kp>agents/<uuid>#id` | `<kp>agents/<uuid>` |
+| Contact agent (after the prototype) | `<kp>agents/contact#id` | `<kp>agents/contact` |
 
 - `<uuid>` is a random UUID (version 4), lowercase, chosen when the
   role agent is created and never changed. The address of a role agent
@@ -62,7 +65,7 @@ For a Pod at `<pod>` (for example `https://server.example/lukas/`):
   agent writes (ADR-0011).
 - The default agent and the contact agent are named in the public
   profile anyway, so their names say nothing new.
-- The container `<pod>agents/` holds agent documents only.
+- The container `<kp>agents/` holds agent documents only.
 
 ## The person's profile
 
@@ -72,7 +75,7 @@ in it:
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .
 
-<#me> kp:defaultAgent <https://server.example/lukas/agents/default#id> .
+<#me> kp:defaultAgent <https://server.example/lukas/knowledge-pods/agents/default#id> .
 ```
 
 Invariants:
@@ -107,7 +110,7 @@ agent, and nothing else:
   only in role views (ADR-0007).
 - Never a registration token of CSS (see "Creating an agent", step 5).
 
-The ACL of `<pod>agents/`:
+The ACL of `<kp>agents/`:
 
 ```turtle
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
@@ -154,7 +157,7 @@ procedure only and never stores or logs them.
    The person gives the role a local name (for example `work`); it is
    used for the credentials file and the role view, never in the Pod's
    addresses.
-2. Create `<pod>agents/` and its ACL if they are missing.
+2. Create `<kp>agents/` and its ACL if they are missing.
 3. Write the agent document (three triples).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
@@ -177,7 +180,7 @@ procedure only and never stores or logs them.
 8. Grant the agent its rights in the person's own Pod (ADR-0005), by
    the ACL rules of specification 1.2.
 9. For the default agent: add `kp:defaultAgent` to the profile.
-10. Sign in once as the agent (below) and read `<pod>memory/` as a
+10. Sign in once as the agent (below) and read `<kp>memory/` as a
     check. Only then does the agent count as created.
 
 A step that fails stops the procedure; the owner tool reports which
@@ -188,7 +191,7 @@ The credentials file (ADR-0023):
 
 ```json
 {
-  "webId": "https://server.example/lukas/agents/default#id",
+  "webId": "https://server.example/lukas/knowledge-pods/agents/default#id",
   "issuer": "https://server.example/",
   "id": "<client credentials id>",
   "secret": "<client credentials secret>",
@@ -265,10 +268,13 @@ then the old one is removed.
 ## Verified
 
 `spikes/css/spike7.mjs` against CSS 7.3.0 in memory, locally,
-2026-11-22 (18 of 18 checks):
+2026-11-22: 18 of 18 checks with `agents/` and `memory/` at the root
+of the Pod, then 20 of 20 inside the app folder of ADR-0035 (owner-only
+folder ACL, `agents/` public to read below it), with the `pod.json`
+configuration:
 
-- an agent document at `<pod>agents/default` and at
-  `<pod>agents/<uuid>`, public to read, can be linked to the account
+- an agent document at `<kp>agents/default` and at
+  `<kp>agents/<uuid>`, public to read, can be linked to the account
   and gets client credentials (with the default configuration only
   through the registration token, see spike 8; with `pod.json` without
   it);
@@ -320,8 +326,8 @@ Lukas creates his default agent:
 $ kp agent add --default
 Account email: ••••
 Account password: ••••
-Created agent default: https://server.example/lukas/agents/default#id
-Credentials stored for "default"; signed in and read /memory/: ok
+Created agent default: https://server.example/lukas/knowledge-pods/agents/default#id
+Credentials stored for "default"; signed in and read knowledge-pods/memory/: ok
 ```
 
 Lukas creates a role agent for work:
@@ -330,8 +336,8 @@ Lukas creates a role agent for work:
 $ kp agent add work
 Account email: ••••
 Account password: ••••
-Created agent work: https://server.example/lukas/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id
-Credentials stored for "work"; signed in and read /memory/: ok
+Created agent work: https://server.example/lukas/knowledge-pods/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id
+Credentials stored for "work"; signed in and read knowledge-pods/memory/: ok
 Shown to nobody yet; choose who sees it with "kp contact show-role"
 ```
 
