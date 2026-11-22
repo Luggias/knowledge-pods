@@ -5,7 +5,55 @@
 //
 // Run: npx community-solid-server -p 3200 -b http://localhost:3200/ [-c @css:config/file.json -f <dir>]
 //      node spike8.mjs
+//      node spike8.mjs hosted   hosted CSS: only whether linking an agent WebID in the owner's
+//                               own Pod needs a token; needs "accounts.owner" (email, password)
+//                               in hosted.json; removes the link and the document again.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+if (process.argv[2] === 'hosted') {
+  const cfg = JSON.parse(readFileSync(new URL('./hosted.json', import.meta.url), 'utf8'));
+  const B = cfg.base.replace(/\/$/, '');
+  const acc = cfg.accounts?.owner;
+  if (!acc?.email || !acc?.password) throw new Error('hosted.json needs accounts.owner.email and .password');
+  const jj = (r) => r.json();
+  const i0 = await jj(await fetch(`${B}/.account/`));
+  const login = await jj(await fetch(i0.controls.password.login, { method: 'POST',
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: acc.email, password: acc.password }) }));
+  if (!login.authorization) throw new Error('account login failed');
+  const tokenH = { authorization: `CSS-Account-Token ${login.authorization}` };
+  const c = (await jj(await fetch(`${B}/.account/`, { headers: tokenH }))).controls;
+  const pods = Object.keys((await jj(await fetch(c.account.pod, { headers: tokenH }))).pods || {});
+  console.log(`info pods of the owner account: ${pods.length}`);
+  const pod = pods.find((p) => p.replace(/\/$/, '').endsWith('/owner')) || pods[0];
+  const person = `${pod}profile/card#me`;
+  // Sign in as the person with the client credentials of hosted.json (test account "owner").
+  const { id, secret } = cfg.tokens.owner;
+  const basic = Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`).toString('base64');
+  const t = await jj(await fetch(`${B}/.oidc/token`, { method: 'POST',
+    headers: { authorization: `Basic ${basic}`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials&scope=webid' }));
+  const me = { authorization: `${t.token_type} ${t.access_token}` };
+  const dir = `${pod}spike8-${Date.now().toString(36)}/`;
+  const docUrl = `${dir}agent`;
+  const agentId = `${docUrl}#id`;
+  const put = (url, body) => fetch(url, { method: 'PUT', headers: { ...me, 'content-type': 'text/turtle' }, body });
+  console.log(`info create folder: ${(await put(dir, '')).status}`);
+  console.log(`info write agent document: ${(await put(docUrl, `<${agentId}> a <http://www.w3.org/ns/prov#SoftwareAgent> ;
+  <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> ;
+  <http://www.w3.org/ns/solid/terms#oidcIssuer> <${B}/> .`)).status}`);
+  const r = await fetch(c.account.webId, { method: 'POST', headers: { ...tokenH, 'content-type': 'application/json' },
+    body: JSON.stringify({ webId: agentId }) });
+  const body = await r.json();
+  const needsToken = !r.ok && /oidcIssuerRegistrationToken/.test(body.message || '');
+  console.log(`RESULT link agent WebID in own Pod: ${r.status} ${r.ok ? '(no token needed)' : needsToken ? '(token needed)' : body.message}`);
+  if (r.ok && body.resource) {
+    console.log(`info unlink again: ${(await fetch(body.resource, { method: 'DELETE', headers: tokenH })).status}`);
+  }
+  console.log(`info delete document: ${(await fetch(docUrl, { method: 'DELETE', headers: me })).status}`);
+  console.log(`info delete folder: ${(await fetch(dir, { method: 'DELETE', headers: me })).status}`);
+  process.exit(0);
+}
 
 const BASE = 'http://localhost:3200';
 const RUN = Date.now().toString(36);
