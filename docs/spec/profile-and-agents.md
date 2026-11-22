@@ -226,7 +226,9 @@ local name: `default.json`, `work.json`.
 
 ## Signing in as an agent
 
-The contract of the sign-in module (ADR-0008):
+The contract of the sign-in module (ADR-0008), which lives in the
+Node-only package `signin` that `memory-server` and `cli` depend on
+(ADR-0034, proposed):
 
 - Input: the credentials file of one agent.
 - It signs in with `@inrupt/solid-client-authn-node` (ADR-0026):
