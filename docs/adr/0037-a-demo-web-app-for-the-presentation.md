@@ -1,5 +1,5 @@
 ---
-summary: A demo web app for the presentation is built now, in demo/ outside the npm workspace, with Vite, React and TypeScript; its core flow (a user stores a memory, shares it with another user, whose agent loads it into its context) runs live through browser sign-in and our libraries, while the rest may be prepared; it reimplements no rule, is not the owner tool's web app and is deleted when that exists.
+summary: A demo web app for the presentation is built now, in demo/ outside the npm workspace, with Vite, React and TypeScript; its core flow (a user stores a memory, shares it with another user, whose agent loads it into its context) runs live through browser sign-in and our libraries and is shown as a calm animation driven by its real events, with agents as orbs and memory as moving particles; the rest may be prepared; it reimplements no rule, is not the owner tool's web app and is deleted when that exists.
 read_when:
   - Building or changing the demo app, or preparing the presentation and the demo video.
   - Adding a dependency to demo/, or deciding whether code belongs in demo/ or in a package.
@@ -110,6 +110,32 @@ Data:
   a decision such as which items are held back always comes from the
   libraries or from a recording of them.
 
+The visualisation (Lukas, 2026-11-22):
+
+- The demo shows the core flow as an animation that viewers can
+  follow: how a memory is stored, how it is accessed, how it is
+  shared, and what the agents do.
+- Agents are shown as orbs (the Orb of React Bits); a session at work
+  makes its orb move. Memory items travel as visible particles along
+  paths between the actors: user A's agent, the memory server, A's
+  Pod and its topic containers, the review before the first reader,
+  and user B's agent.
+- Every animation is triggered by a real event of the core flow (the
+  result of `remember`, of the sharing, of `recall`), so the picture
+  shows what happened, not a script. An item held back for review
+  stops at the review and moves on only when the owner releases it;
+  an item B's agent recalls leaves A's Pod and enters B's context,
+  marked as data from A.
+- Calm and uncluttered: few actors on screen at a time, one movement
+  per step, short labels, no decoration that carries no information;
+  the motion settings of the operating system ("reduce motion") are
+  respected.
+- Libraries, in `demo/` only: `motion` 14.14.0 (MIT) for the
+  animations; the Orb of React Bits, copied into `demo/` as source as
+  React Bits intends, with its licence notice (MIT with the Commons
+  Clause: use as part of an application is allowed, selling the
+  component is not); `ogl` 1.0.11, which the Orb draws with (WebGL).
+
 Who:
 
 - Both students build it, split by screen, in parallel with the core.
@@ -134,6 +160,14 @@ Who:
   they should hear why.
 - Bad: one more set of dependencies and one more way to sign in to
   keep working until the presentation.
+- Good: the animation makes the invisible parts visible (where a
+  memory lies, the review, who reads it), which a screen of lists
+  cannot.
+- Bad: the animation is extra work beyond the screens; WebGL (the
+  Orb) may run slowly on a weak machine or a projector's laptop.
+- Bad: `ogl` has had no release since 2025-01; React Bits' licence is
+  not plain MIT (Commons Clause), which is fine for the demo and has
+  to be checked again before anything is sold.
 
 ### Limits
 
@@ -154,6 +188,12 @@ Who:
   sign-in as a client without registration, or needs a client
   identifier document (ADR-0031, Later steps); checked when the demo
   signs in for the first time.
+
+### Not verified
+
+- That the Orb runs smoothly on the machine used for the presentation;
+  checked in the run-through (task D.4), with a still image as the
+  fallback if WebGL is too slow.
 
 ## Pros and cons of the options
 
@@ -210,6 +250,11 @@ Who:
 - Bad: labels distract from the story; not needed when the core flow
   is live.
 
+The visualisation was weighed against screens of lists and forms
+only: less work and nothing to slow down, but the flow between the
+actors (where a memory lies, the review, who reads it) stays
+invisible, and that flow is what the presentation is about. Rejected.
+
 Whether the core flow itself may be prepared was also weighed: it
 would make the demo independent of the core's progress, but the
 presentation would then show a function the system may not have,
@@ -226,3 +271,6 @@ which a follow-up question would expose. Rejected.
   (evaluation)
 - Specification 1.5 (`kp ... --json`, PR #101)
 - Inrupt browser sign-in: https://github.com/inrupt/solid-client-authn-js
+- React Bits, Orb: https://reactbits.dev/backgrounds/orb (licence:
+  https://github.com/DavidHDev/react-bits)
+- Motion: https://motion.dev/
