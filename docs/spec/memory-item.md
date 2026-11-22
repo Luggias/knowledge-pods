@@ -9,8 +9,9 @@ read_when:
 # Memory item vocabulary
 
 > **Status:** draft, 2026-11-22. The ADRs this specification rests on
-> are accepted, except ADR-0030 (namespace, provenance of shared items)
-> and ADR-0037 (the empty `@id`), which are proposed; the parts that
+> are accepted, except ADR-0030 (namespace, provenance of shared
+> items), ADR-0035 (the app folder in the addresses) and ADR-0037 (the
+> empty `@id`), which are proposed; the parts that
 > rest on them say so and are proposed too. Five points are open (see
 > "Open points").
 
@@ -24,6 +25,9 @@ read_when:
   validated with Zod.
 - ADR-0030 (proposed): the placeholder namespace; no
   `prov:wasDerivedFrom` on an item others may read.
+- ADR-0035 (proposed): everything of ours lies in the app folder
+  `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
+  relative to it; the full addresses in the examples show it.
 - ADR-0037 (proposed): `@id` is written as the empty string.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
@@ -101,7 +105,7 @@ What the item says:
 | `content` | string | string | yes | Not empty |
 | `subject` | string | IRI | yes | Whom or what the item is about (see Open points) |
 | `tags` | array of strings | strings, unordered | yes | May be empty; no tag twice |
-| `occurredAt` | string | `xsd:dateTime` | episodic only | When the event happened |
+| `occurredAt` | string | `xsd:dateTime` | episodic only | When the event happened. If the content names no time, the time the item was written (ADR-0029), so check 6 refuses no episode from `remember` |
 
 `@id` and `identifier` are not the same. `@id` stands for the address
 of the file in the Pod: the Pod, the container and the file name. It
@@ -115,7 +119,7 @@ that they survive a move (ADR-0016).
 | | Waiting in `/memory/private/` | After the owner confirmed |
 |---|---|---|
 | `@id` in the file | `""` | `""` |
-| What a JSON-LD processor reads | `https://pod.example/amelia/memory/private/8c1f4e2a-….jsonld` | `https://pod.example/amelia/memory/health/8c1f4e2a-….jsonld` |
+| What a JSON-LD processor reads | `https://pod.example/amelia/knowledge-pods/memory/private/8c1f4e2a-….jsonld` | `https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-….jsonld` |
 | `identifier` | `urn:uuid:8c1f4e2a-…` | `urn:uuid:8c1f4e2a-…` |
 
 The file name is not chosen by anyone. When an item is written, the
@@ -209,7 +213,7 @@ specification (not written yet).
 Since `@id` is empty, each example names the address it lies at.
 
 A semantic item, released, in a topic with readers, at
-`https://pod.example/amelia/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
+`https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
 It has no `prov:wasDerivedFrom` (ADR-0030, proposed):
 
 ```json
@@ -240,13 +244,13 @@ It has no `prov:wasDerivedFrom` (ADR-0030, proposed):
   "confidence": 0.92,
   "onwardSharing": "forbidden",
   "releasedAt": "2026-11-05T10:15:00Z",
-  "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-05T10:12:00Z"
 }
 ```
 
 An episodic item in a topic without readers, at
-`https://pod.example/amelia/memory/work/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld`:
+`https://pod.example/amelia/knowledge-pods/memory/work/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld`:
 
 ```json
 {
@@ -276,7 +280,7 @@ An episodic item in a topic without readers, at
   "confidence": 0.97,
   "onwardSharing": "allowed",
   "occurredAt": "2026-11-03T15:00:00Z",
-  "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-03T15:20:00Z",
   "prov:wasDerivedFrom": "https://pod.example/amelia/conversations/2026-11-03-02"
 }
@@ -284,7 +288,7 @@ An episodic item in a topic without readers, at
 
 A procedural item from `remember`, held back and waiting for the
 owner (ADR-0029). It keeps its topic and lies at
-`https://pod.example/amelia/memory/private/5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035.jsonld`:
+`https://pod.example/amelia/knowledge-pods/memory/private/5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035.jsonld`:
 
 ```json
 {
@@ -314,7 +318,7 @@ owner (ADR-0029). It keeps its topic and lies at
   "confidence": 0.88,
   "onwardSharing": "allowed",
   "confirmation": "waiting",
-  "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-20T09:30:00Z",
   "prov:wasDerivedFrom": "https://pod.example/amelia/conversations/2026-11-20-01"
 }
@@ -322,7 +326,7 @@ owner (ADR-0029). It keeps its topic and lies at
 
 A procedural item entered by hand in the owner tool, replacing an
 earlier one, in a topic without readers, at
-`https://pod.example/amelia/memory/work/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld`:
+`https://pod.example/amelia/knowledge-pods/memory/work/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld`:
 
 ```json
 {
@@ -406,7 +410,7 @@ those specifications are merged.
   (WebID) or string", and its examples use `"subject": "project-x"`.
   The context gives `subject` the type `@id`, so a JSON-LD processor
   reads that string as an address relative to the item:
-  `https://pod.example/amelia/memory/project-x/project-x`, a resource
+  `https://pod.example/amelia/knowledge-pods/memory/project-x/project-x`, a resource
   that does not exist (found on 2026-11-21, see "Not verified"). The
   plain JSON our code reads is not affected; the RDF that other Solid
   applications read is. Candidates: allow IRIs only; drop the type
