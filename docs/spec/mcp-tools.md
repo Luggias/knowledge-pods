@@ -326,10 +326,10 @@ recall(query: "how do we merge", topics: ["work"])
 - **Open point:** where the user settings of the memory server are
   kept (a configuration file in the folder of ADR-0023, or variables
   documented in `.env.example`, as the classification endpoint is in
-  ADR-0013). No issue yet.
+  ADR-0013) (#102).
 - **Open point:** what `remember` does when `privacy.md` cannot be
   read (rules 1 and 3 of ADR-0014 need it); hold back every item is
-  the fail-closed candidate. No issue yet.
+  the fail-closed candidate (#103).
 - **Assumption:** the length bounds (8000 characters for `content`,
   1000 for `query`, 200 for a title in the question). To confirm: both
   students.
