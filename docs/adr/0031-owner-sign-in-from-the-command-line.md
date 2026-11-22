@@ -117,6 +117,13 @@ Storage:
 - Bad: the person has to create the credentials by hand on the Solid
   server's account page; the CLI cannot create them without the
   account's password (Option 4).
+- Bad: creating an agent still needs the account's password
+  (ADR-0008: the owner tool creates agent credentials "signed in to
+  their account"). The command line asks for it once per agent
+  creation, keeps it in memory for that procedure and never stores it
+  (specification 1.3). Option 4 is rejected as the way the person
+  signs in, where it would be stored or asked for on every command;
+  for one rare, interactive action it is accepted.
 - Bad: client credentials are a feature of the Community Solid Server
   (ADR-0008); a person whose Pod lies on another server cannot sign
   in this way.
