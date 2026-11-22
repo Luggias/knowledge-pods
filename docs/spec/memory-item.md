@@ -98,6 +98,23 @@ What the item says:
 | `tags` | array of strings | strings, unordered | yes | May be empty; no tag twice |
 | `occurredAt` | string | `xsd:dateTime` | episodic only | When the event happened |
 
+`@id` and `identifier` are not the same. `@id` is the address of the
+file in the Pod: the Pod, the container and the file name. It changes
+when the item is moved. `identifier` is the fixed name of the item and
+never changes; links between items (`supersedes`) name it, so that
+they survive a move (ADR-0016).
+
+| | Waiting in `/memory/private/` | After the owner confirmed |
+|---|---|---|
+| `@id` | `https://pod.example/amelia/memory/private/8c1f4e2a-….jsonld` | `https://pod.example/amelia/memory/health/8c1f4e2a-….jsonld` |
+| `identifier` | `urn:uuid:8c1f4e2a-…` | `urn:uuid:8c1f4e2a-…` |
+
+The file name is not chosen by anyone. When an item is written, the
+code generates a random UUID; it becomes the `identifier` and, with
+`.jsonld`, the file name. It says nothing about the content, because
+everyone who may read a container sees the names of all its items
+(ADR-0011).
+
 What the policy reads:
 
 | Key | JSON | RDF | Req. | Value |
