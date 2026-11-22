@@ -122,12 +122,18 @@ The ACL of `<kp>agents/`:
   acl:mode acl:Read, acl:Write, acl:Control .
 <#public> a acl:Authorization ;
   acl:agentClass foaf:Agent ;
-  acl:accessTo <./> ; acl:default <./> ;
+  acl:default <./> ;
   acl:mode acl:Read .
 ```
 
 - Everyone may read agent documents, since a Solid server reads them
   when an agent signs in (ADR-0007, Limits).
+- Nobody but the owner may list `<kp>agents/`: the public block has
+  `acl:default` and no `acl:accessTo`, so it covers the documents in
+  the container, not the container. A listing would show every role
+  agent, and ADR-0007 keeps the list of roles hidden. Measured: the
+  listing answers 401 without sign-in and 200 for the owner; the agent
+  documents answer 200 without sign-in (spike 7).
 - Only the person writes them, through the owner tool. No agent can
   change its own document (ADR-0005: agents hold no `acl:Control` and
   no write access outside `/memory/`).
@@ -149,9 +155,15 @@ no longer exists (ADR-0009): reported, removal preselected.
 
 The owner tool creates an agent signed in as the person (ADR-0031,
 proposed) and, for the account steps, signed in to the person's CSS
-account (ADR-0008). It asks for the account's email and password once
-per creation, with a hidden prompt, keeps them in memory for this
-procedure only and never stores or logs them.
+account (ADR-0008: "The user creates the client credentials in the
+owner tool, signed in to their account"). It asks for the account's
+email and password once per creation, with a hidden prompt, keeps them
+in memory for this procedure only and never stores or logs them.
+ADR-0031 rejects the account password as the way the person signs in
+(its Option 4), because storing it, or asking for it on every command,
+gives the command line more power than any WebID for as long as it is
+kept; here it is asked for one rare, interactive action and dropped
+when it ends (Lukas, 2026-11-22).
 
 1. Choose the WebID: `default`, or a new `<uuid>` for a role agent.
    The person gives the role a local name (for example `work`); it is
@@ -164,19 +176,25 @@ procedure only and never stores or logs them.
    the account token (`CSS-Account-Token`).
 5. Link the WebID to the account: `POST` to `controls.account.webId`
    with `{ "webId": "<agent WebID>" }`. CSS links a WebID inside a Pod
-   that the same account created without further proof (with the
-   file-based configuration, spike 8). If CSS instead answers 400 and
-   asks for a registration token, the owner tool stops and reports it.
+   that the same account created without further proof, when its
+   configuration uses `storage/location/pod.json` (see "Server
+   configuration"). If CSS instead answers 400 and asks for a
+   registration token, the owner tool stops and reports it.
    It never writes the token into the agent document: CSS keeps the
    token per WebID, not per account, so while it stands in the
    document any account on the server can link the agent WebID, create
    client credentials for it and act as the agent (spike 8).
 6. Create the client credentials: `POST` to
    `controls.account.clientCredentials` with
-   `{ "name": "<local name>", "webId": "<agent WebID>" }`. The answer
-   holds `id`, `secret` and `resource` (the address to delete them).
+   `{ "name": "knowledge-pods <last path segment of the WebID>",
+   "webId": "<agent WebID>" }`, so `default` or the role agent's UUID,
+   never the local name of the role, which the server would otherwise
+   see. The answer holds `id`, `secret` and `resource` (the address to
+   delete them).
 7. Write the credentials file (ADR-0023) with the content below,
-   readable only by the user, and check it.
+   readable only by the user, and check it. If this fails, the owner
+   tool deletes the credentials of step 6 (`DELETE` on `resource`)
+   before it stops, so that no set exists whose secret is lost.
 8. Grant the agent its rights in the person's own Pod (ADR-0005), by
    the ACL rules of specification 1.2.
 9. For the default agent: add `kp:defaultAgent` to the profile.
@@ -185,7 +203,11 @@ procedure only and never stores or logs them.
 
 A step that fails stops the procedure; the owner tool reports which
 step, and a new run starts again at step 1, reusing what exists (an
-existing document, an existing link).
+existing document, an existing link). Before step 6, a new run lists
+the client credentials of the account (`GET` on
+`controls.account.clientCredentials`) and deletes every set named
+for this agent whose `id` is not in the credentials file: those are
+left over from a run that stopped between steps 6 and 7.
 
 The credentials file (ADR-0023):
 
@@ -227,7 +249,9 @@ The owner tool, signed in as the person and to the account:
 1. deletes the client credentials: `DELETE` on `resource`;
 2. removes the agent from the ACLs of the person's own Pod
    (specification 1.2), and, for a role agent, from every role view;
-3. unlinks the WebID from the account;
+3. unlinks the WebID from the account: `DELETE` on the link's
+   address, which `GET` on `controls.account.webId` lists in
+   `webIdLinks` under the WebID;
 4. deletes the agent document;
 5. deletes the credentials file.
 
@@ -244,9 +268,9 @@ then the old one is removed.
 | Situation | Behaviour |
 |---|---|
 | Wrong account email or password | Stop at step 4; nothing changed in the account; the agent document from step 3 stays and is reused on the next run |
-| WebID already linked to this account (400) | Treated as done; go on with step 6 |
-| CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token |
-| WebID linked to another account | Stop; report it; the person resolves it on the CSS account page |
+| WebID already linked to this account (400) | Treated as done; go on with step 6. Told apart by `webIdLinks` of `GET controls.account.webId`, which lists the WebID, not by the text of the 400 |
+| CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token. Told apart by the error message, which names `oidcIssuerRegistrationToken` (CSS 7.3.0, spike 8); whether CSS also returns it as a structured field is not verified |
+| Any other 400 on the link | Stop; report CSS's message. Whether a WebID linked to another account answers differently is not verified |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
 | Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |
@@ -265,13 +289,28 @@ then the old one is removed.
 - The owner tool handles the account password during creation; it is
   in memory for that procedure only.
 
+## Server configuration
+
+The procedure of "Creating an agent" needs a Community Solid Server
+whose configuration imports `css:config/storage/location/pod.json`.
+With `css:config/storage/location/root.json`, which `default.json`
+imports, the server root is the storage of every resource, so CSS does
+not see the Pod as the account's own and asks for a registration token
+(spike 8), at which step 5 stops.
+
+| Where | Configuration | Agents can be created |
+|---|---|---|
+| Automated tests (ADR-0021) | `spikes/css/memory-pod.json`: `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
+| Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
+| Hosted server (ADR-0021) | Not visible | Not known: #70. If it uses `root.json`, agents cannot be created there until its configuration changes; the question is with the supervisors |
+
 ## Verified
 
 `spikes/css/spike7.mjs` against CSS 7.3.0 in memory, locally,
 2026-11-22: 18 of 18 checks with `agents/` and `memory/` at the root
-of the Pod, then 20 of 20 inside the app folder of ADR-0035 (owner-only
-folder ACL, `agents/` public to read below it), with the `pod.json`
-configuration:
+of the Pod, then 23 of 23 inside the app folder of ADR-0035 (owner-only
+folder ACL, `agents/` public to read below it, not listable), with
+`memory-pod.json`:
 
 - an agent document at `<kp>agents/default` and at
   `<kp>agents/<uuid>`, public to read, can be linked to the account
@@ -284,7 +323,9 @@ configuration:
 - without `solid:oidcIssuer` the agent can be linked and signs in, but
   its token is refused on every resource (401);
 - deleting client credentials refuses new sign-ins; a token issued
-  before still reads (valid for 600 seconds).
+  before still reads (valid for 600 seconds);
+- `<kp>agents/` answers 401 to a listing without sign-in and 200 to
+  the owner; the agent documents in it answer 200 without sign-in.
 
 `spikes/css/spike8.mjs`, same day, two configurations:
 
@@ -295,18 +336,10 @@ configuration:
   document (200), gets client credentials for it and writes into the
   first person's `/memory/` as the agent (201). Hence step 5 never
   writes the token;
-- with `@css:config/file.json`, the configuration of `npm run solid`,
-  the same link succeeds at once without a token.
-
-The cause is one import of the configuration:
-`css:config/storage/location/root.json` (in `default.json`, which the
-test harness uses) makes the server root the storage of every
-resource, so CSS does not see the Pod as the account's own;
-`css:config/storage/location/pod.json` (in `file.json`) does. A
-configuration equal to `default.json` with `pod.json` instead, still
-in memory with nothing on disk (ADR-0021), links without a token, and
-spike 7 passes 18 of 18 against it. The test harness
-(`test/solid-server.ts`) therefore starts CSS with that configuration.
+- with `pod.json` (`file.json`, or `memory-pod.json` in memory) the
+  owner's link succeeds at once without a token; a second account is
+  refused, is asked for a token it cannot place in the document, and
+  gets no client credentials that sign in as the agent (3 of 3).
 
 ### Not verified
 
@@ -316,6 +349,9 @@ spike 7 passes 18 of 18 against it. The test harness
 - The N3 Patch on the profile document that CSS created (task 2.1).
 - The error answers of CSS for a WebID linked to another account, and
   for a wrong account password (task 2.1).
+- That `GET` on `controls.account.clientCredentials` names, for each
+  set, the WebID or the name it was created with, which the clean-up
+  of left-over credentials needs (task 2.1).
 - The Windows path of the credentials file (ADR-0023).
 
 ## Examples

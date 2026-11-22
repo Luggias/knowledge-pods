@@ -68,12 +68,14 @@ check('ACL of app folder: owner only', (await put(person, `${APP}.acl`, ttl, `
 
 // The owner writes agents/ readable by everyone (the Solid server must read a WebID document).
 check('create /agents/', (await put(person, `${APP}agents/`, ttl, '')).status, [201, 205]);
-check('ACL of /agents/: owner full, public read', (await put(person, `${APP}agents/.acl`, ttl, `
+// Public read for the documents (acl:default) but not for the container itself (no acl:accessTo),
+// so that nobody can list the role agents (ADR-0007; review of PR #82).
+check('ACL of /agents/: owner full, public read of documents only', (await put(person, `${APP}agents/.acl`, ttl, `
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
 @prefix foaf: <http://xmlns.com/foaf/0.1/> .
 <#owner> a acl:Authorization ; acl:agent <${personWebId}> ; acl:accessTo <./> ; acl:default <./> ;
   acl:mode acl:Read, acl:Write, acl:Control .
-<#public> a acl:Authorization ; acl:agentClass foaf:Agent ; acl:accessTo <./> ; acl:default <./> ;
+<#public> a acl:Authorization ; acl:agentClass foaf:Agent ; acl:default <./> ;
   acl:mode acl:Read .`)).status, [201, 205]);
 
 const agentTtl = (webId, withIssuer) => `
@@ -90,6 +92,9 @@ for (const [id, issuer] of [[defaultId, true], [roleId, true], [noIssuerId, fals
   await put(person, id.split('#')[0], ttl, agentTtl(id, issuer));
 }
 check('agent document readable without sign-in', (await fetch(defaultId.split('#')[0])).status, 200);
+check('role agent document readable without sign-in', (await fetch(roleId.split('#')[0])).status, 200);
+check('agents/ cannot be listed without sign-in', (await fetch(`${APP}agents/`)).status, 401);
+check('the owner lists agents/', (await fetch(`${APP}agents/`, { headers: person })).status, 200);
 
 // Link the agent WebIDs to the account, then create client credentials for them.
 // CSS asks for an ownership proof: a registration token as a triple in the WebID document.

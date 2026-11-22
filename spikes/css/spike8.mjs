@@ -113,6 +113,16 @@ const msg = first.ok ? '' : (await j(first)).message;
 console.log(`info owner account, first link: ${first.status}${first.ok ? ' (no proof needed)' : ''}`);
 const tok = msg.match(/oidcIssuerRegistrationToken> "([^"]+)"/)?.[1];
 
+if (first.ok) {
+  // pod.json: the owner's account linked without a token. Another account must not.
+  const other = await link(attacker, agentId);
+  const otherMsg = other.ok ? '' : ((await j(other)).message || '');
+  check('other account cannot link the agent WebID', other.ok, false);
+  check('other account is asked for a token it cannot place', /oidcIssuerRegistrationToken/.test(otherMsg), true);
+  const t = await token(await cc(attacker, agentId));
+  check('other account gets no token for the agent WebID', t, null);
+}
+
 if (tok) {
   // (b) The attacker asks for the same WebID: same token?
   const aMsg = (await j(await link(attacker, agentId))).message || '';
