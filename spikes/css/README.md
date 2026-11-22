@@ -16,6 +16,7 @@ do not decide the stack (#5).
 | `spike4.mjs` | Inbox via `acl:Append`, contact agent with its own WebID | #40, ADR-0018 | local 22 of 22, hosted 13 of 13 |
 | `spike5.mjs` | `If-Match` on `.acl` and group documents; one block per group with `rdfs:seeAlso`; WebID in several blocks | #9, ADR-0003, ADR-0009 | 25 of 25 local and hosted, see `hosted-result-spike5.txt` |
 | `spike6.mjs` | Decisions 2 and 4 from #9 (now in ADR-0009): group document as desired state (interrupted removal, next run, hand edits, second device), check of entered agents against profile and role view. Contains a minimal owner tool; uses `n3`, which comes with CSS | #9, ADR-0003, ADR-0007, ADR-0009 | 26 of 26 local and hosted, see `hosted-result-spike6.txt` |
+| `spike7.mjs` | Agent WebID documents inside the person's Pod (`/agents/default`, `/agents/<uuid>`): link to the account, client credentials, sign-in, rights in `/memory/`; `solid:oidcIssuer` required?; deleting credentials. Runs against an in-memory CSS 7.3.0 on port 3200 (`npx community-solid-server -p 3200 -b http://localhost:3200/`), no seed needed | #70, ADR-0008, specification 1.3 | 18 of 18 local on 7.3.0; linking needs the registration token; without `solid:oidcIssuer` tokens are refused (401); an issued token stays valid for its 600 s after deletion. Not run on the hosted server |
 
 ## Re-run on 7.3.0
 

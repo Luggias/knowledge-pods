@@ -1,0 +1,324 @@
+---
+summary: How a person's profile names their default agent, what an agent's WebID document in /agents/ of the person's Pod contains, how the owner tool creates, checks and removes an agent and its client credentials on Community Solid Server 7.3.0, and how an agent signs in.
+read_when:
+  - Implementing sign-in (task 2.1), the sign-in module or the agent commands of the owner tool.
+  - Creating, checking or removing an agent, or reading another person's profile.
+  - Writing tests that set up accounts, Pods and agents.
+---
+
+# Profile and agents
+
+Specification 1.3 of the plan. It defines formats and procedures
+within the ADRs below and decides nothing of its own
+(`docs/agents/documentation.md`).
+
+Rests on: ADR-0005 (agents and roles), ADR-0007 (profile and role
+views), ADR-0008 (client credentials, sign-in module), ADR-0021
+(Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
+agent), all accepted. Parts that rest on proposed ADRs say so:
+ADR-0030 (namespace) and ADR-0031 (the person's sign-in); while those
+are proposed, these parts are proposed too.
+
+Evidence: `spikes/css/spike7.mjs`, run against CSS 7.3.0 locally
+(18 of 18 checks), see "Verified" below.
+
+## Terms and prefixes
+
+| Prefix | IRI |
+|---|---|
+| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0011, ADR-0030 proposed) |
+| `prov:` | `http://www.w3.org/ns/prov#` |
+| `solid:` | `http://www.w3.org/ns/solid/terms#` |
+| `acl:` | `http://www.w3.org/ns/auth/acl#` |
+| `foaf:` | `http://xmlns.com/foaf/0.1/` |
+
+Terms of our own defined here (specification 1.1 lists them in the
+vocabulary and links here):
+
+| Term | Domain | Range | Meaning |
+|---|---|---|---|
+| `kp:defaultAgent` | the person's WebID | an agent WebID | The person's default agent (ADR-0005). Exactly one |
+| `kp:contactAgent` | the person's WebID | an agent WebID | The person's contact agent (ADR-0018). After the prototype; not written in the prototype |
+
+Reused terms: `prov:SoftwareAgent` (the type of an agent),
+`prov:actedOnBehalfOf` (agent to person), `solid:oidcIssuer` (the
+identity provider of a WebID).
+
+## Addresses
+
+For a Pod at `<pod>` (for example `https://server.example/lukas/`):
+
+| Identity | WebID | Document |
+|---|---|---|
+| Person | `<pod>profile/card#me` (created by CSS with the Pod) | `<pod>profile/card` |
+| Default agent | `<pod>agents/default#id` | `<pod>agents/default` |
+| Role agent | `<pod>agents/<uuid>#id` | `<pod>agents/<uuid>` |
+| Contact agent (after the prototype) | `<pod>agents/contact#id` | `<pod>agents/contact` |
+
+- `<uuid>` is a random UUID (version 4), lowercase, chosen when the
+  role agent is created and never changed. The address of a role agent
+  says nothing about the role (ADR-0007): the document is readable by
+  everyone, and its address appears as the author of every item the
+  agent writes (ADR-0011).
+- The default agent and the contact agent are named in the public
+  profile anyway, so their names say nothing new.
+- The container `<pod>agents/` holds agent documents only.
+
+## The person's profile
+
+The owner tool adds to the profile document, and changes nothing else
+in it:
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<#me> kp:defaultAgent <https://server.example/lukas/agents/default#id> .
+```
+
+Invariants:
+
+- The profile names exactly one `kp:defaultAgent`.
+- The profile names no role agent and no role (ADR-0007). Role agents
+  are listed only in role views (specification 1.2).
+- The owner tool writes the triple with an N3 Patch
+  (`solid:InsertDeletePatch`), so that triples written by CSS or other
+  applications stay untouched.
+
+## The agent document
+
+Every agent document holds exactly these three triples about the
+agent, and nothing else:
+
+```turtle
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix solid: <http://www.w3.org/ns/solid/terms#> .
+
+<#id> a prov:SoftwareAgent ;
+  prov:actedOnBehalfOf <https://server.example/lukas/profile/card#me> ;
+  solid:oidcIssuer <https://server.example/> .
+```
+
+- `prov:actedOnBehalfOf` names the person's WebID.
+- `solid:oidcIssuer` names the CSS that issues the agent's tokens, the
+  base URL of the server with a trailing slash. It is required: CSS
+  refuses the token of an agent whose document lacks it on every
+  resource (401, spike 7).
+- No name, label or description. What a role stands for is written
+  only in role views (ADR-0007).
+- During creation the document briefly holds a fourth triple, the
+  registration token of CSS (see "Creating an agent"). It is removed
+  in the same procedure.
+
+The ACL of `<pod>agents/`:
+
+```turtle
+@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+
+<#owner> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/profile/card#me> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write, acl:Control .
+<#public> a acl:Authorization ;
+  acl:agentClass foaf:Agent ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read .
+```
+
+- Everyone may read agent documents, since a Solid server reads them
+  when an agent signs in (ADR-0007, Limits).
+- Only the person writes them, through the owner tool. No agent can
+  change its own document (ADR-0005: agents hold no `acl:Control` and
+  no write access outside `/memory/`).
+
+## Checking that an agent belongs to a person
+
+An agent belongs to a person only when both sides say so:
+
+1. the person names the agent: in the profile (`kp:defaultAgent`) or
+   in the role view the person showed (ADR-0007, specification 1.2);
+2. the agent document names the person in `prov:actedOnBehalfOf`.
+
+The owner tool runs this check when an owner enters a contact
+(ADR-0007) and when it compares the agents entered as readers on every
+run (ADR-0009). An agent that fails it is treated like an agent that
+no longer exists (ADR-0009): reported, removal preselected.
+
+## Creating an agent
+
+The owner tool creates an agent signed in as the person (ADR-0031,
+proposed) and, for the account steps, signed in to the person's CSS
+account (ADR-0008). It asks for the account's email and password once
+per creation, with a hidden prompt, keeps them in memory for this
+procedure only and never stores or logs them.
+
+1. Choose the WebID: `default`, or a new `<uuid>` for a role agent.
+   The person gives the role a local name (for example `work`); it is
+   used for the credentials file and the role view, never in the Pod's
+   addresses.
+2. Create `<pod>agents/` and its ACL if they are missing.
+3. Write the agent document (three triples).
+4. Sign in to the account: `GET <server>/.account/`, then `POST` to
+   `controls.password.login` with email and password; the answer holds
+   the account token (`CSS-Account-Token`).
+5. Link the WebID to the account: `POST` to `controls.account.webId`
+   with `{ "webId": "<agent WebID>" }`. If CSS answers 400 asking for a
+   registration token, add the triple
+   `<#id> solid:oidcIssuerRegistrationToken "<token>"` to the agent
+   document, send the same request again, and remove the triple. CSS
+   7.3.0 asked for the token even for a WebID inside a Pod of the same
+   account (spike 7).
+6. Create the client credentials: `POST` to
+   `controls.account.clientCredentials` with
+   `{ "name": "<local name>", "webId": "<agent WebID>" }`. The answer
+   holds `id`, `secret` and `resource` (the address to delete them).
+7. Write the credentials file (ADR-0023) with the content below,
+   readable only by the user, and check it.
+8. Grant the agent its rights in the person's own Pod (ADR-0005), by
+   the ACL rules of specification 1.2.
+9. For the default agent: add `kp:defaultAgent` to the profile.
+10. Sign in once as the agent (below) and read `<pod>memory/` as a
+    check. Only then does the agent count as created.
+
+A step that fails stops the procedure; the owner tool reports which
+step, and a new run starts again at step 1, reusing what exists (an
+existing document, an existing link).
+
+The credentials file (ADR-0023):
+
+```json
+{
+  "webId": "https://server.example/lukas/agents/default#id",
+  "issuer": "https://server.example/",
+  "id": "<client credentials id>",
+  "secret": "<client credentials secret>",
+  "resource": "<address of the client credentials in the account>"
+}
+```
+
+All five fields are strings and required. The file is named after the
+local name: `default.json`, `work.json`.
+
+## Signing in as an agent
+
+The contract of the sign-in module (ADR-0008):
+
+- Input: the credentials file of one agent.
+- It requests a token at `<issuer>.oidc/token` with
+  `grant_type=client_credentials&scope=webid`, `id` and `secret` as
+  HTTP Basic credentials (each URL-encoded).
+- It checks that the `webid` claim of the access token equals `webId`
+  in the file, and refuses to go on otherwise.
+- It hands out a `fetch` that sends the token with every request and
+  renews it before it expires. CSS 7.3.0 issues tokens for 600 seconds
+  (spike 7).
+- The person signs in to the owner commands the same way, with the
+  credentials from the keychain instead of a file (ADR-0031,
+  proposed).
+
+## Removing an agent
+
+The owner tool, signed in as the person and to the account:
+
+1. deletes the client credentials: `DELETE` on `resource`;
+2. removes the agent from the ACLs of the person's own Pod
+   (specification 1.2), and, for a role agent, from every role view;
+3. unlinks the WebID from the account;
+4. deletes the agent document;
+5. deletes the credentials file.
+
+Grants that other owners made to the agent stay until those owners
+remove them (ADR-0007, Limits); their owner tool reports the agent as
+gone, since its document no longer exists (ADR-0009).
+
+The default agent cannot be removed, only replaced (ADR-0005): a new
+default agent is created first, the profile is changed to name it,
+then the old one is removed.
+
+## Errors
+
+| Situation | Behaviour |
+|---|---|
+| Wrong account email or password | Stop at step 4; nothing changed in the account; the agent document from step 3 stays and is reused on the next run |
+| WebID already linked to this account (400) | Treated as done; go on with step 6 |
+| WebID linked to another account | Stop; report it; the person resolves it on the CSS account page |
+| Credentials file readable by others | The sign-in module refuses (ADR-0023) |
+| `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
+| Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |
+| Agent document without `solid:oidcIssuer` | Every request is refused with 401; the owner tool rewrites the document |
+| Check of person and agent fails | The agent counts as gone (ADR-0009) |
+
+## Limits
+
+- Deleting client credentials refuses new sign-ins at once, but an
+  access token issued before stays valid until it expires, up to 600
+  seconds on CSS 7.3.0 (spike 7). Ending an agent's access therefore
+  takes effect within ten minutes, not at once (ADR-0008).
+- The account steps (link, client credentials) are an interface of
+  CSS, not of Solid; on another Solid server this procedure does not
+  apply (ADR-0008, ADR-0021).
+- The owner tool handles the account password during creation; it is
+  in memory for that procedure only.
+
+## Verified
+
+`spikes/css/spike7.mjs` against CSS 7.3.0 in memory, locally,
+2026-11-22 (18 of 18 checks):
+
+- an agent document at `<pod>agents/default` and at
+  `<pod>agents/<uuid>`, public to read, can be linked to the account
+  (with the registration token) and gets client credentials;
+- the agent signs in as its own WebID, writes and reads in `/memory/`
+  with `acl:Read` and `acl:Write`, and can neither read nor write the
+  ACL (403);
+- without `solid:oidcIssuer` the agent can be linked and signs in, but
+  its token is refused on every resource (401);
+- deleting client credentials refuses new sign-ins; a token issued
+  before still reads (valid for 600 seconds).
+
+### Not verified
+
+- The same on the hosted server, whose version is not visible (#70).
+- The N3 Patch on the profile document that CSS created (task 2.1).
+- The error answers of CSS for a WebID linked to another account, and
+  for a wrong account password (task 2.1).
+- The Windows path of the credentials file (ADR-0023).
+
+## Examples
+
+Lukas creates his default agent:
+
+```text
+$ kp agent add --default
+Account email: ••••
+Account password: ••••
+Created agent default: https://server.example/lukas/agents/default#id
+Credentials stored for "default"; signed in and read /memory/: ok
+```
+
+Lukas creates a role agent for work:
+
+```text
+$ kp agent add work
+Account email: ••••
+Account password: ••••
+Created agent work: https://server.example/lukas/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id
+Credentials stored for "work"; signed in and read /memory/: ok
+Shown to nobody yet; choose who sees it with "kp contact show-role"
+```
+
+The command names stand for specification 1.5 (owner tool commands),
+which fixes them.
+
+## Links
+
+- ADR-0005, ADR-0007, ADR-0008, ADR-0021, ADR-0023; ADR-0030 and
+  ADR-0031 (proposed)
+- Specification 1.2 (Pod layout: ACLs of `/memory/`, role views) and
+  1.5 (owner tool commands), not written yet
+- Solid-OIDC: https://solidproject.org/TR/oidc
+- CSS account API:
+  https://communitysolidserver.github.io/CommunitySolidServer/latest/usage/account/json-api/
+- CSS client credentials:
+  https://communitysolidserver.github.io/CommunitySolidServer/latest/usage/client-credentials/
+- PROV-O: https://www.w3.org/TR/prov-o/
