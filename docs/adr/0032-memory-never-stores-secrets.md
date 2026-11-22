@@ -8,7 +8,7 @@ read_when:
 
 # 0032. Memory never stores secrets
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-21
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #62

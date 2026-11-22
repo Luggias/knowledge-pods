@@ -74,10 +74,10 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, accepted | Every sign-in |
 | Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
-| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, proposed | Test scenarios |
-| Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, proposed | Specification 1.1 |
-| Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, proposed | Specification 1.5, owner commands |
-| Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, proposed | Specification 1.4, task 3.1 |
+| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, accepted | Test scenarios |
+| Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, accepted | Specification 1.1 |
+| Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, accepted | Specification 1.5, owner commands |
+| Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
@@ -201,9 +201,7 @@ errors, examples.
 | Part | Blocked by | Issue |
 |---|---|---|
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
-| Test scenarios | ADR-0033 proposed | #13 |
-| Specifications 1.1, 1.4, 1.5 | ADR-0030, ADR-0032, ADR-0031 proposed | #68, #62, #64 |
-| Task 2.1 (sign-in, Solid access as an agent) | ADR-0034 proposed (home of the sign-in module); specification 1.3 not merged | PR #81, PR #82 |
+| Task 2.1 (sign-in, Solid access as an agent) | Specification 1.3 not merged | PR #82 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 

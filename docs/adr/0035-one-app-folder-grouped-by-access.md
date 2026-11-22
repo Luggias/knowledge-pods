@@ -8,7 +8,7 @@ read_when:
 
 # 0035. One app folder, grouped by access
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; raised while drafting specification 1.2

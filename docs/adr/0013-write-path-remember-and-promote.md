@@ -8,7 +8,7 @@ read_when:
 
 # 0013. Write path: remember and promote
 
-- Status: accepted
+- Status: accepted, amended by ADR-0030 and ADR-0032
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11
@@ -67,6 +67,8 @@ classifies with its own LLM call (Option 1).
 The model calls it on its own judgement from the tool description, or
 because the user asked. The memory server then:
 
+   (Amended by ADR-0032: before this step, the content is checked for
+   secrets; on a match nothing below runs.)
 1. splits the content into single facts and classifies each: one
    topic from the owner's list (ADR-0002), a sensitivity and a
    confidence, and the remaining fields of ADR-0011. Both happen in
@@ -132,7 +134,8 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
   to name it.
 - `promote` with a target in the Project Pod copies the item. The copy
   names the promoting agent as its author and the original item as
-  its source; the original stays in the member's Pod.
+  its source; the original stays in the member's Pod. (Amended by
+  ADR-0030: the copy names no source.)
 - Every write into the Project Pod is confirmed by the user
   (ADR-0014).
 

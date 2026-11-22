@@ -72,10 +72,10 @@ Our components are written in TypeScript on Node.js (ADR-0026), in one
 npm workspace: the libraries `core`, `memory` and `owner-tool`, which
 run in Node and in a browser and receive an authenticated `fetch`, and
 the entry packages `memory-server` and `cli`. The memory server does
-not contain the code that writes ACLs (ADR-0027). Proposed: both entry
-packages sign in through a Node-only package `signin`, the one
-sign-in module of ADR-0008 (ADR-0034). Proposed: everything of ours in
-a Pod lies in `/knowledge-pods/`, grouped by who may read it, and the
+not contain the code that writes ACLs (ADR-0027). Both entry packages
+sign in through a Node-only package `signin`, the one sign-in module
+of ADR-0008 (ADR-0034). Everything of ours in a Pod lies in
+`/knowledge-pods/`, grouped by who may read it, and the
 paths in these documents (`/memory/...`) are relative to that folder
 (ADR-0035). The command line
 covers memory and every action of the owner tool, permanently; a
@@ -181,9 +181,8 @@ flowchart LR
 Open points of single components stand in their ADRs. Those that cut
 across components:
 
-- **Open point:** the primary use case; proposed: the software team,
-  with the personal assistant instantiated conceptually (ADR-0033,
-  #13).
+- The primary use case is the software team; the personal assistant is
+  instantiated conceptually (settled: ADR-0033).
 
 ## Links
 
