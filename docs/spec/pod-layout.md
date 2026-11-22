@@ -55,7 +55,7 @@ except `privacy.md` is Turtle.
     <sha256 of an agent WebID>.ttl
   role-views/                     owner only; each document its own ACL
     <sha256 of a person WebID>.ttl
-  agents/                         public read (specification 1.3)
+  agents/                         documents public, not listable (spec 1.3)
     default, <uuid>, contact
 ```
 
@@ -338,7 +338,7 @@ owner's Pod (ADR-0007).
 
 - **Open point:** where the memory server's proposals of a new topic
   are kept (ADR-0002 lets it propose); specification 1.4 or the owner
-  tool's. No issue yet.
+  tool's (#104).
 - **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
   after the prototype (#36).
 - Setting up a Pod in this layout is done by the owner tool, which
