@@ -75,7 +75,7 @@ Inside, grouped by who may read:
 | `owner/` | Group documents, the address book | The owner only (ADR-0003, ADR-0007) | The owner tool |
 | `grants/` | One grant directory per reading agent (ADR-0004, proposed) | Each document: that agent and its person | The owner tool |
 | `role-views/` | One role view per contact (ADR-0007) | Each document: that contact | The owner tool |
-| `agents/` | WebID documents of the owner's agents | Everyone (ADR-0007, Limits) | The owner tool |
+| `agents/` | WebID documents of the owner's agents | Each document: everyone (ADR-0007, Limits); the listing of the container: the owner only, so that the list of role agents stays hidden (specification 1.3) | The owner tool |
 
 - File names, formats and the address scheme of grant directories and
   role views belong to specification 1.2.
