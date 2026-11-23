@@ -72,10 +72,13 @@ the Pod, which the owner tool writes and the agents only read
 missing or invalid, the defaults apply and every result carries the
 warning `settings-defaults`.
 
-Start values (the owner's WebID and Pod, the agent's name, the
-endpoint and model of the classification) are not settings: they lie
-in the local configuration file, which environment variables override
-(ADR-0039, proposed).
+Start values (the owner's WebID and Pod, the endpoint and model of the
+classification, the name of the default agent) are not settings: they
+lie in the local configuration file, which environment variables
+override (ADR-0039, proposed; keys and names in specification 1.5).
+The agent a memory server signs in as is named when it starts, by the
+variable `KP_AGENT` in the harness's MCP configuration (ADR-0023); the
+file only gives the name used when none is named.
 
 ## `remember`
 
