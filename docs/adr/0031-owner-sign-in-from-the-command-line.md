@@ -75,8 +75,9 @@ Storage:
 - The id and the secret lie in the operating system's keychain (macOS
   Keychain, Windows Credential Manager, the Secret Service on Linux),
   reached through `@napi-rs/keyring`, under one entry per WebID. On
-  macOS the entry is limited to the CLI, so other programs have to ask
-  the user.
+  macOS the entry is limited to Node.js programs: every Node.js script
+  of the user reads it without a prompt, other programs have to ask
+  the user (measured on 2026-11-23, Not verified).
 - They never lie in a file. Where no keychain is available (CI, Linux
   without a Secret Service, for example a server reached over SSH),
   the CLI refuses to store them and says why. The person then cannot
@@ -101,7 +102,8 @@ Storage:
   agents and person.
 - Good: the secret with full control of the Pod is encrypted at rest,
   not in backups of the configuration folder, and on macOS not
-  readable by other programs without the user's consent.
+  readable by programs other than Node.js without the user's
+  consent.
 - Good: scripted runs and the evaluation work through the test
   accounts, without a person and without a keychain.
 - Good: the memory server cannot reach the person's credentials, so a
@@ -133,9 +135,10 @@ Storage:
 - On Linux the Secret Service hands an entry to every process of the
   user's session once the keyring is unlocked; on Windows the
   Credential Manager does the same for processes of the user. Only
-  macOS limits the entry to one program. The keychain protects the
-  secret at rest and in backups, not against a malicious process that
-  runs as the user on Linux or Windows.
+  macOS limits the entry, and only to Node.js programs: any Node.js
+  script that runs as the user reads it without a prompt. The keychain
+  protects the secret at rest and in backups, not against a malicious
+  process that runs as the user (on macOS, a Node.js one).
 - Whoever has the test accounts' credentials from the environment file
   has full control of those test Pods; they hold no real data.
 
@@ -184,15 +187,18 @@ Storage:
 
 ### Not verified
 
-- That the Community Solid Server 7.3.0 issues client credentials for
-  a person's WebID that holds `acl:Control`, and that a connection
-  signed in with them can write ACLs. Tested so far only for agent
-  WebIDs (#70).
-- That `@napi-rs/keyring` stores and reads an entry from Node.js on
-  macOS without a prompt after the first consent, and on Linux with a
-  Secret Service; checked when the sign-in module is built (#64).
-  Its health (latest release, activity, licence) is checked again when
-  it is added.
+- Checked on Community Solid Server 7.3.0 in memory (spike 7, PR
+  #82): it issues client credentials for a person's WebID that holds
+  `acl:Control`, and a connection signed in with them writes the ACLs
+  of `agents/` and `memory/`. Not checked on the hosted server (#70).
+- Measured on macOS on 2026-11-23 with `@napi-rs/keyring` 2.1.2 (a
+  dummy entry, deleted again): another Node.js script reads the entry
+  without a prompt, also under another Node.js version; another
+  program (`security find-generic-password`) waits for the user's
+  consent. Not checked: Linux with a Secret Service; checked when the
+  person's sign-in is built (#109).
+- Health of `@napi-rs/keyring`, checked on npm on 2026-11-23: version
+  2.1.2 of 2026-10-19, MIT.
 - The Windows path: built but not tested, as in ADR-0023.
 
 ## Pros and cons of the options
@@ -244,7 +250,7 @@ Storage:
 ### Option b: The operating system's keychain
 
 - Good: encrypted at rest; not in backups of the configuration folder;
-  on macOS limited to the CLI; the established place for such a
+  on macOS limited to Node.js programs; the established place for such a
   secret; the library was already chosen in ADR-0023.
 - Bad: a native dependency and three platforms to test; no keychain in
   CI or on Linux without a Secret Service; on Linux and Windows other

@@ -65,12 +65,18 @@ MIT-licensed and the smallest of the candidates.
 
 ### Consequences
 
-- Good: best quality in the benchmark, fast enough per request, no
-  dependencies; the open point of ADR-0017 and ADR-0026 on the
-  library is settled.
+- Good: the most first hits in the benchmark, fast enough per
+  request, no dependencies; the open point of ADR-0017 and ADR-0026 on
+  the library is settled.
+- Bad: the lead is thin: 12 queries, the fuzzy setting was tuned on
+  the same 12, and the next library is one query behind (10 against 9
+  of 12).
 - Good: the interface keeps the choice reversible.
 - Bad: MiniSearch has had no release and no commit since 2025-09-16
-  and one maintainer; a security fix may not come.
+  and one maintainer; a security fix may not come. This goes against
+  the health rule for new dependencies in `AGENTS.md` (a recent
+  release); it is accepted because the `search()` interface limits a
+  replacement to one file.
 - Bad: one more runtime dependency.
 
 ### Limits

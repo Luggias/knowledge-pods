@@ -78,12 +78,14 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, proposed | Specification 1.1 |
 | Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, proposed | Specification 1.5, owner commands |
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, proposed | Specification 1.4, task 3.1 |
+| Home of the sign-in module | none (readiness of task 2.1) | A Node-only package `signin` that `memory-server` and `cli` depend on | ADR-0034, proposed | Task 2.1 |
+| Where our documents lie in a Pod | none (specification 1.2) | One app folder `/knowledge-pods/`, grouped by who may read | ADR-0035, proposed | Specifications 1.1 to 1.5, task 2.0 |
 | Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
 | Memory types in scope | #7 | Semantic, episodic and procedural; episodes only added; a rule from `remember` in effect only after the owner confirmed it | ADR-0029, accepted 2026-11-21; type rules in M3 (task 3.6) | Specification 1.1, task 3.6 |
-| Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
+| Limits of `recall` and the search library | #14, #33 | Limits: user settings with conservative defaults (specification 1.4), measured in the evaluation; library: MiniSearch behind `search()`, Orama as the fallback | ADR-0036, proposed (library); specification 1.4 (limits) | Specification 1.4, task 2.2 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
 
