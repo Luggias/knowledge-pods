@@ -15,10 +15,9 @@ within the ADRs below and decides nothing of its own
 Rests on: ADR-0005 (agents and roles), ADR-0007 (profile and role
 views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
-agent), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0030 (namespace), ADR-0031 (the person's sign-in) and ADR-0035
-(the app folder); while those are proposed, these parts are proposed
-too.
+agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
+ADR-0034 (the `signin` package) and ADR-0035 (the app folder), all
+accepted.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -27,7 +26,7 @@ Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 
 | Prefix | IRI |
 |---|---|
-| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0011, ADR-0030 proposed) |
+| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0011, ADR-0030) |
 | `prov:` | `http://www.w3.org/ns/prov#` |
 | `solid:` | `http://www.w3.org/ns/solid/terms#` |
 | `acl:` | `http://www.w3.org/ns/auth/acl#` |
@@ -48,7 +47,7 @@ identity provider of a WebID).
 ## Addresses
 
 For a Pod at `<pod>` (for example `https://server.example/lukas/`),
-`<kp>` is the app folder `<pod>knowledge-pods/` (ADR-0035, proposed).
+`<kp>` is the app folder `<pod>knowledge-pods/` (ADR-0035).
 Paths written as `/memory/...` below are relative to it.
 
 | Identity | WebID | Document |
@@ -153,8 +152,8 @@ no longer exists (ADR-0009): reported, removal preselected.
 
 ## Creating an agent
 
-The owner tool creates an agent signed in as the person (ADR-0031,
-proposed) and, for the account steps, signed in to the person's CSS
+The owner tool creates an agent signed in as the person (ADR-0031)
+and, for the account steps, signed in to the person's CSS
 account (ADR-0008: "The user creates the client credentials in the
 owner tool, signed in to their account"). It asks for the account's
 email and password once per creation, with a hidden prompt, keeps them
@@ -230,7 +229,7 @@ local name: `default.json`, `work.json`.
 
 The contract of the sign-in module (ADR-0008), which lives in the
 Node-only package `signin` that `memory-server` and `cli` depend on
-(ADR-0034, proposed):
+(ADR-0034):
 
 - Input: the credentials file of one agent.
 - It signs in with `@inrupt/solid-client-authn-node` (ADR-0026):
@@ -247,13 +246,14 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   a request gets 401, that fetch signs in once more with the
   credentials it read, checks the WebID again and repeats the
   request; if signing in fails, the caller gets the 401. A signed-in
-  agent without access gets 403, so a 401 means the token is no longer
-  accepted. The file is read once; the credentials stay in memory
-  for the session.
+  agent without access gets 403, so a 401 usually means the token is
+  no longer accepted. A connection younger than 60 seconds is not
+  renewed: an expired token is older, and a 401 that a new token does
+  not cure (see "Errors") costs at most one sign-in a minute. The file
+  is read once; the credentials stay in memory for the session.
 - `close` ends the session; nothing signs in again after it.
 - The person signs in to the owner commands the same way, with the
-  credentials from the keychain instead of a file (ADR-0031,
-  proposed).
+  credentials from the keychain instead of a file (ADR-0031).
 
 ## Removing an agent
 
@@ -285,8 +285,10 @@ then the old one is removed.
 | CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token. Told apart by the error message, which names `oidcIssuerRegistrationToken` (CSS 7.3.0, spike 8); whether CSS also returns it as a structured field is not verified |
 | Any other 400 on the link | Stop; report CSS's message. Whether a WebID linked to another account answers differently is not verified |
 | No credentials file | The sign-in module stops and names the command that creates the agent |
+| Credentials file exists but cannot be read (permissions of the file or a folder) | The sign-in module stops and names the system's reason; it does not call the file missing |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
-| The Solid server does not answer, or not as an identity provider | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid |
+| The Solid server does not answer | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid |
+| The server answers, but signing in fails otherwise (no identity provider at the address, a token that cannot be checked, for example because of a wrong clock) | The sign-in module stops with the library's reason, never the secret |
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
 | Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |
 | Agent document without `solid:oidcIssuer` | Every request is refused with 401; the owner tool rewrites the document |
@@ -405,7 +407,7 @@ which fixes them.
 ## Links
 
 - ADR-0005, ADR-0007, ADR-0008, ADR-0021, ADR-0023; ADR-0030 and
-  ADR-0031 (proposed)
+  ADR-0031
 - Specification 1.2 (Pod layout: ACLs of `/memory/`, role views) and
   1.5 (owner tool commands), not written yet
 - Solid-OIDC: https://solidproject.org/TR/oidc

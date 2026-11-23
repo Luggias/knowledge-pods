@@ -2,7 +2,7 @@
 // "Signing in as an agent"; ADR-0023 for the credentials file).
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, expect, inject, test } from "vitest";
 import { signIn, SignInError } from "./index.js";
 
@@ -138,6 +138,37 @@ test("tells a server that does not answer from refused credentials", async () =>
   const error = await errorOf(signIn(path));
   expect(error.code).toBe("server-unreachable");
   expect(error.message).toContain("http://127.0.0.1:1/");
+  expect(error.message).not.toContain(owner.secret);
+});
+
+test("reports a credentials file it cannot read, without calling it missing", async () => {
+  const path = ownerFile();
+  chmodSync(path, 0o200);
+  const unreadable = await errorOf(signIn(path));
+  expect(unreadable.code).toBe("credentials-file-unreadable");
+  expect(unreadable.message).toContain(path);
+  chmodSync(path, 0o600);
+  const closedFolder = dirname(path);
+  chmodSync(closedFolder, 0o000);
+  try {
+    const hidden = await errorOf(signIn(path));
+    expect(hidden.code).toBe("credentials-file-unreadable");
+  } finally {
+    chmodSync(closedFolder, 0o700);
+  }
+});
+
+test("a server that answers but is no identity provider is not called down", async () => {
+  const path = credentialsFile({
+    webId: owner.webId,
+    issuer: `${base}owner/`,
+    id: owner.id,
+    secret: owner.secret,
+    resource: owner.resource,
+  });
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("signin-failed");
+  expect(error.message).toContain(`${base}owner/`);
   expect(error.message).not.toContain(owner.secret);
 });
 

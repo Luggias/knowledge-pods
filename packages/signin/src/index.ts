@@ -9,9 +9,11 @@ import { renewing, type Connection } from "./renewing.js";
 /** Why signing in failed; never carries a secret. */
 export type SignInErrorCode =
   | "credentials-file-missing"
+  | "credentials-file-unreadable"
   | "credentials-file-unprotected"
   | "credentials-file-invalid"
   | "server-unreachable"
+  | "signin-failed"
   | "webid-mismatch"
   | "credentials-invalid";
 
@@ -56,11 +58,13 @@ function readCredentials(path: string): Credentials {
   let stats: Stats;
   try {
     stats = statSync(path);
-  } catch {
-    throw new SignInError(
-      "credentials-file-missing",
-      `No credentials file at ${path}. Create the agent first: kp agent add --default, or kp agent add <name> for a role agent.`,
-    );
+  } catch (error) {
+    if (errorCode(error) === "ENOENT")
+      throw new SignInError(
+        "credentials-file-missing",
+        `No credentials file at ${path}. Create the agent first: kp agent add --default, or kp agent add <name> for a role agent.`,
+      );
+    throw unreadable(path, error);
   }
   if ((stats.mode & 0o077) !== 0) {
     throw new SignInError(
@@ -68,9 +72,15 @@ function readCredentials(path: string): Credentials {
       `${path} can be read by other users of this machine. Make it readable by you only: chmod 600 ${path}`,
     );
   }
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    throw unreadable(path, error);
+  }
   let content: unknown;
   try {
-    content = JSON.parse(readFileSync(path, "utf8"));
+    content = JSON.parse(text);
   } catch {
     throw new SignInError(
       "credentials-file-invalid",
@@ -90,15 +100,48 @@ function readCredentials(path: string): Credentials {
   return record as unknown as Credentials;
 }
 
-// The OAuth error of openid-client carries the server's error code in
-// `error` ("invalid_client"); any other failure means that no usable
-// answer arrived.
-function serverRefused(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { error?: unknown }).error === "string"
+function errorCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null
+    ? (error as { code?: unknown }).code
+    : undefined;
+}
+
+function unreadable(path: string, error: unknown): SignInError {
+  const code = errorCode(error);
+  return new SignInError(
+    "credentials-file-unreadable",
+    `${path} exists but cannot be read${typeof code === "string" ? ` (${code})` : ""}. Check the permissions of the file and its folders.`,
   );
+}
+
+// How a failed sign-in ended. openid-client reports the server's OAuth
+// error code in `error` ("invalid_client", RFC 6749 5.2), but also an
+// unexpected HTTP status there ("expected 200 OK, got: 404 Not
+// Found"). No answer at all shows as a system error code, or as the
+// TypeError of fetch with its cause.
+type Failure = "refused" | "no-answer" | "other";
+
+const networkCodes = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+function failure(error: unknown): Failure {
+  const oauth =
+    typeof error === "object" && error !== null
+      ? (error as { error?: unknown }).error
+      : undefined;
+  if (typeof oauth === "string" && /^[a-z_]+$/.test(oauth)) return "refused";
+  const code = errorCode(error);
+  if (typeof code === "string" && networkCodes.has(code)) return "no-answer";
+  if (error instanceof TypeError && error.cause !== undefined)
+    return "no-answer";
+  return "other";
 }
 
 // One sign-in with client credentials, checked against the WebID of
@@ -120,10 +163,17 @@ async function connect(
       clientSecret: credentials.secret,
     });
   } catch (error) {
-    if (serverRefused(error)) throw refused();
+    const how = failure(error);
+    if (how === "refused") throw refused();
+    if (how === "no-answer")
+      throw new SignInError(
+        "server-unreachable",
+        `The Solid server at ${credentials.issuer} did not answer; it may be down, or the address in ${path} may be wrong. Try again later.`,
+      );
+    const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
-      "server-unreachable",
-      `The Solid server at ${credentials.issuer} did not answer as expected; it may be down or the address in ${path} may be wrong. Try again later.`,
+      "signin-failed",
+      `Signing in at ${credentials.issuer} failed: ${detail.replaceAll(credentials.secret, "[secret]")}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
     );
   }
   const webId = session.info.webId;

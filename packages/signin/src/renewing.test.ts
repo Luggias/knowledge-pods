@@ -1,6 +1,7 @@
 // Signing in again when the server no longer accepts the token
 // (review of PR #131, point 1). A connection without a token stands in
 // for one whose token has expired: the server answers both with 401.
+// The clock is the test's, so that a connection's age can be set.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +27,10 @@ beforeAll(async () => {
   expect((await fetch(privateNote)).status).toBe(401);
 });
 
-const expired: Connection = { fetch: globalThis.fetch, close: async () => {} };
+const expired = (): Connection => ({
+  fetch: globalThis.fetch,
+  close: async () => {},
+});
 
 async function signedInConnection(): Promise<Connection> {
   const path = join(folder, `${crypto.randomUUID()}.json`);
@@ -44,12 +48,29 @@ async function signedInConnection(): Promise<Connection> {
   return signIn(path);
 }
 
+// A clock the test moves; the first connection is created at 0.
+function clock() {
+  let now = 0;
+  return {
+    now: () => now,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+
 test("signs in again once on 401 and repeats the request", async () => {
+  const time = clock();
   let signIns = 0;
-  const connection = renewing(expired, async () => {
-    signIns += 1;
-    return signedInConnection();
-  });
+  const connection = renewing(
+    expired(),
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now },
+  );
+  time.advance(600_000);
   expect((await connection.fetch(privateNote)).status).toBe(200);
   expect((await connection.fetch(privateNote)).status).toBe(200);
   expect(signIns).toBe(1);
@@ -57,11 +78,17 @@ test("signs in again once on 401 and repeats the request", async () => {
 });
 
 test("signs in once for requests that get 401 at the same time", async () => {
+  const time = clock();
   let signIns = 0;
-  const connection = renewing(expired, async () => {
-    signIns += 1;
-    return signedInConnection();
-  });
+  const connection = renewing(
+    expired(),
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now },
+  );
+  time.advance(600_000);
   const statuses = await Promise.all(
     [1, 2, 3].map(async () => (await connection.fetch(privateNote)).status),
   );
@@ -70,9 +97,48 @@ test("signs in once for requests that get 401 at the same time", async () => {
   await connection.close();
 });
 
-test("returns the 401 when signing in again fails", async () => {
-  const connection = renewing(expired, () =>
-    Promise.reject(new Error("server down")),
+test("a 401 that a fresh token gets too signs in at most once a minute", async () => {
+  const time = clock();
+  let signIns = 0;
+  const connection = renewing(
+    expired(),
+    () => {
+      signIns += 1;
+      return Promise.resolve(expired());
+    },
+    { now: time.now },
   );
+  time.advance(600_000);
+  for (let i = 0; i < 5; i++)
+    expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(signIns).toBe(1);
+  time.advance(60_000);
   expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(signIns).toBe(2);
+});
+
+test("returns the 401 when signing in again fails", async () => {
+  const time = clock();
+  const connection = renewing(
+    expired(),
+    () => Promise.reject(new Error("server down")),
+    { now: time.now },
+  );
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+});
+
+test("a failing close of the old session does not lose the new one", async () => {
+  const time = clock();
+  const connection = renewing(
+    {
+      fetch: globalThis.fetch,
+      close: () => Promise.reject(new Error("logout failed")),
+    },
+    signedInConnection,
+    { now: time.now },
+  );
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(200);
+  await connection.close();
 });
