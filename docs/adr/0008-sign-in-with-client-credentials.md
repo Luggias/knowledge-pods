@@ -102,10 +102,21 @@ memory server. It would need:
   with client credentials was checked locally on 7.3.0 in the
   toolchain spike (PR #66); one account with two Pods was not re-run
   on 7.3.0 (#70).
-- Not tested: whether the WebID document of an agent can live at a
-  path inside the same Pod as the person's, and whether deleting
-  client credentials ends access at once or only when the issued token
-  expires (#70).
+- Tested locally on 7.3.0 (spike 7, specification 1.3): the WebID
+  document of an agent can live at a path inside the same Pod as the
+  person's, linked to the person's account, when the server's
+  configuration uses `storage/location/pod.json`. Not tested on the
+  hosted server (#70).
+- Tested locally on 7.3.0 (spike 7): deleting client credentials
+  refuses new sign-ins at once; an access token issued before stays
+  valid until it expires, 600 seconds on CSS 7.3.0. See Limits.
+
+### Limits
+
+- "Deleting them on the Solid server ends that agent's access" takes
+  effect for new sign-ins at once and for a token already issued only
+  when it expires: up to 600 seconds on CSS 7.3.0 (spike 7). Ending an
+  agent's access therefore takes up to ten minutes.
 
 ## Pros and cons of the options
 
