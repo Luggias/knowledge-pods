@@ -67,7 +67,9 @@ specification 1.3.
   - `invalid-items`: `recall` left out items that fail a check of
     specification 1.1; the text names how many and in whose Pod;
   - `result-cut`: `recall` cut one item to fit `recall.maxResultChars`
-    (below).
+    (below);
+  - `topic-list-unreadable`: `remember` could not read the topic list
+    and held the content back as one item (step 2).
 
 ## User settings
 
@@ -120,8 +122,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    examples at run time from a prefix and a made-up rest, so that none
    lies in the repository (review of PR #81, points 5 and 11).
 2. Read the topic list and the list of shared topics
-   (specification 1.2). If the topic list cannot be read: error
-   `topic-list-unreadable`. If the list of shared topics cannot be
+   (specification 1.2). If the topic list cannot be read, no topic can
+   be chosen: the whole `content` is held back as one item, as in step
+   3 when the endpoint does not answer, and the result carries the
+   warning `topic-list-unreadable`. If the list of shared topics cannot be
    read, every topic counts as shared. Read `privacy.md` (ADR-0024);
    if it is missing, cannot be read or is invalid, every topic counts
    as in `always_ask` and the result carries the warning
@@ -286,9 +290,10 @@ Result (`structuredContent`):
 - `date` of a non-episodic item is `prov:generatedAtTime`.
 - `unreachable`: Pods that could not be read, with the HTTP status or
   "no answer", so that a missing answer is not read as "nothing
-  shared": no answer, a time-out, or a 5xx status. A 401, 403 or 404
-  on a grant directory means that nothing is shared with the session
-  in that Pod (specification 1.2) and is not listed.
+  shared": no answer, a time-out, a 5xx status, or 401, which means
+  that the session's own sign-in failed. A 403 or 404 on a grant
+  directory means that nothing is shared with the session in that Pod
+  (specification 1.2) and is not listed.
 
 Text rendering:
 
@@ -366,7 +371,6 @@ container.
 | Code | When | State after |
 |---|---|---|
 | `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032, proposed) | Nothing written |
-| `topic-list-unreadable` | The topic list cannot be read (specification 1.2) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
