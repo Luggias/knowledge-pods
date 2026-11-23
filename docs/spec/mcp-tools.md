@@ -16,8 +16,9 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0032 (secrets), ADR-0036 (search library), ADR-0035 (paths),
-ADR-0039 (settings), ADR-0040 (topic proposals).
+ADR-0030 (no provenance link on items others may read), ADR-0032
+(secrets), ADR-0036 (search library), ADR-0035 (paths), ADR-0039
+(settings), ADR-0040 (topic proposals).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -32,15 +33,26 @@ specification 1.3.
   `promote` (ADR-0012). No tool shares, changes access, changes or
   forgets an item.
 - Every tool declares an `inputSchema` and an `outputSchema` (JSON
-  Schema, generated from Zod, ADR-0026) and returns both
-  `structuredContent` (valid against the `outputSchema`) and one
+  Schema, generated from Zod, ADR-0026). A successful result returns
+  both `structuredContent` (valid against the `outputSchema`) and one
   `text` content block that renders it for the model.
-- Invalid input (schema violation) is answered as an MCP protocol error
-  (`-32602`, invalid params) and does nothing.
-- A failure while doing the work is a tool result with `isError: true`,
-  `structuredContent.error = { code, message }`, and the message as
-  text. `code` is one of the codes in "Errors"; `message` names the
-  cause and never contains item content, a secret or a credential.
+- An error result has `isError: true` and one `text` block
+  `<code>: <message>`, and no `structuredContent`: the `outputSchema`
+  describes the successful result, and MCP requires structured results
+  to conform to it. `code` is one of the codes in "Errors"; `message`
+  names the cause and never contains item content, a secret or a
+  credential.
+- Input that does not match the `inputSchema` (a wrong type, a value
+  out of range, a missing parameter) is such an error result, with the
+  code `invalid-input`, so that the model can correct the call: MCP
+  (2025-11-25) counts input validation errors as tool execution
+  errors. Protocol errors are left to the MCP SDK: an unknown tool, a
+  malformed request.
+- An item that fails a check of specification 1.1 is never passed to
+  the model. `recall` leaves it out, in the own Pod and in others; the
+  check before a write (ADR-0016) ignores it; `promote` refuses it with
+  `item-invalid`. The owner tool lists such items (specification
+  1.5).
 - No parameter states that the user agreed to anything (ADR-0015), and
   none sets the role or how confirmation is obtained (ADR-0012).
 - Every successful result has `warnings`, an array of codes, usually
@@ -50,7 +62,11 @@ specification 1.3.
     apply (ADR-0039, proposed);
   - `privacy-unusable`: `remember` or `promote` could not read
     `privacy.md` or found it invalid, so every topic counted as in
-    `always_ask` (ADR-0024).
+    `always_ask` (ADR-0024);
+  - `invalid-items`: `recall` left out items that fail a check of
+    specification 1.1; the text names how many and in whose Pod;
+  - `result-cut`: `recall` cut one item to fit `recall.maxResultChars`
+    (below).
 
 ## User settings
 
@@ -117,7 +133,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029).
 5. Per fact: choose the container by the rules of ADR-0014 and
-   ADR-0029; write the item.
+   ADR-0029; write the item. An item written into a topic on the list
+   of shared topics carries no `prov:wasDerivedFrom` (ADR-0030,
+   proposed; invariant 9 of specification 1.1).
 6. If items are held back and the client declared elicitation, ask
    once for all of them (below) and apply the answers.
 
@@ -147,7 +165,7 @@ Result (`structuredContent`):
 | `facts[].identifier` | string | The item written, or for `unchanged` the item that holds the fact already |
 | `facts[].content` | string | The fact as stored |
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
-| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014) |
+| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); what the stored item holds in `topic` then is open (#79, specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
@@ -168,16 +186,20 @@ mode, after the items are written to `/memory/private/`, inside the
 
 - `message`: `"Your agent wants to store <n> item(s) that others could
   read, or that would become a rule. Choose for each."` followed by,
-  per item, its topic and the readers of the topic (people and groups
-  as the owner named them), or "becomes a rule for your agents" for a
+  per item, its topic and who reads it (Open points: what the memory
+  server can name here), or "becomes a rule for your agents" for a
   procedural item in a topic without readers (ADR-0029).
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
-  each `{ "type": "string", "enum": ["release", "keep private"],
-  "title": "<the fact, at most 200 characters>" }`, all required.
+  each `{ "type": "string", "enum": [...], "title": "<the fact, at most
+  200 characters>" }`, all required. The `enum` is `["release", "keep
+  private"]` for an item in a topic with readers, and `["adopt as
+  rule", "keep private"]` for a procedural item in a topic without
+  readers.
 
 | Answer | Effect |
 |---|---|
 | `accept` with `release` | Moved to its topic container, marked released (ADR-0014) |
+| `accept` with `adopt as rule` | Moved to its topic container and in effect as a rule; not marked released, since nobody reads the topic yet. When the topic gets its first readers, the review of ADR-0014 asks about it again if it meets one of the four rules (ADR-0029) |
 | `accept` with `keep private` | Stays in `/memory/private/`, marked declined (ADR-0015) |
 | `decline` | Every item of the question: declined |
 | `cancel`, time-out, error | Every item: stays waiting |
@@ -189,8 +211,8 @@ Input:
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `query` | string, 1 to 1000 characters | yes | What to look for |
-| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics; never widens (ADR-0017) |
-| `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit` |
+| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
+| `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored |
 
 Steps (ADR-0017): work out the containers (own topics and
 `/memory/private/`; the containers the grant directories of the
@@ -200,13 +222,25 @@ the result; keep nothing.
 
 Selection:
 
-- If the valid items number at most `recall.returnAllUpTo`, all are
-  candidates, ordered by date, newest first.
-- Otherwise the search interface (below) selects at most `limit`,
-  ordered by relevance, then date (ADR-0012).
+- The own confirmed rules come first: they are always candidates and
+  count first towards `recall.maxResultChars`, since a rule cut from
+  the result is silently not followed.
+- If the other valid items number at most `recall.returnAllUpTo`, all
+  are candidates, ordered by date, newest first.
+- Otherwise the search interface (below) selects at most `limit` of
+  them, ordered by relevance, then date (ADR-0012).
 - Items are then added in that order until `recall.maxResultChars`
-  characters of `content` are reached; the rest is counted as
-  `omitted`.
+  characters of `content` are reached. The first item that does not
+  fit whole is cut to the characters left, ends with `[cut]`, and the
+  result carries `result-cut`; every item after it is counted as
+  `omitted`. So an item longer than the whole budget still comes back,
+  in part.
+- Procedural items of the own Pod: confirmed ones in a topic container
+  are `rules`; waiting ones in `/memory/private/` are `proposedRules`;
+  declined ones are never returned.
+- The name of a container in another owner's Pod is shown to the model
+  as its topic only if it passes the identifier rule of specification
+  1.2; otherwise the topic is shown as `null`.
 
 Result (`structuredContent`):
 
@@ -226,7 +260,8 @@ Result (`structuredContent`):
     }
   ],
   "omitted": 0,
-  "unreachable": []
+  "unreachable": [],
+  "warnings": []
 }
 ```
 
@@ -238,8 +273,11 @@ Result (`structuredContent`):
   items, never in `rules` (ADR-0029). Every item carries
   `onwardSharing` (ADR-0012).
 - `date` of a non-episodic item is `prov:generatedAtTime`.
-- `unreachable`: Pods that could not be read, with the HTTP status,
-  so that a missing answer is not read as "nothing shared".
+- `unreachable`: Pods that could not be read, with the HTTP status or
+  "no answer", so that a missing answer is not read as "nothing
+  shared": no answer, a time-out, or a 5xx status. A 401, 403 or 404
+  on a grant directory means that nothing is shared with the session
+  in that Pod (specification 1.2) and is not listed.
 
 Text rendering:
 
@@ -263,9 +301,11 @@ Input:
 | `target` | topic identifier | yes | A topic of the caller's own Pod |
 
 Steps (ADR-0013): find the item by its identifier in the own Pod;
-refuse if it is declined; apply the checks of `remember`; an item from
-`/memory/private/` into a topic with readers always asks; a procedural
-item always asks (ADR-0029); move (ADR-0016).
+refuse if it is declined or fails a check of specification 1.1; apply
+the checks of `remember`; an item from `/memory/private/` into a topic
+with readers always asks; a procedural item always asks (ADR-0029);
+move (ADR-0016). An item moved into a topic on the list of shared
+topics loses `prov:wasDerivedFrom` (ADR-0030, proposed).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
 
@@ -320,7 +360,9 @@ container.
 | `classification-failed` | The classification endpoint does not answer at all | Nothing written |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
-| `topic-unknown` | `promote` or `recall`: a topic not in the owner's list | Unchanged |
+| `topic-unknown` | `promote`: the target is not in the owner's list | Unchanged |
+| `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
+| `invalid-input` | The input does not match the `inputSchema` | Nothing done |
 | `write-incomplete` | A move or write stopped half-way; the message names the items (ADR-0016: two copies, never none) | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
@@ -346,6 +388,7 @@ read is not an error of `recall`: it is listed in `unreachable`.
 
 ```text
 remember(content: "We merge PRs as merge commits. Amelia is allergic to nuts.")
+   (work and health both have readers; health is in always_ask)
 -> facts: [{procedural, work, added, waiting}, {semantic, health, added, waiting}]
    asked: true; the user chose "release" for the first: state released;
    "keep private" for the second: state declined
@@ -357,10 +400,35 @@ remember(content: "We merge PRs as merge commits. Amelia is allergic to nuts.")
 recall(query: "how do we merge", topics: ["work"])
 -> own.rules: ["Pull requests are merged as merge commits ..."]
    others: [{owner: amelia, items: [... onwardSharing: "allowed"]}]
+   warnings: []
 ```
 
 ## Open points
 
+- **Open point:** what the confirmation question can name as the
+  readers of a topic. ADR-0029 asks for the readers, but the memory
+  server cannot know them: agents read neither ACLs nor group
+  documents (ADR-0005), and the list of shared topics names topics,
+  not readers (ADR-0014). Candidates: the owner tool writes the names
+  of the reading groups next to each topic in the list of shared
+  topics (amends ADR-0014); or the question says only that the topic
+  is shared and points to the owner tool (amends ADR-0029). Found in
+  the review of PR #100 (point 1); for a decision by both students.
+- **Open point:** what `remember` does when the classification
+  endpoint does not answer: refuse and write nothing (as above), or
+  keep the content in `/memory/private/` without a topic, where nobody
+  else reads it (review of PR #100, point 13; also raised on PR #84).
+  For a decision by both students; depends on #79.
+- **Open point:** what an item holds in `topic` when no topic could be
+  chosen (#79, specification 1.1).
+- **Assumption:** error results with text only and the code
+  `invalid-input` for input that fails the schema (review of PR #100,
+  points 5 and 6). To confirm: both students.
+- **Assumption:** leaving out items that fail a check of
+  specification 1.1, with the warning `invalid-items`; rules first;
+  cutting one item with `[cut]`; a topic shown as `null` for a
+  container name that fails the identifier rule (review of PR #100,
+  points 7 to 10 and 16). To confirm: both students.
 - **Assumption:** the warnings `settings-defaults` and
   `privacy-unusable` as the way the memory server reports what
   ADR-0024 and ADR-0039 ask it to report. To confirm: both students.
@@ -379,8 +447,8 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Links
 
-- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0032, 0035,
-  0036, 0039, 0040 (proposed)
+- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0030,
+  0032, 0035, 0036, 0039, 0040 (proposed)
 - Specifications 1.1 (items, PR #83), 1.2 (Pod layout, PR #84), 1.3
   (agents, PR #82)
 - MCP tools and structured content:
