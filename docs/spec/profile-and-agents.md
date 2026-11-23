@@ -162,8 +162,10 @@ in memory for this procedure only and never stores or logs them.
 ADR-0031 rejects the account password as the way the person signs in
 (its Option 4), because storing it, or asking for it on every command,
 gives the command line more power than any WebID for as long as it is
-kept; here it is asked for one rare, interactive action and dropped
-when it ends (Lukas, 2026-11-22).
+kept; here it is asked for a rare, interactive action and dropped
+when it ends (Lukas, 2026-11-22). ADR-0031 accepts it for two such
+actions: creating an agent, and creating the person's own credentials
+at sign-in (Option iii, specification 1.5).
 
 1. Choose the WebID: `default`, or a new `<uuid>` for a role agent.
    The person gives the role a local name (for example `work`); it is
