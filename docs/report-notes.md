@@ -405,7 +405,9 @@ locally and on a hosted server, and repeated locally on 7.3.0, the
 version of ADR-0021:
 
 - ACLs are not merged: a topic ACL that does not name the owner locks
-  the owner out of that topic.
+  the owner out of the content of that topic; the owner of the Pod can
+  still read and rewrite the ACL itself (CSS 7.3.0, measured by Amelia
+  on 2026-11-23).
 - `acl:Append` on a container lets a sender create a message and
   denies changing or extending it, as long as it is granted without
   `acl:default` (ADR-0018).

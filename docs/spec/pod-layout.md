@@ -18,8 +18,17 @@ ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
 shared topics), ADR-0024 (`privacy.md`), all accepted. Parts that rest
 on proposed ADRs say so: ADR-0035 (the app folder; the whole layout
 rests on it), ADR-0004 (grant directories), ADR-0030 (namespace),
-ADR-0039 (the preferences document), ADR-0044 (the reading groups in
-the list of shared topics).
+ADR-0039 (the preferences document), ADR-0040 (topic proposals kept
+nowhere), ADR-0041 (removing and renaming a topic), ADR-0044 (the
+reading groups in the list of shared topics).
+
+What the prototype builds: the app folder, `memory/`, `settings/`,
+`agents/`, topic containers and their ACLs with group blocks and
+individual grants, group documents, the topic list, the list of shared
+topics, `privacy.md`, the preferences document, grant directories and
+the address book. Role views belong to role agents, which the plan
+puts after the prototype; they are specified here so that the layout
+does not change later.
 
 Choices made while drafting (Lukas, 2026-11-22): addresses of grant
 directories and role views are derived by SHA-256; every document
@@ -108,9 +117,19 @@ agents (ADR-0005):
 `settings/.acl`: the owner block, and the same agents block with
 `acl:mode acl:Read` only.
 
+When an agent of the owner is added or removed (specification 1.3,
+step 8 of "Creating an agent", and "Removing an agent"), the owner
+tool changes exactly these ACLs: the `#agents` block of `memory/.acl`,
+the `#agents` block of `settings/.acl`, and the `#agents` block of
+every topic container that has an ACL of its own (a topic with
+readers). It reads each back.
+
 Every ACL the owner tool writes names the owner with `acl:Control`:
 ACLs are not merged, so an ACL without the owner locks the owner out
-(spike 1).
+of the content (spike 1). The owner of the Pod can still read and
+rewrite the ACL itself, since CSS lets the Pod's owner control its
+ACLs (measured on CSS 7.3.0, 2026-11-23: 200 and 205); that is how the
+owner tool repairs such an ACL (Errors).
 
 ## Topic containers and their ACL
 
@@ -192,11 +211,14 @@ owner's agents:
 @prefix kp: <https://knowledge-pods.example/vocab#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-<#health> a kp:Topic ; kp:identifier "health" ; rdfs:label "Health" .
-<#food> a kp:Topic ; kp:identifier "food" ; rdfs:label "Food" .
+<#health> a kp:Topic ; kp:topicIdentifier "health" ; rdfs:label "Health" .
+<#food> a kp:Topic ; kp:topicIdentifier "food" ; rdfs:label "Food" .
 ```
 
-- One `kp:Topic` per topic, with the fragment equal to its identifier.
+- One `kp:Topic` per topic, with the fragment equal to its identifier,
+  which `kp:topicIdentifier` also holds as a string. The term is not
+  `kp:identifier`: in specification 1.1 `identifier` is the
+  `urn:uuid:` IRI of an item, and one term has one kind of value.
 - A topic is in the list if and only if its container exists in
   `memory/`, once a run of the owner tool is complete. In between, the
   order is that of ADR-0024, so that `always_ask` never names a topic
@@ -271,6 +293,13 @@ of specification 1.4, one triple each, all optional:
 One per agent WebID entered as a reader:
 `<kp>grants/<sha256 of the agent WebID>.ttl` in the owner's Pod.
 
+A WebID is hashed, and stored by the owner tool, in its normal form:
+scheme and host in lower case, a default port removed, path and
+fragment as written (RFC 3986, section 6.2.2). Otherwise
+`https://Server.example/...` and `https://server.example/...`, one
+WebID, give two names, and the reader finds nothing. Role views use
+the same rule.
+
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .
 
@@ -299,8 +328,15 @@ Its ACL, `<name>.ttl.acl`:
   (ADR-0004).
 - A reader's memory server finds it from the owner's Pod and its own
   agent WebID; the owner's Pod is entered by hand (ADR-0004).
-- A directory with no container left is deleted, not left empty, so
-  that an agent without grants finds nothing (404).
+- A directory with no container left is deleted, not left empty. An
+  agent without grants then gets 403 when signed in and 401 when not,
+  since the missing document falls under the owner-only ACL of `<kp>`
+  (measured on CSS 7.3.0, 2026-11-23). An existing directory answers
+  the same to anyone who may not read it, so the answer does not show
+  whether a document for a WebID exists.
+- The reader's memory server reads 403 and 404 as "no grants in that
+  Pod"; 401 means its own sign-in failed and counts as unreachable
+  (specification 1.4).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
 
@@ -339,7 +375,9 @@ owner's Pod (ADR-0007).
 <#amelia> a vcard:Individual ;
   vcard:fn "Amelia Example" ;
   vcard:nickname "amelia" ;
-  vcard:url <https://server.example/amelia/profile/card#me> ;
+  vcard:url <https://server.example/amelia/profile/card#me> .
+
+<https://server.example/amelia/profile/card#me>
   kp:defaultAgent <https://server.example/amelia/knowledge-pods/agents/default#id> .
 ```
 
@@ -348,8 +386,14 @@ owner's Pod (ADR-0007).
   (ADR-0024).
 - `vcard:url` is the person's WebID, entered once (ADR-0007).
 - `kp:defaultAgent` is the default agent the owner confirmed when the
-  contact was entered; the owner tool compares it with the profile on
+  contact was entered; it hangs on the person's WebID, as in
+  specification 1.3. The owner tool compares it with the profile on
   every run (ADR-0009).
+- For an individual grant, the owner tool knows which agent belongs to
+  which person from here (the default agent) and, for a role agent,
+  from the agent document, whose `prov:actedOnBehalfOf` names the
+  person and is checked both ways (specification 1.3). The overview
+  shows people this way (ADR-0006).
 
 ## Invariants
 
@@ -373,12 +417,13 @@ owner's Pod (ADR-0007).
 | Situation | Behaviour |
 |---|---|
 | `shared-topics.ttl` cannot be read | Memory server treats every topic as shared (ADR-0014) |
-| `topics.ttl` cannot be read | `remember` stores nothing and reports it; classification needs the list (ADR-0013) |
+| `topics.ttl` cannot be read | No topic can be chosen, so `remember` holds the whole content back as one waiting item in `memory/private/`, as for an uncertain classification (ADR-0013, ADR-0014; specification 1.4) |
 | `privacy.md` missing, unreadable or invalid | Every topic counts as in `always_ask`, reported as `privacy-unusable` (ADR-0024; specification 1.4) |
 | `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |
 | A topic name breaks the character rule | The owner tool refuses it |
-| A topic ACL has no `#owner` block | The owner tool rewrites the ACL in full (ADR-0009) |
-| Grant directory not found (404) | The reader has no grants in that Pod |
+| A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
+| Grant directory answers 403 or 404 | The reader has no grants in that Pod |
+| Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
 
 ## Open points
@@ -399,14 +444,27 @@ owner's Pod (ADR-0007).
   of the plan, decided by Lukas on 2026-11-22). The command is
   specification 1.5. Until then, a test helper builds the same layout.
 
+## Verified
+
+Built as one Pod in this layout on CSS 7.3.0 in memory
+(`memory-pod.json`) by Amelia on 2026-11-23, review of PR #84:
+
+- The app folder is closed; a grant directory with its own ACL and a
+  topic with a group block work: the reader reads the shared topic
+  (200), another account does not (403), and the reader can neither
+  read the group document nor list `memory/` (403).
+- A relative `rdfs:seeAlso` (`<../../owner/groups/team.ttl#group>`) is
+  kept as written: PUT 201, read back unchanged.
+- An existing and a missing grant directory answer the same to anyone
+  who may not read them (403 signed in, 401 not). Role views have the
+  same ACL form, which answers the "Not verified" point of ADR-0007 for
+  the local server.
+- A topic ACL without the owner: the owner loses the items (403) but
+  still reads and rewrites the ACL (200, 205).
+
 ## Not verified
 
-- The ACL forms were tested at other paths: groups and `rdfs:seeAlso`
-  blocks in spikes 5 and 6, grant directories with a SHA-256 name in
-  spike 2, `agents/` and `memory/` inside `<kp>` in spike 7. Not yet
-  run as one Pod in this layout (task 2.1 or 3.x).
-- That a relative `rdfs:seeAlso` (`<../../owner/groups/team.ttl#group>`)
-  is kept as written; spike 5 used an absolute one.
+- The same on the hosted server (#70).
 
 ## Links
 
