@@ -49,17 +49,36 @@ function refusal(httpStatus: number): Refusal {
   return { status: "failed", httpStatus };
 }
 
-// fetch rejects with a TypeError when no answer arrives (refused
-// connection, unknown host); anything else is a bug and is rethrown.
-async function answer(
-  fetchFn: typeof fetch,
-  url: string,
-  init?: RequestInit,
-): Promise<Response | { status: "unreachable" }> {
+// The messages of the TypeError that fetch throws when no answer
+// arrives or the connection breaks while the body arrives: Node
+// (undici), Chromium, Firefox, Safari.
+const networkMessages = new Set([
+  "fetch failed",
+  "terminated",
+  "Failed to fetch",
+  "NetworkError when attempting to fetch resource.",
+  "Load failed",
+]);
+
+// A network failure, told apart from a bug in the given fetch, which
+// also may throw a TypeError: Node gives a network failure a cause,
+// browsers give it one of the messages above.
+function isNetworkError(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    (error.cause !== undefined || networkMessages.has(error.message))
+  );
+}
+
+// Runs a request with the reading of its body; a network failure in
+// either becomes the refusal `unreachable`, anything else is rethrown.
+async function answer<T>(
+  work: () => Promise<T>,
+): Promise<T | { status: "unreachable" }> {
   try {
-    return await fetchFn(url, init);
+    return await work();
   } catch (error) {
-    if (error instanceof TypeError) return { status: "unreachable" };
+    if (isNetworkError(error)) return { status: "unreachable" };
     throw error;
   }
 }
@@ -69,15 +88,16 @@ export async function read(
   fetchFn: typeof fetch,
   url: string,
 ): Promise<ReadResult> {
-  const response = await answer(fetchFn, url);
-  if (!(response instanceof Response)) return response;
-  if (!response.ok) return refusal(response.status);
-  return {
-    status: "ok",
-    body: await response.text(),
-    contentType: response.headers.get("content-type") ?? "",
-    etag: response.headers.get("etag"),
-  };
+  return answer(async (): Promise<ReadResult> => {
+    const response = await fetchFn(url);
+    if (!response.ok) return refusal(response.status);
+    return {
+      status: "ok",
+      body: await response.text(),
+      contentType: response.headers.get("content-type") ?? "",
+      etag: response.headers.get("etag"),
+    };
+  });
 }
 
 /**
@@ -97,42 +117,41 @@ export async function write(
   if (options.ifMatch !== undefined) headers["if-match"] = options.ifMatch;
   if (options.ifNoneMatch !== undefined)
     headers["if-none-match"] = options.ifNoneMatch;
-  const response = await answer(fetchFn, url, {
-    method: "PUT",
-    headers,
-    body,
+  return answer(async (): Promise<WriteResult> => {
+    const response = await fetchFn(url, { method: "PUT", headers, body });
+    if (response.status === 412) return { status: "changed-elsewhere" };
+    if (!response.ok) return refusal(response.status);
+    return { status: "written", etag: response.headers.get("etag") };
   });
-  if (!(response instanceof Response)) return response;
-  if (response.status === 412) return { status: "changed-elsewhere" };
-  if (!response.ok) return refusal(response.status);
-  return { status: "written", etag: response.headers.get("etag") };
 }
 
 /**
  * Lists the addresses a container holds (`ldp:contains`). An address
  * that does not end with a slash is no container (Solid Protocol,
- * "Resource containment").
+ * "Resource containment"). The address is normalised first (host in
+ * lower case, no default port), so that it matches the server's names.
  */
 export async function list(
   fetchFn: typeof fetch,
   containerUrl: string,
 ): Promise<ListResult> {
-  if (!new URL(containerUrl).pathname.endsWith("/"))
-    return { status: "not-container" };
-  const response = await answer(fetchFn, containerUrl, {
-    headers: { accept: "text/turtle" },
+  const container = new URL(containerUrl);
+  if (!container.pathname.endsWith("/")) return { status: "not-container" };
+  return answer(async (): Promise<ListResult> => {
+    const response = await fetchFn(container.href, {
+      headers: { accept: "text/turtle" },
+    });
+    if (!response.ok) return refusal(response.status);
+    const quads = new Parser({ baseIRI: container.href }).parse(
+      await response.text(),
+    );
+    const members = quads
+      .filter(
+        (quad) =>
+          quad.subject.value === container.href &&
+          quad.predicate.value === ldpContains,
+      )
+      .map((quad) => quad.object.value);
+    return { status: "ok", members };
   });
-  if (!(response instanceof Response)) return response;
-  if (!response.ok) return refusal(response.status);
-  const quads = new Parser({ baseIRI: containerUrl }).parse(
-    await response.text(),
-  );
-  const members = quads
-    .filter(
-      (quad) =>
-        quad.subject.value === containerUrl &&
-        quad.predicate.value === ldpContains,
-    )
-    .map((quad) => quad.object.value);
-  return { status: "ok", members };
 }

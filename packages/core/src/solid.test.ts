@@ -1,6 +1,7 @@
 // Solid access on a given fetch: read, conditional write, list
 // (task 2.1; ADR-0009 for conditional writes, ADR-0027 for the fetch).
 import { beforeAll, expect, inject, test } from "vitest";
+import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { list, read, write } from "./solid.js";
@@ -119,6 +120,38 @@ test("a server that does not answer is a result, not an exception", async () => 
   expect(await list(globalThis.fetch, nowhere)).toEqual({
     status: "unreachable",
   });
+});
+
+test("a connection that breaks while the body arrives is a result too", async () => {
+  const server = await brokenServer();
+  try {
+    expect(await read(globalThis.fetch, `${server.url}a.txt`)).toEqual({
+      status: "unreachable",
+    });
+    expect(await list(globalThis.fetch, server.url)).toEqual({
+      status: "unreachable",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("an error of the given fetch that is no network error is thrown", async () => {
+  const broken: typeof fetch = () =>
+    Promise.reject(new TypeError("signedIn.fetch is not a function"));
+  await expect(read(broken, `${base}owner/`)).rejects.toThrow(
+    "is not a function",
+  );
+});
+
+test("list finds the members when the address is written differently", async () => {
+  const container = unique();
+  await write(ownerFetch, `${container}a.txt`, "a", {
+    contentType: "text/plain",
+  });
+  const upperCaseHost = container.replace("//localhost", "//LOCALHOST");
+  const result = await list(ownerFetch, upperCaseHost);
+  expect(result).toEqual({ status: "ok", members: [`${container}a.txt`] });
 });
 
 test("list on a document says it is no container", async () => {
