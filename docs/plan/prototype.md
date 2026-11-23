@@ -87,6 +87,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Memory types in scope | #7 | Semantic, episodic and procedural; episodes only added; a rule from `remember` in effect only after the owner confirmed it | ADR-0029, accepted 2026-11-21; type rules in M3 (task 3.6) | Specification 1.1, task 3.6 |
 | Limits of `recall` and the search library | #14, #33 | Limits: user settings with conservative defaults (specification 1.4), measured in the evaluation; library: MiniSearch behind `search()`, Orama as the fallback | ADR-0036, accepted (library); specification 1.4 (limits) | Specification 1.4, task 2.2 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
+| Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, proposed | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
 
 ### Stack candidates

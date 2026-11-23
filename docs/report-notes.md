@@ -313,6 +313,19 @@ levels, worked out in ADR-0006:
   no longer says where it lay; a JSON-LD parser given no base address
   then yields no statements and no error (spike 9). The hosted server
   was not tested. ADR-0037, amending ADR-0011.
+- Three rules of an item (proposed 2026-11-24), all from Amelia's
+  review of specification 1.1 with a JSON-LD processor. An item for
+  which no topic could be chosen has no `topic`, rather than a reserved
+  name the owner could no longer use. `subject` was "IRI or string",
+  and a string such as `project-x` became a made-up address in RDF;
+  Amelia's proposal was taken: `subject` is an optional WebID, and a
+  separate yes or no says whether the item is about another person,
+  since rule 4 of ADR-0014 needs exactly that and most people the
+  owner mentions have no WebID. Unknown keys are refused when an item
+  is written and ignored when it is read, so that a misspelling never
+  reaches a Pod while items from a later version stay readable. Limit
+  to state: "about another person" is one more estimate of the
+  classifier. ADR-0045 and ADR-0046, amending ADR-0011; ADR-0047.
 - Memory types (accepted 2026-11-21, built in M3). All three long-term types of
   CoALA are in scope: semantic facts, episodic events and procedural
   rules, because shared conventions across harnesses are what sets the

@@ -1,5 +1,5 @@
 ---
-summary: The memory item vocabulary - the namespace, the JSON-LD context embedded in every item, every term with its type and whether it is required, the invariants, the checks with their errors, and four example items.
+summary: The memory item vocabulary - the namespace, the JSON-LD context embedded in every item, every term with its type and whether it is required, the invariants, the checks with their errors, and five example items.
 read_when:
   - Reading, writing or validating a memory item.
   - Adding a field to an item or a term to the vocabulary.
@@ -8,9 +8,9 @@ read_when:
 
 # Memory item vocabulary
 
-> **Status:** draft, 2026-11-22. The ADRs this specification rests on
-> are accepted. Five points are open (see
-> "Open points").
+> **Status:** draft, 2026-11-24. The ADRs this specification rests on
+> are accepted, except ADR-0045, ADR-0046 and ADR-0047, which are
+> proposed. Two points are open (see "Open points").
 
 ## Rests on
 
@@ -26,6 +26,10 @@ read_when:
   `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
   relative to it; the full addresses in the examples show it.
 - ADR-0037: `@id` is written as the empty string.
+- ADR-0045 (proposed): an item without a topic.
+- ADR-0046 (proposed): `subject` is a WebID; `aboutOtherPerson`.
+- ADR-0047 (proposed): unknown keys refused on writing, ignored on
+  reading.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
 This document decides nothing. Where the ADRs leave a detail open, it
@@ -87,6 +91,7 @@ which key holds which kind.
 | IRI | An address that names a resource, a person or an agent | `"https://pod.example/amelia/profile/card#me"` |
 | `xsd:dateTime` | A point in time | `"2026-11-05T10:12:00Z"` |
 | `xsd:double` | A number with decimals | `0.92` |
+| `xsd:boolean` | Yes or no | `false` |
 | strings, unordered | Several texts; RDF keeps no order between them | `["allergy", "food"]` |
 
 What the item says:
@@ -98,9 +103,9 @@ What the item says:
 | `@type` | string | IRI | yes | `MemoryItem` |
 | `identifier` | string | IRI | yes | `urn:uuid:` and a UUID in lower case |
 | `memoryType` | string | string | yes | `semantic`, `episodic` or `procedural` |
-| `topic` | string | string | yes | The name of one topic of the owner's list |
+| `topic` | string | string | yes, see the value | The name of one topic of the owner's list. Absent only on an item that waits (`confirmation` is `waiting`) because no topic could be chosen (ADR-0045) |
 | `content` | string | string | yes | Not empty |
-| `subject` | string | IRI | yes | Whom or what the item is about (see Open points) |
+| `subject` | string | IRI | no | The WebID of the person the item is about, an absolute `https:` or `http:` IRI. Absent for things such as a project (ADR-0046) |
 | `tags` | array of strings | strings, unordered | yes | May be empty; no tag twice |
 | `occurredAt` | string | `xsd:dateTime` | episodic only | When the event happened. If the content names no time, the time the item was written (ADR-0029), so check 6 refuses no episode from `remember` |
 
@@ -132,6 +137,11 @@ What the policy reads:
 | `sensitivity` | string | string | yes | `low`, `medium` or `high` |
 | `confidence` | number | `xsd:double`; `xsd:integer` for 0 and 1 | yes | From 0 to 1, both included |
 | `onwardSharing` | string | string | yes | `allowed`, `ask` or `forbidden` |
+| `aboutOtherPerson` | boolean | `xsd:boolean` | yes | `true` if the item is about a person other than the owner, with or without a WebID; rule 4 of ADR-0014 reads it (ADR-0046) |
+
+A JSON `true` or `false` is read by a JSON-LD processor as
+`xsd:boolean` without an entry in the context, so the context stays
+as it is.
 
 The state of the item:
 
@@ -173,6 +183,12 @@ fractions of a second.
    of its container only (ADR-0003).
 9. An item in a topic on the list of shared topics has no
    `prov:wasDerivedFrom` (ADR-0030).
+10. An item without `topic` waits for the owner, and so lies in
+    `/memory/private/` (invariant 5, ADR-0045).
+11. An item whose `subject` is a WebID other than the owner's has
+    `aboutOtherPerson` set to `true` (ADR-0046).
+12. An item written by our code has no key the tables above do not
+    name (ADR-0047).
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016).
@@ -181,24 +197,29 @@ Which item is valid is not stored on the item; it follows from
 
 An item is checked when it is read and before it is written. The
 checks run in this order, and the first that fails gives the error.
+Check 10 runs only before writing; when an item is read, keys the
+tables do not name are ignored, and every key they name is checked as
+always (ADR-0047).
 
 | # | Check | Error |
 |---|---|---|
 | 1 | The resource is a JSON object | `item-not-json` |
 | 2 | `@context` equals the fixed context | `item-context` |
 | 3 | `@type` is `MemoryItem` | `item-type` |
-| 4 | Every required key is present | `item-missing:<key>` |
+| 4 | Every required key is present; `topic` may be absent only when `confirmation` is `waiting` | `item-missing:<key>` |
 | 5 | Every value has the JSON type and the value of the tables above | `item-value:<key>` |
 | 6 | `occurredAt` is present if and only if `memoryType` is `episodic` | `item-occurred-at` |
 | 7 | Not both `confirmation` and `releasedAt` | `item-state` |
 | 8 | The file name in the address the item is read from, or is about to be written to, is the UUID of `identifier` and `.jsonld` | `item-identifier` |
 | 9 | `supersedes` differs from `identifier` | `item-supersedes` |
+| 10 | Before writing only: every key is named in the tables above | `item-unknown-key:<key>` |
 
-Checks 1 to 7 and 9 need the item only; check 8 needs its address.
-Invariant 2 is covered by check 5: any `@id` but the empty string
-gives `item-value:@id`. Invariants 5, 7 and 9 need the container, the
-list of shared topics or other items and are checked by the code that
-writes.
+Checks 1 to 7, 9 and 10 need the item only; check 8 needs its
+address. Invariant 2 is covered by check 5: any `@id` but the empty
+string gives `item-value:@id`. Invariant 12 is check 10. Invariants 5,
+7, 9 and 11 need the container, the list of shared topics, other items
+or the owner's WebID and are checked by the code that writes;
+invariant 10 follows from check 4 and invariant 5.
 
 What a tool does with an item that fails a check, and how it reports
 the error, belongs to the MCP tools specification and the owner tool
@@ -210,7 +231,8 @@ Since `@id` is empty, each example names the address it lies at.
 
 A semantic item, released, in a topic with readers, at
 `https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
-It has no `prov:wasDerivedFrom` (ADR-0030):
+It has no `prov:wasDerivedFrom` (ADR-0030). It is about the owner,
+so `subject` is the owner's WebID and `aboutOtherPerson` is `false`:
 
 ```json
 {
@@ -239,6 +261,7 @@ It has no `prov:wasDerivedFrom` (ADR-0030):
   "sensitivity": "high",
   "confidence": 0.92,
   "onwardSharing": "forbidden",
+  "aboutOtherPerson": false,
   "releasedAt": "2026-11-05T10:15:00Z",
   "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-05T10:12:00Z"
@@ -270,11 +293,11 @@ An episodic item in a topic without readers, at
   "memoryType": "episodic",
   "topic": "work",
   "content": "On 2026-11-03 the team decided to store memory items as JSON-LD.",
-  "subject": "https://github.com/Luggias/knowledge-pods",
   "tags": ["decision", "memory-format"],
   "sensitivity": "low",
   "confidence": 0.97,
   "onwardSharing": "allowed",
+  "aboutOtherPerson": false,
   "occurredAt": "2026-11-03T15:00:00Z",
   "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-03T15:20:00Z",
@@ -308,11 +331,11 @@ owner (ADR-0029). It keeps its topic and lies at
   "memoryType": "procedural",
   "topic": "work",
   "content": "Pull requests are merged as merge commits, never squashed.",
-  "subject": "https://github.com/Luggias/knowledge-pods",
   "tags": ["convention", "git"],
   "sensitivity": "low",
   "confidence": 0.88,
   "onwardSharing": "allowed",
+  "aboutOtherPerson": false,
   "confirmation": "waiting",
   "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-20T09:30:00Z",
@@ -346,15 +369,53 @@ earlier one, in a topic without readers, at
   "memoryType": "procedural",
   "topic": "work",
   "content": "Commits follow Conventional Commits; the body explains why, not what.",
-  "subject": "https://github.com/Luggias/knowledge-pods",
   "tags": ["convention", "git"],
   "sensitivity": "low",
   "confidence": 1,
   "onwardSharing": "allowed",
+  "aboutOtherPerson": false,
   "supersedes": "urn:uuid:0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
   "prov:wasAttributedTo": "https://pod.example/amelia/profile/card#me",
   "prov:generatedAtTime": "2026-11-01T09:00:00Z",
   "prov:wasDerivedFrom": "https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/commit-style.md"
+}
+```
+
+A semantic item from `remember` for which no topic could be chosen,
+waiting for the owner (ADR-0045). It is about a person other than the
+owner who has no WebID, so it has no `subject` and `aboutOtherPerson`
+is `true` (ADR-0046). It lies at
+`https://pod.example/amelia/knowledge-pods/memory/private/3a6e1d84-c97b-4f20-a5d3-8b1f0e6c2947.jsonld`:
+
+```json
+{
+  "@context": {
+    "@vocab": "https://knowledge-pods.example/vocab#",
+    "prov": "http://www.w3.org/ns/prov#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "identifier": { "@type": "@id" },
+    "subject": { "@type": "@id" },
+    "supersedes": { "@type": "@id" },
+    "prov:wasAttributedTo": { "@type": "@id" },
+    "prov:wasDerivedFrom": { "@type": "@id" },
+    "prov:generatedAtTime": { "@type": "xsd:dateTime" },
+    "occurredAt": { "@type": "xsd:dateTime" },
+    "releasedAt": { "@type": "xsd:dateTime" },
+    "invalidatedAt": { "@type": "xsd:dateTime" }
+  },
+  "@id": "",
+  "@type": "MemoryItem",
+  "identifier": "urn:uuid:3a6e1d84-c97b-4f20-a5d3-8b1f0e6c2947",
+  "memoryType": "semantic",
+  "content": "Amelia's neighbour looks after the cat when Amelia travels.",
+  "tags": ["cat", "travel"],
+  "sensitivity": "medium",
+  "confidence": 0.81,
+  "onwardSharing": "ask",
+  "aboutOtherPerson": true,
+  "confirmation": "waiting",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
+  "prov:generatedAtTime": "2026-11-24T08:45:00Z"
 }
 ```
 
@@ -365,11 +426,19 @@ Items that fail a check, each the first example with one change:
 | `"@vocab"` set to another namespace | `item-context` |
 | `"@id"` set to an address | `item-value:@id` |
 | `topic` removed | `item-missing:topic` |
+| `aboutOtherPerson` removed | `item-missing:aboutOtherPerson` |
+| `"subject": "project-x"` | `item-value:subject` |
+| `"aboutOtherPerson": "no"` | `item-value:aboutOtherPerson` |
 | `"sensitivity": "very high"` | `item-value:sensitivity` |
 | `"confidence": 1.2` | `item-value:confidence` |
 | `"occurredAt": "2026-11-05T10:00:00Z"` added | `item-occurred-at` |
 | `"confirmation": "waiting"` added | `item-state` |
 | `identifier` with another UUID than the file name | `item-identifier` |
+| `"sensitivty": "high"` added, before writing | `item-unknown-key:sensitivty` |
+
+The last item is valid when it is read: the misspelled key is ignored
+and `sensitivity` is still checked. The fifth example with
+`confirmation` removed gives `item-missing:topic`.
 
 ## Terms defined in other specifications
 
@@ -401,36 +470,30 @@ those specifications are merged.
   absent for items from `remember`; dropped; conversations made
   addressable; a session identifier of the harness (#105). The key is
   optional until it is decided.
-- **Open point:** `subject` as a plain string. ADR-0011 allows "IRI
-  (WebID) or string", and its examples use `"subject": "project-x"`.
-  The context gives `subject` the type `@id`, so a JSON-LD processor
-  reads that string as an address relative to the item:
-  `https://pod.example/amelia/knowledge-pods/memory/project-x/project-x`, a resource
-  that does not exist (found on 2026-11-21, see "Not verified"). The
-  plain JSON our code reads is not affected; the RDF that other Solid
-  applications read is. Candidates: allow IRIs only; drop the type
-  from the context and write an IRI as `{ "@id": "…" }`; two keys, one
-  for an IRI and one for a name; optional, a WebID only, with a
-  separate yes or no for "about another person" (#78). The examples
-  here use IRIs only.
-- **Open point:** the `topic` of an item for which no topic could be
-  chosen. ADR-0014 stores it in `/memory/private/` until the owner
-  assigns a topic; ADR-0011 gives every item exactly one topic.
-  Candidates: `topic` is absent on such an item; a reserved value; the
-  classifier always chooses one (#79). Until it is decided, `topic` is
-  required as in ADR-0011.
-- **Open point:** keys the tables do not name. Because of `@vocab`, a
-  JSON-LD processor accepts any key, also a misspelled one, as a term
-  of our vocabulary. Candidates: refuse an item with an unknown key;
-  ignore unknown keys, so that a later version can add one (#80). No
-  check above covers it.
+
+Decided since the first draft: `subject` and `aboutOtherPerson`
+(ADR-0046, #78), an item without a topic (ADR-0045, #79) and unknown
+keys (ADR-0047, #80). Replacing `@vocab` by explicit terms is a later
+step of ADR-0047, taken with the stable namespace (#130).
 
 ## Assumptions
 
 - **Assumption:** every key that ADR-0011 does not call optional is
-  required, also `subject` and `tags` on an item entered by hand.
-  `prov:wasDerivedFrom` is the exception, see the open point. To
+  required, also `tags` on an item entered by hand.
+  `prov:wasDerivedFrom` is the exception, see the open point, and
+  `subject` is optional by ADR-0046. To confirm: both students.
+- **Assumption:** the details below were added while drafting from
+  ADR-0045 to ADR-0047, which leave them to this specification. To
   confirm: both students.
+  - The key name `aboutOtherPerson` and its JSON type boolean.
+  - A `subject` must be an absolute `https:` or `http:` IRI; whether it
+    is really a WebID is not checked.
+  - Invariant 11: a `subject` other than the owner's WebID means
+    `aboutOtherPerson` is `true`.
+  - An item without `topic` is recognised by `confirmation` being
+    `waiting` (check 4), not by a check of its container.
+  - The error name `item-unknown-key:<key>` and that check 10 runs
+    last.
 - **Assumption:** the details below are stated by no ADR and were
   added while drafting. To confirm: both students.
   - The content type `application/ld+json`, and the UUID in lower
@@ -445,9 +508,9 @@ those specifications are merged.
   - An item is checked when it is read and before it is written; the
     names of the nine errors, their order, and that the first failing
     check gives the error.
-  - The third example (a waiting procedural item) is new. The other
-    three are those of ADR-0011 with the topic `work` and an IRI as
-    `subject`.
+  - The third and the fifth example are new. The other three are
+    those of ADR-0011 with the topic `work`, and without `subject`
+    where ADR-0011 names a project.
 - **Assumption:** times are written in UTC with `Z`, as in every
   example of ADR-0011. To confirm: both students.
 - **Assumption:** the name of a topic is checked against the owner's
@@ -463,6 +526,11 @@ those specifications are merged.
   of PROV-O with the type given in the tables. Not verified: the
   checks and their errors, which exist only once the validation is
   implemented (plan task 2.2).
+- The five examples as changed by ADR-0045 and ADR-0046 were read
+  again with the same processor on 2026-11-24, each with the address
+  the text gives it: every item yields statements about that address
+  only, `aboutOtherPerson` becomes an `xsd:boolean` without an entry
+  in the context, and no example names a `subject` other than a WebID.
 - Checked on 2026-11-22 against Community Solid Server 7.3.0 in
   memory: an item is stored and returned byte for byte, context
   included (review of PR #83). The same bytes with `"@id": ""`, written
