@@ -1,5 +1,5 @@
 ---
-summary: The technical specifications layer - what a specification contains, which specifications the ADRs require, their status and what each depends on. Profile and agents is drafted; the others are not written yet.
+summary: The technical specifications layer - what a specification contains, which specifications the ADRs require, their status and what each depends on. The memory item vocabulary and profile and agents are written as drafts.
 read_when:
   - Writing a specification, or implementing a format, a tool contract or a document in the Pod.
   - An ADR says a detail "belongs to the specification".
@@ -25,12 +25,13 @@ that an ADR has not decided (`docs/agents/documentation.md`).
 
 ## Required specifications
 
-The ADRs defer the following details to them.
+Two are written as drafts. The ADRs defer the following details to
+them.
 
 | Specification | Covers | Deferred from | Depends on | Status |
 |---|---|---|---|---|
 | Pod layout and documents | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0021 (Solid server, accepted) | Not started |
-| Memory item vocabulary | Namespace, JSON-LD context, terms and their types | ADR-0011 | #68 (namespace) | Not started |
+| [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029 | ADR-0030, ADR-0037 (proposed) | Draft, 2026-11-22 |
 | [Profile and agents](profile-and-agents.md) | How a profile names the default agent and the contact agent; properties that link person and agent; agent documents; creating, checking and removing an agent; sign-in | ADR-0005, ADR-0007, ADR-0008, ADR-0023 | ADR-0021 (accepted); ADR-0030, ADR-0031 (proposed) | Draft |
 | MCP tools | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages | ADR-0012, ADR-0013, ADR-0015, ADR-0017 | none (stack decided in ADR-0026) | Not started |
 | Owner tool | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands | ADR-0009, ADR-0014 | ADR-0028 (interfaces), #69 (removals) | Not started |
