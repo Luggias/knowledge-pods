@@ -33,8 +33,8 @@ evaluation run.
   enforce).
 - Evidence: the spikes in `spikes/css/`, run on Community Solid Server
   7.1.9 locally and on a hosted server, and locally on 7.3.0.
-- Specifications: none written yet; the five the prototype needs are
-  tasks of phase 1 (`docs/spec/README.md`).
+- Specifications: the memory item vocabulary as a draft; the five the
+  prototype needs are tasks of phase 1 (`docs/spec/README.md`).
 
 ## Scope
 
