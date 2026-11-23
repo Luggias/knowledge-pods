@@ -94,7 +94,14 @@ In the prototype there is no `target`; it comes with the Project Pod
 Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 
 1. Check `content` for secrets (ADR-0032, proposed). On a match: error
-   `secret-found`, nothing else happens.
+   `secret-found`, nothing else happens. One match refuses the whole
+   call, so every pattern is bounded: it matches only at word
+   boundaries and from a minimum length per kind. The example set of
+   ADR-0032 holds look-alikes that must not match, such as a 13-digit
+   timestamp in milliseconds (about one in ten passes the Luhn check)
+   and words like `risk-based`. The tests assemble their secret-like
+   examples at run time from a prefix and a made-up rest, so that none
+   lies in the repository (review of PR #81, points 5 and 11).
 2. Read the topic list and the list of shared topics
    (specification 1.2). If the topic list cannot be read: error
    `topic-list-unreadable`. If the list of shared topics cannot be
