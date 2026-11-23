@@ -168,8 +168,17 @@ errors, examples.
 | 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics with the ACLs | ADR-0009 | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
-| 5.4 Evaluation run | #14 | Results recorded |
+| 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact independently | ADR-0043, ADR-0033, ADR-0025 | Fixtures committed, invented throughout; agreement of the two labellings reported; disagreements settled |
+| 5.4b Measurement points: time, HTTP requests and tokens per call of `remember` and `recall`, written to a results file without any item content | ADR-0043, ADR-0017 | A scripted call writes one record per call; no content in it |
+| 5.4c Enforcement matrix: readers, topics and item states, read through `recall` and by plain HTTP | ADR-0043, 4.1 to 4.4, 5.1 | Violations counted; each one is filed as a defect |
+| 5.4d Classification and utility: five runs each; leak rate, over-holding, questions per 100 facts, topic accuracy, secret check; four conditions with an LLM judge and McNemar's test | ADR-0043, 5.2, #67 | Mean and spread recorded |
+| 5.4e Overhead: latency (median, 95th percentile) by number of items and Pods, requests per `recall`, tokens; local and hosted server | ADR-0043, 5.4b, #70 | Results recorded |
+| 5.4f Results and their limits into the report | ADR-0043, 5.4c to 5.4e | Tables and limits in `docs/report-notes.md` |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
+
+5.4a can start in phase 3; labelling needs both students. The
+measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
+written, not added afterwards.
 
 ## Validation
 
@@ -200,7 +209,7 @@ errors, examples.
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Default topic list, test scenarios | Primary use case; default topic list | #13, #29 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
-| Evaluation run (5.4) | ADR-0043 proposed; the classification model (#67) | #14, #67 |
+| Evaluation (5.4a to 5.4f) | ADR-0043 proposed; the classification and judge model (#67) | #14, #67 |
 
 ## From plan to work
 
