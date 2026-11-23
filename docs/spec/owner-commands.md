@@ -128,6 +128,13 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
+`kp config set classification.endpoint` and `classification.model`
+write the value both into the local file and into the preferences
+document in the Pod, signed in as the person, since the memory server
+holds every item back while the two differ (ADR-0039, proposed). A
+variable that overrides one of them on a machine has the same effect
+there until the owner sets the same value with `kp config set`.
+
 ## Agents (specification 1.3)
 
 | Command | Does |
@@ -150,7 +157,7 @@ its key. The memory server reads the same file (specification 1.4).
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
 | `kp privacy threshold <number>` | Changes `confidence_threshold`, strictly between 0 and 1 |
-| `kp settings show` | Prints the preferences of the Pod (the limits of `recall`, specification 1.4), or the defaults and that the document is missing |
+| `kp settings show` | Prints the preferences of the Pod (the limits of `recall`, specification 1.4, and the classification endpoint and model), or the defaults and that the document is missing |
 | `kp settings set <key> <value>` | Validates the value against specification 1.4 and writes the preferences document, conditional on the version read (ADR-0009, ADR-0039, proposed); takes effect at the next start of a memory server |
 
 ## Contacts and role views (ADR-0007)
