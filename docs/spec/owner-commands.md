@@ -76,7 +76,7 @@ Exit codes:
 | `kp owner logout` | Deletes the keychain entry |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
-| `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template. Running it again changes nothing that exists (task 2.0) |
+| `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
 
 ## Agents (specification 1.3)
 
