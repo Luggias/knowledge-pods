@@ -58,9 +58,20 @@ ii. By the CLI, with the account's email and password once, as for
     agents (specification 1.3)
 iii. Both: ii by default, i as the alternative
 
+How the stored secret is protected beyond the keychain, after the
+measurement of 2026-11-23 (Not verified):
+
+α. Accept the limit and document it
+β. As α, and the command that signs the person out can also revoke
+   the credentials on the Solid server
+γ. An executable of our own for the CLI, so that macOS binds the entry
+   to it instead of to Node.js
+δ. Sign-in through a browser (Option 2) already in the prototype
+
 ## Decision outcome
 
-Chosen options: "Option 1" with "Option b" and "Option iii". Option 1
+Chosen options: "Option 1" with "Option b", "Option iii" and "Option β".
+Option 1
 reuses the sign-in module of ADR-0008, needs no browser flow before M3
 and lets scripted runs perform owner actions. Option b keeps the most
 powerful secret of the system encrypted at rest, at the cost of one
@@ -68,7 +79,9 @@ native dependency that ADR-0023 already chose for its later step.
 Option iii (Lukas, 2026-11-23, from the review of PR #81) spares the
 person the account page, using the step that creating an agent already
 has, and keeps the manual way for whoever does not type the password
-into the CLI.
+into the CLI. Option β (Lukas, 2026-11-23, after Amelia's measurement
+in the review of PR #81) states the limit openly and gives the secret
+a lifetime, without a browser flow before M3.
 
 Sign-in:
 
@@ -111,8 +124,12 @@ Storage:
 - Only the owner commands of the CLI read the entry. The memory server
   reads only its own agent's file (ADR-0023) and has no way to name the
   entry.
-- A CLI command deletes the entry. Deleting the credentials on the
-  Solid server ends their use everywhere.
+- The CLI command that signs the person out deletes the entry. On
+  request it also deletes the credentials on the Solid server, asking
+  for the account's password once; that ends their use everywhere,
+  also for a copy taken from the keychain. With the default way of
+  creating them, credentials then live from one sign-in to the next
+  revocation.
 
 ### Consequences
 
@@ -127,10 +144,14 @@ Storage:
 - Good: scripted runs and the evaluation work through the test
   accounts, without a person and without a keychain.
 - Good: the memory server cannot reach the person's credentials, so a
-  misled model still cannot change access (ADR-0009).
+  misled model still cannot change access through its tools (ADR-0009).
+- Good: a secret taken from the keychain stops working once the person
+  revokes the credentials on signing out.
 - Bad: the secret does not expire. Whoever gets it out of the keychain
   can read every item, grant access to anyone and delete data until
   the person deletes the credentials on the Solid server.
+- Bad: revoking helps only if the person signs out with it, and it
+  asks for the account's password each time.
 - Bad: a native dependency (prebuilt, nothing is compiled) and three
   platforms to test; the agents' secrets and the person's lie in two
   different places.
@@ -164,6 +185,12 @@ Storage:
   script that runs as the user reads it without a prompt. The keychain
   protects the secret at rest and in backups, not against a malicious
   process that runs as the user (on macOS, a Node.js one).
+- Any program the person runs as their user can take the secret, on
+  macOS any Node.js program. This includes a coding agent with a
+  shell, such as the harness the memory server runs in (ADR-0012), and
+  the install scripts of an npm package. That agents never change
+  access (ADR-0009) holds for the memory server's tools, not for the
+  shell of a harness on a machine where the person is signed in.
 - Whoever has the test accounts' credentials from the environment file
   has full control of those test Pods; they hold no real data.
 
@@ -172,7 +199,9 @@ Storage:
 1. Sign-in through a browser (Option 2), the cleanest solution: no
    lasting secret exists at all. Condition: after the prototype, or
    when the web app of the owner tool is built, which needs the
-   browser flow anyway (#65). What it takes, so that only the sign-in
+   browser flow anyway (#65); at the latest before anyone but the two
+   students uses the owner commands, for example once testers are
+   invited through a public post. What it takes, so that only the sign-in
    module changes:
    1. A client identifier document for the CLI, published at a stable
       address (Solid-OIDC "Client Identifier"), naming the redirect
@@ -316,6 +345,31 @@ the secret is pasted per session and passes through the clipboard).
 - Good: the convenience of ii, with i for other servers and for
   whoever does not type the password into the CLI.
 - Bad: two ways to build and test; the manual one is needed anyway.
+
+### Option α: Accept the limit
+
+- Good: no effort; honest about what the keychain does.
+- Bad: a taken secret works until the person deletes it on the
+  server by hand.
+
+### Option β: As α, and revoke on signing out
+
+- Good: gives the secret a lifetime; little effort, since signing in
+  already knows the account steps.
+- Bad: helps only if the person signs out with it; one password
+  prompt each time.
+
+### Option γ: An executable of our own on macOS
+
+- Good: restores the limit to our CLI on macOS.
+- Bad: macOS only; every new build changes the executable and asks
+  for consent again unless it is signed; Linux and Windows stay open.
+
+### Option δ: Browser sign-in already in the prototype
+
+- Good: removes the lasting secret on every system (Later steps, 1).
+- Bad: about two to three days of work; does not fit before M3, so
+  the risk stays until then anyway.
 
 ## Links
 

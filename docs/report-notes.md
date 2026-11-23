@@ -32,6 +32,15 @@ what the system does about each.
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
 
+- The person's secret in the keychain (ADR-0031): on macOS any Node.js
+  program of the user reads it without a prompt (measured by Amelia,
+  2026-11-23), on Linux and Windows any program of the user. A coding
+  agent with a shell on the same machine could therefore take the
+  secret that changes access; the guarantee that agents never change
+  access holds for the memory server's tools only. Mitigation in the
+  prototype: revoking the credentials on signing out; browser sign-in
+  before anyone else uses the owner commands.
+
 ## Hard and soft guardrails
 
 The report should show for every rule whether the Solid server, our
