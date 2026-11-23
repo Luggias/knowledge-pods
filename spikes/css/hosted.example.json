@@ -13,5 +13,11 @@
       "id": "<client credentials id>",
       "secret": "<client credentials secret>"
     }
+  },
+  "accounts": {
+    "owner": {
+      "email": "<account email of the owner test account>",
+      "password": "<its password>"
+    }
   }
 }
