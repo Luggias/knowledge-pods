@@ -8,7 +8,7 @@ read_when:
 
 # 0031. Owner sign-in from the command line
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-21
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #64

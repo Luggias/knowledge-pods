@@ -74,8 +74,8 @@ These are accepted limits. Each is stated in the ADR named.
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
-| A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script (proposed) | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
-| A secret without a recognisable form | The pattern check of `remember` finds only known forms (proposed) | ADR-0032 |
+| A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
+| A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |

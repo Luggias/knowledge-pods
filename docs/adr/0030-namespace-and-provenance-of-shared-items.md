@@ -8,7 +8,7 @@ read_when:
 
 # 0030. Namespace of the vocabulary and provenance of shared items
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-21
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #68

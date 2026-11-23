@@ -363,9 +363,9 @@ levels, worked out in ADR-0006:
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
 - The decisions of 2026-11-21 and 2026-11-22 that unblocked the
-  specifications (proposed, PR #81). Lukas took them in two sessions,
-  each with options and drawbacks laid out first; Amelia's agreement
-  is what accepts them:
+  specifications (PR #81). Lukas took them in two sessions, each with
+  options and drawbacks laid out first; both students accepted them
+  with PR #81:
   - Namespace and provenance (ADR-0030): a placeholder namespace until
     hand-in, and no provenance link on items others may read, because
     the link tells a reader that a private source exists and where.
@@ -431,12 +431,7 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42),
-  namespace and provenance of shared items (ADR-0030, #68), owner
-  sign-in from the command line (ADR-0031, #64), secrets in memory
-  (ADR-0032, #62), the primary use case (ADR-0033, #13), the sign-in
-  package (ADR-0034), the app folder (ADR-0035), the search library
-  (ADR-0036, #33).
+  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`

@@ -8,7 +8,7 @@ read_when:
 
 # 0036. MiniSearch for the full-text search of recall
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #33 (the library; the latency question of #33 stays open)

@@ -8,7 +8,7 @@ read_when:
 
 # 0034. A sign-in package for the entry packages
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; found by the readiness check of task 2.1 (PR #82)
