@@ -236,12 +236,21 @@ Node-only package `signin` that `memory-server` and `cli` depend on
 - It signs in with `@inrupt/solid-client-authn-node` (ADR-0026):
   `Session.login` with `oidcIssuer` = `issuer`, `clientId` = `id`,
   `clientSecret` = `secret`. Inrupt requests the token
-  (`grant_type=client_credentials`) and renews it; CSS 7.3.0 issues
-  tokens for 600 seconds (spike 7).
+  (`grant_type=client_credentials`); CSS 7.3.0 issues tokens for 600
+  seconds (spike 7). Inrupt renews a token only with a refresh token,
+  which a client-credentials grant normally does not get (RFC 6749,
+  section 4.4.3); read from the code of
+  `@inrupt/solid-client-authn-core` 5.0.3 (review of PR #131).
 - It checks that `session.info.webId` equals `webId` in the file, and
   refuses to go on otherwise.
-- It hands out `session.fetch`, which the libraries receive
-  (ADR-0027).
+- It hands out a fetch, which the libraries receive (ADR-0027). When
+  a request gets 401, that fetch signs in once more with the
+  credentials it read, checks the WebID again and repeats the
+  request; if signing in fails, the caller gets the 401. A signed-in
+  agent without access gets 403, so a 401 means the token is no longer
+  accepted. The file is read once; the credentials stay in memory
+  for the session.
+- `close` ends the session; nothing signs in again after it.
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031,
   proposed).
@@ -275,7 +284,9 @@ then the old one is removed.
 | WebID already linked to this account (400) | Treated as done; go on with step 6. Told apart by `webIdLinks` of `GET controls.account.webId`, which lists the WebID, not by the text of the 400 |
 | CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token. Told apart by the error message, which names `oidcIssuerRegistrationToken` (CSS 7.3.0, spike 8); whether CSS also returns it as a structured field is not verified |
 | Any other 400 on the link | Stop; report CSS's message. Whether a WebID linked to another account answers differently is not verified |
+| No credentials file | The sign-in module stops and names the command that creates the agent |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
+| The Solid server does not answer, or not as an identity provider | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid |
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
 | Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |
 | Agent document without `solid:oidcIssuer` | Every request is refused with 401; the owner tool rewrites the document |
@@ -292,6 +303,13 @@ then the old one is removed.
   apply (ADR-0008, ADR-0021).
 - The owner tool handles the account password during creation; it is
   in memory for that procedure only.
+- Writes on CSS 7.3.0, found by the tests of task 2.1 (review of PR
+  #131): a `PUT` returns no ETag, so a caller reads before it writes
+  again; a `PUT` with `If-Match` on a missing address creates it
+  instead of answering 412, so a conditional write cannot notice a
+  document deleted elsewhere; `If-None-Match: *` is honoured. These
+  are observations of the server, not decisions; how ADR-0009's
+  comparison deals with them belongs to the owner tool specification.
 
 ## Server configuration
 

@@ -1,17 +1,24 @@
 // The sign-in module against a fresh Solid server (specification 1.3,
 // "Signing in as an agent"; ADR-0023 for the credentials file).
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, inject, test } from "vitest";
+import { afterAll, expect, inject, test } from "vitest";
 import { signIn, SignInError } from "./index.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
 
+const folders: string[] = [];
+afterAll(() => {
+  for (const folder of folders) rmSync(folder, { recursive: true });
+});
+
 // Writes a credentials file with the five fields of specification 1.3.
 function credentialsFile(content: object, mode = 0o600): string {
-  const path = join(mkdtempSync(join(tmpdir(), "kp-signin-")), "agent.json");
+  const folder = mkdtempSync(join(tmpdir(), "kp-signin-"));
+  folders.push(folder);
+  const path = join(folder, "agent.json");
   writeFileSync(path, JSON.stringify(content), { mode });
   chmodSync(path, mode);
   return path;
@@ -36,11 +43,21 @@ async function errorOf(promise: Promise<unknown>): Promise<SignInError> {
   throw new Error("expected a SignInError");
 }
 
+// A resource only the owner may read: without a token it gives 401.
+const privateNote = `${base}owner/signin-${crypto.randomUUID()}.txt`;
+
 test("signs in with a protected credentials file and reads the own Pod", async () => {
   const session = await signIn(ownerFile());
   expect(session.webId).toBe(owner.webId);
-  const response = await session.fetch(`${base}owner/`);
-  expect(response.status).toBe(200);
+  const written = await session.fetch(privateNote, {
+    method: "PUT",
+    headers: { "content-type": "text/plain" },
+    body: "private",
+  });
+  expect(written.ok).toBe(true);
+  expect((await fetch(privateNote)).status).toBe(401);
+  expect((await session.fetch(privateNote)).status).toBe(200);
+  await session.close();
 });
 
 test("refuses a credentials file that others can read", async () => {
@@ -98,4 +115,35 @@ test("reports credentials the server no longer accepts", async () => {
   const error = await errorOf(signIn(path));
   expect(error.code).toBe("credentials-invalid");
   expect(error.message).not.toContain(owner.secret);
+});
+
+test("reports a missing credentials file with the next step", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "kp-signin-"));
+  folders.push(folder);
+  const path = join(folder, "agent.json");
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("credentials-file-missing");
+  expect(error.message).toContain(path);
+  expect(error.message).toContain("kp agent add");
+});
+
+test("tells a server that does not answer from refused credentials", async () => {
+  const path = credentialsFile({
+    webId: owner.webId,
+    issuer: "http://127.0.0.1:1/",
+    id: owner.id,
+    secret: owner.secret,
+    resource: owner.resource,
+  });
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("server-unreachable");
+  expect(error.message).toContain("http://127.0.0.1:1/");
+  expect(error.message).not.toContain(owner.secret);
+});
+
+test("close ends the session: no token is sent and nothing signs in again", async () => {
+  const session = await signIn(ownerFile());
+  expect((await session.fetch(privateNote)).status).toBe(200);
+  await session.close();
+  expect((await session.fetch(privateNote)).status).toBe(401);
 });
