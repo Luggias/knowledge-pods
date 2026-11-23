@@ -73,7 +73,7 @@ Exit codes:
 | Command | Does |
 |---|---|
 | `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031, proposed). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
-| `kp owner logout` | Deletes the keychain entry |
+| `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β, proposed) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
@@ -268,8 +268,8 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   values. To confirm: both students.
 - **Assumption:** the name `knowledge-pods owner` for the person's
   credentials, the clean-up of left-over sets in step 3, and that
-  `kp owner logout` deletes only the keychain entry, not the
-  credentials on the server. To confirm: both students.
+  `kp owner logout` without `--revoke` deletes only the keychain entry.
+  To confirm: both students.
 - **Assumption:** `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent. To confirm: both students.
