@@ -8,7 +8,7 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted
+- Status: accepted, amended by ADR-0037
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -51,7 +51,7 @@ What the item says:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `@id` | IRI | The address of the item. It changes when the item is moved |
+| `@id` | IRI | The address of the item. It changes when the item is moved (amended by ADR-0037: written as the empty string) |
 | `@type` | `MemoryItem` | Fixed |
 | `identifier` | IRI, `urn:uuid:…` | The identifier of the item. It never changes |
 | `memoryType` | `semantic`, `episodic`, `procedural` | CoALA type; all three are in scope (ADR-0029) |
@@ -245,6 +245,7 @@ now in scope, ADR-0029):
 
 ## Links
 
+- Amended by ADR-0037 (`@id` is written as the empty string)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016
