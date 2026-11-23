@@ -9,10 +9,8 @@ read_when:
 # Memory item vocabulary
 
 > **Status:** draft, 2026-11-22. The ADRs this specification rests on
-> are accepted, except ADR-0030 (namespace, provenance of shared
-> items), ADR-0035 (the app folder in the addresses) and ADR-0037 (the
-> empty `@id`), which are proposed; the parts that
-> rest on them say so and are proposed too. Five points are open (see
+> are accepted, except ADR-0037 (the empty `@id`), which is proposed;
+> the parts that rest on it say so and are proposed too. Five points are open (see
 > "Open points").
 
 ## Rests on
@@ -23,9 +21,9 @@ read_when:
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
 - ADR-0026: an item is read as plain JSON with a fixed context and
   validated with Zod.
-- ADR-0030 (proposed): the placeholder namespace; no
+- ADR-0030: the placeholder namespace; no
   `prov:wasDerivedFrom` on an item others may read.
-- ADR-0035 (proposed): everything of ours lies in the app folder
+- ADR-0035: everything of ours lies in the app folder
   `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
   relative to it; the full addresses in the examples show it.
 - ADR-0037 (proposed): `@id` is written as the empty string.
@@ -47,7 +45,7 @@ is listed under "Open points" or "Assumptions".
 
 | Prefix | Namespace |
 |---|---|
-| (default) | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030 proposed) |
+| (default) | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030) |
 | `prov` | `http://www.w3.org/ns/prov#` |
 | `xsd` | `http://www.w3.org/2001/XMLSchema#` |
 
@@ -151,7 +149,7 @@ Where the item comes from:
 |---|---|---|---|---|
 | `prov:wasAttributedTo` | string | IRI | yes | The WebID of the agent that wrote the item, or of the user for an item entered by hand |
 | `prov:generatedAtTime` | string | `xsd:dateTime` | yes | When the item was written |
-| `prov:wasDerivedFrom` | string | IRI | no | The address of a conversation or a document, or the `identifier` of another item. Absent on an item in a topic on the list of shared topics (ADR-0030, proposed) |
+| `prov:wasDerivedFrom` | string | IRI | no | The address of a conversation or a document, or the `identifier` of another item. Absent on an item in a topic on the list of shared topics (ADR-0030) |
 
 A date and time is written as `YYYY-MM-DDThh:mm:ssZ`, with or without
 fractions of a second.
@@ -176,7 +174,7 @@ fractions of a second.
 8. An item says nothing about who may read it. Access lies in the ACL
    of its container only (ADR-0003).
 9. An item in a topic on the list of shared topics has no
-   `prov:wasDerivedFrom` (ADR-0030, proposed).
+   `prov:wasDerivedFrom` (ADR-0030).
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016).
@@ -214,7 +212,7 @@ Since `@id` is empty, each example names the address it lies at.
 
 A semantic item, released, in a topic with readers, at
 `https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
-It has no `prov:wasDerivedFrom` (ADR-0030, proposed):
+It has no `prov:wasDerivedFrom` (ADR-0030):
 
 ```json
 {
@@ -397,7 +395,7 @@ those specifications are merged.
 
 - **Open point:** the namespace is a placeholder and has to be
   replaced by a stable IRI before hand-in, or before anything is
-  published (ADR-0030, proposed; #68).
+  published (ADR-0030, Later steps).
 - **Open point:** what `prov:wasDerivedFrom` names for an item taken
   from a conversation. The examples of ADR-0011 link to a
   conversation, but no ADR decides that conversations are stored in
