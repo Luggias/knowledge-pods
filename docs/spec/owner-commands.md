@@ -152,7 +152,7 @@ its key. The memory server reads the same file (specification 1.4).
 | Command | Does |
 |---|---|
 | `kp group list` | Groups, members (people) and the topics they read |
-| `kp group add <id> [--name <text>]` | Creates an empty group |
+| `kp group add <id> [--name <text>]` | Creates an empty group. Says that the group's name is shown to the owner's agents in the confirmation question (ADR-0044, proposed), so a name like a person's or a diagnosis tells them more than "Team" |
 | `kp group remove <id>` | Refused while the group reads a topic; `kp share remove` first |
 | `kp group member add <group> <handle> (--every-role \| --role <agent>)` | Adds a person in every role or in one role; nothing is preselected (ADR-0006). Without either option it asks, or exits 2 without a terminal |
 | `kp group member remove <group> <handle>` | Removes the person; writes every ACL of the group's topics and reads them back (ADR-0009) |
@@ -164,6 +164,11 @@ its key. The memory server reads the same file (specification 1.4).
 | `kp share list [<topic>]` | Readers per topic, and unfinished changes |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014) |
+
+Every command that adds or removes a reader, renames a group or changes
+its members rewrites the entry of the topics concerned in the list of
+shared topics: the names of the reading groups and the number of
+individual readers (ADR-0044, proposed; specification 1.2).
 
 The review before the first reader (ADR-0014), as `kp share add` runs
 it:
@@ -215,7 +220,7 @@ is asked on the terminal instead of through elicitation.
 
 | Command | Does |
 |---|---|
-| `kp sync` | The owner tool's run (ADR-0009): compares and corrects group blocks, grant directories, the list of shared topics, entered agents against profiles and role views; reports what it did |
+| `kp sync` | The owner tool's run (ADR-0009): compares and corrects group blocks, grant directories, the list of shared topics with its reading groups and counts, entered agents against profiles and role views; reports what it did |
 | `kp status` | Signed in as whom, which Pod, unfinished changes, waiting items |
 
 ## Errors
