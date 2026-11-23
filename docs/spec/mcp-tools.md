@@ -16,7 +16,8 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0032 (secrets), ADR-0036 (search library), ADR-0035 (paths).
+ADR-0032 (secrets), ADR-0036 (search library), ADR-0035 (paths),
+ADR-0039 (settings), ADR-0040 (topic proposals).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -42,6 +43,14 @@ specification 1.3.
   cause and never contains item content, a secret or a credential.
 - No parameter states that the user agreed to anything (ADR-0015), and
   none sets the role or how confirmation is obtained (ADR-0012).
+- Every successful result has `warnings`, an array of codes, usually
+  empty, and the text rendering names each one:
+  - `settings-defaults`: the preferences document was missing or
+    invalid when the memory server started, so the defaults below
+    apply (ADR-0039, proposed);
+  - `privacy-unusable`: `remember` or `promote` could not read
+    `privacy.md` or found it invalid, so every topic counted as in
+    `always_ask` (ADR-0024).
 
 ## User settings
 
@@ -57,8 +66,16 @@ before a write; a tool parameter can only narrow within them.
 | `recall.maxResultChars` | integer, 1000 to 100000 | 8000 | Upper bound on the characters of `content` in one result |
 
 The defaults are start values, to be measured in the evaluation
-(#14). Where the settings are kept follows the configuration of the
-memory server (Open points).
+(#14). The settings lie in the preferences document in `settings/` of
+the Pod, which the owner tool writes and the agents only read
+(ADR-0039, proposed; the document: specification 1.2). If it is
+missing or invalid, the defaults apply and every result carries the
+warning `settings-defaults`.
+
+Start values (the owner's WebID and Pod, the agent's name, the
+endpoint and model of the classification) are not settings: they lie
+in the local configuration file, which environment variables override
+(ADR-0039, proposed).
 
 ## `remember`
 
@@ -78,10 +95,15 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 2. Read the topic list and the list of shared topics
    (specification 1.2). If the topic list cannot be read: error
    `topic-list-unreadable`. If the list of shared topics cannot be
-   read, every topic counts as shared.
+   read, every topic counts as shared. Read `privacy.md` (ADR-0024);
+   if it is missing, cannot be read or is invalid, every topic counts
+   as in `always_ask` and the result carries the warning
+   `privacy-unusable`.
 3. Split and classify in one call of the classification endpoint.
    Output that cannot be validated, a topic not in the list, or a close
-   call counts as an uncertain classification (ADR-0013).
+   call counts as an uncertain classification (ADR-0013). When no
+   topic fits, the classification may name a new topic; it is passed
+   on in the result and never created (ADR-0002, ADR-0040, proposed).
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029).
 5. Per fact: choose the container by the rules of ADR-0014 and
@@ -101,10 +123,12 @@ Result (`structuredContent`):
       "topic": "work",
       "outcome": "added",
       "state": "waiting",
-      "replaces": null
+      "replaces": null,
+      "proposedTopic": null
     }
   ],
-  "asked": true
+  "asked": true,
+  "warnings": []
 }
 ```
 
@@ -117,10 +141,14 @@ Result (`structuredContent`):
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
+| `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040, proposed) |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
+| `warnings` | array of strings | Common rules |
 
 Text rendering: one line per fact, for example
 `Stored (work, procedural): "Pull requests are merged ..." - waiting for your confirmation in the owner tool.`
+With a proposed topic:
+`Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.`
 
 ## The confirmation question (ADR-0015)
 
@@ -229,7 +257,7 @@ refuse if it is declined; apply the checks of `remember`; an item from
 `/memory/private/` into a topic with readers always asks; a procedural
 item always asks (ADR-0029); move (ADR-0016).
 
-Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean }`.
+Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
 
 ## Tool descriptions
 
@@ -323,13 +351,9 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Open points
 
-- **Open point:** where the user settings of the memory server are
-  kept (a configuration file in the folder of ADR-0023, or variables
-  documented in `.env.example`, as the classification endpoint is in
-  ADR-0013) (#102).
-- **Open point:** what `remember` does when `privacy.md` cannot be
-  read (rules 1 and 3 of ADR-0014 need it); hold back every item is
-  the fail-closed candidate (#103).
+- **Assumption:** the warnings `settings-defaults` and
+  `privacy-unusable` as the way the memory server reports what
+  ADR-0024 and ADR-0039 ask it to report. To confirm: both students.
 - **Assumption:** the length bounds (8000 characters for `content`,
   1000 for `query`, 200 for a title in the question). To confirm: both
   students.
@@ -345,8 +369,8 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Links
 
-- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0029; ADR-0032, 0035, 0036
-  (proposed)
+- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0032, 0035,
+  0036, 0039, 0040 (proposed)
 - Specifications 1.1 (items, PR #83), 1.2 (Pod layout, PR #84), 1.3
   (agents, PR #82)
 - MCP tools and structured content:
