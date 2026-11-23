@@ -10,9 +10,8 @@ read_when:
 
 > **Status:** draft, 2026-11-22. The ADRs this specification rests on
 > are accepted, except ADR-0030 (namespace, provenance of shared
-> items), ADR-0035 (the app folder in the addresses) and ADR-0037 (the
-> empty `@id`), which are proposed; the parts that
-> rest on them say so and are proposed too. Five points are open (see
+> items) and ADR-0035 (the app folder in the addresses), which are
+> proposed; the parts that rest on them say so and are proposed too. Five points are open (see
 > "Open points").
 
 ## Rests on
@@ -28,7 +27,7 @@ read_when:
 - ADR-0035 (proposed): everything of ours lies in the app folder
   `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
   relative to it; the full addresses in the examples show it.
-- ADR-0037 (proposed): `@id` is written as the empty string.
+- ADR-0037: `@id` is written as the empty string.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
 This document decides nothing. Where the ADRs leave a detail open, it
@@ -97,7 +96,7 @@ What the item says:
 | Key | JSON | RDF | Req. | Value |
 |---|---|---|---|---|
 | `@context` | object | | yes | The context above |
-| `@id` | string | IRI | yes | Always the empty string `""`: the item is the resource it is read from (ADR-0037, proposed) |
+| `@id` | string | IRI | yes | Always the empty string `""`: the item is the resource it is read from (ADR-0037) |
 | `@type` | string | IRI | yes | `MemoryItem` |
 | `identifier` | string | IRI | yes | `urn:uuid:` and a UUID in lower case |
 | `memoryType` | string | string | yes | `semantic`, `episodic` or `procedural` |
@@ -112,7 +111,7 @@ of the file in the Pod: the Pod, the container and the file name. It
 is written as the empty string, which JSON-LD reads as "the address
 this file was read from". The address therefore changes when the item
 is moved, and the file does not: nothing in it can name a wrong
-address (ADR-0037, proposed). `identifier` is the fixed name of the
+address (ADR-0037). `identifier` is the fixed name of the
 item and never changes; links between items (`supersedes`) name it, so
 that they survive a move (ADR-0016).
 
@@ -162,8 +161,7 @@ fractions of a second.
    same. The identifier never changes, also when the item is moved
    (ADR-0011, ADR-0016).
 2. `@id` is the empty string. The address of an item is the address it
-   is read from, and a move rewrites nothing in the item (ADR-0037,
-   proposed).
+   is read from, and a move rewrites nothing in the item (ADR-0037).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).

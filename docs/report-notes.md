@@ -293,6 +293,16 @@ levels, worked out in ADR-0006:
   command line as a stopgap) and 74 references to ADR-0009 stay valid;
   a first draft split ADR-0009 into two new ADRs and was dropped for
   that reason: ADR-0026, ADR-0027, ADR-0028.
+- The address of an item (accepted 2026-11-23). An item writes its
+  address as the empty string (`"@id": ""`), which JSON-LD reads as
+  the address the file was read from. It came out of the review of
+  specification 1.1: the first draft wrote the full address, and the
+  review found that no check caught an item copied or moved with a
+  stale address. Two answers were weighed, a check or an address that
+  cannot be wrong; the second was taken, since a move then copies the
+  bytes unchanged. Limit to state: an item saved as a file on its own
+  no longer says where it lay, and the file store and the hosted
+  server were not tested. ADR-0037, amending ADR-0011.
 - Memory types (accepted 2026-11-21, built in M3). All three long-term types of
   CoALA are in scope: semantic facts, episodic events and procedural
   rules, because shared conventions across harnesses are what sets the

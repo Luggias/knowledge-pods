@@ -7,7 +7,7 @@ read_when:
 
 # 0037. The address of a memory item is an empty `@id`
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; from the review of PR #83 (specification 1.1)
@@ -80,14 +80,17 @@ decided.
   given the address.
 - Bad: differs from the examples of ADR-0011, which stay as written.
 
+### Verified
+
+- On 2026-11-22 against Community Solid Server 7.3.0 in memory: an
+  item with `"@id": ""` written to two addresses is returned
+  unchanged, a JSON-LD processor (`jsonld-streaming-parser`) reads
+  each with the address it was read from, and the server's own Turtle
+  of the resource names it `<>`.
+
 ### Not verified
 
-- Checked on 2026-11-22 against Community Solid Server 7.3.0 in
-  memory: an item with `"@id": ""` written to two addresses is
-  returned unchanged, a JSON-LD processor (`jsonld-streaming-parser`)
-  reads each with the address it was read from, and the server's own
-  Turtle of the resource names it `<>`. Not checked: the file store
-  and the hosted server (#70).
+- The same on the file store and on the hosted server (#70).
 
 ## Pros and cons of the options
 
