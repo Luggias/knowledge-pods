@@ -50,7 +50,7 @@ Rules:
 - The ACL of a topic container states who reads the topic. It is what
   the Solid server enforces on every request.
 - There is one group document per group, for example
-  `/groups/family.ttl`: a `vcard:Group` with one `vcard:hasMember` per
+  `/owner/groups/family.ttl` (relative to the app folder, ADR-0035): a `vcard:Group` with one `vcard:hasMember` per
   WebID. It lists members only and records which person each agent
   WebID belongs to. It is readable by the owner and by nobody else. The
   Solid server never reads it.
@@ -131,15 +131,15 @@ reference belongs to the specification):
 # Option 2
 <#family> a acl:Authorization ;
     acl:agent <https://anna.example/profile/card#me> ,
-              <https://anna.example/agents/default#id> ,
+              <https://anna.example/knowledge-pods/agents/default#id> ,
               <https://ben.example/profile/card#me> ,
-              <https://ben.example/agents/default#id> ;
-    rdfs:seeAlso </groups/family.ttl#group> ;
+              <https://ben.example/knowledge-pods/agents/default#id> ;
+    rdfs:seeAlso </knowledge-pods/owner/groups/family.ttl#group> ;
     acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .
 
 # Option 1
 <#family> a acl:Authorization ;
-    acl:agentGroup </groups/family.ttl#group> ;
+    acl:agentGroup </knowledge-pods/owner/groups/family.ttl#group> ;
     acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .
 ```
 

@@ -1,0 +1,17 @@
+{
+  "name": "search-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@orama/orama": "3.1.18",
+    "flexsearch": "0.8.212",
+    "fuse.js": "7.5.0",
+    "lunr": "2.3.9",
+    "minisearch": "7.2.0",
+    "sql.js": "1.17.0"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "bench": "node bench.mjs ."
+  }
+}
