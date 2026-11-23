@@ -196,7 +196,7 @@ Libraries:
   (language Option 6), decided with the evaluation approach (#14).
 - The search library for `recall`: MiniSearch is the candidate if full
   text is chosen (#33); its last release is from 2025-09, so its
-  health is checked then.
+  health is checked then (settled: ADR-0036).
 
 ### Not verified
 
