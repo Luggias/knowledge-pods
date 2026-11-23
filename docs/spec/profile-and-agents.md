@@ -247,10 +247,14 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   credentials it read, checks the WebID again and repeats the
   request; if signing in fails, the caller gets the 401. A signed-in
   agent without access gets 403, so a 401 usually means the token is
-  no longer accepted. A connection younger than 60 seconds is not
-  renewed: an expired token is older, and a 401 that a new token does
-  not cure (see "Errors") costs at most one sign-in a minute. The file
-  is read once; the credentials stay in memory for the session.
+  no longer accepted. No sign-in is tried within 60 seconds of the
+  last attempt, successful or not: an expired token is older, and a
+  401 that a new token does not cure (see "Errors"), or credentials
+  deleted in the meantime, cost at most one sign-in a minute. The
+  file is read once; the credentials stay in memory for the session.
+- The connection keeps the error of the last failed renewal
+  (`renewalError`) until one succeeds, so that a caller that gets 401
+  can say why, for example that the credentials are no longer valid.
 - `close` ends the session; nothing signs in again after it.
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031).
@@ -287,7 +291,7 @@ then the old one is removed.
 | No credentials file | The sign-in module stops and names the command that creates the agent |
 | Credentials file exists but cannot be read (permissions of the file or a folder) | The sign-in module stops and names the system's reason; it does not call the file missing |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
-| The Solid server does not answer | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid |
+| The Solid server does not answer, answers too late, or reports a fault of its own (`server_error`, `temporarily_unavailable`) | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid. Only `invalid_client`, `unauthorized_client` and `invalid_grant` count as refused credentials |
 | The server answers, but signing in fails otherwise (no identity provider at the address, a token that cannot be checked, for example because of a wrong clock) | The sign-in module stops with the library's reason, never the secret |
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
 | Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |

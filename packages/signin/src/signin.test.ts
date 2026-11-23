@@ -141,22 +141,28 @@ test("tells a server that does not answer from refused credentials", async () =>
   expect(error.message).not.toContain(owner.secret);
 });
 
-test("reports a credentials file it cannot read, without calling it missing", async () => {
-  const path = ownerFile();
-  chmodSync(path, 0o200);
-  const unreadable = await errorOf(signIn(path));
-  expect(unreadable.code).toBe("credentials-file-unreadable");
-  expect(unreadable.message).toContain(path);
-  chmodSync(path, 0o600);
-  const closedFolder = dirname(path);
-  chmodSync(closedFolder, 0o000);
-  try {
-    const hidden = await errorOf(signIn(path));
-    expect(hidden.code).toBe("credentials-file-unreadable");
-  } finally {
-    chmodSync(closedFolder, 0o700);
-  }
-});
+// Root reads every file, so the permissions cannot make it fail.
+const asRoot = process.getuid?.() === 0;
+
+test.skipIf(asRoot)(
+  "reports a credentials file it cannot read, without calling it missing",
+  async () => {
+    const path = ownerFile();
+    chmodSync(path, 0o200);
+    const unreadable = await errorOf(signIn(path));
+    expect(unreadable.code).toBe("credentials-file-unreadable");
+    expect(unreadable.message).toContain(path);
+    chmodSync(path, 0o600);
+    const closedFolder = dirname(path);
+    chmodSync(closedFolder, 0o000);
+    try {
+      const hidden = await errorOf(signIn(path));
+      expect(hidden.code).toBe("credentials-file-unreadable");
+    } finally {
+      chmodSync(closedFolder, 0o700);
+    }
+  },
+);
 
 test("a server that answers but is no identity provider is not called down", async () => {
   const path = credentialsFile({
@@ -175,6 +181,7 @@ test("a server that answers but is no identity provider is not called down", asy
 test("close ends the session: no token is sent and nothing signs in again", async () => {
   const session = await signIn(ownerFile());
   expect((await session.fetch(privateNote)).status).toBe(200);
+  expect(session.renewalError).toBeUndefined();
   await session.close();
   expect((await session.fetch(privateNote)).status).toBe(401);
 });

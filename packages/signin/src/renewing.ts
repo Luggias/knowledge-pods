@@ -7,14 +7,21 @@
 //
 // A 401 can also have other causes that a new token does not cure (an
 // agent document without solid:oidcIssuer, a server that does not
-// accept our issuer). So a connection younger than `minimumAge` is not
-// renewed: an expired token is always older, and a lasting 401 costs
-// at most one sign-in per `minimumAge`.
+// accept our issuer, credentials deleted). So no sign-in is tried
+// within `minimumAge` of the last attempt, successful or not: an
+// expired token is always older, and a lasting 401 costs at most one
+// sign-in per `minimumAge`.
 
 /** A signed-in fetch and the way to end it. */
 export interface Connection {
   fetch: typeof fetch;
   close(): Promise<void>;
+}
+
+/** A connection that signs in again, with the reason it last could not. */
+export interface RenewingConnection extends Connection {
+  /** The error of the last failed renewal; cleared by a successful one. */
+  readonly renewalError: unknown;
 }
 
 export interface RenewingOptions {
@@ -28,37 +35,42 @@ export interface RenewingOptions {
  * Wraps a connection so that a 401 signs in again once, shared by all
  * requests waiting at that moment, and repeats the request. Requests
  * are repeated as given, so a body must be a string, not a stream.
- * If signing in again fails, or the connection is younger than
- * `minimumAge`, the caller gets the 401. After `close`, nothing signs
- * in again.
+ * If signing in again fails, or the last attempt was less than
+ * `minimumAge` ago, the caller gets the 401. After `close`, nothing
+ * signs in again.
  */
 export function renewing(
   first: Connection,
   signInAgain: () => Promise<Connection>,
   options: RenewingOptions = {},
-): Connection {
+): RenewingConnection {
   const now = options.now ?? Date.now;
   const minimumAge = options.minimumAge ?? 60_000;
   let current = first;
-  let signedInAt = now();
+  let lastAttempt = now();
   let renewal: Promise<Connection> | undefined;
+  let renewalError: unknown;
   let closed = false;
 
   async function renew(used: Connection): Promise<boolean> {
     if (current !== used) return true;
-    if (renewal === undefined && now() - signedInAt < minimumAge) return false;
-    renewal ??= signInAgain().finally(() => {
-      renewal = undefined;
-    });
+    if (renewal === undefined) {
+      if (now() - lastAttempt < minimumAge) return false;
+      lastAttempt = now();
+      renewal = signInAgain().finally(() => {
+        renewal = undefined;
+      });
+    }
     let next: Connection;
     try {
       next = await renewal;
-    } catch {
+    } catch (error) {
+      renewalError = error;
       return false;
     }
+    renewalError = undefined;
     if (current === used) {
       current = next;
-      signedInAt = now();
       // The old session only needs its timer cleared; if that fails,
       // the new one is still good.
       await used.close().catch(() => {});
@@ -81,6 +93,9 @@ export function renewing(
     async close() {
       closed = true;
       await current.close();
+    },
+    get renewalError() {
+      return renewalError;
     },
   };
 }

@@ -117,15 +117,58 @@ test("a 401 that a fresh token gets too signs in at most once a minute", async (
   expect(signIns).toBe(2);
 });
 
-test("returns the 401 when signing in again fails", async () => {
+test("returns the 401 and keeps the reason when signing in again fails", async () => {
   const time = clock();
+  const reason = new Error("server down");
+  const connection = renewing(expired(), () => Promise.reject(reason), {
+    now: time.now,
+  });
+  expect(connection.renewalError).toBeUndefined();
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(connection.renewalError).toBe(reason);
+});
+
+test("a failed sign-in is not tried again within a minute", async () => {
+  const time = clock();
+  let signIns = 0;
   const connection = renewing(
     expired(),
-    () => Promise.reject(new Error("server down")),
+    () => {
+      signIns += 1;
+      return Promise.reject(new Error("credentials deleted"));
+    },
     { now: time.now },
   );
   time.advance(600_000);
-  expect((await connection.fetch(privateNote)).status).toBe(401);
+  for (let i = 0; i < 5; i++)
+    expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(signIns).toBe(1);
+  time.advance(60_000);
+  await connection.fetch(privateNote);
+  expect(signIns).toBe(2);
+});
+
+test("a successful renewal clears the reason of an earlier failure", async () => {
+  const time = clock();
+  let attempt = 0;
+  const connection = renewing(
+    expired(),
+    () => {
+      attempt += 1;
+      return attempt === 1
+        ? Promise.reject(new Error("server down"))
+        : signedInConnection();
+    },
+    { now: time.now },
+  );
+  time.advance(600_000);
+  await connection.fetch(privateNote);
+  expect(connection.renewalError).toBeDefined();
+  time.advance(60_000);
+  expect((await connection.fetch(privateNote)).status).toBe(200);
+  expect(connection.renewalError).toBeUndefined();
+  await connection.close();
 });
 
 test("a failing close of the old session does not lose the new one", async () => {

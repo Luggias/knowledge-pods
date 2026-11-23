@@ -4,7 +4,12 @@
 // Node only; neither a library nor an entry package.
 import { readFileSync, statSync, type Stats } from "node:fs";
 import { Session } from "@inrupt/solid-client-authn-node";
-import { renewing, type Connection } from "./renewing.js";
+import { failure } from "./failure.js";
+import {
+  renewing,
+  type Connection,
+  type RenewingConnection,
+} from "./renewing.js";
 
 /** Why signing in failed; never carries a secret. */
 export type SignInErrorCode =
@@ -38,10 +43,12 @@ export interface Credentials {
 
 /**
  * A connection signed in as one WebID. `fetch` signs in again when the
- * server no longer accepts the token; `close` ends the session.
+ * server no longer accepts the token; `close` ends the session;
+ * `renewalError` is the `SignInError` of the last failed renewal, until
+ * one succeeds, so that a caller that gets 401 can say why.
  */
-export interface SignedIn extends Connection {
-  webId: string;
+export interface SignedIn extends RenewingConnection {
+  readonly webId: string;
 }
 
 const fields = ["webId", "issuer", "id", "secret", "resource"] as const;
@@ -114,36 +121,6 @@ function unreadable(path: string, error: unknown): SignInError {
   );
 }
 
-// How a failed sign-in ended. openid-client reports the server's OAuth
-// error code in `error` ("invalid_client", RFC 6749 5.2), but also an
-// unexpected HTTP status there ("expected 200 OK, got: 404 Not
-// Found"). No answer at all shows as a system error code, or as the
-// TypeError of fetch with its cause.
-type Failure = "refused" | "no-answer" | "other";
-
-const networkCodes = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ETIMEDOUT",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-]);
-
-function failure(error: unknown): Failure {
-  const oauth =
-    typeof error === "object" && error !== null
-      ? (error as { error?: unknown }).error
-      : undefined;
-  if (typeof oauth === "string" && /^[a-z_]+$/.test(oauth)) return "refused";
-  const code = errorCode(error);
-  if (typeof code === "string" && networkCodes.has(code)) return "no-answer";
-  if (error instanceof TypeError && error.cause !== undefined)
-    return "no-answer";
-  return "other";
-}
-
 // One sign-in with client credentials, checked against the WebID of
 // the file.
 async function connect(
@@ -198,8 +175,14 @@ async function connect(
 export async function signIn(path: string): Promise<SignedIn> {
   const credentials = readCredentials(path);
   const first = await connect(credentials, path);
+  const connection = renewing(first, () => connect(credentials, path));
+  // No spread: it would copy `renewalError` once instead of reading it.
   return {
     webId: credentials.webId,
-    ...renewing(first, () => connect(credentials, path)),
+    fetch: connection.fetch,
+    close: () => connection.close(),
+    get renewalError() {
+      return connection.renewalError;
+    },
   };
 }
