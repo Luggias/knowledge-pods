@@ -72,11 +72,29 @@ Exit codes:
 
 | Command | Does |
 |---|---|
-| `kp owner login` | Asks for the id and secret of the person's client credentials (hidden prompt or standard input) and stores them in the keychain (ADR-0031, proposed) |
+| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031, proposed). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
 | `kp owner logout` | Deletes the keychain entry |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
+
+The default way of `kp owner login` (ADR-0031, Option iii), with the
+account steps of specification 1.3:
+
+1. Ask for the account's email and password with a hidden prompt; keep
+   them in memory for this procedure only, never store or log them.
+2. Sign in to the account (step 4 of "Creating an agent" in
+   specification 1.3). The person's WebID is the account's own and is
+   already linked, so step 5 there is not needed.
+3. List the client credentials of the account and delete every set
+   named `knowledge-pods owner` whose `id` is not in the keychain: they
+   are left over from a run that stopped.
+4. Create client credentials named `knowledge-pods owner` for the
+   person's WebID (step 6 there).
+5. Store `webId`, `issuer`, `id`, `secret` and `resource` in the
+   keychain entry for the WebID. If this fails, delete the set of step
+   4 before stopping.
+6. Sign in once with them and read the app folder as a check.
 
 Start values (ADR-0039, proposed). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
@@ -248,6 +266,10 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 - **Assumption:** the commands `kp config show/set` and `kp settings
   show/set`, and the keys and variable names in the table of start
   values. To confirm: both students.
+- **Assumption:** the name `knowledge-pods owner` for the person's
+  credentials, the clean-up of left-over sets in step 3, and that
+  `kp owner logout` deletes only the keychain entry, not the
+  credentials on the server. To confirm: both students.
 - **Assumption:** `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent. To confirm: both students.
