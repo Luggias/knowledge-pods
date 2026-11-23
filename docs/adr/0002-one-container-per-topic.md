@@ -8,7 +8,7 @@ read_when:
 
 # 0002. One container per topic
 
-- Status: accepted
+- Status: accepted, amended by ADR-0035
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -49,6 +49,8 @@ Layout:
 - `/memory/<topic>/` per topic, for example `/memory/health/`,
   `/memory/food/`, `/memory/project-x/`.
 - `/memory/private/` for items that nobody else is to read.
+- (Amended by ADR-0035: both paths are relative to the app folder
+  `/knowledge-pods/`.)
 - Topics are containers inside one Pod, not one Pod per topic.
 
 Rules:
