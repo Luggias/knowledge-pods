@@ -433,12 +433,11 @@ those specifications are merged.
 
 ## Assumptions
 
-- **Assumption:** every key that ADR-0011 does not call optional is
+- **Confirmed** (Lukas and Amelia, 2026-11-23): every key that ADR-0011 does not call optional is
   required, also `subject` and `tags` on an item entered by hand.
-  `prov:wasDerivedFrom` is the exception, see the open point. To
-  confirm: both students.
-- **Assumption:** the details below are stated by no ADR and were
-  added while drafting. To confirm: both students.
+  `prov:wasDerivedFrom` is the exception, see the open point.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): the details below are stated by no ADR and were
+  added while drafting.
   - The content type `application/ld+json`, and the UUID in lower
     case.
   - `content` is not empty; `tags` may be empty and holds no tag
@@ -454,12 +453,11 @@ those specifications are merged.
   - The third example (a waiting procedural item) is new. The other
     three are those of ADR-0011 with the topic `work` and an IRI as
     `subject`.
-- **Assumption:** times are written in UTC with `Z`, as in every
-  example of ADR-0011. To confirm: both students.
-- **Assumption:** the name of a topic is checked against the owner's
+- **Confirmed** (Lukas and Amelia, 2026-11-23): times are written in UTC with `Z`, as in every
+  example of ADR-0011.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): the name of a topic is checked against the owner's
   list by the code that writes, not by the checks here; its characters
-  are defined in the Pod layout specification. To confirm: the author
-  of that specification.
+  are defined in the Pod layout specification.
 
 ## Not verified
 
