@@ -15,11 +15,11 @@ within the ADRs below and decides nothing of its own
 Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
-types), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0030 (no provenance link on items others may read), ADR-0044
-(the readers named in the question), ADR-0032
-(secrets), ADR-0036 (search library), ADR-0035 (paths), ADR-0039
-(settings), ADR-0040 (topic proposals).
+types), ADR-0030 (no provenance link on items others may read),
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library), all
+accepted. Parts that rest on proposed ADRs say so: ADR-0039
+(settings), ADR-0040 (topic proposals), ADR-0044 (the readers named in
+the question).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -112,7 +112,7 @@ In the prototype there is no `target`; it comes with the Project Pod
 
 Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 
-1. Check `content` for secrets (ADR-0032, proposed). On a match: error
+1. Check `content` for secrets (ADR-0032). On a match: error
    `secret-found`, nothing else happens. One match refuses the whole
    call, so every pattern is bounded: it matches only at word
    boundaries and from a minimum length per kind. The example set of
@@ -321,7 +321,7 @@ refuse if it is declined or fails a check of specification 1.1; apply
 the checks of `remember`; an item from `/memory/private/` into a topic
 with readers always asks; a procedural item always asks (ADR-0029);
 move (ADR-0016). An item moved into a topic on the list of shared
-topics loses `prov:wasDerivedFrom` (ADR-0030, proposed).
+topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
 
@@ -350,7 +350,7 @@ above are enforced in code (`AGENTS.md`).
   elsewhere. Moving it where others can read it may ask the user
   first."
 
-## Search interface (ADR-0036, proposed)
+## Search interface (ADR-0036)
 
 Inside the `memory` library:
 
@@ -370,7 +370,7 @@ container.
 
 | Code | When | State after |
 |---|---|---|
-| `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032, proposed) | Nothing written |
+| `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
@@ -449,8 +449,8 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Links
 
-- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0030, 0044,
-  0032, 0035, 0036, 0039, 0040 (proposed)
+- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
+  0035, 0036; ADR-0039, 0040, 0044 (proposed)
 - Specifications 1.1 (items, PR #83), 1.2 (Pod layout, PR #84), 1.3
   (agents, PR #82)
 - MCP tools and structured content:
