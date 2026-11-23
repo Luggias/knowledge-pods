@@ -306,28 +306,27 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or
   reader.
-- **Assumption:** the commands `kp config show/set` and `kp settings
+- **Confirmed** (Lukas and Amelia, 2026-11-23): the commands `kp config show/set` and `kp settings
   show/set`, and the keys and variable names in the table of start
-  values. To confirm: both students.
-- **Assumption:** the name `knowledge-pods owner <machine>` for the
+  values.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): the name `knowledge-pods owner <machine>` for the
   person's credentials with the start value `machine`, the clean-up in
   step 3 limited to this machine's sets, and that `kp owner logout`
   without `--revoke` deletes only the keychain entry (review of PR #101,
-  point 1). To confirm: both students.
-- **Assumption:** `kp share cancel` for a review that was not finished;
+  point 1).
+- **Assumption, confirmed by Lukas** (2026-11-23): `kp share cancel` for a review that was not finished;
   `kp item add` into a topic with readers asks before releasing and
   applies the secret check; the error codes and the `--json` error
-  form of this specification (review of PR #101, points 4, 6, 7). To
-  confirm: both students.
-- **Assumption:** `kp item move` as an owner command, so that emptying
+  form of this specification (review of PR #101, points 4, 6, 7). To confirm: Amelia.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
-  promote` as an agent. To confirm: both students.
-- **Assumption:** an unfinished addition is answered by running the
+  promote` as an agent.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): an unfinished addition is answered by running the
   command that made it again, or its opposite, instead of a command of
-  its own. To confirm: both students.
-- **Assumption:** every command that changes access runs the
-  comparison of ADR-0009 first. To confirm: both students; it reads
-  every group document and ACL each time (ADR-0009, Consequences).
+  its own.
+- **Confirmed** (Lukas and Amelia, 2026-11-23): every command that changes access runs the
+  comparison of ADR-0009 first; it reads every group document and ACL
+  each time (ADR-0009, Consequences).
 
 ## Not verified
 
