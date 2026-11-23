@@ -15,10 +15,10 @@ ACLs within the ADRs below and decides nothing of its own
 Rests on: ADR-0002 (topics), ADR-0003 (groups written out per topic),
 ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
 (role views, address book), ADR-0009 (owner tool), ADR-0014 (list of
-shared topics), ADR-0024 (`privacy.md`), all accepted. Parts that rest
-on proposed ADRs say so: ADR-0035 (the app folder; the whole layout
-rests on it), ADR-0004 (grant directories), ADR-0030 (namespace),
-ADR-0039 (the preferences document), ADR-0040 (topic proposals kept
+shared topics), ADR-0024 (`privacy.md`), ADR-0030 (namespace),
+ADR-0035 (the app folder; the whole layout rests on it), all
+accepted. Parts that rest on proposed ADRs say so: ADR-0004 (grant
+directories), ADR-0039 (the preferences document), ADR-0040 (topic proposals kept
 nowhere), ADR-0041 (removing and renaming a topic), ADR-0044 (the
 reading groups in the list of shared topics).
 
@@ -38,7 +38,7 @@ except `privacy.md` is Turtle.
 
 | Prefix | IRI |
 |---|---|
-| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030 proposed) |
+| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030) |
 | `acl:` | `http://www.w3.org/ns/auth/acl#` |
 | `foaf:` | `http://xmlns.com/foaf/0.1/` |
 | `vcard:` | `http://www.w3.org/2006/vcard/ns#` |
