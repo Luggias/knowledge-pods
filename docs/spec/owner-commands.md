@@ -78,6 +78,22 @@ Exit codes:
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
 
+Start values (ADR-0039, proposed). The file is
+`~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
+on Windows), a JSON object with the keys below; each variable overrides
+its key. The memory server reads the same file (specification 1.4).
+
+| Key | Variable | Value | Needed by |
+|---|---|---|---|
+| `webid` | `KP_WEBID` | The owner's WebID | Every command |
+| `pod` | `KP_POD` | The Pod's root, whose app folder is used | Every command |
+| `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
+| `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification (ADR-0013) | Memory server, `kp remember`, `kp promote` |
+| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model | As above |
+| (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
+
+`kp config set` refuses any key not in this table.
+
 ## Agents (specification 1.3)
 
 | Command | Does |
@@ -95,7 +111,7 @@ Exit codes:
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
 | `kp topic rename <old> <new>` | Renames in the order of ADR-0024: a new container with the same readers, every item copied unchanged, grant directories brought in line, the old container deleted (ADR-0041, proposed). A rename that stopped half-way exits 3 and is completed on the next run |
-| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp promote` or deletes them with `kp item delete` first |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
@@ -160,6 +176,7 @@ it:
 | `kp item keep-private <id>` | Declines it: stays in `/memory/private/`, marked declined |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic; then the rules of ADR-0014 apply |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode |
+| `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first and deletes afterwards (ADR-0016). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
 | `kp item withdraw <id>` | Marks it withdrawn (`invalidatedAt`, ADR-0016) |
 | `kp item delete <id> [--keep-earlier]` | Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
 
@@ -197,7 +214,7 @@ content. Examples:
 | Write refused because the document changed (412) | Reads and compares again once; then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
 | Unfinished addition, no terminal | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
-| Topic not empty | "project-x holds 12 items. Move them with `kp promote <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
+| Topic not empty | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 
 ## Examples
@@ -229,8 +246,11 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   views (#42); the prototype refuses while the contact is a member or
   reader.
 - **Assumption:** the commands `kp config show/set` and `kp settings
-  show/set`, the keys of the configuration file and the names of the
-  variables (with specification 1.4). To confirm: both students.
+  show/set`, and the keys and variable names in the table of start
+  values. To confirm: both students.
+- **Assumption:** `kp item move` as an owner command, so that emptying
+  a topic runs signed in as the person rather than through `kp
+  promote` as an agent. To confirm: both students.
 - **Assumption:** an unfinished addition is answered by running the
   command that made it again, or its opposite, instead of a command of
   its own. To confirm: both students.
