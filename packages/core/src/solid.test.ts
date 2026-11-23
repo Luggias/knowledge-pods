@@ -154,6 +154,38 @@ test("list finds the members when the address is written differently", async () 
   expect(result).toEqual({ status: "ok", members: [`${container}a.txt`] });
 });
 
+test("list ignores a fragment in the address", async () => {
+  const container = unique();
+  await write(ownerFetch, `${container}a.txt`, "a", {
+    contentType: "text/plain",
+  });
+  expect(await list(ownerFetch, `${container}#this`)).toEqual({
+    status: "ok",
+    members: [`${container}a.txt`],
+  });
+});
+
+test("bodies that are not read are cancelled, so no connection stays busy", async () => {
+  const responses: Response[] = [];
+  const recording: typeof fetch = async (input, init) => {
+    const response = await ownerFetch(input, init);
+    responses.push(response);
+    return response;
+  };
+  const url = `${unique()}note.txt`;
+  await read(recording, url);
+  await write(recording, url, "a", { contentType: "text/plain" });
+  await write(recording, url, "b", {
+    contentType: "text/plain",
+    ifNoneMatch: "*",
+  });
+  await list(recording, `${unique()}missing/`);
+  expect(responses.map((response) => response.status)).toEqual([
+    404, 201, 412, 404,
+  ]);
+  expect(responses.every((response) => response.bodyUsed)).toBe(true);
+});
+
 test("list on a document says it is no container", async () => {
   const url = `${unique()}note.ttl`;
   await write(ownerFetch, url, "<#a> <#b> <#c>.", {

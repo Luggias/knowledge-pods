@@ -42,7 +42,15 @@ export type WriteResult =
 export type ListResult =
   { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
 
-function refusal(httpStatus: number): Refusal {
+// A body nobody reads keeps its connection busy until it is collected
+// (Node's fetch), so it is cancelled.
+async function discard(response: Response): Promise<void> {
+  await response.body?.cancel();
+}
+
+async function refusal(response: Response): Promise<Refusal> {
+  await discard(response);
+  const httpStatus = response.status;
   if (httpStatus === 404) return { status: "not-found" };
   if (httpStatus === 403) return { status: "forbidden" };
   if (httpStatus === 401) return { status: "unauthorized" };
@@ -90,7 +98,7 @@ export async function read(
 ): Promise<ReadResult> {
   return answer(async (): Promise<ReadResult> => {
     const response = await fetchFn(url);
-    if (!response.ok) return refusal(response.status);
+    if (!response.ok) return refusal(response);
     return {
       status: "ok",
       body: await response.text(),
@@ -119,8 +127,9 @@ export async function write(
     headers["if-none-match"] = options.ifNoneMatch;
   return answer(async (): Promise<WriteResult> => {
     const response = await fetchFn(url, { method: "PUT", headers, body });
+    if (!response.ok && response.status !== 412) return refusal(response);
+    await discard(response);
     if (response.status === 412) return { status: "changed-elsewhere" };
-    if (!response.ok) return refusal(response.status);
     return { status: "written", etag: response.headers.get("etag") };
   });
 }
@@ -129,19 +138,21 @@ export async function write(
  * Lists the addresses a container holds (`ldp:contains`). An address
  * that does not end with a slash is no container (Solid Protocol,
  * "Resource containment"). The address is normalised first (host in
- * lower case, no default port), so that it matches the server's names.
+ * lower case, no default port, no fragment), so that it matches the
+ * server's names.
  */
 export async function list(
   fetchFn: typeof fetch,
   containerUrl: string,
 ): Promise<ListResult> {
   const container = new URL(containerUrl);
+  container.hash = "";
   if (!container.pathname.endsWith("/")) return { status: "not-container" };
   return answer(async (): Promise<ListResult> => {
     const response = await fetchFn(container.href, {
       headers: { accept: "text/turtle" },
     });
-    if (!response.ok) return refusal(response.status);
+    if (!response.ok) return refusal(response);
     const quads = new Parser({ baseIRI: container.href }).parse(
       await response.text(),
     );
