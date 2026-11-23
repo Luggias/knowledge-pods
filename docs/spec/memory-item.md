@@ -9,10 +9,7 @@ read_when:
 # Memory item vocabulary
 
 > **Status:** draft, 2026-11-22. The ADRs this specification rests on
-> are accepted, except ADR-0030 (namespace, provenance of shared
-> items), ADR-0035 (the app folder in the addresses) and ADR-0037 (the
-> empty `@id`), which are proposed; the parts that
-> rest on them say so and are proposed too. Five points are open (see
+> are accepted. Five points are open (see
 > "Open points").
 
 ## Rests on
@@ -23,12 +20,12 @@ read_when:
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
 - ADR-0026: an item is read as plain JSON with a fixed context and
   validated with Zod.
-- ADR-0030 (proposed): the placeholder namespace; no
+- ADR-0030: the placeholder namespace; no
   `prov:wasDerivedFrom` on an item others may read.
-- ADR-0035 (proposed): everything of ours lies in the app folder
+- ADR-0035: everything of ours lies in the app folder
   `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
   relative to it; the full addresses in the examples show it.
-- ADR-0037 (proposed): `@id` is written as the empty string.
+- ADR-0037: `@id` is written as the empty string.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
 This document decides nothing. Where the ADRs leave a detail open, it
@@ -47,7 +44,7 @@ is listed under "Open points" or "Assumptions".
 
 | Prefix | Namespace |
 |---|---|
-| (default) | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030 proposed) |
+| (default) | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030) |
 | `prov` | `http://www.w3.org/ns/prov#` |
 | `xsd` | `http://www.w3.org/2001/XMLSchema#` |
 
@@ -97,7 +94,7 @@ What the item says:
 | Key | JSON | RDF | Req. | Value |
 |---|---|---|---|---|
 | `@context` | object | | yes | The context above |
-| `@id` | string | IRI | yes | Always the empty string `""`: the item is the resource it is read from (ADR-0037, proposed) |
+| `@id` | string | IRI | yes | Always the empty string `""`: the item is the resource it is read from (ADR-0037) |
 | `@type` | string | IRI | yes | `MemoryItem` |
 | `identifier` | string | IRI | yes | `urn:uuid:` and a UUID in lower case |
 | `memoryType` | string | string | yes | `semantic`, `episodic` or `procedural` |
@@ -112,7 +109,7 @@ of the file in the Pod: the Pod, the container and the file name. It
 is written as the empty string, which JSON-LD reads as "the address
 this file was read from". The address therefore changes when the item
 is moved, and the file does not: nothing in it can name a wrong
-address (ADR-0037, proposed). `identifier` is the fixed name of the
+address (ADR-0037). `identifier` is the fixed name of the
 item and never changes; links between items (`supersedes`) name it, so
 that they survive a move (ADR-0016).
 
@@ -151,7 +148,7 @@ Where the item comes from:
 |---|---|---|---|---|
 | `prov:wasAttributedTo` | string | IRI | yes | The WebID of the agent that wrote the item, or of the user for an item entered by hand |
 | `prov:generatedAtTime` | string | `xsd:dateTime` | yes | When the item was written |
-| `prov:wasDerivedFrom` | string | IRI | no | The address of a conversation or a document, or the `identifier` of another item. Absent on an item in a topic on the list of shared topics (ADR-0030, proposed) |
+| `prov:wasDerivedFrom` | string | IRI | no | The address of a conversation or a document, or the `identifier` of another item. Absent on an item in a topic on the list of shared topics (ADR-0030) |
 
 A date and time is written as `YYYY-MM-DDThh:mm:ssZ`, with or without
 fractions of a second.
@@ -162,8 +159,7 @@ fractions of a second.
    same. The identifier never changes, also when the item is moved
    (ADR-0011, ADR-0016).
 2. `@id` is the empty string. The address of an item is the address it
-   is read from, and a move rewrites nothing in the item (ADR-0037,
-   proposed).
+   is read from, and a move rewrites nothing in the item (ADR-0037).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).
@@ -176,7 +172,7 @@ fractions of a second.
 8. An item says nothing about who may read it. Access lies in the ACL
    of its container only (ADR-0003).
 9. An item in a topic on the list of shared topics has no
-   `prov:wasDerivedFrom` (ADR-0030, proposed).
+   `prov:wasDerivedFrom` (ADR-0030).
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016).
@@ -214,7 +210,7 @@ Since `@id` is empty, each example names the address it lies at.
 
 A semantic item, released, in a topic with readers, at
 `https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld`.
-It has no `prov:wasDerivedFrom` (ADR-0030, proposed):
+It has no `prov:wasDerivedFrom` (ADR-0030):
 
 ```json
 {
@@ -399,7 +395,7 @@ those specifications are merged.
 
 - **Open point:** the namespace is a placeholder and has to be
   replaced by a stable IRI before hand-in, or before anything is
-  published (ADR-0030, proposed; #68).
+  published (ADR-0030, Later steps).
 - **Open point:** what `prov:wasDerivedFrom` names for an item taken
   from a conversation. The examples of ADR-0011 link to a
   conversation, but no ADR decides that conversations are stored in
@@ -472,5 +468,6 @@ those specifications are merged.
   included (review of PR #83). The same bytes with `"@id": ""`, written
   to two addresses, are read by a JSON-LD processor as two items, each
   with the address it was read from; the server's own Turtle of the
-  resource names it `<>`. Not verified: the file store and the hosted
-  server (#70).
+  resource names it `<>`. Repeated on 2026-11-23 with
+  `spikes/css/spike9.mjs` (PR #111), also with the file store: 20 of
+  20 checks. Not verified: the hosted server (#70).

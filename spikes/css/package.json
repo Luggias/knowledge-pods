@@ -6,6 +6,7 @@
     "start": "community-solid-server -c @css:config/file.json -f ./data --seedConfig ./seed.json -p 3000"
   },
   "dependencies": {
-    "@solid/community-server": "7.3.0"
+    "@solid/community-server": "7.3.0",
+    "jsonld-streaming-parser": "5.0.2"
   }
 }

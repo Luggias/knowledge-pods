@@ -16,6 +16,7 @@ do not decide the stack (#5).
 | `spike4.mjs` | Inbox via `acl:Append`, contact agent with its own WebID | #40, ADR-0018 | local 22 of 22, hosted 13 of 13 |
 | `spike5.mjs` | `If-Match` on `.acl` and group documents; one block per group with `rdfs:seeAlso`; WebID in several blocks | #9, ADR-0003, ADR-0009 | 25 of 25 local and hosted, see `hosted-result-spike5.txt` |
 | `spike6.mjs` | Decisions 2 and 4 from #9 (now in ADR-0009): group document as desired state (interrupted removal, next run, hand edits, second device), check of entered agents against profile and role view. Contains a minimal owner tool; uses `n3`, which comes with CSS | #9, ADR-0003, ADR-0007, ADR-0009 | 26 of 26 local and hosted, see `hosted-result-spike6.txt` |
+| `spike9.mjs` | A memory item with `"@id": ""` (ADR-0037): unchanged on the server, resolved to the address it is read from, in memory and in the file store; a JSON-LD parser without a base address | ADR-0037, specification 1.1 | 20 of 20 in memory and file store (2026-11-23, Node 26, CSS 7.3.0, `jsonld-streaming-parser` 5.0.2); without a base the parser yields no statements at all, silently |
 
 ## Re-run on 7.3.0
 
