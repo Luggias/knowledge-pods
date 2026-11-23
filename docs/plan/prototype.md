@@ -74,7 +74,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, accepted | Every sign-in |
 | Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
-| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, accepted | Test scenarios |
+| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, proposed | Test scenarios |
 | Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, accepted | Specification 1.1 |
 | Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, accepted | Specification 1.5, owner commands |
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
@@ -202,6 +202,7 @@ errors, examples.
 
 | Part | Blocked by | Issue |
 |---|---|---|
+| Test scenarios | ADR-0033 proposed | #13 |
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Task 2.1 (sign-in, Solid access as an agent) | Specification 1.3 not merged | PR #82 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
