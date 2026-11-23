@@ -1,6 +1,7 @@
 // Solid access on a given fetch: read, conditional write, list
 // (task 2.1; ADR-0009 for conditional writes, ADR-0027 for the fetch).
 import { beforeAll, expect, inject, test } from "vitest";
+import { freePort } from "../../../test/free-port.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { list, read, write } from "./solid.js";
 
@@ -42,7 +43,7 @@ test("read tells a missing resource from a forbidden one", async () => {
   expect((await read(readerFetch, url)).status).toBe("forbidden");
 });
 
-test("write with the current ETag succeeds and returns the new one", async () => {
+test("write with the current ETag succeeds", async () => {
   const url = `${unique()}note.txt`;
   const created = await write(ownerFetch, url, "one", {
     contentType: "text/plain",
@@ -72,6 +73,76 @@ test("write with an outdated ETag reports a change elsewhere and writes nothing"
   expect(stale.status).toBe("changed-elsewhere");
   const after = await read(ownerFetch, url);
   expect(after.status === "ok" && after.body).toBe("two");
+});
+
+test("write returns no ETag on CSS 7.3.0, so a caller reads before writing again", async () => {
+  const written = await write(ownerFetch, `${unique()}note.txt`, "one", {
+    contentType: "text/plain",
+  });
+  expect(written).toEqual({ status: "written", etag: null });
+});
+
+test("write with ifMatch creates a missing resource on CSS 7.3.0", async () => {
+  const url = `${unique()}note.txt`;
+  const result = await write(ownerFetch, url, "new", {
+    contentType: "text/plain",
+    ifMatch: '"abc"',
+  });
+  expect(result.status).toBe("written");
+  const after = await read(ownerFetch, url);
+  expect(after.status === "ok" && after.body).toBe("new");
+});
+
+test("write with ifNoneMatch creates a resource but never replaces one", async () => {
+  const url = `${unique()}note.txt`;
+  const options = { contentType: "text/plain", ifNoneMatch: "*" } as const;
+  expect((await write(ownerFetch, url, "first", options)).status).toBe(
+    "written",
+  );
+  expect((await write(ownerFetch, url, "second", options)).status).toBe(
+    "changed-elsewhere",
+  );
+  const after = await read(ownerFetch, url);
+  expect(after.status === "ok" && after.body).toBe("first");
+});
+
+test("a server that does not answer is a result, not an exception", async () => {
+  const nowhere = `http://127.0.0.1:${await freePort()}/owner/`;
+  expect(await read(globalThis.fetch, `${nowhere}a.txt`)).toEqual({
+    status: "unreachable",
+  });
+  expect(
+    await write(globalThis.fetch, `${nowhere}a.txt`, "a", {
+      contentType: "text/plain",
+    }),
+  ).toEqual({ status: "unreachable" });
+  expect(await list(globalThis.fetch, nowhere)).toEqual({
+    status: "unreachable",
+  });
+});
+
+test("list on a document says it is no container", async () => {
+  const url = `${unique()}note.ttl`;
+  await write(ownerFetch, url, "<#a> <#b> <#c>.", {
+    contentType: "text/turtle",
+  });
+  expect(await list(ownerFetch, url)).toEqual({ status: "not-container" });
+  expect(await list(ownerFetch, owner.webId)).toEqual({
+    status: "not-container",
+  });
+});
+
+test("list on an empty container returns no members", async () => {
+  const container = unique();
+  await write(ownerFetch, `${container}a.txt`, "a", {
+    contentType: "text/plain",
+  });
+  const inner = `${container}empty/`;
+  await ownerFetch(inner, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+  });
+  expect(await list(ownerFetch, inner)).toEqual({ status: "ok", members: [] });
 });
 
 test("list returns the addresses a container holds", async () => {
