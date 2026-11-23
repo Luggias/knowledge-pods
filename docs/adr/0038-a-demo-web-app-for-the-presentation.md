@@ -15,8 +15,9 @@ read_when:
 
 ## Context and problem statement
 
-The demo video is due on 2026-12-06 and the final presentation on
-2026-12-08. ADR-0028 builds the command line first and the owner
+The project video is due on 2026-12-02: 90 seconds, non-technical,
+standing alone, shown at the Student Conference before the oral
+presentation, which follows on 2026-12-08. ADR-0028 builds the command line first and the owner
 tool's web app and local app after the prototype; the supervisors
 asked on 2026-11-12 to put the UI on hold (#39). A presentation that
 shows privacy-aware sharing only in a terminal conveys its key moment,
@@ -26,7 +27,8 @@ browser front end needs no logic of its own.
 
 ## Decision drivers
 
-- A convincing presentation of the core feature by 2026-12-06: one
+- A convincing presentation of the core feature, in the video by
+  2026-12-02 and in the presentation on 2026-12-08: one
   user stores a memory and shares it, another user's agent loads it
   into its context
 - Honesty: nothing the presentation shows as the system's function is
@@ -149,7 +151,8 @@ Who:
 - Good: the browser sign-in is built once and reused by the real web
   app.
 - Good: no labels distract from the story.
-- Bad: the core flow has to work by 2026-12-05 (tasks 3.1, 4.1, 4.3,
+- Bad: the core flow has to work by about 2026-11-30, when the real
+  recordings for the video are made, and for the presentation (tasks 3.1, 4.1, 4.3,
   4.4); without it there is no demo of the core feature, only of its
   surroundings.
 - Bad: without labels the audience cannot tell prepared parts from
@@ -206,7 +209,7 @@ Who:
 
 - Good: a complete product.
 - Bad: every function of specification 1.5 in a browser, about six to
-  eight days; does not fit before 2026-12-06 next to the core; needs
+  eight days; does not fit before 2026-12-02 next to the core; needs
   #65 decided first.
 
 ### Option 3: Recorded output only
