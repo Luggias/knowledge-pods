@@ -342,6 +342,24 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Settings (2026-11-23, Lukas, proposed): the user's preferences,
+  such as the limits of `recall`, lie in the Pod next to `privacy.md`,
+  so that a session cannot change them even through the harness's own
+  file tools; only the values needed to reach the Pod stay on the
+  machine, and environment variables override them for scripted runs.
+  Weighed against one local file, environment variables only, and both
+  combined: ADR-0039.
+- Removals in the owner tool (2026-11-23, Lukas, proposed): only an
+  empty topic is removed, and archiving a topic that is not empty is a
+  later step, proposed by Lukas: no longer shared or written, read by
+  the owner's agents only on request, restored without readers and
+  with the former readers proposed one by one. The run of the owner
+  tool now asks again before it completes an interrupted change that
+  gives access, while removals stay automatic: the asymmetry of
+  ADR-0003 applied to ADR-0009. Topic proposals stay in the tool
+  result in the prototype. Also found: #103 was already settled by
+  ADR-0024 (an unreadable `privacy.md` puts every topic in
+  `always_ask`): ADR-0040, ADR-0041, ADR-0042.
 
 ## Rejected alternatives worth a sentence
 

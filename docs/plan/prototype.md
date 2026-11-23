@@ -83,6 +83,10 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Limits of `recall` and the search library | #14, #33 | Start values in the specification, measured later | None; part of specification 1.4 | Specification 1.4 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
+| Where settings live | #102 | Preferences in the Pod's `settings/`, start values in a local file that environment variables override | ADR-0039, proposed | Specifications 1.4 and 1.5; memory server start-up |
+| What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
+| Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, proposed | Nothing in M3 |
+| Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, proposed | Specification 1.5; the topic commands and runs of the owner tool |
 
 ### Stack candidates
 
