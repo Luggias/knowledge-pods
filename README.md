@@ -34,7 +34,8 @@ confirmed by the owner before others can read it.
 
 The architecture in detail:
 [docs/architecture/overview.md](docs/architecture/overview.md). Status:
-twenty-three of the twenty-six decisions behind it are accepted.
+most decisions behind it are accepted; each ADR in
+[docs/adr/](docs/adr/) states its own status.
 
 ## Getting started
 

@@ -8,7 +8,7 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted
+- Status: accepted, amended by ADR-0030 and ADR-0037
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -51,7 +51,7 @@ What the item says:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `@id` | IRI | The address of the item. It changes when the item is moved |
+| `@id` | IRI | The address of the item. It changes when the item is moved (amended by ADR-0037: written as the empty string) |
 | `@type` | `MemoryItem` | Fixed |
 | `identifier` | IRI, `urn:uuid:…` | The identifier of the item. It never changes |
 | `memoryType` | `semantic`, `episodic`, `procedural` | CoALA type; all three are in scope (ADR-0029) |
@@ -86,7 +86,7 @@ Where the item comes from:
 |---|---|---|
 | `prov:wasAttributedTo` | IRI (WebID) | Who wrote the item: the agent WebID for an item the memory server wrote, the user's WebID for an item the user entered by hand (ADR-0005) |
 | `prov:generatedAtTime` | xsd:dateTime | When it was written |
-| `prov:wasDerivedFrom` | IRI | The source: the address of a conversation or a document, or the identifier of another item |
+| `prov:wasDerivedFrom` | IRI | The source: the address of a conversation or a document, or the identifier of another item. (Amended by ADR-0030: absent on an item that others may read.) |
 
 Identifier and names:
 
@@ -123,7 +123,7 @@ Example, semantic:
     "releasedAt": { "@type": "xsd:dateTime" },
     "invalidatedAt": { "@type": "xsd:dateTime" }
   },
-  "@id": "https://pod.example/amelia/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld",
+  "@id": "https://pod.example/amelia/knowledge-pods/memory/health/8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14.jsonld",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14",
   "memoryType": "semantic",
@@ -135,7 +135,7 @@ Example, semantic:
   "confidence": 0.92,
   "onwardSharing": "forbidden",
   "releasedAt": "2026-11-05T10:15:00Z",
-  "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-05T10:12:00Z",
   "prov:wasDerivedFrom": "https://pod.example/amelia/conversations/2026-11-05-01"
 }
@@ -145,7 +145,7 @@ Example, episodic (same context, abbreviated):
 
 ```json
 {
-  "@id": "https://pod.example/amelia/memory/project-x/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld",
+  "@id": "https://pod.example/amelia/knowledge-pods/memory/project-x/b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63.jsonld",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
   "memoryType": "episodic",
@@ -157,7 +157,7 @@ Example, episodic (same context, abbreviated):
   "confidence": 0.97,
   "onwardSharing": "allowed",
   "occurredAt": "2026-11-03T15:00:00Z",
-  "prov:wasAttributedTo": "https://pod.example/amelia/agents/default#id",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
   "prov:generatedAtTime": "2026-11-03T15:20:00Z",
   "prov:wasDerivedFrom": "https://pod.example/amelia/conversations/2026-11-03-02"
 }
@@ -168,7 +168,7 @@ now in scope, ADR-0029):
 
 ```json
 {
-  "@id": "https://pod.example/amelia/memory/project-x/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld",
+  "@id": "https://pod.example/amelia/knowledge-pods/memory/project-x/e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183.jsonld",
   "@type": "MemoryItem",
   "identifier": "urn:uuid:e4d3a7c9-1f52-4b06-b8e7-9c0a2d6f5183",
   "memoryType": "procedural",
@@ -217,9 +217,10 @@ now in scope, ADR-0029):
   items. Candidates: accept it (the link is an address, not content);
   drop or generalise `prov:wasDerivedFrom` when an item becomes
   readable by others; keep metadata that readers must not see in a
-  second resource next to the item (#68).
+  second resource next to the item (settled: ADR-0030).
 - The namespace of the vocabulary is a placeholder and has to be
-  replaced by a stable IRI before anything is published (#68).
+  replaced by a stable IRI before anything is published (settled:
+  ADR-0030, placeholder until hand-in).
 - Which memory types are in scope; the procedural example depends on
   it (settled: ADR-0029).
 
@@ -245,6 +246,8 @@ now in scope, ADR-0029):
 
 ## Links
 
+- Amended by ADR-0030 (no `prov:wasDerivedFrom` on items others may read; placeholder namespace)
+- Amended by ADR-0037 (`@id` is written as the empty string)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016

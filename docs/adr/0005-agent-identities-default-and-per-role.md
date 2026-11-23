@@ -8,7 +8,7 @@ read_when:
 
 # 0005. Agent identities: a default agent and one per role
 
-- Status: accepted
+- Status: accepted, amended by ADR-0035
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #31
@@ -79,7 +79,8 @@ Sessions:
 Rights of the agents in the user's own Pod:
 
 - `/memory/` carries an ACL that grants access to the owner and to the
-  owner's agents and to nobody else, with `acl:default`. A topic
+  owner's agents and to nobody else, with `acl:default`. (Amended by
+  ADR-0035: this is `/knowledge-pods/memory/`.) A topic
   container without readers and `/memory/private/` inherit it. A topic
   container with readers has an ACL of its own, which restates these
   rights (ADR-0003).
