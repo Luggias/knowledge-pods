@@ -342,6 +342,20 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Evaluation (2026-11-23, Lukas, proposed): four research questions
+  (enforcement, classification, utility, overhead) on synthetic
+  software-team scenarios that both students label, with agreement
+  reported. Enforcement is measured as a count of violations over
+  readers, topics and item states, through our code and through plain
+  HTTP, which Collaborative Memory (Rezazadeh et al. 2025) does not
+  report. Utility compares no memory, own memory, shared memory and
+  the full history with an LLM judge and McNemar's test; each
+  model-dependent measurement runs five times. Limits to state:
+  synthetic data and labels by the authors, an LLM judge, two or three
+  users, one use case; no score comparable with LoCoMo or CIMemories,
+  which stay later steps together with a Mem0 baseline. PrivacyLens
+  (Shao et al. 2024) supports the design choice that prompts do not
+  protect: ADR-0043.
 
 ## Rejected alternatives worth a sentence
 

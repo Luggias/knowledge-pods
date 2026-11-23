@@ -75,7 +75,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
 | Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
 | Primary use case | #13 | Not yet proposed | New ADR | Default topic list, test scenarios |
-| Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
+| Evaluation approach and metrics | #14 | Enforcement (violations counted), classification (leak rate, questions to the owner), utility (no, own, shared memory, full history), overhead (latency, requests, tokens); synthetic software-team scenarios labelled by both students; five runs | ADR-0043, proposed | Phase 5 (task 5.4), fixtures and logging in phases 3 and 4 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
@@ -200,7 +200,7 @@ errors, examples.
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Default topic list, test scenarios | Primary use case; default topic list | #13, #29 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
-| Evaluation run (5.4) | Evaluation approach | #14 |
+| Evaluation run (5.4) | ADR-0043 proposed; the classification model (#67) | #14, #67 |
 
 ## From plan to work
 
