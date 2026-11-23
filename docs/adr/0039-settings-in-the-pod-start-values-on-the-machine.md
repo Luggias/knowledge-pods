@@ -1,5 +1,5 @@
 ---
-summary: The user's preferences for the memory server and the command line (the limits of recall) lie in a document in the app folder's settings/ in the Pod, written by the owner tool and read by the agents; the start values (the owner's WebID and Pod, the agent's name, the classification endpoint and model) lie in a local file in the configuration folder of ADR-0023, and environment variables override them; no secret lies in either file.
+summary: The user's preferences for the memory server and the command line (the limits of recall) lie in a document in the app folder's settings/ in the Pod, written by the owner tool and read by the agents; the start values (the owner's WebID and Pod, the classification endpoint and model, the name of the default agent; the agent of a memory server is named when it starts) lie in a local file in the configuration folder of ADR-0023, and environment variables override them; no secret lies in either file.
 read_when:
   - Adding, reading or changing a setting of the memory server or the command line.
   - Starting the memory server or the command line, or writing their configuration.
@@ -70,12 +70,17 @@ Start values:
 - The start values lie in one file in the configuration folder of
   ADR-0023 (for example `~/.config/knowledge-pods/config.json`), the
   same for the memory server and the command line: the owner's WebID
-  and Pod, the agent's name, the endpoint and model of the
-  classification.
+  and Pod, the endpoint and model of the classification, and the name
+  of the default agent.
+- The agent a memory server signs in as is named when it is started
+  (ADR-0023): by the harness's MCP configuration, through the
+  variable for the agent's name. The file only gives the name used
+  when none is named, so that several agents of one user can run on
+  one machine.
 - An environment variable overrides the value of the same name in the
   file; a value in neither is an error that names it. The names
-  belong to specifications 1.4 and 1.5 and are documented in
-  `.env.example` (ADR-0013).
+  belong to specification 1.5 and are documented in `.env.example`
+  (ADR-0013).
 - No secret lies in the file or in the document in the Pod. The key of
   the classification is an environment variable (ADR-0013); agent
   credentials lie in their own file (ADR-0023), the owner's in the

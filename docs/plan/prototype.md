@@ -203,7 +203,7 @@ errors, examples.
 |---|---|---|
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Default topic list, test scenarios | Primary use case; default topic list | #13, #29 |
-| Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
+| Specifications 1.2, 1.4, 1.5 (settings, topic proposals, removals) | ADR-0039 to ADR-0042 proposed; the rename also rests on ADR-0037, proposed in PR #83 | PR #107, #102, #104, #69 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 
 ## From plan to work

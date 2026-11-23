@@ -57,7 +57,10 @@ Renaming:
   container" is: create the new container with the same readers in its
   ACL, copy every item into it, bring the grant directories in line,
   then delete the items of the old container and the container itself.
-  Each item is copied unchanged and keeps its identifier (ADR-0016).
+  Each item keeps its identifier (ADR-0016). It is copied unchanged,
+  since an item does not name its own address (ADR-0037, proposed);
+  without ADR-0037 the copy writes the new address into `@id`
+  (ADR-0011).
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
 - A rename that stopped half-way is completed on the next run
@@ -129,5 +132,6 @@ Renaming:
   ADR-0004 (grant directories, proposed), ADR-0009 (owner tool, runs),
   ADR-0014 (review before the first reader), ADR-0016 (moves, delete
   for good), ADR-0017 (`topics` of `recall`), ADR-0024 (order of
-  rename and delete)
+  rename and delete), ADR-0011 and ADR-0037 (`@id` of a copied item;
+  ADR-0037 proposed in PR #83)
 - Issue #69; specification 1.5 (PR #101)
