@@ -342,6 +342,17 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- A demo web app for the presentation (2026-11-22, Lukas, proposed),
+  although the supervisors asked to put the UI on hold (#39); they
+  should hear why. Its core flow (one user stores and shares a memory,
+  another user's agent loads it into its context) always runs live
+  through browser sign-in and our libraries, shown as an animation
+  driven by its real events; everything around it may be prepared and
+  carries no label. Limits to state: the demo is not evidence, the
+  evaluation is; without labels the audience cannot tell prepared
+  parts from live ones; time on the demo is time not on the core, and
+  M3 slips further. Weighed against the full web app now, recorded
+  output only, and no front end: ADR-0038.
 
 ## Rejected alternatives worth a sentence
 
