@@ -16,7 +16,8 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0030 (no provenance link on items others may read), ADR-0032
+ADR-0030 (no provenance link on items others may read), ADR-0044
+(the readers named in the question), ADR-0032
 (secrets), ADR-0036 (search library), ADR-0035 (paths), ADR-0039
 (settings), ADR-0040 (topic proposals).
 
@@ -127,7 +128,14 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    `privacy-unusable`.
 3. Split and classify in one call of the classification endpoint.
    Output that cannot be validated, a topic not in the list, or a close
-   call counts as an uncertain classification (ADR-0013). When no
+   call counts as an uncertain classification (ADR-0013). If the
+   endpoint does not answer, the call is repeated once; if it still
+   does not answer, this too counts as uncertain: the whole `content`
+   is held back as one item in `/memory/private/`, waiting, with
+   `memoryType` `semantic`, the highest sensitivity and confidence 0,
+   so that nothing is lost, nobody else reads it, and it never takes
+   effect as a rule (Lukas, 2026-11-23, review of PR #100, point 13).
+   Its `topic` follows #79. When no
    topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040, proposed).
 4. Per fact: the check before a write (ADR-0016); for an episodic item
@@ -186,9 +194,12 @@ mode, after the items are written to `/memory/private/`, inside the
 
 - `message`: `"Your agent wants to store <n> item(s) that others could
   read, or that would become a rule. Choose for each."` followed by,
-  per item, its topic and who reads it (Open points: what the memory
-  server can name here), or "becomes a rule for your agents" for a
-  procedural item in a topic without readers (ADR-0029).
+  per item, its topic and who reads it, as the list of shared topics
+  names them: the reading groups by name and the number of individual
+  people, for example "work: Team, Design and 1 person" (ADR-0044,
+  proposed; specification 1.2); "shared, readers not known" if the
+  list has no entry for the topic; or "becomes a rule for your agents"
+  for a procedural item in a topic without readers (ADR-0029).
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
   each `{ "type": "string", "enum": [...], "title": "<the fact, at most
   200 characters>" }`, all required. The `enum` is `["release", "keep
@@ -357,7 +368,6 @@ container.
 | `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032, proposed) | Nothing written |
 | `topic-list-unreadable` | The topic list cannot be read (specification 1.2) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
-| `classification-failed` | The classification endpoint does not answer at all | Nothing written |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list | Unchanged |
@@ -405,20 +415,10 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Open points
 
-- **Open point:** what the confirmation question can name as the
-  readers of a topic. ADR-0029 asks for the readers, but the memory
-  server cannot know them: agents read neither ACLs nor group
-  documents (ADR-0005), and the list of shared topics names topics,
-  not readers (ADR-0014). Candidates: the owner tool writes the names
-  of the reading groups next to each topic in the list of shared
-  topics (amends ADR-0014); or the question says only that the topic
-  is shared and points to the owner tool (amends ADR-0029). Found in
-  the review of PR #100 (point 1); for a decision by both students.
-- **Open point:** what `remember` does when the classification
-  endpoint does not answer: refuse and write nothing (as above), or
-  keep the content in `/memory/private/` without a topic, where nobody
-  else reads it (review of PR #100, point 13; also raised on PR #84).
-  For a decision by both students; depends on #79.
+- **Assumption:** the default values of an item held back because
+  the classification endpoint did not answer (`semantic`, highest
+  sensitivity, confidence 0) and the single retry. To confirm: both
+  students.
 - **Open point:** what an item holds in `topic` when no topic could be
   chosen (#79, specification 1.1).
 - **Assumption:** error results with text only and the code
@@ -447,7 +447,7 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Links
 
-- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0030,
+- ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029; ADR-0030, 0044,
   0032, 0035, 0036, 0039, 0040 (proposed)
 - Specifications 1.1 (items, PR #83), 1.2 (Pod layout, PR #84), 1.3
   (agents, PR #82)
