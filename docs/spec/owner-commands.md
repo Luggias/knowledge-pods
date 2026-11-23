@@ -20,7 +20,9 @@ ADR-0028 (one full command line), ADR-0029 (procedural items entered
 by hand), all accepted. Parts that rest on proposed ADRs say so:
 ADR-0031 (the person's sign-in), ADR-0035 (paths), ADR-0039
 (settings and start values), ADR-0041 (removing and renaming a topic),
-ADR-0042 (unfinished changes that give access).
+ADR-0042 (unfinished changes that give access), ADR-0032 (the secret
+check of `kp item add`), ADR-0044 (the reading groups in the list of
+shared topics).
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -55,6 +57,13 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   running the command that made the change again completes it, the
   opposite command (`kp group member remove`, `kp share remove`) takes
   it back. Removals are completed without asking.
+- With `--json`, a command that fails (exit 1 or 2) prints
+  `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
+  where the error table names them (`items` for `decision-needed`).
+  `code` is the one in the error table. A command that is done in part
+  (exit 3) prints its result with `notInEffect`, the changes still
+  missing. These are the command line's own forms; the MCP tools have
+  theirs (specification 1.4).
 - Start values (the owner's WebID and Pod) come from the local
   configuration file, overridden by environment variables (ADR-0039,
   proposed); a missing one is an error that names it.
@@ -84,13 +93,19 @@ account steps of specification 1.3:
 1. Ask for the account's email and password with a hidden prompt; keep
    them in memory for this procedure only, never store or log them.
 2. Sign in to the account (step 4 of "Creating an agent" in
-   specification 1.3). The person's WebID is the account's own and is
+   specification 1.3). The account interface lies at `<issuer>.account/`,
+   with the issuer read from `solid:oidcIssuer` in the person's profile
+   (specification 1.3). The person's WebID is the account's own and is
    already linked, so step 5 there is not needed.
-3. List the client credentials of the account and delete every set
-   named `knowledge-pods owner` whose `id` is not in the keychain: they
-   are left over from a run that stopped.
-4. Create client credentials named `knowledge-pods owner` for the
-   person's WebID (step 6 there).
+3. Take this machine's name from the start value `machine` (below); on
+   the first login, choose a random UUID and write it there. List the
+   client credentials of the account and delete every set named
+   `knowledge-pods owner <machine>`: the set of an earlier login on this
+   machine, or one left over from a run that stopped. Sets of other
+   machines are never touched, so a second device keeps working
+   (ADR-0009).
+4. Create client credentials named `knowledge-pods owner <machine>` for
+   the person's WebID (step 6 there).
 5. Store `webId`, `issuer`, `id`, `secret` and `resource` in the
    keychain entry for the WebID. If this fails, delete the set of step
    4 before stopping.
@@ -108,6 +123,7 @@ its key. The memory server reads the same file (specification 1.4).
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
 | `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification (ADR-0013) | Memory server, `kp remember`, `kp promote` |
 | `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model | As above |
+| `machine` | (none) | A random UUID naming this machine's owner credentials on the server; written by the first `kp owner login`, kept after `logout` | `kp owner login`, `logout --revoke` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 
 `kp config set` refuses any key not in this table.
@@ -161,7 +177,8 @@ its key. The memory server reads the same file (specification 1.4).
 
 | Command | Does |
 |---|---|
-| `kp share list [<topic>]` | Readers per topic, and unfinished changes |
+| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics without a reader, whose new items are held back |
+| `kp share cancel <topic>` | Ends a review that was not finished: takes a topic without readers off the list of shared topics. Refused once the topic has a reader |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014) |
 
@@ -186,24 +203,32 @@ it:
    (ADR-0016).
 5. Writes the ACL and the grant directories (specification 1.2) and
    reads them back.
-6. Searches once more; moves to `/memory/private/` and reports any
-   item that arrived in between and meets a rule.
+6. Searches once more; moves to `/memory/private/`, as waiting, and
+   reports any item that arrived in between and meets a rule.
+
+A review that stopped (exit 2, or the owner never came back) leaves the
+topic on the list of shared topics without a reader: nothing is
+readable, and every new item for it is held back. `kp share list` and
+`kp status` show it; `kp share add` again goes on with it, `kp share
+cancel` ends it.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
 | Command | Does |
 |---|---|
-| `kp item list [--waiting \| --declined \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters |
-| `kp item show <id>` | One item in full, with its chain of versions |
-| `kp item release <id>` | Confirms a waiting item: moves it to its topic, marks it released (ADR-0015); for a procedural item also puts it in effect (ADR-0029) |
-| `kp item keep-private <id>` | Declines it: stays in `/memory/private/`, marked declined |
+| `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters. `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
+| `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies |
+| `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 below) |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic; then the rules of ADR-0014 apply |
-| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode |
+| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release` |
 | `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first and deletes afterwards (ADR-0016). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
 | `kp item withdraw <id>` | Marks it withdrawn (`invalidatedAt`, ADR-0016) |
-| `kp item delete <id> [--keep-earlier]` | Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
+| `kp item delete <id> [--keep-earlier]` | Also for an invalid item. Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
 
-`kp item release` and `kp item keep-private` take exactly one
+`release`, `keep-private`, `assign-topic`, `move` and `withdraw` refuse
+an invalid item with `item-invalid`; only `show` and `delete` handle
+it. `kp item release` and `kp item keep-private` take exactly one
 identifier. There is no form that decides several items at once, and
 no option that confirms everything (choice of 2026-11-22).
 
@@ -228,19 +253,32 @@ is asked on the terminal instead of through elicitation.
 Every error names its cause and the next step, never a secret or item
 content. Examples:
 
-| Situation | Message | Exit |
-|---|---|---|
-| Not signed in | "Not signed in as the owner. Run `kp owner login`." | 1 |
-| No keychain (ADR-0031) | "No keychain on this machine; your credentials cannot be stored here." | 1 |
-| Pod not set up | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
-| Decision needed without terminal | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
-| Write refused because the document changed (412) | Reads and compares again once; then "Changed on another device; run the command again." | 1 |
-| Part of a removal not in effect | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
-| Unfinished addition, no terminal | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
-| Topic not empty | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
-| Start value missing | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
+| Situation | Code | Message | Exit |
+|---|---|---|---|
+| Not signed in | `not-signed-in` | "Not signed in as the owner. Run `kp owner login`." | 1 |
+| No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
+| Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
+| Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
+| Write refused because the document changed (412) | `changed-elsewhere` | Reads and compares again once; then "Changed on another device; run the command again." | 1 |
+| Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
+| Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
+| Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
+| Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
+| An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
+| A secret in `kp item add` (ADR-0032) | `secret-found` | Names the kind, never the value | 1 |
 
 ## Examples
+
+The first run on a new machine, in the order that works:
+
+```text
+$ kp config set webid https://server.example/lukas/profile/card#me
+$ kp config set pod https://server.example/lukas/
+$ kp owner login                  # account email and password, asked once
+$ kp init                         # app folder, topics, privacy.md, preferences
+$ kp agent add --default          # the default agent, account password once more
+$ kp status
+```
 
 Sharing a topic with a contact for the first time:
 
@@ -271,10 +309,16 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 - **Assumption:** the commands `kp config show/set` and `kp settings
   show/set`, and the keys and variable names in the table of start
   values. To confirm: both students.
-- **Assumption:** the name `knowledge-pods owner` for the person's
-  credentials, the clean-up of left-over sets in step 3, and that
-  `kp owner logout` without `--revoke` deletes only the keychain entry.
-  To confirm: both students.
+- **Assumption:** the name `knowledge-pods owner <machine>` for the
+  person's credentials with the start value `machine`, the clean-up in
+  step 3 limited to this machine's sets, and that `kp owner logout`
+  without `--revoke` deletes only the keychain entry (review of PR #101,
+  point 1). To confirm: both students.
+- **Assumption:** `kp share cancel` for a review that was not finished;
+  `kp item add` into a topic with readers asks before releasing and
+  applies the secret check; the error codes and the `--json` error
+  form of this specification (review of PR #101, points 4, 6, 7). To
+  confirm: both students.
 - **Assumption:** `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent. To confirm: both students.
@@ -293,6 +337,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029; ADR-0031, 0035, 0039, 0041, 0042 (proposed)
-- Specifications 1.2 (PR #84), 1.3 (PR #82), 1.4 (to be opened)
+  0029; ADR-0031, 0032, 0035, 0039, 0041, 0042, 0044 (proposed)
+- Specifications 1.1 (on `main`), 1.2 (PR #84), 1.3 (PR #82), 1.4 (PR #100)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
