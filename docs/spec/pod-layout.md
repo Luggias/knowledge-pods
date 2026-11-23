@@ -17,7 +17,8 @@ ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
 (role views, address book), ADR-0009 (owner tool), ADR-0014 (list of
 shared topics), ADR-0024 (`privacy.md`), all accepted. Parts that rest
 on proposed ADRs say so: ADR-0035 (the app folder; the whole layout
-rests on it), ADR-0004 (grant directories), ADR-0030 (namespace).
+rests on it), ADR-0004 (grant directories), ADR-0030 (namespace),
+ADR-0039 (the preferences document).
 
 Choices made while drafting (Lukas, 2026-11-22): addresses of grant
 directories and role views are derived by SHA-256; every document
@@ -48,6 +49,7 @@ except `privacy.md` is Turtle.
     privacy.md
     topics.ttl
     shared-topics.ttl
+    preferences.ttl
   owner/                          owner only (inherited from <kp>)
     contacts.ttl
     groups/<group>.ttl
@@ -221,6 +223,30 @@ owner's agents:
 `<kp>settings/privacy.md`, content type `text/markdown`, format of
 ADR-0024, written by the owner tool, read by the owner's agents.
 
+## The preferences document (ADR-0039, proposed)
+
+`<kp>settings/preferences.ttl`, written by the owner tool, read by the
+owner's agents when a memory server starts. It holds the user settings
+of specification 1.4, one triple each, all optional:
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<> kp:recallReturnAllUpTo 30 ;
+   kp:recallDefaultLimit 10 ;
+   kp:recallMaxLimit 50 ;
+   kp:recallMaxResultChars 8000 .
+```
+
+- Each value is an `xsd:integer` in the range of specification 1.4; a
+  missing triple means its default.
+- A document that cannot be read, cannot be parsed, or holds a value
+  out of range means the defaults for all of them, reported as the
+  warning `settings-defaults` (specification 1.4).
+- Start values (the owner's WebID and Pod, the agent's name, the
+  classification endpoint and model) never lie here; they lie on the
+  machine (ADR-0039).
+
 ## Grant directories (ADR-0004, proposed)
 
 One per agent WebID entered as a reader:
@@ -328,7 +354,8 @@ owner's Pod (ADR-0007).
 |---|---|
 | `shared-topics.ttl` cannot be read | Memory server treats every topic as shared (ADR-0014) |
 | `topics.ttl` cannot be read | `remember` stores nothing and reports it; classification needs the list (ADR-0013) |
-| `privacy.md` cannot be read | As ADR-0024 and ADR-0014 say for a missing file; see specification 1.4 |
+| `privacy.md` missing, unreadable or invalid | Every topic counts as in `always_ask`, reported as `privacy-unusable` (ADR-0024; specification 1.4) |
+| `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner tool rewrites the ACL in full (ADR-0009) |
 | Grant directory not found (404) | The reader has no grants in that Pod |
@@ -336,15 +363,19 @@ owner's Pod (ADR-0007).
 
 ## Open points
 
-- **Open point:** where the memory server's proposals of a new topic
-  are kept (ADR-0002 lets it propose); specification 1.4 or the owner
-  tool's (#104).
+- Proposals of a new topic are kept nowhere in the Pod in the
+  prototype; they stand only in the result of `remember` (ADR-0040,
+  proposed; specification 1.4).
+- **Assumption:** the preferences document in Turtle with the four
+  `kp:recall...` terms above, as for every document but `privacy.md`.
+  To confirm: both students.
 - **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
   after the prototype (#36).
 - Setting up a Pod in this layout is done by the owner tool, which
   writes every ACL (ADR-0009): the app folder, `memory/`, `settings/`,
   `agents/` and their ACLs, the default topics, an empty list of
-  shared topics and the `privacy.md` template, in that order (task 2.0
+  shared topics, the `privacy.md` template and the preferences
+  document with the defaults, in that order (task 2.0
   of the plan, decided by Lukas on 2026-11-22). The command is
   specification 1.5. Until then, a test helper builds the same layout.
 
@@ -360,8 +391,9 @@ owner's Pod (ADR-0007).
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035
-- Specifications 1.1 (items, PR #83) and 1.3 (agents, PR #82)
+  0030, 0035, 0039, 0040
+- Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
+  (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)
 - WAC: https://solid.github.io/web-access-control-spec/
 - vCard ontology: https://www.w3.org/TR/vcard-rdf/
