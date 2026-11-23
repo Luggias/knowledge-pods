@@ -149,7 +149,8 @@ The search before a write:
 - The number of items at which selection switches to full-text
   search, the default limit and the size limit (#14).
 - Which library does the full-text search in memory; it follows from
-  the stack. An in-memory SQLite full-text index was proposed (#33).
+  the stack. An in-memory SQLite full-text index was proposed
+  (settled: ADR-0036, MiniSearch).
 - What to do if the measured latency is not acceptable for items of
   others. One file per topic was noted as a fallback; it would
   contradict one resource per item (ADR-0011) (#33).
