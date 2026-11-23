@@ -304,7 +304,7 @@ not see the Pod as the account's own and asks for a registration token
 
 | Where | Configuration | Agents can be created |
 |---|---|---|
-| Automated tests (ADR-0021) | `spikes/css/memory-pod.json`: `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
+| Automated tests (ADR-0021) | `test/memory-pod.json` (a copy of `spikes/css/memory-pod.json`): `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
 | Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
 | Hosted server (ADR-0021) | Not visible | Not known: #70. If it uses `root.json`, agents cannot be created there until its configuration changes; the question is with the supervisors |
 
