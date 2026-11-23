@@ -15,6 +15,7 @@ Terms are in alphabetical order.
 |---|---|---|
 | ACL | An access control list of Web Access Control. It states who may read or write a container or resource, and the Solid server enforces it on every request | ADR-0003 |
 | Agent | Software that acts for a person under a WebID of its own. Here: the default agent, the role agents and the contact agent of a user | ADR-0005 |
+| App folder | The folder `/knowledge-pods/` in a Pod that holds everything the framework keeps there, grouped by who may read it. Paths such as `/memory/` are relative to it | ADR-0035 |
 | Contact agent | The agent that exchanges requests with other users' contact agents through the inbox. Reads no memory; only proposes. After the prototype | ADR-0018 |
 | Context boundaries | The engineering principle that every component owns its responsibility and its data and talks to others only through explicit interfaces. Not to be confused with contextual integrity | `docs/architecture/overview.md` |
 | Contextual integrity | Nissenbaum's theory of privacy: whether a flow of information is appropriate depends on the context, the roles and the recipients. The project supports it on three levels | ADR-0006, `docs/architecture/threat-model.md` |
@@ -42,5 +43,6 @@ Terms are in alphabetical order.
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
 | Start values | What the memory server and the command line need before they can reach the Pod: the owner's WebID and Pod, the classification endpoint and model, the name of the default agent. Kept on the machine, never a secret; the agent of a memory server is named when it starts | ADR-0039 |
 | Topic | A subject such as health or a project. One container per topic; an item has exactly one | ADR-0002 |
+| Topic list | The owner's list of topics, kept by the owner tool and read by the memory server, which chooses a topic only from it. Starts from the default list | ADR-0002, ADR-0025 |
 | WebID | An identifier for a person or an agent, a URL that leads to a profile | ADR-0005 |
 | Withdraw | Marking an item as no longer valid (`invalidatedAt`). Deleting for good is separate | ADR-0016 |

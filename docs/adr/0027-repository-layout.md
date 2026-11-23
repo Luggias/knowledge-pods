@@ -8,7 +8,7 @@ read_when:
 
 # 0027. Repository layout
 
-- Status: accepted
+- Status: accepted, amended by ADR-0034
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5
@@ -65,11 +65,15 @@ Rules:
   authenticated `fetch` and never sign in, read files, read arguments
   or the environment, or start a process. Entry packages do that: they
   read the configuration and the agent's credential file (ADR-0023),
-  sign in (ADR-0008) and hand the `fetch` to the libraries.
+  sign in (ADR-0008) and hand the `fetch` to the libraries. (Amended
+  by ADR-0034: the entry packages leave reading credentials and
+  signing in to the Node-only package `signin`.)
 - Dependencies point one way: `memory` and `owner-tool` depend on
   `core`; `memory-server` depends on `memory`; `cli` depends on
   `memory` and `owner-tool`. `memory` and `owner-tool` never depend on
   each other, and `memory-server` never depends on `owner-tool`.
+  (Amended by ADR-0034: `memory-server` and `cli` also depend on
+  `signin`.)
 - Code that writes ACLs, group documents or grant directories lives in
   `owner-tool` only.
 - A package imports another only through what it exports and only if
