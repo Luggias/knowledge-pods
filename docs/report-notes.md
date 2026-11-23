@@ -301,8 +301,9 @@ levels, worked out in ADR-0006:
   stale address. Two answers were weighed, a check or an address that
   cannot be wrong; the second was taken, since a move then copies the
   bytes unchanged. Limit to state: an item saved as a file on its own
-  no longer says where it lay, and the file store and the hosted
-  server were not tested. ADR-0037, amending ADR-0011.
+  no longer says where it lay; a JSON-LD parser given no base address
+  then yields no statements and no error (spike 9). The hosted server
+  was not tested. ADR-0037, amending ADR-0011.
 - Memory types (accepted 2026-11-21, built in M3). All three long-term types of
   CoALA are in scope: semantic facts, episodic events and procedural
   rules, because shared conventions across harnesses are what sets the

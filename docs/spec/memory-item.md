@@ -470,5 +470,6 @@ those specifications are merged.
   included (review of PR #83). The same bytes with `"@id": ""`, written
   to two addresses, are read by a JSON-LD processor as two items, each
   with the address it was read from; the server's own Turtle of the
-  resource names it `<>`. Not verified: the file store and the hosted
-  server (#70).
+  resource names it `<>`. Repeated on 2026-11-23 with
+  `spikes/css/spike9.mjs` (PR #111), also with the file store: 20 of
+  20 checks. Not verified: the hosted server (#70).

@@ -78,19 +78,43 @@ decided.
 - Bad: a reader has to know the address of a document to interpret
   it. Every HTTP client does; a tool that reads a saved file has to be
   given the address.
+- Bad: a JSON-LD processor that reads an item without its address (a
+  saved file, text passed on without the URL) cannot resolve `""`;
+  `jsonld-streaming-parser` 5.0.2 then yields no statements at all and
+  reports no error (spike 9). Our code reads items as plain JSON
+  (ADR-0026) and is not affected; a tool that uses JSON-LD must be
+  given the address as base.
+- Bad: check 5 of specification 1.1 refuses any other `@id`, also a
+  correct absolute one that another application wrote. If that
+  matters, the check can accept "empty, or equal to the address the
+  item is read from".
 - Bad: differs from the examples of ADR-0011, which stay as written.
+
+### Later steps
+
+1. Switching to Option 1. Condition: a Solid server we have to use
+   rewrites or drops `"@id": ""` on writing, or a JSON-LD tool we need
+   cannot be given the address as base. Spike 9 is the test for the
+   first. What it takes: the owner tool writes into every item the
+   address it lies at (one run over all containers); check 5 becomes
+   "`@id` equals the address the item was read from"; every move
+   rewrites `@id` again (ADR-0016, renaming in ADR-0041, proposed),
+   and a move that stops halfway leaves two copies that differ.
 
 ### Verified
 
-- On 2026-11-22 against Community Solid Server 7.3.0 in memory: an
-  item with `"@id": ""` written to two addresses is returned
-  unchanged, a JSON-LD processor (`jsonld-streaming-parser`) reads
-  each with the address it was read from, and the server's own Turtle
-  of the resource names it `<>`.
+- On 2026-11-23 with `spikes/css/spike9.mjs` (PR #111; Community
+  Solid Server 7.3.0, `jsonld-streaming-parser` 5.0.2; run by both
+  students, on Node 26 and Node 24), in memory and with the file
+  store, 20 of 20 checks: an item with `"@id": ""` written to two
+  addresses comes back byte for byte, a JSON-LD parser with the
+  address as base names the address it was read from, and so does the
+  server's own Turtle of the resource (`<>`). A first check by hand on
+  2026-11-22, in memory only, gave the same.
 
 ### Not verified
 
-- The same on the file store and on the hosted server (#70).
+- The same on the hosted server (#70).
 
 ## Pros and cons of the options
 
