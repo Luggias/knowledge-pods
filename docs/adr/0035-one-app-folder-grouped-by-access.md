@@ -71,7 +71,7 @@ Inside, grouped by who may read:
 | Container | Holds | Who reads | Who writes |
 |---|---|---|---|
 | `memory/` | Topic containers and `private/` (ADR-0002) | The owner's agents; readers of a topic per its own ACL (ADR-0003) | The owner's agents (ADR-0005) |
-| `settings/` | `privacy.md`, the topic list, the list of shared topics | The owner's agents (ADR-0005, ADR-0014) | The owner tool |
+| `settings/` | `privacy.md`, the topic list, the list of shared topics, the preferences (ADR-0039, proposed in PR #107) | The owner's agents (ADR-0005, ADR-0014) | The owner tool |
 | `owner/` | Group documents, the address book | The owner only (ADR-0003, ADR-0007) | The owner tool |
 | `grants/` | One grant directory per reading agent (ADR-0004, proposed) | Each document: that agent and its person | The owner tool |
 | `role-views/` | One role view per contact (ADR-0007) | Each document: that contact | The owner tool |
