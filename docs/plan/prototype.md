@@ -173,15 +173,15 @@ errors, examples.
 
 ### Demo app for the presentation (in parallel, to 2026-12-05)
 
-Rests on ADR-0037 (proposed); blocked until it is accepted. Built by
+Rests on ADR-0038 (proposed); blocked until it is accepted. Built by
 both students, split by screen.
 
 | Task | Rests on | Done when |
 |---|---|---|
-| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0037, ADR-0021 | A test account signs in and its Pod is read in the browser |
-| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0037; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0037; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
-| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0037; specification 1.5 | The story of the presentation is complete |
+| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021 | A test account signs in and its Pod is read in the browser |
+| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
+| D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0038; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
+| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
 | D.4 Run-through of the presentation | D.1 to D.3 | Recorded on the demo video (2026-12-06) |
 
 ## Validation
