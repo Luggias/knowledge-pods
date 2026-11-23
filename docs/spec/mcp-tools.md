@@ -69,7 +69,10 @@ specification 1.3.
   - `result-cut`: `recall` cut one item to fit `recall.maxResultChars`
     (below);
   - `topic-list-unreadable`: `remember` could not read the topic list
-    and held the content back as one item (step 2).
+    and held the content back as one item (step 2);
+  - `classifier-mismatch`: the classification endpoint or model of the
+    start values differs from the preferences document, or the
+    document names none, so every item was held back (below).
 
 ## User settings
 
@@ -98,6 +101,13 @@ override (ADR-0039, proposed; keys and names in specification 1.5).
 The agent a memory server signs in as is named when it starts, by the
 variable `KP_AGENT` in the harness's MCP configuration (ADR-0023); the
 file only gives the name used when none is named.
+
+The preferences document also names the classification endpoint and
+model (ADR-0039, proposed). When the memory server starts, it compares
+them with its start values. If they differ, or the document names
+none, `remember` and `promote` hold every item back, as if every topic
+were in `always_ask`, and every result carries the warning
+`classifier-mismatch`, until the owner tool has made both agree.
 
 ## `remember`
 
@@ -237,6 +247,9 @@ the result; keep nothing.
 
 Selection:
 
+- Items are counted once per identifier: when a renamed topic stopped
+  half-way and an item lies at two addresses, it is returned once
+  (ADR-0041, proposed).
 - The own confirmed rules come first: they are always candidates and
   count first towards `recall.maxResultChars`, since a rule cut from
   the result is silently not followed.
