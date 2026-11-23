@@ -342,6 +342,13 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Who the confirmation question names (2026-11-23, Lukas, proposed,
+  from Amelia's review of PR #100): ADR-0029 asked for the readers,
+  but the agents cannot know them (ADR-0005, ADR-0014). The list of
+  shared topics now names the reading groups and counts individual
+  people, so the owner decides knowing who reads while the address book
+  stays private, as for `privacy.md`. Limit to state: the agents learn
+  the owner's group names: ADR-0044.
 
 ## Rejected alternatives worth a sentence
 
