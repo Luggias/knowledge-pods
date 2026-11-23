@@ -17,12 +17,12 @@ role), ADR-0007 (contacts, role views), ADR-0009 (owner tool, the
 run), ADR-0014 (review before the first reader), ADR-0015
 (confirmation), ADR-0016 (withdraw, delete), ADR-0024 (`privacy.md`),
 ADR-0028 (one full command line), ADR-0029 (procedural items entered
-by hand), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0031 (the person's sign-in), ADR-0035 (paths), ADR-0039
-(settings and start values), ADR-0041 (removing and renaming a topic),
-ADR-0042 (unfinished changes that give access), ADR-0032 (the secret
-check of `kp item add`), ADR-0044 (the reading groups in the list of
-shared topics).
+by hand), ADR-0031 (the person's sign-in), ADR-0032 (the secret check
+of `kp item add`), ADR-0035 (paths), all accepted. Parts that rest on
+proposed ADRs say so: ADR-0039 (settings and start values), ADR-0041
+(removing and renaming a topic), ADR-0042 (unfinished changes that
+give access), ADR-0044 (the reading groups in the list of shared
+topics).
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -36,7 +36,7 @@ ADR-0028); the command line only reads arguments, prompts and prints.
 
 ## Global rules
 
-- Owner commands run signed in as the person (ADR-0031, proposed); the
+- Owner commands run signed in as the person (ADR-0031); the
   memory commands as an agent (specification 1.3). No owner command is
   reachable through MCP (ADR-0009).
 - `--json` prints one JSON object on standard output and nothing else;
@@ -81,8 +81,8 @@ Exit codes:
 
 | Command | Does |
 |---|---|
-| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031, proposed). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
-| `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β, proposed) |
+| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
+| `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
@@ -336,6 +336,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029; ADR-0031, 0032, 0035, 0039, 0041, 0042, 0044 (proposed)
+  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042, 0044 (proposed)
 - Specifications 1.1 (on `main`), 1.2 (PR #84), 1.3 (PR #82), 1.4 (PR #100)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
