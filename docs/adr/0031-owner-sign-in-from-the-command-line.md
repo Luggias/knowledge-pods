@@ -1,5 +1,5 @@
 ---
-summary: The person signs in to the owner commands of the CLI with client credentials issued for their own WebID, kept in the operating system's keychain (never in a file) and never read by the memory server; sign-in through a browser (Solid-OIDC with a local redirect, no lasting secret) is the cleaner solution, described in full as a later step.
+summary: The person signs in to the owner commands of the CLI with client credentials issued for their own WebID, created by the CLI with the account's password once (or by hand on the account page), kept in the operating system's keychain (never in a file) and never read by the memory server; sign-in through a browser (Solid-OIDC with a local redirect, no lasting secret) is the cleaner solution, described in full as a later step.
 read_when:
   - Implementing sign-in of the owner commands of the CLI.
   - Creating, storing or deleting the person's own credentials.
@@ -50,23 +50,41 @@ a. A file, as for agents (ADR-0023)
 b. The operating system's keychain
 c. Nowhere: asked for in every session and kept in memory
 
+How the client credentials of Option 1 are created:
+
+i. By hand on the account page of the Solid server, then entered in
+   the CLI
+ii. By the CLI, with the account's email and password once, as for
+    agents (specification 1.3)
+iii. Both: ii by default, i as the alternative
+
 ## Decision outcome
 
-Chosen options: "Option 1" with "Option b". Option 1 reuses the
-sign-in module of ADR-0008, needs no browser flow before M3 and lets
-scripted runs perform owner actions. Option b keeps the most powerful
-secret of the system encrypted at rest, at the cost of one native
-dependency that ADR-0023 already chose for its later step.
+Chosen options: "Option 1" with "Option b" and "Option iii". Option 1
+reuses the sign-in module of ADR-0008, needs no browser flow before M3
+and lets scripted runs perform owner actions. Option b keeps the most
+powerful secret of the system encrypted at rest, at the cost of one
+native dependency that ADR-0023 already chose for its later step.
+Option iii (Lukas, 2026-11-23, from the review of PR #81) spares the
+person the account page, using the step that creating an agent already
+has, and keeps the manual way for whoever does not type the password
+into the CLI.
 
 Sign-in:
 
 - The person signs in to the owner commands with client credentials
-  issued by the Solid server for their own WebID. They create them
-  once on the account page of the Solid server.
-- A CLI command takes the id and the secret and stores them. The
-  secret is read from a hidden prompt or from standard input, never
-  from a command-line argument, which would end up in the shell
-  history.
+  issued by the Solid server for their own WebID.
+- By default the CLI command that signs the person in creates them: it
+  asks for the account's email and password once, signs in to the
+  account, creates client credentials for the person's WebID through
+  the account interface of the Community Solid Server, as it does for
+  an agent (specification 1.3), stores them and forgets the password.
+- Alternatively the person creates them on the account page of the
+  Solid server, and the same command takes the id and the secret and
+  stores them.
+- Password and secret are read from a hidden prompt or from standard
+  input, never from a command-line argument, which would end up in the
+  shell history.
 - Sign-in goes through the sign-in module of ADR-0008, which hands out
   a connection signed in as the person's WebID.
 
@@ -100,6 +118,8 @@ Storage:
 
 - Good: no browser flow to build before M3; one sign-in module for
   agents and person.
+- Good: by default no step on the account page: one command creates
+  the person's credentials and signs them in.
 - Good: the secret with full control of the Pod is encrypted at rest,
   not in backups of the configuration folder, and on macOS not
   readable by programs other than Node.js without the user's
@@ -116,16 +136,21 @@ Storage:
   different places.
 - Bad: on a machine without a keychain the person cannot use the owner
   commands with their real account.
-- Bad: the person has to create the credentials by hand on the Solid
-  server's account page; the CLI cannot create them without the
-  account's password (Option 4).
+- Bad: by default the CLI handles the account's password once at
+  sign-in, in memory for that procedure only; whoever does not want
+  that creates the credentials by hand on the account page, a step
+  more.
+- Bad: the default way uses the account interface of the Community
+  Solid Server, not of Solid; on another server only the manual way
+  works.
 - Bad: creating an agent still needs the account's password
   (ADR-0008: the owner tool creates agent credentials "signed in to
   their account"). The command line asks for it once per agent
   creation, keeps it in memory for that procedure and never stores it
   (specification 1.3). Option 4 is rejected as the way the person
   signs in, where it would be stored or asked for on every command;
-  for one rare, interactive action it is accepted.
+  for two rare, interactive actions, creating the person's credentials
+  and creating an agent, it is accepted.
 - Bad: client credentials are a feature of the Community Solid Server
   (ADR-0008); a person whose Pod lies on another server cannot sign
   in this way.
@@ -272,6 +297,25 @@ the secret is pasted per session and passes through the clipboard).
   clipboard; in practice it is kept in a password manager or a note,
   so it is stored after all, only elsewhere; scripted runs need the
   test accounts as with Option b.
+
+### Option i: By hand on the account page
+
+- Good: the CLI never sees the account's password.
+- Bad: a manual step on a web page before the first command; id and
+  secret are copied by hand and pass through the clipboard.
+
+### Option ii: By the CLI, with the account's password once
+
+- Good: one step; the same procedure as for agents (specification
+  1.3); nothing is copied by hand.
+- Bad: the CLI handles the account's password; it depends on the
+  account interface of the Community Solid Server.
+
+### Option iii: Both, the CLI by default
+
+- Good: the convenience of ii, with i for other servers and for
+  whoever does not type the password into the CLI.
+- Bad: two ways to build and test; the manual one is needed anyway.
 
 ## Links
 
