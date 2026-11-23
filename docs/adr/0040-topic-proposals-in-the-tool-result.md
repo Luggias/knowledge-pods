@@ -96,7 +96,6 @@ question of Option 3 belongs with #79.
 ## Links
 
 - ADR-0002 (topics; proposals), ADR-0009 (owner tool), ADR-0011
-  (keys of an item), ADR-0014 (held back), ADR-0035 (app folder;
-  proposed in PR #81)
+  (keys of an item), ADR-0014 (held back), ADR-0035 (app folder)
 - Issues #104, #79; specifications 1.1 (PR #83), 1.2 (PR #84) and 1.4
   (PR #100)

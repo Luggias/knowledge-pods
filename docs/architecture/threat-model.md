@@ -75,6 +75,7 @@ These are accepted limits. Each is stated in the ADR named.
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
 | A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
+| A session or a variable that changes the start values on the machine (proposed) | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every item is held back. `pod` and `webid` are not compared: a changed value points the memory server at another Pod, readable only if that Pod grants the agent access | ADR-0039 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |

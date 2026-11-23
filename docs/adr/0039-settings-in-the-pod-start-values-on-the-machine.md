@@ -1,5 +1,5 @@
 ---
-summary: The user's preferences for the memory server and the command line (the limits of recall) lie in a document in the app folder's settings/ in the Pod, written by the owner tool and read by the agents; the start values (the owner's WebID and Pod, the classification endpoint and model, the name of the default agent; the agent of a memory server is named when it starts) lie in a local file in the configuration folder of ADR-0023, and environment variables override them; no secret lies in either file.
+summary: The user's preferences for the memory server and the command line (the limits of recall) lie in a document in the app folder's settings/ in the Pod, written by the owner tool and read by the agents; the start values (the owner's WebID and Pod, the classification endpoint and model, the name of the default agent; the agent of a memory server is named when it starts) lie in a local file in the configuration folder of ADR-0023, and environment variables override them; the classification endpoint and model are also kept in the Pod, and on a difference the memory server holds every item back; no secret lies in either file.
 read_when:
   - Adding, reading or changing a setting of the memory server or the command line.
   - Starting the memory server or the command line, or writing their configuration.
@@ -42,13 +42,25 @@ these values kept, in which format, and which source wins?
 4. Preferences in the Pod; start values in the local file, with
    environment variables overriding them
 
+How the classification values on the machine are protected (from
+Amelia's review of PR #107):
+
+a. Not at all: the limit is documented, the protection is a later step
+b. The preferences document holds the classification endpoint and
+   model too; the memory server compares, and on a difference holds
+   every item back
+c. As b, but the memory server refuses to start
+
 ## Decision outcome
 
-Chosen option: "Option 4", because preferences are then kept like
+Chosen options: "Option 4" with "Option b". Option 4, because preferences are then kept like
 `privacy.md`: in the user's Pod, the same on every device and in every
 harness, and protected from the agents by the Solid server rather than
 by our code; only what is needed to reach the Pod stays on the
-machine.
+machine. Option b (Lukas, 2026-11-23), because the endpoint and model
+of the classification decide what is held back (ADR-0014): with b, a
+value changed on the machine cannot release anything, and memory keeps
+working.
 
 Preferences:
 
@@ -64,6 +76,13 @@ Preferences:
 - The command line changes the document through owner tool commands
   (specification 1.5); its name, format and keys belong to
   specification 1.2.
+- The document also holds the endpoint and the model of the
+  classification, written by the owner tool together with the start
+  values of the same name. When the memory server starts, it compares
+  them with its start values. If they differ, or the document names
+  none, every item counts as held back (as if every topic were in
+  `always_ask`, ADR-0014) and the memory server reports it; nothing is
+  released until the two agree again.
 
 Start values:
 
@@ -84,7 +103,7 @@ Start values:
 - No secret lies in the file or in the document in the Pod. The key of
   the classification is an environment variable (ADR-0013); agent
   credentials lie in their own file (ADR-0023), the owner's in the
-  keychain (ADR-0031, proposed).
+  keychain (ADR-0031).
 
 ### Consequences
 
@@ -100,13 +119,28 @@ Start values:
   more document in specification 1.2 with commands in specification
   1.5.
 - Bad: the local file is per machine and can be changed by the
-  harness's file tools; it holds only start values, which decide
-  nothing about what is read or released.
+  harness's file tools. Its values do decide what is read and
+  released: the endpoint and model of the classification decide what
+  is held back, and `pod` and `webid` decide which Pod is read and
+  written. The comparison with the preferences document covers the
+  classification; see Limits for the rest.
+- Good: a classification endpoint changed on the machine, by a session
+  or a variable, releases nothing: every item is held back until the
+  owner changes both values.
+- Bad: a change of model needs the owner tool, which writes both
+  places; until then memory holds everything back.
 
 ### Limits
 
 - A preference changed while a memory server runs takes effect at its
   next start.
+- `pod` and `webid` on the machine are not compared with anything: a
+  session that changes them points the memory server at another Pod,
+  where it can sign in only if that Pod grants its agent access. The
+  agent's credentials file lies in the same folder with the same
+  exposure (ADR-0023).
+- The comparison protects against a changed value on the machine, not
+  against a classification endpoint that is itself compromised.
 
 ## Pros and cons of the options
 
@@ -139,12 +173,30 @@ Start values:
 - Bad: two places of different kinds; one read of the Pod per start;
   one more document and its commands to specify.
 
+### Option a: no protection of the classification values
+
+- Good: no effort.
+- Bad: a session or a variable can point the memory server at an
+  endpoint that classifies everything as harmless; nothing is then
+  held back.
+
+### Option b: compare, hold everything back on a difference
+
+- Good: what decides lies in the Pod, which the agents only read;
+  memory keeps working; fails closed.
+- Bad: two fields and a comparison more; a change of model needs the
+  owner tool.
+
+### Option c: compare, refuse to start on a difference
+
+- Good: the clearest signal.
+- Bad: memory is gone entirely until both values agree again.
+
 ## Links
 
 - ADR-0012 (settings never reachable through a tool call), ADR-0013
   (classification endpoint, model and key), ADR-0023 (configuration
   folder), ADR-0024 (`privacy.md`, read the same way), ADR-0035 (app
-  folder, `settings/`; proposed in PR #81), ADR-0031 (owner
-  credentials; proposed in PR #81)
+  folder, `settings/`), ADR-0031 (owner credentials)
 - Issue #102; specifications 1.2 (PR #84), 1.4 (PR #100) and 1.5
   (PR #101)

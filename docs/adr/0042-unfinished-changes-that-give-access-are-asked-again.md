@@ -49,9 +49,18 @@ access arises without a current yes, at the cost of a rare question.
   effect in 2 of 5 topics", and asks the owner, one change at a time.
 - On yes the change is completed. On no it is taken back: the owner
   tool removes the addition from the group document, so that the
-  desired state and the ACLs agree again.
+  desired state and the ACLs agree again. The ACLs that already name
+  the reader then differ from the desired state in the direction of a
+  removal, and the same run removes the reader from them without
+  asking. Until that run ends, the reader can read those topics.
 - A change that gives a topic its first readers still passes the
   review of ADR-0014.
+- An individual reader has no group document: the ACL of the topic is
+  its desired state (ADR-0009). An unfinished individual grant is an
+  ACL that names the reader while a derived document, such as the
+  grant directory, does not yet; completing it adds no reader to any
+  ACL and is therefore not asked. Adding an individual reader writes
+  the ACL in one step, so no half-written addition of one exists.
 
 Replaced rule of ADR-0009 (amended), in "On every run the owner tool
 compares and corrects":

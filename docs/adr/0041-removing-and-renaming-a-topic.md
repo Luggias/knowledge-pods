@@ -45,7 +45,9 @@ cannot destroy anything and removing a topic is rare in the prototype.
 Removing:
 
 - The owner tool removes a topic only when its container holds no
-  item; otherwise it refuses and names how many items it holds. The
+  item, withdrawn items and earlier versions included, since they are
+  resources in the container; otherwise it refuses and names how many
+  items it holds. The
   owner first moves or deletes them (ADR-0016).
 - An empty topic is removed in the order of ADR-0024; the grant
   directories that name it (ADR-0004) are brought in line on the same
@@ -54,7 +56,10 @@ Removing:
 Renaming:
 
 - Renaming follows the order of ADR-0024. Its step "renames the
-  container" is: create the new container with the same readers in its
+  container" is: if the topic has readers, enter the new name in the
+  list of shared topics first (ADR-0014), so that `remember` holds back
+  what it writes into the new container from the moment it has
+  readers; then create the new container with the same readers in its
   ACL, copy every item into it, bring the grant directories in line,
   then delete the items of the old container and the container itself.
   Each item keeps its identifier (ADR-0016). It is copied unchanged,
@@ -64,7 +69,8 @@ Renaming:
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
 - A rename that stopped half-way is completed on the next run
-  (ADR-0009).
+  (ADR-0009). Until then a reader can see an item at both addresses;
+  `recall` returns an identifier only once (specification 1.4).
 
 ### Consequences
 
