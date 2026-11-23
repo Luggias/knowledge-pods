@@ -197,8 +197,12 @@ owner's agents:
 
 - One `kp:Topic` per topic, with the fragment equal to its identifier.
 - A topic is in the list if and only if its container exists in
-  `memory/`; the owner tool creates the container before it adds the
-  entry and removes the entry before it removes the container.
+  `memory/`, once a run of the owner tool is complete. In between, the
+  order is that of ADR-0024, so that `always_ask` never names a topic
+  missing from the list: adding creates the container, then the entry;
+  removing deletes the container first, then the identifier from
+  `always_ask`, then the entry; renaming enters the new name first and
+  removes the old name last (ADR-0024, ADR-0041, proposed).
 - When a Pod is set up, the list holds the ten topics of ADR-0025.
 
 ## The list of shared topics
@@ -339,7 +343,8 @@ owner's Pod (ADR-0007).
    `acl:Control`.
 3. No agent holds `acl:Control` anywhere, nor write access outside
    `memory/` (ADR-0005).
-4. A topic is in `topics.ttl` exactly when its container exists.
+4. A topic is in `topics.ttl` exactly when its container exists,
+   after every completed run of the owner tool (ADR-0009, ADR-0024).
 5. A topic with readers is in `shared-topics.ttl`; a topic in the list
    may have no readers (out of date, holds back too much, ADR-0014).
 6. A grant directory names exactly the containers whose ACL grants its
