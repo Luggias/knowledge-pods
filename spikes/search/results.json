@@ -1,0 +1,199 @@
+{
+ "own BM25": {
+  "300": {
+   "h1": 5,
+   "h5": 7,
+   "mrr": 0.48,
+   "median_ms": 0.5,
+   "max_ms": 1.4,
+   "misses": [
+    "paraphrase",
+    "German compound",
+    "question",
+    "short term",
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 5,
+   "h5": 6,
+   "mrr": 0.46,
+   "median_ms": 4.3,
+   "max_ms": 7.3,
+   "misses": [
+    "paraphrase",
+    "German compound",
+    "tag only",
+    "question",
+    "short term",
+    "German compound"
+   ]
+  }
+ },
+ "MiniSearch": {
+  "300": {
+   "h1": 11,
+   "h5": 11,
+   "mrr": 0.92,
+   "median_ms": 1.5,
+   "max_ms": 3.4,
+   "misses": [
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 10,
+   "h5": 11,
+   "mrr": 0.88,
+   "median_ms": 13.4,
+   "max_ms": 15.7,
+   "misses": [
+    "German compound"
+   ]
+  }
+ },
+ "FlexSearch": {
+  "300": {
+   "h1": 5,
+   "h5": 6,
+   "mrr": 0.46,
+   "median_ms": 2.3,
+   "max_ms": 3.8,
+   "misses": [
+    "question",
+    "German compound",
+    "tag only",
+    "plain",
+    "question",
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 5,
+   "h5": 5,
+   "mrr": 0.42,
+   "median_ms": 21.5,
+   "max_ms": 23.7,
+   "misses": [
+    "paraphrase",
+    "question",
+    "German compound",
+    "tag only",
+    "plain",
+    "question",
+    "German compound"
+   ]
+  }
+ },
+ "Orama": {
+  "300": {
+   "h1": 9,
+   "h5": 11,
+   "mrr": 0.82,
+   "median_ms": 2.5,
+   "max_ms": 8.1,
+   "misses": [
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 9,
+   "h5": 11,
+   "mrr": 0.82,
+   "median_ms": 20.6,
+   "max_ms": 30.4,
+   "misses": [
+    "German compound"
+   ]
+  }
+ },
+ "Fuse.js": {
+  "300": {
+   "h1": 7,
+   "h5": 9,
+   "mrr": 0.65,
+   "median_ms": 3.3,
+   "max_ms": 7.4,
+   "misses": [
+    "word form",
+    "German compound",
+    "short term"
+   ]
+  },
+  "3000": {
+   "h1": 7,
+   "h5": 7,
+   "mrr": 0.58,
+   "median_ms": 33,
+   "max_ms": 65.1,
+   "misses": [
+    "word form",
+    "German compound",
+    "plain",
+    "question",
+    "short term"
+   ]
+  }
+ },
+ "Lunr": {
+  "300": {
+   "h1": 9,
+   "h5": 10,
+   "mrr": 0.79,
+   "median_ms": 4.4,
+   "max_ms": 7.7,
+   "misses": [
+    "German compound",
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 7,
+   "h5": 9,
+   "mrr": 0.65,
+   "median_ms": 42.4,
+   "max_ms": 44.9,
+   "misses": [
+    "German compound",
+    "typo",
+    "German compound"
+   ]
+  }
+ },
+ "sql.js FTS4": {
+  "300": {
+   "h1": 3,
+   "h5": 5,
+   "mrr": 0.35,
+   "median_ms": 11.5,
+   "max_ms": 35.4,
+   "misses": [
+    "word form",
+    "German compound",
+    "typo",
+    "tag only",
+    "plain",
+    "question",
+    "German compound"
+   ]
+  },
+  "3000": {
+   "h1": 3,
+   "h5": 3,
+   "mrr": 0.26,
+   "median_ms": 95.9,
+   "max_ms": 107.3,
+   "misses": [
+    "paraphrase",
+    "question",
+    "word form",
+    "German compound",
+    "typo",
+    "tag only",
+    "plain",
+    "question",
+    "German compound"
+   ]
+  }
+ }
+}
