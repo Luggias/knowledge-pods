@@ -276,7 +276,9 @@ of specification 1.4, one triple each, all optional:
 <> kp:recallReturnAllUpTo 30 ;
    kp:recallDefaultLimit 10 ;
    kp:recallMaxLimit 50 ;
-   kp:recallMaxResultChars 8000 .
+   kp:recallMaxResultChars 8000 ;
+   kp:classificationEndpoint <https://classifier.example/v1> ;
+   kp:classificationModel "example-model-1" .
 ```
 
 - Each value is an `xsd:integer` in the range of specification 1.4; a
@@ -284,9 +286,15 @@ of specification 1.4, one triple each, all optional:
 - A document that cannot be read, cannot be parsed, or holds a value
   out of range means the defaults for all of them, reported as the
   warning `settings-defaults` (specification 1.4).
-- Start values (the owner's WebID and Pod, the agent's name, the
-  classification endpoint and model) never lie here; they lie on the
-  machine (ADR-0039).
+- `kp:classificationEndpoint` (an IRI) and `kp:classificationModel` (a
+  string) repeat the start values of the same name. The owner tool
+  writes both places together; the memory server compares them and
+  holds every item back on a difference (ADR-0039, specification
+  1.4). They are not defaults: a missing one counts as a difference.
+  `kp init` writes them from the start values.
+- The other start values (the owner's WebID and Pod, the agent's
+  name) and every secret never lie here; they lie on the machine
+  (ADR-0039).
 
 ## Grant directories (ADR-0004, proposed)
 
