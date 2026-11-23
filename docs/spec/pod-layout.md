@@ -18,7 +18,8 @@ ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
 shared topics), ADR-0024 (`privacy.md`), all accepted. Parts that rest
 on proposed ADRs say so: ADR-0035 (the app folder; the whole layout
 rests on it), ADR-0004 (grant directories), ADR-0030 (namespace),
-ADR-0039 (the preferences document).
+ADR-0039 (the preferences document), ADR-0044 (the reading groups in
+the list of shared topics).
 
 Choices made while drafting (Lukas, 2026-11-22): addresses of grant
 directories and role views are derived by SHA-256; every document
@@ -213,9 +214,23 @@ owner's agents:
 @prefix kp: <https://knowledge-pods.example/vocab#> .
 
 <> kp:sharedTopic "project-x", "food" .
+
+<#project-x> kp:readingGroupName "Team", "Design" ;
+  kp:individualReaders 1 .
+<#food> kp:readingGroupName "Family" ;
+  kp:individualReaders 0 .
 ```
 
-- It names topics, not readers (ADR-0014).
+- It names topics and, per topic, the groups that read it by the names
+  the owner gave them (`kp:readingGroupName`, the group document's
+  `vcard:fn`) and the number of individual people who read it
+  (`kp:individualReaders`, an `xsd:integer`). It names no member, no
+  WebID and no handle (ADR-0044, proposed; before it, ADR-0014: "names
+  topics, not readers").
+- The fragment of each topic node is its identifier, as in the topic
+  list. The memory server shows these entries in the confirmation
+  question (specification 1.4); a topic without them is shown as
+  "shared, readers not known".
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
