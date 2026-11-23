@@ -31,7 +31,7 @@ them.
 | Specification | Covers | Deferred from | Depends on | Status |
 |---|---|---|---|---|
 | Pod layout and documents | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0021 (Solid server, accepted) | Not started |
-| [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030 (accepted), ADR-0037 (proposed) | Draft, 2026-11-22 |
+| [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030, ADR-0037 (accepted) | Draft, 2026-11-22 |
 | Profile and agents | How a profile names the default agent and the contact agent; properties that link person and agent | ADR-0005, ADR-0007 | ADR-0021 (accepted) | Not started |
 | MCP tools | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages | ADR-0012, ADR-0013, ADR-0015, ADR-0017, ADR-0032 | ADR-0032 (secrets, accepted) | Not started |
 | Owner tool | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person | ADR-0009, ADR-0014, ADR-0031 | ADR-0028 (interfaces), ADR-0031 (sign-in, accepted), #69 (removals) | Not started |
