@@ -18,7 +18,9 @@ run), ADR-0014 (review before the first reader), ADR-0015
 (confirmation), ADR-0016 (withdraw, delete), ADR-0024 (`privacy.md`),
 ADR-0028 (one full command line), ADR-0029 (procedural items entered
 by hand), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0031 (the person's sign-in), ADR-0035 (paths).
+ADR-0031 (the person's sign-in), ADR-0035 (paths), ADR-0039
+(settings and start values), ADR-0041 (removing and renaming a topic),
+ADR-0042 (unfinished changes that give access).
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -46,6 +48,16 @@ ADR-0028); the command line only reads arguments, prompts and prints.
 - A change that is not in effect everywhere yet (ADR-0009) exits with
   code 3 and says what is missing, for example "removal of amelia from
   team not in effect in 2 of 5 topics".
+- When the comparison finds an unfinished change that would add a
+  reader, it asks before completing it, one change at a time
+  (ADR-0042, proposed): yes completes it, no takes it back out of the
+  group document. Without a terminal it exits 2 and names the commands:
+  running the command that made the change again completes it, the
+  opposite command (`kp group member remove`, `kp share remove`) takes
+  it back. Removals are completed without asking.
+- Start values (the owner's WebID and Pod) come from the local
+  configuration file, overridden by environment variables (ADR-0039,
+  proposed); a missing one is an error that names it.
 
 Exit codes:
 
@@ -62,6 +74,8 @@ Exit codes:
 |---|---|
 | `kp owner login` | Asks for the id and secret of the person's client credentials (hidden prompt or standard input) and stores them in the keychain (ADR-0031, proposed) |
 | `kp owner logout` | Deletes the keychain entry |
+| `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
+| `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template. Running it again changes nothing that exists (task 2.0) |
 
 ## Agents (specification 1.3)
@@ -80,12 +94,14 @@ Exit codes:
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the order of ADR-0024; the items move with it |
-| `kp topic remove <id>` | Open point: what happens to the items (#69). In the prototype only an empty topic without readers is removed; otherwise exit 1 |
+| `kp topic rename <old> <new>` | Renames in the order of ADR-0024: a new container with the same readers, every item copied unchanged, grant directories brought in line, the old container deleted (ADR-0041, proposed). A rename that stopped half-way exits 3 and is completed on the next run |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp promote` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
 | `kp privacy threshold <number>` | Changes `confidence_threshold`, strictly between 0 and 1 |
+| `kp settings show` | Prints the preferences of the Pod (the limits of `recall`, specification 1.4), or the defaults and that the document is missing |
+| `kp settings set <key> <value>` | Validates the value against specification 1.4 and writes the preferences document, conditional on the version read (ADR-0009, ADR-0039, proposed); takes effect at the next start of a memory server |
 
 ## Contacts and role views (ADR-0007)
 
@@ -180,6 +196,9 @@ content. Examples:
 | Decision needed without terminal | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | Reads and compares again once; then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
+| Unfinished addition, no terminal | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
+| Topic not empty | "project-x holds 12 items. Move them with `kp promote <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
+| Start value missing | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 
 ## Examples
 
@@ -206,16 +225,15 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 ## Open points
 
-- **Open point:** what `kp topic remove` and `kp topic rename` do with
-  the items, and whether unfinished changes that give access are
-  asked again (#69). The prototype removes only empty topics without
-  readers.
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or
   reader.
-- **Open point:** where the owner's Pod address is configured for the
-  command line (the same question as the user settings of
-  specification 1.4) (#102).
+- **Assumption:** the commands `kp config show/set` and `kp settings
+  show/set`, the keys of the configuration file and the names of the
+  variables (with specification 1.4). To confirm: both students.
+- **Assumption:** an unfinished addition is answered by running the
+  command that made it again, or its opposite, instead of a command of
+  its own. To confirm: both students.
 - **Assumption:** every command that changes access runs the
   comparison of ADR-0009 first. To confirm: both students; it reads
   every group document and ACL each time (ADR-0009, Consequences).
@@ -228,6 +246,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029; ADR-0031, 0035 (proposed)
+  0029; ADR-0031, 0035, 0039, 0041, 0042 (proposed)
 - Specifications 1.2 (PR #84), 1.3 (PR #82), 1.4 (to be opened)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
