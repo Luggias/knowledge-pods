@@ -177,8 +177,9 @@ ADR-0029.
   (proposed) gives it `privacy.md` only, but ADR-0005 gives every
   agent the list, and ADR-0035 makes `settings/` readable by the
   owner's agents as a whole. Decided by both students on 2026-11-24:
-  the contact agent is the exception, and `settings/` is granted per
-  document for it (#42).
+  the contact agent is the exception to ADR-0005: it does not read the
+  list of shared topics, and `settings/` is granted per document for
+  it (#42; ADR-0018 takes it up when it is next revised).
 - A model that sees the question (through a client that puts it into
   the model's context) could write the group names into an item, for
   example through `remember`, and if that item meets no rule of
