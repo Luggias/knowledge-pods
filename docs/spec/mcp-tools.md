@@ -18,9 +18,10 @@ path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 types), ADR-0030 (no provenance link on items others may read),
 ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library), all
 accepted. Parts that rest on proposed ADRs say so: ADR-0039
-(settings), ADR-0040 (topic proposals), ADR-0044 (the readers named in
-the question), ADR-0045 (an item without a topic) and ADR-0046
-(`aboutOtherPerson`); the last two are in PR #132.
+(settings), ADR-0040 (topic proposals), ADR-0041 (renaming a topic),
+ADR-0044 (the readers named in the question), ADR-0045 (an item
+without a topic) and ADR-0046 (`aboutOtherPerson`); the last two are
+in PR #132.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -46,7 +47,10 @@ specification 1.3.
   credential.
 - Input that does not match the `inputSchema` (a wrong type, a value
   out of range, a missing parameter) is such an error result, with the
-  code `invalid-input`, so that the model can correct the call: MCP
+  code `invalid-input`; its message names the parameter and the bound
+  it broke, never the value received (which may hold a secret, since
+  the secret check of `remember` runs after it), so that the model can
+  correct the call: MCP
   (2025-11-25) counts input validation errors as tool execution
   errors. Protocol errors are left to the MCP SDK: an unknown tool, a
   malformed request.
@@ -73,7 +77,8 @@ specification 1.3.
     and held the content back as one item (step 2);
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
-    document names none, so every item was held back (below).
+    document names none, so every topic counted as in `always_ask`
+    (below).
 
 ## User settings
 
@@ -106,8 +111,8 @@ file only gives the name used when none is named.
 The preferences document also names the classification endpoint and
 model (ADR-0039, proposed). When the memory server starts, it compares
 them with its start values. If they differ, or the document names
-none, `remember` and `promote` hold every item back, as if every topic
-were in `always_ask`, and every result carries the warning
+none, `remember` and `promote` hold items back as if every topic were
+in `always_ask` (ADR-0014), and every result carries the warning
 `classifier-mismatch`, until the owner tool has made both agree.
 
 ## `remember`
@@ -148,7 +153,13 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    call counts as an uncertain classification (ADR-0013). A fact whose
    topic is not in the list, or whose output cannot be validated, has
    no topic: it is held back without one and waits (ADR-0045,
-   proposed); a close call keeps its topic. If the
+   proposed), with the cautious values of the item held back below
+   (`semantic`, the highest sensitivity, confidence 0,
+   `aboutOtherPerson` `true`, `onwardSharing` `forbidden`, empty
+   `tags`) instead of the values the classification gave, so that the
+   owner's later choice of a topic still meets a rule of ADR-0014. If
+   the split itself cannot be used, the whole `content` is held back
+   as one such item. A close call keeps its topic. If the
    endpoint does not answer, the call is repeated once; if it still
    does not answer, this too counts as uncertain: the whole `content`
    is held back as one item in `/memory/private/`, waiting, with
@@ -170,7 +181,8 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    a topic (ADR-0045) is never in the question: it has no topic to
    show or to release into, and declining it would leave a declined
    item without a topic, which ADR-0045 does not allow. It waits for
-   `kp item assign-topic` (specification 1.5).
+   `kp item assign-topic` (specification 1.5). If no item is left for
+   the question, none is sent and `asked` is `false`.
 
 Result (`structuredContent`):
 
@@ -210,6 +222,9 @@ Text rendering: one line per fact, for example
 `Stored (work, procedural): "Pull requests are merged ..." - waiting for your confirmation in the owner tool.`
 With a proposed topic:
 `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.`
+Without a topic for another reason (no answer of the classification,
+an unreadable topic list, output that cannot be validated):
+`Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.`
 
 ## The confirmation question (ADR-0015)
 
@@ -352,12 +367,15 @@ Input:
 | `target` | topic identifier | yes | A topic of the caller's own Pod |
 
 Steps (ADR-0013): find the item by its identifier in the own Pod;
-refuse if it is declined, has no topic (`item-without-topic`: giving
-it one is the owner's `kp item assign-topic`, ADR-0045, proposed) or
-fails a check of specification 1.1; apply the checks of `remember`; an
+refuse, in this order, an item that fails a check of specification 1.1
+(`item-invalid`), is declined (`item-declined`), or has no topic
+(`item-without-topic`: giving it one is the owner's `kp item
+assign-topic`, ADR-0045, proposed); apply the checks of `remember`; an
 item from `/memory/private/` into a topic with readers always asks; a
 procedural item always asks (ADR-0029); move (ADR-0016), writing
-`topic` as the target. An item moved into a topic on the list of shared
+`topic` as the target and leaving out `releasedAt` and
+`confirmation`: a release covers one topic (ADR-0014), so the checks
+of the target set the state again. An item moved into a topic on the list of shared
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
@@ -487,6 +505,15 @@ recall(query: "how do we merge", topics: ["work"])
   close call keeps its topic; an item without a topic is only added by
   the check before a write; `promote` refuses an item without a topic
   with `item-without-topic`. To confirm: both students.
+- **Assumption, derived** (2026-11-24, third fresh review): a fact
+  without a topic takes the cautious values of the no-answer item
+  rather than the classification's, and an unusable split holds back
+  the whole content; `promote` checks in the order invalid, declined,
+  without topic, and drops `releasedAt` and `confirmation` on the move;
+  no question is sent when no item is left for it; an entry that names
+  no group and no person counts as "shared, readers not known"; the
+  `invalid-input` message never holds the value. To confirm: both
+  students.
 
 ## Not verified
 
@@ -498,10 +525,11 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036; ADR-0039, 0040 (PR #107), 0044 (PR #112), 0045, 0046
-  (PR #132), all proposed
-- Specifications 1.1 (items, on `main`), 1.2 (Pod layout, PR #84), 1.3
-  (agents, on `main`)
+  0035, 0036; ADR-0039, 0040, 0041 (PR #107), 0044 (PR #112), 0045,
+  0046 (PR #132), all proposed
+- Specifications 1.1 (items, on `main`; the item without a topic and
+  `aboutOtherPerson` come with PR #132), 1.2 (Pod layout, PR #84), 1.3
+  (agents, on `main`), 1.5 (owner commands, PR #101)
 - MCP tools and structured content:
   https://modelcontextprotocol.io/specification/2025-11-25/server/tools
 - MCP elicitation:
