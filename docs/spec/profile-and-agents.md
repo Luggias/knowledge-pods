@@ -242,20 +242,41 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   `@inrupt/solid-client-authn-core` 5.0.3 (review of PR #131).
 - It checks that `session.info.webId` equals `webId` in the file, and
   refuses to go on otherwise.
-- It hands out a fetch, which the libraries receive (ADR-0027). When
-  a request gets 401, that fetch signs in once more with the
-  credentials it read, checks the WebID again and repeats the
-  request; if signing in fails, the caller gets the 401. A signed-in
-  agent without access gets 403, so a 401 usually means the token is
-  no longer accepted. No sign-in is tried within 60 seconds of the
-  last attempt, successful or not: an expired token is older, and a
-  401 that a new token does not cure (see "Errors"), or credentials
-  deleted in the meantime, cost at most one sign-in a minute. The
-  file is read once; the credentials stay in memory for the session.
+- It hands out a fetch, which the libraries receive (ADR-0027). That
+  fetch never sends a request without a token:
+  - Inrupt marks its session expired about five seconds before the
+    token runs out (about 595 seconds on CSS 7.3.0); from then on the
+    fetch signs in again before it sends.
+  - When a request still gets 401, from the own server or from any
+    other, it signs in once more, checks the WebID again and repeats
+    the request. A signed-in agent without access gets 403, so a 401
+    usually means the token is no longer accepted.
+  - If signing in fails, the caller gets a 401, and a request that
+    could not get a token is not sent at all.
+
+  Signing in always goes to the `issuer` of the file. No sign-in is
+  tried within 60 seconds of the last attempt, successful or not: an
+  expired token is older, and a 401 that a new token does not cure
+  (see "Errors"), or credentials deleted in the meantime, cost at most
+  one sign-in a minute. The file is read once; the credentials stay in
+  memory for the session.
 - The connection keeps the error of the last failed renewal
   (`renewalError`) until one succeeds, so that a caller that gets 401
   can say why, for example that the credentials are no longer valid.
-- `close` ends the session; nothing signs in again after it.
+- `close` ends the session and waits for a sign-in still on its way;
+  after it, nothing is sent and nothing signs in again.
+- The credentials file is opened once and checked through that
+  handle: it must be a regular file of the user, readable by the user
+  only. The `issuer` must be an `https:` address, since the secret is
+  sent there; `http:` only for a server on this machine. Text from the
+  server in an error message loses its control characters.
+- Solid access in `core` (`read`, `write`, `list`) follows no
+  redirect; a 3xx answer is the refusal `failed`. Inrupt's fetch
+  repeats a redirected request at the target, signed in, when the
+  target answers 401 or 403, so a foreign server could otherwise send
+  the agent to read or overwrite the user's own Pod. `list` returns
+  only members directly inside the container. **Derived rule, to
+  confirm by both students (#136).**
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031).
 
@@ -289,7 +310,8 @@ then the old one is removed.
 | CSS asks for a registration token (400) | Stop; report that this server does not recognise the Pod as the account's own; write no token. Told apart by the error message, which names `oidcIssuerRegistrationToken` (CSS 7.3.0, spike 8); whether CSS also returns it as a structured field is not verified |
 | Any other 400 on the link | Stop; report CSS's message. Whether a WebID linked to another account answers differently is not verified |
 | No credentials file | The sign-in module stops and names the command that creates the agent |
-| Credentials file exists but cannot be read (permissions of the file or a folder) | The sign-in module stops and names the system's reason; it does not call the file missing |
+| Credentials file exists but cannot be read (permissions of the file or a folder), or is no regular file | The sign-in module stops and names the system's reason; it does not call the file missing |
+| Credentials file of another user, or `issuer` neither `https:` nor on this machine | The sign-in module refuses |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
 | The Solid server does not answer, answers too late, or reports a fault of its own (`server_error`, `temporarily_unavailable`) | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid. Only `invalid_client`, `unauthorized_client` and `invalid_grant` count as refused credentials |
 | The server answers, but signing in fails otherwise (no identity provider at the address, a token that cannot be checked, for example because of a wrong clock) | The sign-in module stops with the library's reason, never the secret |
@@ -316,13 +338,6 @@ then the old one is removed.
   document deleted elsewhere; `If-None-Match: *` is honoured. These
   are observations of the server, not decisions; how ADR-0009's
   comparison deals with them belongs to the owner tool specification.
-- Signing in again starts only on a 401. After its token has expired,
-  Inrupt's fetch sends requests without a token, and a resource that
-  anyone may read or append to accepts them: such a request succeeds
-  anonymously and no renewal starts. For reading this is harmless, the
-  answer is the same; for writing to an address others may append to,
-  such as the inbox of ADR-0018, the message would arrive without a
-  sender. After the prototype (review of PR #131).
 
 ## Server configuration
 
