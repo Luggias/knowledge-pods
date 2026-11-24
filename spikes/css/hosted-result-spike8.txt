@@ -1,0 +1,20 @@
+Spike 8 on the hosted CSS (https://wiser-solid-xi.interactions.ics.unisg.ch), 2026-11-24
+Command: node spike8.mjs hosted
+Account: a test account of Lukas with two Pods; the spike used the first one, signed in
+with client credentials of that Pod's WebID.
+
+info pods of the owner account: 2
+info create folder: 201
+info write agent document: 201
+RESULT link agent WebID in own Pod: 200 (no token needed)
+info unlink again: 200
+info delete document: 205
+info delete folder: 205
+
+Reading: the hosted server links an agent WebID whose document lies in the account's own
+Pod without asking for a registration token, as with storage/location/pod.json; the
+procedure of specification 1.3 ("Creating an agent") works there. Nothing was left behind.
+
+Two earlier runs, before the token matched the Pod the spike uses, wrote nothing (403 on
+the folder and the document) and still got "200 (no token needed)" for the link: the
+server does not check that the agent's WebID document exists when it links the WebID.

@@ -306,7 +306,7 @@ not see the Pod as the account's own and asks for a registration token
 |---|---|---|
 | Automated tests (ADR-0021) | `spikes/css/memory-pod.json`: `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
 | Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
-| Hosted server (ADR-0021) | Not visible | Not known: #70. If it uses `root.json`, agents cannot be created there until its configuration changes; the question is with the supervisors |
+| Hosted server (ADR-0021) | Not visible; behaves like `pod.json` for the step that matters | Yes: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-24) |
 
 ## Verified
 
@@ -345,11 +345,19 @@ folder ACL, `agents/` public to read below it, not listable), with
   refused, is asked for a token it cannot place in the document, and
   gets no client credentials that sign in as the agent (3 of 3).
 
+`spikes/css/spike8.mjs hosted`, against the hosted server,
+2026-11-24 (`spikes/css/hosted-result-spike8.txt`): an agent document
+written into the account's own Pod is linked to the account at once,
+without a registration token (200), and unlinked again. Two runs whose
+token did not match that Pod wrote no document and were still linked
+(200): the server does not check that the WebID document exists when
+it links a WebID.
+
 ### Not verified
 
-- The same on the hosted server, whose version and configuration are
-  not visible; above all whether it links an agent WebID without a
-  token (#70).
+- On the hosted server, whose version and configuration are still not
+  visible: whether a second account is refused when it links an agent
+  WebID of another account's Pod, and the rest of spike 7 (#70).
 - The N3 Patch on the profile document that CSS created (task 2.1).
 - The error answers of CSS for a WebID linked to another account, and
   for a wrong account password (task 2.1).
