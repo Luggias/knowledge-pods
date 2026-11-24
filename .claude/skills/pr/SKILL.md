@@ -13,17 +13,25 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    note the results.
 2. **Agent reviews** (AGENTS.md section 4). Decide from the changed
    paths (`git diff --name-only main...HEAD`) which reviews the rule
-   asks for. Start a subagent (or ask the user to open a new session)
-   in a checkout of the branch, give it the branch name and AGENTS.md
-   but not this conversation, and let it run `/code-review` with the
-   branch name as target, and `/security-review` where the rule asks
-   for it. If `package.json` changed, run `npm audit` and the health
-   check of AGENTS.md section 6 as well. Fix the findings that should be
-   fixed and let a fresh instance review again, until a round finds
-   nothing that should change, at most three rounds; findings that stay
-   get a reason. Note in Verification what ran, how many rounds, what
-   was fixed and what stays. Before re-requesting a review on an open
-   PR, do this step again for the commits since the last review.
+   asks for: documentation only, or anything else. Start a new subagent
+   that does not inherit this conversation (never a fork), or ask the
+   user to open a new session, in a checkout of the branch. Give it the
+   branch name, the diff and AGENTS.md, and let it run:
+   - `/code-review` with the branch name as target, always;
+   - `/security-review` for anything that is not documentation only;
+   - for documentation that the rule names, the security read: the
+     changed documents against `docs/architecture/threat-model.md` and
+     the principles in `docs/architecture/overview.md`, reporting what
+     someone could read or change who should not.
+
+   If a `package.json` or `package-lock.json` changed, run `npm audit`
+   in its folder and the health check of AGENTS.md section 6 for each
+   new dependency. Fix the findings that should be fixed and let a new
+   instance review the whole branch again, until a round finds nothing
+   that should change, at most three rounds; findings that stay get a
+   reason. Note in Verification what ran, how many rounds, what was
+   fixed and what stays. Before re-requesting a review on an open PR,
+   do this step again.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:

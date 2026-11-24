@@ -39,6 +39,7 @@ along the way.
 | Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
 | CI | hard | The same checks on every push and PR |
+| Agent reviews | soft | Before a PR and before a re-review, a fresh agent instance that did not write the change runs `/code-review`, and `/security-review` or a security read of documents by change type (AGENTS.md section 4); recorded in the PR's Verification, not enforced |
 | Review | human | PR review by the other student, CODEOWNERS |
 
 Tools used: Claude Code (both students). Other harnesses read the same

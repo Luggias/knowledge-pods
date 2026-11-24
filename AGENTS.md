@@ -111,23 +111,29 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
 - **Agent reviews before review:** before a PR is opened, and again
-  before a review is re-requested (then over the commits since the last
-  review), the branch is reviewed by an agent instance that did not
-  write it: a fresh one (a subagent or a new session) that gets the
-  branch, the diff and this file, not the author's conversation. What
-  runs depends on what the branch changes:
-  - code, configuration, hooks, CI or dependencies (`packages/`,
-    `test/`, `scripts/`, `spikes/`, `.github/workflows/`,
-    `.claude/hooks/`, `.claude/settings.json`, `lefthook.yml`,
-    `package.json`, `package-lock.json`): a code review and a security
-    review (in Claude Code the built-in `/code-review` and
-    `/security-review`, in another harness their equivalents);
-  - documentation only: a code review; a security review as well when
-    the change touches ACLs, credentials, sharing rules or
-    `docs/architecture/threat-model.md` (for a design rather than code,
-    `/architecture-review` with a security focus);
-  - a changed `package.json`: also `npm audit` and the health check of
-    section 6.
+  before a review is re-requested (then the whole branch again), the
+  branch is reviewed by an agent instance that did not write it: a
+  fresh one (a new subagent that does not inherit the conversation,
+  never a fork of it, or a new session) that gets the branch, the diff
+  and this file. What runs depends on what the branch changes:
+  - documentation only, which means only `*.md` files under `docs/`,
+    `README.md` and `docs/architecture.html`: a code review. A security
+    read as well when the change touches
+    `docs/architecture/threat-model.md`, or an ADR or specification
+    that changes who can read or write what (ACLs, grants, credentials,
+    sign-in); when in doubt, it runs. The security read is done by the
+    same fresh instance without asking anyone: it reads the changed
+    documents against the threat model and the principles in
+    `docs/architecture/overview.md` and reports what someone could read
+    or change who should not;
+  - anything else (code, tests, scripts, spikes, configuration, hooks,
+    skills, CI, dependencies, `.gitignore`, `.env.example`): a code
+    review and a security review (in Claude Code the built-in
+    `/code-review` and `/security-review`, in another harness their
+    equivalents);
+  - any changed `package.json` or `package-lock.json`: also `npm audit`
+    in that package's folder, and the health check of section 6 for
+    each new dependency.
 
   Findings are fixed, or stay with a reason; the PR's Verification
   section says what ran and which.
