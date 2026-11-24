@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Prepare and open a pull request in knowledge-pods - code review first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
+description: Prepare and open a pull request in knowledge-pods - agent reviews by a fresh instance first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
 ---
 
 # Pull request
@@ -11,13 +11,19 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    branch (`git log main..HEAD`) follow the commit style. Run the checks
    that exist (tests, lint, `scripts/docs-list`, the pre-commit hook) and
    note the results.
-2. **Code review** (AGENTS.md section 4). Run `/code-review` with the
-   branch name as target. Fix the findings that should be fixed and run
-   it again until a round finds nothing that should change, at most
-   three rounds; findings that stay get a reason. Note in Verification
-   how many rounds ran, what was fixed and what stays. Before
-   re-requesting a review on an open PR, do this step again for the new
-   commits.
+2. **Agent reviews** (AGENTS.md section 4). Decide from the changed
+   paths (`git diff --name-only main...HEAD`) which reviews the rule
+   asks for. Start a subagent (or ask the user to open a new session)
+   in a checkout of the branch, give it the branch name and AGENTS.md
+   but not this conversation, and let it run `/code-review` with the
+   branch name as target, and `/security-review` where the rule asks
+   for it. If `package.json` changed, run `npm audit` and the health
+   check of AGENTS.md section 6 as well. Fix the findings that should be
+   fixed and let a fresh instance review again, until a round finds
+   nothing that should change, at most three rounds; findings that stay
+   get a reason. Note in Verification what ran, how many rounds, what
+   was fixed and what stays. Before re-requesting a review on an open
+   PR, do this step again for the commits since the last review.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:

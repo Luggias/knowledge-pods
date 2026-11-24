@@ -110,11 +110,27 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
   closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
-- **Code review before review:** before a PR is opened, and again
-  before a review is re-requested, the branch gets an agent code
-  review (in Claude Code the built-in `/code-review`, in another
-  harness its equivalent). Its findings are fixed, or stay with a
-  reason; the PR's Verification section says which.
+- **Agent reviews before review:** before a PR is opened, and again
+  before a review is re-requested (then over the commits since the last
+  review), the branch is reviewed by an agent instance that did not
+  write it: a fresh one (a subagent or a new session) that gets the
+  branch, the diff and this file, not the author's conversation. What
+  runs depends on what the branch changes:
+  - code, configuration, hooks, CI or dependencies (`packages/`,
+    `test/`, `scripts/`, `spikes/`, `.github/workflows/`,
+    `.claude/hooks/`, `.claude/settings.json`, `lefthook.yml`,
+    `package.json`, `package-lock.json`): a code review and a security
+    review (in Claude Code the built-in `/code-review` and
+    `/security-review`, in another harness their equivalents);
+  - documentation only: a code review; a security review as well when
+    the change touches ACLs, credentials, sharing rules or
+    `docs/architecture/threat-model.md` (for a design rather than code,
+    `/architecture-review` with a security focus);
+  - a changed `package.json`: also `npm audit` and the health check of
+    section 6.
+
+  Findings are fixed, or stay with a reason; the PR's Verification
+  section says what ran and which.
 - **Issues:** created through the issue forms (web) or with the same
   structure (agents, `/issue`): `docs/agents/issues.md`.
 - **Commits:** Conventional Commits with a body that explains why:

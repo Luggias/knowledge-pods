@@ -29,7 +29,7 @@ What was actually run, with results ("12 tests, lint clean, gitleaks
 clean"), not "tests pass". Name what was not run and why.
 -->
 
-- Code review (AGENTS.md section 4): (tool, rounds, findings fixed, findings left with their reason)
+- Agent reviews (AGENTS.md section 4): (code review, security review or why none, npm audit if package.json changed; run by a fresh instance; rounds; findings fixed; findings left with their reason)
 
 ## Open points
 

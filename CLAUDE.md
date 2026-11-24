@@ -15,9 +15,10 @@
   skills (brainstorming, planning, TDD, debugging) apply before
   implementation when installed, and only for a component `/readiness`
   found ready (`docs/agents/documentation.md`).
-- **Code review:** run `/code-review` on the branch before opening a PR
-  and before re-requesting a review (AGENTS.md section 4); `/pr` does
-  it in its second step.
+- **Agent reviews:** before opening a PR and before re-requesting a
+  review, run the built-in `/code-review` and, where AGENTS.md section
+  4 asks for it, the built-in `/security-review` in a subagent or a new session, never in the
+  conversation that wrote the change; `/pr` does it in its second step.
 - **Clarifying questions:** use the AskUserQuestion tool with 2 to 4
   concrete options and a recommended first option.
 - **Permissions:** `.claude/settings.json` denies access to `.env*`. Do not
