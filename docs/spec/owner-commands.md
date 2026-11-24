@@ -152,7 +152,7 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the order of ADR-0024: the new name with its entry (the readers of ADR-0044) enters the list of shared topics first, then a new container with the same readers, every item copied unchanged, grant directories brought in line, the old container deleted (ADR-0041, proposed). A rename that stopped half-way exits 3 and is completed on the next run |
+| `kp topic rename <old> <new>` | Renames in the order of ADR-0024 (ADR-0041, proposed). If the topic has readers or a review not finished (below), the new name with its entry (the readers of ADR-0044) enters the list of shared topics first; a topic without either stays off the list. Then a new container with the same readers; every item is copied with its identifier and content, `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic gets the new name too; grant directories are brought in line; the old container is deleted and the old name leaves the list. A rename that stopped half-way exits 3 and is completed on the next run |
 | `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
@@ -187,9 +187,9 @@ there until the owner sets the same value with `kp config set`.
 | Command | Does |
 |---|---|
 | `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet, its entry already naming the reader being granted; its new items are held back |
-| `kp share cancel <topic>` | Ends a review that was not finished, by the same test: takes the topic and its entry off the list of shared topics. Refused with `review-has-reader` once an ACL grants the topic a reader |
+| `kp share cancel <topic>` | Ends a review that was not finished, by the same test: takes the topic and its entry off the list of shared topics, then reads the ACL back; if a reader was granted in between (a review on another device), it enters the topic and its entry again and fails with `review-has-reader`. Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that has no review to end |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
-| `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014) |
+| `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). After taking it off the list, it reads the ACL once more and, if a reader was granted in between, enters the topic and its entry again. A reader named in the entry of a review not finished but not granted yet is only removed from the entry |
 
 Every command that adds or removes a reader, renames a group or changes
 its members rewrites the entry of the topics concerned in the list of
@@ -217,22 +217,37 @@ it:
    declined, reads the container back.
 4. Marks every item released; offers to delete earlier versions
    (ADR-0016).
-5. Writes the ACL and the grant directories (specification 1.2) and
-   reads them back. Then reads the list of shared topics back: if the
-   topic or its entry is gone (a `kp share cancel` from another device
-   while this review ran), it enters them again before step 6, so that
-   the topic is never readable without being on the list.
+5. Reads the list of shared topics back right before the ACL write: if
+   the topic or its entry is gone (a `kp share cancel` from another
+   device while this review ran), the cancel wins and the review stops
+   with exit 1, granting nothing. Otherwise writes the ACL and the
+   grant directories (specification 1.2) and reads them back, then
+   reads the list once more: if the topic is gone now, the cancel came
+   in between and still wins: the review takes the reader out of the
+   ACL again, reads it back and stops with exit 1.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
    reports any item that arrived in between and meets a rule.
+
+One window stays: from the ACL write of step 5 to the reader's
+removal after a cancel that came in between, the topic is readable
+while it is off the list. A review that stops inside that window
+leaves it so until the next run, whose comparison enters a topic with
+a granted reader in the list (`kp sync`, below). Plan task 5.6 tests this stop
+point, and #139 fixes its write order.
 
 A review that stopped (exit 2, or the owner never came back) leaves the
 topic on the list of shared topics, its entry naming the reader, while
 its ACL grants no reader yet: nothing is readable, every new item for
 it is held back, and a question about it already names the reader. A
-later `kp share add` that stops before its ACL write is not such a
-review: the topic already has a granted reader. `kp share list` and
-`kp status` show it; `kp share add` again goes on with it, `kp share
-cancel` ends it.
+removal of the last reader that stopped after its ACL write and before
+the list write looks the same and is treated the same. A later `kp
+share add` that stops before its ACL write is not such a state: the
+topic already has a granted reader. `kp share list` and `kp status`
+show it; `kp share add` again goes on with it, `kp share cancel` ends
+it (and so completes the stopped removal). A `kp share add` run again
+with another reader adds them to the entry and says for which readers
+the decisions already taken were made, for example "2 items were
+released earlier while the review named amelia".
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
@@ -241,10 +256,10 @@ cancel` ends it.
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045, proposed). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
 | `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045, proposed) |
-| `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 below). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
-| `kp item assign-topic <id> <topic>` | Gives an item without topic its topic; then the rules of ADR-0014 apply |
-| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
-| `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first and deletes afterwards (ADR-0016). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
+| `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
+| `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
+| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) take the cautious values unless given: `--sensitivity` (default `high`), `--onward-sharing` (default `forbidden`), `--tag` (repeatable, default none), `--about-me` (sets `aboutOtherPerson` to `false`, default `true`); `confidence` is 1, since the owner states it. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
+| `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first, with `topic` set to the target, and deletes afterwards (ADR-0016). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
 | `kp item withdraw <id>` | Marks it withdrawn (`invalidatedAt`, ADR-0016) |
 | `kp item delete <id> [--keep-earlier]` | Also for an invalid item. Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
 
@@ -291,6 +306,9 @@ content. Examples:
 | A group name that exists already, or is empty | `group-name-taken`, `group-name-empty` | "A group named Team exists already. Choose another name." | 1 |
 | `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
+| `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
+| `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
+| A topic not on the owner's list | `topic-unknown` | "No topic project-y. See `kp topic list`." | 1 |
 
 ## Examples
 
@@ -347,9 +365,22 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   review): `kp item add` answered with "keep private" writes the item
   to `/memory/private/` as declined; `kp group rename` exists; the
   error codes `group-name-taken`, `group-name-empty`,
-  `review-has-reader` and `item-without-topic`; step 5 of the review
-  enters the topic again if a cancel from another device removed it.
+  `review-has-reader` and `item-without-topic`.
   To confirm: both students.
+- **Assumption, derived** (2026-11-24, second fresh review): a cancel
+  from another device wins over a running review (step 5 stops), and
+  `kp share cancel` and the last-reader `kp share remove` read the ACL
+  back and enter the topic again if a reader appeared; a stopped
+  last-reader removal counts as a review not finished; `kp share
+  remove` of a reader not yet granted changes only the entry; the
+  cautious defaults of `kp item add` and its flags `--sensitivity`,
+  `--onward-sharing`, `--tag` and `--about-me`; a rename enters the new
+  name in the list only for a topic with readers or a review not
+  finished; the error codes `no-review`, `item-has-topic` and
+  `topic-unknown`. To confirm: both students.
+- **Decided** (Lukas, 2026-11-24, ADR-0041 in PR #107): a rename
+  rewrites `topic` in the copies and in the items of
+  `/memory/private/` that name the old topic. To confirm: Amelia.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent.
@@ -368,6 +399,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042, 0044, 0045 (proposed)
+  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042 (PR #107), 0044 (PR
+  #112), 0045 (PR #132), all proposed
 - Specifications 1.1 (on `main`), 1.2 (PR #84), 1.3 (PR #82), 1.4 (PR #100)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
