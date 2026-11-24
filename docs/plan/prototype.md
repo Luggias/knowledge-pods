@@ -50,7 +50,8 @@ evaluation run.
 | Identities | One person and one default agent per user, signing in with client credentials | ADR-0005, ADR-0008 |
 | Items | JSON-LD items in the user's Pod | ADR-0011 |
 
-Two users, each with their own Pod, one reader per shared topic.
+Two users, each with their own Pod, one reader per shared topic in M3;
+groups of readers in M4 (task 5.6, Lukas, 2026-11-24).
 
 ### After the prototype
 
@@ -89,6 +90,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, proposed | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
+| Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, proposed | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
 
@@ -142,7 +144,9 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server | Tests pass in CI |
+| 2.0 Set up a Pod: the app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics, an empty list of shared topics, the `privacy.md` template, the preferences document (owner tool, as a library function; tested with a test account's `fetch`) | 1.2, 1.5, ADR-0035, ADR-0039 | After setup every container and ACL of specification 1.2 exists and reads back; a second run changes nothing | Tests pass |
+| 2.0b The person's sign-in for the owner commands: `kp owner login` and `logout`, credentials in the keychain; `kp init` runs 2.0 signed in as the person | 1.3, 1.5, ADR-0031, ADR-0034 | Login stores and logout deletes the keychain entry; without a keychain the command refuses; `kp init` against the local Solid server | Tests pass; `kp init` sets up a Pod by hand |
+| 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server, in a Pod that a test helper sets up in the layout of 1.2 (until 2.0 exists) | Tests pass in CI |
 | 2.2 Memory server with `recall` over the own Pod | 1.1, 1.2, 1.4 | `recall` returns items of the named topics and nothing else | Tests pass; the server answers in Claude Code |
 | 2.3 Elicitation check in Claude Code: form shown to the person, never answered by the harness itself | 1.4 | Manual check, recorded | Result recorded on #26 and in ADR-0015 ("Not verified") |
 
@@ -153,7 +157,7 @@ errors, examples.
 | 3.1 `remember`: split, classify, choose container, write | 1.4, ADR-0013, ADR-0014 | No topic: private; topic with readers and a rule met: private and waiting; failing list of shared topics: every topic counts as shared | Tests pass |
 | 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
 | 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016 | A replaced item is not returned; the old resource still exists | Tests pass |
-| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting | Tests pass |
+| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.4, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
 | 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
 | 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
 
@@ -161,7 +165,7 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0009, ADR-0014 | Declined items move to private before the ACL is written; the ACL write is conditional and read back | Tests pass |
+| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044 | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the list's entry at the first step, so a stop never shows fewer readers | Tests pass |
 | 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
 | 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
 | 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing` | ADR-0012, ADR-0017 | A revoked topic is no longer returned on the next call | Tests pass |
@@ -171,11 +175,12 @@ errors, examples.
 
 | Task | Rests on | Done when |
 |---|---|---|
-| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics with the ACLs | ADR-0009 | Tests for a stopped change and a hand-edited ACL pass |
+| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044 | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
 | 5.4 Evaluation run | #14 | Results recorded |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
+| 5.6 Groups: `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
 ## Validation
 
@@ -208,6 +213,7 @@ errors, examples.
 | Task 2.1 (sign-in, Solid access as an agent) | Specification 1.3 not merged | PR #82 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
+| Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
 
 ## From plan to work
 

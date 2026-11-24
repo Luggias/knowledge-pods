@@ -455,8 +455,10 @@ every term of the vocabulary findable in one place.
 |---|---|---|
 | `kp:defaultAgent` | Profile and agents (`profile-and-agents.md`, PR #82) | The person's profile |
 | `kp:contactAgent` | Profile and agents (`profile-and-agents.md`, PR #82) | The person's profile, after the prototype |
-| `kp:Topic`, `kp:identifier` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:Topic`, `kp:topicIdentifier` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:sharedTopic` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:readingGroupName`, `kp:individualReaders` | Pod layout and documents (`pod-layout.md`, PR #84) | The list of shared topics (ADR-0044, proposed) |
+| `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039, proposed) |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 

@@ -30,11 +30,11 @@ them.
 
 | Specification | Covers | Deferred from | Depends on | Status |
 |---|---|---|---|---|
-| Pod layout and documents | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0021 (Solid server, accepted) | Not started |
+| [Pod layout and documents](pod-layout.md) | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics, topic list, `privacy.md` | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0021 (accepted); ADR-0035, ADR-0004 (proposed) | Draft |
 | [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030, ADR-0037 (accepted); ADR-0045 to ADR-0047 (proposed) | Draft, 2026-11-24 |
 | [Profile and agents](profile-and-agents.md) | How a profile names the default agent and the contact agent; properties that link person and agent; agent documents; creating, checking and removing an agent; sign-in | ADR-0005, ADR-0007, ADR-0008, ADR-0023 | ADR-0021, ADR-0030, ADR-0031 (accepted) | Draft |
-| MCP tools | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages | ADR-0012, ADR-0013, ADR-0015, ADR-0017, ADR-0032 | ADR-0032 (secrets, accepted) | Not started |
-| Owner tool | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person | ADR-0009, ADR-0014, ADR-0031 | ADR-0028 (interfaces), ADR-0031 (sign-in, accepted), #69 (removals) | Not started |
+| [MCP tools](mcp-tools.md) | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages; limits of `recall` as user settings; the search interface | ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0029, ADR-0030 | ADR-0032, ADR-0036 (accepted); ADR-0039, ADR-0040, ADR-0041, ADR-0044, ADR-0045, ADR-0046 (proposed) | Draft |
+| [Owner tool](owner-commands.md) | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person, setup of a Pod | ADR-0009, ADR-0014, ADR-0028, ADR-0031 | ADR-0031, ADR-0035 (accepted); ADR-0039, ADR-0041, ADR-0042, ADR-0044, ADR-0045, ADR-0046 (proposed) | Draft |
 | Messages between contact agents | Format, vocabulary, reasons for refusal | ADR-0018, ADR-0019 | #42 | Not started, after the prototype |
 
 When a specification is written, it gets its own file in this folder,

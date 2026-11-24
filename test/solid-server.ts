@@ -1,17 +1,24 @@
 // Starts one Community Solid Server per test run, in memory, with the
 // test accounts of seed.json, creates client credentials for each of
-// them and stops the server at the end (ADR-0021).
+// them and stops the server at the end (ADR-0021). The configuration
+// is memory-pod.json: default.json with the storage location of
+// pod.json, so that CSS treats each Pod as its account's own and agents
+// can be linked without a registration token (specification 1.3).
 import { readFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { AppRunner } from "@solid/community-server";
 import type { TestProject } from "vitest/node";
+import { freePort } from "./free-port.js";
 
 /** A test account with the client credentials of its WebID. */
 export interface TestAccount {
   webId: string;
+  /** The Solid-OIDC issuer: the server's base URL. */
+  issuer: string;
   id: string;
   secret: string;
+  /** Address of the client credentials in the account, to delete them. */
+  resource: string;
 }
 
 declare module "vitest" {
@@ -37,18 +44,7 @@ interface AccountIndex {
 }
 
 const seedPath = fileURLToPath(new URL("./seed.json", import.meta.url));
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, () => {
-      const address = server.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      server.close(() => resolve(port));
-    });
-  });
-}
+const configPath = fileURLToPath(new URL("./memory-pod.json", import.meta.url));
 
 // The server loads its sign-in library on the first request that needs
 // it, and through Jest when NODE_ENV is "test", which Vitest sets as
@@ -93,14 +89,24 @@ async function clientCredentials(
     await fetch(`${base}.account/`, { headers: token }),
   );
   const webId = `${base}${pod}/profile/card#me`;
-  const created = await answer<{ id: string; secret: string }>(
+  const created = await answer<{
+    id: string;
+    secret: string;
+    resource: string;
+  }>(
     await fetch(account.controls.account.clientCredentials, {
       method: "POST",
       headers: { ...token, ...json },
       body: JSON.stringify({ name: "test", webId }),
     }),
   );
-  return { webId, id: created.id, secret: created.secret };
+  return {
+    webId,
+    issuer: base,
+    id: created.id,
+    secret: created.secret,
+    resource: created.resource,
+  };
 }
 
 export default async function setup(
@@ -109,6 +115,7 @@ export default async function setup(
   const port = await freePort();
   const base = `http://localhost:${port}/`;
   const app = await new AppRunner().create({
+    config: configPath,
     shorthand: { port, loggingLevel: "error", seedConfig: seedPath },
   });
   await app.start();
