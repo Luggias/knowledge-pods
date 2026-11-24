@@ -357,16 +357,18 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   step 3 limited to this machine's sets, and that `kp owner logout`
   without `--revoke` deletes only the keychain entry (review of PR #101,
   point 1).
-- **Assumption, confirmed by Lukas** (2026-11-23): `kp share cancel` for a review that was not finished;
-  `kp item add` into a topic with readers asks before releasing and
-  applies the secret check; the error codes and the `--json` error
-  form of this specification (review of PR #101, points 4, 6, 7). To confirm: Amelia.
-- **Assumption, derived** (2026-11-24, consistency check and fresh
-  review): `kp item add` answered with "keep private" writes the item
-  to `/memory/private/` as declined; `kp group rename` exists; the
-  error codes `group-name-taken`, `group-name-empty`,
-  `review-has-reader` and `item-without-topic`.
-  To confirm: both students.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): `kp share cancel` for
+  a review that was not finished; `kp item add` into a topic with
+  readers asks before releasing and applies the secret check; the
+  error codes and the `--json` error form of this specification
+  (review of PR #101, points 4, 6, 7).
+- **Confirmed** (Lukas and Amelia, 2026-11-24): `kp item add` answered
+  with "keep private" writes the item to `/memory/private/` as
+  declined; `kp group rename` exists; the error codes
+  `group-name-taken`, `group-name-empty`, `review-has-reader` and
+  `item-without-topic`. The sheet also confirmed that step 5 of the
+  review enters the topic again after a cancel from another device;
+  the second fresh review replaced that by "the cancel wins" (below).
 - **Assumption, derived** (2026-11-24, second fresh review): a cancel
   from another device wins over a running review (step 5 stops), and
   `kp share cancel` and the last-reader `kp share remove` read the ACL
