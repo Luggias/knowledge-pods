@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Prepare and open a pull request in knowledge-pods - conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch or hand work in for review.
+description: Prepare and open a pull request in knowledge-pods - code review first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
 ---
 
 # Pull request
@@ -11,9 +11,16 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    branch (`git log main..HEAD`) follow the commit style. Run the checks
    that exist (tests, lint, `scripts/docs-list`, the pre-commit hook) and
    note the results.
-2. **Find the issue.** From the branch, commits or user; confirm the number.
+2. **Code review** (AGENTS.md section 4). Run `/code-review` with the
+   branch name as target. Fix the findings that should be fixed and run
+   it again until a round finds nothing that should change, at most
+   three rounds; findings that stay get a reason. Note in Verification
+   how many rounds ran, what was fixed and what stays. Before
+   re-requesting a review on an open PR, do this step again for the new
+   commits.
+3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
-3. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:
+4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:
    - `kp:meta`: `type` from the title, `area` and `risk` from the issue and
      diff, `adrs` from `docs/adr/` changes, `cost`, `agent_assisted: true`
      when an agent wrote a substantial part
@@ -21,14 +28,14 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    - Verification lists commands actually run and their results, and what
      was not run
    - no agent attribution, no em dashes, nothing from `shared-data/`
-4. **Show** the title and body as raw Markdown in a fenced block and wait
+5. **Show** the title and body as raw Markdown in a fenced block and wait
    for approval.
-5. **Push and open** only after approval:
+6. **Push and open** only after approval:
    `git push -u origin <branch>`, then
    `gh pr create --title "..." --body-file - --reviewer <other student>`
    (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
-6. **Update the board** (`docs/agents/issues.md`, "Project board"): set
+7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
    that is not on the board yet:
    - project and field:
@@ -41,4 +48,4 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
      `gh project item-edit --id <item> --project-id <project>
      --field-id <field> --single-select-option-id <option>`
    Report which issues were moved.
-7. **Hand over** the PR link. Never merge.
+8. **Hand over** the PR link. Never merge.

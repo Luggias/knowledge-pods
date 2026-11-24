@@ -23,7 +23,8 @@ Run and report:
 - Every `ADR-NNNN` named exists; every `#N` named is an existing issue
   (`gh issue view N`).
 - Every skill named in `AGENTS.md` or `CLAUDE.md` exists under
-  `.claude/skills/`, and every skill there is named in `AGENTS.md`.
+  `.claude/skills/`, except one called built-in there (such as
+  `/code-review`), and every skill there is named in `AGENTS.md`.
 - The pre-commit rules: no em dash, nothing from `shared-data/`.
 
 ## 3. Content checks

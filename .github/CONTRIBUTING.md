@@ -70,11 +70,15 @@ identities). Nothing is shared through the repository; see `.env.example`.
    with the commit types from
    [docs/agents/commit-style.md](../docs/agents/commit-style.md).
 3. Commit in Conventional Commits with a body that explains why.
-4. Open a PR using the template: fill the `kp:meta` header and keep the
+4. Run an agent code review on the branch (in Claude Code
+   `/code-review`), fix what it finds or note why it stays, and do it
+   again before you re-request a review
+   ([AGENTS.md section 4](../AGENTS.md#4-workflow)).
+5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](../docs/agents/metadata.md)). CODEOWNERS
    requests the other student's review automatically.
-5. Merge with a merge commit (no squash) after approval and green CI.
+6. Merge with a merge commit (no squash) after approval and green CI.
 
 New issues use the issue forms (decision, task, research, bug).
 
