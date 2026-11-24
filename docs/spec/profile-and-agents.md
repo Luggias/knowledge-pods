@@ -316,6 +316,13 @@ then the old one is removed.
   document deleted elsewhere; `If-None-Match: *` is honoured. These
   are observations of the server, not decisions; how ADR-0009's
   comparison deals with them belongs to the owner tool specification.
+- Signing in again starts only on a 401. After its token has expired,
+  Inrupt's fetch sends requests without a token, and a resource that
+  anyone may read or append to accepts them: such a request succeeds
+  anonymously and no renewal starts. For reading this is harmless, the
+  answer is the same; for writing to an address others may append to,
+  such as the inbox of ADR-0018, the message would arrive without a
+  sender. After the prototype (review of PR #131).
 
 ## Server configuration
 

@@ -78,6 +78,17 @@ function isNetworkError(error: unknown): boolean {
   );
 }
 
+// A wrong address is a bug of the caller, not a server that is down:
+// it is thrown before any request, whichever fetch the caller holds
+// (a plain fetch would report it as a network failure, a signed-in one
+// throws). Only http and https addresses name a Solid resource.
+function address(url: string): URL {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+    throw new TypeError(`${url} is no http or https address`);
+  return parsed;
+}
+
 // Runs a request with the reading of its body; a network failure in
 // either becomes the refusal `unreachable`, anything else is rethrown.
 async function answer<T>(
@@ -96,8 +107,9 @@ export async function read(
   fetchFn: typeof fetch,
   url: string,
 ): Promise<ReadResult> {
+  const target = address(url).href;
   return answer(async (): Promise<ReadResult> => {
-    const response = await fetchFn(url);
+    const response = await fetchFn(target);
     if (!response.ok) return refusal(response);
     return {
       status: "ok",
@@ -119,6 +131,7 @@ export async function write(
   body: string,
   options: WriteOptions,
 ): Promise<WriteResult> {
+  const target = address(url).href;
   const headers: Record<string, string> = {
     "content-type": options.contentType,
   };
@@ -126,7 +139,7 @@ export async function write(
   if (options.ifNoneMatch !== undefined)
     headers["if-none-match"] = options.ifNoneMatch;
   return answer(async (): Promise<WriteResult> => {
-    const response = await fetchFn(url, { method: "PUT", headers, body });
+    const response = await fetchFn(target, { method: "PUT", headers, body });
     if (!response.ok && response.status !== 412) return refusal(response);
     await discard(response);
     if (response.status === 412) return { status: "changed-elsewhere" };
@@ -145,7 +158,7 @@ export async function list(
   fetchFn: typeof fetch,
   containerUrl: string,
 ): Promise<ListResult> {
-  const container = new URL(containerUrl);
+  const container = address(containerUrl);
   container.hash = "";
   if (!container.pathname.endsWith("/")) return { status: "not-container" };
   return answer(async (): Promise<ListResult> => {

@@ -1,6 +1,8 @@
 // Keeps a connection signed in. CSS issues client-credentials tokens
-// for 600 seconds and sends no refresh token, so Inrupt's fetch would
-// send the expired token forever (review of PR #131, point 1). A 401 on
+// for 600 seconds and sends no refresh token, so Inrupt's fetch cannot
+// renew: after the expiry it emits sessionExpired and sends requests
+// without any token, which a private resource answers with 401
+// (measured on CSS 7.3.0, review of PR #131, point 1). A 401 on
 // a signed-in connection usually means the token is no longer accepted:
 // an agent without access gets 403. So on a 401 the connection signs in
 // once more and repeats the request.

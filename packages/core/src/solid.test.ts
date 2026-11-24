@@ -107,6 +107,17 @@ test("write with ifNoneMatch creates a resource but never replaces one", async (
   expect(after.status === "ok" && after.body).toBe("first");
 });
 
+test("an address that is no http(s) address is thrown, whatever the fetch", async () => {
+  const options = { contentType: "text/plain" };
+  for (const fetchFn of [globalThis.fetch, ownerFetch]) {
+    await expect(read(fetchFn, "nonsense")).rejects.toThrow(TypeError);
+    await expect(
+      write(fetchFn, "ftp://example.org/a", "a", options),
+    ).rejects.toThrow(TypeError);
+    await expect(list(fetchFn, "nonsense/")).rejects.toThrow(TypeError);
+  }
+});
+
 test("a server that does not answer is a result, not an exception", async () => {
   const nowhere = `http://127.0.0.1:${await freePort()}/owner/`;
   expect(await read(globalThis.fetch, `${nowhere}a.txt`)).toEqual({
