@@ -226,6 +226,14 @@ owner's agents:
   removing deletes the container first, then the identifier from
   `always_ask`, then the entry; renaming enters the new name first and
   removes the old name last (ADR-0024, ADR-0041, proposed).
+- A rename that is pending is recorded on the old topic with
+  `kp:renamedTo`, naming the new one, from the first step of the
+  rename to its last (ADR-0041, proposed):
+  `<#health> a kp:Topic ; kp:topicIdentifier "health" ; kp:renamedTo <#medical> .`
+  The memory server never chooses a topic that carries `kp:renamedTo`,
+  and `promote` refuses it as a target. **Assumption, derived**
+  (2026-11-24): the term name `kp:renamedTo`. To confirm: both
+  students.
 - When a Pod is set up, the list holds the ten topics of ADR-0025.
 
 ## The list of shared topics
