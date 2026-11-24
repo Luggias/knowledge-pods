@@ -368,7 +368,14 @@ levels, worked out in ADR-0006:
   shared topics now names the reading groups and counts individual
   people, so the owner decides knowing who reads while the address book
   stays private, as for `privacy.md`. Limit to state: the agents learn
-  the owner's group names: ADR-0044.
+  the owner's group names and which topics each group reads, and so
+  may a client or model provider that sees the question: ADR-0044,
+  amending ADR-0014 and ADR-0029. On 2026-11-24, after Amelia's review
+  and a fresh agent review, Lukas made group names required and unique
+  (after normalisation and case folding), counted only individual
+  grants, ordered the writing of the entries so that a stopped run
+  names too many readers, never too few, and moved groups of readers
+  into M4 (task 5.6), so that the demo does not always say "1 person".
 - The decisions of 2026-11-21 and 2026-11-22 that unblocked the
   specifications (PR #81). Lukas took them in two sessions, each with
   options and drawbacks laid out first; both students accepted them

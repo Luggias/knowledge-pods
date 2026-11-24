@@ -50,7 +50,8 @@ evaluation run.
 | Identities | One person and one default agent per user, signing in with client credentials | ADR-0005, ADR-0008 |
 | Items | JSON-LD items in the user's Pod | ADR-0011 |
 
-Two users, each with their own Pod, one reader per shared topic.
+Two users, each with their own Pod, one reader per shared topic in M3;
+groups of readers in M4 (task 5.6, Lukas, 2026-11-24).
 
 ### After the prototype
 
@@ -88,7 +89,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Limits of `recall` and the search library | #14, #33 | Limits: user settings with conservative defaults (specification 1.4), measured in the evaluation; library: MiniSearch behind `search()`, Orama as the fallback | ADR-0036, accepted (library); specification 1.4 (limits) | Specification 1.4, task 2.2 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
-| Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, proposed | Specifications 1.2, 1.4, 1.5; task 3.4 |
+| Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, proposed | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
 
@@ -176,6 +177,7 @@ errors, examples.
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
 | 5.4 Evaluation run | #14 | Results recorded |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
+| 5.6 Groups: `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), written in the order of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stopped run names too many readers, never too few |
 
 ## Validation
 
