@@ -29,6 +29,8 @@ What was actually run, with results ("12 tests, lint clean, gitleaks
 clean"), not "tests pass". Name what was not run and why.
 -->
 
+- Code review (AGENTS.md section 4): <tool, rounds, findings fixed, findings left with their reason>
+
 ## Open points
 
 <!-- What the reviewer must decide; what is knowingly incomplete. -->

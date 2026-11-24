@@ -110,6 +110,11 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
   closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
+- **Code review before review:** before a PR is opened, and again
+  before a review is re-requested, the branch gets an agent code
+  review (in Claude Code the built-in `/code-review`, in another
+  harness its equivalent). Its findings are fixed, or stay with a
+  reason; the PR's Verification section says which.
 - **Issues:** created through the issue forms (web) or with the same
   structure (agents, `/issue`): `docs/agents/issues.md`.
 - **Commits:** Conventional Commits with a body that explains why:
