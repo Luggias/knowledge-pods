@@ -457,13 +457,13 @@ recall(query: "how do we merge", topics: ["work"])
 
 ## Open points
 
-- **Assumption, confirmed by Lukas** (2026-11-23): the default values of an item held back because
-  the classification endpoint did not answer (`semantic`, highest
-  sensitivity, confidence 0) and the single retry. To confirm: Amelia.
-- **Assumption, derived** (2026-11-24): an item held back because the
-  classification endpoint did not answer has `aboutOtherPerson` `true`,
-  since nobody has judged it; it waits either way. To confirm: both
-  students.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the default values of
+  an item held back because the classification endpoint did not answer
+  (`semantic`, highest sensitivity, confidence 0) and the single retry.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): an item held back
+  because the classification endpoint did not answer has
+  `aboutOtherPerson` `true`, since nobody has judged it; it waits
+  either way.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): error results with text only and the code
   `invalid-input` for input that fails the schema (review of PR #100,
   points 5 and 6).
@@ -472,9 +472,10 @@ recall(query: "how do we merge", topics: ["work"])
   cutting one item with `[cut]`; a topic shown as `null` for a
   container name that fails the identifier rule (review of PR #100,
   points 7 to 10 and 16).
-- **Assumption, confirmed by Lukas** (2026-11-23): the warnings `settings-defaults` and
-  `privacy-unusable` as the way the memory server reports what
-  ADR-0024 and ADR-0039 ask it to report. To confirm: Amelia.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the warnings
+  `settings-defaults` and `privacy-unusable` as the way the memory
+  server reports what ADR-0024 and ADR-0039 ask it to report, in a
+  `warnings` array of every result.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): the length bounds (8000 characters for `content`,
   1000 for `query`, 200 for a title in the question).
 - **Assumption:** the wording of the descriptions and the question.
