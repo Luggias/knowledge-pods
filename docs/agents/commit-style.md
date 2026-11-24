@@ -61,7 +61,7 @@ Refs: #8
   `kp:meta` header and the visible `Closes #<n>` line
   (`docs/agents/metadata.md`). Verification is evidence (commands run and
   their results), not a claim; name what was not run and why. It also
-  says what the code review before the PR found (AGENTS.md section 4).
+  says what the agent reviews before the PR found (AGENTS.md section 4).
 - With Claude Code, use `/pr`.
 - Hand over title and description as raw Markdown in a fenced code block,
   plus a link to the PR or to
