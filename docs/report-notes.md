@@ -134,6 +134,15 @@ levels, worked out in ADR-0006:
   extension that makes "share with this agent" expressible; direct
   agent-to-agent communication over an existing protocol is allowed
   after the prototype: ADR-0005, ADR-0009, ADR-0001.
+- Solid access follows no redirect (2026-11-24, both students,
+  proposed). A fresh agent review of PR #131 found that Inrupt's fetch
+  repeats a redirected request at the target, signed in, so a peer's
+  server could send the agent to read or overwrite the user's own Pod;
+  a test showed the read against Community Solid Server 7.3.0. A 3xx
+  answer is now the refusal `failed`. Weighed against following a
+  redirect within one origin and our own redirect handling. Limit to
+  state: a server that redirects for good reasons cannot be used:
+  ADR-0048, amending ADR-0008.
 - A reader learns what is shared with it from a grant directory that
   the owner tool writes per reader, derived from the ACLs and deciding
   nothing; the group document lists members only. This resolves the
