@@ -279,8 +279,7 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   fetch repeats a redirected request at the target, signed in, when
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
-  Lukas and Amelia on 2026-11-24 (#136); the ADR that records it is
-  still to be written.
+  Lukas and Amelia on 2026-11-24 (#136): ADR-0048, proposed.
 - `list` returns only members directly inside the container, written
   without dot segments. **Derived rule, to confirm by both students.**
 - The person signs in to the owner commands the same way, with the
