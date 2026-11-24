@@ -439,8 +439,9 @@ owner's Pod (ADR-0007).
 - Proposals of a new topic are kept nowhere in the Pod in the
   prototype; they stand only in the result of `remember` (ADR-0040,
   proposed; specification 1.4).
-- **Assumption, confirmed by Lukas** (2026-11-23): the preferences document in Turtle with the four
-  `kp:recall...` terms above, as for every document but `privacy.md`. To confirm: Amelia.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the preferences
+  document in Turtle with the four `kp:recall...` terms above, as for
+  every document but `privacy.md`.
 - **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
   after the prototype (#36).
 - Setting up a Pod in this layout is done by the owner tool, which
