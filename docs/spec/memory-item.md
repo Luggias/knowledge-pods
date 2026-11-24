@@ -478,13 +478,13 @@ step of ADR-0047, taken with the stable namespace (#130).
 
 ## Assumptions
 
-- **Assumption:** every key that ADR-0011 does not call optional is
-  required, also `tags` on an item entered by hand.
-  `prov:wasDerivedFrom` is the exception, see the open point, and
-  `subject` is optional by ADR-0046. To confirm: both students.
-- **Assumption:** the details below were added while drafting from
-  ADR-0045 to ADR-0047, which leave them to this specification. To
-  confirm: both students.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): every key that
+  ADR-0011 does not call optional is required, also `tags` on an item
+  entered by hand. `prov:wasDerivedFrom` is the exception, see the open
+  point, and `subject` is optional by ADR-0046.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the details below were
+  added while drafting from ADR-0045 to ADR-0047, which leave them to
+  this specification.
   - The key name `aboutOtherPerson` and its JSON type boolean.
   - A `subject` must be an absolute `https:` or `http:` IRI; whether it
     is really a WebID is not checked.
@@ -494,29 +494,30 @@ step of ADR-0047, taken with the stable namespace (#130).
     `waiting` (check 4), not by a check of its container.
   - The error name `item-unknown-key:<key>` and that check 10 runs
     last.
-- **Assumption:** the details below are stated by no ADR and were
-  added while drafting. To confirm: both students.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the details below are
+  stated by no ADR and were added while drafting.
   - The content type `application/ld+json`, and the UUID in lower
     case.
   - `content` is not empty; `tags` may be empty and holds no tag
     twice; `confidence` includes 0 and 1.
   - An item has at most one of `confirmation` and `releasedAt`
     (invariant 6), read from the table of states in ADR-0016.
-  - `supersedes` never names the item itself (invariant 7).
   - The context is compared, not interpreted, read from "a fixed
     context" in ADR-0026.
   - An item is checked when it is read and before it is written; the
     names of the nine errors, their order, and that the first failing
     check gives the error.
-  - The third and the fifth example are new. The other three are
-    those of ADR-0011 with the topic `work`, and without `subject`
-    where ADR-0011 names a project.
-- **Assumption:** times are written in UTC with `Z`, as in every
-  example of ADR-0011. To confirm: both students.
-- **Assumption:** the name of a topic is checked against the owner's
-  list by the code that writes, not by the checks here; its characters
-  are defined in the Pod layout specification. To confirm: the author
-  of that specification.
+- **Assumption:** `supersedes` never names the item itself (invariant
+  7); the third and the fifth example are new, the other three are
+  those of ADR-0011 with the topic `work`, and without `subject` where
+  ADR-0011 names a project. Not on the confirmation sheet of
+  2026-11-24. To confirm: both students.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): times are written in
+  UTC with `Z`, as in every example of ADR-0011.
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the name of a topic is
+  checked against the owner's list by the code that writes, not by the
+  checks here; its characters are defined in the Pod layout
+  specification.
 
 ## Not verified
 
