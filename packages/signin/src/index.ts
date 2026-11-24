@@ -210,7 +210,7 @@ async function connect(
     await discard();
     throw new SignInError(
       "webid-mismatch",
-      `The credentials in ${path} sign in as ${webId}, not as ${credentials.webId}.`,
+      `The credentials in ${path} sign in as ${clean(webId)}, not as ${credentials.webId}.`,
     );
   }
   const signedInFetch: typeof fetch = session.fetch.bind(session);

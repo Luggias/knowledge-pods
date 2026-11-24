@@ -1,9 +1,11 @@
 // The sign-in module against a fresh Solid server (specification 1.3,
 // "Signing in as an agent"; ADR-0023 for the credentials file).
+import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, expect, inject, test } from "vitest";
+import { afterAll, expect, inject, test, vi } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import { signIn, SignInError } from "./index.js";
 
 const base = inject("solidServerUrl");
@@ -207,4 +209,51 @@ test("close ends the session: no token is sent and nothing signs in again", asyn
   expect(session.renewalError).toBeUndefined();
   await session.close();
   expect((await session.fetch(privateNote)).status).toBe(401);
+  // The Pod root is public: an anonymous request would get 200, so a
+  // 401 shows that nothing was sent.
+  expect((await fetch(`${base}owner/`)).status).toBe(200);
+  expect((await session.fetch(`${base}owner/`)).status).toBe(401);
+});
+
+test("a real session past its expiry sends nothing anonymously", async () => {
+  const session = await signIn(ownerFile());
+  expect((await session.fetch(`${base}owner/`)).status).toBe(200);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.now() + 601_000);
+    // Inrupt's session is past its expiration date; the minimum age of
+    // 60 seconds (measured on another clock) refuses a new sign-in, so
+    // the request must not leave at all, not even to a public address.
+    expect((await session.fetch(`${base}owner/`)).status).toBe(401);
+  } finally {
+    vi.useRealTimers();
+    await session.close();
+  }
+});
+
+test("the signed-in fetch follows no redirect", async () => {
+  const session = await signIn(ownerFile());
+  const foreign = await localServer((request, response) => {
+    if (request.url === "/target") {
+      response.end("followed");
+      return;
+    }
+    response.writeHead(307, { location: "/target" });
+    response.end();
+  });
+  try {
+    expect((await session.fetch(`${foreign.url}start`)).status).toBe(307);
+  } finally {
+    await foreign.close();
+    await session.close();
+  }
+});
+
+test("a FIFO at the path is refused without hanging", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "kp-signin-"));
+  folders.push(folder);
+  const path = join(folder, "agent.json");
+  execFileSync("mkfifo", ["-m", "600", path]);
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("credentials-file-unreadable");
 });

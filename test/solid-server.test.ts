@@ -9,10 +9,13 @@ test("a fresh Solid server answers", async () => {
   expect(response.status).toBe(200);
 });
 
-test("every test account names its issuer and the address of its credentials", () => {
+test("every test account names the server's issuer and the address of its credentials", async () => {
+  const discovery = (await (
+    await fetch(`${base}.well-known/openid-configuration`)
+  ).json()) as { issuer: string };
   const accounts = inject("solidAccounts");
   for (const [name, account] of Object.entries(accounts)) {
-    expect(account.issuer, name).toBe(base);
+    expect(account.issuer, name).toBe(discovery.issuer);
     expect(account.resource.startsWith(`${base}.account/`), name).toBe(true);
   }
 });

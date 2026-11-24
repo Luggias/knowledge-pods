@@ -176,10 +176,29 @@ export async function list(
   const container = address(containerUrl);
   container.hash = "";
   if (!container.pathname.endsWith("/")) return { status: "not-container" };
+  // A member counts only if its address, as the URL parser reads it,
+  // is exactly the one written (no dot segments or encodings that a
+  // request would turn into another address) and names one segment
+  // directly inside the container.
   const inside = (member: string) => {
-    if (!member.startsWith(container.href)) return false;
-    const rest = member.slice(container.href.length);
-    return rest !== "" && !rest.slice(0, -1).includes("/");
+    let parsed: URL;
+    try {
+      parsed = new URL(member);
+    } catch {
+      return false;
+    }
+    if (parsed.href !== member || parsed.origin !== container.origin)
+      return false;
+    if (!parsed.pathname.startsWith(container.pathname)) return false;
+    const segment = parsed.pathname
+      .slice(container.pathname.length)
+      .replace(/\/$/, "");
+    if (parsed.search !== "" || parsed.hash !== "") return false;
+    return (
+      segment !== "" &&
+      !segment.includes("/") &&
+      !/^(\.|%2e){1,2}$/i.test(segment)
+    );
   };
   return answer(async (): Promise<ListResult> => {
     const response = await fetchFn(container.href, {

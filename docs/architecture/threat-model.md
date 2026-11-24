@@ -60,7 +60,7 @@ read_when:
 | A contact's message steers what is sent back | Outgoing messages put together by code from confirmed fields | Our code | ADR-0018 |
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
-| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | Solid access follows no redirect; `list` returns only members inside the container | Our code (`core`) | Open: derived rule in specification 1.3, to confirm (#136) |
+| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | Open: derived rule in specification 1.3, to confirm (#136) |
 
 ## Who the design does not protect against
 

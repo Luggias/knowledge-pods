@@ -62,7 +62,7 @@ test("list keeps only members directly inside the container", async () => {
     const self = `http://127.0.0.1:${(request.socket.localPort ?? 0).toString()}/c/`;
     response.writeHead(200, { "content-type": "text/turtle" });
     response.end(
-      `<${self}> <http://www.w3.org/ns/ldp#contains> <${self}a.txt>, <${self}sub/>, <${self}sub/deep.txt>, <${base}owner/private/x>, <http://127.0.0.1:1/x>, "literal" .`,
+      `<${self}> <http://www.w3.org/ns/ldp#contains> <${self}a.txt>, <${self}sub/>, <${self}sub/deep.txt>, <${base}owner/private/x>, <http://127.0.0.1:1/x>, "literal", <${self}../>, <${self}%2e%2e>, <${self}.%2E/>, <${self}./> .`,
     );
   });
   try {

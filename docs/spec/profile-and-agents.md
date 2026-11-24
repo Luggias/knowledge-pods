@@ -267,16 +267,19 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   after it, nothing is sent and nothing signs in again.
 - The credentials file is opened once and checked through that
   handle: it must be a regular file of the user, readable by the user
-  only. The `issuer` must be an `https:` address, since the secret is
-  sent there; `http:` only for a server on this machine. Text from the
-  server in an error message loses its control characters.
-- Solid access in `core` (`read`, `write`, `list`) follows no
-  redirect; a 3xx answer is the refusal `failed`. Inrupt's fetch
-  repeats a redirected request at the target, signed in, when the
-  target answers 401 or 403, so a foreign server could otherwise send
-  the agent to read or overwrite the user's own Pod. `list` returns
-  only members directly inside the container. **Derived rule, to
-  confirm by both students (#136).**
+  only. The `issuer` must be an `https:` address, `http:` only for a
+  server on this machine: the secret goes to the token endpoint that
+  the issuer's discovery document names, and that endpoint's own
+  scheme is not checked. Text from the server in an error message
+  loses its control characters.
+- No redirect is followed, neither by the signed-in fetch nor by Solid
+  access in `core` (`read`, `write`, `list`); a 3xx answer is returned
+  as it is, and `core` reports it as the refusal `failed`. Inrupt's
+  fetch repeats a redirected request at the target, signed in, when
+  the target answers 401 or 403, so a foreign server could otherwise
+  send the agent to read or overwrite the user's own Pod. `list`
+  returns only members directly inside the container, written without
+  dot segments. **Derived rule, to confirm by both students (#136).**
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031).
 
@@ -329,6 +332,10 @@ then the old one is removed.
 - The account steps (link, client credentials) are an interface of
   CSS, not of Solid; on another Solid server this procedure does not
   apply (ADR-0008, ADR-0021).
+- The protection of the credentials file is checked by its mode, as
+  ADR-0023 says. On macOS an access control list on the file
+  (`chmod +a`) can let others read it while the mode stays 600; that
+  is not checked.
 - The owner tool handles the account password during creation; it is
   in memory for that procedure only.
 - Writes on CSS 7.3.0, found by the tests of task 2.1 (review of PR

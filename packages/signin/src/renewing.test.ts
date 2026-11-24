@@ -238,11 +238,19 @@ test("sends nothing without a token when signing in is not possible", async () =
   expect(old.sent.count).toBe(0);
 });
 
-test("after close nothing signs in again, also when the minimum age has passed", async () => {
+test("after close nothing is sent and nothing signs in again, also when the minimum age has passed", async () => {
   const time = clock();
   let signIns = 0;
+  let sent = 0;
   const connection = renewing(
-    rejected(),
+    {
+      fetch: (input, init) => {
+        sent += 1;
+        return globalThis.fetch(input, init);
+      },
+      active: () => true,
+      close: () => Promise.resolve(),
+    },
     async () => {
       signIns += 1;
       return signedInConnection();
@@ -253,6 +261,80 @@ test("after close nothing signs in again, also when the minimum age has passed",
   time.advance(600_000);
   expect((await connection.fetch(privateNote)).status).toBe(401);
   expect(signIns).toBe(0);
+  expect(sent).toBe(0);
+});
+
+// A connection whose answers and state the test controls.
+function controlled() {
+  const state = {
+    active: true,
+    sent: 0,
+    answers: [] as (() => Promise<Response>)[],
+  };
+  const connection: Connection = {
+    fetch: () => {
+      state.sent += 1;
+      const next = state.answers.shift();
+      return next ? next() : Promise.resolve(new Response("ok"));
+    },
+    active: () => state.active,
+    close: () => Promise.resolve(),
+  };
+  return { connection, state };
+}
+
+test("a repeated request checks again that the connection is active", async () => {
+  const time = clock();
+  const x = controlled();
+  const y = controlled();
+  let releaseA: (response: Response) => void = () => {};
+  x.state.answers.push(
+    () => new Promise((resolve) => (releaseA = resolve)),
+    () => Promise.resolve(new Response(null, { status: 401 })),
+  );
+  const connection = renewing(
+    x.connection,
+    () => Promise.resolve(y.connection),
+    {
+      now: time.now,
+    },
+  );
+  time.advance(600_000);
+  const a = connection.fetch("https://example.org/a");
+  const b = await connection.fetch("https://example.org/b");
+  expect(b.status).toBe(200);
+  expect(y.state.sent).toBe(1);
+  y.state.active = false;
+  releaseA(new Response(null, { status: 401 }));
+  expect((await a).status).toBe(401);
+  expect(y.state.sent).toBe(1);
+});
+
+test("a repeated request is not sent when close came in between", async () => {
+  const time = clock();
+  const x = controlled();
+  const y = controlled();
+  let openGate: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (openGate = resolve));
+  x.state.answers.push(() =>
+    Promise.resolve(
+      new Response(new ReadableStream({ cancel: () => gate }), { status: 401 }),
+    ),
+  );
+  const connection = renewing(
+    x.connection,
+    () => Promise.resolve(y.connection),
+    {
+      now: time.now,
+    },
+  );
+  time.advance(600_000);
+  const request = connection.fetch("https://example.org/a");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await connection.close();
+  openGate();
+  expect((await request).status).toBe(401);
+  expect(y.state.sent).toBe(0);
 });
 
 test("close during a pending sign-in waits for it and closes the new session", async () => {

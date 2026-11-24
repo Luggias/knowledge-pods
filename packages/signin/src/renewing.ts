@@ -33,14 +33,22 @@ export interface Connection {
 const notSent = () =>
   new Response(null, { status: 401, statusText: "Unauthorized" });
 
-/** A connection that signs in again, with the reason it last could not. */
+/**
+ * A connection that signs in again, with the reason it last could not.
+ * Its `active()` is false only once it is closed: while open, it renews
+ * itself.
+ */
 export interface RenewingConnection extends Connection {
   /** The error of the last failed renewal; cleared by a successful one. */
   readonly renewalError: unknown;
 }
 
 export interface RenewingOptions {
-  /** The clock, in milliseconds; the test sets its own. */
+  /**
+   * The clock for the minimum age, in milliseconds; a monotonic one by
+   * default, so that a system clock set back cannot block renewal. The
+   * test sets its own.
+   */
   now?: () => number;
   /** A connection younger than this is not renewed (milliseconds). */
   minimumAge?: number;
@@ -59,7 +67,7 @@ export function renewing(
   signInAgain: () => Promise<Connection>,
   options: RenewingOptions = {},
 ): RenewingConnection {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => performance.now());
   const minimumAge = options.minimumAge ?? 60_000;
   let current = first;
   let lastAttempt = now();
@@ -68,7 +76,9 @@ export function renewing(
   let closed = false;
 
   async function renew(used: Connection): Promise<boolean> {
-    if (current !== used) return true;
+    // Another request has renewed already; that connection must still
+    // be usable.
+    if (current !== used) return !closed && current.active();
     if (renewal === undefined) {
       if (now() - lastAttempt < minimumAge) return false;
       lastAttempt = now();
@@ -94,15 +104,35 @@ export function renewing(
     return !closed;
   }
 
+  // Every send, the first and a repeated one, goes through this check,
+  // right before the request: closed means nothing is sent; an expired
+  // session is renewed first, and if that fails nothing is sent. No
+  // redirect is followed: Inrupt's fetch repeats a redirected request
+  // at the target, signed in, when the target answers 401 or 403, so a
+  // foreign server could send the agent to the user's own Pod (#136).
+  async function send(
+    input: Parameters<typeof fetch>[0],
+    init: Parameters<typeof fetch>[1],
+  ): Promise<{ connection: Connection; response: Response } | undefined> {
+    if (closed) return undefined;
+    if (!current.active() && !(await renew(current))) return undefined;
+    if (closed || !current.active()) return undefined;
+    const connection = current;
+    const response = await connection.fetch(input, {
+      ...init,
+      redirect: "manual",
+    });
+    return { connection, response };
+  }
+
   const renewingFetch: typeof fetch = async (input, init) => {
-    if (closed) return notSent();
-    if (!current.active() && !(await renew(current))) return notSent();
-    const used = current;
-    const response = await used.fetch(input, init);
-    if (response.status !== 401 || closed) return response;
-    if (!(await renew(used))) return response;
-    await response.body?.cancel();
-    return current.fetch(input, init);
+    const first = await send(input, init);
+    if (first === undefined) return notSent();
+    if (first.response.status !== 401 || closed) return first.response;
+    if (!(await renew(first.connection))) return first.response;
+    await first.response.body?.cancel();
+    const again = await send(input, init);
+    return again === undefined ? notSent() : again.response;
   };
 
   return {
