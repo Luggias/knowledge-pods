@@ -1,3 +1,3 @@
 // Items, Solid access on a given fetch, topic list, privacy.md parser (ADR-0027).
 // A library: runs in Node and in a browser, never signs in or reads files.
-export {};
+export * from "./solid.js";

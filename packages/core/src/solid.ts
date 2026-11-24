@@ -1,0 +1,232 @@
+// Solid access on a given fetch (ADR-0027): the libraries receive an
+// authenticated fetch and never sign in. Reads, conditional writes
+// (ADR-0009) and container listings, with HTTP answers turned into
+// results the callers can tell apart.
+import { Parser } from "n3";
+
+const ldpContains = "http://www.w3.org/ns/ldp#contains";
+
+/** An answer that is not a success, by what it means for the caller. */
+export type Refusal =
+  | { status: "not-found" }
+  | { status: "forbidden" }
+  | { status: "unauthorized" }
+  | { status: "unreachable" }
+  | { status: "failed"; httpStatus: number };
+
+export type ReadResult =
+  | { status: "ok"; body: string; contentType: string; etag: string | null }
+  | Refusal;
+
+export interface WriteOptions {
+  contentType: string;
+  /**
+   * Write only if the resource still has this ETag (ADR-0009). CSS 7.3.0
+   * creates a resource that does not exist, whatever the ETag.
+   */
+  ifMatch?: string;
+  /** `"*"`: write only if the resource does not exist yet. */
+  ifNoneMatch?: "*";
+}
+
+export type WriteResult =
+  /**
+   * `etag` is the server's ETag of the new version, if it sends one.
+   * CSS 7.3.0 sends none, so a caller that writes again reads first.
+   */
+  | { status: "written"; etag: string | null }
+  /** The condition failed: the ETag is outdated, or the resource exists. */
+  | { status: "changed-elsewhere" }
+  | Refusal;
+
+export type ListResult =
+  { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
+
+// A body nobody reads keeps its connection busy until it is collected
+// (Node's fetch), so it is cancelled.
+async function discard(response: Response): Promise<void> {
+  await response.body?.cancel();
+}
+
+async function refusal(response: Response): Promise<Refusal> {
+  await discard(response);
+  const httpStatus = response.status;
+  if (httpStatus === 404) return { status: "not-found" };
+  if (httpStatus === 403) return { status: "forbidden" };
+  if (httpStatus === 401) return { status: "unauthorized" };
+  return { status: "failed", httpStatus };
+}
+
+// The messages of the TypeError that fetch throws when no answer
+// arrives or the connection breaks while the body arrives: Node
+// (undici), Chromium, Firefox, Safari.
+const networkMessages = new Set([
+  "fetch failed",
+  "terminated",
+  "Failed to fetch",
+  "NetworkError when attempting to fetch resource.",
+  "Load failed",
+]);
+
+// A network failure, told apart from a bug in the given fetch, which
+// also may throw a TypeError: Node gives a network failure a cause,
+// browsers give it one of the messages above.
+function isNetworkError(error: unknown): boolean {
+  return (
+    error instanceof TypeError &&
+    (error.cause !== undefined || networkMessages.has(error.message))
+  );
+}
+
+// A wrong address is a bug of the caller, not a server that is down:
+// it is thrown before any request, whichever fetch the caller holds
+// (a plain fetch would report it as a network failure, a signed-in one
+// throws). Only http and https addresses name a Solid resource.
+function address(url: string): URL {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+    throw new TypeError(`${url} is no http or https address`);
+  return parsed;
+}
+
+// Runs a request with the reading of its body; a network failure in
+// either becomes the refusal `unreachable`, anything else is rethrown.
+async function answer<T>(
+  work: () => Promise<T>,
+): Promise<T | { status: "unreachable" }> {
+  try {
+    return await work();
+  } catch (error) {
+    if (isNetworkError(error)) return { status: "unreachable" };
+    throw error;
+  }
+}
+
+// No redirect is followed. A signed-in fetch repeats a redirected
+// request at the target with its token when the target answers 401 or
+// 403, so a foreign server could send the agent to read or overwrite
+// the user's own Pod (review of PR #131). A 3xx answer is the refusal
+// `failed`; Solid servers do not redirect resources (specification
+// 1.3, ADR-0048).
+const noRedirect = { redirect: "manual" } as const;
+
+/** Reads a resource with its content type and ETag. */
+export async function read(
+  fetchFn: typeof fetch,
+  url: string,
+): Promise<ReadResult> {
+  const target = address(url).href;
+  return answer(async (): Promise<ReadResult> => {
+    const response = await fetchFn(target, noRedirect);
+    if (!response.ok) return refusal(response);
+    return {
+      status: "ok",
+      body: await response.text(),
+      contentType: response.headers.get("content-type") ?? "",
+      etag: response.headers.get("etag"),
+    };
+  });
+}
+
+/**
+ * Writes a resource. With `ifMatch` or `ifNoneMatch`, the write happens
+ * only if the condition holds; otherwise nothing is written and the
+ * result says it changed elsewhere (412).
+ */
+export async function write(
+  fetchFn: typeof fetch,
+  url: string,
+  body: string,
+  options: WriteOptions,
+): Promise<WriteResult> {
+  const target = address(url).href;
+  const headers: Record<string, string> = {
+    "content-type": options.contentType,
+  };
+  if (options.ifMatch !== undefined) headers["if-match"] = options.ifMatch;
+  if (options.ifNoneMatch !== undefined)
+    headers["if-none-match"] = options.ifNoneMatch;
+  return answer(async (): Promise<WriteResult> => {
+    const response = await fetchFn(target, {
+      ...noRedirect,
+      method: "PUT",
+      headers,
+      body,
+    });
+    if (!response.ok && response.status !== 412) return refusal(response);
+    await discard(response);
+    if (response.status === 412) return { status: "changed-elsewhere" };
+    return { status: "written", etag: response.headers.get("etag") };
+  });
+}
+
+/**
+ * Lists the addresses a container holds (`ldp:contains`). An address
+ * that does not end with a slash is no container (Solid Protocol,
+ * "Resource containment"). The address is normalised first (host in
+ * lower case, no default port, no fragment), so that it matches the
+ * server's names. Only members directly inside the container count: a
+ * server could list any address, the user's own Pod or a local service
+ * among them. A body that is no Turtle is the refusal `failed`.
+ */
+export async function list(
+  fetchFn: typeof fetch,
+  containerUrl: string,
+): Promise<ListResult> {
+  const container = address(containerUrl);
+  container.hash = "";
+  if (!container.pathname.endsWith("/")) return { status: "not-container" };
+  // A member counts only if its address, as the URL parser reads it,
+  // is exactly the one written (no dot segments or encodings that a
+  // request would turn into another address) and names one segment
+  // directly inside the container.
+  const inside = (member: string) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(member);
+    } catch {
+      return false;
+    }
+    if (parsed.href !== member || parsed.origin !== container.origin)
+      return false;
+    // User info cannot be fetched (it throws); an encoded slash or
+    // backslash could be decoded by a server or proxy into a path
+    // outside the container.
+    if (parsed.username !== "" || parsed.password !== "") return false;
+    if (/%2f|%5c/i.test(parsed.pathname)) return false;
+    if (!parsed.pathname.startsWith(container.pathname)) return false;
+    const segment = parsed.pathname
+      .slice(container.pathname.length)
+      .replace(/\/$/, "");
+    if (parsed.search !== "" || parsed.hash !== "") return false;
+    return (
+      segment !== "" &&
+      !segment.includes("/") &&
+      !/^(\.|%2e){1,2}$/i.test(segment)
+    );
+  };
+  return answer(async (): Promise<ListResult> => {
+    const response = await fetchFn(container.href, {
+      ...noRedirect,
+      headers: { accept: "text/turtle" },
+    });
+    if (!response.ok) return refusal(response);
+    const text = await response.text();
+    let quads;
+    try {
+      quads = new Parser({ baseIRI: container.href }).parse(text);
+    } catch {
+      return { status: "failed", httpStatus: response.status };
+    }
+    const members = quads
+      .filter(
+        (quad) =>
+          quad.subject.value === container.href &&
+          quad.predicate.value === ldpContains &&
+          quad.object.termType === "NamedNode" &&
+          inside(quad.object.value),
+      )
+      .map((quad) => quad.object.value);
+    return { status: "ok", members };
+  });
+}
