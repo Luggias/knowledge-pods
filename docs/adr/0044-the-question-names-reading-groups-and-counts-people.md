@@ -77,20 +77,26 @@ owner's own agents, and ADR-0024 is the closest precedent.
   group. (Letting names repeat was weighed and not taken: the question
   would show "Team, Team", and RDF would merge the two equal
   literals.)
-- The confirmation question shows the entries for each item, for
-  example "work: Team, Design and 1 person"; for a topic not on the
-  list it says "not shared".
+- The confirmation question of the memory server shows the entries
+  for each item, for example "work: Team, Design and 1 person"; for a
+  topic not on the list it says "no readers on the list of shared
+  topics", since the memory server cannot know more. The owner tool,
+  which knows the readers, shows them in full when it asks.
 - The owner tool writes the entries and keeps them in line on every
-  run (ADR-0009). Three invariants hold, and the specifications say
-  how they are kept (#139):
+  run (ADR-0009). Three invariants hold for every change the owner
+  tool makes, and the specifications say how they are kept (#139):
   1. The entries never name fewer readers than actually read, also
      after a stopped run or two runs at the same time; when in doubt
      they name more. Readers being granted enter the entry at the
      first step of the review before the first reader (ADR-0014),
-     together with the topic, not when their ACL is written.
+     together with the topic, not when their ACL is written. A run
+     never removes a reader it did not itself just remove from the
+     ACLs: comparing may add readers or set "readers not known", and a
+     reader leaves the entry only as the last step of that reader's
+     removal, after the ACL without them was read back.
   2. The entries appear only in the confirmation question. The memory
-     server never puts them into a tool result, such as the result of
-     `recall` or `remember`.
+     server never puts them into a tool result, an error or a log,
+     such as the result of `recall` or `remember`.
   3. A reader the owner tool cannot name or count (a WebID that is no
      known person, a group without a valid name, a duplicate name
      after a hand edit) makes the entry "readers not known".
@@ -115,9 +121,10 @@ Replaced rule of ADR-0029 (amended):
 > ADR-0014, and the question names the readers.
 
 now: if the topic has readers, the confirmation is also the release
-of ADR-0014, and the question names the reading groups by name and
-counts the individual people who read; it names no individual reader.
-Every other rule of ADR-0029 stays as decided.
+of ADR-0014; the question the memory server asks names the reading
+groups by name and counts the individual people who read, and names
+no individual reader; the owner tool, when it asks (ADR-0015), names
+the readers in full. Every other rule of ADR-0029 stays as decided.
 
 When this ADR is accepted, each replaced rule gets a note pointing
 here, and the status lines become "accepted, amended by ADR-0029,
@@ -141,12 +148,21 @@ ADR-0029.
   owner tool says so when a group is created.
 - Bad: "1 person" does not say who. An owner who shares with single
   people sees less than with groups.
-- Bad: one more thing to keep in line on every run; a stale entry may
-  show more readers than read until the next run (never fewer, by
-  invariant 1), so the owner is sometimes warned for nothing.
+- Bad: one more thing to keep in line on every run; after a change by
+  the owner tool, a stale entry may show more readers than read (never
+  fewer, by invariant 1), so the owner is sometimes warned for nothing,
+  and an over-count from a removal made by hand stays until the owner
+  acts.
 
 ### Limits
 
+- The invariants cover changes the owner tool makes. Access changed
+  with another Solid client leaves the list and its entries wrong
+  until the next run of the owner tool, as ADR-0009 and ADR-0014
+  already accept: a topic shared that way is not on the list, and a
+  reader added by hand is not counted. The question then says what it
+  knows ("no readers on the list of shared topics"), not that nobody
+  reads.
 - The question shows readers as the list states them at the time of
   the question; a reader added afterwards was not part of the decision.
   That later readers are not asked about again is ADR-0014's own rule.
@@ -199,6 +215,7 @@ ADR-0029.
 
 - Good: who reads, at the level of groups; contacts stay private.
 - Bad: group names reach the agents; single readers are only a number.
+- Bad: amends ADR-0014 and ADR-0029.
 
 ### Option 3: "shared", see the owner tool
 
@@ -233,5 +250,6 @@ ADR-0029.
   invariants are kept, the exact name comparison and the counting
   cases are still to be specified there (#139); review of PR #100;
   Amelia's review of PR #112
-- Threat model: a row for the group names the agents learn, added
-  when this ADR is accepted
+- Threat model: two rows, added when this ADR is accepted: the group
+  names and topics the agents learn, and a model that writes group
+  names into a shared item, so that readers learn them

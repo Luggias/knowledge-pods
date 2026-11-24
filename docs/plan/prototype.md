@@ -154,7 +154,7 @@ errors, examples.
 | 3.1 `remember`: split, classify, choose container, write | 1.4, ADR-0013, ADR-0014 | No topic: private; topic with readers and a rule met: private and waiting; failing list of shared topics: every topic counts as shared | Tests pass |
 | 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
 | 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016 | A replaced item is not returned; the old resource still exists | Tests pass |
-| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result | Tests pass |
+| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.4, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
 | 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
 | 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
 
@@ -162,7 +162,7 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0009, ADR-0014, ADR-0044 | Declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the list's entry at the first step, so a stop never shows fewer readers | Tests pass |
+| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044 | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the list's entry at the first step, so a stop never shows fewer readers | Tests pass |
 | 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
 | 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
 | 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing` | ADR-0012, ADR-0017 | A revoked topic is no longer returned on the next call | Tests pass |
@@ -210,7 +210,7 @@ errors, examples.
 | Task 2.1 (sign-in, Solid access as an agent) | Specification 1.3 not merged | PR #82 |
 | Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
-| Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2 and 1.5 | PR #112, #139 |
+| Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
 
 ## From plan to work
 
