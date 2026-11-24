@@ -162,7 +162,11 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
    invariant 9 of specification 1.1).
 6. If items are held back and the client declared elicitation, ask
-   once for all of them (below) and apply the answers.
+   once for all of them (below) and apply the answers. An item without
+   a topic (ADR-0045) is never in the question: it has no topic to
+   show or to release into, and declining it would leave a declined
+   item without a topic, which ADR-0045 does not allow. It waits for
+   `kp item assign-topic` (specification 1.5).
 
 Result (`structuredContent`):
 
@@ -215,8 +219,10 @@ mode, after the items are written to `/memory/private/`, inside the
   names them: the reading groups by name and the number of individual
   people, for example "work: Team, Design and 1 person" (ADR-0044,
   proposed; specification 1.2); "shared, readers not known" if the
-  topic is on the list but its entry is missing or invalid; or, for a
-  topic not on the list, "no readers on the list of shared topics",
+  topic is on the list but its entry is missing, invalid or names no
+  group and no person, and for every item if the list of shared topics
+  cannot be read; or, for a topic not on a list that was read, "no
+  readers on the list of shared topics",
   which for a procedural item adds "becomes a rule for your agents"
   (ADR-0029). The question never says that nobody reads, since the
   memory server cannot know it (ADR-0044). These entries appear only
@@ -309,6 +315,9 @@ Result (`structuredContent`):
   items, never in `rules` (ADR-0029). Every item carries
   `onwardSharing` (ADR-0012).
 - `date` of a non-episodic item is `prov:generatedAtTime`.
+- `topic` is a string, or null for an own item without a topic that
+  waits in `/memory/private/` (ADR-0045, proposed); the text rendering
+  shows it as "[no topic]".
 - `unreachable`: Pods that could not be read, with the HTTP status or
   "no answer", so that a missing answer is not read as "nothing
   shared": no answer, a time-out, a 5xx status, or 401, which means
@@ -473,9 +482,9 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036; ADR-0039, 0040, 0044 (proposed)
-- Specifications 1.1 (items, PR #83), 1.2 (Pod layout, PR #84), 1.3
-  (agents, PR #82)
+  0035, 0036; ADR-0039, 0040, 0044, 0045, 0046 (proposed)
+- Specifications 1.1 (items, on `main`), 1.2 (Pod layout, PR #84), 1.3
+  (agents, on `main`)
 - MCP tools and structured content:
   https://modelcontextprotocol.io/specification/2025-11-25/server/tools
 - MCP elicitation:
