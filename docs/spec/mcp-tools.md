@@ -215,8 +215,13 @@ mode, after the items are written to `/memory/private/`, inside the
   names them: the reading groups by name and the number of individual
   people, for example "work: Team, Design and 1 person" (ADR-0044,
   proposed; specification 1.2); "shared, readers not known" if the
-  list has no entry for the topic; or "becomes a rule for your agents"
-  for a procedural item in a topic without readers (ADR-0029).
+  topic is on the list but its entry is missing or invalid; or, for a
+  topic not on the list, "no readers on the list of shared topics",
+  which for a procedural item adds "becomes a rule for your agents"
+  (ADR-0029). The question never says that nobody reads, since the
+  memory server cannot know it (ADR-0044). These entries appear only
+  in this question, never in a tool result, an error or a log
+  (ADR-0044, invariant 2; details: #139).
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
   each `{ "type": "string", "enum": [...], "title": "<the fact, at most
   200 characters>" }`, all required. The `enum` is `["release", "keep
