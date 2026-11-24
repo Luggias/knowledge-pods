@@ -493,7 +493,7 @@ step of ADR-0047, taken with the stable namespace (#130).
   - An item without `topic` is recognised by `confirmation` being
     `waiting` (check 4), not by a check of its container.
   - The error name `item-unknown-key:<key>` and that check 10 runs
-    last.
+    last and only before writing.
 - **Confirmed** (Lukas and Amelia, 2026-11-24): the details below are
   stated by no ADR and were added while drafting.
   - The content type `application/ld+json`, and the UUID in lower
@@ -505,19 +505,21 @@ step of ADR-0047, taken with the stable namespace (#130).
   - The context is compared, not interpreted, read from "a fixed
     context" in ADR-0026.
   - An item is checked when it is read and before it is written; the
-    names of the nine errors, their order, and that the first failing
-    check gives the error.
-- **Assumption:** `supersedes` never names the item itself (invariant
-  7); the third and the fifth example are new, the other three are
-  those of ADR-0011 with the topic `work`, and without `subject` where
-  ADR-0011 names a project. Not on the confirmation sheet of
-  2026-11-24. To confirm: both students.
+    names of the errors of checks 1 to 9, their order, and that the
+    first failing check gives the error.
 - **Confirmed** (Lukas and Amelia, 2026-11-24): times are written in
   UTC with `Z`, as in every example of ADR-0011.
 - **Confirmed** (Lukas and Amelia, 2026-11-24): the name of a topic is
   checked against the owner's list by the code that writes, not by the
   checks here; its characters are defined in the Pod layout
   specification.
+- **Assumption:** `supersedes` never names the item itself (invariant
+  7; the name of its check 9 is confirmed above). Not on the
+  confirmation sheet of 2026-11-24. To confirm: both students.
+- **Assumption:** the third and the fifth example are new; the other
+  three are those of ADR-0011 with the topic `work`, and without
+  `subject` where ADR-0011 names a project. Not on the confirmation
+  sheet of 2026-11-24. To confirm: both students.
 
 ## Not verified
 
