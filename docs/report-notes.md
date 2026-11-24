@@ -376,6 +376,29 @@ levels, worked out in ADR-0006:
   which stay later steps together with a Mem0 baseline. PrivacyLens
   (Shao et al. 2024) supports the design choice that prompts do not
   protect: ADR-0043.
+- Who the confirmation question names (2026-11-23, Lukas, proposed,
+  from Amelia's review of PR #100): ADR-0029 asked for the readers,
+  but the agents cannot know them (ADR-0005, ADR-0014). The list of
+  shared topics now names the reading groups and counts individual
+  people, so the owner decides knowing who reads while the address book
+  stays private, as for `privacy.md`. Limit to state: the agents learn
+  the owner's group names and which topics each group reads, and so
+  may a client or model provider that sees the question: ADR-0044,
+  amending ADR-0014 and ADR-0029. On 2026-11-24, after Amelia's review
+  and three fresh agent reviews, Lukas made group names required and
+  unique, counted only individual grants, and had the ADR state three
+  invariants for changes the owner tool makes, leaving how they are
+  kept to the specifications (#139): the entries never name fewer
+  readers than read, also after a stopped run; they appear
+  only in the question, never in a tool result; a reader that cannot
+  be named or counted makes them "readers not known". He moved groups
+  of readers into M4 (task 5.6), so that the demo does not always say
+  "1 person". Limit to state: access changed with another Solid client
+  is not covered until the next run of the owner tool. Later that day
+  three more review rounds of specification 1.5 each found a new
+  window when two devices change access at once; Lukas chose a limit
+  for the prototype (one device at a time, the next run repairs and
+  reports) over a lock document, which stays a later step.
 - The decisions of 2026-11-21 and 2026-11-22 that unblocked the
   specifications (PR #81). Lukas took them in two sessions, each with
   options and drawbacks laid out first; both students accepted them

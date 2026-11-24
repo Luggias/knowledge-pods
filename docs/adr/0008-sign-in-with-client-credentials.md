@@ -110,6 +110,14 @@ memory server. It would need:
 - Tested locally on 7.3.0 (spike 7): deleting client credentials
   refuses new sign-ins at once; an access token issued before stays
   valid until it expires, 600 seconds on CSS 7.3.0. See Limits.
+- Measured on CSS 7.3.0 with `@inrupt/solid-client-authn-node` 5.0.3
+  (PR #131): the library does not renew a client-credentials token,
+  since the server sends no refresh token; from about 595 seconds, when
+  its timer marks the session expired, its fetch sends no token at
+  all. The sign-in module therefore signs in again before sending,
+  and when a request gets 401 (specification 1.3, "Signing in as an
+  agent"). Sessions longer than 660 seconds, with several renewals in
+  a row, were not measured.
 
 ### Limits
 

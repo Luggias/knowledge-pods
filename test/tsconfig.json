@@ -3,7 +3,15 @@
   "compilerOptions": {
     "composite": false,
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    // Tests import the sources of the packages, as Vitest does.
+    "paths": { "@knowledge-pods/*": ["../packages/*/src/index.ts"] }
   },
-  "include": ["**/*.ts", "../vitest.config.ts"]
+  // The tests of every package are checked here; the packages build
+  // without them.
+  "include": [
+    "**/*.ts",
+    "../packages/*/src/**/*.test.ts",
+    "../vitest.config.ts"
+  ]
 }
