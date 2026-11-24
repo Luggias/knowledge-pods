@@ -138,7 +138,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    examples at run time from a prefix and a made-up rest, so that none
    lies in the repository (review of PR #81, points 5 and 11).
 2. Read the topic list and the list of shared topics
-   (specification 1.2). If the topic list cannot be read, no topic can
+   (specification 1.2). A topic that carries `kp:renamedTo` (a
+   pending rename, ADR-0041, proposed) is not offered to the
+   classification and counts as not in the list. If the topic list cannot be read, no topic can
    be chosen: the whole `content` is held back as one item, as in step
    3 when the endpoint does not answer, and the result carries the
    warning `topic-list-unreadable`. If the list of shared topics cannot be
@@ -281,8 +283,10 @@ the result; keep nothing.
 Selection:
 
 - Items are counted once per identifier: when a renamed topic stopped
-  half-way and an item lies at two addresses, it is returned once
-  (ADR-0041, proposed).
+  half-way and an item lies at two addresses, it is returned once, as
+  the copy under the new name (ADR-0041, proposed). The memory server
+  leaves both copies of a pending rename alone; only the owner tool
+  resolves them.
 - The own confirmed rules come first: they are always candidates and
   count first towards `recall.maxResultChars`, since a rule cut from
   the result is silently not followed.
@@ -429,7 +433,7 @@ container.
 | `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
-| `topic-unknown` | `promote`: the target is not in the owner's list | Unchanged |
+| `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041, proposed; specification 1.2) | Unchanged |
 | `item-without-topic` | `promote`: the item has no topic (ADR-0045, proposed) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
