@@ -1,24 +1,24 @@
 # Contributing
 
 Working agreements for Pods of Knowledge. The licence is still to be
-decided (#15); until then see [LICENSE](../LICENSE).
+decided (#15); until then see [LICENSE](https://github.com/Luggias/knowledge-pods/blob/main/LICENSE).
 
 The binding rules for humans and AI agents are in
-[AGENTS.md](../AGENTS.md). This file covers setup and collaboration; it
+[AGENTS.md](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md). This file covers setup and collaboration; it
 links rather than repeats.
 
 ## Onboarding
 
 Read in this order before your first change:
 
-1. [README.md](../README.md): what the project is.
-2. [docs/README.md](../docs/README.md): where everything is documented.
-3. [AGENTS.md](../AGENTS.md): binding rules, for humans as well.
-4. [docs/glossary.md](../docs/glossary.md): the terms we use.
-5. [docs/architecture/overview.md](../docs/architecture/overview.md):
+1. [README.md](https://github.com/Luggias/knowledge-pods/blob/main/README.md): what the project is.
+2. [docs/README.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/README.md): where everything is documented.
+3. [AGENTS.md](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md): binding rules, for humans as well.
+4. [docs/glossary.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/glossary.md): the terms we use.
+5. [docs/architecture/overview.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/architecture/overview.md):
    the system, its components and their boundaries.
-6. The ADRs for the area you work on ([docs/adr/](../docs/adr/)).
-7. [docs/agents/documentation.md](../docs/agents/documentation.md): how
+6. The ADRs for the area you work on ([docs/adr/](https://github.com/Luggias/knowledge-pods/tree/main/docs/adr/)).
+7. [docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md): how
    the documentation layers work together.
 
 Then run the setup below and pick an issue.
@@ -27,14 +27,14 @@ Then run the setup below and pick an issue.
 
 | Layer | Answers | Location |
 |---|---|---|
-| ADRs | Why, and what was rejected | [docs/adr/](../docs/adr/) |
-| Architecture | What the system looks like | [docs/architecture/](../docs/architecture/) |
-| Specifications | Exactly how each part behaves | [docs/spec/](../docs/spec/) |
-| Implementation plan | In what order it is built | [docs/plan/](../docs/plan/) |
+| ADRs | Why, and what was rejected | [docs/adr/](https://github.com/Luggias/knowledge-pods/tree/main/docs/adr/) |
+| Architecture | What the system looks like | [docs/architecture/](https://github.com/Luggias/knowledge-pods/tree/main/docs/architecture/) |
+| Specifications | Exactly how each part behaves | [docs/spec/](https://github.com/Luggias/knowledge-pods/tree/main/docs/spec/) |
+| Implementation plan | In what order it is built | [docs/plan/](https://github.com/Luggias/knowledge-pods/tree/main/docs/plan/) |
 
 A lower layer never decides; a change that makes another layer wrong
 corrects it in the same PR. Details:
-[docs/agents/documentation.md](../docs/agents/documentation.md).
+[docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md).
 
 ## Setup
 
@@ -65,19 +65,19 @@ identities). Nothing is shared through the repository; see `.env.example`.
 
 1. Take an issue from the GitHub Project (top of the priority order, not
    blocked). Rules for issues and labels:
-   [docs/agents/issues.md](../docs/agents/issues.md).
+   [docs/agents/issues.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/issues.md).
 2. Branch from an up-to-date `main`: `<type>/<short-kebab-description>`,
    with the commit types from
-   [docs/agents/commit-style.md](../docs/agents/commit-style.md).
+   [docs/agents/commit-style.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/commit-style.md).
 3. Commit in Conventional Commits with a body that explains why.
 4. Have the branch reviewed by a fresh agent instance that did not
    write it, with the reviews that
-   [AGENTS.md section 4](../AGENTS.md#4-workflow) asks for. Fix what
+   [AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow) asks for. Fix what
    they find or note why it stays, and do it again before you
    re-request a review.
 5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
-   ([docs/agents/metadata.md](../docs/agents/metadata.md)). CODEOWNERS
+   ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
    requests the other student's review automatically.
 6. Merge with a merge commit (no squash) after approval and green CI.
 
@@ -87,7 +87,7 @@ New issues use the issue forms (decision, task, research, bug).
 
 - A change that is costly to reverse or that other work depends on needs
   an ADR. When in doubt, it does
-  ([adr-workflow.md](../docs/agents/adr-workflow.md#when-to-write-one)).
+  ([adr-workflow.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/adr-workflow.md#when-to-write-one)).
 - Propose it as a `decision` issue with 2 to 4 options and their
   drawbacks; discuss it before writing the ADR.
 - Write the ADR as `proposed`. Both students accept it; an accepted ADR
@@ -98,9 +98,9 @@ New issues use the issue forms (decision, task, research, bug).
 ## Implementation planning
 
 When a plan may be written and when implementation may start:
-[docs/agents/documentation.md](../docs/agents/documentation.md)
+[docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md)
 ("Plan and implementation"). The format of a plan:
-[docs/plan/README.md](../docs/plan/README.md).
+[docs/plan/README.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/plan/README.md).
 
 ## Review
 
@@ -113,4 +113,4 @@ When a plan may be written and when implementation may start:
 
 ## Definition of Done
 
-See [AGENTS.md section 7](../AGENTS.md#7-definition-of-done).
+See [AGENTS.md section 7](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#7-definition-of-done).
