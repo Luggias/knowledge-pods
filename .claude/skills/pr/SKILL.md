@@ -14,12 +14,13 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
 2. **Agent reviews** (AGENTS.md section 4). Start a new subagent that
    does not inherit this conversation (never a fork), or ask the user
    to open a new session, in a checkout of the branch. Give it the
-   branch name, the list of changed paths
-   (`git diff --name-only main...HEAD`) and AGENTS.md, and ask it to
-   decide from section 4 which reviews apply and to run them:
-   `/code-review` with the branch name as target, and `/security-review`,
-   the security read and `npm audit` where section 4 asks for them. Do
-   not tell it which ones to skip. Fix the findings that should be
+   branch name and the changed paths
+   (`git diff --name-only origin/main...HEAD`), and ask it to decide
+   from section 4 as it stands on `main`
+   (`git show origin/main:AGENTS.md`) which reviews apply and to run
+   them: `/code-review high` with the branch name as target, and
+   `/security-review`, the security reads and `npm audit` where
+   section 4 asks for them. Do not tell it which ones to skip. Fix the findings that should be
    fixed and let a new instance review the whole branch again, until a
    round finds nothing that should change, at most three rounds;
    findings that stay get a reason. Note in Verification what ran, how
