@@ -244,7 +244,10 @@ Storage:
 - Checked on Community Solid Server 7.3.0 in memory (spike 7, PR
   #82): it issues client credentials for a person's WebID that holds
   `acl:Control`, and a connection signed in with them writes the ACLs
-  of `agents/` and `memory/`. Not checked on the hosted server (#70).
+  of `agents/` and `memory/`. On the hosted server (spike 8,
+  2026-11-24): client credentials for a person's WebID, created on the
+  account page, sign in and write into that person's Pod; writing ACLs
+  was not checked there (#70).
 - Measured on macOS on 2026-11-23 with `@napi-rs/keyring` 2.1.2 (a
   dummy entry, deleted again): another Node.js script reads the entry
   without a prompt, also under another Node.js version; another

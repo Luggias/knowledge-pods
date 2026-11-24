@@ -54,5 +54,11 @@ node spike5.mjs
 token per test account (`owner`, `reader`, `member`), created in the
 account page of the hosted server.
 
+`spike8.mjs hosted` needs, in `hosted.json`, the login of the owner
+account (`accounts.owner`: email and password) and `tokens.owner`. It
+uses the account's Pod whose name ends in `/owner`, otherwise its first
+Pod, so `tokens.owner` must be client credentials of that Pod's WebID;
+with a token of another Pod every write gets 403.
+
 `seed.json`, `hosted.json` and `data/` are git-ignored. Every script
 creates a fresh root per run and deletes it at the end.
