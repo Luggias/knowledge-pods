@@ -127,13 +127,15 @@ Amendments:
   keeps the rule.
 - ADR-0037 (accepted), "a move writes the same item at the target;
   nothing in it is rewritten for the move": now nothing in it is
-  rewritten for its address. A move into another topic (a rename,
-  `promote`, the owner tool's `kp item move`) sets `topic` to the
-  target and leaves out `releasedAt` and `confirmation`, since a
-  release covers one topic (ADR-0014); the checks of the target set
-  the state again. The Good consequence that the two copies of a
-  stopped move are byte for byte the same holds only for a move within
-  one topic, such as a release from `/memory/private/`.
+  rewritten for its address. A move into another topic (`promote`,
+  the owner tool's `kp item move`) sets `topic` to the target and
+  leaves out `releasedAt` and `confirmation`, since a release covers
+  one topic (ADR-0014); the checks of the target set the state again.
+  A rename is not a move into another topic: the topic and its readers
+  stay the same, so the copy rewrites `topic` only and keeps
+  `releasedAt` and `confirmation`. The Good consequence that the two
+  copies of a stopped move are byte for byte the same holds only for a
+  move within one topic, such as a release from `/memory/private/`.
 
 Lukas decided on 2026-11-24 that the copy rewrites the key (Option a
 below) and that a rename is recorded as pending and completed forward
