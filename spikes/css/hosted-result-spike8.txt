@@ -1,7 +1,11 @@
-Spike 8 on the hosted CSS (https://wiser-solid-xi.interactions.ics.unisg.ch), 2026-11-24
+Spike 8 on the hosted CSS (https://wiser-solid-xi.interactions.ics.unisg.ch)
 Command: node spike8.mjs hosted
-Account: a test account of Lukas with two Pods; the spike used the first one, signed in
-with client credentials of that Pod's WebID.
+
+First run: Amelia, 2026-11-23, with the owner test account (one Pod); reported on #70 with
+the same lines as below, except "info pods of the owner account: 1".
+
+Repeated: Lukas, 2026-11-24, with a test account of his own with two Pods; the spike used
+the first one, signed in with client credentials of that Pod's WebID:
 
 info pods of the owner account: 2
 info create folder: 201

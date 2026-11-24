@@ -106,7 +106,7 @@ memory server. It would need:
   document of an agent can live at a path inside the same Pod as the
   person's, linked to the person's account, when the server's
   configuration uses `storage/location/pod.json`. On the hosted server
-  (spike 8, 2026-11-24): such a document is linked to the account
+  (spike 8, 2026-11-23 and 2026-11-24): such a document is linked to the account
   without a registration token. Not tested there: client credentials
   for the agent and its sign-in (#70).
 - Tested locally on 7.3.0 (spike 7): deleting client credentials

@@ -501,7 +501,8 @@ specification 1.3):
   is refused. The framework never writes the token. Whether to report
   this to the CSS maintainers is open. The hosted server of the
   prototype behaves like `pod.json`: it links an agent WebID in the
-  account's own Pod without a token (spike 8, 2026-11-24), so agents
+  account's own Pod without a token (spike 8, run by Amelia on
+  2026-11-23 and repeated on 2026-11-24), so agents
   can be created there; it links even a WebID whose document does not
   exist.
 

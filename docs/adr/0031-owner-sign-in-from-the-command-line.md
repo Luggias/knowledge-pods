@@ -245,7 +245,7 @@ Storage:
   #82): it issues client credentials for a person's WebID that holds
   `acl:Control`, and a connection signed in with them writes the ACLs
   of `agents/` and `memory/`. On the hosted server (spike 8,
-  2026-11-24): client credentials for a person's WebID, created on the
+  2026-11-23 and 2026-11-24): client credentials for a person's WebID, created on the
   account page, sign in and write into that person's Pod; writing ACLs
   was not checked there (#70).
 - Measured on macOS on 2026-11-23 with `@napi-rs/keyring` 2.1.2 (a
