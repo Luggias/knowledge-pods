@@ -107,7 +107,7 @@ async function answer<T>(
 // 403, so a foreign server could send the agent to read or overwrite
 // the user's own Pod (review of PR #131). A 3xx answer is the refusal
 // `failed`; Solid servers do not redirect resources (specification
-// 1.3, derived rule to confirm).
+// 1.3, decided 2026-11-24, #136).
 const noRedirect = { redirect: "manual" } as const;
 
 /** Reads a resource with its content type and ETag. */
