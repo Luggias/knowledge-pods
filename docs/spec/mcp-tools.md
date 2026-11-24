@@ -19,7 +19,8 @@ types), ADR-0030 (no provenance link on items others may read),
 ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library), all
 accepted. Parts that rest on proposed ADRs say so: ADR-0039
 (settings), ADR-0040 (topic proposals), ADR-0044 (the readers named in
-the question).
+the question), ADR-0045 (an item without a topic) and ADR-0046
+(`aboutOtherPerson`); the last two are in PR #132.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -140,8 +141,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    if it is missing, cannot be read or is invalid, every topic counts
    as in `always_ask` and the result carries the warning
    `privacy-unusable`.
-3. Split and classify in one call of the classification endpoint.
-   Output that cannot be validated, a topic not in the list, or a close
+3. Split and classify in one call of the classification endpoint. For
+   every fact the classification also says whether it is about a
+   person other than the owner (`aboutOtherPerson`), which rule 4 of
+   ADR-0014 reads (ADR-0046, proposed). Output that cannot be validated, a topic not in the list, or a close
    call counts as an uncertain classification (ADR-0013). If the
    endpoint does not answer, the call is repeated once; if it still
    does not answer, this too counts as uncertain: the whole `content`
@@ -149,15 +152,15 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    `memoryType` `semantic`, the highest sensitivity and confidence 0,
    so that nothing is lost, nobody else reads it, and it never takes
    effect as a rule (Lukas, 2026-11-23, review of PR #100, point 13).
-   Its `topic` follows #79. When no
-   topic fits, the classification may name a new topic; it is passed
+   It has no `topic` (ADR-0045, proposed) and `aboutOtherPerson`
+   `true`. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040, proposed).
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029).
 5. Per fact: choose the container by the rules of ADR-0014 and
    ADR-0029; write the item. An item written into a topic on the list
-   of shared topics carries no `prov:wasDerivedFrom` (ADR-0030,
-   proposed; invariant 9 of specification 1.1).
+   of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
+   invariant 9 of specification 1.1).
 6. If items are held back and the client declared elicitation, ask
    once for all of them (below) and apply the answers.
 
@@ -187,7 +190,7 @@ Result (`structuredContent`):
 | `facts[].identifier` | string | The item written, or for `unchanged` the item that holds the fact already |
 | `facts[].content` | string | The fact as stored |
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
-| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); what the stored item holds in `topic` then is open (#79, specification 1.1) |
+| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045, proposed; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
@@ -435,8 +438,10 @@ recall(query: "how do we merge", topics: ["work"])
 - **Assumption, confirmed by Lukas** (2026-11-23): the default values of an item held back because
   the classification endpoint did not answer (`semantic`, highest
   sensitivity, confidence 0) and the single retry. To confirm: Amelia.
-- **Open point:** what an item holds in `topic` when no topic could be
-  chosen (#79, specification 1.1).
+- **Assumption, derived** (2026-11-24): an item held back because the
+  classification endpoint did not answer has `aboutOtherPerson` `true`,
+  since nobody has judged it; it waits either way. To confirm: both
+  students.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): error results with text only and the code
   `invalid-input` for input that fails the schema (review of PR #100,
   points 5 and 6).
