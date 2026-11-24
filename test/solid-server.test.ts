@@ -2,9 +2,22 @@ import { expect, inject, test } from "vitest";
 
 const base = inject("solidServerUrl");
 
+// With the storage location of pod.json (specification 1.3) the server
+// root is no storage, so its account interface is asked instead.
 test("a fresh Solid server answers", async () => {
-  const response = await fetch(base);
+  const response = await fetch(`${base}.account/`);
   expect(response.status).toBe(200);
+});
+
+test("every test account names the server's issuer and the address of its credentials", async () => {
+  const discovery = (await (
+    await fetch(`${base}.well-known/openid-configuration`)
+  ).json()) as { issuer: string };
+  const accounts = inject("solidAccounts");
+  for (const [name, account] of Object.entries(accounts)) {
+    expect(account.issuer, name).toBe(discovery.issuer);
+    expect(account.resource.startsWith(`${base}.account/`), name).toBe(true);
+  }
 });
 
 test("the test accounts have a Pod with a profile", async () => {

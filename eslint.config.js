@@ -6,8 +6,10 @@ const packages = {
   core: [],
   memory: ["core"],
   "owner-tool": ["core"],
-  "memory-server": ["memory"],
-  cli: ["memory", "owner-tool"],
+  "memory-server": ["memory", "signin"],
+  cli: ["memory", "owner-tool", "signin"],
+  // Node only, depends on no package of ours (ADR-0034).
+  signin: [],
 };
 // Libraries run in Node and in a browser, so they import no Node module.
 const libraries = ["core", "memory", "owner-tool"];
@@ -86,5 +88,17 @@ export default tseslint.config(
     },
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
+  // Tests of the packages belong to the project in test/, not to the
+  // package they test, since they import the test helpers.
+  {
+    files: ["packages/*/src/**/*.test.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: "./test/tsconfig.json",
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
   ...packageRules,
 );
