@@ -61,7 +61,7 @@ read_when:
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 | An expired or ended session sends the agent's requests without a token, unnoticed: it reads only what is public and takes a peer for empty, or writes anonymously where anyone may write | The signed-in fetch renews before it sends and sends nothing when it cannot | Our code (`signin`) | ADR-0008; specification 1.3 |
-| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | Decided 2026-11-24 (#136), specification 1.3; ADR still to be written |
+| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: decided 2026-11-24 (#136), ADR still to be written; the `list` filter: derived rule to confirm (specification 1.3) |
 
 ## Who the design does not protect against
 
