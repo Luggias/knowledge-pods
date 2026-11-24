@@ -11,27 +11,20 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    branch (`git log main..HEAD`) follow the commit style. Run the checks
    that exist (tests, lint, `scripts/docs-list`, the pre-commit hook) and
    note the results.
-2. **Agent reviews** (AGENTS.md section 4). Decide from the changed
-   paths (`git diff --name-only main...HEAD`) which reviews the rule
-   asks for: documentation only, or anything else. Start a new subagent
-   that does not inherit this conversation (never a fork), or ask the
-   user to open a new session, in a checkout of the branch. Give it the
-   branch name, the diff and AGENTS.md, and let it run:
-   - `/code-review` with the branch name as target, always;
-   - `/security-review` for anything that is not documentation only;
-   - for documentation that the rule names, the security read: the
-     changed documents against `docs/architecture/threat-model.md` and
-     the principles in `docs/architecture/overview.md`, reporting what
-     someone could read or change who should not.
-
-   If a `package.json` or `package-lock.json` changed, run `npm audit`
-   in its folder and the health check of AGENTS.md section 6 for each
-   new dependency. Fix the findings that should be fixed and let a new
-   instance review the whole branch again, until a round finds nothing
-   that should change, at most three rounds; findings that stay get a
-   reason. Note in Verification what ran, how many rounds, what was
-   fixed and what stays. Before re-requesting a review on an open PR,
-   do this step again.
+2. **Agent reviews** (AGENTS.md section 4). Start a new subagent that
+   does not inherit this conversation (never a fork), or ask the user
+   to open a new session, in a checkout of the branch. Give it the
+   branch name, the list of changed paths
+   (`git diff --name-only main...HEAD`) and AGENTS.md, and ask it to
+   decide from section 4 which reviews apply and to run them:
+   `/code-review` with the branch name as target, and `/security-review`,
+   the security read and `npm audit` where section 4 asks for them. Do
+   not tell it which ones to skip. Fix the findings that should be
+   fixed and let a new instance review the whole branch again, until a
+   round finds nothing that should change, at most three rounds;
+   findings that stay get a reason. Note in Verification what ran, how
+   many rounds, what was fixed and what stays. Before re-requesting a
+   review on an open PR, do this step again.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:

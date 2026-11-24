@@ -113,27 +113,35 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 - **Agent reviews before review:** before a PR is opened, and again
   before a review is re-requested (then the whole branch again), the
   branch is reviewed by an agent instance that did not write it: a
-  fresh one (a new subagent that does not inherit the conversation,
-  never a fork of it, or a new session) that gets the branch, the diff
-  and this file. What runs depends on what the branch changes:
-  - documentation only, which means only `*.md` files under `docs/`,
-    `README.md` and `docs/architecture.html`: a code review. A security
-    read as well when the change touches
-    `docs/architecture/threat-model.md`, or an ADR or specification
-    that changes who can read or write what (ACLs, grants, credentials,
-    sign-in); when in doubt, it runs. The security read is done by the
-    same fresh instance without asking anyone: it reads the changed
-    documents against the threat model and the principles in
-    `docs/architecture/overview.md` and reports what someone could read
-    or change who should not;
+  fresh one (a new session, or a subagent that does not inherit the
+  authoring conversation) that gets the branch, the diff and this
+  file. What runs depends on what the branch changes; a
+  branch that falls into several groups gets every review they ask
+  for, and the fresh instance decides, when in doubt in favour of
+  running it:
+  - documentation, which means only `*.md` files under `docs/`, the
+    root `README.md` and `docs/architecture.html`: a code review. A
+    security read as well when the change touches
+    `docs/architecture/threat-model.md`, or an architecture document,
+    ADR or specification that changes who can read or write what (ACLs,
+    grants, credentials, sign-in). The security read needs nobody to
+    answer questions: it reads the changed documents against the
+    threat model and the principles in `docs/architecture/overview.md`
+    and reports what someone could read or change who should not;
+  - agent instructions, which hold the guardrails (`AGENTS.md`,
+    `CLAUDE.md`, `.claude/skills/`, `.github/CONTRIBUTING.md`,
+    `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`): a
+    code review and a security read, which here asks whether a
+    guardrail is weakened or a rule now allows what it did not;
   - anything else (code, tests, scripts, spikes, configuration, hooks,
-    skills, CI, dependencies, `.gitignore`, `.env.example`): a code
-    review and a security review (in Claude Code the built-in
-    `/code-review` and `/security-review`, in another harness their
-    equivalents);
-  - any changed `package.json` or `package-lock.json`: also `npm audit`
-    in that package's folder, and the health check of section 6 for
-    each new dependency.
+    `.claude/settings.json`, CI, dependencies, `.gitignore`,
+    `.env.example`): a code review and a security review (in Claude Code
+    the built-in `/code-review` and `/security-review`; in another
+    harness their equivalents, or where none exists a security-focused
+    review of the same scope);
+  - any changed `package.json` or `package-lock.json`: also, by the
+    fresh instance, `npm audit` in that package's folder and the health
+    check of section 6 for each new dependency.
 
   Findings are fixed, or stay with a reason; the PR's Verification
   section says what ran and which.
