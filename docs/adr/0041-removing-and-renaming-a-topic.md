@@ -1,5 +1,5 @@
 ---
-summary: The owner tool removes only an empty topic; renaming a topic moves its items into a new container with the same readers and removes the old one; archiving a topic that is not empty (no longer shared or written, readable by the owner's agents only on request, restorable with its former readers proposed again) is a later step.
+summary: The owner tool removes only an empty topic; renaming a topic, recorded as pending and completed forward, moves its items into a new container with the same readers, rewrites their topic key and removes the old one (amending ADR-0016 and ADR-0037); archiving a topic that is not empty (no longer shared or written, readable by the owner's agents only on request, restorable with its former readers proposed again) is a later step.
 read_when:
   - Building or changing the owner tool commands that remove, rename or archive a topic.
   - Changing the topic list, a topic container or its ACL.
@@ -37,10 +37,27 @@ rename one.
 4. Archiving: the topic stays with its items, is no longer shared or
    written, and can be restored
 
+For the `topic` key of a renamed item:
+
+a. The copy rewrites `topic` to the new name
+b. The container decides an item's topic, and the key is corrected
+   when the item is read
+
+For a rename that stopped half-way:
+
+i. Recorded as pending in the topic list and completed forward by the
+   owner tool
+ii. No rename command: the owner adds a topic, moves each item and
+    removes the old topic
+iii. Rolled back as ADR-0016 rolls back a move: the source wins
+
 ## Decision outcome
 
 Chosen option: "Option 1", with Option 4 as a later step, because it
 cannot destroy anything and removing a topic is rare in the prototype.
+For a rename, "Option a" and "Option i", because an item then always
+names a topic on the owner's list, and a rename the owner started is
+finished rather than undone.
 
 Removing:
 
@@ -55,32 +72,72 @@ Removing:
 
 Renaming:
 
-- Renaming follows the order of ADR-0024. Its step "renames the
-  container" is: if the topic has readers, enter the new name in the
-  list of shared topics first (ADR-0014), so that `remember` holds back
-  what it writes into the new container from the moment it has
-  readers; then create the new container with the same readers in its
-  ACL, copy every item into it, bring the grant directories in line,
-  then delete the items of the old container and the container itself.
-  Each item keeps its identifier (ADR-0016) and its content. The copy
-  changes one key only: `topic` becomes the new name, since an item
-  names the topic it belongs to (ADR-0011) and must name one on the
-  owner's list. Its address needs no change, since an item does not
-  name its own address (ADR-0037); if ADR-0037 is ever reversed (its
-  Later steps), the copy writes the new address into `@id` as well.
-- The rename also rewrites `topic` on every item in `/memory/private/`
-  that names the old topic (waiting or declined), so that a later
-  release moves it into the topic under its new name. Lukas decided on
-  2026-11-24 that the copy rewrites the key; the alternative, the
-  container deciding an item's topic and the key being corrected on
-  reading, was weighed and not taken: a second source of truth and a
-  check on every read, and items in `/memory/private/` have no topic
-  container to decide it.
+- A rename is recorded as pending in the topic list, old name to new
+  name, from its first step to its last (specification 1.2). While it
+  is pending, the memory server never chooses the old name for an
+  item, and `promote` refuses it as a target; so nothing new arrives
+  in the old container or names the old topic.
+- It runs in this order, which fills in the step "renames the
+  container" of ADR-0024:
+  1. Record the rename as pending. If the topic has readers or a
+     review not finished, enter the new name with the entry of the old
+     one in the list of shared topics (ADR-0014, ADR-0044), so that
+     `remember` holds back what it writes into the new container from
+     the start.
+  2. Create the new container with the same readers in its ACL.
+  3. Copy every item into it, with `topic` set to the new name.
+  4. Rewrite `topic` on every item in `/memory/private/` that names
+     the old topic (waiting or declined), so that a later release
+     moves it into the topic under its new name.
+  5. Bring the grant directories in line.
+  6. Delete the items that were copied, then the old container. The
+     Solid server refuses to delete a container that still holds a
+     resource, so an item that arrived anyway stops the run here
+     rather than being lost; it is copied on the next run.
+  7. Remove the old name from `always_ask`, the topic list and the
+     list of shared topics, and the pending record with it, last.
+  Every write is conditional on the version read (ADR-0009).
+- Each item keeps its identifier (ADR-0016) and its content. The copy
+  changes one key only, `topic`, since an item names the topic it
+  belongs to (ADR-0011) and must name one on the owner's list. Its
+  address needs no change, since an item does not name its own
+  address (ADR-0037); if ADR-0037 is ever reversed (its Later steps),
+  the copy writes the new address into `@id` as well. The rewrite in
+  `/memory/private/` is not a new version in the sense of ADR-0016:
+  `content` stays the same, and the item keeps its identifier and
+  file.
+- `tags` and the text of `privacy.md` are not rewritten; a tag or a
+  line that names the old topic keeps the old word.
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
-- A rename that stopped half-way is completed on the next run
-  (ADR-0009). Until then a reader can see an item at both addresses;
-  `recall` returns an identifier only once (specification 1.4).
+- A pending rename that stopped half-way is completed forward on the
+  next run of the owner tool (ADR-0009), from the step it reached.
+  Only the owner tool resolves the two copies of an item it left: it
+  keeps the copy in the new container and deletes the other, and the
+  memory server leaves both alone while the rename is pending. Until
+  it is complete a reader can see an item at both addresses; `recall`
+  returns an identifier only once, the copy under the new name
+  (specification 1.4).
+
+Amendments:
+
+- ADR-0016 (accepted), the rule for two copies with the same
+  identifier: it does not apply to the copies of a pending rename,
+  which the owner tool completes forward as above. Every other move
+  keeps the rule.
+- ADR-0037 (accepted), "a move writes the same item at the target;
+  nothing in it is rewritten for the move": now nothing in it is
+  rewritten for its address. A move into another topic (a rename,
+  `promote`, the owner tool's `kp item move`) sets `topic` to the
+  target and leaves out `releasedAt` and `confirmation`, since a
+  release covers one topic (ADR-0014); the checks of the target set
+  the state again. The Good consequence that the two copies of a
+  stopped move are byte for byte the same holds only for a move within
+  one topic, such as a release from `/memory/private/`.
+
+Lukas decided on 2026-11-24 that the copy rewrites the key (Option a
+below) and that a rename is recorded as pending and completed forward
+(Option i below).
 
 ### Consequences
 
@@ -93,6 +150,12 @@ Renaming:
   declined item that names it; with many items it takes a while, and
   until it is complete some items in `/memory/private/` may still name
   the old topic.
+- Bad: one more state in the topic list, a pending rename, which the
+  memory server, `promote` and the owner tool have to respect; and two
+  accepted ADRs (0016, 0037) are amended.
+- Bad: while a rename is pending, the old name cannot take new items;
+  a `remember` that would have chosen it holds the item back without a
+  topic.
 - Bad: during a rename that stopped half-way, readers see the items of
   the topic twice, at the old and the new address, with the same
   identifiers.
@@ -145,6 +208,40 @@ Renaming:
 - Bad: the former readers have to be kept somewhere only the owner
   reads.
 
+### Option a: the copy rewrites `topic`
+
+- Good: an item always names a topic on the owner's list; one source
+  of truth.
+- Bad: every copy, and every waiting or declined item of the topic, is
+  written; the copies of a stopped rename differ in one key.
+
+### Option b: the container decides
+
+- Good: no extra writes; the copies stay byte for byte the same; no
+  write in `/memory/private/`.
+- Bad: a second source of truth and a check on every read; items in
+  `/memory/private/` have no topic container to decide it.
+
+### Option i: pending and forward
+
+- Good: a stopped rename is finished, as the owner asked; nothing new
+  arrives under the old name while it runs.
+- Bad: one more state in the topic list; amends ADR-0016 for these
+  copies.
+
+### Option ii: no rename command
+
+- Good: no new mechanism; only operations that exist already.
+- Bad: tedious for the owner; reverses the rename the students
+  confirmed on 2026-11-24.
+
+### Option iii: rolled back
+
+- Good: ADR-0016 holds unchanged; nothing new to record.
+- Bad: a rename may never finish; a `remember` into the old container
+  during the copy can still lose an item unless only copied items are
+  deleted.
+
 ## Links
 
 - ADR-0002 (topic containers; this settles its open point on removed
@@ -152,5 +249,7 @@ Renaming:
   ADR-0004 (grant directories, proposed), ADR-0009 (owner tool, runs),
   ADR-0014 (review before the first reader), ADR-0016 (moves, delete
   for good), ADR-0017 (`topics` of `recall`), ADR-0024 (order of
-  rename and delete), ADR-0011 and ADR-0037 (`@id` of a copied item)
+  rename and delete), ADR-0011 and ADR-0037 (`@id` of a copied item;
+  ADR-0037 amended), ADR-0016 (amended for the copies of a pending
+  rename)
 - Issue #69; specification 1.5 (PR #101)

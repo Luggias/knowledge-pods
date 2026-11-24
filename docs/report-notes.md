@@ -380,6 +380,16 @@ levels, worked out in ADR-0006:
   result in the prototype. Also found: #103 was already settled by
   ADR-0024 (an unreadable `privacy.md` puts every topic in
   `always_ask`): ADR-0040, ADR-0041, ADR-0042.
+- Renaming a topic (2026-11-24, Lukas, proposed): a fresh review of
+  specification 1.5 found that a rename copied items with the old
+  topic, and a later one that a stopped rename could not be finished:
+  ADR-0016 rolls a stopped move back, and a `remember` during the copy
+  could lose an item. Lukas chose to rewrite `topic` in every copy and
+  waiting item, and to record the rename as pending in the topic list
+  so that the owner tool completes it forward, amending ADR-0016 for
+  these copies and ADR-0037's "nothing is rewritten for a move".
+  Weighed against the container deciding the topic, no rename command,
+  and rolling back: ADR-0041.
 - The decisions of 2026-11-21 and 2026-11-22 that unblocked the
   specifications (PR #81). Lukas took them in two sessions, each with
   options and drawbacks laid out first; both students accepted them
