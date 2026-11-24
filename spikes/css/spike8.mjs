@@ -5,24 +5,32 @@
 //
 // Run: npx community-solid-server -p 3200 -b http://localhost:3200/ [-c @css:config/file.json -f <dir>]
 //      node spike8.mjs
-//      node spike8.mjs hosted   hosted CSS: only whether linking an agent WebID in the owner's
-//                               own Pod needs a token; needs "accounts.owner" (email, password)
-//                               in hosted.json; removes the link and the document again.
+//      node spike8.mjs hosted [file]
+//                               hosted CSS: whether linking an agent WebID in the owner's own
+//                               Pod needs a token; needs "accounts.owner" (email, password) in
+//                               hosted.json. With "accounts.reader" as well: whether a second
+//                               account is refused that WebID, linked or not, a WebID in the
+//                               owner's Pod without a document, and client credentials for it.
+//                               Removes links, credentials and the document again. [file] is
+//                               another config than hosted.json, for a dry run on a local server.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 if (process.argv[2] === 'hosted') {
-  const cfg = JSON.parse(readFileSync(new URL('./hosted.json', import.meta.url), 'utf8'));
+  const cfg = JSON.parse(readFileSync(process.argv[3] || new URL('./hosted.json', import.meta.url), 'utf8'));
   const B = cfg.base.replace(/\/$/, '');
   const acc = cfg.accounts?.owner;
   if (!acc?.email || !acc?.password) throw new Error('hosted.json needs accounts.owner.email and .password');
   const jj = (r) => r.json();
-  const i0 = await jj(await fetch(`${B}/.account/`));
-  const login = await jj(await fetch(i0.controls.password.login, { method: 'POST',
-    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: acc.email, password: acc.password }) }));
-  if (!login.authorization) throw new Error('account login failed');
-  const tokenH = { authorization: `CSS-Account-Token ${login.authorization}` };
-  const c = (await jj(await fetch(`${B}/.account/`, { headers: tokenH }))).controls;
+  const signIn = async ({ email, password }) => {
+    const i0 = await jj(await fetch(`${B}/.account/`));
+    const login = await jj(await fetch(i0.controls.password.login, { method: 'POST',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) }));
+    if (!login.authorization) throw new Error('account login failed');
+    const h = { authorization: `CSS-Account-Token ${login.authorization}` };
+    return { h, c: (await jj(await fetch(`${B}/.account/`, { headers: h }))).controls };
+  };
+  const { h: tokenH, c } = await signIn(acc);
   const pods = Object.keys((await jj(await fetch(c.account.pod, { headers: tokenH }))).pods || {});
   console.log(`info pods of the owner account: ${pods.length}`);
   const pod = pods.find((p) => p.replace(/\/$/, '').endsWith('/owner')) || pods[0];
@@ -42,11 +50,45 @@ if (process.argv[2] === 'hosted') {
   console.log(`info write agent document: ${(await put(docUrl, `<${agentId}> a <http://www.w3.org/ns/prov#SoftwareAgent> ;
   <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> ;
   <http://www.w3.org/ns/solid/terms#oidcIssuer> <${B}/> .`)).status}`);
-  const r = await fetch(c.account.webId, { method: 'POST', headers: { ...tokenH, 'content-type': 'application/json' },
-    body: JSON.stringify({ webId: agentId }) });
+  const linkAs = (a, webId) => fetch(a.c.account.webId, { method: 'POST',
+    headers: { ...a.h, 'content-type': 'application/json' }, body: JSON.stringify({ webId }) });
+  // A second account (test account "reader") must not get the owner's agent WebID.
+  const second = cfg.accounts?.reader?.email ? await signIn(cfg.accounts.reader) : null;
+  let ok = 0, all = 0;
+  const check = (label, got, want) => {
+    all++; if (got === want) ok++;
+    console.log(`${got === want ? 'ok  ' : 'FAIL'} ${label}: ${got}${got === want ? '' : ` (expected ${want})`}`);
+  };
+  const tryAsSecond = async (label, webId) => {
+    const l = await linkAs(second, webId);
+    const lb = await l.json().catch(() => ({}));
+    check(`second account cannot link ${label}`, l.ok, false);
+    console.log(`info   answer: ${l.status}${l.ok ? '' : /oidcIssuerRegistrationToken/.test(lb.message || '') ? ' (asks for a token)' : ` ${lb.message || ''}`}`);
+    const cr = await jj(await fetch(second.c.account.clientCredentials, { method: 'POST',
+      headers: { ...second.h, 'content-type': 'application/json' }, body: JSON.stringify({ name: `spike8-${Date.now()}`, webId }) }));
+    let signedIn = false;
+    if (cr.id && cr.secret) {
+      const b = Buffer.from(`${encodeURIComponent(cr.id)}:${encodeURIComponent(cr.secret)}`).toString('base64');
+      const tk = await jj(await fetch(`${B}/.oidc/token`, { method: 'POST',
+        headers: { authorization: `Basic ${b}`, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials&scope=webid' }));
+      signedIn = Boolean(tk.access_token);
+    }
+    check(`second account gets no token for ${label}`, signedIn, false);
+    // Leave nothing behind, also when the server allowed it.
+    if (cr.resource) console.log(`info   delete its credentials: ${(await fetch(cr.resource, { method: 'DELETE', headers: second.h })).status}`);
+    if (l.ok && lb.resource) console.log(`info   unlink from the second account: ${(await fetch(lb.resource, { method: 'DELETE', headers: second.h })).status}`);
+  };
+  if (second) {
+    await tryAsSecond('the agent WebID, not linked yet', agentId);
+    await tryAsSecond('a WebID in the owner\'s Pod without a document', `${dir}missing#id`);
+  } else console.log('info no accounts.reader in the config: second account not tested');
+  const r = await linkAs({ h: tokenH, c }, agentId);
   const body = await r.json();
   const needsToken = !r.ok && /oidcIssuerRegistrationToken/.test(body.message || '');
   console.log(`RESULT link agent WebID in own Pod: ${r.status} ${r.ok ? '(no token needed)' : needsToken ? '(token needed)' : body.message}`);
+  if (second && r.ok) await tryAsSecond('the agent WebID, linked to the owner', agentId);
+  if (second) console.log(`${ok} of ${all} checks`);
   if (r.ok && body.resource) {
     console.log(`info unlink again: ${(await fetch(body.resource, { method: 'DELETE', headers: tokenH })).status}`);
   }

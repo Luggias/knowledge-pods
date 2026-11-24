@@ -58,7 +58,12 @@ account page of the hosted server.
 account (`accounts.owner`: email and password) and `tokens.owner`. It
 uses the account's Pod whose name ends in `/owner`, otherwise its first
 Pod, so `tokens.owner` must be client credentials of that Pod's WebID;
-with a token of another Pod every write gets 403.
+with a token of another Pod every write gets 403. With the login of a
+second test account as `accounts.reader` it also checks that this
+account is refused the owner's agent WebID (not linked, linked, and a
+WebID without a document) and gets no token for it; whatever the
+server allowed is removed again. `node spike8.mjs hosted <file>` reads
+another configuration, for a dry run on a local server.
 
 `seed.json`, `hosted.json` and `data/` are git-ignored. Every script
 creates a fresh root per run and deletes it at the end.
