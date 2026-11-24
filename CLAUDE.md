@@ -15,6 +15,10 @@
   skills (brainstorming, planning, TDD, debugging) apply before
   implementation when installed, and only for a component `/readiness`
   found ready (`docs/agents/documentation.md`).
+- **Agent reviews:** `/pr` runs the agent reviews of AGENTS.md
+  section 4 in its second step, with the built-in `/code-review` and
+  `/security-review`. A fresh instance there means a new subagent or a
+  new session, never a fork.
 - **Clarifying questions:** use the AskUserQuestion tool with 2 to 4
   concrete options and a recommended first option.
 - **Permissions:** `.claude/settings.json` denies access to `.env*`. Do not
