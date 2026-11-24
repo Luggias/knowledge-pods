@@ -86,8 +86,9 @@ owner's own agents, and ADR-0024 is the closest precedent.
   run (ADR-0009). Three invariants hold for every change the owner
   tool makes, and the specifications say how they are kept (#139):
   1. The entries never name fewer readers than actually read, also
-     after a stopped run or two runs at the same time; when in doubt
-     they name more. Readers being granted enter the entry at the
+     after a stopped run; when in doubt they name more. Two runs that
+     change access at the same time are outside this invariant in the
+     prototype (Limits). Readers being granted enter the entry at the
      first step of the review before the first reader (ADR-0014),
      together with the topic, not when their ACL is written. A run
      never removes a reader it did not itself just remove from the
@@ -163,6 +164,19 @@ ADR-0029.
   reader added by hand is not counted. The question then says what it
   knows ("no readers on the list of shared topics"), not that nobody
   reads.
+- In the prototype the owner changes access from one device at a time
+  (Lukas, 2026-11-24). Two runs of the owner tool that change access
+  at once, for example a review on one device and `kp share cancel` on
+  another, can leave a topic readable while it is off the list of
+  shared topics, or a reader missing from its entry, until the next
+  run. That run repairs what it finds: it enters a topic whose ACL
+  grants a reader, with its readers, runs the last search of the
+  review of ADR-0014 for it, and reports it. Items written while the
+  topic was off the list may have been readable without a question.
+  Weighed and not taken for the prototype: a lock document that every
+  run changing access holds, which removes these windows at the cost
+  of one more document and of blocking after a crashed run until the
+  lock is stale; and leaving the mechanics open (#139).
 - The question shows readers as the list states them at the time of
   the question; a reader added afterwards was not part of the decision.
   That later readers are not asked about again is ADR-0014's own rule.
@@ -204,6 +218,9 @@ ADR-0029.
 - The question in the owner tool (Option 4), where every reader can be
   named in full. Condition: when elicitation in URL mode is built
   (ADR-0015, Later steps).
+- A lock for runs that change access, so that invariant 1 holds for
+  two devices at once. Condition: when the evaluation uses more than
+  one owner device, or after the prototype.
 
 ## Pros and cons of the options
 

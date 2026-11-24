@@ -375,12 +375,16 @@ levels, worked out in ADR-0006:
   unique, counted only individual grants, and had the ADR state three
   invariants for changes the owner tool makes, leaving how they are
   kept to the specifications (#139): the entries never name fewer
-  readers than read, also after a stopped or racing run; they appear
+  readers than read, also after a stopped run; they appear
   only in the question, never in a tool result; a reader that cannot
   be named or counted makes them "readers not known". He moved groups
   of readers into M4 (task 5.6), so that the demo does not always say
   "1 person". Limit to state: access changed with another Solid client
-  is not covered until the next run of the owner tool.
+  is not covered until the next run of the owner tool. Later that day
+  three more review rounds of specification 1.5 each found a new
+  window when two devices change access at once; Lukas chose a limit
+  for the prototype (one device at a time, the next run repairs and
+  reports) over a lock document, which stays a later step.
 - The decisions of 2026-11-21 and 2026-11-22 that unblocked the
   specifications (PR #81). Lukas took them in two sessions, each with
   options and drawbacks laid out first; both students accepted them
