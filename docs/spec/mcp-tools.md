@@ -145,18 +145,22 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    every fact the classification also says whether it is about a
    person other than the owner (`aboutOtherPerson`), which rule 4 of
    ADR-0014 reads (ADR-0046, proposed). Output that cannot be validated, a topic not in the list, or a close
-   call counts as an uncertain classification (ADR-0013). If the
+   call counts as an uncertain classification (ADR-0013). A fact whose
+   topic is not in the list, or whose output cannot be validated, has
+   no topic: it is held back without one and waits (ADR-0045,
+   proposed); a close call keeps its topic. If the
    endpoint does not answer, the call is repeated once; if it still
    does not answer, this too counts as uncertain: the whole `content`
    is held back as one item in `/memory/private/`, waiting, with
    `memoryType` `semantic`, the highest sensitivity and confidence 0,
    so that nothing is lost, nobody else reads it, and it never takes
    effect as a rule (Lukas, 2026-11-23, review of PR #100, point 13).
-   It has no `topic` (ADR-0045, proposed) and `aboutOtherPerson`
-   `true`. When no topic fits, the classification may name a new topic; it is passed
+   It has no `topic` (ADR-0045, proposed), `aboutOtherPerson`
+   `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040, proposed).
 4. Per fact: the check before a write (ADR-0016); for an episodic item
-   only add or nothing (ADR-0029).
+   only add or nothing (ADR-0029). An item without a topic is only
+   added: the check has no topic container to compare it with.
 5. Per fact: choose the container by the rules of ADR-0014 and
    ADR-0029; write the item. An item written into a topic on the list
    of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
@@ -315,9 +319,10 @@ Result (`structuredContent`):
   items, never in `rules` (ADR-0029). Every item carries
   `onwardSharing` (ADR-0012).
 - `date` of a non-episodic item is `prov:generatedAtTime`.
-- `topic` is a string, or null for an own item without a topic that
-  waits in `/memory/private/` (ADR-0045, proposed); the text rendering
-  shows it as "[no topic]".
+- `topic` is a string, or null in two cases: an own item without a
+  topic that waits in `/memory/private/` (ADR-0045, proposed), and an
+  item of another owner whose container name fails the identifier rule
+  (above). The text rendering shows both as "[no topic]".
 - `unreachable`: Pods that could not be read, with the HTTP status or
   "no answer", so that a missing answer is not read as "nothing
   shared": no answer, a time-out, a 5xx status, or 401, which means
@@ -347,10 +352,12 @@ Input:
 | `target` | topic identifier | yes | A topic of the caller's own Pod |
 
 Steps (ADR-0013): find the item by its identifier in the own Pod;
-refuse if it is declined or fails a check of specification 1.1; apply
-the checks of `remember`; an item from `/memory/private/` into a topic
-with readers always asks; a procedural item always asks (ADR-0029);
-move (ADR-0016). An item moved into a topic on the list of shared
+refuse if it is declined, has no topic (`item-without-topic`: giving
+it one is the owner's `kp item assign-topic`, ADR-0045, proposed) or
+fails a check of specification 1.1; apply the checks of `remember`; an
+item from `/memory/private/` into a topic with readers always asks; a
+procedural item always asks (ADR-0029); move (ADR-0016), writing
+`topic` as the target. An item moved into a topic on the list of shared
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
@@ -405,6 +412,7 @@ container.
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list | Unchanged |
+| `item-without-topic` | `promote`: the item has no topic (ADR-0045, proposed) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
 | `write-incomplete` | A move or write stopped half-way; the message names the items (ADR-0016: two copies, never none) | As far as it got |
@@ -471,6 +479,13 @@ recall(query: "how do we merge", topics: ["work"])
   1000 for `query`, 200 for a title in the question).
 - **Assumption:** the wording of the descriptions and the question.
   To confirm in the elicitation check (task 2.3, #26).
+- **Assumption, derived** (2026-11-24, second fresh review): the item
+  held back when the endpoint does not answer gets `onwardSharing`
+  `forbidden` and empty `tags`; a fact whose topic is not in the list
+  or whose output cannot be validated has no topic (ADR-0045), while a
+  close call keeps its topic; an item without a topic is only added by
+  the check before a write; `promote` refuses an item without a topic
+  with `item-without-topic`. To confirm: both students.
 
 ## Not verified
 
@@ -482,7 +497,8 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036; ADR-0039, 0040, 0044, 0045, 0046 (proposed)
+  0035, 0036; ADR-0039, 0040 (PR #107), 0044 (PR #112), 0045, 0046
+  (PR #132), all proposed
 - Specifications 1.1 (items, on `main`), 1.2 (Pod layout, PR #84), 1.3
   (agents, on `main`)
 - MCP tools and structured content:
