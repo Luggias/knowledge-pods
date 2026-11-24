@@ -22,7 +22,8 @@ of `kp item add`), ADR-0035 (paths), all accepted. Parts that rest on
 proposed ADRs say so: ADR-0039 (settings and start values), ADR-0041
 (removing and renaming a topic), ADR-0042 (unfinished changes that
 give access), ADR-0044 (the reading groups in the list of shared
-topics).
+topics, required and unique group names), ADR-0045 (an item without a
+topic).
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -175,7 +176,8 @@ there until the owner sets the same value with `kp config set`.
 | Command | Does |
 |---|---|
 | `kp group list` | Groups, members (people) and the topics they read |
-| `kp group add <id> [--name <text>]` | Creates an empty group. Says that the group's name is shown to the owner's agents in the confirmation question (ADR-0044, proposed), so a name like a person's or a diagnosis tells them more than "Team" |
+| `kp group add <id> --name <text>` | Creates an empty group. The name is required and unique among the owner's groups, compared without regard to case or Unicode form (ADR-0044, proposed; the exact comparison: #139); a duplicate or empty name is refused. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
+| `kp group rename <id> <name>` | Gives the group another name under the same rule; renaming to a variant of its own name in case is allowed. Rewrites the entries of the group's topics in the list of shared topics |
 | `kp group remove <id>` | Refused while the group reads a topic; `kp share remove` first |
 | `kp group member add <group> <handle> (--every-role \| --role <agent>)` | Adds a person in every role or in one role; nothing is preselected (ADR-0006). Without either option it asks, or exits 2 without a terminal |
 | `kp group member remove <group> <handle>` | Removes the person; writes every ACL of the group's topics and reads them back (ADR-0009) |
@@ -184,20 +186,27 @@ there until the owner sets the same value with `kp config set`.
 
 | Command | Does |
 |---|---|
-| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics without a reader, whose new items are held back |
-| `kp share cancel <topic>` | Ends a review that was not finished: takes a topic without readers off the list of shared topics. Refused once the topic has a reader |
+| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic whose entry in the list of shared topics names a reader that no ACL grants yet; its new items are held back |
+| `kp share cancel <topic>` | Ends a review that was not finished: takes the topic and its entry off the list of shared topics, after checking that no ACL grants a reader. Refused once a reader is granted |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014) |
 
 Every command that adds or removes a reader, renames a group or changes
 its members rewrites the entry of the topics concerned in the list of
 shared topics: the names of the reading groups and the number of
-individual readers (ADR-0044, proposed; specification 1.2).
+individual readers (ADR-0044, proposed; specification 1.2). It writes
+so that the entry never names fewer readers than read: a reader enters
+before the ACL that grants them is written, and leaves only as the
+last step of their removal, after the ACL without them was read back
+(ADR-0044, invariant 1; the write order for every kind of change:
+#139).
 
 The review before the first reader (ADR-0014), as `kp share add` runs
 it:
 
-1. Enters the topic in the list of shared topics.
+1. Enters the topic in the list of shared topics, together with the
+   reader being granted in its entry (ADR-0044), so that a question
+   asked during the review already names them.
 2. Lists the items that meet a rule and are not released, earlier
    versions included, and asks for each: release, or keep private.
    Without a terminal it exits 2 and lists the identifiers; the owner
@@ -214,8 +223,9 @@ it:
    reports any item that arrived in between and meets a rule.
 
 A review that stopped (exit 2, or the owner never came back) leaves the
-topic on the list of shared topics without a reader: nothing is
-readable, and every new item for it is held back. `kp share list` and
+topic on the list of shared topics, its entry naming the reader, while
+no ACL grants them yet: nothing is readable, every new item for it is
+held back, and a question about it already names the reader. `kp share list` and
 `kp status` show it; `kp share add` again goes on with it, `kp share
 cancel` ends it.
 
@@ -223,9 +233,9 @@ cancel` ends it.
 
 | Command | Does |
 |---|---|
-| `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters. `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
+| `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045, proposed). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused: `kp item assign-topic` first (ADR-0045, proposed) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 below) |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic; then the rules of ADR-0014 apply |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release` |
