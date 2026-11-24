@@ -34,7 +34,7 @@ them.
 | [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030, ADR-0037 (accepted) | Draft, 2026-11-22 |
 | [Profile and agents](profile-and-agents.md) | How a profile names the default agent and the contact agent; properties that link person and agent; agent documents; creating, checking and removing an agent; sign-in | ADR-0005, ADR-0007, ADR-0008, ADR-0023 | ADR-0021, ADR-0030, ADR-0031 (accepted) | Draft |
 | MCP tools | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages | ADR-0012, ADR-0013, ADR-0015, ADR-0017, ADR-0032 | ADR-0032 (secrets, accepted) | Not started |
-| [Owner tool](owner-commands.md) | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person, setup of a Pod | ADR-0009, ADR-0014, ADR-0028, ADR-0031 | ADR-0031, ADR-0035 (accepted); ADR-0039, ADR-0041, ADR-0042, ADR-0044 (proposed) | Draft |
+| [Owner tool](owner-commands.md) | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person, setup of a Pod | ADR-0009, ADR-0014, ADR-0028, ADR-0031 | ADR-0031, ADR-0035 (accepted); ADR-0039, ADR-0041, ADR-0042, ADR-0044, ADR-0045 (proposed) | Draft |
 | Messages between contact agents | Format, vocabulary, reasons for refusal | ADR-0018, ADR-0019 | #42 | Not started, after the prototype |
 
 When a specification is written, it gets its own file in this folder,

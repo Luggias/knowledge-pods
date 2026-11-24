@@ -152,7 +152,7 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the order of ADR-0024: a new container with the same readers, every item copied unchanged, grant directories brought in line, the old container deleted (ADR-0041, proposed). A rename that stopped half-way exits 3 and is completed on the next run |
+| `kp topic rename <old> <new>` | Renames in the order of ADR-0024: the new name with its entry (the readers of ADR-0044) enters the list of shared topics first, then a new container with the same readers, every item copied unchanged, grant directories brought in line, the old container deleted (ADR-0041, proposed). A rename that stopped half-way exits 3 and is completed on the next run |
 | `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
@@ -176,8 +176,8 @@ there until the owner sets the same value with `kp config set`.
 | Command | Does |
 |---|---|
 | `kp group list` | Groups, members (people) and the topics they read |
-| `kp group add <id> --name <text>` | Creates an empty group. The name is required and unique among the owner's groups, compared without regard to case or Unicode form (ADR-0044, proposed; the exact comparison: #139); a duplicate or empty name is refused. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
-| `kp group rename <id> <name>` | Gives the group another name under the same rule; renaming to a variant of its own name in case is allowed. Rewrites the entries of the group's topics in the list of shared topics |
+| `kp group add <id> --name <text>` | Creates an empty group. The name is required and unique among the owner's groups, compared without regard to case or Unicode form (ADR-0044, proposed; the exact comparison: #139); a duplicate or empty name is refused with `group-name-taken` or `group-name-empty`. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
+| `kp group rename <id> <name>` | Gives the group another name under the same rule and with the same hint; renaming to a variant of its own name in case is allowed. Rewrites the entries of the group's topics in the list of shared topics |
 | `kp group remove <id>` | Refused while the group reads a topic; `kp share remove` first |
 | `kp group member add <group> <handle> (--every-role \| --role <agent>)` | Adds a person in every role or in one role; nothing is preselected (ADR-0006). Without either option it asks, or exits 2 without a terminal |
 | `kp group member remove <group> <handle>` | Removes the person; writes every ACL of the group's topics and reads them back (ADR-0009) |
@@ -186,8 +186,8 @@ there until the owner sets the same value with `kp config set`.
 
 | Command | Does |
 |---|---|
-| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic whose entry in the list of shared topics names a reader that no ACL grants yet; its new items are held back |
-| `kp share cancel <topic>` | Ends a review that was not finished: takes the topic and its entry off the list of shared topics, after checking that no ACL grants a reader. Refused once a reader is granted |
+| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet, its entry already naming the reader being granted; its new items are held back |
+| `kp share cancel <topic>` | Ends a review that was not finished, by the same test: takes the topic and its entry off the list of shared topics. Refused with `review-has-reader` once an ACL grants the topic a reader |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014) |
 
@@ -218,14 +218,19 @@ it:
 4. Marks every item released; offers to delete earlier versions
    (ADR-0016).
 5. Writes the ACL and the grant directories (specification 1.2) and
-   reads them back.
+   reads them back. Then reads the list of shared topics back: if the
+   topic or its entry is gone (a `kp share cancel` from another device
+   while this review ran), it enters them again before step 6, so that
+   the topic is never readable without being on the list.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
    reports any item that arrived in between and meets a rule.
 
 A review that stopped (exit 2, or the owner never came back) leaves the
 topic on the list of shared topics, its entry naming the reader, while
-no ACL grants them yet: nothing is readable, every new item for it is
-held back, and a question about it already names the reader. `kp share list` and
+its ACL grants no reader yet: nothing is readable, every new item for
+it is held back, and a question about it already names the reader. A
+later `kp share add` that stops before its ACL write is not such a
+review: the topic already has a granted reader. `kp share list` and
 `kp status` show it; `kp share add` again goes on with it, `kp share
 cancel` ends it.
 
@@ -235,10 +240,10 @@ cancel` ends it.
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045, proposed). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused: `kp item assign-topic` first (ADR-0045, proposed) |
-| `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 below) |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045, proposed) |
+| `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 below). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic; then the rules of ADR-0014 apply |
-| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release` |
+| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
 | `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first and deletes afterwards (ADR-0016). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
 | `kp item withdraw <id>` | Marks it withdrawn (`invalidatedAt`, ADR-0016) |
 | `kp item delete <id> [--keep-earlier]` | Also for an invalid item. Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
@@ -256,7 +261,7 @@ no option that confirms everything (choice of 2026-11-22).
 (default `default`). They call the same functions as the MCP tools and
 print the same result: text by default, the `structuredContent` of
 specification 1.4 with `--json`. The confirmation question of `remember`
-is asked on the terminal instead of through elicitation.
+and `promote` is asked on the terminal instead of through elicitation.
 
 ## Other
 
@@ -283,6 +288,9 @@ content. Examples:
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
 | A secret in `kp item add` (ADR-0032) | `secret-found` | Names the kind, never the value | 1 |
+| A group name that exists already, or is empty | `group-name-taken`, `group-name-empty` | "A group named Team exists already. Choose another name." | 1 |
+| `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
+| `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
 
 ## Examples
 
@@ -335,6 +343,13 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   `kp item add` into a topic with readers asks before releasing and
   applies the secret check; the error codes and the `--json` error
   form of this specification (review of PR #101, points 4, 6, 7). To confirm: Amelia.
+- **Assumption, derived** (2026-11-24, consistency check and fresh
+  review): `kp item add` answered with "keep private" writes the item
+  to `/memory/private/` as declined; `kp group rename` exists; the
+  error codes `group-name-taken`, `group-name-empty`,
+  `review-has-reader` and `item-without-topic`; step 5 of the review
+  enters the topic again if a cancel from another device removed it.
+  To confirm: both students.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent.
@@ -353,6 +368,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042, 0044 (proposed)
+  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042, 0044, 0045 (proposed)
 - Specifications 1.1 (on `main`), 1.2 (PR #84), 1.3 (PR #82), 1.4 (PR #100)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
