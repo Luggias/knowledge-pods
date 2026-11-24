@@ -165,7 +165,7 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041 (proposed): records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier and content, `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name |
+| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041 (proposed): records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. When it finishes, it says that `tags` and `privacy.md` are not rewritten and names how many tags and lines still hold the old name (ADR-0041) |
 | `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed), its entry in the list of shared topics last, after its ACL was read back. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
@@ -408,6 +408,10 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   without a topic; `kp topic remove` takes the entry off the list of
   shared topics last; `kp group rename` to a case variant of the
   group's own name is allowed (from #139). To confirm: both students.
+- **Assumption, derived** (2026-11-24, Amelia's review of PR #107):
+  `kp topic rename` says when it finishes that `tags` and `privacy.md`
+  keep the old name, and how many tags and lines hold it. To confirm:
+  both students.
 - **Decided** (Lukas, 2026-11-24, ADR-0041 in PR #107): a rename
   rewrites `topic` in the copies and in the items of
   `/memory/private/` that name the old topic. To confirm: Amelia.
