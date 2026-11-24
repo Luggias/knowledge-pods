@@ -169,7 +169,10 @@ fractions of a second.
    same. The identifier never changes, also when the item is moved
    (ADR-0011, ADR-0016).
 2. `@id` is the empty string. The address of an item is the address it
-   is read from, and a move rewrites nothing in the item (ADR-0037).
+   is read from, and a move rewrites nothing in the item for its
+   address (ADR-0037). A move into another topic sets `topic` to the
+   target and leaves out `releasedAt` and `confirmation` (ADR-0037 as
+   amended by ADR-0041, proposed, PR #107).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).
