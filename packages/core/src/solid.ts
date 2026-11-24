@@ -102,6 +102,14 @@ async function answer<T>(
   }
 }
 
+// No redirect is followed. A signed-in fetch repeats a redirected
+// request at the target with its token when the target answers 401 or
+// 403, so a foreign server could send the agent to read or overwrite
+// the user's own Pod (review of PR #131). A 3xx answer is the refusal
+// `failed`; Solid servers do not redirect resources (specification
+// 1.3, derived rule to confirm).
+const noRedirect = { redirect: "manual" } as const;
+
 /** Reads a resource with its content type and ETag. */
 export async function read(
   fetchFn: typeof fetch,
@@ -109,7 +117,7 @@ export async function read(
 ): Promise<ReadResult> {
   const target = address(url).href;
   return answer(async (): Promise<ReadResult> => {
-    const response = await fetchFn(target);
+    const response = await fetchFn(target, noRedirect);
     if (!response.ok) return refusal(response);
     return {
       status: "ok",
@@ -139,7 +147,12 @@ export async function write(
   if (options.ifNoneMatch !== undefined)
     headers["if-none-match"] = options.ifNoneMatch;
   return answer(async (): Promise<WriteResult> => {
-    const response = await fetchFn(target, { method: "PUT", headers, body });
+    const response = await fetchFn(target, {
+      ...noRedirect,
+      method: "PUT",
+      headers,
+      body,
+    });
     if (!response.ok && response.status !== 412) return refusal(response);
     await discard(response);
     if (response.status === 412) return { status: "changed-elsewhere" };
@@ -152,7 +165,9 @@ export async function write(
  * that does not end with a slash is no container (Solid Protocol,
  * "Resource containment"). The address is normalised first (host in
  * lower case, no default port, no fragment), so that it matches the
- * server's names.
+ * server's names. Only members directly inside the container count: a
+ * server could list any address, the user's own Pod or a local service
+ * among them. A body that is no Turtle is the refusal `failed`.
  */
 export async function list(
   fetchFn: typeof fetch,
@@ -161,19 +176,31 @@ export async function list(
   const container = address(containerUrl);
   container.hash = "";
   if (!container.pathname.endsWith("/")) return { status: "not-container" };
+  const inside = (member: string) => {
+    if (!member.startsWith(container.href)) return false;
+    const rest = member.slice(container.href.length);
+    return rest !== "" && !rest.slice(0, -1).includes("/");
+  };
   return answer(async (): Promise<ListResult> => {
     const response = await fetchFn(container.href, {
+      ...noRedirect,
       headers: { accept: "text/turtle" },
     });
     if (!response.ok) return refusal(response);
-    const quads = new Parser({ baseIRI: container.href }).parse(
-      await response.text(),
-    );
+    const text = await response.text();
+    let quads;
+    try {
+      quads = new Parser({ baseIRI: container.href }).parse(text);
+    } catch {
+      return { status: "failed", httpStatus: response.status };
+    }
     const members = quads
       .filter(
         (quad) =>
           quad.subject.value === container.href &&
-          quad.predicate.value === ldpContains,
+          quad.predicate.value === ldpContains &&
+          quad.object.termType === "NamedNode" &&
+          inside(quad.object.value),
       )
       .map((quad) => quad.object.value);
     return { status: "ok", members };

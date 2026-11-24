@@ -1,19 +1,94 @@
 // Solid access on a given fetch: read, conditional write, list
 // (task 2.1; ADR-0009 for conditional writes, ADR-0027 for the fetch).
-import { beforeAll, expect, inject, test } from "vitest";
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
+import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { list, read, write } from "./solid.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
+// The type of the sign-in module, through the test helper: core itself
+// does not depend on it (ADR-0027).
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let ownerSession: Session;
+let readerSession: Session;
 let ownerFetch: typeof fetch;
 let readerFetch: typeof fetch;
 
 beforeAll(async () => {
-  ownerFetch = (await signedIn(owner)).fetch;
-  readerFetch = (await signedIn(reader)).fetch;
+  ownerSession = await signedIn(owner);
+  readerSession = await signedIn(reader);
+  ownerFetch = ownerSession.fetch;
+  readerFetch = readerSession.fetch;
+});
+
+afterAll(async () => {
+  await ownerSession.close();
+  await readerSession.close();
+});
+
+test("a redirect is not followed, so a foreign server cannot send the agent to the own Pod", async () => {
+  const target = `${unique()}note.txt`;
+  await write(ownerFetch, target, "private", { contentType: "text/plain" });
+  const foreign = await localServer((_, response) => {
+    response.writeHead(307, { location: target });
+    response.end();
+  });
+  try {
+    expect(await read(ownerFetch, `${foreign.url}a.txt`)).toEqual({
+      status: "failed",
+      httpStatus: 307,
+    });
+    expect(
+      await write(ownerFetch, `${foreign.url}a.txt`, "overwritten", {
+        contentType: "text/plain",
+      }),
+    ).toEqual({ status: "failed", httpStatus: 307 });
+    expect(await list(ownerFetch, foreign.url)).toEqual({
+      status: "failed",
+      httpStatus: 307,
+    });
+  } finally {
+    await foreign.close();
+  }
+  const after = await read(ownerFetch, target);
+  expect(after.status === "ok" && after.body).toBe("private");
+});
+
+test("list keeps only members directly inside the container", async () => {
+  const foreign = await localServer((request, response) => {
+    const self = `http://127.0.0.1:${(request.socket.localPort ?? 0).toString()}/c/`;
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.end(
+      `<${self}> <http://www.w3.org/ns/ldp#contains> <${self}a.txt>, <${self}sub/>, <${self}sub/deep.txt>, <${base}owner/private/x>, <http://127.0.0.1:1/x>, "literal" .`,
+    );
+  });
+  try {
+    const result = await list(globalThis.fetch, `${foreign.url}c/`);
+    expect(result).toEqual({
+      status: "ok",
+      members: [`${foreign.url}c/a.txt`, `${foreign.url}c/sub/`],
+    });
+  } finally {
+    await foreign.close();
+  }
+});
+
+test("list reports a container that is no Turtle as failed, not as an exception", async () => {
+  const foreign = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.end("this is <<< not Turtle");
+  });
+  try {
+    expect(await list(globalThis.fetch, `${foreign.url}c/`)).toEqual({
+      status: "failed",
+      httpStatus: 200,
+    });
+  } finally {
+    await foreign.close();
+  }
 });
 
 const unique = () => `${base}owner/core-test-${crypto.randomUUID()}/`;
