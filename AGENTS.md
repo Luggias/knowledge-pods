@@ -110,6 +110,49 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
   closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
+- **Agent reviews before review:** before a PR is opened, and again
+  before a review is re-requested (then the whole branch again), the
+  branch is reviewed by an agent instance that did not write it: a
+  fresh one (a new session, or a subagent that does not inherit the
+  authoring conversation) that gets the branch name and the changed
+  paths and computes the diff against `origin/main` itself. What runs
+  depends on what the branch changes, judged by this section as it
+  stands on `main` (`git show origin/main:AGENTS.md`), never by the
+  branch's own version; a branch that changes this section always gets
+  the security read. A branch that falls into several groups gets every
+  review they ask for, and the fresh instance decides, when in doubt in
+  favour of running it:
+  - documentation, which means only `*.md` files under `docs/` except
+    `docs/agents/`, the root `README.md` and `docs/architecture.html`:
+    a code review. A
+    security read as well when the change touches
+    `docs/architecture/threat-model.md`, or an architecture document,
+    ADR or specification that changes who can read or write what (ACLs,
+    grants, credentials, sign-in). The security read needs nobody to
+    answer questions: it reads the changed documents against the
+    threat model and the principles in `docs/architecture/overview.md`
+    and reports what someone could read or change who should not;
+  - agent instructions, which hold the soft guardrails (`AGENTS.md`,
+    `CLAUDE.md`, `docs/agents/`, `.claude/skills/`,
+    `.github/CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`,
+    `.github/ISSUE_TEMPLATE/`): a code review and the guardrail read, a
+    security read that asks whether a guardrail is weakened or a rule
+    now allows what it did not;
+  - the hard guardrails (`.claude/settings.json`, `.claude/hooks/`,
+    `lefthook.yml`, `.github/workflows/`, `.github/CODEOWNERS`,
+    `.gitignore`): a code review, a security review and the guardrail
+    read;
+  - anything else (code, tests, scripts, spikes, other configuration,
+    dependencies, `.env.example`): a code review and a security review
+    (in Claude Code the built-in `/code-review` and `/security-review`;
+    in another harness their equivalents, or where none exists a
+    security-focused review of the same scope);
+  - any changed `package.json` or `package-lock.json`: also, by the
+    fresh instance, `npm audit` in that package's folder and the health
+    check of section 6 for each new dependency.
+
+  Findings are fixed, or stay with a reason; the PR's Verification
+  section says what ran and which.
 - **Issues:** created through the issue forms (web) or with the same
   structure (agents, `/issue`): `docs/agents/issues.md`.
 - **Commits:** Conventional Commits with a body that explains why:
