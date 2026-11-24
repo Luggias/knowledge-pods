@@ -89,8 +89,9 @@ Start values:
 - The start values lie in one file in the configuration folder of
   ADR-0023 (for example `~/.config/knowledge-pods/config.json`), the
   same for the memory server and the command line: the owner's WebID
-  and Pod, the endpoint and model of the classification, and the name
-  of the default agent.
+  and Pod, the endpoint and model of the classification, the name of
+  the default agent, and the name of this machine's owner credentials
+  (specification 1.5).
 - The agent a memory server signs in as is named when it is started
   (ADR-0023): by the harness's MCP configuration, through the
   variable for the agent's name. The file only gives the name used
@@ -124,9 +125,10 @@ Start values:
   is held back, and `pod` and `webid` decide which Pod is read and
   written. The comparison with the preferences document covers the
   classification; see Limits for the rest.
-- Good: a classification endpoint changed on the machine, by a session
-  or a variable, releases nothing: every item is held back until the
-  owner changes both values.
+- Good: a classification endpoint changed on the machine alone, by a
+  session's file tools or a variable, releases nothing: every item is
+  held back until the owner changes both values (for a session with a
+  shell, see Limits).
 - Bad: a change of model needs the owner tool, which writes both
   places; until then memory holds everything back.
 
@@ -141,6 +143,13 @@ Start values:
   exposure (ADR-0023).
 - The comparison protects against a changed value on the machine, not
   against a classification endpoint that is itself compromised.
+- The comparison does not protect against a session with a shell: it
+  can run `kp config set classification.endpoint`, which signs in with
+  the person's credentials from the keychain and writes both places,
+  so the two agree again (ADR-0031, Limits).
+- The key of the classification comes from the user's environment,
+  never from a project's MCP configuration, which may be committed
+  (ADR-0023, Option 3).
 
 ## Pros and cons of the options
 

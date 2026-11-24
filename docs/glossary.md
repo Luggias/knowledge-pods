@@ -41,7 +41,7 @@ Terms are in alphabetical order.
 | Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent | ADR-0005 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
-| Start values | What the memory server and the command line need before they can reach the Pod: the owner's WebID and Pod, the classification endpoint and model, the name of the default agent. Kept on the machine, never a secret; the agent of a memory server is named when it starts | ADR-0039 |
+| Start values | What the memory server and the command line need before they can reach the Pod: the owner's WebID and Pod, the classification endpoint and model, the name of the default agent, the name of this machine's owner credentials. Kept on the machine, never a secret; the agent of a memory server is named when it starts | ADR-0039 |
 | Topic | A subject such as health or a project. One container per topic; an item has exactly one | ADR-0002 |
 | Topic list | The owner's list of topics, kept by the owner tool and read by the memory server, which chooses a topic only from it. Starts from the default list | ADR-0002, ADR-0025 |
 | WebID | An identifier for a person or an agent, a URL that leads to a profile | ADR-0005 |
