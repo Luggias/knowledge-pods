@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Prepare and open a pull request in knowledge-pods - conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch or hand work in for review.
+description: Prepare and open a pull request in knowledge-pods - code review first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
 ---
 
 # Pull request
@@ -13,10 +13,11 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    note the results.
 2. **Code review** (AGENTS.md section 4). Run `/code-review` with the
    branch name as target. Fix the findings that should be fixed and run
-   it again until it finds nothing new to change; findings that stay get
-   a reason. Note in Verification how many rounds ran, what was fixed
-   and what stays. Before re-requesting a review on an open PR, do this
-   step again for the new commits.
+   it again until a round finds nothing that should change, at most
+   three rounds; findings that stay get a reason. Note in Verification
+   how many rounds ran, what was fixed and what stays. Before
+   re-requesting a review on an open PR, do this step again for the new
+   commits.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:
