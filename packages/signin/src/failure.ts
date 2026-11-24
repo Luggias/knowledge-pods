@@ -11,14 +11,21 @@
 
 export type Failure = "refused" | "no-answer" | "other";
 
+// Written as escapes in a string, so that no invisible character
+// stands in the source itself.
+const unsafe = new RegExp(
+  "[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]",
+  "g",
+);
+
 /**
  * Text from a server, made safe to show: line breaks and tabs become
- * spaces, other control characters (terminal escapes among them) go.
+ * spaces; other control characters (terminal escapes among them) and
+ * the invisible and direction characters of Unicode, which can make a
+ * name read differently from what it is, go.
  */
 export function clean(text: string): string {
-  return text
-    .replace(/[\t\n\r]/g, " ")
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+  return text.replace(/[\t\n\r]/g, " ").replace(unsafe, "");
 }
 
 const refusedCodes = new Set([

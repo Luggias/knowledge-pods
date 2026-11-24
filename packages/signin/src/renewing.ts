@@ -80,7 +80,13 @@ export function renewing(
     // be usable.
     if (current !== used) return !closed && current.active();
     if (renewal === undefined) {
-      if (now() - lastAttempt < minimumAge) return false;
+      if (now() - lastAttempt < minimumAge) {
+        // Leave a reason, so that a caller that gets 401 can say why.
+        renewalError ??= new Error(
+          `No new sign-in: the last attempt was less than ${Math.round(minimumAge / 1000).toString()} seconds ago.`,
+        );
+        return false;
+      }
       lastAttempt = now();
       renewal = signInAgain().finally(() => {
         renewal = undefined;
@@ -95,6 +101,11 @@ export function renewing(
     }
     renewalError = undefined;
     if (current === used) {
+      // A connection stops being current before its close() starts:
+      // Inrupt switches its fetch to an anonymous one one step before it
+      // marks the session inactive, so a request on a closing connection
+      // could leave without a token. Keep this order; close() below
+      // relies on `closed` being set first for the same reason.
       current = next;
       // The old session only needs its timer cleared; if that fails,
       // the new one is still good.

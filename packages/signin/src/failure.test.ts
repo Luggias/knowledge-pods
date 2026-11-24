@@ -9,6 +9,17 @@ test("text from a server loses control characters before it is shown", () => {
   );
 });
 
+test("text from a server loses direction and invisible format characters", () => {
+  // Built from code points, so that no invisible character stands in
+  // the source: right-to-left override, pop, zero width space, isolate.
+  const [rlo, pdf, zwsp, lri, pdi] = [
+    0x202e, 0x202c, 0x200b, 0x2066, 0x2069,
+  ].map((point) => String.fromCodePoint(point));
+  expect(
+    clean(`https://evil${rlo}gro.elpmaxe${pdf}/${zwsp}${lri}x${pdi}`),
+  ).toBe("https://evilgro.elpmaxe/x");
+});
+
 // openid-client's OPError: the server's OAuth error code in `error`.
 const oauthError = (code: string) =>
   Object.assign(new Error(code), { name: "OPError", error: code });

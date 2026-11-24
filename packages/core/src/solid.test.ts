@@ -37,19 +37,24 @@ test("a redirect is not followed, so a foreign server cannot send the agent to t
     response.end();
   });
   try {
-    expect(await read(ownerFetch, `${foreign.url}a.txt`)).toEqual({
-      status: "failed",
-      httpStatus: 307,
-    });
-    expect(
-      await write(ownerFetch, `${foreign.url}a.txt`, "overwritten", {
-        contentType: "text/plain",
-      }),
-    ).toEqual({ status: "failed", httpStatus: 307 });
-    expect(await list(ownerFetch, foreign.url)).toEqual({
-      status: "failed",
-      httpStatus: 307,
-    });
+    // Both with the signed-in fetch, which refuses redirects itself, and
+    // with a plain fetch, so that core's own rule is tested too (a
+    // browser caller has no signin around its fetch).
+    for (const fetchFn of [ownerFetch, globalThis.fetch]) {
+      expect(await read(fetchFn, `${foreign.url}a.txt`)).toEqual({
+        status: "failed",
+        httpStatus: 307,
+      });
+      expect(
+        await write(fetchFn, `${foreign.url}a.txt`, "overwritten", {
+          contentType: "text/plain",
+        }),
+      ).toEqual({ status: "failed", httpStatus: 307 });
+      expect(await list(fetchFn, foreign.url)).toEqual({
+        status: "failed",
+        httpStatus: 307,
+      });
+    }
   } finally {
     await foreign.close();
   }
@@ -62,7 +67,7 @@ test("list keeps only members directly inside the container", async () => {
     const self = `http://127.0.0.1:${(request.socket.localPort ?? 0).toString()}/c/`;
     response.writeHead(200, { "content-type": "text/turtle" });
     response.end(
-      `<${self}> <http://www.w3.org/ns/ldp#contains> <${self}a.txt>, <${self}sub/>, <${self}sub/deep.txt>, <${base}owner/private/x>, <http://127.0.0.1:1/x>, "literal", <${self}../>, <${self}%2e%2e>, <${self}.%2E/>, <${self}./> .`,
+      `<${self}> <http://www.w3.org/ns/ldp#contains> <${self}a.txt>, <${self}sub/>, <${self}sub/deep.txt>, <${base}owner/private/x>, <http://127.0.0.1:1/x>, "literal", <${self}../>, <${self}%2e%2e>, <${self}.%2E/>, <${self}./>, <${self.replace("http://", "http://user:pw@")}x.txt>, <${self}%2F..%2Fowner>, <${self}a%5Cb> .`,
     );
   });
   try {

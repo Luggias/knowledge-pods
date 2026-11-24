@@ -274,7 +274,8 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   loses its control characters.
 - No redirect is followed, neither by the signed-in fetch nor by Solid
   access in `core` (`read`, `write`, `list`); a 3xx answer is returned
-  as it is, and `core` reports it as the refusal `failed`. Inrupt's
+  as it is, and `core` reports it as the refusal `failed` (in a
+  browser, which hides the redirect, with `httpStatus` 0). Inrupt's
   fetch repeats a redirected request at the target, signed in, when
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. `list`
@@ -315,6 +316,7 @@ then the old one is removed.
 | No credentials file | The sign-in module stops and names the command that creates the agent |
 | Credentials file exists but cannot be read (permissions of the file or a folder), or is no regular file | The sign-in module stops and names the system's reason; it does not call the file missing |
 | Credentials file of another user, or `issuer` neither `https:` nor on this machine | The sign-in module refuses |
+| Windows | The sign-in module refuses every credentials file (`credentials-file-unprotected`) until the access-control-list check of ADR-0023 is built, and says so |
 | Credentials file readable by others | The sign-in module refuses (ADR-0023) |
 | The Solid server does not answer, answers too late, or reports a fault of its own (`server_error`, `temporarily_unavailable`) | The sign-in module stops and says that the server may be down or its address wrong; the credentials are not called invalid. Only `invalid_client`, `unauthorized_client` and `invalid_grant` count as refused credentials |
 | The server answers, but signing in fails otherwise (no identity provider at the address, a token that cannot be checked, for example because of a wrong clock) | The sign-in module stops with the library's reason, never the secret |

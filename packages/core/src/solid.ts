@@ -189,6 +189,11 @@ export async function list(
     }
     if (parsed.href !== member || parsed.origin !== container.origin)
       return false;
+    // User info cannot be fetched (it throws); an encoded slash or
+    // backslash could be decoded by a server or proxy into a path
+    // outside the container.
+    if (parsed.username !== "" || parsed.password !== "") return false;
+    if (/%2f|%5c/i.test(parsed.pathname)) return false;
     if (!parsed.pathname.startsWith(container.pathname)) return false;
     const segment = parsed.pathname
       .slice(container.pathname.length)

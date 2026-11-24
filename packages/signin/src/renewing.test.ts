@@ -238,6 +238,18 @@ test("sends nothing without a token when signing in is not possible", async () =
   expect(old.sent.count).toBe(0);
 });
 
+test("an expired session within the minimum age leaves a reason", async () => {
+  const time = clock();
+  const old = expired();
+  const connection = renewing(old.connection, signedInConnection, {
+    now: time.now,
+  });
+  time.advance(10_000);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(old.sent.count).toBe(0);
+  expect(String(connection.renewalError)).toContain("60 seconds");
+});
+
 test("after close nothing is sent and nothing signs in again, also when the minimum age has passed", async () => {
   const time = clock();
   let signIns = 0;
