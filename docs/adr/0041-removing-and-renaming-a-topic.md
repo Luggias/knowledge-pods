@@ -62,10 +62,20 @@ Renaming:
   readers; then create the new container with the same readers in its
   ACL, copy every item into it, bring the grant directories in line,
   then delete the items of the old container and the container itself.
-  Each item keeps its identifier (ADR-0016). It is copied unchanged,
-  since an item does not name its own address (ADR-0037). If ADR-0037
-  is ever reversed (its Later steps), the copy writes the new address
-  into `@id` (ADR-0011).
+  Each item keeps its identifier (ADR-0016) and its content. The copy
+  changes one key only: `topic` becomes the new name, since an item
+  names the topic it belongs to (ADR-0011) and must name one on the
+  owner's list. Its address needs no change, since an item does not
+  name its own address (ADR-0037); if ADR-0037 is ever reversed (its
+  Later steps), the copy writes the new address into `@id` as well.
+- The rename also rewrites `topic` on every item in `/memory/private/`
+  that names the old topic (waiting or declined), so that a later
+  release moves it into the topic under its new name. Lukas decided on
+  2026-11-24 that the copy rewrites the key; the alternative, the
+  container deciding an item's topic and the key being corrected on
+  reading, was weighed and not taken: a second source of truth and a
+  check on every read, and items in `/memory/private/` have no topic
+  container to decide it.
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
 - A rename that stopped half-way is completed on the next run
@@ -79,6 +89,10 @@ Renaming:
   survive (ADR-0016).
 - Bad: removing a topic with many items is tedious: every item is
   moved or deleted first.
+- Bad: a rename writes every item of the topic and every waiting or
+  declined item that names it; with many items it takes a while, and
+  until it is complete some items in `/memory/private/` may still name
+  the old topic.
 - Bad: during a rename that stopped half-way, readers see the items of
   the topic twice, at the old and the new address, with the same
   identifiers.
