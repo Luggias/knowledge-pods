@@ -93,15 +93,14 @@ prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 ### Open points
 
 - Whether every Solid request of the libraries has to go through
-  `core` or set `redirect: "manual"`, and how that is checked (issue
-  to be opened).
+  `core` or set `redirect: "manual"`, and how that is checked (#141).
 
 ### Not verified
 
 - That Community Solid Server 7.3.0 never redirects a resource, for
   example a URI without its trailing slash, for which the Solid
   Protocol allows a `301`. The test in PR #131 uses a server of its
-  own that answers `307` (issue to be opened).
+  own that answers `307` (#141).
 
 ### Later steps
 
