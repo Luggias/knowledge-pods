@@ -44,7 +44,9 @@ covers every case, also those without a classification.
 - An item for which no topic could be chosen has no key `topic`.
 - This is allowed only on an item in `/memory/private/` that waits for
   the owner (`confirmation` is `waiting`). Every other item has
-  exactly one topic, as ADR-0011 says.
+  exactly one topic, as ADR-0011 says. So an item without a topic is
+  never declined: it is never put to the owner in a question, and
+  keeping it private needs a topic first (specifications 1.4, 1.5).
 - The owner tool lists such items as "without a topic"; assigning one
   moves the item into its topic under the rules of ADR-0014.
 

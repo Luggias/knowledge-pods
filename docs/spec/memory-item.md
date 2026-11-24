@@ -191,8 +191,8 @@ fractions of a second.
     `/memory/private/` (invariant 5, ADR-0045).
 11. An item whose `subject` is a WebID other than the owner's has
     `aboutOtherPerson` set to `true` (ADR-0046).
-12. An item written by our code has no key the tables above do not
-    name (ADR-0047).
+12. An item our code creates has no key the tables above do not name
+    (ADR-0047). A moved item keeps the keys it was read with.
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016).
@@ -201,9 +201,10 @@ Which item is valid is not stored on the item; it follows from
 
 An item is checked when it is read and before it is written. The
 checks run in this order, and the first that fails gives the error.
-Check 10 runs only before writing; when an item is read, keys the
-tables do not name are ignored, and every key they name is checked as
-always (ADR-0047).
+Check 10 runs only before writing an item our code creates, not on a
+move of an item that was read; when an item is read, keys the tables
+do not name are ignored, and every key they name is checked as always
+(ADR-0047).
 
 | # | Check | Error |
 |---|---|---|
@@ -216,7 +217,7 @@ always (ADR-0047).
 | 7 | Not both `confirmation` and `releasedAt` | `item-state` |
 | 8 | The file name in the address the item is read from, or is about to be written to, is the UUID of `identifier` and `.jsonld` | `item-identifier` |
 | 9 | `supersedes` differs from `identifier` | `item-supersedes` |
-| 10 | Before writing only: every key is named in the tables above | `item-unknown-key:<key>` |
+| 10 | Before writing an item our code creates only: every key is named in the tables above | `item-unknown-key:<key>` |
 
 Checks 1 to 7, 9 and 10 need the item only; check 8 needs its
 address. Invariant 2 is covered by check 5: any `@id` but the empty

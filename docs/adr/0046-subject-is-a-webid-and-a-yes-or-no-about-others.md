@@ -56,7 +56,9 @@ IRI is then always one.
 - Every item carries a yes or no: whether it is about a person other
   than the owner. The classification gives it for items from
   `remember` (ADR-0013); the owner gives it for an item entered by
-  hand. Its key belongs to specification 1.1.
+  hand. Its key belongs to specification 1.1. In the prototype the one
+  place that writes `subject` is `kp item add --about-me`, which sets
+  the owner's WebID (specification 1.5, PR #101).
 - Rule 4 of ADR-0014 reads this yes or no, not `subject`. The text of
   rule 4 stays as it is.
 
