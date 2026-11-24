@@ -11,6 +11,16 @@
 
 export type Failure = "refused" | "no-answer" | "other";
 
+/**
+ * Text from a server, made safe to show: line breaks and tabs become
+ * spaces, other control characters (terminal escapes among them) go.
+ */
+export function clean(text: string): string {
+  return text
+    .replace(/[\t\n\r]/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 const refusedCodes = new Set([
   "invalid_client",
   "unauthorized_client",

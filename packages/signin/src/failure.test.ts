@@ -1,7 +1,13 @@
 // How a failed sign-in is read, with errors shaped like those of
 // openid-client 5 and Node (review of PR #131, second round).
 import { expect, test } from "vitest";
-import { failure } from "./failure.js";
+import { clean, failure } from "./failure.js";
+
+test("text from a server loses control characters before it is shown", () => {
+  expect(clean("bad\u001b[31m red\u0007 line\nnext")).toBe(
+    "bad[31m red line next",
+  );
+});
 
 // openid-client's OPError: the server's OAuth error code in `error`.
 const oauthError = (code: string) =>

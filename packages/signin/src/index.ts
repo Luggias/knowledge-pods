@@ -2,9 +2,15 @@
 // file, checks its protection (ADR-0023), signs in with client
 // credentials and hands out an authenticated fetch (specification 1.3).
 // Node only; neither a library nor an entry package.
-import { readFileSync, statSync, type Stats } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readFileSync,
+} from "node:fs";
 import { Session } from "@inrupt/solid-client-authn-node";
-import { failure } from "./failure.js";
+import { clean, failure } from "./failure.js";
 import {
   renewing,
   type Connection,
@@ -62,9 +68,12 @@ function readCredentials(path: string): Credentials {
       `${path}: the protection of credentials files is not checked on Windows yet (ADR-0023), so the file is not read.`,
     );
   }
-  let stats: Stats;
+  // The file is opened once and checked through that handle, so that it
+  // cannot be swapped between the check and the read. Non-blocking, so
+  // that a FIFO at the path does not hang the open.
+  let fd: number;
   try {
-    stats = statSync(path);
+    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   } catch (error) {
     if (errorCode(error) === "ENOENT")
       throw new SignInError(
@@ -73,17 +82,30 @@ function readCredentials(path: string): Credentials {
       );
     throw unreadable(path, error);
   }
-  if ((stats.mode & 0o077) !== 0) {
-    throw new SignInError(
-      "credentials-file-unprotected",
-      `${path} can be read by other users of this machine. Make it readable by you only: chmod 600 ${path}`,
-    );
-  }
   let text: string;
   try {
-    text = readFileSync(path, "utf8");
+    const stats = fstatSync(fd);
+    if (!stats.isFile())
+      throw new SignInError(
+        "credentials-file-unreadable",
+        `${path} is no regular file.`,
+      );
+    if (stats.uid !== process.getuid?.())
+      throw new SignInError(
+        "credentials-file-unprotected",
+        `${path} belongs to another user of this machine. Create the agent again as yourself.`,
+      );
+    if ((stats.mode & 0o077) !== 0)
+      throw new SignInError(
+        "credentials-file-unprotected",
+        `${path} can be read by other users of this machine. Make it readable by you only: chmod 600 ${path}`,
+      );
+    text = readFileSync(fd, "utf8");
   } catch (error) {
+    if (error instanceof SignInError) throw error;
     throw unreadable(path, error);
+  } finally {
+    closeSync(fd);
   }
   let content: unknown;
   try {
@@ -104,7 +126,30 @@ function readCredentials(path: string): Credentials {
       `${path} lacks ${missing.join(", ")}.`,
     );
   }
-  return record as unknown as Credentials;
+  const credentials = record as unknown as Credentials;
+  if (!safeIssuer(credentials.issuer))
+    throw new SignInError(
+      "credentials-file-invalid",
+      `${path} names the issuer ${credentials.issuer}; the secret is sent there, so it must be an https address (http only on this machine).`,
+    );
+  return credentials;
+}
+
+// The secret goes to the issuer's token endpoint, so it must not travel
+// in clear text, except to a server on this machine (tests, `npm run
+// solid`).
+function safeIssuer(issuer: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(issuer);
+  } catch {
+    return false;
+  }
+  if (url.protocol === "https:") return true;
+  return (
+    url.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  );
 }
 
 function errorCode(error: unknown): unknown {
@@ -150,20 +195,35 @@ async function connect(
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
       "signin-failed",
-      `Signing in at ${credentials.issuer} failed: ${detail.replaceAll(credentials.secret, "[secret]")}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
+      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
     );
   }
+  // A session that is not used is logged out, which clears Inrupt's
+  // timer; a failing logout must not replace the reason.
+  const discard = () => session.logout().catch(() => {});
   const webId = session.info.webId;
-  if (!session.info.isLoggedIn || webId === undefined) throw refused();
+  if (!session.info.isLoggedIn || webId === undefined) {
+    await discard();
+    throw refused();
+  }
   if (webId !== credentials.webId) {
-    await session.logout();
+    await discard();
     throw new SignInError(
       "webid-mismatch",
       `The credentials in ${path} sign in as ${webId}, not as ${credentials.webId}.`,
     );
   }
   const signedInFetch: typeof fetch = session.fetch.bind(session);
-  return { fetch: signedInFetch, close: () => session.logout() };
+  return {
+    fetch: signedInFetch,
+    // Inrupt marks the session expired about five seconds before the
+    // token runs out; the date is checked as well, in case its timer
+    // has not fired yet.
+    active: () =>
+      session.info.isLoggedIn &&
+      (session.info.expirationDate ?? Infinity) > Date.now(),
+    close: () => session.logout(),
+  };
 }
 
 /**
@@ -180,6 +240,7 @@ export async function signIn(path: string): Promise<SignedIn> {
   return {
     webId: credentials.webId,
     fetch: connection.fetch,
+    active: () => connection.active(),
     close: () => connection.close(),
     get renewalError() {
       return connection.renewalError;

@@ -27,8 +27,11 @@ beforeAll(async () => {
   expect((await fetch(privateNote)).status).toBe(401);
 });
 
-const expired = (): Connection => ({
+// A connection that believes itself signed in but whose token the
+// server no longer accepts: it sends no token, so it gets 401.
+const rejected = (): Connection => ({
   fetch: globalThis.fetch,
+  active: () => true,
   close: async () => {},
 });
 
@@ -63,7 +66,7 @@ test("signs in again once on 401 and repeats the request", async () => {
   const time = clock();
   let signIns = 0;
   const connection = renewing(
-    expired(),
+    rejected(),
     async () => {
       signIns += 1;
       return signedInConnection();
@@ -81,7 +84,7 @@ test("signs in once for requests that get 401 at the same time", async () => {
   const time = clock();
   let signIns = 0;
   const connection = renewing(
-    expired(),
+    rejected(),
     async () => {
       signIns += 1;
       return signedInConnection();
@@ -101,10 +104,10 @@ test("a 401 that a fresh token gets too signs in at most once a minute", async (
   const time = clock();
   let signIns = 0;
   const connection = renewing(
-    expired(),
+    rejected(),
     () => {
       signIns += 1;
-      return Promise.resolve(expired());
+      return Promise.resolve(rejected());
     },
     { now: time.now },
   );
@@ -120,7 +123,7 @@ test("a 401 that a fresh token gets too signs in at most once a minute", async (
 test("returns the 401 and keeps the reason when signing in again fails", async () => {
   const time = clock();
   const reason = new Error("server down");
-  const connection = renewing(expired(), () => Promise.reject(reason), {
+  const connection = renewing(rejected(), () => Promise.reject(reason), {
     now: time.now,
   });
   expect(connection.renewalError).toBeUndefined();
@@ -133,7 +136,7 @@ test("a failed sign-in is not tried again within a minute", async () => {
   const time = clock();
   let signIns = 0;
   const connection = renewing(
-    expired(),
+    rejected(),
     () => {
       signIns += 1;
       return Promise.reject(new Error("credentials deleted"));
@@ -153,7 +156,7 @@ test("a successful renewal clears the reason of an earlier failure", async () =>
   const time = clock();
   let attempt = 0;
   const connection = renewing(
-    expired(),
+    rejected(),
     () => {
       attempt += 1;
       return attempt === 1
@@ -176,6 +179,7 @@ test("a failing close of the old session does not lose the new one", async () =>
   const connection = renewing(
     {
       fetch: globalThis.fetch,
+      active: () => true,
       close: () => Promise.reject(new Error("logout failed")),
     },
     signedInConnection,
@@ -184,4 +188,98 @@ test("a failing close of the old session does not lose the new one", async () =>
   time.advance(600_000);
   expect((await connection.fetch(privateNote)).status).toBe(200);
   await connection.close();
+});
+
+// A connection whose session has expired by its own clock, and that
+// counts the requests it would have sent without a token.
+function expired() {
+  const sent = { count: 0 };
+  const connection: Connection = {
+    fetch: (input, init) => {
+      sent.count += 1;
+      return globalThis.fetch(input, init);
+    },
+    active: () => false,
+    close: async () => {},
+  };
+  return { connection, sent };
+}
+
+test("signs in before sending when the session has expired", async () => {
+  const time = clock();
+  const old = expired();
+  let signIns = 0;
+  const connection = renewing(
+    old.connection,
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now },
+  );
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(200);
+  expect(signIns).toBe(1);
+  expect(old.sent.count).toBe(0);
+  await connection.close();
+});
+
+test("sends nothing without a token when signing in is not possible", async () => {
+  const time = clock();
+  const old = expired();
+  const connection = renewing(
+    old.connection,
+    () => Promise.reject(new Error("server down")),
+    { now: time.now },
+  );
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(old.sent.count).toBe(0);
+});
+
+test("after close nothing signs in again, also when the minimum age has passed", async () => {
+  const time = clock();
+  let signIns = 0;
+  const connection = renewing(
+    rejected(),
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now },
+  );
+  await connection.close();
+  time.advance(600_000);
+  expect((await connection.fetch(privateNote)).status).toBe(401);
+  expect(signIns).toBe(0);
+});
+
+test("close during a pending sign-in waits for it and closes the new session", async () => {
+  const time = clock();
+  let finish: (connection: Connection) => void = () => {};
+  let newClosed = false;
+  const connection = renewing(
+    rejected(),
+    () =>
+      new Promise<Connection>((resolve) => {
+        finish = resolve;
+      }),
+    { now: time.now },
+  );
+  time.advance(600_000);
+  const request = connection.fetch(privateNote);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const closing = connection.close();
+  finish({
+    fetch: globalThis.fetch,
+    active: () => true,
+    close: () => {
+      newClosed = true;
+      return Promise.resolve();
+    },
+  });
+  await closing;
+  expect(newClosed).toBe(true);
+  expect((await request).status).toBe(401);
 });

@@ -178,6 +178,29 @@ test("a server that answers but is no identity provider is not called down", asy
   expect(error.message).not.toContain(owner.secret);
 });
 
+test("a path that is no regular file is refused", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "kp-signin-"));
+  folders.push(folder);
+  chmodSync(folder, 0o700);
+  const error = await errorOf(signIn(folder));
+  expect(error.code).toBe("credentials-file-unreadable");
+  expect(error.message).toContain(folder);
+});
+
+test("an issuer without https is refused, except on this machine", async () => {
+  const path = credentialsFile({
+    webId: owner.webId,
+    issuer: "http://solid.example.org/",
+    id: owner.id,
+    secret: owner.secret,
+    resource: owner.resource,
+  });
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("credentials-file-invalid");
+  expect(error.message).toContain("https");
+  expect(error.message).not.toContain(owner.secret);
+});
+
 test("close ends the session: no token is sent and nothing signs in again", async () => {
   const session = await signIn(ownerFile());
   expect((await session.fetch(privateNote)).status).toBe(200);
