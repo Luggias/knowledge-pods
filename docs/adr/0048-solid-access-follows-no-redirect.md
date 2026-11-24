@@ -45,24 +45,27 @@ Community Solid Server 7.3.0.
 ## Decision outcome
 
 Chosen option: "Option 1", because it closes the gap with the least
-code and loses nothing on the Solid server the prototype uses, which
-does not redirect resources (Lukas and Amelia, 2026-11-24).
+code and, as far as tested, loses nothing on the Solid server the
+prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 
 - The connection the sign-in module hands out follows no redirect: it
   sends every request with `redirect: "manual"`, also on the request
-  it repeats after a renewal.
+  it repeats after a renewal. This holds for the agents' connections
+  and for the person's sign-in to the owner commands, which works the
+  same way (ADR-0031, specification 1.3) and carries `acl:Control`.
 - `read`, `write` and `list` in `core` follow no redirect either and
   report a 3xx answer as the refusal `failed` (specification 1.3); in
   a browser, which hides the redirect, with `httpStatus` 0.
-- This amends ADR-0008, which leaves the requests of the connection to
-  the module: they follow no redirect. Every other rule of ADR-0008
-  stays as decided. When this ADR is accepted, ADR-0008 gets a note
-  pointing here.
+- This adds a rule to ADR-0008 and ADR-0034 and replaces none: the
+  connection ADR-0008 describes ("hands out a connection that is
+  signed in as a given WebID") and the `fetch` ADR-0034 returns follow
+  no redirect. Every rule of both stays as decided. When this ADR is
+  accepted, ADR-0008 gets a note pointing here.
 
 ### Consequences
 
-- Good: no foreign server can send an agent's signed-in request to
-  another address, in the user's own Pod or elsewhere.
+- Good: no redirect sends an agent's signed-in request to another
+  address, in the user's own Pod or elsewhere.
 - Good: simple to build and to test; one flag on every request.
 - Bad: a Solid server that redirects for good reasons (http to https,
   a moved Pod, a missing trailing slash) cannot be used; the agent
@@ -70,11 +73,35 @@ does not redirect resources (Lukas and Amelia, 2026-11-24).
 
 ### Limits
 
-- The rule covers requests of our code through the sign-in module and
-  `core`. A harness or another tool that reads a Pod with its own
-  client is not covered.
-- It does not decide which members `list` returns; that is a separate
-  rule of specification 1.3, still to confirm.
+- The rule covers requests sent through the connection of the sign-in
+  module, and `read`, `write` and `list` in `core` with any `fetch`. A
+  request of `memory` or the owner tool sent another way (in a
+  browser with a `fetch` the module did not hand out, or a method
+  `core` does not offer, such as a write of an ACL) follows redirects
+  unless it sets `redirect: "manual"` itself. A harness or another
+  tool that reads a Pod with its own client is not covered.
+- Addresses a foreign server names in its content (a link in an item,
+  a grant directory, a group document) are not redirects; the agent
+  fetches them signed in. Only `list` filters what it returns, a
+  separate rule of specification 1.3, still to confirm.
+- Signing in itself (discovery of the issuer and the token request)
+  runs inside Inrupt's library with its own `fetch`, which follows
+  redirects; a `307` would carry the client secret on. The issuer is
+  the user's own server, read from their profile, and must use
+  `https:` (specification 1.3), so it is trusted here.
+
+### Open points
+
+- Whether every Solid request of the libraries has to go through
+  `core` or set `redirect: "manual"`, and how that is checked (issue
+  to be opened).
+
+### Not verified
+
+- That Community Solid Server 7.3.0 never redirects a resource, for
+  example a URI without its trailing slash, for which the Solid
+  Protocol allows a `301`. The test in PR #131 uses a server of its
+  own that answers `307` (issue to be opened).
 
 ### Later steps
 
@@ -87,8 +114,8 @@ does not redirect resources (Lukas and Amelia, 2026-11-24).
 
 ### Option 1: follow no redirect
 
-- Good: simple; nothing is lost on Community Solid Server, which does
-  not redirect resources.
+- Good: simple; as far as tested, nothing is lost on Community Solid
+  Server (Not verified above).
 - Bad: a server that redirects for good reasons, such as http to
   https or a moved Pod, cannot be used.
 
@@ -109,8 +136,9 @@ does not redirect resources (Lukas and Amelia, 2026-11-24).
 ## Links
 
 - Issue #136; PR #131 (the code and its test)
-- ADR-0008 (sign-in module, amended), ADR-0001 (Project Pods), ADR-0016
-  (replace, never overwrite)
+- ADR-0008 (sign-in module) and ADR-0034 (the `fetch` it returns),
+  both given a rule; ADR-0001 (Project Pods), ADR-0016 (replace, never
+  overwrite), ADR-0031 (the person's sign-in)
 - Specification 1.3 (`docs/spec/profile-and-agents.md`, PR #131)
 - Fetch standard, `redirect` mode:
   https://fetch.spec.whatwg.org/#concept-request-redirect-mode
