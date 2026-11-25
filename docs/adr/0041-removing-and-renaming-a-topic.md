@@ -106,8 +106,12 @@ Renaming:
   `/memory/private/` is not a new version in the sense of ADR-0016:
   `content` stays the same, and the item keeps its identifier and
   file.
-- `tags` and the text of `privacy.md` are not rewritten; a tag or a
-  line that names the old topic keeps the old word.
+- `tags` and the text of `privacy.md` are not rewritten by the rename
+  itself. When it is complete, the owner tool names the tags and lines
+  that still hold the old word and offers to replace them; it writes
+  them only after the owner's yes, since a word in `privacy.md` may
+  mean something else there (Lukas, 2026-11-25, from Amelia's review;
+  weighed against replacing without asking and saying nothing).
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
 - A pending rename that stopped half-way is completed forward on the
