@@ -111,7 +111,9 @@ Renaming:
   that still hold the old word and offers to replace them; it writes
   them only after the owner's yes, since a word in `privacy.md` may
   mean something else there (Lukas, 2026-11-25, from Amelia's review;
-  weighed against replacing without asking and saying nothing).
+  weighed against replacing without asking and saying nothing). A tag
+  is replaced in place, like `topic`, not as a new version in the
+  sense of ADR-0016: `content` stays the same.
 - The readers stay the same, so a rename passes no review of
   ADR-0014.
 - A pending rename that stopped half-way is completed forward on the
