@@ -11,6 +11,7 @@ const namedNode = (iri: string): NamedNode => DataFactory.namedNode(iri);
 const quad = (subject: NamedNode, predicate: NamedNode, object: NamedNode) =>
   DataFactory.quad(subject, predicate, object);
 const aclNs = "http://www.w3.org/ns/auth/acl#";
+const turtleType = "text/turtle";
 const rdfType = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
 const term = (local: string) => namedNode(`${aclNs}${local}`);
 
@@ -60,27 +61,48 @@ export type TopicAclWrite =
   | { status: "no-acl" }
   | Refusal;
 
-// A WebID must be an http or https address (specification 1.3); it is
-// checked before anything is sent, as a wrong one is a bug of the caller.
+// Characters Turtle does not allow in an IRI (IRIREF), and that the URL
+// parser lets through in a path or fragment.
+const notInIri = /[\u0000-\u0020<>"{}|^`\\]/;
+
+// A WebID must be an http or https address (specification 1.3), written
+// as entered: the Solid server compares the WebID of a token with
+// `acl:agent` exactly, so a WebID in another spelling (a capital in the
+// host, a default port) would grant nobody. It is checked before
+// anything is sent, as a wrong one is a bug of the caller.
 function webId(value: string): string {
+  if (notInIri.test(value))
+    throw new TypeError(`${value} holds a character no IRI may hold`);
   const parsed = new URL(value);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
     throw new TypeError(`${value} is no http or https WebID`);
-  return parsed.href;
+  if (parsed.href !== value)
+    throw new TypeError(`${value} is not written as ${parsed.href}`);
+  return value;
 }
 
 // The address of a topic container, normalised once and used for every
 // request and every IRI in the ACL alike: an address written otherwise
 // (dot segments, a character that would end an IRI in Turtle) must
 // neither govern another address nor add a block.
+// Only a topic container takes this ACL: one segment directly in
+// `<kp>memory/` (ADR-0035) under the topic rule of specification 1.2,
+// never `memory/`, `private/` or anything above, where `acl:default`
+// would grant readers everything below and the owner's agents write
+// outside `memory/` (specification 1.2, invariant 3).
+const topicPath = /\/knowledge-pods\/memory\/([a-z][a-z0-9-]{0,39})\/$/;
+
 function container(topicUrl: string): string {
+  if (notInIri.test(topicUrl))
+    throw new TypeError(`${topicUrl} holds a character no IRI may hold`);
   const parsed = new URL(topicUrl);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
     throw new TypeError(`${topicUrl} is no http or https address`);
   parsed.hash = "";
   parsed.search = "";
-  if (!parsed.pathname.endsWith("/"))
-    throw new TypeError(`${topicUrl} is no container`);
+  const topic = topicPath.exec(parsed.pathname)?.[1];
+  if (topic === undefined || topic === "private")
+    throw new TypeError(`${topicUrl} is no topic container in memory/`);
   return parsed.href;
 }
 
@@ -95,11 +117,23 @@ function aclOf(topic: string, aclUrl: string): string {
 
 function checked(access: TopicAccess): TopicAccess {
   const unique = (values: string[]) => [...new Set(values.map(webId))];
-  return {
+  const result = {
     owner: webId(access.owner),
     agents: unique(access.agents),
     readers: unique(access.readers),
   };
+  // Specification 1.2: a topic without readers has no ACL of its own and
+  // inherits memory/.acl; removing the last reader deletes the ACL.
+  if (result.readers.length === 0)
+    throw new TypeError("a topic without readers has no ACL of its own");
+  // Only the owner holds control (invariants 2 and 3); an owner that is
+  // also an agent or a reader points to a mix-up of the caller.
+  if (
+    result.agents.includes(result.owner) ||
+    result.readers.includes(result.owner)
+  )
+    throw new TypeError(`${result.owner} is the owner, not an agent or reader`);
+  return result;
 }
 
 // One authorization: the given agents, the container and its members,
@@ -123,12 +157,6 @@ function block(
 }
 
 function quads(access: TopicAccess, topicUrl: string, aclUrl: string): Quad[] {
-  // Specification 1.2: a topic without readers has no ACL of its own and
-  // inherits memory/.acl; removing the last reader deletes the ACL.
-  if (access.readers.length === 0)
-    throw new TypeError(
-      `${topicUrl} has no readers, so it has no ACL of its own`,
-    );
   const blocks = [
     block(
       aclUrl,
@@ -190,9 +218,13 @@ export async function readTopicAcl(
 ): Promise<TopicAclRead> {
   const address = await aclAddress(fetchFn, container(topicUrl));
   if (address.status !== "ok") return address;
-  const result = await read(fetchFn, address.url);
+  const result = await read(fetchFn, address.url, { accept: turtleType });
   if (result.status === "not-found") return { status: "none" };
   if (result.status !== "ok") return result;
+  // A body in another format is no ACL this code can read or base a
+  // write on; the status is the one of the answer, which was a success.
+  if (!result.contentType.includes(turtleType))
+    return { status: "failed", httpStatus: 200 };
   return { status: "ok", turtle: result.body, etag: result.etag };
 }
 
@@ -217,7 +249,7 @@ export async function writeTopicAcl(
     // If-Match says, so an ACL deleted since it was read (the last reader
     // removed on another device) would come back. It is checked first;
     // what remains is the moment between this check and the write.
-    const current = await read(fetchFn, address.url);
+    const current = await read(fetchFn, address.url, { accept: turtleType });
     if (current.status === "not-found") return { status: "changed-elsewhere" };
     if (current.status !== "ok") return current;
   }
@@ -227,11 +259,18 @@ export async function writeTopicAcl(
       ? { ifNoneMatch: "*" as const }
       : { ifMatch: options.basedOn.etag }),
   });
+  // An answer that was lost, or an error of the server, may come after the
+  // ACL was stored: it may be in effect, so it is not "nothing written".
+  if (
+    written.status === "unreachable" ||
+    (written.status === "failed" && written.httpStatus >= 500)
+  )
+    return { status: "not-confirmed" };
   if (written.status !== "written") return written;
   // From here on the new ACL may be in effect, so every failure to
   // confirm it is reported as such, never as nothing written.
-  const back = await read(fetchFn, address.url);
-  if (back.status !== "ok" || !back.contentType.includes("text/turtle"))
+  const back = await read(fetchFn, address.url, { accept: turtleType });
+  if (back.status !== "ok" || !back.contentType.includes(turtleType))
     return { status: "not-confirmed" };
   const found = canonical(back.body, address.url);
   return found !== null && found === canonical(turtle, address.url)

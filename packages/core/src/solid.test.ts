@@ -404,3 +404,32 @@ test("aclAddress reads quoted parameters with commas, and skips a link about ano
     await server.close();
   }
 });
+
+test("aclAddress takes the first rel of a link, as RFC 8288 says", async () => {
+  const server = await localServer((_, response) => {
+    response.writeHead(200, { link: '<.acl>; rel="type"; rel="acl"' });
+    response.end();
+  });
+  try {
+    expect(await aclAddress(fetch, `${server.url}x/`)).toEqual({
+      status: "no-acl",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("read sends the accept header it is given", async () => {
+  let accept = "";
+  const server = await localServer((request, response) => {
+    accept = request.headers.accept ?? "";
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.end("");
+  });
+  try {
+    await read(fetch, `${server.url}r`, { accept: "text/turtle" });
+    expect(accept).toBe("text/turtle");
+  } finally {
+    await server.close();
+  }
+});

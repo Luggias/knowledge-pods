@@ -117,14 +117,23 @@ async function answer<T>(
 // 1.3, ADR-0048).
 const noRedirect = { redirect: "manual" } as const;
 
-/** Reads a resource with its content type and ETag. */
+/**
+ * Reads a resource with its content type and ETag; `accept` asks for a
+ * format, as a server may answer RDF in another one by default.
+ */
 export async function read(
   fetchFn: typeof fetch,
   url: string,
+  options: { accept?: string } = {},
 ): Promise<ReadResult> {
   const target = address(url).href;
   return answer(async (): Promise<ReadResult> => {
-    const response = await fetchFn(target, noRedirect);
+    const response = await fetchFn(target, {
+      ...noRedirect,
+      ...(options.accept === undefined
+        ? {}
+        : { headers: { accept: options.accept } }),
+    });
     if (!response.ok) return refusal(response);
     return {
       status: "ok",
@@ -282,7 +291,9 @@ function parseLinks(
             value += header[i++];
         }
       }
-      if (name !== "") params.set(name.toLowerCase(), value);
+      // A parameter given twice counts once, the first time (RFC 8288).
+      const key = name.toLowerCase();
+      if (key !== "" && !params.has(key)) params.set(key, value);
     }
     links.push({ target, params });
     skip(" \t");

@@ -222,13 +222,21 @@ test("a WebID that is no http or https address is thrown before anything is writ
 test("a topic address with characters that end an IRI cannot add a block", async () => {
   const url = await topic();
   // Without "#", which would start a fragment and cut the address; the
-  // address still ends with "/", so it passes as a container.
-  const crafted = `${url}> . <urn:injected> <urn:grants> <urn:everyone> . <x/`;
+  // address ends with "/". Characters Turtle forbids in an IRI are
+  // refused outright, so the crafted text never reaches the ACL.
+  for (const crafted of [
+    `${url}> . <urn:injected> <urn:grants> <urn:everyone> . <x/`,
+    `${url}x/#> . <urn:a> <urn:b> <urn:c`,
+  ]) {
+    await expect(
+      topicAcl(access([accounts.member.webId]), crafted, `${url}.acl`),
+    ).rejects.toThrow(TypeError);
+  }
+  // An address the URL parser accepts gives only the three blocks, with
+  // the terms of an authorization.
   const quads = new Parser({ baseIRI: `${url}.acl` }).parse(
-    await topicAcl(access([accounts.member.webId]), crafted, `${url}.acl`),
+    await topicAcl(access([accounts.member.webId]), url, `${url}.acl`),
   );
-  // Only the two blocks of the owner and the owner's agents, with the
-  // terms of an authorization; the crafted text is one address.
   expect(new Set(quads.map((q) => q.subject.value))).toEqual(
     new Set([`${url}.acl#owner`, `${url}.acl#agents`, `${url}.acl#individual`]),
   );
@@ -236,13 +244,6 @@ test("a topic address with characters that end an IRI cannot add a block", async
     expect(q.predicate.value).toMatch(
       /^http:\/\/www\.w3\.org\/(ns\/auth\/acl#|1999\/02\/22-rdf-syntax-ns#type$)/,
     );
-  // A fragment never reaches the ACL.
-  const withFragment = await topicAcl(
-    access([accounts.member.webId]),
-    `${url}x/#> . <urn:a> <urn:b> <urn:c`,
-    `${url}.acl`,
-  );
-  expect(withFragment).not.toContain("urn:a");
 });
 
 test("a topic address that is no container is thrown before anything is written", async () => {
@@ -342,4 +343,146 @@ test("a read-back that is no Turtle is reported as not confirmed, not thrown", a
     { basedOn: "none" },
   );
   expect(result).toEqual({ status: "not-confirmed" });
+});
+
+// Review round 2.
+test("a write whose answer is lost is not confirmed, not reported as nothing written", async () => {
+  const url = await topic();
+  const lostAnswer: typeof fetch = async (input, init) => {
+    const response = await sessions.owner.fetch(input, init);
+    if ((init?.method ?? "GET") === "PUT") {
+      await response.body?.cancel();
+      throw new TypeError("fetch failed", {
+        cause: new Error("socket hang up"),
+      });
+    }
+    return response;
+  };
+  const result = await writeTopicAcl(
+    lostAnswer,
+    url,
+    access([agents.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  expect(result).toEqual({ status: "not-confirmed" });
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
+});
+
+test("a WebID is written exactly as entered or thrown, never changed", async () => {
+  const url = await topic();
+  for (const changed of [
+    "https://Reader.example/profile/card#me",
+    "https://reader.example:443/profile/card#me",
+    "https://reader.example",
+  ]) {
+    await expect(
+      writeTopicAcl(sessions.owner.fetch, url, access([changed]), {
+        basedOn: "none",
+      }),
+      changed,
+    ).rejects.toThrow(TypeError);
+  }
+});
+
+test("a character Turtle forbids in an address is thrown", async () => {
+  const url = await topic();
+  await expect(
+    writeTopicAcl(
+      sessions.owner.fetch,
+      url,
+      access(["https://reader.example/p|q/card#me"]),
+      { basedOn: "none" },
+    ),
+  ).rejects.toThrow(TypeError);
+  await expect(
+    writeTopicAcl(
+      sessions.owner.fetch,
+      `${url}a|b/`,
+      access([agents.reader.webId]),
+      {
+        basedOn: "none",
+      },
+    ),
+  ).rejects.toThrow(TypeError);
+});
+
+test("only a topic container directly in memory/ takes an ACL, never memory/, private/ or the Pod", async () => {
+  for (const notTopic of [
+    `${base}owner/knowledge-pods/memory/`,
+    `${base}owner/knowledge-pods/memory/private/`,
+    `${base}owner/`,
+    `${base}owner/knowledge-pods/memory/a/b/`,
+    `${base}owner/knowledge-pods/memory/Upper/`,
+  ]) {
+    await expect(
+      writeTopicAcl(
+        sessions.owner.fetch,
+        notTopic,
+        access([agents.reader.webId]),
+        {
+          basedOn: "none",
+        },
+      ),
+      notTopic,
+    ).rejects.toThrow(TypeError);
+  }
+});
+
+test("the owner is never among the agents or readers, so no agent gets control", async () => {
+  const url = await topic();
+  await expect(
+    writeTopicAcl(
+      sessions.owner.fetch,
+      url,
+      {
+        owner: agents.owner.webId,
+        agents: [agents.owner.webId],
+        readers: [agents.reader.webId],
+      },
+      { basedOn: "none" },
+    ),
+  ).rejects.toThrow(TypeError);
+});
+
+test("an empty list of readers is thrown before any request", async () => {
+  let requests = 0;
+  const counting: typeof fetch = async (input, init) => {
+    requests++;
+    return sessions.owner.fetch(input, init);
+  };
+  await expect(
+    writeTopicAcl(counting, await topic(), access([]), { basedOn: "none" }),
+  ).rejects.toThrow(TypeError);
+  expect(requests).toBe(0);
+});
+
+test("readTopicAcl asks for Turtle and refuses an ACL that is no Turtle", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([agents.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  const accepts: string[] = [];
+  const recording: typeof fetch = async (input, init) => {
+    accepts.push(new Headers(init?.headers).get("accept") ?? "");
+    return sessions.owner.fetch(input, init);
+  };
+  const result = await readTopicAcl(recording, url);
+  expect(result.status).toBe("ok");
+  expect(accepts.at(-1)).toBe("text/turtle");
+  const jsonLd: typeof fetch = async (input, init) => {
+    const response = await sessions.owner.fetch(input, init);
+    if ((init?.method ?? "GET") !== "GET") return response;
+    await response.body?.cancel();
+    return new Response("{}", {
+      headers: { "content-type": "application/ld+json", etag: '"1"' },
+    });
+  };
+  expect((await readTopicAcl(jsonLd, url)).status).toBe("failed");
 });
