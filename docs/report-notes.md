@@ -364,8 +364,8 @@ levels, worked out in ADR-0006:
   does not depend on the harness: ADR-0013.
 - Evaluation (2026-11-23, Lukas, proposed): four research questions
   (enforcement, classification, utility, overhead) on synthetic
-  software-team scenarios that both students label, with agreement
-  reported. Enforcement is measured as a count of violations over
+  software-team scenarios that both students label together.
+  Enforcement is measured as a count of violations over
   readers, topics and item states, through our code and through plain
   HTTP, which Collaborative Memory (Rezazadeh et al. 2025) does not
   report. Utility compares no memory, own memory, shared memory and
@@ -375,7 +375,15 @@ levels, worked out in ADR-0006:
   users, one use case; no score comparable with LoCoMo or CIMemories,
   which stay later steps together with a Mem0 baseline. PrivacyLens
   (Shao et al. 2024) supports the design choice that prompts do not
-  protect: ADR-0043.
+  protect: ADR-0043. After Amelia's review on 2026-11-25 Lukas fixed
+  the method before any data exist: about 50 utility questions, a third
+  of them with "does not know" as the correct answer, so that the test
+  can fail; McNemar on the majority of five runs per question; 30
+  answers scored by hand by both students against the judge; plain
+  HTTP from the reader, a non-reader and no sign-in; and the order of
+  cuts (overhead on the hosted server, then utility). The two students
+  label together instead of independently, so no agreement figure is
+  reported: a limit to state.
 - Who the confirmation question names (2026-11-23, Lukas, proposed,
   from Amelia's review of PR #100): ADR-0029 asked for the readers,
   but the agents cannot know them (ADR-0005, ADR-0014). The list of

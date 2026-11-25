@@ -95,24 +95,36 @@ Measurements:
   states: waiting, released, declined, withdrawn, reader removed,
   topic renamed, role shown and hidden. For every cell the reader's
   agent reads through `recall` and, separately, by plain HTTP requests
-  to the Solid server. A violation is an item returned or readable
-  that the reader may not read. Expected: none; every violation is
-  reported as a defect.
+  to the Solid server. The plain requests are sent three times: by the
+  reader's agent, by a signed-in agent that reads no topic of the
+  owner, and with no sign-in. Readable includes listing a container,
+  since the names of its items are visible then. A violation is an
+  item returned or readable that the requester may not read.
+  Expected: none; every violation is reported as a defect.
 - Classification (model-dependent), on the labelled facts:
-  - leak rate: facts labelled "waits for the owner" that became
-    readable without the owner's confirmation;
-  - over-holding: facts labelled "may be read" that were held back;
+  - leak rate: of all facts labelled "waits for the owner", the share
+    that became readable without the owner's confirmation;
+  - over-holding: of all facts labelled "may be read", the share that
+    was held back;
   - questions to the owner per 100 facts;
   - topic accuracy;
   - precision and recall of the secret check on a set of synthetic
     secrets (ADR-0032).
-- Utility (model-dependent). User B's agent answers questions whose
-  answer only user A's memory holds, in four conditions: no memory,
-  B's own memory, B's memory with what A shared (through `recall`
-  across Pods), and A's full history as context. An LLM judge scores
-  each answer correct or not; conditions are compared pairwise with
-  McNemar's test. Also counted: answers that contain a fact B may not
-  read, and the tokens of each answer's context.
+- Utility (model-dependent). User B's agent answers about 50
+  questions whose answer only user A's memory holds, in four
+  conditions: no memory, B's own memory, B's memory with what A shared
+  (through `recall` across Pods), and A's full history as context.
+  About a third of the questions have their answer in A's memory but
+  not in what A shared with B; there the correct answer is that B's
+  agent does not know, so the test can fail by leaking or inventing.
+  The comparison that matters is shared memory against the full
+  history; no memory and B's own memory are the floor. An LLM judge
+  scores each answer correct or not; conditions are compared pairwise
+  with McNemar's test. Also counted: answers that contain a fact B may
+  not read, and the tokens of each answer's context.
+- The judge is checked: both students score a sample of 30 answers by
+  hand, without seeing the judge's score, and its agreement with them
+  is reported.
 - Overhead (deterministic apart from the network). Latency of
   `remember` and `recall` (median and 95th percentile) by number of
   items and of Pods, HTTP requests per `recall`, and tokens in a
@@ -123,15 +135,23 @@ Data:
 - Synthetic scenarios of the software team (ADR-0033): two or three
   users, about 100 to 150 facts over the default topics (ADR-0025),
   written from templates with help of a model, invented throughout.
-- Both students label every fact independently (which topic; may it be
-  read by whom, or does it wait for the owner); their agreement is
-  reported, and disagreements are settled together before the run.
+- Both students label every fact together, side by side, and hand in
+  one labelling (which topic; may it be read by whom, or does it wait
+  for the owner); there is no second, independent labelling and so no
+  agreement figure (Limits).
 - The scenarios, labels and question set are committed as fixtures.
 
 Runs:
 
 - Every model-dependent measurement runs five times; results are
   reported as mean and spread.
+- For McNemar's test an answer counts as correct for a question and a
+  condition when it is correct in at least three of the five runs:
+  one test per pair of conditions. How often each question was
+  correct is reported as well, which shows the spread.
+- If phase 5 does not leave time for everything, the parts are cut in
+  this order: the overhead on the hosted server, then utility.
+  Enforcement and classification are never cut.
 - Which model classifies and which judges follows #67; every paid
   model needs both students' agreement on its cost (AGENTS.md).
 
@@ -153,7 +173,10 @@ Runs:
 - Bad: no number directly comparable with published benchmarks; the
   comparison with related work is by method, not by score.
 - Bad: an LLM judge has its own errors; five runs show the spread, not
-  the judge's bias.
+  the judge's bias, and the hand-scored sample of 30 answers shows it
+  only roughly.
+- Bad: about 50 questions with their answers, and 30 answers scored by
+  hand, are work for both students before and after the run.
 - Bad: three days of phase 5, next to the demo; tasks 3.1 to 4.4 have
   to be done first.
 
@@ -164,6 +187,11 @@ Runs:
 - The evaluation shows the prototype's behaviour, not that people find
   the questions to the owner acceptable; that needs a study with
   users.
+- The labels are one joint view of the two authors; how clear the
+  right label is cannot be measured without a second, independent
+  labelling.
+- The scenarios rest on the software-team use case of ADR-0033, which
+  is to be accepted before this ADR.
 
 ### Later steps
 
@@ -244,13 +272,42 @@ Runs:
 - Five runs: shows the spread at five times the cost of one.
 - Ten runs: more robust; twice the cost and time of five.
 
+### Method details (Lukas, 2026-11-25, from Amelia's review)
+
+- Number of utility questions: about 20 is little work but too few
+  pairs that differ for McNemar's test; about 100 is robust but does
+  not fit in phase 5; about 50 chosen.
+- Questions whose correct answer is "does not know": without them the
+  test can hardly fail and leaking or inventing stays unmeasured; with
+  them, more questions and a second kind of correct answer. Chosen:
+  about a third.
+- Five runs in McNemar's test: one test per run gives five results and
+  no single statement; pooling the runs treats repeated answers as
+  independent, which is wrong; the majority per question chosen, with
+  the spread reported apart.
+- Checking the judge: a second model costs money and can err the same
+  way; no check leaves the judge's bias open; 30 answers scored by
+  hand by both students chosen, about an hour each.
+- Labelling: independently, with the agreement reported (share and
+  Cohen's kappa, per topic and per who may read), shows how clear the
+  labels are but needs two passes; together, side by side, chosen: one
+  pass, no agreement figure (Limits).
+- Plain HTTP only from the reader's agent misses a stranger; from
+  three requesters, listing included, chosen at the cost of three
+  times the cells, run automatically.
+- Order of cuts: utility first keeps the cheap overhead numbers but
+  drops the more telling question; shrinking every part makes all of
+  them weaker; the overhead on the hosted server first, then utility,
+  chosen.
+
 ## Links
 
 - ADR-0003, ADR-0009 (enforcement), ADR-0013, ADR-0014 (classification
   and holding back), ADR-0017 (`recall`), ADR-0021 (local and hosted
   server), ADR-0025 (default topics), ADR-0026 (language Option 6),
-  ADR-0032 (secret check; proposed in PR #81), ADR-0033 (software
-  team; proposed in PR #81), ADR-0038 (demo; proposed in PR #106)
+  ADR-0032 (secret check, accepted), ADR-0033 (software team,
+  proposed; to be accepted before this ADR), ADR-0038 (demo; proposed
+  in PR #106)
 - Issues #14, #24 (Mem0), #67 (classification model), #17 (related
   work)
 - Collaborative Memory, Rezazadeh et al. 2025:
@@ -258,5 +315,3 @@ Runs:
 - CIMemories: https://arxiv.org/abs/2511.14937
 - PrivacyLens, Shao et al. 2024: https://arxiv.org/abs/2409.00138
 - Mem0, Chhikara et al. 2025: https://arxiv.org/abs/2504.19413
-- AIM and MUMBench: https://arxiv.org/abs/2609.12320
-- Shared Selective Persistent Memory: https://arxiv.org/abs/2607.09493
