@@ -176,6 +176,11 @@ Who:
 - Lukas builds it (tasks D.1 to D.4, about four days) and also takes
   the evaluation (ADR-0043, PR #108), in parallel with the core
   (Lukas, 2026-11-25).
+- To make room, groups of readers (task 5.6) move to after the
+  presentation; the demo's question then names its reader as "1
+  person" (ADR-0044). Weighed: cutting the evaluation first (fewer
+  results for the report), both (most room, both drawbacks), or
+  nothing (an unrealistic plan that slips where it happens to).
 
 ### Consequences
 

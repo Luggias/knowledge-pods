@@ -184,7 +184,7 @@ errors, examples.
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
 | 5.4 Evaluation run | #14 | Results recorded |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
-| 5.6 Groups: `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
+| 5.6 Groups (after the presentation, ADR-0038): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
 ### Demo app for the presentation (in parallel, recordings for the video by 2026-11-30, presentation on 2026-12-08)
 
