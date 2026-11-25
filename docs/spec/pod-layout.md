@@ -1,0 +1,493 @@
+---
+summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book and agent documents.
+read_when:
+  - Reading or writing any document in a Pod, or an ACL.
+  - Implementing the owner tool's writes, the memory server's reads, or a reader's discovery.
+  - Writing tests that set up a Pod.
+---
+
+# Pod layout and documents
+
+Specification 1.2 of the plan, a draft. It defines paths, formats and
+ACLs within the ADRs below and decides nothing of its own
+(`docs/agents/documentation.md`).
+
+Rests on: ADR-0002 (topics), ADR-0003 (groups written out per topic),
+ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
+(role views, address book), ADR-0009 (owner tool), ADR-0014 (list of
+shared topics), ADR-0024 (`privacy.md`), ADR-0030 (namespace),
+ADR-0035 (the app folder; the whole layout rests on it), all
+accepted. Parts that rest on proposed ADRs say so: ADR-0004 (grant
+directories), ADR-0039 (the preferences document), ADR-0040 (topic proposals kept
+nowhere), ADR-0041 (removing and renaming a topic), ADR-0044 (the
+reading groups in the list of shared topics).
+
+What the prototype builds: the app folder, `memory/`, `settings/`,
+`agents/`, topic containers and their ACLs with group blocks and
+individual grants, group documents, the topic list, the list of shared
+topics, `privacy.md`, the preferences document, grant directories and
+the address book. Role views belong to role agents, which the plan
+puts after the prototype; they are specified here so that the layout
+does not change later.
+
+Choices made while drafting (Lukas, 2026-11-22): addresses of grant
+directories and role views are derived by SHA-256; every document
+except `privacy.md` is Turtle.
+
+## Prefixes
+
+| Prefix | IRI |
+|---|---|
+| `kp:` | `https://knowledge-pods.example/vocab#` (placeholder, ADR-0030) |
+| `acl:` | `http://www.w3.org/ns/auth/acl#` |
+| `foaf:` | `http://xmlns.com/foaf/0.1/` |
+| `vcard:` | `http://www.w3.org/2006/vcard/ns#` |
+| `rdfs:` | `http://www.w3.org/2000/01/rdf-schema#` |
+| `prov:` | `http://www.w3.org/ns/prov#` |
+
+## Layout
+
+`<pod>` is the Pod's root, `<kp>` the app folder `<pod>knowledge-pods/`
+(ADR-0035).
+
+```text
+<kp>                              owner only, inherited
+  memory/                         owner + own agents: read, write
+    <topic>/                      inherits, or own ACL once it has readers
+    private/                      inherits
+  settings/                       owner: all; own agents: read
+    privacy.md
+    topics.ttl
+    shared-topics.ttl
+    preferences.ttl
+  owner/                          owner only (inherited from <kp>)
+    contacts.ttl
+    groups/<group>.ttl
+  grants/                         owner only; each document its own ACL
+    <sha256 of an agent WebID>.ttl
+  role-views/                     owner only; each document its own ACL
+    <sha256 of a person WebID>.ttl
+  agents/                         documents public, not listable (spec 1.3)
+    default, <uuid>, contact
+```
+
+Items in `memory/` are specification 1.1; agent documents in `agents/`
+are specification 1.3.
+
+## Names
+
+- **Topic identifier:** 1 to 40 characters, lowercase `a` to `z`,
+  digits and `-`, starting with a letter. It is the name of its
+  container (`memory/health/`) and the value in `privacy.md`
+  (ADR-0024). `private` is reserved and is never a topic.
+- **Group identifier:** the same characters; the file name of the
+  group document without `.ttl`. It lies in `owner/`, which only the
+  owner can list, so it may be readable (`family`).
+- **Derived name:** the SHA-256 of a WebID, taken over the exact
+  WebID string in UTF-8 (fragment included, nothing normalised),
+  written as 64 lowercase hex digits, followed by `.ttl`.
+
+## ACLs of the containers
+
+The app folder, `<kp>.acl`:
+
+```turtle
+@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+
+<#owner> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/profile/card#me> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write, acl:Control .
+```
+
+`owner/`, `grants/` and `role-views/` have no ACL of their own and
+inherit it: only the owner lists or reads them.
+
+`memory/.acl`: the owner block above, and one block for the owner's
+agents (ADR-0005):
+
+```turtle
+<#agents> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/knowledge-pods/agents/default#id> ,
+            <https://server.example/lukas/knowledge-pods/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write .
+```
+
+`settings/.acl`: the owner block, and the same agents block with
+`acl:mode acl:Read` only.
+
+When an agent of the owner is added or removed (specification 1.3,
+step 8 of "Creating an agent", and "Removing an agent"), the owner
+tool changes exactly these ACLs: the `#agents` block of `memory/.acl`,
+the `#agents` block of `settings/.acl`, and the `#agents` block of
+every topic container that has an ACL of its own (a topic with
+readers). It reads each back.
+
+Every ACL the owner tool writes names the owner with `acl:Control`:
+ACLs are not merged, so an ACL without the owner locks the owner out
+of the content (spike 1). The owner of the Pod can still read and
+rewrite the ACL itself, since CSS lets the Pod's owner control its
+ACLs (measured on CSS 7.3.0, 2026-11-23: 200 and 205); that is how the
+owner tool repairs such an ACL (Errors).
+
+## Topic containers and their ACL
+
+A topic without readers has no ACL and inherits `memory/.acl`. A topic
+with readers has an ACL of its own with these blocks, in this order
+(ADR-0003, ADR-0005):
+
+1. `#owner`: the owner, `acl:Read`, `acl:Write`, `acl:Control`;
+2. `#agents`: the owner's agents, `acl:Read`, `acl:Write`, restating
+   `memory/.acl`;
+3. one block per group that reads the topic, `#group-<group>`: one
+   `acl:agent` per WebID of the group document, `acl:Read`, and
+   `rdfs:seeAlso` naming the group (the reference property of
+   ADR-0003; CSS keeps it, spike 5);
+4. `#individual`: the WebIDs of individual grants, `acl:Read`, without
+   `rdfs:seeAlso`. Absent when there are none.
+
+Every block has `acl:accessTo <./>` and `acl:default <./>`.
+
+```turtle
+@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<#owner> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/profile/card#me> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write, acl:Control .
+<#agents> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/knowledge-pods/agents/default#id> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read, acl:Write .
+<#group-team> a acl:Authorization ;
+  acl:agent <https://server.example/amelia/profile/card#me> ,
+            <https://server.example/amelia/knowledge-pods/agents/default#id> ;
+  rdfs:seeAlso <../../owner/groups/team.ttl#group> ;
+  acl:accessTo <./> ; acl:default <./> ;
+  acl:mode acl:Read .
+```
+
+- A group without members keeps its block, without `acl:agent`
+  (ADR-0003; grants nothing, spike 6).
+- The owner tool identifies a group block by its `rdfs:seeAlso`, not by
+  the fragment; the fragment is for people reading the ACL.
+- Every write of an ACL is conditional on the version read
+  (`If-Match`, ADR-0009); a missing ACL is written in full (ADR-0009).
+
+## Group documents
+
+`<kp>owner/groups/<group>.ttl`, readable by the owner only (inherited):
+
+```turtle
+@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+<#group> a vcard:Group ;
+  vcard:fn "Team" ;
+  vcard:hasMember <https://server.example/amelia/profile/card#me> ,
+                  <https://server.example/amelia/knowledge-pods/agents/default#id> .
+
+<https://server.example/amelia/knowledge-pods/agents/default#id>
+  prov:actedOnBehalfOf <https://server.example/amelia/profile/card#me> .
+```
+
+- `vcard:hasMember` lists every WebID entered for the group: the
+  person's own WebID and the agent of the chosen way of sharing
+  (ADR-0006).
+- For every agent among the members, one `prov:actedOnBehalfOf` names
+  the person it belongs to, so that the owner tool shows people
+  (ADR-0003), with the same term as the agent document
+  (specification 1.3).
+- `vcard:fn` is the name the owner gave the group.
+
+## The topic list
+
+`<kp>settings/topics.ttl`, written by the owner tool, read by the
+owner's agents:
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<#health> a kp:Topic ; kp:topicIdentifier "health" ; rdfs:label "Health" .
+<#food> a kp:Topic ; kp:topicIdentifier "food" ; rdfs:label "Food" .
+```
+
+- One `kp:Topic` per topic, with the fragment equal to its identifier,
+  which `kp:topicIdentifier` also holds as a string. The term is not
+  `kp:identifier`: in specification 1.1 `identifier` is the
+  `urn:uuid:` IRI of an item, and one term has one kind of value.
+- A topic is in the list if and only if its container exists in
+  `memory/`, once a run of the owner tool is complete. In between, the
+  order is that of ADR-0024, so that `always_ask` never names a topic
+  missing from the list: adding creates the container, then the entry;
+  removing deletes the container first, then the identifier from
+  `always_ask`, then the entry; renaming enters the new name first and
+  removes the old name last (ADR-0024, ADR-0041, proposed).
+- A rename that is pending is recorded on the old topic with
+  `kp:renamedTo`, naming the new one, from the first step of the
+  rename to its last (ADR-0041, proposed):
+  `<#health> a kp:Topic ; kp:topicIdentifier "health" ; kp:renamedTo <#medical> .`
+  The memory server never chooses a topic that carries `kp:renamedTo`,
+  and `promote` refuses it as a target. **Assumption, derived**
+  (2026-11-24): the term name `kp:renamedTo`. To confirm: both
+  students.
+- When a Pod is set up, the list holds the ten topics of ADR-0025.
+
+## The list of shared topics
+
+`<kp>settings/shared-topics.ttl` (ADR-0014):
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<> kp:sharedTopic "project-x", "food" .
+
+<#project-x> kp:readingGroupName "Team", "Design" ;
+  kp:individualReaders 1 .
+<#food> kp:readingGroupName "Family" ;
+  kp:individualReaders 0 .
+```
+
+- It names topics and, per topic, the groups that read it by the names
+  the owner gave them (`kp:readingGroupName`, the group document's
+  `vcard:fn`) and the number of individual people who read it
+  (`kp:individualReaders`, an `xsd:integer`). It names no member, no
+  WebID and no handle (ADR-0044, proposed; before it, ADR-0014: "names
+  topics, not readers").
+- The fragment of each topic node is its identifier, as in the topic
+  list. The memory server shows these entries in the confirmation
+  question (specification 1.4); a topic without them is shown as
+  "shared, readers not known".
+- A topic is entered before the ACL that gives it readers is written,
+  and removed only after the last reader is gone and the ACL was read
+  back (ADR-0014).
+- If the memory server cannot read it, it treats every topic as shared
+  (ADR-0014).
+
+## `privacy.md`
+
+`<kp>settings/privacy.md`, content type `text/markdown`, format of
+ADR-0024, written by the owner tool, read by the owner's agents.
+
+## The preferences document (ADR-0039, proposed)
+
+`<kp>settings/preferences.ttl`, written by the owner tool, read by the
+owner's agents when a memory server starts. It holds the user settings
+of specification 1.4, one triple each, all optional:
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<> kp:recallReturnAllUpTo 30 ;
+   kp:recallDefaultLimit 10 ;
+   kp:recallMaxLimit 50 ;
+   kp:recallMaxResultChars 8000 ;
+   kp:classificationEndpoint <https://classifier.example/v1> ;
+   kp:classificationModel "example-model-1" .
+```
+
+- Each value is an `xsd:integer` in the range of specification 1.4; a
+  missing triple means its default.
+- A document that cannot be read, cannot be parsed, or holds a value
+  out of range means the defaults for all of them, reported as the
+  warning `settings-defaults` (specification 1.4).
+- `kp:classificationEndpoint` (an IRI) and `kp:classificationModel` (a
+  string) repeat the start values of the same name. The owner tool
+  writes both places together; the memory server compares them and
+  holds every item back on a difference (ADR-0039, specification
+  1.4). They are not defaults: a missing one counts as a difference.
+  `kp init` writes them from the start values.
+- The other start values (the owner's WebID and Pod, the agent's
+  name) and every secret never lie here; they lie on the machine
+  (ADR-0039).
+
+## Grant directories (ADR-0004, proposed)
+
+One per agent WebID entered as a reader:
+`<kp>grants/<sha256 of the agent WebID>.ttl` in the owner's Pod.
+
+A WebID is hashed, and stored by the owner tool, in its normal form:
+scheme and host in lower case, a default port removed, path and
+fragment as written (RFC 3986, section 6.2.2). Otherwise
+`https://Server.example/...` and `https://server.example/...`, one
+WebID, give two names, and the reader finds nothing. Role views use
+the same rule.
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<> kp:grantedContainer
+  <https://server.example/lukas/knowledge-pods/memory/project-x/> ,
+  <https://server.example/lukas/knowledge-pods/memory/food/> .
+```
+
+Its ACL, `<name>.ttl.acl`:
+
+```turtle
+@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+
+<#owner> a acl:Authorization ;
+  acl:agent <https://server.example/lukas/profile/card#me> ;
+  acl:accessTo <./3f1a...e9.ttl> ;
+  acl:mode acl:Read, acl:Write, acl:Control .
+<#reader> a acl:Authorization ;
+  acl:agent <https://server.example/amelia/knowledge-pods/agents/default#id> ,
+            <https://server.example/amelia/profile/card#me> ;
+  acl:accessTo <./3f1a...e9.ttl> ;
+  acl:mode acl:Read .
+```
+
+- It names containers only, no groups and no other readers
+  (ADR-0004).
+- A reader's memory server finds it from the owner's Pod and its own
+  agent WebID; the owner's Pod is entered by hand (ADR-0004).
+- A directory with no container left is deleted, not left empty. An
+  agent without grants then gets 403 when signed in and 401 when not,
+  since the missing document falls under the owner-only ACL of `<kp>`
+  (measured on CSS 7.3.0, 2026-11-23). An existing directory answers
+  the same to anyone who may not read it, so the answer does not show
+  whether a document for a WebID exists.
+- The reader's memory server reads 403 and 404 as "no grants in that
+  Pod"; 401 means its own sign-in failed and counts as unreachable
+  (specification 1.4).
+- The owner tool rewrites it with every change to groups or readers
+  and compares it with the ACLs on every run (ADR-0009).
+
+## Role views
+
+One per contact to whom the owner shows a role:
+`<kp>role-views/<sha256 of the contact's person WebID>.ttl` in the
+owner's Pod (ADR-0007).
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<> kp:roleAgent <https://server.example/lukas/knowledge-pods/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id> .
+<https://server.example/lukas/knowledge-pods/agents/0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03#id>
+  rdfs:label "Work: the knowledge-pods project" .
+```
+
+- `kp:roleAgent` lists the role agents this contact may see;
+  `rdfs:label` says what each role stands for (ADR-0007). This is the
+  only place that says it (specification 1.3).
+- Its ACL is that of a grant directory with the contact's person
+  WebID as the only reader: the contact's owner tool reads it, signed
+  in as the person (ADR-0007).
+- Nothing is shown by default: no role view exists for a contact
+  until the owner shows a role.
+
+## The address book
+
+`<kp>owner/contacts.ttl`, readable by the owner only:
+
+```turtle
+@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<#amelia> a vcard:Individual ;
+  vcard:fn "Amelia Example" ;
+  vcard:nickname "amelia" ;
+  vcard:url <https://server.example/amelia/profile/card#me> .
+
+<https://server.example/amelia/profile/card#me>
+  kp:defaultAgent <https://server.example/amelia/knowledge-pods/agents/default#id> .
+```
+
+- The fragment and `vcard:nickname` are the contact's handle, unique
+  in the address book, with the characters of a topic identifier
+  (ADR-0024).
+- `vcard:url` is the person's WebID, entered once (ADR-0007).
+- `kp:defaultAgent` is the default agent the owner confirmed when the
+  contact was entered; it hangs on the person's WebID, as in
+  specification 1.3. The owner tool compares it with the profile on
+  every run (ADR-0009).
+- For an individual grant, the owner tool knows which agent belongs to
+  which person from here (the default agent) and, for a role agent,
+  from the agent document, whose `prov:actedOnBehalfOf` names the
+  person and is checked both ways (specification 1.3). The overview
+  shows people this way (ADR-0006).
+
+## Invariants
+
+1. Every document of the framework lies in `<kp>` (ADR-0035).
+2. Every ACL the owner tool writes names the owner with
+   `acl:Control`.
+3. No agent holds `acl:Control` anywhere, nor write access outside
+   `memory/` (ADR-0005).
+4. A topic is in `topics.ttl` exactly when its container exists,
+   after every completed run of the owner tool (ADR-0009, ADR-0024).
+5. A topic with readers is in `shared-topics.ttl`; a topic in the list
+   may have no readers (out of date, holds back too much, ADR-0014).
+6. A grant directory names exactly the containers whose ACL grants its
+   agent `acl:Read`, after the owner tool's run (ADR-0004, ADR-0009).
+7. Group blocks are identified by `rdfs:seeAlso`, and every group
+   document is named by the blocks of the topics it reads, also when
+   it has no members.
+
+## Errors
+
+| Situation | Behaviour |
+|---|---|
+| `shared-topics.ttl` cannot be read | Memory server treats every topic as shared (ADR-0014) |
+| `topics.ttl` cannot be read | No topic can be chosen, so `remember` holds the whole content back as one waiting item in `memory/private/`, as for an uncertain classification (ADR-0013, ADR-0014; specification 1.4) |
+| `privacy.md` missing, unreadable or invalid | Every topic counts as in `always_ask`, reported as `privacy-unusable` (ADR-0024; specification 1.4) |
+| `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |
+| A topic name breaks the character rule | The owner tool refuses it |
+| A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
+| Grant directory answers 403 or 404 | The reader has no grants in that Pod |
+| Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
+| A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
+
+## Open points
+
+- Proposals of a new topic are kept nowhere in the Pod in the
+  prototype; they stand only in the result of `remember` (ADR-0040,
+  proposed; specification 1.4).
+- **Confirmed** (Lukas and Amelia, 2026-11-24): the preferences
+  document in Turtle with the four `kp:recall...` terms above, as for
+  every document but `privacy.md`.
+- **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
+  after the prototype (#36).
+- Setting up a Pod in this layout is done by the owner tool, which
+  writes every ACL (ADR-0009): the app folder, `memory/`, `settings/`,
+  `agents/` and their ACLs, the default topics, an empty list of
+  shared topics, the `privacy.md` template and the preferences
+  document with the defaults, in that order (task 2.0
+  of the plan, decided by Lukas on 2026-11-22). The command is
+  specification 1.5. Until then, a test helper builds the same layout.
+
+## Verified
+
+Built as one Pod in this layout on CSS 7.3.0 in memory
+(`memory-pod.json`) by Amelia on 2026-11-23, review of PR #84:
+
+- The app folder is closed; a grant directory with its own ACL and a
+  topic with a group block work: the reader reads the shared topic
+  (200), another account does not (403), and the reader can neither
+  read the group document nor list `memory/` (403).
+- A relative `rdfs:seeAlso` (`<../../owner/groups/team.ttl#group>`) is
+  kept as written: PUT 201, read back unchanged.
+- An existing and a missing grant directory answer the same to anyone
+  who may not read them (403 signed in, 401 not). Role views have the
+  same ACL form, which answers the "Not verified" point of ADR-0007 for
+  the local server.
+- A topic ACL without the owner: the owner loses the items (403) but
+  still reads and rewrites the ACL (200, 205).
+
+## Not verified
+
+- The same on the hosted server (#70).
+
+## Links
+
+- ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
+  0030, 0035, 0039, 0040
+- Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
+  (settings, PR #100)
+- Spikes in `spikes/css/` (1, 2, 5, 6, 7)
+- WAC: https://solid.github.io/web-access-control-spec/
+- vCard ontology: https://www.w3.org/TR/vcard-rdf/

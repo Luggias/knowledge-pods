@@ -138,9 +138,12 @@ Decided in ADR-0016.
 
 ## Each run of the owner tool
 
-Decided in ADR-0009, ADR-0014.
+Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042
+(proposed).
 
-1. Complete changes that stopped half-way.
+1. Complete removals that stopped half-way; ask the owner again
+   before completing a change that stopped half-way and would add a
+   reader.
 2. Compare group blocks with group documents.
 3. Compare grant directories and the list of shared topics with the
    ACLs; report a shared topic missing from the list.

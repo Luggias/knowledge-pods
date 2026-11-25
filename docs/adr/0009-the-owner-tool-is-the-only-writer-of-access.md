@@ -188,7 +188,7 @@ Two devices:
   spikes in `spikes/css/` (spike 5, #43, #61): `If-Match` is honoured
   on ACL documents and on group documents; a second writer is refused
   with 412. Not re-run on the hosted server, whose version is not
-  visible (#12).
+  visible (#70).
 - Found in the same test: a PUT with `If-Match` on an ACL that does
   not exist creates it (201). Hence the rule above for a missing
   ACL.
