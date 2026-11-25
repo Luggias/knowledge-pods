@@ -184,7 +184,20 @@ errors, examples.
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
 | 5.4 Evaluation run | #14 | Results recorded |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
-| 5.6 Groups: `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
+| 5.6 Groups (after the presentation, ADR-0038): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
+
+### Demo app for the presentation (in parallel, recordings for the video by 2026-11-30, presentation on 2026-12-08)
+
+Rests on ADR-0038 (accepted 2026-11-25). Built by
+Lukas, who also takes the evaluation (ADR-0038, "Who").
+
+| Task | Rests on | Done when |
+|---|---|---|
+| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
+| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
+| D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0038; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
+| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
+| D.4 Run-through of the presentation | D.1 to D.3 | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08) |
 
 ## Validation
 
