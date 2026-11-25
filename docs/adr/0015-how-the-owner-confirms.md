@@ -171,17 +171,27 @@ support it.
 
 ### Not verified
 
-- Whether Claude Code, Codex and Gemini CLI support MCP elicitation in
-  form mode (#26).
+- Whether Codex and Gemini CLI support MCP elicitation in form mode
+  (#26). Claude Code 2.1.330 declares it (spike in
+  `spikes/elicitation/`, task 2.3, 2026-11-25).
 - That each of them shows the form to a person and never answers it by
-  itself when it runs unattended (#26).
+  itself when it runs unattended (#26). Tested for Claude Code 2.1.330
+  on 2026-11-25 (spike, task 2.3): in the terminal the form is shown
+  and only the person's answer reaches the server; `claude -p` answers
+  `cancel` by itself; the desktop app showed no form and answered
+  `decline` by itself (one call); an `Elicitation` hook in the
+  settings answers `accept` without a person. What follows for the
+  rule that switches the first way off is open (#26).
 - Whether they support elicitation in URL mode (#26).
 - The statements about elicitation were read in the MCP specification
-  in the versions of 2025-06-18 and 2025-11-25 and not tested against
-  an SDK: elicitation is described as nested inside other server
-  features, with no form-mode flow in which a tool returns first and
-  asks afterwards; a server must not send a mode the client did not
-  declare (#26).
+  in the versions of 2025-06-18 and 2025-11-25: elicitation is
+  described as nested inside other server features, with no form-mode
+  flow in which a tool returns first and asks afterwards; a server
+  must not send a mode the client did not declare (#26). Tested since
+  on `@modelcontextprotocol/sdk` 1.32.2 (spike, task 2.3): a form
+  request nested inside a tool call works. The SDK's source refuses to
+  send a form to a client that declared only the URL mode (read, not
+  run). Not tested: a tool that returns first and asks afterwards.
 
 ## Pros and cons of the options
 
