@@ -415,6 +415,8 @@ test("only a topic container directly in memory/ takes an ACL, never memory/, pr
     `${base}owner/`,
     `${base}owner/knowledge-pods/memory/a/b/`,
     `${base}owner/knowledge-pods/memory/Upper/`,
+    `${base}owner/knowledge-pods/memory/private/knowledge-pods/memory/x/`,
+    `${base}owner/knowledge-pods/memory/a/knowledge-pods/memory/x/`,
   ]) {
     await expect(
       writeTopicAcl(
@@ -484,5 +486,28 @@ test("readTopicAcl asks for Turtle and refuses an ACL that is no Turtle", async 
       headers: { "content-type": "application/ld+json", etag: '"1"' },
     });
   };
-  expect((await readTopicAcl(jsonLd, url)).status).toBe("failed");
+  expect((await readTopicAcl(jsonLd, url)).status).toBe("not-turtle");
+});
+
+// Review round 3: the server names the ACL, but only one directly in the
+// topic container is the topic's own (not memory/.acl, for example).
+test("an ACL the server names outside the topic container is not written", async () => {
+  const url = await topic();
+  const elsewhere: typeof fetch = async (input, init) => {
+    const response = await sessions.owner.fetch(input, init);
+    if (init?.method !== "HEAD") return response;
+    return new Response(null, {
+      status: 200,
+      headers: { link: '<../.acl>; rel="acl"' },
+    });
+  };
+  expect(
+    await writeTopicAcl(elsewhere, url, access([agents.reader.webId]), {
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "no-acl" });
+  expect(await readTopicAcl(elsewhere, url)).toEqual({ status: "no-acl" });
+  expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
+    status: "none",
+  });
 });

@@ -303,14 +303,16 @@ function parseLinks(
 }
 
 // The targets of the links whose rel includes `acl`, resolved against
-// the resource's address. A link with an `anchor` is about another
-// resource, so it names no ACL of this one.
+// the resource's address. A link whose `anchor` names another resource
+// is about that one, so it names no ACL of this one.
 function aclLinks(header: string, base: string): string[] {
   const links: string[] = [];
   for (const { target, params } of parseLinks(header)) {
     const types = (params.get("rel") ?? "").toLowerCase().split(/\s+/);
-    if (!types.includes("acl") || params.has("anchor")) continue;
+    if (!types.includes("acl")) continue;
     try {
+      const anchor = params.get("anchor");
+      if (anchor !== undefined && new URL(anchor, base).href !== base) continue;
       links.push(new URL(target, base).href);
     } catch {
       // A target that is no address names no ACL.

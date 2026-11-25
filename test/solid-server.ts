@@ -152,20 +152,10 @@ async function defaultAgent(
   const webId = `${agents}default#id`;
   const session = await signedIn(person);
   try {
+    // Steps 2 and 3 in order: the container agents/, its ACL, then the
+    // document, so that the document is never there without its rules.
     await written(
-      await session.fetch(`${agents}default`, {
-        method: "PUT",
-        headers: turtle,
-        body: [
-          "@prefix prov: <http://www.w3.org/ns/prov#> .",
-          "@prefix solid: <http://www.w3.org/ns/solid/terms#> .",
-          "",
-          `<#id> a prov:SoftwareAgent ;`,
-          `  prov:actedOnBehalfOf <${person.webId}> ;`,
-          `  solid:oidcIssuer <${base}> .`,
-          "",
-        ].join("\n"),
-      }),
+      await session.fetch(agents, { method: "PUT", headers: turtle }),
     );
     // The ACL of agents/ (specification 1.3): documents public, the
     // container not listable. CSS names the ACL of a container `.acl`
@@ -186,6 +176,21 @@ async function defaultAgent(
           "  acl:agentClass foaf:Agent ;",
           "  acl:default <./> ;",
           "  acl:mode acl:Read .",
+          "",
+        ].join("\n"),
+      }),
+    );
+    await written(
+      await session.fetch(`${agents}default`, {
+        method: "PUT",
+        headers: turtle,
+        body: [
+          "@prefix prov: <http://www.w3.org/ns/prov#> .",
+          "@prefix solid: <http://www.w3.org/ns/solid/terms#> .",
+          "",
+          `<#id> a prov:SoftwareAgent ;`,
+          `  prov:actedOnBehalfOf <${person.webId}> ;`,
+          `  solid:oidcIssuer <${base}> .`,
           "",
         ].join("\n"),
       }),

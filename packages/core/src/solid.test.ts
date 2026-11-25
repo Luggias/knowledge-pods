@@ -433,3 +433,18 @@ test("read sends the accept header it is given", async () => {
     await server.close();
   }
 });
+
+test("aclAddress keeps a link whose anchor names the resource itself", async () => {
+  const server = await localServer((_, response) => {
+    response.writeHead(200, { link: '<.acl>; anchor="./"; rel="acl"' });
+    response.end();
+  });
+  try {
+    expect(await aclAddress(fetch, `${server.url}x/`)).toEqual({
+      status: "ok",
+      url: `${server.url}x/.acl`,
+    });
+  } finally {
+    await server.close();
+  }
+});

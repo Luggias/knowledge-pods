@@ -35,7 +35,10 @@ export type TopicAclRead =
   | { status: "ok"; turtle: string; etag: string | null }
   /** The topic has no ACL of its own and inherits `memory/.acl`. */
   | { status: "none" }
+  /** The server names no ACL directly in the topic container. */
   | { status: "no-acl" }
+  /** The ACL came in another format, so no write can be based on it. */
+  | { status: "not-turtle" }
   | Refusal;
 
 export interface WriteTopicAclOptions {
@@ -58,6 +61,7 @@ export type TopicAclWrite =
    * the owner tool compares it again (ADR-0009).
    */
   | { status: "not-confirmed" }
+  /** The server names no ACL directly in the topic container. */
   | { status: "no-acl" }
   | Refusal;
 
@@ -90,7 +94,11 @@ function webId(value: string): string {
 // never `memory/`, `private/` or anything above, where `acl:default`
 // would grant readers everything below and the owner's agents write
 // outside `memory/` (specification 1.2, invariant 3).
-const topicPath = /\/knowledge-pods\/memory\/([a-z][a-z0-9-]{0,39})\/$/;
+// Anchored at both ends: the app folder lies at the Pod's root, which is
+// one path segment on a server with Pods in paths and none on a server
+// with a host per Pod.
+const topicPath =
+  /^\/(?:[^/]+\/)?knowledge-pods\/memory\/([a-z][a-z0-9-]{0,39})\/$/;
 
 function container(topicUrl: string): string {
   if (notInIri.test(topicUrl))
@@ -106,11 +114,24 @@ function container(topicUrl: string): string {
   return parsed.href;
 }
 
-// The ACL's address, normalised, on the topic's own origin.
-function aclOf(topic: string, aclUrl: string): string {
+// Whether an ACL address lies directly in the topic container: only
+// that one is the topic's own, not memory/.acl or another topic's.
+function inside(topic: string, aclUrl: string): boolean {
   const parsed = new URL(aclUrl);
-  if (parsed.origin !== new URL(topic).origin)
-    throw new TypeError(`${aclUrl} is not on the origin of ${topic}`);
+  parsed.hash = "";
+  return (
+    parsed.href.startsWith(topic) &&
+    parsed.search === "" &&
+    !parsed.href.slice(topic.length).includes("/") &&
+    parsed.href.length > topic.length
+  );
+}
+
+// The ACL's address, normalised, directly in the topic container.
+function aclOf(topic: string, aclUrl: string): string {
+  if (!inside(topic, aclUrl))
+    throw new TypeError(`${aclUrl} is not an ACL directly in ${topic}`);
+  const parsed = new URL(aclUrl);
   parsed.hash = "";
   return parsed.href;
 }
@@ -216,15 +237,16 @@ export async function readTopicAcl(
   fetchFn: typeof fetch,
   topicUrl: string,
 ): Promise<TopicAclRead> {
-  const address = await aclAddress(fetchFn, container(topicUrl));
+  const topic = container(topicUrl);
+  const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
+  if (!inside(topic, address.url)) return { status: "no-acl" };
   const result = await read(fetchFn, address.url, { accept: turtleType });
   if (result.status === "not-found") return { status: "none" };
   if (result.status !== "ok") return result;
   // A body in another format is no ACL this code can read or base a
-  // write on; the status is the one of the answer, which was a success.
-  if (!result.contentType.includes(turtleType))
-    return { status: "failed", httpStatus: 200 };
+  // write on.
+  if (!result.contentType.includes(turtleType)) return { status: "not-turtle" };
   return { status: "ok", turtle: result.body, etag: result.etag };
 }
 
@@ -243,6 +265,7 @@ export async function writeTopicAcl(
   const topic = container(topicUrl);
   const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
+  if (!inside(topic, address.url)) return { status: "no-acl" };
   const turtle = await topicAcl(wanted, topic, address.url);
   if (options.basedOn !== "none") {
     // Community Solid Server 7.3.0 creates a missing resource whatever the
