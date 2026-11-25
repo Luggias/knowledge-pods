@@ -194,7 +194,7 @@ ADR-0016 stays as decided.
 - How often the classifier sets the wrong type, and how often
   procedural items are asked about, on real conversations (#14).
 - The assumption that the software team is the primary use case
-  (#13). If the personal assistant is chosen, procedural memory
+  (#13; settled: ADR-0033). If the personal assistant is chosen, procedural memory
   matters less, and Option 2 of the types would suffice.
 
 ## Pros and cons of the options

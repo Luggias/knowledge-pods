@@ -13,8 +13,9 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0024 are on `main`. Twenty-two are accepted;
-ADR-0018 and ADR-0019 are still proposed.
+ADR-0001 to ADR-0024 are on `main`. Twenty-one are accepted,
+ADR-0020 is superseded by ADR-0026; ADR-0018 and ADR-0019 are still
+proposed.
 
 ## Limitations to state openly
 
@@ -409,14 +410,14 @@ levels, worked out in ADR-0006:
   the recording; the supervisors hear why before the recordings, and
   without the core flow on 2026-11-30 both decide together what the
   video shows.
-- Settings (2026-11-23, Lukas, proposed): the user's preferences,
+- Settings (2026-11-23, Lukas, accepted 2026-11-25): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
   file tools; only the values needed to reach the Pod stay on the
   machine, and environment variables override them for scripted runs.
   Weighed against one local file, environment variables only, and both
   combined: ADR-0039.
-- Removals in the owner tool (2026-11-23, Lukas, proposed): only an
+- Removals in the owner tool (2026-11-23, Lukas, accepted 2026-11-25): only an
   empty topic is removed, and archiving a topic that is not empty is a
   later step, proposed by Lukas: no longer shared or written, read by
   the owner's agents only on request, restored without readers and
@@ -427,7 +428,7 @@ levels, worked out in ADR-0006:
   result in the prototype. Also found: #103 was already settled by
   ADR-0024 (an unreadable `privacy.md` puts every topic in
   `always_ask`): ADR-0040, ADR-0041, ADR-0042.
-- Renaming a topic (2026-11-24, Lukas, proposed): a fresh review of
+- Renaming a topic (2026-11-24, Lukas, accepted 2026-11-25): a fresh review of
   specification 1.5 found that a rename copied items with the old
   topic, and a later one that a stopped rename could not be finished:
   ADR-0016 rolls a stopped move back, and a `remember` during the copy
@@ -437,7 +438,7 @@ levels, worked out in ADR-0006:
   these copies and ADR-0037's "nothing is rewritten for a move".
   Weighed against the container deciding the topic, no rename command,
   and rolling back: ADR-0041.
-- Who the confirmation question names (2026-11-23, Lukas, proposed,
+- Who the confirmation question names (2026-11-23, Lukas, accepted 2026-11-25,
   from Amelia's review of PR #100): ADR-0029 asked for the readers,
   but the agents cannot know them (ADR-0005, ADR-0014). The list of
   shared topics now names the reading groups and counts individual

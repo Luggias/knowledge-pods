@@ -172,7 +172,7 @@ fractions of a second.
    address (ADR-0037). A move into another topic (`promote`, `kp item
    move`) sets `topic` to the target and leaves out `releasedAt` and
    `confirmation`; a rename of the topic rewrites `topic` only and
-   keeps both (ADR-0037 as amended by ADR-0041, PR #107).
+   keeps both (ADR-0037 as amended by ADR-0041).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).

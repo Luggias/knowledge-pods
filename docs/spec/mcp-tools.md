@@ -539,9 +539,8 @@ recall(query: "how do we merge", topics: ["work"])
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
   0035, 0036, 0039, 0040, 0041, 0044, 0045, 0046
-- Specifications 1.1 (items, on `main`; the item without a topic and
-  `aboutOtherPerson` come with PR #132), 1.2 (Pod layout, PR #84), 1.3
-  (agents, on `main`), 1.5 (owner commands, PR #101)
+- Specifications 1.1 (items), 1.2 (Pod layout), 1.3 (agents), 1.5
+  (owner commands)
 - MCP tools and structured content:
   https://modelcontextprotocol.io/specification/2025-11-25/server/tools
 - MCP elicitation:

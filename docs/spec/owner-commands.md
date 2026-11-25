@@ -398,10 +398,10 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   review enters the topic again after a cancel from another device;
   Lukas replaced that on 2026-11-24 by the limit to one device at a
   time (below).
-- **Decided** (Lukas, 2026-11-24, ADR-0044 in PR #112): the owner
+- **Decided** (ADR-0044, accepted by both students on 2026-11-25): the owner
   changes access from one device at a time in the prototype; the next
   run repairs a topic left readable off the list, runs step 6 of the
-  review and reports it. To confirm: Amelia.
+  review and reports it.
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
   out), to confirm: Amelia:
   - a stopped last-reader removal counts as a review not finished and
@@ -440,9 +440,9 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   `confirmation` and refuses an item without a topic; the question
   goes to standard error only; `kp group rename` to a case variant of
   the group's own name is allowed (from #139).
-- **Decided** (Lukas, 2026-11-24, ADR-0041 in PR #107): a rename
+- **Decided** (ADR-0041, accepted by both students on 2026-11-25): a rename
   rewrites `topic` in the copies and in the items of
-  `/memory/private/` that name the old topic. To confirm: Amelia.
+  `/memory/private/` that name the old topic.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): `kp item move` as an owner command, so that emptying
   a topic runs signed in as the person rather than through `kp
   promote` as an agent.
@@ -462,8 +462,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
   0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045
-- Specifications 1.1 (on `main`; the item without a topic and
-  `aboutOtherPerson` come with PR #132), 1.2 (PR #84), 1.3 (on
-  `main`), 1.4 (PR #100)
-- Plan task 5.6 (groups, M4) comes with PR #112.
+- Specifications 1.1, 1.2, 1.3 and 1.4
+- Plan task 5.6 (groups, M4)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)

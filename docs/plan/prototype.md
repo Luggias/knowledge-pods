@@ -24,8 +24,7 @@ evaluation run.
 ## Basis
 
 - Decisions: ADR-0001 to ADR-0017 and ADR-0021 to ADR-0028 in
-  `docs/adr/` (ADR-0020 is superseded by ADR-0026). All are accepted
-  except ADR-0018, ADR-0019 and ADR-0025.
+  `docs/adr/` (ADR-0020 is superseded by ADR-0026). All are accepted.
 - Architecture: `docs/architecture/overview.md` (components and
   boundaries), `docs/architecture/data-flows.md` (the flows built
   here), `docs/architecture/threat-model.md` (what the code must
