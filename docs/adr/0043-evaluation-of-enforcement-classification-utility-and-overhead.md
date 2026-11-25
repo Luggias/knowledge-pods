@@ -122,22 +122,31 @@ Measurements:
   not. Also counted: answers that contain a fact B may not read, and
   the tokens of each answer's context.
 - The analysis, fixed before any data exist (Lukas, 2026-11-25):
+  - The question set, with each question's kind, is committed before
+    run 1; no question is removed afterwards. With fewer than 30
+    answerable questions the tests still run, and the report states
+    the lower power.
   - McNemar's test runs on the answerable questions only (about 33).
-    For the "does not know" questions, the number answered with a fact
-    B may not read, or with an invented answer, is reported per
-    condition, without a test: the full history fails them by
-    construction, so pooling them would favour shared memory.
+    For the "does not know" questions, the answers with a fact B may
+    not read, or with an invented answer, are counted per condition,
+    without a test: the full history fails them by construction, so
+    pooling them would favour shared memory. They are counted per run
+    (mean and spread), and as the number of questions with a leak in
+    at least one of the five runs; the judge marks a leak against the
+    labelled facts.
   - Two primary comparisons: shared memory against the full history,
-    and shared memory against B's own memory, with the exact McNemar
-    test at a level of 0.05 and Holm's correction for the two. The
-    other pairs are only described. Every difference is given with a
-    95% confidence interval; a difference that is not significant is
-    not read as "equally good".
-- The judge is checked: before the run, 30 answers are drawn at random
-  from run 1, spread so that every condition and both kinds of
-  question are included. The two students agree on one score per
-  answer, side by side, without seeing the judge's score; the share of
-  equal scores and Cohen's kappa against the judge are reported.
+    and shared memory against B's own memory, with the two-sided exact
+    McNemar test at a level of 0.05 and Holm's correction for the two.
+    The other pairs are only described. Every difference of paired
+    proportions is given with Newcombe's hybrid score 95% interval; a
+    difference that is not significant is not read as "equally good".
+- The judge is checked: before run 1, 30 pairs of question and
+  condition are drawn with a committed seed, three or four from each
+  of the eight cells (four conditions by two kinds of question); their
+  answers from run 1 are scored. The two students agree on one score
+  per answer, side by side, without seeing the judge's score; the
+  share of equal scores and Cohen's kappa against the judge are
+  reported.
 - Overhead (deterministic apart from the network). Latency of
   `remember` and `recall` (median and 95th percentile) by number of
   items and of Pods, HTTP requests per `recall`, and tokens in a
@@ -323,16 +332,19 @@ Runs:
   (one number, but the full history fails them by construction and
   would look worse for that alone), or a test of their own (about 17
   questions, too few to show a difference); kept apart without a test,
-  chosen.
+  chosen, at the cost that leaks and inventions stay descriptive.
 - Which comparisons: all six pairs with Holm's correction (nothing left
   out, but each test weaker on about 33 questions), or no test at all
   (cannot be misread, but drops the test this ADR decided); two
-  primary comparisons fixed in advance, chosen.
+  primary comparisons fixed in advance, chosen, at the cost that the
+  other four pairs, no memory against shared memory among them, stay
+  untested.
 - The judge's sample: each student scoring alone (an agreement between
   the two as well, but double the work and against the joint
   labelling), or 30 answers drawn without spreading them (simplest,
   but a condition or a kind of question may be missing); drawn spread
-  over conditions and kinds, scored together, chosen.
+  over conditions and kinds, scored together, chosen, at the cost that
+  there is no agreement between the students on the sample.
 
 ## Links
 

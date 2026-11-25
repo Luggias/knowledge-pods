@@ -409,10 +409,13 @@ levels, worked out in ADR-0006:
   day he fixed the analysis: McNemar's test only on the answerable
   questions, with the leaks and inventions on the others counted
   apart; two primary comparisons (shared memory against the full
-  history and against B's own memory) at 0.05 with Holm's correction
-  and 95% intervals; the judge's sample drawn spread over conditions
-  and kinds of question; and every model the evaluation calls needs
-  both students' agreement on its cost.
+  history and against B's own memory) with the two-sided exact
+  McNemar test at 0.05, Holm's correction and 95% intervals, a
+  difference that is not significant never read as "equally good";
+  the question set and the judge's sample (drawn with a committed
+  seed, spread over conditions and kinds of question) fixed before
+  run 1; and every model the evaluation calls needs both students'
+  agreement on its cost.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
