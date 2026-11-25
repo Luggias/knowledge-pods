@@ -20,9 +20,8 @@ held back for review "stops at the review and moves on only when the
 owner releases it". The design of the demo (specification
 `docs/spec/demo-design.md`) shows the review differently: as a sheet
 beside the Pod that lists the memories that met a rule, with their
-reason, when a topic gets its first reader (ADR-0014). A builder's
-reading of that specification found the difference; a specification
-cannot override an accepted ADR.
+stored values, when a topic gets its first reader (ADR-0014). A
+specification cannot override an accepted ADR.
 
 In the story of the demo, the memories that need a review were written
 while the topic had no readers, so they already lie in the topic
@@ -33,8 +32,8 @@ to them when the topic is shared.
 
 - The picture shows what happens (ADR-0038): no path a memory does not
   take
-- The reason a memory was held back is visible, since it is the core
-  of the project
+- What the classification stored is visible, since it decides what is
+  held back, the core of the project
 - Calm: few actors, one movement per step (ADR-0038)
 - The building blocks carry over to the owner tool's interface
 
@@ -68,12 +67,14 @@ The rules that hold instead:
   server, A's Pod and its topic containers, the memory server on user
   B's side, and user B's agent. The review before the first reader is
   not a station on a path.
-- At the memory server a memory pauses while it is classified; its
-  topic and, if one applies, the reason it will need a review appear
-  there.
+- At the memory server a memory pauses while it is classified; what
+  the stored item says appears there: its topic and, if
+  `aboutOtherPerson` is true, that it is about another person. The
+  demo evaluates no rule of ADR-0014 itself (ADR-0038).
 - The review before the first reader is a sheet beside the Pod, opened
-  when the owner shares a topic: it lists the memories that met a rule
-  (ADR-0014), each with its reason, and the owner decides for each.
+  when the owner shares a topic: it lists the memories the owner
+  tool's review returns (ADR-0014), each with its stored values, and
+  the owner decides for each.
 - A memory that waits for the owner's decision is marked by a ring on
   its dot in its topic's row; a released one loses the ring, a declined
   one gets a lock and stays shown in its topic's row.
@@ -91,16 +92,20 @@ Everything else in ADR-0038 holds.
   back, then released" is shown by a ring that closes, not by a
   particle that waits and moves on.
 - Bad: one more actor on the stage than with Option 1.
-- Bad: an item held back at writing, when its topic already has
-  readers (ADR-0014), is not part of the demo's story; how it is shown
-  is left to a later step.
+- Bad: an item held back at writing is not part of the demo's story:
+  one in a topic that already has readers (ADR-0014), and a procedural
+  item, which is always held back (ADR-0029); how either is shown is
+  left to a later step.
+- Bad: the review returns no reason, so neither the memory server nor
+  the sheet can say which rule held a memory back; they show stored
+  values only.
 
 ### Later steps
 
-- An item held back at writing, in a topic that already has readers,
-  could be shown by the drop stopping at the memory server and the
-  item appearing in the topic's row with a ring. Condition: the demo's
-  story needs that case.
+- An item held back at writing, in a topic that already has readers or
+  because it is procedural, could be shown by the drop stopping at the
+  memory server and the item appearing in the topic's row with a ring.
+  Condition: the demo's story needs that case.
 
 ## Pros and cons of the options
 
@@ -129,6 +134,7 @@ Everything else in ADR-0038 holds.
 
 - Amends ADR-0038 (the visualisation)
 - ADR-0014 (review before the first reader, the four rules), ADR-0013
-  (classification), ADR-0046 (about another person)
+  (classification), ADR-0029 (procedural items), ADR-0046 (about
+  another person, proposed), ADR-0051 (how the demo runs, proposed)
 - Specification: `docs/spec/demo-design.md`
 - Issues #125 (D.2), #126 (D.2b)
