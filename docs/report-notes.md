@@ -384,6 +384,34 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Settings (2026-11-23, Lukas, proposed): the user's preferences,
+  such as the limits of `recall`, lie in the Pod next to `privacy.md`,
+  so that a session cannot change them even through the harness's own
+  file tools; only the values needed to reach the Pod stay on the
+  machine, and environment variables override them for scripted runs.
+  Weighed against one local file, environment variables only, and both
+  combined: ADR-0039.
+- Removals in the owner tool (2026-11-23, Lukas, proposed): only an
+  empty topic is removed, and archiving a topic that is not empty is a
+  later step, proposed by Lukas: no longer shared or written, read by
+  the owner's agents only on request, restored without readers and
+  with the former readers proposed one by one. The run of the owner
+  tool now asks again before it completes an interrupted change that
+  gives access, while removals stay automatic: the asymmetry of
+  ADR-0003 applied to ADR-0009. Topic proposals stay in the tool
+  result in the prototype. Also found: #103 was already settled by
+  ADR-0024 (an unreadable `privacy.md` puts every topic in
+  `always_ask`): ADR-0040, ADR-0041, ADR-0042.
+- Renaming a topic (2026-11-24, Lukas, proposed): a fresh review of
+  specification 1.5 found that a rename copied items with the old
+  topic, and a later one that a stopped rename could not be finished:
+  ADR-0016 rolls a stopped move back, and a `remember` during the copy
+  could lose an item. Lukas chose to rewrite `topic` in every copy and
+  waiting item, and to record the rename as pending in the topic list
+  so that the owner tool completes it forward, amending ADR-0016 for
+  these copies and ADR-0037's "nothing is rewritten for a move".
+  Weighed against the container deciding the topic, no rename command,
+  and rolling back: ADR-0041.
 - Who the confirmation question names (2026-11-23, Lukas, proposed,
   from Amelia's review of PR #100): ADR-0029 asked for the readers,
   but the agents cannot know them (ADR-0005, ADR-0014). The list of

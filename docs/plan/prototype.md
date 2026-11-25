@@ -90,6 +90,10 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, proposed | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
+| Where settings live | #102 | Preferences in the Pod's `settings/`, start values in a local file that environment variables override | ADR-0039, proposed | Specifications 1.4 and 1.5; memory server start-up |
+| What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
+| Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, proposed | Nothing in M3 |
+| Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, proposed | Specification 1.5; the topic commands and runs of the owner tool |
 | Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, proposed | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
@@ -210,8 +214,7 @@ errors, examples.
 |---|---|---|
 | Test scenarios | ADR-0033 proposed | #13 |
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
-| Task 2.1 (sign-in, Solid access as an agent) | Specification 1.3 not merged | PR #82 |
-| Task 3.1 (`remember`) | Format of `privacy.md` | #30 |
+| Specifications 1.2, 1.4, 1.5 (settings, topic proposals, removals) | ADR-0039 to ADR-0042 proposed | PR #107, #102, #104, #69 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
 
