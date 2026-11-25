@@ -520,13 +520,11 @@ step of ADR-0047, taken with the stable namespace (#130).
   checked against the owner's list by the code that writes, not by the
   checks here; its characters are defined in the Pod layout
   specification.
-- **Assumption:** `supersedes` never names the item itself (invariant
-  7; the name of its check 9 is confirmed above). Not on the
-  confirmation sheet of 2026-11-24. To confirm: both students.
-- **Assumption:** the third and the fifth example are new; the other
-  three are those of ADR-0011 with the topic `work`, and without
-  `subject` where ADR-0011 names a project. Not on the confirmation
-  sheet of 2026-11-24. To confirm: both students.
+- **Confirmed** (Amelia in her review of PR #132, Lukas on
+  2026-11-25): `supersedes` never names the item itself (invariant 7);
+  the third and the fifth example are new, the other three are those
+  of ADR-0011 with the topic `work`, and without `subject` where
+  ADR-0011 names a project.
 
 ## Not verified
 
