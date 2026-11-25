@@ -17,8 +17,8 @@ role), ADR-0007 (contacts, role views), ADR-0009 (owner tool, the
 run), ADR-0014 (review before the first reader), ADR-0015
 (confirmation), ADR-0016 (withdraw, delete), ADR-0024 (`privacy.md`),
 ADR-0028 (one full command line), ADR-0029 (procedural items entered
-by hand), ADR-0031 (the person's sign-in), ADR-0032 (the secret check
-of `kp item add`), ADR-0035 (paths), all accepted. Parts that rest on
+by hand), ADR-0031 (the person's sign-in), ADR-0032 (no secret check
+on an item entered by hand), ADR-0035 (paths), all accepted. Parts that rest on
 proposed ADRs say so: ADR-0039 (settings and start values), ADR-0041
 (removing and renaming a topic), ADR-0042 (unfinished changes that
 give access), ADR-0044 (the reading groups in the list of shared
@@ -46,9 +46,11 @@ ADR-0028); the command line only reads arguments, prompts and prints.
 - Text that may hold item content (`kp item add`, `kp remember`) is
   read from standard input when it is given as `-`, which is the form
   to use: an argument lands in the shell history and in the process
-  list. The question of `remember` and `promote`, with the readers of
-  ADR-0044, goes to standard error only, never into `--json` output
-  (ADR-0044, invariant 2).
+  list. An argument still works, and the command then warns, on
+  standard error, that the text may be in the shell history; the same
+  warning applies to `--tag`. The question of `remember` and
+  `promote`, with the readers of ADR-0044, goes to standard error
+  only, never into `--json` output (ADR-0044, invariant 2).
 - `--json` prints one JSON object on standard output and nothing else;
   prompts and progress go to standard error.
 - An owner command that needs a decision and runs without a terminal
@@ -165,7 +167,7 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041 (proposed): records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. When it finishes, it says that `tags` and `privacy.md` are not rewritten and names how many tags and lines still hold the old name (ADR-0041) |
+| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041 (proposed): records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
 | `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed), its entry in the list of shared topics last, after its ACL was read back. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
@@ -259,10 +261,17 @@ stopped `kp share remove` exits 3. A later `kp share add` that stops
 before its ACL write is not such a state: the topic already has a
 granted reader. `kp share list` and `kp status` show it; `kp share
 add` again goes on with it, `kp share cancel` ends it (and so
-completes the stopped removal). A `kp share add` run again
-with another reader adds them to the entry and says for which readers
-the decisions already taken were made, for example "2 items were
-released earlier while the review named amelia".
+completes the stopped removal). A `kp share add` run again with a
+reader the entry did not name adds them to the entry and lists the
+items of the topic that were released while the review named other
+readers, for example "3 items were released while the review named
+amelia". For each the owner chooses "stays released" or "keep
+private", which moves it to `/memory/private/` as declined (step 3).
+A release covers the topic (ADR-0014), so an item the owner leaves,
+or a run that stops before the answers, keeps its release; the list
+only offers the owner a second look (Lukas, 2026-11-25). Without a
+terminal it names the items and goes on; `kp item keep-private`
+declines one.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
@@ -273,7 +282,7 @@ released earlier while the review named amelia".
 | `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045, proposed) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
-| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) take the cautious values unless given: `--sensitivity` (default `high`), `--onward-sharing` (default `forbidden`), `--tag` (repeatable, default none), `--about-me` (sets `aboutOtherPerson` to `false` and `subject` to the owner's WebID, default `true` and no `subject`); `confidence` is 1, since the owner states it. The secret check of ADR-0032 applies. Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
+| `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) are asked one by one, unless a flag gives them: `--sensitivity <low\|medium\|high>`, `--onward-sharing <allowed\|ask\|forbidden>`, `--tag <tag>` (repeatable) or `--no-tags`, and one of `--about-me` (`aboutOtherPerson` `false`, `subject` the owner's WebID), `--about-others` (`aboutOtherPerson` `true`, no `subject`) or `--about-no-one` (`aboutOtherPerson` `false`, no `subject`, for things such as a project, ADR-0046). Without a terminal every one of the four must be given by a flag; a missing one exits 2 with `flag-missing`, naming it. `confidence` is 1, since the owner states it. The secret check does not run: the owner chose to store it (ADR-0032, Limits). Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
 | `kp item move <id> <topic>` | Moves an item into another topic, signed in as the person; writes first, with `topic` set to the target and without `releasedAt` and `confirmation`, since a release covers one topic (ADR-0014), and deletes afterwards (ADR-0016). An item without a topic is refused with `item-without-topic` (`kp item assign-topic` instead). The rules of ADR-0014 apply to the target as for `promote`: into a topic with readers the item waits for release, a procedural item always asks |
 | `kp item withdraw <id>` | Marks it withdrawn (`invalidatedAt`, ADR-0016) |
 | `kp item delete <id> [--keep-earlier]` | Also for an invalid item. Deletes it for good; by default with its earlier versions, which `--keep-earlier` withdraws instead (ADR-0016). Asks before deleting; without a terminal it needs `--confirm-delete <id>` repeating the identifier |
@@ -317,7 +326,8 @@ content. Examples:
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
-| A secret in `kp item add` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
+| A secret in `kp remember` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
+| A flag that `kp item add` needs without a terminal is missing | `flag-missing` (with `flag`) | "No --sensitivity given; without a terminal every value must be set by a flag." | 2 |
 | A group name that exists already, or is empty | `group-name-taken`, `group-name-empty` | "A group named Team exists already. Choose another name." | 1 |
 | `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
@@ -374,9 +384,13 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   point 1).
 - **Confirmed** (Lukas and Amelia, 2026-11-24): `kp share cancel` for
   a review that was not finished; `kp item add` into a topic with
-  readers asks before releasing and applies the secret check; the
-  error codes and the `--json` error form of this specification
-  (review of PR #101, points 4, 6, 7).
+  readers asks before releasing; the error codes and the `--json`
+  error form of this specification (review of PR #101, points 4, 6,
+  7). That point also confirmed a secret check on `kp item add`, which
+  contradicts ADR-0032 (accepted: an item entered by hand is not
+  checked); Lukas chose on 2026-11-25 to follow ADR-0032 (alternatives:
+  keep the check, or warn and ask, each needing an ADR that amends
+  ADR-0032). To confirm: Amelia.
 - **Confirmed** (Lukas and Amelia, 2026-11-24): `kp item add` answered
   with "keep private" writes the item to `/memory/private/` as
   declined; `kp group rename` exists; the error codes
@@ -389,29 +403,44 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   changes access from one device at a time in the prototype; the next
   run repairs a topic left readable off the list, runs step 6 of the
   review and reports it. To confirm: Amelia.
-- **Assumption, derived** (2026-11-24, second and third fresh
-  review): a stopped last-reader removal counts as a review not
-  finished and is the one removal not completed without asking; `kp
-  share cancel` tests only "on the list, no ACL grant"; `kp share
-  remove` of a reader not yet granted changes only the entry, and ends
-  the review when no named reader is left; the
-  cautious defaults of `kp item add` and its flags `--sensitivity`,
-  `--onward-sharing`, `--tag` and `--about-me`; a rename enters the new
-  name in the list only for a topic with readers or a review not
-  finished; the error codes `no-review`, `item-has-topic` and
-  `topic-unknown`. To confirm: both students.
-- **Assumption, derived** (2026-11-24, third fresh review): content
-  read from standard input with `-`; memory commands without a
-  terminal leave items waiting and exit 0; the question goes to
-  standard error only; `--about-me` also sets `subject`; `kp item
-  move` drops `releasedAt` and `confirmation` and refuses an item
-  without a topic; `kp topic remove` takes the entry off the list of
-  shared topics last; `kp group rename` to a case variant of the
-  group's own name is allowed (from #139). To confirm: both students.
-- **Assumption, derived** (2026-11-24, Amelia's review of PR #107):
-  `kp topic rename` says when it finishes that `tags` and `privacy.md`
-  keep the old name, and how many tags and lines hold it. To confirm:
-  both students.
+- **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
+  out), to confirm: Amelia:
+  - a stopped last-reader removal counts as a review not finished and
+    is the one removal not completed without asking (alternatives:
+    complete it automatically; record which run was under way);
+  - `kp share cancel` tests only "on the list, no ACL grant"; `kp
+    share remove` of a reader not yet granted changes only the entry
+    and ends the review when no named reader is left (alternative:
+    refuse);
+  - a review continued with another reader lists the items released
+    while it named other readers, and the owner keeps or declines each
+    (alternatives: only say so; ask about all of them again, which
+    ADR-0014 rejected and would need an ADR amending it);
+  - `kp item add` asks the four keys one by one, flags set them, and
+    without a terminal all four flags are required, with
+    `flag-missing` (alternatives: cautious defaults, the
+    classification, open defaults); about whom offers three choices,
+    `--about-me`, `--about-others` and `--about-no-one` (alternative:
+    two, with "me" also meaning no one, against ADR-0046);
+  - a rename enters the new name in the list only for a topic with
+    readers or a review not finished (alternative: always);
+  - item text from standard input with `-`, an argument with a
+    warning (alternatives: standard input only; argument only);
+  - memory commands without a terminal leave items waiting, exit 0
+    and name no owner command (alternatives: an error with or without
+    the commands);
+  - `kp topic rename` reports the tags and lines of `privacy.md` that
+    keep the old name and offers to replace them after the owner's
+    yes (alternatives: replace without asking; say nothing);
+  - `kp topic remove` takes the entry off the list of shared topics
+    last (alternative: first).
+- **Confirmed by Lukas** (2026-11-25, explained as having no real
+  alternative), to confirm: Amelia: the error codes `no-review`,
+  `item-has-topic` and `topic-unknown`; `--about-me` also sets
+  `subject`; `kp item move` sets `topic`, drops `releasedAt` and
+  `confirmation` and refuses an item without a topic; the question
+  goes to standard error only; `kp group rename` to a case variant of
+  the group's own name is allowed (from #139).
 - **Decided** (Lukas, 2026-11-24, ADR-0041 in PR #107): a rename
   rewrites `topic` in the copies and in the items of
   `/memory/private/` that name the old topic. To confirm: Amelia.
