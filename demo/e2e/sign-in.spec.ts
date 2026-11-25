@@ -133,6 +133,24 @@ test.describe("sign-in", () => {
     await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
+  test("an agent's panel refuses the person's WebID", async ({ page }) => {
+    await page.goto("/");
+    const opened = page.waitForEvent("popup");
+    const agent = region(page, "Ana's agent");
+    await agent.getByRole("button", { name: "Sign in" }).click();
+    const popup = await opened;
+    await popup.getByLabel("Email").fill(ana.email);
+    await popup.getByLabel("Password").fill(ana.password);
+    await popup.getByRole("button", { name: "Log in" }).click();
+    // The wrong choice: the person, who holds acl:Control, in the panel
+    // that must show the agent's reads (ADR-0038).
+    await popup.getByLabel(personId("ana"), { exact: true }).check();
+    await popup.getByRole("button", { name: "Authorize" }).click();
+    await expect(agent.getByRole("alert")).toContainText(agentId("ana"));
+    await expect(agent.getByTestId("webid")).toHaveCount(0);
+    await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  });
+
   test("one page holds the three sign-ins of the core flow", async ({
     page,
   }) => {

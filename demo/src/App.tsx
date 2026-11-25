@@ -9,6 +9,12 @@ const solidServer = "http://localhost:3000/";
 interface Role {
   name: string;
   /**
+   * The WebID this role signs in as. The consent page lets the person
+   * pick any WebID of the account; a panel accepts only its own, so
+   * that an agent's panel never acts as the person.
+   */
+  webId: string;
+  /**
    * What this role's "Read Pod" reads. The app folder in its person's
    * Pod is the owner's until the owner grants more (the Pod's root is
    * public on this server); an agent also reads its own document,
@@ -20,10 +26,19 @@ interface Role {
 const folder = (pod: string) => `${solidServer}${pod}/knowledge-pods/`;
 const agentDocument = (pod: string) => `${folder(pod)}agents/default`;
 
+const agent = (pod: string): Omit<Role, "name"> => ({
+  webId: `${agentDocument(pod)}#id`,
+  reads: [agentDocument(pod), folder(pod)],
+});
+
 const roles: Role[] = [
-  { name: "Ana's agent", reads: [agentDocument("ana"), folder("ana")] },
-  { name: "Ana", reads: [folder("ana")] },
-  { name: "Ben's agent", reads: [agentDocument("ben"), folder("ben")] },
+  { name: "Ana's agent", ...agent("ana") },
+  {
+    name: "Ana",
+    webId: `${solidServer}ana/profile/card#me`,
+    reads: [folder("ana")],
+  },
+  { name: "Ben's agent", ...agent("ben") },
 ];
 
 const sessionId = (role: Role) => `demo ${role.name}`;
@@ -112,7 +127,14 @@ async function signIn(role: Role, session: Session): Promise<string> {
     if (session.info.sessionId !== sessionId(role)) {
       throw new Error("The sign-in answer belongs to another session.");
     }
-    return session.info.webId!;
+    if (session.info.webId !== role.webId) {
+      const chosen = session.info.webId;
+      await session.logout();
+      throw new Error(
+        `Signed in as ${chosen}; this panel needs ${role.webId}.`,
+      );
+    }
+    return role.webId;
   } finally {
     clearInterval(watch);
     waiting = undefined;

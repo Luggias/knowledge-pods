@@ -120,13 +120,21 @@ async function ensurePod(
   );
 }
 
+// Logs out of the account. It runs after other steps, often after one
+// failed, so its own failure is reported and never replaces theirs.
 async function logOut(token: string, own: Controls): Promise<void> {
-  await written(
-    await fetch(own.account.logout, {
-      method: "POST",
-      headers: { authorization: `CSS-Account-Token ${token}` },
-    }),
-  );
+  try {
+    await written(
+      await fetch(own.account.logout, {
+        method: "POST",
+        headers: { authorization: `CSS-Account-Token ${token}` },
+      }),
+    );
+  } catch (error) {
+    console.error(
+      `Logging out of the account failed: ${error instanceof Error ? error.message : "unknown error"}`,
+    );
+  }
 }
 
 // Writes `agents/`, its ACL and the agent document, signed in as the
@@ -231,12 +239,13 @@ async function agentDocuments(
 
 async function seedPerson(person: Person): Promise<void> {
   const token = await account(person);
-  const own = await controls(token);
+  let own: Controls | undefined;
   try {
+    own = await controls(token);
     await ensurePod(token, own, person);
     await defaultAgent(token, own, person);
   } finally {
-    await logOut(token, own);
+    if (own) await logOut(token, own);
   }
 }
 

@@ -1,11 +1,11 @@
 ---
-summary: The browser sign-in of the demo is tested end to end with Playwright 1.65.1 in demo/ only, driving the presenter's installed Google Chrome; the tests run on that machine against the local Solid server and are not part of the root test run or CI; the React type packages, Inrupt's Node sign-in for the script that sets up the test accounts, and the root's linter for the demo's own lint are added too; amends the list of demo libraries of ADR-0038.
+summary: The development tools of the demo, in demo/ only: Playwright 1.65.1 tests the browser sign-in end to end on the presenter's installed Google Chrome, Inrupt's Node sign-in lets the setup script write the test agents, the root's ESLint setup lints the demo, and the React type packages serve TypeScript; none of it runs in CI; amends the list of demo libraries of ADR-0038.
 read_when:
   - Adding or changing a test of the demo, or a dependency in demo/.
-  - Running the demo's tests on another machine or in CI.
+  - Running the demo's tests, lint or type check on another machine or in CI.
 ---
 
-# 0049. Browser tests of the demo with Playwright
+# 0049. Development tools of the demo
 
 - Status: proposed
 - Date: 2026-11-25
@@ -22,9 +22,12 @@ consent page offers an agent's WebID, and whether one page holds the
 three sign-ins of the core flow. The sign-in leaves the page: it goes
 to the Solid server on `localhost`, through its login and consent
 pages, and back to the demo on `127.0.0.1`. ADR-0038 names the demo's
-libraries exactly and names no test tool for this; Vitest
-(ADR-0026) runs in Node or, in its browser mode, inside a page it
-controls.
+libraries exactly and names no development tool: none to test the
+sign-in, none for the script that sets up the test accounts, none to
+lint the demo. Vitest (ADR-0026) runs in Node or, in its browser mode,
+inside a page it controls. This ADR decides the demo's development
+tools as one set; the test tool is the main question, the setup
+script's sign-in and the lint are weighed below it.
 
 ## Decision drivers
 
@@ -78,9 +81,12 @@ Rules:
 - The tests sign in with the demo's test accounts on the local Solid
   server (ADR-0021); their passwords are local test values like those
   of `test/seed.json`, never a real one.
-- The tests start and stop the Vite development server themselves.
-  They need the local Solid server running and seeded.
+- The tests need the local Solid server running; they seed it, and
+  start and stop the Vite development server themselves unless
+  `npm run dev` already runs.
 - They are not part of the root `npm test` and do not run in CI.
+- The demo's lint and type check run in `demo/`, by hand; the root's
+  lint leaves `demo/` out.
 - Playwright is used for the demo only. Tests of the packages stay
   with Vitest (ADR-0026).
 
@@ -93,8 +99,9 @@ Rules:
   a release almost every month.
 - Bad: the tests run only on a machine with Google Chrome, and their
   result can change with the version of Chrome.
-- Bad: they are not checked in CI, so a change that breaks the
-  sign-in is found only when someone runs them.
+- Bad: CI checks nothing in `demo/`: not the tests, not the lint, not
+  the type check. A change that breaks the demo is found only when
+  someone runs them.
 
 ### Limits
 

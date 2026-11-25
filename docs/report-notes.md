@@ -409,14 +409,16 @@ levels, worked out in ADR-0006:
   the recording; the supervisors hear why before the recordings, and
   without the core flow on 2026-11-30 both decide together what the
   video shows.
-- Browser tests of the demo (2026-11-25, Lukas, proposed): the
+- Development tools of the demo (2026-11-25, Lukas, proposed): the
   demo's sign-in is tested end to end with Playwright, driving the
   presenter's own Chrome, chosen over a single check by an agent in
   its browser pane and over checking by hand, so that a later change
   cannot break the sign-in unnoticed before the recording. Vitest's
-  browser mode cannot follow the sign-in to the server's pages.
-  Limits to state: the tests run only on a machine with Chrome and
-  not in CI: ADR-0049.
+  browser mode cannot follow the sign-in to the server's pages. The
+  demo is linted with the root's rules, and its setup script signs in
+  with the library the repository already uses. Limits to state: the
+  tests run only on a machine with Chrome, and CI checks nothing in
+  `demo/`: ADR-0049.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
