@@ -75,7 +75,7 @@ test("the reader and the reader's default agent read the topic; a WebID not ente
   expect(await status(null, `${url}item.txt`)).toBe(401);
 });
 
-test("a reader only reads: no write, no listing beyond read, no control", async () => {
+test("a reader only reads: neither the person nor the agent writes or reads the ACL", async () => {
   const url = await topic();
   await writeTopicAcl(
     sessions.owner.fetch,
@@ -88,8 +88,10 @@ test("a reader only reads: no write, no listing beyond read, no control", async 
     body: "x",
     headers: { "content-type": "text/plain" },
   };
-  expect(await status(sessions.readerAgent, `${url}other.txt`, put)).toBe(403);
-  expect(await status(sessions.readerAgent, `${url}.acl`)).toBe(403);
+  for (const reader of [sessions.reader, sessions.readerAgent]) {
+    expect(await status(reader, `${url}other.txt`, put)).toBe(403);
+    expect(await status(reader, `${url}.acl`)).toBe(403);
+  }
 });
 
 test("the owner keeps control; the owner's agents read and write but hold no control", async () => {
@@ -113,7 +115,7 @@ test("the owner keeps control; the owner's agents read and write but hold no con
   expect(await status(sessions.ownerAgent, `${url}.acl`)).toBe(403);
 });
 
-test("the ACL has the blocks of specification 1.2 in order, and no individual block without readers", async () => {
+test("the ACL has the blocks of specification 1.2 in order", async () => {
   const topicUrl = `${base}owner/knowledge-pods/memory/example/`;
   const aclUrl = `${topicUrl}.acl`;
   const withReaders = await topicAcl(
@@ -129,9 +131,18 @@ test("the ACL has the blocks of specification 1.2 in order, and no individual bl
   expect(individual).toBeGreaterThan(ownAgents);
   expect(withReaders).not.toContain("seeAlso");
   expect(withReaders).toContain("<./>");
-  expect(await topicAcl(access([]), topicUrl, aclUrl)).not.toContain(
-    "#individual",
+});
+
+// Specification 1.2: a topic without readers has no ACL of its own and
+// inherits memory/.acl; removing its last reader deletes the ACL.
+test("a topic without readers gets no ACL of its own", async () => {
+  const url = await topic();
+  await expect(topicAcl(access([]), url, `${url}.acl`)).rejects.toThrow(
+    TypeError,
   );
+  await expect(
+    writeTopicAcl(sessions.owner.fetch, url, access([]), { basedOn: "none" }),
+  ).rejects.toThrow(TypeError);
 });
 
 test("a write based on an outdated version writes nothing and says so", async () => {
@@ -149,9 +160,14 @@ test("a write based on an outdated version writes nothing and says so", async ()
     throw new Error(`no version to base a write on: ${JSON.stringify(first)}`);
   const etag = first.etag;
   // Another device changes the ACL in between.
-  await writeTopicAcl(sessions.owner.fetch, url, access([]), {
-    basedOn: { etag },
-  });
+  expect(
+    await writeTopicAcl(
+      sessions.owner.fetch,
+      url,
+      access([accounts.member.webId]),
+      { basedOn: { etag } },
+    ),
+  ).toEqual({ status: "written" });
   const stale = await writeTopicAcl(
     sessions.owner.fetch,
     url,
@@ -164,9 +180,14 @@ test("a write based on an outdated version writes nothing and says so", async ()
 
 test("an ACL meant to be new is not written over one that exists", async () => {
   const url = await topic();
-  await writeTopicAcl(sessions.owner.fetch, url, access([]), {
-    basedOn: "none",
-  });
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.member.webId]),
+    {
+      basedOn: "none",
+    },
+  );
   const again = await writeTopicAcl(
     sessions.owner.fetch,
     url,
@@ -204,12 +225,12 @@ test("a topic address with characters that end an IRI cannot add a block", async
   // address still ends with "/", so it passes as a container.
   const crafted = `${url}> . <urn:injected> <urn:grants> <urn:everyone> . <x/`;
   const quads = new Parser({ baseIRI: `${url}.acl` }).parse(
-    await topicAcl(access([]), crafted, `${url}.acl`),
+    await topicAcl(access([accounts.member.webId]), crafted, `${url}.acl`),
   );
   // Only the two blocks of the owner and the owner's agents, with the
   // terms of an authorization; the crafted text is one address.
   expect(new Set(quads.map((q) => q.subject.value))).toEqual(
-    new Set([`${url}.acl#owner`, `${url}.acl#agents`]),
+    new Set([`${url}.acl#owner`, `${url}.acl#agents`, `${url}.acl#individual`]),
   );
   for (const q of quads)
     expect(q.predicate.value).toMatch(
@@ -217,7 +238,7 @@ test("a topic address with characters that end an IRI cannot add a block", async
     );
   // A fragment never reaches the ACL.
   const withFragment = await topicAcl(
-    access([]),
+    access([accounts.member.webId]),
     `${url}x/#> . <urn:a> <urn:b> <urn:c`,
     `${url}.acl`,
   );
@@ -227,9 +248,14 @@ test("a topic address with characters that end an IRI cannot add a block", async
 test("a topic address that is no container is thrown before anything is written", async () => {
   const url = await topic();
   await expect(
-    writeTopicAcl(sessions.owner.fetch, `${url}item.txt`, access([]), {
-      basedOn: "none",
-    }),
+    writeTopicAcl(
+      sessions.owner.fetch,
+      `${url}item.txt`,
+      access([accounts.member.webId]),
+      {
+        basedOn: "none",
+      },
+    ),
   ).rejects.toThrow(TypeError);
 });
 
@@ -245,4 +271,75 @@ test("a topic address written with dot segments governs the address it names", a
   );
   expect(result).toEqual({ status: "written" });
   expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
+});
+
+// Code review of the branch: what happens after the write succeeded.
+test("a write based on a version does not bring back an ACL deleted since", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  const first = await readTopicAcl(sessions.owner.fetch, url);
+  if (first.status !== "ok" || first.etag === null)
+    throw new Error(`no version to base a write on: ${JSON.stringify(first)}`);
+  // Another device removes the last reader, which deletes the ACL.
+  expect(await status(sessions.owner, `${url}.acl`, { method: "DELETE" })).toBe(
+    205,
+  );
+  const stale = await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId, agents.reader.webId]),
+    { basedOn: { etag: first.etag } },
+  );
+  expect(stale).toEqual({ status: "changed-elsewhere" });
+  expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
+    status: "none",
+  });
+});
+
+// A fetch that answers the read-back of the ACL itself, after the write.
+function readBackAnswers(answer: () => Response): typeof fetch {
+  let written = false;
+  return async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? "GET";
+    if (method === "PUT" && url.endsWith(".acl")) written = true;
+    else if (written && method === "GET" && url.endsWith(".acl"))
+      return answer();
+    return sessions.owner.fetch(input, init);
+  };
+}
+
+test("a read-back refused after the write is reported as not confirmed, not as nothing written", async () => {
+  const url = await topic();
+  const result = await writeTopicAcl(
+    readBackAnswers(() => new Response(null, { status: 403 })),
+    url,
+    access([agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  expect(result).toEqual({ status: "not-confirmed" });
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
+});
+
+test("a read-back that is no Turtle is reported as not confirmed, not thrown", async () => {
+  const url = await topic();
+  const result = await writeTopicAcl(
+    readBackAnswers(
+      () =>
+        new Response("<html>a proxy page</html>", {
+          headers: { "content-type": "text/html" },
+        }),
+    ),
+    url,
+    access([agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  expect(result).toEqual({ status: "not-confirmed" });
 });

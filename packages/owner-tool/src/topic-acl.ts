@@ -25,7 +25,12 @@ export interface TopicAccess {
 }
 
 export type TopicAclRead =
-  /** `etag` is the version the owner tool bases its next write on. */
+  /**
+   * `etag` is the version the owner tool bases its next write on. It is
+   * null when the server sends none (Community Solid Server 7.3.0 always
+   * sends one); then no write can be based on this version, and the
+   * owner tool reports it instead of writing without a condition.
+   */
   | { status: "ok"; turtle: string; etag: string | null }
   /** The topic has no ACL of its own and inherits `memory/.acl`. */
   | { status: "none" }
@@ -46,7 +51,11 @@ export type TopicAclWrite =
   | { status: "written" }
   /** The ACL changed since the version the write was based on. */
   | { status: "changed-elsewhere" }
-  /** Written, but what was read back differs from what was written. */
+  /**
+   * Written, but not confirmed: the ACL read back differs, could not be
+   * read, or is no Turtle. The new ACL may be in effect; the next run of
+   * the owner tool compares it again (ADR-0009).
+   */
   | { status: "not-confirmed" }
   | { status: "no-acl" }
   | Refusal;
@@ -114,6 +123,12 @@ function block(
 }
 
 function quads(access: TopicAccess, topicUrl: string, aclUrl: string): Quad[] {
+  // Specification 1.2: a topic without readers has no ACL of its own and
+  // inherits memory/.acl; removing the last reader deletes the ACL.
+  if (access.readers.length === 0)
+    throw new TypeError(
+      `${topicUrl} has no readers, so it has no ACL of its own`,
+    );
   const blocks = [
     block(
       aclUrl,
@@ -123,18 +138,16 @@ function quads(access: TopicAccess, topicUrl: string, aclUrl: string): Quad[] {
       ["Read", "Write", "Control"],
     ),
     block(aclUrl, topicUrl, "agents", access.agents, ["Read", "Write"]),
+    block(aclUrl, topicUrl, "individual", access.readers, ["Read"]),
   ];
-  if (access.readers.length > 0)
-    blocks.push(
-      block(aclUrl, topicUrl, "individual", access.readers, ["Read"]),
-    );
   return blocks.flat();
 }
 
 /**
  * The Turtle of a topic ACL in the order of specification 1.2: `#owner`,
- * `#agents`, then `#individual` when there are readers. Addresses are
- * written relative to the ACL, as in the specification's examples.
+ * `#agents`, then `#individual`. Addresses are written relative to the
+ * ACL, as in the specification's examples. A topic without readers has
+ * no ACL of its own, so `readers` must not be empty.
  */
 export async function topicAcl(
   access: TopicAccess,
@@ -154,14 +167,19 @@ export async function topicAcl(
 }
 
 // The quads of a Turtle document as a set of lines, to compare what was
-// written with what the server returns, whatever its serialisation.
-function canonical(turtle: string, base: string): string {
-  const lines = new Parser({ baseIRI: base })
-    .parse(turtle)
-    .map(
-      (q) =>
-        `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
-    );
+// written with what the server returns, whatever its serialisation;
+// null for a body that is no Turtle.
+function canonical(turtle: string, base: string): string | null {
+  let parsed: Quad[];
+  try {
+    parsed = new Parser({ baseIRI: base }).parse(turtle);
+  } catch {
+    return null;
+  }
+  const lines = parsed.map(
+    (q) =>
+      `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
+  );
   return [...new Set(lines)].sort().join("\n");
 }
 
@@ -194,6 +212,15 @@ export async function writeTopicAcl(
   const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
   const turtle = await topicAcl(wanted, topic, address.url);
+  if (options.basedOn !== "none") {
+    // Community Solid Server 7.3.0 creates a missing resource whatever the
+    // If-Match says, so an ACL deleted since it was read (the last reader
+    // removed on another device) would come back. It is checked first;
+    // what remains is the moment between this check and the write.
+    const current = await read(fetchFn, address.url);
+    if (current.status === "not-found") return { status: "changed-elsewhere" };
+    if (current.status !== "ok") return current;
+  }
   const written = await write(fetchFn, address.url, turtle, {
     contentType: "text/turtle",
     ...(options.basedOn === "none"
@@ -201,9 +228,13 @@ export async function writeTopicAcl(
       : { ifMatch: options.basedOn.etag }),
   });
   if (written.status !== "written") return written;
+  // From here on the new ACL may be in effect, so every failure to
+  // confirm it is reported as such, never as nothing written.
   const back = await read(fetchFn, address.url);
-  if (back.status !== "ok") return back;
-  return canonical(back.body, address.url) === canonical(turtle, address.url)
+  if (back.status !== "ok" || !back.contentType.includes("text/turtle"))
+    return { status: "not-confirmed" };
+  const found = canonical(back.body, address.url);
+  return found !== null && found === canonical(turtle, address.url)
     ? { status: "written" }
     : { status: "not-confirmed" };
 }

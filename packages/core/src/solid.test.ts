@@ -380,3 +380,27 @@ test("aclAddress never names an ACL on another origin, where the signed-in fetch
     await server.close();
   }
 });
+
+test("aclAddress reads quoted parameters with commas, and skips a link about another resource", async () => {
+  const server = await localServer((request, response) => {
+    if (request.url === "/quoted/") {
+      response.writeHead(200, { link: '<.acl>; title="a, b"; rel="acl"' });
+    } else {
+      response.writeHead(200, {
+        link: '<../other/.acl>; anchor="../other/"; rel="acl"',
+      });
+    }
+    response.end();
+  });
+  try {
+    expect(await aclAddress(fetch, `${server.url}quoted/`)).toEqual({
+      status: "ok",
+      url: `${server.url}quoted/.acl`,
+    });
+    expect(await aclAddress(fetch, `${server.url}anchored/`)).toEqual({
+      status: "no-acl",
+    });
+  } finally {
+    await server.close();
+  }
+});

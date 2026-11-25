@@ -238,16 +238,69 @@ export async function list(
   });
 }
 
-// The targets of the links in a Link header (RFC 8288) whose rel
-// includes `acl`, resolved against the resource's address.
+// The links of a Link header (RFC 8288): each target with its
+// parameters, names in lower case. A quoted value may hold commas and
+// semicolons; a backslash escapes the next character in it.
+function parseLinks(
+  header: string,
+): { target: string; params: Map<string, string> }[] {
+  const links: { target: string; params: Map<string, string> }[] = [];
+  let i = 0;
+  const skip = (chars: string) => {
+    while (i < header.length && chars.includes(header[i])) i++;
+  };
+  while (i < header.length) {
+    skip(" \t,");
+    if (header[i] !== "<") break;
+    const end = header.indexOf(">", i);
+    if (end < 0) break;
+    const target = header.slice(i + 1, end);
+    i = end + 1;
+    const params = new Map<string, string>();
+    for (;;) {
+      skip(" \t");
+      if (header[i] !== ";") break;
+      i++;
+      skip(" \t");
+      let name = "";
+      while (i < header.length && !"=;, \t".includes(header[i]))
+        name += header[i++];
+      skip(" \t");
+      let value = "";
+      if (header[i] === "=") {
+        i++;
+        skip(" \t");
+        if (header[i] === '"') {
+          i++;
+          while (i < header.length && header[i] !== '"') {
+            if (header[i] === "\\") i++;
+            value += header[i++] ?? "";
+          }
+          i++;
+        } else {
+          while (i < header.length && !";, \t".includes(header[i]))
+            value += header[i++];
+        }
+      }
+      if (name !== "") params.set(name.toLowerCase(), value);
+    }
+    links.push({ target, params });
+    skip(" \t");
+    if (header[i] !== ",") break;
+  }
+  return links;
+}
+
+// The targets of the links whose rel includes `acl`, resolved against
+// the resource's address. A link with an `anchor` is about another
+// resource, so it names no ACL of this one.
 function aclLinks(header: string, base: string): string[] {
   const links: string[] = [];
-  for (const match of header.matchAll(/<([^>]*)>([^,<]*)/g)) {
-    const rel = /;\s*rel\s*=\s*(?:"([^"]*)"|([^;\s]+))/i.exec(match[2]);
-    const types = (rel?.[1] ?? rel?.[2] ?? "").toLowerCase().split(/\s+/);
-    if (!types.includes("acl")) continue;
+  for (const { target, params } of parseLinks(header)) {
+    const types = (params.get("rel") ?? "").toLowerCase().split(/\s+/);
+    if (!types.includes("acl") || params.has("anchor")) continue;
     try {
-      links.push(new URL(match[1], base).href);
+      links.push(new URL(target, base).href);
     } catch {
       // A target that is no address names no ACL.
     }
