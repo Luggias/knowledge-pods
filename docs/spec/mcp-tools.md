@@ -523,7 +523,9 @@ recall(query: "how do we merge", topics: ["work"])
   - the `invalid-input` message never holds the value (alternative:
     echo it).
 - **Confirmed by Lukas** (2026-11-25, explained as having no real
-  alternative), to confirm: Amelia: the held-back item gets
+  alternative), to confirm: Amelia: a fact whose topic is not in the
+  list or whose output cannot be validated has no topic (it follows
+  from ADR-0045); the held-back item gets
   `onwardSharing` `forbidden` and empty `tags`; a close call keeps its
   topic; an item without a topic is only added by the check before a
   write; `promote` checks in the order invalid, declined, without
