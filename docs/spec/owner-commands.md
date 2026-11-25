@@ -18,12 +18,12 @@ run), ADR-0014 (review before the first reader), ADR-0015
 (confirmation), ADR-0016 (withdraw, delete), ADR-0024 (`privacy.md`),
 ADR-0028 (one full command line), ADR-0029 (procedural items entered
 by hand), ADR-0031 (the person's sign-in), ADR-0032 (no secret check
-on an item entered by hand), ADR-0035 (paths), all accepted. Parts that rest on
-proposed ADRs say so: ADR-0039 (settings and start values), ADR-0041
+on an item entered by hand), ADR-0035 (paths), ADR-0039 (settings and start values), ADR-0041
 (removing and renaming a topic), ADR-0042 (unfinished changes that
 give access), ADR-0044 (the reading groups in the list of shared
 topics, required and unique group names), ADR-0045 (an item without a
-topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`).
+topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`), all
+accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -67,7 +67,7 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   team not in effect in 2 of 5 topics".
 - When the comparison finds an unfinished change that would add a
   reader, it asks before completing it, one change at a time
-  (ADR-0042, proposed): yes completes it, no takes it back out of the
+  (ADR-0042): yes completes it, no takes it back out of the
   group document. Without a terminal it exits 2 and names the commands:
   running the command that made the change again completes it, the
   opposite command (`kp group member remove`, `kp share remove`) takes
@@ -81,8 +81,7 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   missing. These are the command line's own forms; the MCP tools have
   theirs (specification 1.4).
 - Start values (the owner's WebID and Pod) come from the local
-  configuration file, overridden by environment variables (ADR-0039,
-  proposed); a missing one is an error that names it.
+  configuration file, overridden by environment variables (ADR-0039); a missing one is an error that names it.
 
 Exit codes:
 
@@ -99,9 +98,9 @@ Exit codes:
 |---|---|
 | `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
 | `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
-| `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039, proposed) |
+| `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
-| `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039, proposed). Running it again changes nothing that exists (task 2.0) |
+| `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039). Running it again changes nothing that exists (task 2.0) |
 
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
@@ -127,7 +126,7 @@ account steps of specification 1.3:
    4 before stopping.
 6. Sign in once with them and read the app folder as a check.
 
-Start values (ADR-0039, proposed). The file is
+Start values (ADR-0039). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
 on Windows), a JSON object with the keys below; each variable overrides
 its key. The memory server reads the same file (specification 1.4).
@@ -147,7 +146,7 @@ its key. The memory server reads the same file (specification 1.4).
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
 document in the Pod, signed in as the person, since the memory server
-holds every item back while the two differ (ADR-0039, proposed). A
+holds every item back while the two differ (ADR-0039). A
 variable that overrides one of them on a machine has the same effect
 there until the owner sets the same value with `kp config set`.
 
@@ -167,14 +166,14 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041 (proposed): records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
-| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041, proposed), its entry in the list of shared topics last, after its ACL was read back. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
+| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
 | `kp privacy threshold <number>` | Changes `confidence_threshold`, strictly between 0 and 1 |
 | `kp settings show` | Prints the preferences of the Pod (the limits of `recall`, specification 1.4, and the classification endpoint and model), or the defaults and that the document is missing |
-| `kp settings set <key> <value>` | Validates the value against specification 1.4 and writes the preferences document, conditional on the version read (ADR-0009, ADR-0039, proposed); takes effect at the next start of a memory server |
+| `kp settings set <key> <value>` | Validates the value against specification 1.4 and writes the preferences document, conditional on the version read (ADR-0009, ADR-0039); takes effect at the next start of a memory server |
 
 ## Contacts and role views (ADR-0007)
 
@@ -191,7 +190,7 @@ there until the owner sets the same value with `kp config set`.
 | Command | Does |
 |---|---|
 | `kp group list` | Groups, members (people) and the topics they read |
-| `kp group add <id> --name <text>` | Creates an empty group. The name is required and unique among the owner's groups, compared without regard to case or Unicode form (ADR-0044, proposed; the exact comparison: #139); a duplicate or empty name is refused with `group-name-taken` or `group-name-empty`. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
+| `kp group add <id> --name <text>` | Creates an empty group. The name is required and unique among the owner's groups, compared without regard to case or Unicode form (ADR-0044; the exact comparison: #139); a duplicate or empty name is refused with `group-name-taken` or `group-name-empty`. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
 | `kp group rename <id> <name>` | Gives the group another name under the same rule and with the same hint; renaming to a variant of its own name in case is allowed. Rewrites the entries of the group's topics in the list of shared topics |
 | `kp group remove <id>` | Refused while the group reads a topic; `kp share remove` first |
 | `kp group member add <group> <handle> (--every-role \| --role <agent>)` | Adds a person in every role or in one role; nothing is preselected (ADR-0006). Without either option it asks, or exits 2 without a terminal |
@@ -209,7 +208,7 @@ there until the owner sets the same value with `kp config set`.
 Every command that adds or removes a reader, renames a group or changes
 its members rewrites the entry of the topics concerned in the list of
 shared topics: the names of the reading groups and the number of
-individual readers (ADR-0044, proposed; specification 1.2). It writes
+individual readers (ADR-0044; specification 1.2). It writes
 so that the entry never names fewer readers than read: a reader enters
 before the ACL that grants them is written, and leaves only as the
 last step of their removal, after the ACL without them was read back
@@ -277,9 +276,9 @@ declines one.
 
 | Command | Does |
 |---|---|
-| `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045, proposed). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
+| `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045, proposed) |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) are asked one by one, unless a flag gives them: `--sensitivity <low\|medium\|high>`, `--onward-sharing <allowed\|ask\|forbidden>`, `--tag <tag>` (repeatable) or `--no-tags`, and one of `--about-me` (`aboutOtherPerson` `false`, `subject` the owner's WebID), `--about-others` (`aboutOtherPerson` `true`, no `subject`) or `--about-no-one` (`aboutOtherPerson` `false`, no `subject`, for things such as a project, ADR-0046). Without a terminal every one of the four must be given by a flag; a missing one exits 2 with `flag-missing`, naming it. `confidence` is 1, since the owner states it. The secret check does not run: the owner chose to store it (ADR-0032, Limits). Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
@@ -462,8 +461,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029, 0031, 0032, 0035; ADR-0039, 0041, 0042 (PR #107), 0044 (PR
-  #112), 0045 (PR #132), all proposed
+  0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045
 - Specifications 1.1 (on `main`; the item without a topic and
   `aboutOtherPerson` come with PR #132), 1.2 (PR #84), 1.3 (on
   `main`), 1.4 (PR #100)

@@ -8,7 +8,7 @@ read_when:
 
 # 0033. The software team as the primary use case
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-21
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #13

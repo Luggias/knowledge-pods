@@ -9,8 +9,8 @@ read_when:
 # Architecture overview
 
 > **Status:** describes the architecture of ADR-0001 to ADR-0019.
-> ADR-0001 to ADR-0003 and ADR-0005 to ADR-0017 are accepted.
-> ADR-0004 (grant directory), ADR-0018 and ADR-0019 (contact agent,
+> ADR-0001 to ADR-0017 are accepted.
+> ADR-0018 and ADR-0019 (contact agent,
 > invitation) are still proposed;
 > what rests on them can still change. This document decides
 > nothing; every statement links to the ADR that does.
@@ -181,9 +181,8 @@ flowchart LR
 Open points of single components stand in their ADRs. Those that cut
 across components:
 
-- **Open point:** the primary use case; proposed: the software team,
-  with the personal assistant instantiated conceptually (ADR-0033,
-  #13).
+- **Decided:** the primary use case is the software team, with the
+  personal assistant instantiated conceptually (ADR-0033, #13).
 
 ## Links
 

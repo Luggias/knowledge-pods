@@ -13,7 +13,7 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0024 are on `main`. Twenty-one are accepted; ADR-0004,
+ADR-0001 to ADR-0024 are on `main`. Twenty-two are accepted;
 ADR-0018 and ADR-0019 are still proposed.
 
 ## Limitations to state openly
@@ -135,7 +135,7 @@ levels, worked out in ADR-0006:
   agent-to-agent communication over an existing protocol is allowed
   after the prototype: ADR-0005, ADR-0009, ADR-0001.
 - Solid access follows no redirect (2026-11-24, both students,
-  proposed). A fresh agent review of PR #131 found that Inrupt's fetch
+  accepted 2026-11-25). A fresh agent review of PR #131 found that Inrupt's fetch
   repeats a redirected request at the target, signed in, so a peer's
   server could send the agent to read or overwrite the user's own Pod;
   a test showed the read against Community Solid Server 7.3.0. A 3xx
@@ -322,7 +322,7 @@ levels, worked out in ADR-0006:
   no longer says where it lay; a JSON-LD parser given no base address
   then yields no statements and no error (spike 9). The hosted server
   was not tested. ADR-0037, amending ADR-0011.
-- Three rules of an item (proposed 2026-11-24), all from Amelia's
+- Three rules of an item (proposed 2026-11-24, accepted 2026-11-25), all from Amelia's
   review of specification 1.1 with a JSON-LD processor. An item for
   which no topic could be chosen has no `topic`, rather than a reserved
   name the owner could no longer use. `subject` was "IRI or string",
@@ -528,8 +528,10 @@ The report has to say what was not built or not decided. An accepted
 ADR can still leave a point open; such points are listed here too.
 Current list:
 
-- Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
+- Still proposed: the contact agent and invitations (ADR-0018,
+  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid
+  is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`

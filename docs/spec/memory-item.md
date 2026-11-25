@@ -9,8 +9,7 @@ read_when:
 # Memory item vocabulary
 
 > **Status:** draft, 2026-11-24. The ADRs this specification rests on
-> are accepted, except ADR-0045, ADR-0046 and ADR-0047, which are
-> proposed. Two points are open (see "Open points").
+> are accepted. Two points are open (see "Open points").
 
 ## Rests on
 
@@ -26,9 +25,9 @@ read_when:
   `knowledge-pods/` of the Pod. Paths written as `/memory/...` are
   relative to it; the full addresses in the examples show it.
 - ADR-0037: `@id` is written as the empty string.
-- ADR-0045 (proposed): an item without a topic.
-- ADR-0046 (proposed): `subject` is a WebID; `aboutOtherPerson`.
-- ADR-0047 (proposed): unknown keys refused on writing, ignored on
+- ADR-0045: an item without a topic.
+- ADR-0046: `subject` is a WebID; `aboutOtherPerson`.
+- ADR-0047: unknown keys refused on writing, ignored on
   reading.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
@@ -173,7 +172,7 @@ fractions of a second.
    address (ADR-0037). A move into another topic (`promote`, `kp item
    move`) sets `topic` to the target and leaves out `releasedAt` and
    `confirmation`; a rename of the topic rewrites `topic` only and
-   keeps both (ADR-0037 as amended by ADR-0041, proposed, PR #107).
+   keeps both (ADR-0037 as amended by ADR-0041, PR #107).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).
@@ -457,8 +456,8 @@ every term of the vocabulary findable in one place.
 | `kp:contactAgent` | Profile and agents (`profile-and-agents.md`, PR #82) | The person's profile, after the prototype |
 | `kp:Topic`, `kp:topicIdentifier` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:sharedTopic` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
-| `kp:readingGroupName`, `kp:individualReaders` | Pod layout and documents (`pod-layout.md`, PR #84) | The list of shared topics (ADR-0044, proposed) |
-| `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039, proposed) |
+| `kp:readingGroupName`, `kp:individualReaders` | Pod layout and documents (`pod-layout.md`, PR #84) | The list of shared topics (ADR-0044) |
+| `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039) |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 

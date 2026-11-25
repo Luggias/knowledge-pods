@@ -59,9 +59,11 @@ read_when:
 | A model moves a private or declined item into a shared topic | `promote` out of `/memory/private/` always asks; a declined item cannot be promoted | Our code | ADR-0013 |
 | A contact's message steers what is sent back | Outgoing messages put together by code from confirmed fields | Our code | ADR-0018 |
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown, completed on the next run | Our code (owner tool) | ADR-0009 |
+| The owner's agents, and whatever sees what they see (the client that shows the question, the model and its provider if the client passes the question on, a process holding an agent's credentials), learn the names of the owner's groups and which topics each reads | The list of shared topics names groups by name and individual people only as a number, never a member or a contact; the owner tool warns when a group is named; the entries stay out of tool results | Our code (owner tool, memory server); the owner (choice of names) | ADR-0044 |
+| A model that saw the question writes group names into an item that others read, so that readers learn the owner's groups | The hold-back rules of ADR-0014; nothing beyond them | Model; not enforceable | ADR-0044 (Limits), ADR-0014 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 | An expired or ended session sends the agent's requests without a token, unnoticed: it reads only what is public and takes a peer for empty, or writes anonymously where anyone may write | The signed-in fetch renews before it sends and sends nothing when it cannot | Our code (`signin`) | ADR-0008; specification 1.3 |
-| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: ADR-0048, proposed (#136); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
+| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: ADR-0048 (#136); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
 
 ## Who the design does not protect against
 
@@ -77,7 +79,7 @@ These are accepted limits. Each is stated in the ADR named.
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
 | A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
-| A session or a variable that changes the start values on the machine (proposed) | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every item is held back. `pod` and `webid` are not compared: a changed value points the memory server at another Pod, readable only if that Pod grants the agent access | ADR-0039 |
+| A session or a variable that changes the start values on the machine | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every item is held back. `pod` and `webid` are not compared: a changed value points the memory server at another Pod, readable only if that Pod grants the agent access | ADR-0039 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
@@ -120,7 +122,7 @@ with read access only in topics that have readers (ADR-0005).
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
-- **Decided:** Solid access follows no redirect (ADR-0048, proposed,
+- **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
   content, and the sign-in's own requests to the issuer.

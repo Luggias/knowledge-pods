@@ -7,7 +7,7 @@ read_when:
 
 # 0040. Topic proposals in the tool result
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #104

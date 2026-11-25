@@ -8,7 +8,7 @@ read_when:
 
 # 0029. Memory types in scope
 
-- Status: accepted
+- Status: accepted, amended by ADR-0044
 - Date: 2026-11-19
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #7
@@ -102,7 +102,9 @@ Procedural items:
   (ADR-0011), and the owner is asked (ADR-0015), whether or not its
   topic has readers. When the owner confirms, it is moved to its topic
   container. If the topic has readers, the confirmation is also the
-  release of ADR-0014, and the question names the readers.
+  release of ADR-0014, and the question names the readers. (Amended
+  by ADR-0044: the memory server's question names reading groups and
+  counts individual people.)
 - `promote` passes the same check (ADR-0013): a procedural item does
   not reach a topic container without the owner's confirmation.
 - A procedural item that the owner enters in the owner tool is
@@ -281,6 +283,7 @@ ADR-0016 stays as decided.
 - Issue #7; related #13 (use cases), #14 (evaluation), #26 (harnesses)
 - Amends ADR-0014 (procedural items are always held back) and ADR-0016
   (episodic items are never replaced)
+- Amended by ADR-0044 (whom the question names)
 - ADR-0002 (topics), ADR-0011 (`memoryType`, `occurredAt`,
   `confirmation`), ADR-0012 (adoption of rules of others), ADR-0013
   (classification, `promote`), ADR-0015 (confirmation), ADR-0017

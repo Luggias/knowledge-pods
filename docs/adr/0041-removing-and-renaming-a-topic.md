@@ -7,7 +7,7 @@ read_when:
 
 # 0041. Removing and renaming a topic
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #69
@@ -254,7 +254,7 @@ below) and that a rename is recorded as pending and completed forward
 
 - ADR-0002 (topic containers; this settles its open point on removed
   and renamed topics), ADR-0003 (removal as the critical direction),
-  ADR-0004 (grant directories, proposed), ADR-0009 (owner tool, runs),
+  ADR-0004 (grant directories), ADR-0009 (owner tool, runs),
   ADR-0014 (review before the first reader), ADR-0016 (moves, delete
   for good), ADR-0017 (`topics` of `recall`), ADR-0024 (order of
   rename and delete), ADR-0011 and ADR-0037 (`@id` of a copied item;
