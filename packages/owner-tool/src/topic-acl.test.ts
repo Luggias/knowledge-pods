@@ -1,0 +1,196 @@
+// The ACL of a topic with readers (task 4.2; specification 1.2, "Topic
+// containers and their ACL"; ADR-0003, ADR-0005, ADR-0006): the owner
+// with control, the owner's agents reading and writing, and every
+// individual reader, person and agent, reading only.
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import {
+  readTopicAcl,
+  topicAcl,
+  writeTopicAcl,
+  type TopicAccess,
+} from "./topic-acl.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+const sessions: Record<string, Session> = {};
+
+beforeAll(async () => {
+  sessions.owner = await signedIn(accounts.owner);
+  sessions.ownerAgent = await signedIn(agents.owner);
+  sessions.reader = await signedIn(accounts.reader);
+  sessions.readerAgent = await signedIn(agents.reader);
+  sessions.member = await signedIn(accounts.member);
+});
+
+afterAll(async () => {
+  for (const session of Object.values(sessions)) await session.close();
+});
+
+// A topic container of its own per test, in the owner's app folder,
+// with one item in it; it inherits the owner's rights until it has an
+// ACL of its own.
+async function topic(): Promise<string> {
+  const url = `${base}owner/knowledge-pods/memory/t-${crypto.randomUUID()}/`;
+  const response = await sessions.owner.fetch(`${url}item.txt`, {
+    method: "PUT",
+    headers: { "content-type": "text/plain" },
+    body: "an item",
+  });
+  expect(response.status).toBe(201);
+  return url;
+}
+
+const access = (readers: string[]): TopicAccess => ({
+  owner: accounts.owner.webId,
+  agents: [agents.owner.webId],
+  readers,
+});
+
+const status = async (
+  session: Session | null,
+  url: string,
+  init?: RequestInit,
+) => {
+  const response = await (session?.fetch ?? fetch)(url, init);
+  await response.body?.cancel();
+  return response.status;
+};
+
+test("the reader and the reader's default agent read the topic; a WebID not entered is refused", async () => {
+  const url = await topic();
+  const result = await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId, agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  expect(result).toEqual({ status: "written" });
+  expect(await status(sessions.reader, `${url}item.txt`)).toBe(200);
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
+  expect(await status(sessions.member, `${url}item.txt`)).toBe(403);
+  expect(await status(null, `${url}item.txt`)).toBe(401);
+});
+
+test("a reader only reads: no write, no listing beyond read, no control", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId, agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  const put = {
+    method: "PUT",
+    body: "x",
+    headers: { "content-type": "text/plain" },
+  };
+  expect(await status(sessions.readerAgent, `${url}other.txt`, put)).toBe(403);
+  expect(await status(sessions.readerAgent, `${url}.acl`)).toBe(403);
+});
+
+test("the owner keeps control; the owner's agents read and write but hold no control", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  const put = {
+    method: "PUT",
+    body: "x",
+    headers: { "content-type": "text/plain" },
+  };
+  expect(await status(sessions.owner, `${url}.acl`)).toBe(200);
+  expect(await status(sessions.ownerAgent, `${url}item.txt`)).toBe(200);
+  expect(await status(sessions.ownerAgent, `${url}new.txt`, put)).toBe(201);
+  expect(await status(sessions.ownerAgent, `${url}.acl`)).toBe(403);
+});
+
+test("the ACL has the blocks of specification 1.2 in order, and no individual block without readers", async () => {
+  const topicUrl = `${base}owner/knowledge-pods/memory/example/`;
+  const aclUrl = `${topicUrl}.acl`;
+  const withReaders = await topicAcl(
+    access([accounts.reader.webId]),
+    topicUrl,
+    aclUrl,
+  );
+  const owner = withReaders.indexOf("#owner>");
+  const ownAgents = withReaders.indexOf("#agents>");
+  const individual = withReaders.indexOf("#individual>");
+  expect(owner).toBeGreaterThanOrEqual(0);
+  expect(ownAgents).toBeGreaterThan(owner);
+  expect(individual).toBeGreaterThan(ownAgents);
+  expect(withReaders).not.toContain("seeAlso");
+  expect(withReaders).toContain("<./>");
+  expect(await topicAcl(access([]), topicUrl, aclUrl)).not.toContain(
+    "#individual",
+  );
+});
+
+test("a write based on an outdated version writes nothing and says so", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  const first = await readTopicAcl(sessions.owner.fetch, url);
+  if (first.status !== "ok" || first.etag === null)
+    throw new Error(`no version to base a write on: ${JSON.stringify(first)}`);
+  const etag = first.etag;
+  // Another device changes the ACL in between.
+  await writeTopicAcl(sessions.owner.fetch, url, access([]), {
+    basedOn: { etag },
+  });
+  const stale = await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([accounts.reader.webId, agents.reader.webId]),
+    { basedOn: { etag } },
+  );
+  expect(stale).toEqual({ status: "changed-elsewhere" });
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(403);
+});
+
+test("an ACL meant to be new is not written over one that exists", async () => {
+  const url = await topic();
+  await writeTopicAcl(sessions.owner.fetch, url, access([]), {
+    basedOn: "none",
+  });
+  const again = await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  expect(again).toEqual({ status: "changed-elsewhere" });
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(403);
+});
+
+test("readTopicAcl tells a topic without an ACL of its own", async () => {
+  const url = await topic();
+  expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
+    status: "none",
+  });
+});
+
+test("a WebID that is no http or https address is thrown before anything is written", async () => {
+  const url = await topic();
+  await expect(
+    writeTopicAcl(sessions.owner.fetch, url, access(["urn:example:reader"]), {
+      basedOn: "none",
+    }),
+  ).rejects.toThrow(TypeError);
+  expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
+    status: "none",
+  });
+});
