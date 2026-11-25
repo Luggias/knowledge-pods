@@ -405,7 +405,14 @@ levels, worked out in ADR-0006:
   HTTP from the reader, a non-reader and no sign-in; and the order of
   cuts (overhead on the hosted server, then utility). The two students
   label together instead of independently, so no agreement figure is
-  reported: a limit to state.
+  reported: a limit to state. After a further agent review the same
+  day he fixed the analysis: McNemar's test only on the answerable
+  questions, with the leaks and inventions on the others counted
+  apart; two primary comparisons (shared memory against the full
+  history and against B's own memory) at 0.05 with Holm's correction
+  and 95% intervals; the judge's sample drawn spread over conditions
+  and kinds of question; and every model the evaluation calls needs
+  both students' agreement on its cost.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own

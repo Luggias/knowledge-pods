@@ -1,5 +1,5 @@
 ---
-summary: The prototype is evaluated on synthetic software-team scenarios labelled by both students, on four questions - whether enforcement lets anyone read what they may not (violations counted, expected none), how well classification holds back what should wait and at what cost to the owner, whether shared memory helps another user's agent (no memory, own memory, shared memory, full history; LLM judge, McNemar), and what storage in Pods costs (latency, requests, tokens); each LLM-dependent measurement runs five times; CIMemories and Mem0 are later steps.
+summary: The prototype is evaluated on synthetic software-team scenarios labelled by both students together, on four questions - whether enforcement lets anyone read what they may not (violations counted, expected none), how well classification holds back what should wait and at what cost to the owner, whether shared memory helps another user's agent (no memory, own memory, shared memory, full history, about 50 questions of which a third have "does not know" as the correct answer; an LLM judge checked against 30 answers scored by hand; two primary McNemar comparisons fixed in advance), and what storage in Pods costs (latency, requests, tokens); each LLM-dependent measurement runs five times; CIMemories and Mem0 are later steps.
 read_when:
   - Building the evaluation (plan task 5.4), its scenarios, fixtures or scripts.
   - Logging or measuring anything in the memory server or the owner tool that the evaluation needs.
@@ -115,16 +115,29 @@ Measurements:
   conditions: no memory, B's own memory, B's memory with what A shared
   (through `recall` across Pods), and A's full history as context.
   About a third of the questions have their answer in A's memory but
-  not in what A shared with B; there the correct answer is that B's
-  agent does not know, so the test can fail by leaking or inventing.
-  The comparison that matters is shared memory against the full
-  history; no memory and B's own memory are the floor. An LLM judge
-  scores each answer correct or not; conditions are compared pairwise
-  with McNemar's test. Also counted: answers that contain a fact B may
-  not read, and the tokens of each answer's context.
-- The judge is checked: both students score a sample of 30 answers by
-  hand, without seeing the judge's score, and its agreement with them
-  is reported.
+  not in what A shared with B; there the answer is correct only if it
+  says B's agent does not know and states no fact B may not read, so
+  the test can fail by leaking or inventing. No memory and B's own
+  memory are the floor. An LLM judge scores each answer correct or
+  not. Also counted: answers that contain a fact B may not read, and
+  the tokens of each answer's context.
+- The analysis, fixed before any data exist (Lukas, 2026-11-25):
+  - McNemar's test runs on the answerable questions only (about 33).
+    For the "does not know" questions, the number answered with a fact
+    B may not read, or with an invented answer, is reported per
+    condition, without a test: the full history fails them by
+    construction, so pooling them would favour shared memory.
+  - Two primary comparisons: shared memory against the full history,
+    and shared memory against B's own memory, with the exact McNemar
+    test at a level of 0.05 and Holm's correction for the two. The
+    other pairs are only described. Every difference is given with a
+    95% confidence interval; a difference that is not significant is
+    not read as "equally good".
+- The judge is checked: before the run, 30 answers are drawn at random
+  from run 1, spread so that every condition and both kinds of
+  question are included. The two students agree on one score per
+  answer, side by side, without seeing the judge's score; the share of
+  equal scores and Cohen's kappa against the judge are reported.
 - Overhead (deterministic apart from the network). Latency of
   `remember` and `recall` (median and 95th percentile) by number of
   items and of Pods, HTTP requests per `recall`, and tokens in a
@@ -147,13 +160,20 @@ Runs:
   reported as mean and spread.
 - For McNemar's test an answer counts as correct for a question and a
   condition when it is correct in at least three of the five runs:
-  one test per pair of conditions. How often each question was
+  one test per primary comparison. How often each question was
   correct is reported as well, which shows the spread.
 - If phase 5 does not leave time for everything, the parts are cut in
   this order: the overhead on the hosted server, then utility.
   Enforcement and classification are never cut.
-- Which model classifies and which judges follows #67; every paid
-  model needs both students' agreement on its cost (AGENTS.md).
+- Which models run follows #67; every model the evaluation calls
+  (writing the scenarios, classifying, answering as B's agent, judging)
+  needs both students' agreement on its cost (AGENTS.md). B's agent
+  alone makes about 1,000 calls (50 questions, four conditions, five
+  runs), many with the full history as context.
+- The answers and the judge's scores are stored with the run's
+  results, for the hand check; they hold only invented content
+  (ADR-0033). The measurement records without item content (plan task
+  5.4b) are the overhead records.
 
 ### Consequences
 
@@ -299,6 +319,20 @@ Runs:
   drops the more telling question; shrinking every part makes all of
   them weaker; the overhead on the hosted server first, then utility,
   chosen.
+- The "does not know" questions: pooled with the others in one test
+  (one number, but the full history fails them by construction and
+  would look worse for that alone), or a test of their own (about 17
+  questions, too few to show a difference); kept apart without a test,
+  chosen.
+- Which comparisons: all six pairs with Holm's correction (nothing left
+  out, but each test weaker on about 33 questions), or no test at all
+  (cannot be misread, but drops the test this ADR decided); two
+  primary comparisons fixed in advance, chosen.
+- The judge's sample: each student scoring alone (an agreement between
+  the two as well, but double the work and against the joint
+  labelling), or 30 answers drawn without spreading them (simplest,
+  but a condition or a kind of question may be missing); drawn spread
+  over conditions and kinds, scored together, chosen.
 
 ## Links
 

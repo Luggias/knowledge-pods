@@ -224,7 +224,7 @@ written, not added afterwards.
 | Test scenarios | ADR-0033 proposed | #13 |
 | Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
 | Specifications 1.2, 1.4, 1.5 (settings, topic proposals, removals) | ADR-0039 to ADR-0042 proposed | PR #107, #102, #104, #69 |
-| Evaluation (5.4a to 5.4f) | ADR-0043 proposed; the classification and judge model (#67) | #14, #67 |
+| Evaluation (5.4a to 5.4f) | ADR-0043 and ADR-0033 proposed (ADR-0033 is accepted first); the models it calls and their cost (#67) | #14, #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
 
 ## From plan to work
