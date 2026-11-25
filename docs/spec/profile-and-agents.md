@@ -281,7 +281,8 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   send the agent to read or overwrite the user's own Pod. Decided by
   Lukas and Amelia on 2026-11-24 (#136): ADR-0048, proposed.
 - `list` returns only members directly inside the container, written
-  without dot segments. **Derived rule, to confirm by both students.**
+  without dot segments. Confirmed by Lukas on 2026-11-25 (alternatives:
+  only the same origin; trust the server's list); to confirm: Amelia.
 - The person signs in to the owner commands the same way, with the
   credentials from the keychain instead of a file (ADR-0031).
 

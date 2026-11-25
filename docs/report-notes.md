@@ -416,6 +416,31 @@ levels, worked out in ADR-0006:
   seed, spread over conditions and kinds of question) fixed before
   run 1; and every model the evaluation calls needs both students'
   agreement on its cost.
+- A demo web app for the presentation (2026-11-22, Lukas, proposed),
+  although the supervisors asked to put the UI on hold (#39); they
+  should hear why. Its core flow (one user stores and shares a memory,
+  another user's agent loads it into its context) always runs live
+  through browser sign-in and our libraries, shown as an animation
+  driven by its real events; everything around it may be prepared and
+  carries no label. Limits to state: the demo is not evidence, the
+  evaluation is; without labels the audience cannot tell prepared
+  parts from live ones; time on the demo is time not on the core, and
+  M3 slips further. Weighed against the full web app now, recorded
+  output only, and no front end: ADR-0038. After Amelia's review on
+  2026-11-25 Lukas fixed the rest: the browser signs in as the agent's
+  WebID, so the demo shows the read the design enforces; the
+  classification key lies in the page under five conditions (local
+  only, from a git-ignored file, a key of its own with a spending
+  limit, no developer tools in the video, provider after #67); there
+  is no fallback for the core flow; and he builds the demo and takes
+  the evaluation. Limits to state: prepared screens are unlabelled and
+  may be written by hand, and without the core flow by about
+  2026-11-30 the video cannot show it live. Amelia accepted ADR-0038
+  on 2026-11-25 on the condition that no prepared screen shows a
+  function as working that the prototype does not have on the day of
+  the recording; the supervisors hear why before the recordings, and
+  without the core flow on 2026-11-30 both decide together what the
+  video shows.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
