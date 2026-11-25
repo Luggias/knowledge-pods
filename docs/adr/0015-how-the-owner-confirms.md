@@ -184,11 +184,14 @@ support it.
   rule that switches the first way off is open (#26).
 - Whether they support elicitation in URL mode (#26).
 - The statements about elicitation were read in the MCP specification
-  in the versions of 2025-06-18 and 2025-11-25 and not tested against
-  an SDK: elicitation is described as nested inside other server
-  features, with no form-mode flow in which a tool returns first and
-  asks afterwards; a server must not send a mode the client did not
-  declare (#26).
+  in the versions of 2025-06-18 and 2025-11-25: elicitation is
+  described as nested inside other server features, with no form-mode
+  flow in which a tool returns first and asks afterwards; a server
+  must not send a mode the client did not declare (#26). Tested since
+  on `@modelcontextprotocol/sdk` 1.32.2 (spike, task 2.3): a form
+  request nested inside a tool call works. The SDK's source refuses to
+  send a form to a client that declared only the URL mode (read, not
+  run). Not tested: a tool that returns first and asks afterwards.
 
 ## Pros and cons of the options
 
