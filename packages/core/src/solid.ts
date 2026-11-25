@@ -42,6 +42,13 @@ export type WriteResult =
 export type ListResult =
   { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
 
+export type AclAddressResult =
+  /** `url`: the ACL the server links to the resource. */
+  | { status: "ok"; url: string }
+  /** The server names no ACL on the resource's own origin. */
+  | { status: "no-acl" }
+  | Refusal;
+
 // A body nobody reads keeps its connection busy until it is collected
 // (Node's fetch), so it is cancelled.
 async function discard(response: Response): Promise<void> {
@@ -110,14 +117,23 @@ async function answer<T>(
 // 1.3, ADR-0048).
 const noRedirect = { redirect: "manual" } as const;
 
-/** Reads a resource with its content type and ETag. */
+/**
+ * Reads a resource with its content type and ETag; `accept` asks for a
+ * format, as a server may answer RDF in another one by default.
+ */
 export async function read(
   fetchFn: typeof fetch,
   url: string,
+  options: { accept?: string } = {},
 ): Promise<ReadResult> {
   const target = address(url).href;
   return answer(async (): Promise<ReadResult> => {
-    const response = await fetchFn(target, noRedirect);
+    const response = await fetchFn(target, {
+      ...noRedirect,
+      ...(options.accept === undefined
+        ? {}
+        : { headers: { accept: options.accept } }),
+    });
     if (!response.ok) return refusal(response);
     return {
       status: "ok",
@@ -228,5 +244,107 @@ export async function list(
       )
       .map((quad) => quad.object.value);
     return { status: "ok", members };
+  });
+}
+
+// The links of a Link header (RFC 8288): each target with its
+// parameters, names in lower case. A quoted value may hold commas and
+// semicolons; a backslash escapes the next character in it.
+function parseLinks(
+  header: string,
+): { target: string; params: Map<string, string> }[] {
+  const links: { target: string; params: Map<string, string> }[] = [];
+  let i = 0;
+  const skip = (chars: string) => {
+    while (i < header.length && chars.includes(header[i])) i++;
+  };
+  while (i < header.length) {
+    skip(" \t,");
+    if (header[i] !== "<") break;
+    const end = header.indexOf(">", i);
+    if (end < 0) break;
+    const target = header.slice(i + 1, end);
+    i = end + 1;
+    const params = new Map<string, string>();
+    for (;;) {
+      skip(" \t");
+      if (header[i] !== ";") break;
+      i++;
+      skip(" \t");
+      let name = "";
+      while (i < header.length && !"=;, \t".includes(header[i]))
+        name += header[i++];
+      skip(" \t");
+      let value = "";
+      if (header[i] === "=") {
+        i++;
+        skip(" \t");
+        if (header[i] === '"') {
+          i++;
+          while (i < header.length && header[i] !== '"') {
+            if (header[i] === "\\") i++;
+            value += header[i++] ?? "";
+          }
+          i++;
+        } else {
+          while (i < header.length && !";, \t".includes(header[i]))
+            value += header[i++];
+        }
+      }
+      // A parameter given twice counts once, the first time (RFC 8288).
+      const key = name.toLowerCase();
+      if (key !== "" && !params.has(key)) params.set(key, value);
+    }
+    links.push({ target, params });
+    skip(" \t");
+    if (header[i] !== ",") break;
+  }
+  return links;
+}
+
+// The targets of the links whose rel includes `acl`, resolved against
+// the resource's address. A link whose `anchor` names another resource
+// is about that one, so it names no ACL of this one.
+function aclLinks(header: string, base: string): string[] {
+  const links: string[] = [];
+  for (const { target, params } of parseLinks(header)) {
+    const types = (params.get("rel") ?? "").toLowerCase().split(/\s+/);
+    if (!types.includes("acl")) continue;
+    try {
+      const anchor = params.get("anchor");
+      if (anchor !== undefined && new URL(anchor, base).href !== base) continue;
+      links.push(new URL(target, base).href);
+    } catch {
+      // A target that is no address names no ACL.
+    }
+  }
+  return links;
+}
+
+/**
+ * Finds the address of a resource's ACL as the server names it in the
+ * Link header with rel="acl" (Solid Protocol, Web Access Control),
+ * instead of guessing it. Only an ACL on the resource's own origin
+ * counts: the caller writes it with a signed-in fetch, which must not
+ * be sent to another server (ADR-0048).
+ */
+export async function aclAddress(
+  fetchFn: typeof fetch,
+  url: string,
+): Promise<AclAddressResult> {
+  const target = address(url);
+  return answer(async (): Promise<AclAddressResult> => {
+    const response = await fetchFn(target.href, {
+      ...noRedirect,
+      method: "HEAD",
+    });
+    if (!response.ok) return refusal(response);
+    await discard(response);
+    const acl = aclLinks(response.headers.get("link") ?? "", target.href).find(
+      (link) => new URL(link).origin === target.origin,
+    );
+    return acl === undefined
+      ? { status: "no-acl" }
+      : { status: "ok", url: acl };
   });
 }

@@ -10,6 +10,10 @@
     }
   },
   "dependencies": {
-    "@knowledge-pods/core": "*"
+    "@knowledge-pods/core": "*",
+    "n3": "2.13.12"
+  },
+  "devDependencies": {
+    "@types/n3": "1.26.6"
   }
 }
