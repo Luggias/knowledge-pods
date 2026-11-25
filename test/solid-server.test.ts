@@ -1,4 +1,5 @@
 import { expect, inject, test } from "vitest";
+import { signedIn } from "./signed-in.js";
 
 const base = inject("solidServerUrl");
 
@@ -50,4 +51,32 @@ test("the client credentials of every test account get a token", async () => {
     });
     expect(response.status, name).toBe(200);
   }
+});
+
+// Specification 1.3, "Creating an agent", steps 2 to 6: each person
+// that shares or reads has a default agent of its own, so that tests
+// grant and read as agents, as the prototype does (task 4.2).
+test("the owner and the reader each have a default agent that signs in as itself", async () => {
+  const agents = inject("solidAgents");
+  expect(Object.keys(agents)).toEqual(["owner", "reader"]);
+  for (const [name, agent] of Object.entries(agents)) {
+    expect(agent.webId, name).toBe(
+      `${base}${name}/knowledge-pods/agents/default#id`,
+    );
+    const session = await signedIn(agent);
+    try {
+      expect(session.webId, name).toBe(agent.webId);
+    } finally {
+      await session.close();
+    }
+  }
+});
+
+test("an agent document is readable without sign-in, its container is not listable", async () => {
+  const document = await fetch(`${base}reader/knowledge-pods/agents/default`);
+  expect(document.status).toBe(200);
+  expect(await document.text()).toContain(`${base}reader/profile/card#me`);
+  const listing = await fetch(`${base}reader/knowledge-pods/agents/`);
+  expect(listing.status).toBe(401);
+  await listing.body?.cancel();
 });
