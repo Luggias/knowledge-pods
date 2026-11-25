@@ -103,23 +103,37 @@ Data:
   `@inrupt/solid-client-authn-browser` 5.0.3 (Solid-OIDC against the
   local Community Solid Server, ADR-0021), passes its `fetch` to the
   libraries and calls `remember`, the sharing of the owner tool and
-  `recall` for real. It signs in as the agents of test accounts of
-  the local server: at the server's consent page the agent's WebID is
-  chosen, which is linked to the person's account (specification 1.3),
-  so that the read the demo shows is the agent's, as the design
-  enforces it (ADR-0005, ADR-0006), not the person's (Lukas,
-  2026-11-25, from Amelia's review). This is checked first in task
-  D.1 (Open points).
+  `recall` for real, signed in as the design has each step done: A's
+  agent stores (`remember`), A as the person shares, since only the
+  person holds `acl:Control` (ADR-0005, ADR-0031), and B's agent
+  reads (`recall`). For an agent, the agent's WebID is chosen at the
+  server's consent page, which is linked to the person's account
+  (specification 1.3), so that the read the demo shows is the agent's,
+  as the design enforces it (ADR-0006), not the person's (Lukas,
+  2026-11-25, from Amelia's review). These are three sign-ins of test
+  accounts of the local server, one after another; this is checked
+  first in task D.1 (Open points).
 - The classification runs from the browser with its endpoint and key
-  in the demo's build (Lukas, 2026-11-25), under five conditions: the
-  demo runs only on the presenter's machine (`localhost`) and is
-  never deployed or published; the key comes from a git-ignored
-  environment file the presenter fills in, never from the repository;
-  it is a key of its own with a spending limit, revoked after the
-  presentation; no developer tools or page source appear in the video;
-  the provider follows #67, with both students' agreement on its cost
-  (AGENTS.md). Until task 5.2 the placeholder holds every item back
-  (ADR-0014).
+  in the page (Lukas, 2026-11-25), under five conditions:
+  1. the demo runs only on the presenter's machine, from the Vite
+     development server bound to `127.0.0.1`; it is never built with
+     the key (a build writes it into `dist/`), deployed or published;
+  2. the key comes from a git-ignored environment file the presenter
+     fills in (the variable needs Vite's `VITE_` prefix, which puts
+     it into the page); its name, without a value, stands in
+     `demo/.env.example`;
+  3. it is a key of its own with a spending limit, revoked after the
+     presentation;
+  4. no developer tools, network log, page source or environment file
+     appear in the video or on the projector;
+  5. the provider follows #67, with both students' agreement on its
+     cost (AGENTS.md).
+- The request to the classification uses the browser's plain
+  `fetch`, never the signed-in one of the Solid session, which would
+  send the person's or agent's access token to the provider.
+- Until task 5.2 the placeholder holds every item back (ADR-0014); the
+  story says so, since an unlabelled screen would otherwise show it as
+  a classification.
 - Everything else may be prepared: example memory seeded before the
   presentation, accounts and contacts set up in advance, and screens
   outside the core flow filled with data recorded with `kp ... --json`
@@ -160,15 +174,14 @@ The visualisation (Lukas, 2026-11-22):
 Who:
 
 - Lukas builds it (tasks D.1 to D.4, about four days) and also takes
-  the evaluation (ADR-0043), in parallel with the core (Lukas,
-  2026-11-25). If time runs short, the order of cuts of ADR-0043
-  applies.
+  the evaluation (ADR-0043, PR #108), in parallel with the core
+  (Lukas, 2026-11-25).
 
 ### Consequences
 
 - Good: the presentation shows the core feature in a form anyone can
-  follow, and it is real: a follow-up question ("show that live")
-  needs no excuse.
+  follow, and its core flow is real: a follow-up question ("show that
+  live") about it needs no excuse.
 - Good: the browser sign-in is built once and reused by the real web
   app.
 - Good: no labels distract from the story.
@@ -177,7 +190,8 @@ Who:
   4.4); without it there is no demo of the core feature, only of its
   surroundings.
 - Bad: without labels the audience cannot tell prepared parts from
-  live ones; the presenters say it when asked.
+  live ones; the presenters say it when asked, the stand-alone video
+  cannot.
 - Bad: time on the demo is time not on the core during M3 and M4; M3
   (2026-11-27) slips further.
 - Bad: it goes against the supervisors' request to put the UI on hold;
@@ -223,9 +237,12 @@ Who:
   identifier document (ADR-0031, Later steps); checked when the demo
   signs in for the first time.
 - Whether the consent page of the local server offers the agent's
-  WebID for a browser sign-in; checked first in task D.1. If not, a
+  WebID for a browser sign-in, and whether one page can hold the three
+  sessions of the core flow; checked first in task D.1. If not, a
   local helper that signs in with the agent's client credentials is
   the fallback, which brings back Option B and amends this ADR.
+- Whether the provider of #67 accepts requests from the page's origin
+  (CORS); checked with the provider.
 
 ### Not verified
 
@@ -302,19 +319,25 @@ Weighed after Amelia's review of PR #106 (Lukas, 2026-11-25):
 
 - Prepared screens: only recordings of the real libraries, never
   written by hand (honest without labels, but every screen needs a
-  real run first), or labels (Option b). Not taken: Option a stays.
+  real run first), or labels (Option b). Neither taken; Option a
+  stays.
 - Sign-in: as the person (simplest, but shows another access than the
-  design enforces), or a local helper (certain, but Option B). Not
-  taken: the agent's WebID at the consent page.
+  design enforces), or a local helper (certain, but Option B). Neither
+  taken; chosen: the agent's WebID at the consent page for the agents'
+  steps.
 - Classification: the placeholder until task 5.2 (no key in the page,
   but every item waits), or a local proxy holding the key (the real
-  model, but Option B). Not taken: the key in the page, under the
-  conditions under "Data".
+  model, but Option B). Neither taken; chosen: the key in the page,
+  under the conditions under "Data".
 - A fallback for the core flow: decide on 2026-11-30, or earlier on
   2026-11-28, and record the real flow in the terminal instead (honest,
-  but less polished). Not taken.
-- Who: split by screen, or both on the core first. Not taken: Lukas
-  builds the demo and takes the evaluation.
+  but less polished). Neither taken; there is no fallback.
+- Who: Lukas on the demo and Amelia on the evaluation (clear, but the
+  demo rests on one person), split by screen (faster, but more
+  coordination and a later evaluation), or both on the core first (the
+  core flow sooner, but the evaluation shrinks). None taken; chosen:
+  Lukas builds the demo and takes the evaluation (one person carries
+  both next to the core).
 
 ## Links
 
