@@ -1,0 +1,300 @@
+---
+summary: How the demo looks and moves (tasks D.2 and D.2b) - one design language (dark stage, colour per person, glass, iridescent agent orbs, a liquid drop on a hairline for everything that moves, a line only where access exists, English text) and the 90-second story, each step bound to the real event that triggers it; eleven reference drafts in demo-design/; the same language is a proposal for the product's interface once #65 is decided.
+read_when:
+  - Building or changing the demo (tasks D.2, D.2b, D.3), its animation or its screens.
+  - Designing an interface of the product (owner tool web app, a chat), to start from the same design language.
+  - Recording or rehearsing the presentation video.
+---
+
+# Demo and interface design
+
+Specification of tasks D.2 and D.2b, a draft. It describes how the demo
+of ADR-0038 looks and moves, within the decisions of the ADRs below,
+and decides nothing of its own (`docs/agents/documentation.md`). The
+visual choices were made by Lukas on 2026-11-25 from a series of
+drafts; the final ones are in [`demo-design/`](demo-design/).
+
+Rests on: ADR-0038 (the demo, its core flow, live and prepared parts,
+the visualisation), ADR-0014 (review before the first reader),
+ADR-0011, ADR-0030, ADR-0045 and ADR-0046 (fields of an item),
+ADR-0016 (items are replaced, never edited), ADR-0021 (local Solid
+server), ADR-0033 (invented example people), all accepted, and
+ADR-0049 (development tools of the demo, proposed in PR #148) and
+ADR-0050 (the review in the demo is a sheet, proposed).
+
+## Scope
+
+- **Demo:** binding for tasks D.2, D.2b and D.3 once both students
+  accept this specification.
+- **Product:** a proposal. The owner tool's interfaces come after the
+  prototype (ADR-0028) and whether they are a web app or a local app
+  is open (#65). The design language below is meant to carry over;
+  which parts do is decided with #65 (Open points).
+
+## Principles
+
+1. **Every movement is a real event.** Nothing moves on a timer of its
+   own; each animation is started by the result of a call of the core
+   flow (ADR-0038). A step that has no event behind it does not move.
+   The orbs are the one exception: at rest they drift very slowly, as
+   a sign of presence, and while their agent works they turn visibly
+   faster ("a session at work makes its orb move", ADR-0038).
+2. **Colour means a person.** Each person has a colour family; what
+   moves carries the colour of whoever it belongs to or comes from.
+   Julia is warm, Jonas is cool.
+3. **A line exists only where access exists.** A hairline between an
+   agent and a topic means that agent may read or write there. When
+   access ends, the line goes.
+4. **Show the limits.** Reading is copying: what a reader's agent has
+   read stays with it. Passing on is a request, not a lock. The demo's
+   chat stands in for a harness. No prepared screen shows a function
+   as working that the prototype does not have on the day of the
+   recording (ADR-0038).
+5. **One movement at a time, calm.** Few actors, one movement per
+   step, nothing decorative. With "reduce motion" set, every step jumps
+   to its end state.
+6. **Mark the exception.** Symbols mark what differs (a lock on a
+   private memory), not what is normal.
+7. **English** for every text in the demo and the drafts.
+
+## Design language
+
+### Stage
+
+- Black background (`#000`) with a card surface `#0c0c0e`, and two very
+  soft colour fields behind the scene: warm at the upper left, cool at
+  the lower right.
+- **One horizontal axis:** Julia's agent, the shared topic's row in her
+  Pod and Jonas's agent sit at one height, so every line is straight.
+  When several topics or readers need lines, lines bend at right
+  angles with rounded corners (radius 18 px) instead.
+
+### Colour
+
+| Token | Value | Use |
+|---|---|---|
+| ink | `#f5f5f7` | Text |
+| muted | `#8e8e93` | Secondary text, roles |
+| hairline | `rgba(245,245,247,.12)`, `.26` while active | Lines |
+| glass | `rgba(255,255,255,.07)` | Pod, rows |
+| glass, strong | `rgba(26,26,30,.84)` | Sheets, cards, popovers |
+| Julia | `#ffb347` to `#ff6f61` | Her drops, avatar, buttons |
+| memory tones | amber `#ffb347`, coral `#ff7a59`, rose `#ff9fb6` | One tone per memory, from its owner's family |
+| Jonas | `#5ec8c0` to `#8fe3b0` | His drops, avatar |
+| destructive | `#ff5f57` | "Stop sharing" |
+
+The agent orbs are iridescent (their hue drifts slowly); they are not
+bound to the person colours.
+
+### Type
+
+The system font (SF Pro on the presenter's Mac), sentence case, no
+capitals for labels.
+
+| Use | Size and weight |
+|---|---|
+| Card title | 17 px, 600 |
+| Memory content | 13 to 15 px, 500 |
+| Topic name, person name | 12.5 to 14 px, 600 |
+| Role ("Agent", "Pod"), secondary text | 12 to 12.5 px, 400, muted |
+| Chips | 11 to 11.5 px, 500 |
+
+### Materials
+
+- **Glass:** the glass colour, an inner highlight
+  (`inset 0 1px 0 rgba(255,255,255,.55)`), a thin inner rim, a soft
+  shadow and `backdrop-filter: blur(20px) saturate(140%)`.
+- **Strong glass** for sheets, cards and popovers: the strong glass
+  colour and a deeper shadow.
+
+### Building blocks
+
+| Block | Look | Draft |
+|---|---|---|
+| Agent orb | Iridescent sphere of slowly turning colour patches, a fine light rim, only a hint of glow around it (7 %). Two states: at rest a very slow drift; working (from the start of a call until its result) faster turning and a brighter glow. In the build: the Orb of React Bits with `ogl` (ADR-0038) | all |
+| Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; a small label shows the topic and, if one applies, the reason ("mentions another person"); then the drop flows on. Jonas has his own between the Pod and him; his request and the copies pass through it | `10` |
+| Share popover | Opened from a topic row ("Share Work with…"): the contacts as avatars with names, one chosen, then "Share"; mirrors the stop-sharing popover. If it is the topic's first reader, the review sheet follows beside the Pod, flush with it | `11` |
+| Pod | Glass card with one row per topic: name, the memory dots, a separator, the reader avatars | `05`, `08` |
+| Memory dot | 9 px, in the memory's tone. A thin ring while it waits for review. Badges: an eye when others can read it, a lock when it is private | `05`, `06` |
+| Reader avatar | 18 px circle with the initial, in the person's colour; overlapping when several | `05`, `06` |
+| Hairline | 1.25 px, straight; brighter while something flows | `06` |
+| Drop | See "The flow" below | `02`, `06`, `07` |
+| Review sheet | Strong glass. The memories that met a rule, each with its content, the reason as a warm chip, and the buttons "Share" and "Keep private"; the one that went through without a question is listed above them, muted | `05` |
+| Memory list | The topic row opens in place into one line per memory: dot, content, eye or "only you" with a lock, the chip "shared after review" | `08` |
+| Memory card | Opens beside the list. Chips (topic, type), the dot before the title, then sections in plain words: "Who can read it", "Why you were asked", "Your decision", "Passing it on"; "Details" folded (written by, type, sensitivity with confidence, source). In the demo it is a display only, without actions: the prototype has no command that makes a shared item private again. The product proposal adds "Replace" and "Make private" | `08` |
+| Context card | Under a reader's agent: "Context of Jonas's agent", one entry per memory with its dot, content and the chip "from Julia" | `07` |
+| Popover | Strong glass with a pointer, opened from an avatar; states the consequence before the action | `09` |
+| Chat bubbles | Float above the agent's orb; the person's bubble warm, the agent's grey; ticks under the person's bubble | `01` |
+
+### The flow
+
+Everything that moves between actors is a **drop** on a hairline:
+
+- a bead of 6 px radius that swells out of where it starts and is
+  absorbed where it ends;
+- under an SVG gooey filter (`feGaussianBlur` 3, then an alpha matrix
+  `16 -6`), so bead and line fuse like a liquid;
+- a short neck of four tapering segments behind the bead;
+- a colour trail **only behind** the bead, about 150 px, thinning and
+  fading, which fades out after arrival;
+- eased in and out (cubic), 1.5 to 1.7 s for a full line.
+
+Its colour is that of the owner of what moves: Julia's memories and her
+access are warm, Jonas's request and his avatar are cool, a memory
+keeps its own tone.
+
+### Motion
+
+| Moment | Movement | Duration |
+|---|---|---|
+| A memory arrives | Its slot or dot springs once (damped spring, about 7 %); a warm glow rises outside the Pod's rim and fades | 0.7 s spring, 1.1 s glow |
+| Something appears | Fade and rise by 6 px | 0.3 s |
+| A badge appears | Scales from 30 % to full with a small spring | 0.5 s |
+| An agent receives | Its glow brightens once | 0.9 s |
+
+"Reduce motion": no movement; each step is shown in its end state.
+
+### Labels
+
+- **At rest:** the name in bold ("Julia"), the role quietly below
+  ("Agent", "Pod").
+- **While something happens:** a short sentence below the actor that
+  says what happens ("remembers something", "Jonas can read Work"),
+  shown for the length of the step.
+
+### Chat
+
+The person's message gets **one grey tick** when sent and **two ticks
+in the colours of the agent's orb** when the agent has read it. The
+agent's reply carries a memory chip (dot and content) when it stored
+something. The demo's chat stands in for any harness (Principle 4); in
+the prototype the conversation belongs to Claude Code, the Claude app
+or another harness.
+
+There is no model behind the demo's chat (Lukas, 2026-11-25): a thin
+adapter takes the person's message and calls the library directly.
+
+- Julia's message: two ticks when the adapter has taken the message
+  and started `remember` with its text; the reply ("Saved under Work.")
+  and its chip are filled from the result of `remember`.
+- Jonas's message ("What's new in Work?"): his bubble floats at his
+  orb; the adapter calls `recall` for the topic Work, so that every
+  item he may read is returned, not only those that match a query.
+
+### Accessibility
+
+- Text contrast on the dark stage at least 4.5:1 for body text.
+- Visible focus rings (2 px, warm).
+- The memory list is a `listbox` with arrow-key selection; the card is
+  announced (`aria-live`).
+- Every animation respects "reduce motion".
+
+## The demo story
+
+People and content are invented (ADR-0033). Julia and Jonas work in one
+team. Julia's Pod has the topics Work, Project and Personal.
+
+| # | The viewer sees | Real event | Live or prepared | Draft |
+|---|---|---|---|---|
+| 1 | Julia writes "Remember: we only deploy on Tuesdays." One tick, then two; her orb starts working | The adapter takes the message and starts `remember` | Live | `01` |
+| 2 | A warm drop leaves the orb, pauses at the memory server while its label shows "Work", flows into the Work row; the slot springs, the Pod glows; the agent replies "Saved under Work." with a memory chip | `remember` classifies and returns the stored item | Live | `01`, `10`, `03` |
+| 3 | Two more memories are already in Work: "Lena takes over the frontend from Monday" and "Jonas's code reviews take too long for me" | None on screen; they were stored through `remember` before the recording, so their classification comes from the library | Prepared (seeded through the library) | `05` |
+| 4 | Julia opens "Share Work with…" on the Work row and picks Jonas. The review sheet lists the two memories that mention another person; the Tuesday one is listed as going through without a question | The owner tool's review before the first reader returns its list (task 4.1) | Live | `11`, `05` |
+| 5 | Julia shares the one about Lena and keeps the one about Jonas private; the rings close, the rose dot gets its lock | Each decision is carried out | Live | `05` |
+| 6 | Julia's warm drop draws the line to Jonas; his cool drop comes back and becomes his avatar in the row; the readable memories light up and get their eye | The ACL is written and read back | Live | `06` |
+| 7 | Jonas writes "What's new in Work?"; his cool request passes his memory server to Julia's Pod; copies of the two readable memories travel back through it to him; his context card shows them "from Julia"; the rose memory does not move | `recall` for the topic Work returns the items of Julia's Pod (task 4.4) | Live | `07`, `10` |
+| 8 | Optional, if time allows: Julia opens the Work row and the card of the Lena memory | None (display only) | Live, display only | `08` |
+| 9 | Optional, outside the 90 seconds: Julia stops sharing; the line retracts; Jonas's context card stays, marked "read before access ended" | `kp share remove` takes the reader away (specification 1.5) | Live, once that command exists | `09` |
+
+Rough time budget for the video: steps 1 to 2 about 20 s, 3 to 5 about
+25 s, 6 about 15 s, 7 about 20 s, a closing view about 10 s.
+
+The decisions in step 5 and the memories in step 3 follow ADR-0014: the
+memories were written while Work had no readers, so they lie in the
+topic container; when Work gets its first reader, the owner tool lists
+those that meet a rule (here: about another person, ADR-0046). A
+declined memory moves to the private container and keeps its topic; the
+list shows it in its topic's row with a lock, because the display
+groups memories by their `topic`, not by their container.
+
+## How the demo runs
+
+Decided by Lukas on 2026-11-25 from the questions of a builder's
+reading of this specification:
+
+- **No model in the chat:** a thin adapter calls `remember` and
+  `recall` (see Chat). The only model call is the classification.
+- **The classification is the model, not the placeholder.** The story
+  needs topics and the reason "mentions another person", which the
+  placeholder of task 3.2 does not give: it holds every item back
+  without choosing a topic. Task 5.2 therefore has to be done before
+  the recording, and the provider and its cost (#67) have to be agreed
+  by both students first (Preconditions).
+- **One continuous run, an edited video.** The demo plays the whole
+  story in one run, as the live presentation on 2026-12-08 needs; the
+  90-second video is recorded from such runs and cut to remove waiting
+  (classification, writes to the Pod). A reset script empties the two
+  Pods and stores the prepared memories again through the library
+  before each run.
+- **Signed in before, off camera.** The three sign-ins of the core flow
+  (Julia's agent, Julia, Jonas's agent) are made before the run; the
+  page holds all three (task D.1). Switching between them is never on
+  screen.
+- **Every action on screen has its control.** Julia's sharing starts
+  from the share popover, not from a key the presenter presses.
+
+## Preconditions
+
+- Task 5.2 (classification by a model) done before the recording,
+  after both students agreed on the provider and its cost (#67).
+- Tasks 3.1, 4.1, 4.3 and 4.4 done (the plan's D.2 row).
+- For step 9: `kp share remove` implemented.
+
+## Product
+
+The design language, the Pod rows, the memory list and card, the review
+sheet, the popover and the context card are proposed as the starting
+point for the owner tool's interface. A chat of the product's own is
+not part of the prototype; it needs its own ADR and the choice of a
+harness (Open points).
+
+## Open points
+
+- **The review as a sheet, not a station.** ADR-0038 has a memory held
+  back for review stop at the review and move on when released. Here
+  the review is the sheet of step 4 and a waiting memory is shown by a
+  ring on its dot. This differs from ADR-0038; ADR-0050 (proposed)
+  amends it, and has to be accepted by both students before this
+  specification can be.
+- **A chat of the product's own,** with read receipts, and the harness
+  it builds on: needs an ADR (issue to open).
+- **Web app or local app** for the owner tool (#65): decides which parts
+  of the design language carry over.
+- **Topic overview** (which topics exist and who reads each): not yet
+  designed; needed for D.3.
+
+## Not verified
+
+- The cost of the gooey filter and `backdrop-filter` with several
+  scenes at once on the presenter's machine.
+- Contrast of the muted text on the strong glass, measured.
+- The drafts run in Chrome (ADR-0049); other browsers are not checked.
+
+## The drafts
+
+Self-contained HTML files, not product code; each shows one part of the
+design in motion. Open them in Chrome.
+
+| File | Shows |
+|---|---|
+| [`01-chat.html`](demo-design/01-chat.html) | Chat bubbles at the orb, ticks, the memory chip, the drop into Work |
+| [`02-store.html`](demo-design/02-store.html) | The drop out of the orb into the Pod (older Pod interior) |
+| [`03-arrival.html`](demo-design/03-arrival.html) | Arrival: the slot springs, a warm glow around the Pod |
+| [`04-labels.html`](demo-design/04-labels.html) | Labels at rest and in motion |
+| [`05-review.html`](demo-design/05-review.html) | The review before sharing, with the sheet |
+| [`06-access.html`](demo-design/06-access.html) | Access is granted on one axis; Jonas joins; eyes appear |
+| [`07-read.html`](demo-design/07-read.html) | Jonas reads; copies travel; the context card |
+| [`08-memory-item.html`](demo-design/08-memory-item.html) | The memory list and card, interactive |
+| [`09-stop-sharing.html`](demo-design/09-stop-sharing.html) | Stopping sharing; the line retracts; the context card stays |
+| [`10-memory-server.html`](demo-design/10-memory-server.html) | The memory server node: the drop pauses, the classification appears, then the arrival in the Pod |
+| [`11-share.html`](demo-design/11-share.html) | Sharing a topic from its row; the review sheet follows, flush with the Pod |

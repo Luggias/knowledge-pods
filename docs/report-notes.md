@@ -409,6 +409,28 @@ levels, worked out in ADR-0006:
   the recording; the supervisors hear why before the recordings, and
   without the core flow on 2026-11-30 both decide together what the
   video shows.
+- The demo's design (2026-11-25, Lukas, draft specification
+  `docs/spec/demo-design.md`): chosen from a series of drafts, with
+  Apple's interface guidelines, Linear, Things and Raycast as models.
+  Worth explaining: colour means a person, so a memory keeps its
+  owner's colour wherever it goes; a line exists only where access
+  exists; everything that moves is a liquid drop on a hairline; the
+  limits are shown rather than hidden (what a reader's agent has read
+  stays with it; "passing it on" is a request, not a lock). A
+  builder's reading of the draft found that the classification was
+  invisible and that the chat had no agent behind it; Lukas then chose
+  a memory server node where the classification appears, a thin
+  adapter instead of a model in the chat, and the model classification
+  (task 5.2) as a precondition of the recording. Limits to state: the
+  demo's chat stands in for a harness; the stage is one person's
+  machine in Chrome.
+- The review in the demo is a sheet (2026-11-25, Lukas, proposed):
+  the review before the first reader is a sheet beside the Pod and a
+  waiting memory a ring on its dot, not a station where held memories
+  wait, because in the story the memories already lie in the topic
+  container; the memory server stays on the path. Weighed against a
+  reduced stage without the memory server and against ADR-0038 as
+  written: ADR-0050.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own

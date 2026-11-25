@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat with ticks</title>
+<style>
+  :root {
+    --bg: #000; --card: #0c0c0e; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.86); --muted: #8e8e93;
+    --edge: rgba(255,255,255,.09); --glass: rgba(255,255,255,.07); --glass-strong: rgba(24,24,28,.78); --row: rgba(255,255,255,.075);
+    --amber: #ffb347; --coral: #ff7a59; --rose: #ff9fb6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
+  h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
+  .scene { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 0 12px; margin-bottom: 16px; overflow: hidden;
+    background-image: radial-gradient(460px 180px at 22% 35%, rgba(255,150,90,.12), transparent 70%), radial-gradient(420px 170px at 82% 60%, rgba(90,170,200,.09), transparent 70%); }
+  .scene h3 { margin: 0 24px; font-size: 15.5px; font-weight: 600; }
+  .scene p { margin: 0 24px 4px; color: var(--muted); font-size: 13px; }
+  .stage { position: relative; width: 900px; height: 400px; margin: 0 auto; transform-origin: top left; }
+  .stage > svg { position: absolute; inset: 0; width: 900px; height: 400px; overflow: visible; }
+  .name { font: 600 14px -apple-system, "SF Pro Text", sans-serif; fill: var(--ink); }
+  .role { font: 400 12.5px -apple-system, "SF Pro Text", sans-serif; fill: var(--muted); }
+
+  /* Pod (Variante 3) */
+  .pod { position: absolute; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
+  .pod-name { position: absolute; width: 230px; text-align: center; }
+  .pod-name b { display: block; font: 600 14px -apple-system, sans-serif; } .pod-name span { font-size: 12.5px; color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); height: 38px; }
+  .row.simple { height: 32px; }
+  .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); }
+  .dots { display: flex; gap: 10px; align-items: center; min-width: 9px; }
+  .dot { position: relative; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .dot.amber { background: var(--amber); }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
+  .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20;
+    background: linear-gradient(135deg, var(--amber), var(--coral)); }
+
+  /* Chat */
+  .chat { position: absolute; border-radius: 22px; background: var(--glass-strong);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.45); }
+  .chat-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.07); font: 600 13px -apple-system, sans-serif; color: var(--ink-2); }
+  .chat-head i { width: 10px; height: 10px; border-radius: 50%; background: conic-gradient(from 0deg, #ff8a4c, #ff6fb0, #a774ff, #4cc3ff, #8fe3b0, #ff8a4c); }
+  .chat-head span { font-weight: 400; color: var(--muted); }
+  .msgs { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 82%; padding: 8px 12px; border-radius: 18px; font-size: 13.5px; line-height: 1.35; opacity: 0; transform: translateY(6px); }
+  .bubble.me { align-self: flex-end; background: linear-gradient(135deg, #ffb347, #ff8a5c); color: #2a1408; border-bottom-right-radius: 6px; }
+  .bubble.agent { align-self: flex-start; background: rgba(255,255,255,.10); color: var(--ink); border-bottom-left-radius: 6px; }
+  .meta { align-self: flex-end; display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-top: -4px; opacity: 0; }
+  .ticks { position: relative; width: 18px; height: 11px; }
+  .ticks svg { position: absolute; inset: 0; width: 18px; height: 11px; }
+  .typing { align-self: flex-start; display: flex; gap: 4px; padding: 10px 12px; border-radius: 18px; background: rgba(255,255,255,.08); opacity: 0; }
+  .typing b { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .memchip { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 9px 3px 7px; border-radius: 10px; background: rgba(255,179,71,.14); color: #ffcf9e; font: 500 11.5px -apple-system, sans-serif; }
+  .memchip i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .input { margin: 0 12px 12px; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 16px; background: rgba(255,255,255,.07); }
+  .input .field { flex: 1; font-size: 13px; color: var(--ink); min-height: 18px; white-space: nowrap; overflow: hidden; }
+  .input .field.placeholder { color: var(--muted); }
+  .input .send { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #ffb347, #ff8a5c); display: grid; place-items: center; }
+  .caret { display: inline-block; width: 1px; height: 14px; background: var(--ink); vertical-align: -2px; margin-left: 1px; }
+
+  /* Blasen ohne Fenster (B) */
+  .floating { position: absolute; width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  .floating .bubble { max-width: 100%; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+  .floating .bubble.agent { background: rgba(40,40,46,.85); box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), 0 10px 24px rgba(0,0,0,.35); }
+
+  .controls { margin-top: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .note { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chat with ticks</h1>
+  <p class="lead">Julia tells her agent something. One tick: sent. Two ticks in her orb's colours: her agent has read it. It replies with a small memory chip, and the drop carries the memory into the Work row. The chat stands in for any harness.</p>
+  <section class="scene" data-mode="float"><h3>Bubbles at the orb</h3><p>No window; the messages float as bubbles above Julia's orb.</p><div class="stage"></div></section>
+
+  <div class="controls">
+    <button id="toggle" type="button">Pause</button>
+    <button id="slow" type="button">Slow</button>
+    <span class="note">Draft, not product code.</span>
+  </div>
+</main>
+
+<template id="pod-tpl">
+  <div class="pod">
+    <div class="row arbeit"><div class="topic">Work</div><div class="dots"><i class="dot amber" style="opacity:0"></i></div><span class="sep"></span><span class="av">J</span></div>
+    <div class="row simple"><div class="topic">Project</div><span class="av">J</span></div>
+    <div class="row simple"><div class="topic">Personal</div><span class="av">J</span></div>
+  </div>
+  <div class="pod-name"><b>Julia</b><span>Pod</span></div>
+</template>
+<template id="ticks-tpl">
+  <span class="ticks"><svg viewBox="0 0 18 11" aria-hidden="true">
+    <defs><linearGradient id="TG" x1="0" x2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset=".35" stop-color="#ff6fb0"/><stop offset=".65" stop-color="#a774ff"/><stop offset="1" stop-color="#4cc3ff"/></linearGradient></defs>
+    <path class="t1" d="M1.5 6l2.8 2.8L10 2.5" fill="none" stroke="#8e8e93" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="t2" d="M7 6.6l2.2 2.2L15.5 2.5" fill="none" stroke="#8e8e93" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+  </svg></span>
+</template>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CYCLE = 10400, TEXT = "Merk dir: We only deploy on Tuesdays.";
+  let SPEED = 1, paused = false;
+  const AMBER = ["#ffc56b", "#ffb347"];
+  const el = (name, attrs, parent) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent && parent.appendChild(e); return e; };
+  const h = (tag, cls, parent, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; parent && parent.appendChild(e); return e; };
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ramp = (now, a, b) => clamp((now - a) / (b - a));
+  const spring = (t) => (t <= 0 || t >= 1 ? 0 : Math.exp(-5.5 * t) * Math.sin(Math.PI * 2.2 * t) / 0.62);
+  const bell = (t, r, hd, f) => t < 0 ? 0 : t < r ? t / r : t < r + hd ? 1 : Math.max(0, 1 - (t - r - hd) / f);
+
+  function makeFlow(svg, defs, id, d, colors) {
+    const grad = el("linearGradient", { id: `g-${id}`, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+    el("stop", { offset: "0%", "stop-color": colors[0] }, grad); el("stop", { offset: "100%", "stop-color": colors[1] }, grad);
+    const goo = el("filter", { id: `goo-${id}`, x: "-10%", y: "-60%", width: "120%", height: "220%", "color-interpolation-filters": "sRGB" }, defs);
+    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: "3", result: "b" }, goo);
+    el("feColorMatrix", { in: "b", mode: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -6" }, goo);
+    const path = el("path", { d, fill: "none", stroke: "none" }, svg);
+    const length = path.getTotalLength();
+    const trail = Array.from({ length: 22 }, () => el("path", { d, fill: "none", "stroke-linecap": "round", stroke: `url(#g-${id})` }, svg));
+    const g = el("g", { filter: `url(#goo-${id})` }, svg);
+    const neck = Array.from({ length: 4 }, () => el("path", { d, fill: "none", "stroke-linecap": "round", stroke: colors[1] }, g));
+    const bead = el("circle", { r: 0, fill: `url(#g-${id})` }, g);
+    return { path, length, trail, neck, bead };
+  }
+  const seg = (p, length, from, to) => {
+    const a = Math.max(0, from), b = Math.min(length, to);
+    if (b <= a) { p.setAttribute("stroke-width", 0); return false; }
+    p.setAttribute("stroke-dasharray", `${(b - a).toFixed(2)} ${length}`); p.setAttribute("stroke-dashoffset", (-a).toFixed(2)); return true;
+  };
+  function drawFlow(f, k, fade) {
+    const moving = k > 0 && k < 1 && !reduce;
+    const at = ease(k) * f.length;
+    const p = f.path.getPointAtLength(at);
+    f.bead.setAttribute("cx", p.x.toFixed(2)); f.bead.setAttribute("cy", p.y.toFixed(2));
+    f.bead.setAttribute("r", moving ? (6 * Math.min(1, k / 0.08, (1 - k) / 0.08)).toFixed(2) : 0);
+    f.neck.forEach((n, i) => { if (moving && seg(n, f.length, at - (i + 1) * 7, at - i * 7)) n.setAttribute("stroke-width", (4.6 - i * 0.85).toFixed(2)); else n.setAttribute("stroke-width", 0); });
+    f.trail.forEach((piece, i) => {
+      const q = i / f.trail.length;
+      if (reduce || k <= 0 || !seg(piece, f.length, at - (i + 1) * (140 / f.trail.length), at - i * (140 / f.trail.length))) { piece.setAttribute("stroke-width", 0); return; }
+      piece.setAttribute("stroke-width", (2.3 - 1.4 * q).toFixed(2));
+      piece.setAttribute("opacity", (Math.pow(1 - q, 1.5) * 0.9 * fade).toFixed(3));
+    });
+  }
+
+  function buildChat(container, mode) {
+    const box = mode === "window" ? h("div", "chat", container) : h("div", "floating", container);
+    let msgs = box;
+    if (mode === "window") {
+      h("div", "chat-head", box, "<i></i>Julia's agent <span>in any harness</span>");
+      msgs = h("div", "msgs", box);
+    }
+    const me = h("div", "bubble me", msgs, TEXT);
+    const meta = h("div", "meta", msgs);
+    meta.appendChild(document.getElementById("ticks-tpl").content.cloneNode(true));
+    const typing = h("div", "typing", msgs, "<b></b><b></b><b></b>");
+    const reply = h("div", "bubble agent", msgs, `Saved under Work.<br><span class="memchip"><i></i>We only deploy on Tuesdays</span>`);
+    let field = null;
+    if (mode === "window") {
+      const input = h("div", "input", box);
+      field = h("div", "field placeholder", input, "Message your agent");
+      h("div", "send", input, '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 8.5V1.8M2 4.5L5 1.5l3 3" fill="none" stroke="#2a1408" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    }
+    return { box, me, meta, t1: meta.querySelector(".t1"), t2: meta.querySelector(".t2"), typing, typingDots: [...typing.querySelectorAll("b")], reply, field };
+  }
+
+  function setup(sec, id) {
+    const mode = sec.dataset.mode;
+    const stage = sec.querySelector(".stage");
+    const svg = el("svg", { viewBox: "0 0 900 400", "aria-hidden": "true" }, stage);
+    stage.appendChild(document.getElementById("pod-tpl").content.cloneNode(true));
+    const q = (s) => stage.querySelector(s);
+    const podEl = q(".pod"), nameEl = q(".pod-name");
+    const podLeft = mode === "window" ? 600 : 560;
+    podEl.style.left = nameEl.style.left = `${podLeft}px`;
+    podEl.style.top = mode === "window" ? "130px" : "196px";
+    const chat = buildChat(stage, mode);
+    if (mode === "window") { chat.box.style.left = "24px"; chat.box.style.top = "18px"; chat.box.style.width = "330px"; chat.box.style.height = "322px"; chat.box.style.display = "flex"; chat.box.style.flexDirection = "column"; chat.box.querySelector(".msgs").style.flex = "1"; }
+    else { chat.box.style.left = "40px"; chat.box.style.top = "14px"; }
+
+    const fit = () => { const s = Math.min(1, sec.clientWidth / 900); stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * 400}px`; };
+    addEventListener("resize", fit); fit();
+    const base = stage.getBoundingClientRect(), sc = base.width / 900;
+    const pod = podEl.getBoundingClientRect(), row = q(".arbeit").getBoundingClientRect();
+    const P = { left: (pod.left - base.left) / sc, bottom: (pod.bottom - base.top) / sc, rowY: (row.top + row.height / 2 - base.top) / sc };
+    nameEl.style.top = `${P.bottom + 12}px`;
+    const J = mode === "window" ? { x: 410, y: P.rowY, r: 30 } : { x: 190, y: P.rowY, r: 30 };
+
+    const defs = el("defs", {}, svg);
+    if (mode === "window") el("path", { d: `M 354 ${J.y} H ${J.x - J.r}`, fill: "none", stroke: "rgba(245,245,247,.12)", "stroke-width": 1.25, "stroke-dasharray": "2 4" }, svg);
+    const lineD = mode === "window" ? `M ${J.x + J.r} ${J.y} H ${P.left}` : `M ${J.x + J.r} ${J.y} H ${P.left}`;
+    el("path", { d: lineD, fill: "none", stroke: "rgba(245,245,247,.14)", "stroke-width": 1.25 }, svg);
+    const flow = makeFlow(svg, defs, `${id}-f`, lineD, AMBER);
+
+    const clip = el("clipPath", { id: `oc-${id}` }, defs); el("circle", { cx: J.x, cy: J.y, r: J.r }, clip);
+    const blur = el("filter", { id: `ob-${id}`, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs); el("feGaussianBlur", { stdDeviation: "9" }, blur);
+    const aura = el("circle", { cx: J.x, cy: J.y, r: J.r + 12, opacity: 0.07, filter: `url(#ob-${id})` }, svg);
+    const g = el("g", { "clip-path": `url(#oc-${id})` }, svg);
+    const baseC = el("circle", { cx: J.x, cy: J.y, r: J.r }, g);
+    const spin = el("g", { filter: `url(#ob-${id})` }, g);
+    const b1 = el("circle", { cx: J.x - 11, cy: J.y - 15, r: 21 }, spin), b2 = el("circle", { cx: J.x + 15, cy: J.y + 13, r: 19 }, spin);
+    el("circle", { cx: J.x - 8, cy: J.y - 11, r: 8, fill: "#fff", opacity: 0.5, filter: `url(#ob-${id})` }, g);
+    el("circle", { cx: J.x, cy: J.y, r: J.r - 0.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.3 }, svg);
+    const t1 = el("text", { x: J.x, y: J.y + 56, "text-anchor": "middle", class: "name" }, svg); t1.textContent = "Julia";
+    const t2 = el("text", { x: J.x, y: J.y + 73, "text-anchor": "middle", class: "role" }, svg); t2.textContent = "Agent";
+    return { mode, chat, flow, orb: { c: J, aura, baseC, spin, b1, b2 }, amber: q(".pod .dot.amber") };
+  }
+
+  const show = (node, k, dy = 6) => { node.style.opacity = k.toFixed(3); node.style.transform = `translateY(${(dy * (1 - k)).toFixed(1)}px)`; };
+  function draw(s, now) {
+    const o = s.orb, hue = reduce ? 20 : (now / 40) % 360;
+    o.baseC.setAttribute("fill", `hsl(${hue}, 92%, 62%)`); o.b1.setAttribute("fill", `hsl(${(hue + 120) % 360}, 90%, 66%)`);
+    o.b2.setAttribute("fill", `hsl(${(hue + 220) % 360}, 90%, 62%)`); o.aura.setAttribute("fill", `hsl(${(hue + 60) % 360}, 90%, 62%)`);
+    o.spin.setAttribute("transform", `rotate(${reduce ? 0 : ((now / 60) % 360).toFixed(2)} ${o.c.x} ${o.c.y})`);
+    const t = reduce ? 8000 : now % CYCLE;
+    const reset = 1 - ramp(t, 9600, 10300);
+    const c = s.chat;
+
+    if (c.field) {
+      const n = Math.floor(TEXT.length * ramp(t, 300, 1500));
+      const sent = t > 1650;
+      if (sent || n === 0) { c.field.className = "field placeholder"; c.field.textContent = "Message your agent"; }
+      else { c.field.className = "field"; c.field.innerHTML = TEXT.slice(0, n) + '<span class="caret"></span>'; }
+    }
+    show(c.me, ease(ramp(t, 1650, 1950)) * reset);
+    c.meta.style.opacity = (ramp(t, 1900, 2100) * reset).toFixed(3);
+    const read = ramp(t, 2500, 2800);
+    c.t2.setAttribute("opacity", read.toFixed(3));
+    const col = read > 0.5 ? "url(#TG)" : "#8e8e93";
+    c.t1.setAttribute("stroke", col); c.t2.setAttribute("stroke", col);
+    o.aura.setAttribute("opacity", (0.07 + 0.22 * bell((t - 2500) / 900, 0.25, 0.1, 0.65)).toFixed(3));
+    const typing = bell((t - 3000) / 1100, 0.15, 0.7, 0.15) * reset;
+    c.typing.style.opacity = typing.toFixed(3);
+    c.typing.style.display = t > 4150 ? "none" : "flex";
+    c.typingDots.forEach((d, i) => d.style.opacity = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 140 - i * 0.9))).toFixed(3));
+    show(c.reply, ease(ramp(t, 4100, 4450)) * reset);
+    const k = ramp(t, 4700, 6400);
+    drawFlow(s.flow, k, t < 6400 ? 1 : Math.max(0, 1 - (t - 6400) / 800));
+    const land = ease(ramp(t, 6300, 6600)) * reset;
+    s.amber.style.opacity = land.toFixed(3);
+    s.amber.style.transform = `scale(${(land * (1 + 0.4 * (reduce ? 0 : spring((t - 6400) / 650)))).toFixed(3)})`;
+  }
+
+  const scenes = [...document.querySelectorAll(".scene")].map((sec, i) => setup(sec, `s${i}`));
+  let clock = 0, last = performance.now();
+  (function frame(now) { const dt = now - last; last = now; if (!paused) clock += dt / SPEED; scenes.forEach((s) => draw(s, clock)); requestAnimationFrame(frame); })(performance.now());
+  document.getElementById("toggle").addEventListener("click", (e) => { paused = !paused; e.currentTarget.textContent = paused ? "Resume" : "Pause"; });
+  document.getElementById("slow").addEventListener("click", (e) => { SPEED = SPEED === 1 ? 2 : 1; e.currentTarget.textContent = SPEED === 2 ? "Normal" : "Slow"; });
+})();
+</script>
+</body>
+</html>
