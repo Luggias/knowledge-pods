@@ -8,7 +8,7 @@ read_when:
 
 # 0038. A demo web app for the presentation
 
-- Status: proposed
+- Status: accepted (Lukas and Amelia, 2026-11-25, review of PR #106)
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; decided by Lukas while planning the demo
@@ -140,7 +140,10 @@ Data:
   (specification 1.5) or written by hand.
 - Prepared parts are shown like live ones, without a label. Lukas
   kept this on 2026-11-25 against Amelia's review, which asked to
-  label them or to allow recordings only (Pros and cons).
+  label them or to allow recordings only (Pros and cons). Amelia
+  accepted it on one condition, which holds: no prepared screen shows
+  a function as working that the prototype does not have on the day
+  of the recording.
 - The demo reimplements no rule. Prepared data are display data only;
   a decision such as which items are held back always comes from the
   libraries or from a recording of them.
@@ -221,7 +224,10 @@ Who:
 - There is no fallback for the core flow (Lukas, 2026-11-25): if it
   does not run in the browser by the recordings for the video (about
   2026-11-30), the video of 2026-12-02 cannot show the core feature
-  live.
+  live. If so, both students decide together on 2026-11-30 what the
+  video shows.
+- The supervisors asked to put the UI on hold (#39); they hear why
+  before the recordings.
 - The demo's sign-in uses a `fetch` of the browser, which follows
   redirects (ADR-0048, Limits); it reads through `core`, which refuses
   a 3xx, and runs against the local server only.

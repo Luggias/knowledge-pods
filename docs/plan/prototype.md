@@ -188,7 +188,7 @@ errors, examples.
 
 ### Demo app for the presentation (in parallel, recordings for the video by 2026-11-30, presentation on 2026-12-08)
 
-Rests on ADR-0038 (proposed); blocked until it is accepted. Built by
+Rests on ADR-0038 (accepted 2026-11-25). Built by
 Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Task | Rests on | Done when |

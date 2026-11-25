@@ -403,7 +403,12 @@ levels, worked out in ADR-0006:
   is no fallback for the core flow; and he builds the demo and takes
   the evaluation. Limits to state: prepared screens are unlabelled and
   may be written by hand, and without the core flow by about
-  2026-11-30 the video cannot show it live.
+  2026-11-30 the video cannot show it live. Amelia accepted ADR-0038
+  on 2026-11-25 on the condition that no prepared screen shows a
+  function as working that the prototype does not have on the day of
+  the recording; the supervisors hear why before the recordings, and
+  without the core flow on 2026-11-30 both decide together what the
+  video shows.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
