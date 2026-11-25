@@ -60,6 +60,30 @@ function webId(value: string): string {
   return parsed.href;
 }
 
+// The address of a topic container, normalised once and used for every
+// request and every IRI in the ACL alike: an address written otherwise
+// (dot segments, a character that would end an IRI in Turtle) must
+// neither govern another address nor add a block.
+function container(topicUrl: string): string {
+  const parsed = new URL(topicUrl);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+    throw new TypeError(`${topicUrl} is no http or https address`);
+  parsed.hash = "";
+  parsed.search = "";
+  if (!parsed.pathname.endsWith("/"))
+    throw new TypeError(`${topicUrl} is no container`);
+  return parsed.href;
+}
+
+// The ACL's address, normalised, on the topic's own origin.
+function aclOf(topic: string, aclUrl: string): string {
+  const parsed = new URL(aclUrl);
+  if (parsed.origin !== new URL(topic).origin)
+    throw new TypeError(`${aclUrl} is not on the origin of ${topic}`);
+  parsed.hash = "";
+  return parsed.href;
+}
+
 function checked(access: TopicAccess): TopicAccess {
   const unique = (values: string[]) => [...new Set(values.map(webId))];
   return {
@@ -117,8 +141,10 @@ export async function topicAcl(
   topicUrl: string,
   aclUrl: string,
 ): Promise<string> {
-  const writer = new Writer({ prefixes: { acl: aclNs }, baseIRI: aclUrl });
-  writer.addQuads(quads(checked(access), topicUrl, aclUrl));
+  const topic = container(topicUrl);
+  const acl = aclOf(topic, aclUrl);
+  const writer = new Writer({ prefixes: { acl: aclNs }, baseIRI: acl });
+  writer.addQuads(quads(checked(access), topic, acl));
   return new Promise((resolve, reject) => {
     writer.end((error, result: string) => {
       if (error) reject(error);
@@ -144,7 +170,7 @@ export async function readTopicAcl(
   fetchFn: typeof fetch,
   topicUrl: string,
 ): Promise<TopicAclRead> {
-  const address = await aclAddress(fetchFn, topicUrl);
+  const address = await aclAddress(fetchFn, container(topicUrl));
   if (address.status !== "ok") return address;
   const result = await read(fetchFn, address.url);
   if (result.status === "not-found") return { status: "none" };
@@ -164,9 +190,10 @@ export async function writeTopicAcl(
   options: WriteTopicAclOptions,
 ): Promise<TopicAclWrite> {
   const wanted = checked(access);
-  const address = await aclAddress(fetchFn, topicUrl);
+  const topic = container(topicUrl);
+  const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
-  const turtle = await topicAcl(wanted, topicUrl, address.url);
+  const turtle = await topicAcl(wanted, topic, address.url);
   const written = await write(fetchFn, address.url, turtle, {
     contentType: "text/turtle",
     ...(options.basedOn === "none"

@@ -2,6 +2,7 @@
 // containers and their ACL"; ADR-0003, ADR-0005, ADR-0006): the owner
 // with control, the owner's agents reading and writing, and every
 // individual reader, person and agent, reading only.
+import { Parser } from "n3";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
@@ -193,4 +194,55 @@ test("a WebID that is no http or https address is thrown before anything is writ
   expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
     status: "none",
   });
+});
+
+// Security review of the branch: the topic address goes into the ACL,
+// so it is normalised once and must name a container (spec 1.2).
+test("a topic address with characters that end an IRI cannot add a block", async () => {
+  const url = await topic();
+  // Without "#", which would start a fragment and cut the address; the
+  // address still ends with "/", so it passes as a container.
+  const crafted = `${url}> . <urn:injected> <urn:grants> <urn:everyone> . <x/`;
+  const quads = new Parser({ baseIRI: `${url}.acl` }).parse(
+    await topicAcl(access([]), crafted, `${url}.acl`),
+  );
+  // Only the two blocks of the owner and the owner's agents, with the
+  // terms of an authorization; the crafted text is one address.
+  expect(new Set(quads.map((q) => q.subject.value))).toEqual(
+    new Set([`${url}.acl#owner`, `${url}.acl#agents`]),
+  );
+  for (const q of quads)
+    expect(q.predicate.value).toMatch(
+      /^http:\/\/www\.w3\.org\/(ns\/auth\/acl#|1999\/02\/22-rdf-syntax-ns#type$)/,
+    );
+  // A fragment never reaches the ACL.
+  const withFragment = await topicAcl(
+    access([]),
+    `${url}x/#> . <urn:a> <urn:b> <urn:c`,
+    `${url}.acl`,
+  );
+  expect(withFragment).not.toContain("urn:a");
+});
+
+test("a topic address that is no container is thrown before anything is written", async () => {
+  const url = await topic();
+  await expect(
+    writeTopicAcl(sessions.owner.fetch, `${url}item.txt`, access([]), {
+      basedOn: "none",
+    }),
+  ).rejects.toThrow(TypeError);
+});
+
+test("a topic address written with dot segments governs the address it names", async () => {
+  const url = await topic();
+  const name = url.split("/").at(-2) ?? "";
+  const roundabout = url.replace(`${name}/`, `x/../${name}/`);
+  const result = await writeTopicAcl(
+    sessions.owner.fetch,
+    roundabout,
+    access([agents.reader.webId]),
+    { basedOn: "none" },
+  );
+  expect(result).toEqual({ status: "written" });
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
 });
