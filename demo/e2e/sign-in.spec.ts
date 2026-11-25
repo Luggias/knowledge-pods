@@ -9,8 +9,9 @@ import { solidServer } from "../scripts/seed.ts";
 const [ana, ben] = people;
 const pod = (name: string) => `${solidServer}${name}/`;
 const personId = (name: string) => `${pod(name)}profile/card#me`;
-const agentId = (name: string) =>
-  `${pod(name)}knowledge-pods/agents/default#id`;
+const agentDocument = (name: string) =>
+  `${pod(name)}knowledge-pods/agents/default`;
+const agentId = (name: string) => `${agentDocument(name)}#id`;
 // The app folder: private to the owner, unlike the Pod's public root.
 const folder = (name: string) => `${pod(name)}knowledge-pods/`;
 
@@ -58,24 +59,78 @@ async function signInAs(
   await expect(region.getByTestId("webid")).toHaveText(webId);
 }
 
+const region = (page: Page, role: string) =>
+  page.getByRole("region", { name: role, exact: true });
+
 test.describe("sign-in", () => {
   test("a person signs in and the page reads their Pod", async ({ page }) => {
     await page.goto("/");
     await signInAs(page, "Ana", ana, personId("ana"));
-    const region = page.getByRole("region", { name: "Ana", exact: true });
-    await region.getByRole("button", { name: "Read Pod" }).click();
-    await expect(region.getByTestId("status")).toHaveText(
+    const person = region(page, "Ana");
+    await person.getByRole("button", { name: "Read Pod" }).click();
+    await expect(person.getByTestId("status")).toHaveText([
       `GET ${folder("ana")}: 200`,
-    );
-    await expect(region.getByTestId("body")).toContainText("agents/");
+    ]);
+    await expect(person.getByTestId("body").first()).toContainText("agents/");
   });
 
-  test("the consent page offers the agent's WebID", async ({ page }) => {
+  test("an agent signs in with the WebID chosen at the consent page and reads its document", async ({
+    page,
+  }) => {
     await page.goto("/");
     await signInAs(page, "Ana's agent", ana, agentId("ana"));
+    const agent = region(page, "Ana's agent");
+    await expect(agent.getByTestId("webid")).toHaveText(agentId("ana"));
+    await agent.getByRole("button", { name: "Read Pod" }).click();
+    await expect(agent.getByTestId("status")).toHaveText([
+      `GET ${agentDocument("ana")}: 200`,
+      `GET ${folder("ana")}: 403`,
+    ]);
+    await expect(agent.getByTestId("body").first()).toContainText(
+      personId("ana"),
+    );
+  });
+
+  test("while one sign-in runs, the others cannot start", async ({ page }) => {
+    await page.goto("/");
+    const opened = page.waitForEvent("popup");
+    await region(page, "Ana's agent")
+      .getByRole("button", { name: "Sign in" })
+      .click();
+    const popup = await opened;
+    for (const role of ["Ana", "Ben's agent"]) {
+      await expect(
+        region(page, role).getByRole("button", { name: "Sign in" }),
+      ).toBeDisabled();
+    }
+    await popup.close();
+  });
+
+  test("a sign-in refused at the consent page says so", async ({ page }) => {
+    await page.goto("/");
+    const opened = page.waitForEvent("popup");
+    const agent = region(page, "Ana's agent");
+    await agent.getByRole("button", { name: "Sign in" }).click();
+    const popup = await opened;
+    await popup.getByLabel("Email").fill(ana.email);
+    await popup.getByLabel("Password").fill(ana.password);
+    await popup.getByRole("button", { name: "Log in" }).click();
     await expect(
-      page.getByRole("region", { name: "Ana's agent" }).getByTestId("webid"),
-    ).toHaveText(agentId("ana"));
+      popup.getByLabel(agentId("ana"), { exact: true }),
+    ).toBeVisible();
+    await popup.getByRole("button", { name: "Cancel" }).click();
+    await expect(agent.getByRole("alert")).toContainText("access_denied");
+    await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  });
+
+  test("a sign-in window closed by hand says so", async ({ page }) => {
+    await page.goto("/");
+    const opened = page.waitForEvent("popup");
+    const agent = region(page, "Ana's agent");
+    await agent.getByRole("button", { name: "Sign in" }).click();
+    await (await opened).close();
+    await expect(agent.getByRole("alert")).toContainText("closed");
+    await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
   test("one page holds the three sign-ins of the core flow", async ({
@@ -86,28 +141,33 @@ test.describe("sign-in", () => {
     await signInAs(page, "Ana", ana, personId("ana"));
     await signInAs(page, "Ben's agent", ben, agentId("ben"));
 
-    // Each region still holds its own sign-in.
-    const expected: [string, string, string, number][] = [
-      ["Ana's agent", agentId("ana"), folder("ana"), 403],
-      ["Ana", personId("ana"), folder("ana"), 200],
-      ["Ben's agent", agentId("ben"), folder("ben"), 403],
+    // Each region still holds its own sign-in. The server tells them
+    // apart: only the person may read the app folder; an agent has no
+    // rights there until the owner grants them (specification 1.3,
+    // steps 7 to 10, not part of the seed). A shared sign-in would get
+    // the same answers in every region.
+    const expected: [string, string, string[]][] = [
+      [
+        "Ana's agent",
+        agentId("ana"),
+        [`GET ${agentDocument("ana")}: 200`, `GET ${folder("ana")}: 403`],
+      ],
+      ["Ana", personId("ana"), [`GET ${folder("ana")}: 200`]],
+      [
+        "Ben's agent",
+        agentId("ben"),
+        [`GET ${agentDocument("ben")}: 200`, `GET ${folder("ben")}: 403`],
+      ],
     ];
     for (const [role, webId] of expected) {
-      await expect(
-        page
-          .getByRole("region", { name: role, exact: true })
-          .getByTestId("webid"),
-      ).toHaveText(webId);
+      await expect(region(page, role).getByTestId("webid")).toHaveText(webId);
     }
-    // The server tells them apart: only the person may read the app
-    // folder; an agent has no rights there until the owner grants them
-    // (specification 1.3, steps 7 to 10, not part of the seed). A shared
-    // sign-in would get the same answer three times.
-    for (const [role, , url, status] of expected) {
-      const region = page.getByRole("region", { name: role, exact: true });
-      await region.getByRole("button", { name: "Read Pod" }).click();
-      await expect(region.getByTestId("status")).toHaveText(
-        `GET ${url}: ${status}`,
+    for (const [role, , statuses] of expected) {
+      await region(page, role)
+        .getByRole("button", { name: "Read Pod" })
+        .click();
+      await expect(region(page, role).getByTestId("status")).toHaveText(
+        statuses,
       );
     }
   });

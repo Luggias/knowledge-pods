@@ -19,6 +19,7 @@ interface Person {
 interface Controls {
   account: {
     create?: string;
+    logout: string;
     pod: string;
     webId: string;
     clientCredentials: string;
@@ -29,19 +30,23 @@ interface Controls {
 const json = { "content-type": "application/json" };
 const turtle = { "content-type": "text/turtle" };
 
+// The error of a failed request, with the server's explanation.
+async function failure(response: Response): Promise<Error> {
+  const text = (await response.text()).slice(0, 300);
+  return new Error(
+    `Solid server: ${response.status} for ${response.url}${text ? `: ${text}` : ""}`,
+  );
+}
+
 // Reads a JSON answer and reports the status if the request failed.
 async function answer<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    throw new Error(`Solid server: ${response.status} for ${response.url}`);
-  }
+  if (!response.ok) throw await failure(response);
   return (await response.json()) as T;
 }
 
 async function written(response: Response): Promise<void> {
+  if (!response.ok) throw await failure(response);
   await response.body?.cancel();
-  if (!response.ok) {
-    throw new Error(`Solid server: ${response.status} for ${response.url}`);
-  }
 }
 
 async function controls(token?: string): Promise<Controls> {
@@ -54,7 +59,12 @@ async function controls(token?: string): Promise<Controls> {
   return index.controls;
 }
 
-// Signs in to the account, or creates the account with its Pod first.
+// Signs in to the account, or creates it. The server answers an unknown
+// email and a wrong password alike (403), so as not to tell a stranger
+// which emails exist; an account is created on 403 only, and if the
+// email turns out to be taken, the script stops rather than going on
+// with the wrong account. The empty account it created then stays; the
+// server offers no way to delete it.
 async function account(person: Person): Promise<string> {
   const anonymous = await controls();
   const login = await fetch(anonymous.password.login, {
@@ -65,6 +75,7 @@ async function account(person: Person): Promise<string> {
   if (login.ok) {
     return (await answer<{ authorization: string }>(login)).authorization;
   }
+  if (login.status !== 403) throw await failure(login);
   await login.body?.cancel();
 
   const created = await answer<{ authorization: string }>(
@@ -72,22 +83,50 @@ async function account(person: Person): Promise<string> {
   );
   const token = created.authorization;
   const own = await controls(token);
-  const headers = { authorization: `CSS-Account-Token ${token}`, ...json };
-  await written(
-    await fetch(own.password.create, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ email: person.email, password: person.password }),
-    }),
+  const password = await fetch(own.password.create, {
+    method: "POST",
+    headers: { authorization: `CSS-Account-Token ${token}`, ...json },
+    body: JSON.stringify({ email: person.email, password: person.password }),
+  });
+  if (!password.ok) {
+    const error = await failure(password);
+    await logOut(token, own);
+    throw new Error(
+      `${person.email} exists with another password than seed.json's ` +
+        `(${error.message})`,
+    );
+  }
+  await password.body?.cancel();
+  return token;
+}
+
+// Creates the person's Pod unless the account has it already.
+async function ensurePod(
+  token: string,
+  own: Controls,
+  person: Person,
+): Promise<void> {
+  const authorization = `CSS-Account-Token ${token}`;
+  const { pods } = await answer<{ pods: Record<string, string> }>(
+    await fetch(own.account.pod, { headers: { authorization } }),
   );
+  if (`${solidServer}${person.pod}/` in pods) return;
   await written(
     await fetch(own.account.pod, {
       method: "POST",
-      headers,
+      headers: { authorization, ...json },
       body: JSON.stringify({ name: person.pod }),
     }),
   );
-  return token;
+}
+
+async function logOut(token: string, own: Controls): Promise<void> {
+  await written(
+    await fetch(own.account.logout, {
+      method: "POST",
+      headers: { authorization: `CSS-Account-Token ${token}` },
+    }),
+  );
 }
 
 // Writes `agents/`, its ACL and the agent document, signed in as the
@@ -111,6 +150,7 @@ async function agentDocuments(
     }),
   );
   const session = new Session();
+  let failed: unknown;
   try {
     await session.login({
       clientId: credentials.id,
@@ -119,10 +159,15 @@ async function agentDocuments(
       tokenType: "DPoP",
     });
     // In this order, so that the document is never there without its
-    // rules.
-    await written(
-      await session.fetch(agents, { method: "PUT", headers: turtle }),
-    );
+    // rules. A container left by an earlier run that stopped half way
+    // answers 409, since CSS does not replace a container by PUT; the
+    // ACL and the document are written again.
+    const container = await session.fetch(agents, {
+      method: "PUT",
+      headers: turtle,
+    });
+    if (container.status !== 409) await written(container);
+    else await container.body?.cancel();
     // The ACL of agents/ (specification 1.3): documents public, the
     // container not listable.
     await written(
@@ -160,20 +205,47 @@ async function agentDocuments(
         ].join("\n"),
       }),
     );
-  } finally {
-    await session.logout();
-    await written(
-      await fetch(credentials.resource, {
-        method: "DELETE",
-        headers: { authorization: `CSS-Account-Token ${token}` },
-      }),
-    );
+  } catch (error) {
+    failed = error;
+  }
+  // The client credentials go in any case, and a failure to delete them
+  // does not hide the error that came first.
+  await session.logout().catch(() => undefined);
+  const removed = await fetch(credentials.resource, {
+    method: "DELETE",
+    headers: { authorization: `CSS-Account-Token ${token}` },
+  });
+  if (!removed.ok) {
+    const error = await failure(removed);
+    if (failed === undefined) throw error;
+    console.error(`Temporary client credentials left: ${error.message}`);
+  } else {
+    await removed.body?.cancel();
+  }
+  if (failed !== undefined) {
+    throw failed instanceof Error
+      ? failed
+      : new Error("Writing the agent failed.", { cause: failed });
   }
 }
 
 async function seedPerson(person: Person): Promise<void> {
   const token = await account(person);
   const own = await controls(token);
+  try {
+    await ensurePod(token, own, person);
+    await defaultAgent(token, own, person);
+  } finally {
+    await logOut(token, own);
+  }
+}
+
+// The default agent, by steps 2 to 5 of "Creating an agent".
+async function defaultAgent(
+  token: string,
+  own: Controls,
+  person: Person,
+): Promise<void> {
   const pod = `${solidServer}${person.pod}/`;
   const agents = `${pod}knowledge-pods/agents/`;
   const agent = `${agents}default#id`;

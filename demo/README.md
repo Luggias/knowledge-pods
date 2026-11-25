@@ -52,27 +52,39 @@ the page holds the sign-in for as long as it is open.
 The window is what lets one page hold three sign-ins: the Inrupt
 library keeps a session's keys in memory, so a sign-in that leaves the
 page would lose the others. The window passes the server's answer back
-to the page, which completes the sign-in itself.
+to the page, which completes the sign-in itself. One sign-in runs at a
+time; a refused sign-in or a window closed by hand shows why.
 
 "Read Pod" reads the app folder `knowledge-pods/` of the role's
-person. The person reads it (200); an agent is refused (403) until the
+person, and for an agent first its own document, which is public. The
+person reads the folder (200); an agent is refused (403) until the
 owner grants it access, which the seed does not do.
 
 ## Tests
 
 The browser tests (ADR-0049) drive the installed Google Chrome and
 download no browser. They need the local Solid server running; they
-seed it and start and stop Vite themselves:
+seed it, and start and stop Vite themselves unless `npm run dev`
+already runs:
 
 ```bash
 npm run test:e2e
 ```
 
-They check that a person signs in and the page reads their Pod, that
-the consent page offers the agent's WebID, and that one page holds
-the three sign-ins with the server telling them apart. They are not
-part of the root `npm test` and do not run in CI.
+They check that a person signs in and the page reads their Pod; that
+an agent signs in with the WebID chosen at the consent page and reads
+its document; that one page holds the three sign-ins with the server
+telling them apart; and that a sign-in refused, closed by hand or
+started while another runs is handled. They are not part of the root
+`npm test` and do not run in CI.
 
 ```bash
 npm run typecheck
 ```
+
+```bash
+npm run lint
+```
+
+The demo has a lint of its own, with the type-checked rules of the
+root (ADR-0049); the root's `npm run lint` leaves `demo/` out.

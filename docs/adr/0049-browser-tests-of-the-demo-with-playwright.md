@@ -1,5 +1,5 @@
 ---
-summary: The browser sign-in of the demo is tested end to end with Playwright 1.65.1 in demo/ only, driving the presenter's installed Google Chrome; the tests run on that machine against the local Solid server and are not part of the root test run or CI; the React type packages, and Inrupt's Node sign-in for the script that sets up the test accounts, are added too; amends the list of demo libraries of ADR-0038.
+summary: The browser sign-in of the demo is tested end to end with Playwright 1.65.1 in demo/ only, driving the presenter's installed Google Chrome; the tests run on that machine against the local Solid server and are not part of the root test run or CI; the React type packages, Inrupt's Node sign-in for the script that sets up the test accounts, and the root's linter for the demo's own lint are added too; amends the list of demo libraries of ADR-0038.
 read_when:
   - Adding or changing a test of the demo, or a dependency in demo/.
   - Running the demo's tests on another machine or in CI.
@@ -65,6 +65,11 @@ also holds, in `demo/` only and pinned exactly (ADR-0026):
   the Pods (specification 1.3) and has to be signed in for that. Both
   are in the repository already, in the same versions (ADR-0026,
   ADR-0034).
+- `eslint` 10.15.0 (MIT), `typescript-eslint` 8.73.0 (MIT) and
+  `typescript` 6.0.3 (Apache-2.0), as development dependencies, so
+  that the demo is linted with the type-checked rules of the root;
+  TypeScript 6.0.3 serves the linter only and TypeScript 7 the type
+  check, as in the root (ADR-0026). Same versions as the root.
 
 Rules:
 
@@ -84,8 +89,8 @@ Rules:
 - Good: the sign-in and the two open checks of ADR-0038 are tested in
   a real browser on every run, not stated once.
 - Good: the tests run in the browser the demo is presented in.
-- Bad: one more development dependency in `demo/`, with a release
-  almost every month.
+- Bad: more development dependencies in `demo/`; Playwright alone has
+  a release almost every month.
 - Bad: the tests run only on a machine with Google Chrome, and their
   result can change with the version of Chrome.
 - Bad: they are not checked in CI, so a change that breaks the
@@ -149,6 +154,17 @@ Node library, as above.
 - A sign-in written by hand (token request and DPoP proof with Node's
   own cryptography). Good: no dependency. Bad: security-relevant code
   of our own, which the library exists to avoid.
+
+### Whether the demo is linted
+
+Chosen: a lint of its own, as above.
+
+- The root's linter with the root's rules, in `demo/`. Good: the same
+  standard as the packages (Definition of Done). Bad: three more
+  development dependencies in `demo/`, and a second TypeScript there
+  for the linter.
+- No lint, only the type check. Good: no dependency. Bad: code that is
+  shown live is held to a lower standard than the rest.
 
 ## Links
 
