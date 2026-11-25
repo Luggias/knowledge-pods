@@ -31,8 +31,8 @@ browser front end needs no logic of its own.
   2026-12-02 and in the presentation on 2026-12-08: one
   user stores a memory and shares it, another user's agent loads it
   into its context
-- Honesty: nothing the presentation shows as the system's function is
-  faked
+- Honesty: the core flow, the one function the presentation claims as
+  working, is never faked; the screens around it illustrate it
 - Not at the cost of the core prototype (M3, M4)
 - Nothing built now that the real web app has to undo
 - No second implementation of any rule (ADR-0028: front ends have no
@@ -72,8 +72,9 @@ as working, is never prepared.
 What it is:
 
 - A web app for the presentation and the demo video. It is not the
-  owner tool's web app of ADR-0009 and ADR-0028, and it is deleted
-  when that exists; its browser sign-in may move into it.
+  owner tool's web app of ADR-0009 and ADR-0028; it is deleted once
+  that web app exists (Later steps), and its browser sign-in may move
+  into it.
 - Its core flow, the feature the presentation is about:
   1. user A's agent stores a memory (`remember`);
   2. A shares its topic with user B, deciding on the items that wait
@@ -102,12 +103,30 @@ Data:
   `@inrupt/solid-client-authn-browser` 5.0.3 (Solid-OIDC against the
   local Community Solid Server, ADR-0021), passes its `fetch` to the
   libraries and calls `remember`, the sharing of the owner tool and
-  `recall` for real. It signs in as test accounts of the local server.
+  `recall` for real. It signs in as the agents of test accounts of
+  the local server: at the server's consent page the agent's WebID is
+  chosen, which is linked to the person's account (specification 1.3),
+  so that the read the demo shows is the agent's, as the design
+  enforces it (ADR-0005, ADR-0006), not the person's (Lukas,
+  2026-11-25, from Amelia's review). This is checked first in task
+  D.1 (Open points).
+- The classification runs from the browser with its endpoint and key
+  in the demo's build (Lukas, 2026-11-25), under five conditions: the
+  demo runs only on the presenter's machine (`localhost`) and is
+  never deployed or published; the key comes from a git-ignored
+  environment file the presenter fills in, never from the repository;
+  it is a key of its own with a spending limit, revoked after the
+  presentation; no developer tools or page source appear in the video;
+  the provider follows #67, with both students' agreement on its cost
+  (AGENTS.md). Until task 5.2 the placeholder holds every item back
+  (ADR-0014).
 - Everything else may be prepared: example memory seeded before the
   presentation, accounts and contacts set up in advance, and screens
   outside the core flow filled with data recorded with `kp ... --json`
   (specification 1.5) or written by hand.
-- Prepared parts are shown like live ones, without a label.
+- Prepared parts are shown like live ones, without a label. Lukas
+  kept this on 2026-11-25 against Amelia's review, which asked to
+  label them or to allow recordings only (Pros and cons).
 - The demo reimplements no rule. Prepared data are display data only;
   a decision such as which items are held back always comes from the
   libraries or from a recording of them.
@@ -140,8 +159,10 @@ The visualisation (Lukas, 2026-11-22):
 
 Who:
 
-- Both students build it, split by screen, in parallel with the core.
-  Which screens each takes is agreed between them.
+- Lukas builds it (tasks D.1 to D.4, about four days) and also takes
+  the evaluation (ADR-0043), in parallel with the core (Lukas,
+  2026-11-25). If time runs short, the order of cuts of ADR-0043
+  applies.
 
 ### Consequences
 
@@ -178,6 +199,16 @@ Who:
   The evaluation (#14) is.
 - Prepared screens outside the core flow show behaviour at the time of
   recording, or as intended.
+- There is no fallback for the core flow (Lukas, 2026-11-25): if it
+  does not run in the browser by the recordings for the video (about
+  2026-11-30), the video of 2026-12-02 cannot show the core feature
+  live.
+- The demo's sign-in uses a `fetch` of the browser, which follows
+  redirects (ADR-0048, Limits); it reads through `core`, which refuses
+  a 3xx, and runs against the local server only.
+- The key of the classification lies in the page's code, readable by
+  anyone who opens the page; the conditions under "Data" keep that to
+  the presenter's own machine.
 
 ### Later steps
 
@@ -191,6 +222,10 @@ Who:
   sign-in as a client without registration, or needs a client
   identifier document (ADR-0031, Later steps); checked when the demo
   signs in for the first time.
+- Whether the consent page of the local server offers the agent's
+  WebID for a browser sign-in; checked first in task D.1. If not, a
+  local helper that signs in with the agent's client credentials is
+  the fallback, which brings back Option B and amends this ADR.
 
 ### Not verified
 
@@ -263,16 +298,34 @@ would make the demo independent of the core's progress, but the
 presentation would then show a function the system may not have,
 which a follow-up question would expose. Rejected.
 
+Weighed after Amelia's review of PR #106 (Lukas, 2026-11-25):
+
+- Prepared screens: only recordings of the real libraries, never
+  written by hand (honest without labels, but every screen needs a
+  real run first), or labels (Option b). Not taken: Option a stays.
+- Sign-in: as the person (simplest, but shows another access than the
+  design enforces), or a local helper (certain, but Option B). Not
+  taken: the agent's WebID at the consent page.
+- Classification: the placeholder until task 5.2 (no key in the page,
+  but every item waits), or a local proxy holding the key (the real
+  model, but Option B). Not taken: the key in the page, under the
+  conditions under "Data".
+- A fallback for the core flow: decide on 2026-11-30, or earlier on
+  2026-11-28, and record the real flow in the terminal instead (honest,
+  but less polished). Not taken.
+- Who: split by screen, or both on the core first. Not taken: Lukas
+  builds the demo and takes the evaluation.
+
 ## Links
 
 - ADR-0009 and ADR-0028 (the owner tool's web app after the
   prototype), ADR-0021 (local server), ADR-0026 (dependencies),
   ADR-0027 (libraries in a browser), ADR-0031 (browser sign-in as a
-  later step, proposed in PR #81), ADR-0033 (invented example data,
-  proposed in PR #81)
+  later step, accepted), ADR-0033 (invented example data, proposed),
+  ADR-0043 (evaluation, PR #108), ADR-0048 (redirects)
 - Issues #39 (UI on hold), #65 (web app and local app), #14
   (evaluation)
-- Specification 1.5 (`kp ... --json`, PR #101)
+- Specification 1.5 (`kp ... --json`)
 - Inrupt browser sign-in: https://github.com/inrupt/solid-client-authn-js
 - React Bits, Orb: https://reactbits.dev/backgrounds/orb (licence:
   https://github.com/DavidHDev/react-bits)

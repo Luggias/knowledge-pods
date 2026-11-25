@@ -394,7 +394,16 @@ levels, worked out in ADR-0006:
   evaluation is; without labels the audience cannot tell prepared
   parts from live ones; time on the demo is time not on the core, and
   M3 slips further. Weighed against the full web app now, recorded
-  output only, and no front end: ADR-0038.
+  output only, and no front end: ADR-0038. After Amelia's review on
+  2026-11-25 Lukas fixed the rest: the browser signs in as the agent's
+  WebID, so the demo shows the read the design enforces; the
+  classification key lies in the page under five conditions (local
+  only, from a git-ignored file, a key of its own with a spending
+  limit, no developer tools in the video, provider after #67); there
+  is no fallback for the core flow; and he builds the demo and takes
+  the evaluation. Limits to state: prepared screens are unlabelled and
+  may be written by hand, and without the core flow by about
+  2026-11-30 the video cannot show it live.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
