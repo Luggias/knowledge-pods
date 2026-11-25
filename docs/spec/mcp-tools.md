@@ -502,22 +502,32 @@ recall(query: "how do we merge", topics: ["work"])
   1000 for `query`, 200 for a title in the question).
 - **Assumption:** the wording of the descriptions and the question.
   To confirm in the elicitation check (task 2.3, #26).
-- **Assumption, derived** (2026-11-24, second fresh review): the item
-  held back when the endpoint does not answer gets `onwardSharing`
-  `forbidden` and empty `tags`; a fact whose topic is not in the list
-  or whose output cannot be validated has no topic (ADR-0045), while a
-  close call keeps its topic; an item without a topic is only added by
-  the check before a write; `promote` refuses an item without a topic
-  with `item-without-topic`. To confirm: both students.
-- **Assumption, derived** (2026-11-24, third fresh review): a fact
-  without a topic takes the cautious values of the no-answer item
-  rather than the classification's, and an unusable split holds back
-  the whole content; `promote` checks in the order invalid, declined,
-  without topic, and drops `releasedAt` and `confirmation` on the move;
-  no question is sent when no item is left for it; an entry that names
-  no group and no person counts as "shared, readers not known"; the
-  `invalid-input` message never holds the value. To confirm: both
-  students.
+- **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
+  out), to confirm: Amelia:
+  - a fact without a topic takes the cautious values of the no-answer
+    item, never the classification's (alternatives: keep the valid
+    values of the classification; keep them only when the output was
+    otherwise valid);
+  - an unusable split holds back the whole content as one item
+    (alternative: refuse the call);
+  - a move into another topic (`promote`) drops `releasedAt` and
+    `confirmation` (alternatives: keep the release when the target has
+    the same readers; keep it always; let the agent move only into
+    topics without readers);
+  - `promote` refuses an item without a topic with
+    `item-without-topic`; only the owner gives it a topic
+    (alternatives: the agent chooses one; only a topic without
+    readers);
+  - an entry that names no group and no person counts as "shared,
+    readers not known" (alternatives: "no readers"; not shared);
+  - the `invalid-input` message never holds the value (alternative:
+    echo it).
+- **Confirmed by Lukas** (2026-11-25, explained as having no real
+  alternative), to confirm: Amelia: the held-back item gets
+  `onwardSharing` `forbidden` and empty `tags`; a close call keeps its
+  topic; an item without a topic is only added by the check before a
+  write; `promote` checks in the order invalid, declined, without
+  topic; no question is sent when no item is left for it.
 
 ## Not verified
 
