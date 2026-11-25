@@ -134,6 +134,15 @@ levels, worked out in ADR-0006:
   extension that makes "share with this agent" expressible; direct
   agent-to-agent communication over an existing protocol is allowed
   after the prototype: ADR-0005, ADR-0009, ADR-0001.
+- Solid access follows no redirect (2026-11-24, both students,
+  proposed). A fresh agent review of PR #131 found that Inrupt's fetch
+  repeats a redirected request at the target, signed in, so a peer's
+  server could send the agent to read or overwrite the user's own Pod;
+  a test showed the read against Community Solid Server 7.3.0. A 3xx
+  answer is now the refusal `failed`. Weighed against following a
+  redirect within one origin and our own redirect handling. Limit to
+  state: a server that redirects for good reasons cannot be used:
+  ADR-0048, amending ADR-0008.
 - A reader learns what is shared with it from a grant directory that
   the owner tool writes per reader, derived from the ACLs and deciding
   nothing; the group document lists members only. This resolves the
@@ -313,6 +322,19 @@ levels, worked out in ADR-0006:
   no longer says where it lay; a JSON-LD parser given no base address
   then yields no statements and no error (spike 9). The hosted server
   was not tested. ADR-0037, amending ADR-0011.
+- Three rules of an item (proposed 2026-11-24), all from Amelia's
+  review of specification 1.1 with a JSON-LD processor. An item for
+  which no topic could be chosen has no `topic`, rather than a reserved
+  name the owner could no longer use. `subject` was "IRI or string",
+  and a string such as `project-x` became a made-up address in RDF;
+  Amelia's proposal was taken: `subject` is an optional WebID, and a
+  separate yes or no says whether the item is about another person,
+  since rule 4 of ADR-0014 needs exactly that and most people the
+  owner mentions have no WebID. Unknown keys are refused when an item
+  is written and ignored when it is read, so that a misspelling never
+  reaches a Pod while items from a later version stay readable. Limit
+  to state: "about another person" is one more estimate of the
+  classifier. ADR-0045 and ADR-0046, amending ADR-0011; ADR-0047.
 - Memory types (accepted 2026-11-21, built in M3). All three long-term types of
   CoALA are in scope: semantic facts, episodic events and procedural
   rules, because shared conventions across harnesses are what sets the
@@ -384,6 +406,34 @@ levels, worked out in ADR-0006:
   cuts (overhead on the hosted server, then utility). The two students
   label together instead of independently, so no agreement figure is
   reported: a limit to state.
+- Settings (2026-11-23, Lukas, proposed): the user's preferences,
+  such as the limits of `recall`, lie in the Pod next to `privacy.md`,
+  so that a session cannot change them even through the harness's own
+  file tools; only the values needed to reach the Pod stay on the
+  machine, and environment variables override them for scripted runs.
+  Weighed against one local file, environment variables only, and both
+  combined: ADR-0039.
+- Removals in the owner tool (2026-11-23, Lukas, proposed): only an
+  empty topic is removed, and archiving a topic that is not empty is a
+  later step, proposed by Lukas: no longer shared or written, read by
+  the owner's agents only on request, restored without readers and
+  with the former readers proposed one by one. The run of the owner
+  tool now asks again before it completes an interrupted change that
+  gives access, while removals stay automatic: the asymmetry of
+  ADR-0003 applied to ADR-0009. Topic proposals stay in the tool
+  result in the prototype. Also found: #103 was already settled by
+  ADR-0024 (an unreadable `privacy.md` puts every topic in
+  `always_ask`): ADR-0040, ADR-0041, ADR-0042.
+- Renaming a topic (2026-11-24, Lukas, proposed): a fresh review of
+  specification 1.5 found that a rename copied items with the old
+  topic, and a later one that a stopped rename could not be finished:
+  ADR-0016 rolls a stopped move back, and a `remember` during the copy
+  could lose an item. Lukas chose to rewrite `topic` in every copy and
+  waiting item, and to record the rename as pending in the topic list
+  so that the owner tool completes it forward, amending ADR-0016 for
+  these copies and ADR-0037's "nothing is rewritten for a move".
+  Weighed against the container deciding the topic, no rename command,
+  and rolling back: ADR-0041.
 - Who the confirmation question names (2026-11-23, Lukas, proposed,
   from Amelia's review of PR #100): ADR-0029 asked for the readers,
   but the agents cannot know them (ADR-0005, ADR-0014). The list of
@@ -509,7 +559,9 @@ locally and on a hosted server, and repeated locally on 7.3.0, the
 version of ADR-0021:
 
 - ACLs are not merged: a topic ACL that does not name the owner locks
-  the owner out of that topic.
+  the owner out of the content of that topic; the owner of the Pod can
+  still read and rewrite the ACL itself (CSS 7.3.0, measured by Amelia
+  on 2026-11-23).
 - `acl:Append` on a container lets a sender create a message and
   denies changing or extending it, as long as it is granted without
   `acl:default` (ADR-0018).
