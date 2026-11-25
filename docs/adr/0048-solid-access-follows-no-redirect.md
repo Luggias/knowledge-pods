@@ -45,8 +45,10 @@ Community Solid Server 7.3.0.
 ## Decision outcome
 
 Chosen option: "Option 1", because it closes the gap with the least
-code and, as far as tested, loses nothing on the Solid server the
-prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
+code; because Option 2 would not close it where the user's Pod and a
+peer's lie on the same server, as on a hosted Community Solid Server;
+and because, as far as tested, it loses nothing on the Solid server
+the prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 
 - The connection the sign-in module hands out follows no redirect: it
   sends every request with `redirect: "manual"`, also on the request
@@ -69,17 +71,22 @@ prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 - Good: simple to build and to test; one flag on every request.
 - Bad: a Solid server that redirects for good reasons (http to https,
   a moved Pod, a missing trailing slash) cannot be used; the agent
-  reports `failed` and the user has to give the final address.
+  reports `failed` and the user has to give the final address. The
+  refusal carries the HTTP status (`httpStatus`, specification 1.3),
+  so `kp` can say that the address redirects.
 
 ### Limits
 
-- The rule covers requests sent through the connection of the sign-in
-  module, and `read`, `write` and `list` in `core` with any `fetch`. A
-  request of `memory` or the owner tool sent another way (in a
-  browser with a `fetch` the module did not hand out, or a method
-  `core` does not offer, such as a write of an ACL) follows redirects
-  unless it sets `redirect: "manual"` itself. A harness or another
-  tool that reads a Pod with its own client is not covered.
+- The rule covers every request sent through the connection of the
+  sign-in module, whatever the method (an ACL write of the owner tool
+  included), and `read`, `write` and `list` in `core` with any
+  `fetch`. Only a request sent with a `fetch` the module did not hand
+  out, and not through `core`, follows redirects unless it sets
+  `redirect: "manual"` itself: the first such case is the demo app of
+  ADR-0038 (PR #106), which signs in in the browser; it reads through
+  `core`, which refuses a 3xx, and runs against the local server
+  only. A harness or another tool that reads a Pod with its own
+  client is not covered.
 - Addresses a foreign server names in its content (a link in an item,
   a grant directory, a group document) are not redirects; the agent
   fetches them signed in. Only `list` filters what it returns, a
