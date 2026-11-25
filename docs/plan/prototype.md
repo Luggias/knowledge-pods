@@ -230,6 +230,8 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 | Specifications 1.2, 1.4, 1.5 (settings, topic proposals, removals) | ADR-0039 to ADR-0042 proposed | PR #107, #102, #104, #69 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
+| Animation of the core flow (D.2b) | ADR-0050 proposed; the design specification is a draft | #126 |
+| Recording of the video (D.4) | ADR-0051 proposed; task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work
 

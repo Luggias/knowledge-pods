@@ -76,17 +76,17 @@
 
 <template id="tpl">
   <div class="pod">
-    <div class="row arbeit"><div class="topic">Work</div>
+    <div class="row work"><div class="topic">Work</div>
       <div class="dots"><i class="dot amber"><span class="badge b-eye"></span></i><i class="dot coral"><span class="badge b-eye"></span></i><i class="dot rose"><span class="badge b-lock"></span></i></div>
-      <span class="sep"></span><div class="avatars"><span class="av julia">J</span><span class="av jonas">J</span></div></div>
-    <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">J</span></div></div>
-    <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">J</span></div></div>
+      <span class="sep"></span><div class="avatars"><span class="av julia">Ju</span><span class="av jonas">Jo</span></div></div>
+    <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">Ju</span></div></div>
+    <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">Ju</span></div></div>
   </div>
   <div class="pod-name"><b>Julia</b><span>Pod</span></div>
   <div class="cap"><b>Jonas's agent reads Work</b><span>two memories from Julia</span></div>
   <div class="context">
     <h4><i></i>Context of Jonas's agent</h4>
-    <div class="entry e0"><i class="dot amber"></i><span class="text">We only deploy on Tuesdays</span><span class="from">from Julia</span></div>
+    <div class="entry e0"><i class="dot amber"></i><span class="text">The release is planned for 3 March</span><span class="from">from Julia</span></div>
     <div class="entry e1"><i class="dot coral"></i><span class="text">Lena takes over the frontend from Monday</span><span class="from">from Julia</span></div>
   </div>
 </template>
@@ -150,7 +150,7 @@
     const fit = () => { const s = Math.min(1, sec.clientWidth / 900); stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * 360}px`; };
     addEventListener("resize", fit); fit();
     const base = stage.getBoundingClientRect(), sc = base.width / 900;
-    const pod = q(".pod").getBoundingClientRect(), row = q(".arbeit").getBoundingClientRect();
+    const pod = q(".pod").getBoundingClientRect(), row = q(".work").getBoundingClientRect();
     const amberEl = q(".pod .dot.amber"), coralEl = q(".pod .dot.coral");
     const at = (n) => { const r = n.getBoundingClientRect(); return { x: (r.left + r.width / 2 - base.left) / sc, y: (r.top + r.height / 2 - base.top) / sc }; };
     const P = { left: (pod.left - base.left) / sc, right: (pod.right - base.left) / sc, bottom: (pod.bottom - base.top) / sc, rowY: (row.top + row.height / 2 - base.top) / sc };

@@ -19,8 +19,6 @@
   .scene { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 28px; overflow: hidden;
     background-image: radial-gradient(460px 200px at 20% 20%, rgba(255,150,90,.11), transparent 70%), radial-gradient(460px 200px at 85% 80%, rgba(90,170,200,.10), transparent 70%); }
   .layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-
-  /* C: the Pod with the open row */
   .pod { width: 470px; padding: 12px; border-radius: 24px; background: var(--glass); flex: none;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
   .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); min-height: 36px; }
@@ -48,8 +46,6 @@
   .chip { display: inline-flex; align-items: center; font: 500 11.5px -apple-system, sans-serif; color: var(--ink-2); background: rgba(255,255,255,.08); padding: 3px 9px; border-radius: 9px; }
   .chip.warm { color: #ffcf9e; background: rgba(255,160,90,.14); }
   .icon { width: 14px; height: 14px; flex: none; opacity: .75; }
-
-  /* B: the card */
   .sheet { width: 430px; padding: 18px 20px 14px; border-radius: 22px; background: var(--glass-strong);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.5);
     transition: opacity .22s ease, transform .22s ease; }
@@ -61,7 +57,6 @@
   .sect { border-top: 1px solid var(--hair); padding: 10px 0; display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; align-items: center; }
   .k { font-size: 12px; color: var(--muted); }
   .v { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  /* A line with an icon: the icon stays at the first line, the text wraps beside it. */
   .v.lead-icon { flex-wrap: nowrap; align-items: flex-start; }
   .v.lead-icon .icon { margin-top: 2px; }
   .v.quiet { color: var(--muted); }
@@ -93,11 +88,11 @@
     <div class="layout">
       <div class="pod">
         <div class="row open">
-          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">J</span><span class="av jonas">J</span></div></div>
+          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">Ju</span><span class="av jonas">Jo</span></div></div>
           <div class="items" role="listbox" aria-label="Memories in Work" id="list"></div>
         </div>
-        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">J</span></div></div>
-        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">J</span></div></div>
+        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">Ju</span></div></div>
+        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">Ju</span></div></div>
       </div>
       <article class="sheet" id="card" aria-live="polite"></article>
     </div>
@@ -107,14 +102,14 @@
 <script>
 (() => {
   const memories = [
-    { color: "var(--amber)", text: "We only deploy on Tuesdays", type: "Fact", readers: ["julia", "jonas"], private: false,
+    { color: "var(--amber)", text: "The release is planned for 3 March", type: "Fact", readers: ["julia", "jonas"], private: false,
       why: null, decision: "No review needed", decided: false, onward: "Readers may pass it on",
       written: "Julia's agent, 25 Nov, 13:58", sensitivity: "Low, as the classifier saw it (97 % sure)", source: "Not kept, because others can read it", action: "Make private" },
     { color: "var(--coral)", text: "Lena takes over the frontend from Monday", type: "Fact", readers: ["julia", "jonas"], private: false,
-      why: ["mentions another person", "Lena"], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
+      why: ["about another person", ""], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
       written: "Julia's agent, 25 Nov, 14:02", sensitivity: "Low, as the classifier saw it (92 % sure)", source: "Not kept, because others can read it", action: "Make private" },
     { color: "var(--rose)", text: "Jonas's code reviews take too long for me", type: "Fact", readers: ["julia"], private: true,
-      why: ["mentions another person", "Jonas"], decision: "Kept private on 25 Nov, 14:07", onward: "Nobody else can read it",
+      why: ["about another person", ""], decision: "Kept private", onward: "Nobody else can read it",
       written: "Julia's agent, 25 Nov, 14:03", sensitivity: "Medium, as the classifier saw it (88 % sure)", source: "The conversation of 25 Nov", action: "Share with Work" },
   ];
   const icon = (id) => document.getElementById(id).content.cloneNode(true);
@@ -142,7 +137,7 @@
   });
 
   function render(m) {
-    const avatars = m.readers.map((r) => `<span class="av ${r}">J</span>`).join("");
+    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "Jo" : "Ju"}</span>`).join("");
     const readerNames = m.readers.map((r) => names[r]).join(", ");
     card.innerHTML = `
       <div class="chips"><span class="chip">Work</span><span class="chip">${m.type}</span></div>
@@ -161,8 +156,7 @@
           <span class="k">Sensitivity</span><span class="v">${m.sensitivity}</span>
           <span class="k">Source</span><span class="v">${m.source}</span>
         </div>
-      </details>
-      <div class="actions"><span class="btn quiet">Replace</span><span class="btn">${m.action}</span></div>`;
+      </details>`;
     card.querySelectorAll("[data-i]").forEach((n) => n.prepend(icon(n.dataset.i)));
   }
 

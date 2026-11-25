@@ -68,11 +68,11 @@
 
 <template id="pod-tpl">
   <div class="pod">
-    <div class="row arbeit"><div class="topic">Work</div>
+    <div class="row work"><div class="topic">Work</div>
       <div class="dots"><i class="dot amber"><span class="badge b-eye"></span></i><i class="dot coral"><span class="badge b-eye"></span></i><i class="dot rose"><span class="badge b-lock"></span></i></div>
-      <span class="sep"></span><div class="avatars"><span class="av julia">J</span><span class="av jonas">J</span></div></div>
-    <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">J</span></div></div>
-    <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">J</span></div></div>
+      <span class="sep"></span><div class="avatars"><span class="av julia">Ju</span><span class="av jonas">Jo</span></div></div>
+    <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">Ju</span></div></div>
+    <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">Ju</span></div></div>
   </div>
   <div class="pod-name"><b>Julia</b><span>Pod</span></div>
   <div class="cap"><b>Jonas can read Work</b><span>two memories, not the one about him</span></div>
@@ -140,7 +140,7 @@
     const fit = () => { const s = Math.min(1, sec.clientWidth / 900); stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * 300}px`; };
     addEventListener("resize", fit); fit();
     const base = stage.getBoundingClientRect(), sc = base.width / 900;
-    const pod = podEl.getBoundingClientRect(), row = q(".arbeit").getBoundingClientRect();
+    const pod = podEl.getBoundingClientRect(), row = q(".work").getBoundingClientRect();
     const P = { left: (pod.left - base.left) / sc, right: (pod.right - base.left) / sc, bottom: (pod.bottom - base.top) / sc, rowY: (row.top + row.height / 2 - base.top) / sc };
     nameEl.style.top = `${P.bottom + 12}px`;
     const agentY = layout === "axis" ? P.rowY : 150;

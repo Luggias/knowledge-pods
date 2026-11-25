@@ -26,8 +26,6 @@
   .caption { position: absolute; text-align: center; width: 260px; opacity: 0; pointer-events: none; }
   .caption b { display: block; font: 500 13px -apple-system, "SF Pro Text", sans-serif; color: var(--ink); }
   .caption span { font-size: 12px; color: var(--muted); }
-
-  /* Pod, Variante 3 */
   .pod { position: absolute; left: 335px; top: 62px; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25);
     backdrop-filter: blur(20px) saturate(140%); display: grid; gap: 7px; }
@@ -48,8 +46,6 @@
   .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; }
   .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
   .av.jonas { background: linear-gradient(135deg, var(--cool), #8fe3b0); margin-left: -18px; opacity: 0; position: relative; z-index: 1; }
-
-  /* Glas-Blatt */
   .sheet { width: 520px; margin: 6px auto 0; padding: 18px 20px 14px; border-radius: 22px; background: var(--glass-strong);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.45); opacity: 0; transform: translateY(8px); }
   .sheet h3 { margin: 0; font: 600 15px -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.01em; }
@@ -75,19 +71,19 @@
 <body>
 <main>
   <h1>Review before sharing</h1>
-  <p class="lead">Julia shares Work with Jonas. One memory goes through without a question. Two mention another person and wait for her: she shares the one about Lena and keeps the one about Jonas private. Only then is access granted.</p>
+  <p class="lead">Julia shares Work with Jonas. One memory no review needed. Two mention another person and wait for her: she shares the one about Lena and keeps the one about Jonas private. Only then is access granted.</p>
 
   <div class="frame">
     <div class="stage" id="stage">
       <svg id="svg" viewBox="0 0 900 300" aria-hidden="true"></svg>
       <div class="caption" id="cap-share" style="left: 290px; top: 4px; width: 320px"><b>Julia shares Work with Jonas</b><span>Two memories mention another person</span></div>
       <div class="pod" id="pod">
-        <div class="row" id="row-arbeit"><div class="topic">Work</div>
+        <div class="row" id="row-work"><div class="topic">Work</div>
           <div class="dots"><i class="dot amber"></i><i class="dot coral" id="d-lena"></i><i class="dot rose" id="d-jonas"><span class="badge" id="lock"></span></i></div>
           <span class="sep"></span>
-          <div class="avatars"><span class="av julia">J</span><span class="av jonas" id="av-jonas">J</span></div></div>
-        <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">J</span></div></div>
-        <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">J</span></div></div>
+          <div class="avatars"><span class="av julia">Ju</span><span class="av jonas" id="av-jonas">Jo</span></div></div>
+        <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">Ju</span></div></div>
+        <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">Ju</span></div></div>
       </div>
       <div class="pod-name"><b>Julia</b><span>Pod</span></div>
       <div class="caption" id="cap-done" style="left: 686px; top: 234px"><b>Jonas can read Work</b><span>without the note about him</span></div>
@@ -96,13 +92,13 @@
     <div class="sheet" id="sheet">
       <h3>Share Work with Jonas</h3>
       <div class="sub">Two memories mention another person. Is that fine here?</div>
-      <div class="item through"><i class="dot amber"></i><div class="text">We only deploy on Tuesdays</div><div class="act"><span class="note-pass">goes through without a question</span></div></div>
+      <div class="item through"><i class="dot amber"></i><div class="text">The release is planned for 3 March</div><div class="act"><span class="note-pass">no review needed</span></div></div>
       <div class="item"><i class="dot coral"></i><div class="text">Lena takes over the frontend from Monday</div>
-        <div class="act" id="act-lena"><span class="btn yes" id="b-lena-yes">Share</span><span class="btn no">Keep private</span><span class="state" id="s-lena">Shared ✓</span></div>
-        <span class="chip">mentions another person</span></div>
+        <div class="act" id="act-lena"><span class="btn yes" id="b-lena-yes">Include</span><span class="btn no">Keep private</span><span class="state" id="s-lena">Included ✓</span></div>
+        <span class="chip">about another person</span></div>
       <div class="item"><i class="dot rose"></i><div class="text">Jonas's code reviews take too long for me</div>
-        <div class="act" id="act-jonas"><span class="btn yes">Share</span><span class="btn no" id="b-jonas-no">Keep private</span><span class="state" id="s-jonas">Stays with you</span></div>
-        <span class="chip">mentions another person</span></div>
+        <div class="act" id="act-jonas"><span class="btn yes">Include</span><span class="btn no" id="b-jonas-no">Keep private</span><span class="state" id="s-jonas">Stays with you</span></div>
+        <span class="chip">about another person</span></div>
     </div>
   </div>
 
@@ -139,7 +135,7 @@
     stage.style.transform = `scale(${s})`; stage.style.marginLeft = s < 1 ? "0" : ""; stage.parentElement.style.minHeight = ""; stage.style.height = "300px"; };
   addEventListener("resize", fit); fit();
 
-  const pod = $("pod").getBoundingClientRect(), base = stage.getBoundingClientRect(), row = $("row-arbeit").getBoundingClientRect();
+  const pod = $("pod").getBoundingClientRect(), base = stage.getBoundingClientRect(), row = $("row-work").getBoundingClientRect();
   const scale = base.width / 900;
   const P = { left: (pod.left - base.left) / scale, right: (pod.right - base.left) / scale, mid: (pod.top + pod.height / 2 - base.top) / scale,
     rowY: (row.top + row.height / 2 - base.top) / scale };

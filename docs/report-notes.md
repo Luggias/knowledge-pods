@@ -419,11 +419,22 @@ levels, worked out in ADR-0006:
   stays with it; "passing it on" is a request, not a lock). A
   builder's reading of the draft found that the classification was
   invisible and that the chat had no agent behind it; Lukas then chose
-  a memory server node where the classification appears, a thin
-  adapter instead of a model in the chat, and the model classification
-  (task 5.2) as a precondition of the recording. Limits to state: the
-  demo's chat stands in for a harness; the stage is one person's
-  machine in Chrome.
+  a memory server node where the classification appears. A fresh
+  review then found that the first memory, a team rule, would be
+  procedural and always held back (ADR-0029), so it became a plain
+  fact, and that neither `remember` nor the review returns why an item
+  was held back, so the demo shows stored values only (`topic`,
+  `aboutOtherPerson`) instead of evaluating rules itself. Limits to
+  state: the demo's chat stands in for a harness; the reason an item
+  was held back is not shown; the stage is one person's machine in
+  Chrome.
+- How the demo runs (2026-11-25, Lukas, proposed): a thin adapter
+  instead of a model in the chat, the model classification of task 5.2
+  (after #67) as a precondition of the recording instead of the
+  placeholder ADR-0038 planned for, and one continuous run from which
+  the video is cut, with a reset script. Limits to state: the
+  recording depends on 5.2 and #67; the model is not deterministic:
+  ADR-0051.
 - The review in the demo is a sheet (2026-11-25, Lukas, proposed):
   the review before the first reader is a sheet beside the Pod and a
   waiting memory a ring on its dot, not a station where held memories
