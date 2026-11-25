@@ -1,0 +1,215 @@
+// Sets up the demo's test accounts on the local Solid server
+// (`npm run solid` at the root, ADR-0021): for each person of seed.json
+// an account with a Pod, and the person's default agent by steps 2 to 5
+// of "Creating an agent" (specification 1.3): the container `agents/`
+// with its ACL, the agent document, and the link of its WebID to the
+// account, so that the consent page offers it. What exists already is
+// left as it is, so the script can run again.
+import { Session } from "@inrupt/solid-client-authn-node";
+import people from "../seed.json" with { type: "json" };
+
+export const solidServer = "http://localhost:3000/";
+
+interface Person {
+  email: string;
+  password: string;
+  pod: string;
+}
+
+interface Controls {
+  account: {
+    create?: string;
+    pod: string;
+    webId: string;
+    clientCredentials: string;
+  };
+  password: { create: string; login: string };
+}
+
+const json = { "content-type": "application/json" };
+const turtle = { "content-type": "text/turtle" };
+
+// Reads a JSON answer and reports the status if the request failed.
+async function answer<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    throw new Error(`Solid server: ${response.status} for ${response.url}`);
+  }
+  return (await response.json()) as T;
+}
+
+async function written(response: Response): Promise<void> {
+  await response.body?.cancel();
+  if (!response.ok) {
+    throw new Error(`Solid server: ${response.status} for ${response.url}`);
+  }
+}
+
+async function controls(token?: string): Promise<Controls> {
+  const headers: Record<string, string> = token
+    ? { authorization: `CSS-Account-Token ${token}` }
+    : {};
+  const index = await answer<{ controls: Controls }>(
+    await fetch(`${solidServer}.account/`, { headers }),
+  );
+  return index.controls;
+}
+
+// Signs in to the account, or creates the account with its Pod first.
+async function account(person: Person): Promise<string> {
+  const anonymous = await controls();
+  const login = await fetch(anonymous.password.login, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ email: person.email, password: person.password }),
+  });
+  if (login.ok) {
+    return (await answer<{ authorization: string }>(login)).authorization;
+  }
+  await login.body?.cancel();
+
+  const created = await answer<{ authorization: string }>(
+    await fetch(anonymous.account.create!, { method: "POST" }),
+  );
+  const token = created.authorization;
+  const own = await controls(token);
+  const headers = { authorization: `CSS-Account-Token ${token}`, ...json };
+  await written(
+    await fetch(own.password.create, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email: person.email, password: person.password }),
+    }),
+  );
+  await written(
+    await fetch(own.account.pod, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: person.pod }),
+    }),
+  );
+  return token;
+}
+
+// Writes `agents/`, its ACL and the agent document, signed in as the
+// person with client credentials that are deleted again afterwards.
+async function agentDocuments(
+  token: string,
+  own: Controls,
+  person: string,
+  agents: string,
+): Promise<void> {
+  const headers = { authorization: `CSS-Account-Token ${token}`, ...json };
+  const credentials = await answer<{
+    id: string;
+    secret: string;
+    resource: string;
+  }>(
+    await fetch(own.account.clientCredentials, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "demo seed", webId: person }),
+    }),
+  );
+  const session = new Session();
+  try {
+    await session.login({
+      clientId: credentials.id,
+      clientSecret: credentials.secret,
+      oidcIssuer: solidServer,
+      tokenType: "DPoP",
+    });
+    // In this order, so that the document is never there without its
+    // rules.
+    await written(
+      await session.fetch(agents, { method: "PUT", headers: turtle }),
+    );
+    // The ACL of agents/ (specification 1.3): documents public, the
+    // container not listable.
+    await written(
+      await session.fetch(`${agents}.acl`, {
+        method: "PUT",
+        headers: turtle,
+        body: [
+          "@prefix acl: <http://www.w3.org/ns/auth/acl#> .",
+          "@prefix foaf: <http://xmlns.com/foaf/0.1/> .",
+          "",
+          "<#owner> a acl:Authorization ;",
+          `  acl:agent <${person}> ;`,
+          "  acl:accessTo <./> ; acl:default <./> ;",
+          "  acl:mode acl:Read, acl:Write, acl:Control .",
+          "<#public> a acl:Authorization ;",
+          "  acl:agentClass foaf:Agent ;",
+          "  acl:default <./> ;",
+          "  acl:mode acl:Read .",
+          "",
+        ].join("\n"),
+      }),
+    );
+    await written(
+      await session.fetch(`${agents}default`, {
+        method: "PUT",
+        headers: turtle,
+        body: [
+          "@prefix prov: <http://www.w3.org/ns/prov#> .",
+          "@prefix solid: <http://www.w3.org/ns/solid/terms#> .",
+          "",
+          "<#id> a prov:SoftwareAgent ;",
+          `  prov:actedOnBehalfOf <${person}> ;`,
+          `  solid:oidcIssuer <${solidServer}> .`,
+          "",
+        ].join("\n"),
+      }),
+    );
+  } finally {
+    await session.logout();
+    await written(
+      await fetch(credentials.resource, {
+        method: "DELETE",
+        headers: { authorization: `CSS-Account-Token ${token}` },
+      }),
+    );
+  }
+}
+
+async function seedPerson(person: Person): Promise<void> {
+  const token = await account(person);
+  const own = await controls(token);
+  const pod = `${solidServer}${person.pod}/`;
+  const agents = `${pod}knowledge-pods/agents/`;
+  const agent = `${agents}default#id`;
+
+  // The agent document is public once written. Before that the server
+  // answers 401 rather than 404, so as not to tell a stranger what the
+  // Pod holds.
+  const document = await fetch(`${agents}default`, { method: "HEAD" });
+  if (document.status === 401 || document.status === 404) {
+    await agentDocuments(token, own, `${pod}profile/card#me`, agents);
+  } else if (!document.ok) {
+    throw new Error(`Solid server: ${document.status} for ${document.url}`);
+  }
+
+  const links = await answer<{ webIdLinks: Record<string, string> }>(
+    await fetch(own.account.webId, {
+      headers: { authorization: `CSS-Account-Token ${token}` },
+    }),
+  );
+  if (!(agent in links.webIdLinks)) {
+    await written(
+      await fetch(own.account.webId, {
+        method: "POST",
+        headers: { authorization: `CSS-Account-Token ${token}`, ...json },
+        body: JSON.stringify({ webId: agent }),
+      }),
+    );
+  }
+}
+
+/** Sets up every person of seed.json; safe to run again. */
+export async function seed(): Promise<void> {
+  for (const person of people) await seedPerson(person);
+}
+
+if (import.meta.main) {
+  await seed();
+  console.log(`Seeded ${people.map((p) => p.pod).join(", ")}.`);
+}

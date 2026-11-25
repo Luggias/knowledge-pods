@@ -409,6 +409,14 @@ levels, worked out in ADR-0006:
   the recording; the supervisors hear why before the recordings, and
   without the core flow on 2026-11-30 both decide together what the
   video shows.
+- Browser tests of the demo (2026-11-25, Lukas, proposed): the
+  demo's sign-in is tested end to end with Playwright, driving the
+  presenter's own Chrome, chosen over a single check by an agent in
+  its browser pane and over checking by hand, so that a later change
+  cannot break the sign-in unnoticed before the recording. Vitest's
+  browser mode cannot follow the sign-in to the server's pages.
+  Limits to state: the tests run only on a machine with Chrome and
+  not in CI: ADR-0049.
 - Settings (2026-11-23, Lukas, proposed): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
@@ -606,3 +614,22 @@ the index rebuilt per request, MiniSearch found the right item first
 in 10 to 11 of 12 queries at 13 ms for 3,000 items; no library found
 German compounds written apart, which supports ADR-0017's choice to
 let the model see all items while they are few.
+
+Browser sign-in of the demo (task D.1, ADR-0038), on 2026-11-25,
+locally on CSS 7.3.0 with `@inrupt/solid-client-authn-browser` 5.0.3
+in Chrome, checked by the demo's browser tests (ADR-0049):
+
+- The server's consent page lists every WebID linked to the account,
+  so a person picks the agent's WebID there and the browser session
+  then acts as the agent.
+- One page holds the three sign-ins of the core flow at once, and the
+  server tells them apart: on the app folder of A's Pod the person
+  gets 200 and A's agent, not yet granted, 403. This needs the
+  server's pages to open in a window of their own: the library keeps
+  a session's keys in memory, and a sign-in that leaves the page loses
+  the sessions held before. `login()` of the browser library does not
+  settle after handing over the server's address; the page waits for
+  the window's answer instead.
+- The root of a Pod created by CSS is public to read
+  (`acl:accessTo` only); what lies below it is the owner's
+  (`acl:default`).
