@@ -306,7 +306,7 @@ not see the Pod as the account's own and asks for a registration token
 |---|---|---|
 | Automated tests (ADR-0021) | `spikes/css/memory-pod.json`: `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
 | Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
-| Hosted server (ADR-0021) | Not visible; behaves like `pod.json` for the step that matters | Yes: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24) |
+| Hosted server (ADR-0021) | Not visible; links without a token, as with `pod.json` | Linking works: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24). Not tested: that a second account is refused; Amelia runs it before an agent with real content is created there (#70) |
 
 ## Verified
 

@@ -60,5 +60,8 @@ uses the account's Pod whose name ends in `/owner`, otherwise its first
 Pod, so `tokens.owner` must be client credentials of that Pod's WebID;
 with a token of another Pod every write gets 403.
 
+`hosted.json` holds an account's email, password and client secret:
+never share it, paste it into a chat or an issue, or send it by mail.
+
 `seed.json`, `hosted.json` and `data/` are git-ignored. Every script
 creates a fresh root per run and deletes it at the end.
