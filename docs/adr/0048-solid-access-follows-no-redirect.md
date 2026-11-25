@@ -104,10 +104,13 @@ the prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 
 ### Not verified
 
-- That Community Solid Server 7.3.0 never redirects a resource, for
-  example a URI without its trailing slash, for which the Solid
-  Protocol allows a `301`. The test in PR #131 uses a server of its
-  own that answers `307` (#141).
+- That the hosted server never redirects a resource (#141). Tested
+  locally on Community Solid Server 7.3.0 with the configuration of
+  the automated tests (`test/memory-pod.json`) on 2026-11-25: `GET` and
+  `HEAD`, signed in and anonymous, on a container and a document with
+  and without the trailing slash, and on a Pod root without it. No
+  answer was a `3xx`; an address with the wrong trailing slash answers
+  `404`, although the Solid Protocol would allow a `301` there.
 
 ### Later steps
 
