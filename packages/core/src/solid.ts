@@ -42,6 +42,13 @@ export type WriteResult =
 export type ListResult =
   { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
 
+export type AclAddressResult =
+  /** `url`: the ACL the server links to the resource. */
+  | { status: "ok"; url: string }
+  /** The server names no ACL on the resource's own origin. */
+  | { status: "no-acl" }
+  | Refusal;
+
 // A body nobody reads keeps its connection busy until it is collected
 // (Node's fetch), so it is cancelled.
 async function discard(response: Response): Promise<void> {
@@ -228,5 +235,50 @@ export async function list(
       )
       .map((quad) => quad.object.value);
     return { status: "ok", members };
+  });
+}
+
+// The targets of the links in a Link header (RFC 8288) whose rel
+// includes `acl`, resolved against the resource's address.
+function aclLinks(header: string, base: string): string[] {
+  const links: string[] = [];
+  for (const match of header.matchAll(/<([^>]*)>([^,<]*)/g)) {
+    const rel = /;\s*rel\s*=\s*(?:"([^"]*)"|([^;\s]+))/i.exec(match[2]);
+    const types = (rel?.[1] ?? rel?.[2] ?? "").toLowerCase().split(/\s+/);
+    if (!types.includes("acl")) continue;
+    try {
+      links.push(new URL(match[1], base).href);
+    } catch {
+      // A target that is no address names no ACL.
+    }
+  }
+  return links;
+}
+
+/**
+ * Finds the address of a resource's ACL as the server names it in the
+ * Link header with rel="acl" (Solid Protocol, Web Access Control),
+ * instead of guessing it. Only an ACL on the resource's own origin
+ * counts: the caller writes it with a signed-in fetch, which must not
+ * be sent to another server (ADR-0048).
+ */
+export async function aclAddress(
+  fetchFn: typeof fetch,
+  url: string,
+): Promise<AclAddressResult> {
+  const target = address(url);
+  return answer(async (): Promise<AclAddressResult> => {
+    const response = await fetchFn(target.href, {
+      ...noRedirect,
+      method: "HEAD",
+    });
+    if (!response.ok) return refusal(response);
+    await discard(response);
+    const acl = aclLinks(response.headers.get("link") ?? "", target.href).find(
+      (link) => new URL(link).origin === target.origin,
+    );
+    return acl === undefined
+      ? { status: "no-acl" }
+      : { status: "ok", url: acl };
   });
 }

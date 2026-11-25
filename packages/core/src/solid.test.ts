@@ -5,7 +5,7 @@ import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
-import { list, read, write } from "./solid.js";
+import { aclAddress, list, read, write } from "./solid.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -316,4 +316,67 @@ test("list returns the addresses a container holds", async () => {
     `${container}a.txt`,
     `${container}b.txt`,
   ]);
+});
+
+// The address of an ACL is the one the server names in its Link header
+// (rel="acl"), not one the caller guesses (task 4.2, Lukas 2026-11-25).
+test("aclAddress names the ACL the server links to a container", async () => {
+  const container = unique();
+  await write(ownerFetch, `${container}a.txt`, "a", {
+    contentType: "text/plain",
+  });
+  expect(await aclAddress(ownerFetch, container)).toEqual({
+    status: "ok",
+    url: `${container}.acl`,
+  });
+});
+
+test("aclAddress of a resource the caller may not read is a refusal", async () => {
+  const container = unique();
+  await write(ownerFetch, `${container}a.txt`, "a", {
+    contentType: "text/plain",
+  });
+  expect(await aclAddress(readerFetch, container)).toEqual({
+    status: "forbidden",
+  });
+});
+
+test("aclAddress reads the acl link among several, and none when there is none", async () => {
+  const server = await localServer((request, response) => {
+    if (request.url === "/with/") {
+      response.writeHead(200, {
+        link: '<http://www.w3.org/ns/ldp#Container>; rel="type", <.acl>; rel="acl"',
+      });
+    } else {
+      response.writeHead(200, { link: '<http://example.test/x>; rel="type"' });
+    }
+    response.end();
+  });
+  try {
+    expect(await aclAddress(fetch, `${server.url}with/`)).toEqual({
+      status: "ok",
+      url: `${server.url}with/.acl`,
+    });
+    expect(await aclAddress(fetch, `${server.url}without/`)).toEqual({
+      status: "no-acl",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("aclAddress never names an ACL on another origin, where the signed-in fetch would write", async () => {
+  const server = await localServer((_, response) => {
+    response.writeHead(200, {
+      link: `<${base}owner/x/.acl>; rel="acl"`,
+    });
+    response.end();
+  });
+  try {
+    expect(await aclAddress(fetch, `${server.url}topic/`)).toEqual({
+      status: "no-acl",
+    });
+  } finally {
+    await server.close();
+  }
 });
