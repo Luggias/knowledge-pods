@@ -35,7 +35,7 @@ npm run dev
 
 and open http://127.0.0.1:5173/.
 
-`npm run seed` creates two invented people, Ana and Ben (`seed.json`),
+`npm run seed` creates two invented people, Julia and Jonas (`seed.json`),
 each with an account, a Pod and a default agent (specification 1.3,
 steps 2 to 5), and links the agent's WebID to the account so that the
 server's consent page offers it. Their passwords are local test values,

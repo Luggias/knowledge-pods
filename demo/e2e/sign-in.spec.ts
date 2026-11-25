@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
 
-const [ana, ben] = people;
+const [julia, jonas] = people;
 const pod = (name: string) => `${solidServer}${name}/`;
 const personId = (name: string) => `${pod(name)}profile/card#me`;
 const agentDocument = (name: string) =>
@@ -65,11 +65,11 @@ const region = (page: Page, role: string) =>
 test.describe("sign-in", () => {
   test("a person signs in and the page reads their Pod", async ({ page }) => {
     await page.goto("/");
-    await signInAs(page, "Ana", ana, personId("ana"));
-    const person = region(page, "Ana");
+    await signInAs(page, "Julia", julia, personId("julia"));
+    const person = region(page, "Julia");
     await person.getByRole("button", { name: "Read Pod" }).click();
     await expect(person.getByTestId("status")).toHaveText([
-      `GET ${folder("ana")}: 200`,
+      `GET ${folder("julia")}: 200`,
     ]);
     await expect(person.getByTestId("body").first()).toContainText("agents/");
   });
@@ -78,27 +78,27 @@ test.describe("sign-in", () => {
     page,
   }) => {
     await page.goto("/");
-    await signInAs(page, "Ana's agent", ana, agentId("ana"));
-    const agent = region(page, "Ana's agent");
-    await expect(agent.getByTestId("webid")).toHaveText(agentId("ana"));
+    await signInAs(page, "Julia's agent", julia, agentId("julia"));
+    const agent = region(page, "Julia's agent");
+    await expect(agent.getByTestId("webid")).toHaveText(agentId("julia"));
     await agent.getByRole("button", { name: "Read Pod" }).click();
     await expect(agent.getByTestId("status")).toHaveText([
-      `GET ${agentDocument("ana")}: 200`,
-      `GET ${folder("ana")}: 403`,
+      `GET ${agentDocument("julia")}: 200`,
+      `GET ${folder("julia")}: 403`,
     ]);
     await expect(agent.getByTestId("body").first()).toContainText(
-      personId("ana"),
+      personId("julia"),
     );
   });
 
   test("while one sign-in runs, the others cannot start", async ({ page }) => {
     await page.goto("/");
     const opened = page.waitForEvent("popup");
-    await region(page, "Ana's agent")
+    await region(page, "Julia's agent")
       .getByRole("button", { name: "Sign in" })
       .click();
     const popup = await opened;
-    for (const role of ["Ana", "Ben's agent"]) {
+    for (const role of ["Julia", "Jonas's agent"]) {
       await expect(
         region(page, role).getByRole("button", { name: "Sign in" }),
       ).toBeDisabled();
@@ -109,14 +109,14 @@ test.describe("sign-in", () => {
   test("a sign-in refused at the consent page says so", async ({ page }) => {
     await page.goto("/");
     const opened = page.waitForEvent("popup");
-    const agent = region(page, "Ana's agent");
+    const agent = region(page, "Julia's agent");
     await agent.getByRole("button", { name: "Sign in" }).click();
     const popup = await opened;
-    await popup.getByLabel("Email").fill(ana.email);
-    await popup.getByLabel("Password").fill(ana.password);
+    await popup.getByLabel("Email").fill(julia.email);
+    await popup.getByLabel("Password").fill(julia.password);
     await popup.getByRole("button", { name: "Log in" }).click();
     await expect(
-      popup.getByLabel(agentId("ana"), { exact: true }),
+      popup.getByLabel(agentId("julia"), { exact: true }),
     ).toBeVisible();
     await popup.getByRole("button", { name: "Cancel" }).click();
     await expect(agent.getByRole("alert")).toContainText("access_denied");
@@ -126,7 +126,7 @@ test.describe("sign-in", () => {
   test("a sign-in window closed by hand says so", async ({ page }) => {
     await page.goto("/");
     const opened = page.waitForEvent("popup");
-    const agent = region(page, "Ana's agent");
+    const agent = region(page, "Julia's agent");
     await agent.getByRole("button", { name: "Sign in" }).click();
     await (await opened).close();
     await expect(agent.getByRole("alert")).toContainText("closed");
@@ -136,17 +136,17 @@ test.describe("sign-in", () => {
   test("an agent's panel refuses the person's WebID", async ({ page }) => {
     await page.goto("/");
     const opened = page.waitForEvent("popup");
-    const agent = region(page, "Ana's agent");
+    const agent = region(page, "Julia's agent");
     await agent.getByRole("button", { name: "Sign in" }).click();
     const popup = await opened;
-    await popup.getByLabel("Email").fill(ana.email);
-    await popup.getByLabel("Password").fill(ana.password);
+    await popup.getByLabel("Email").fill(julia.email);
+    await popup.getByLabel("Password").fill(julia.password);
     await popup.getByRole("button", { name: "Log in" }).click();
     // The wrong choice: the person, who holds acl:Control, in the panel
     // that must show the agent's reads (ADR-0038).
-    await popup.getByLabel(personId("ana"), { exact: true }).check();
+    await popup.getByLabel(personId("julia"), { exact: true }).check();
     await popup.getByRole("button", { name: "Authorize" }).click();
-    await expect(agent.getByRole("alert")).toContainText(agentId("ana"));
+    await expect(agent.getByRole("alert")).toContainText(agentId("julia"));
     await expect(agent.getByTestId("webid")).toHaveCount(0);
     await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
@@ -155,9 +155,9 @@ test.describe("sign-in", () => {
     page,
   }) => {
     await page.goto("/");
-    await signInAs(page, "Ana's agent", ana, agentId("ana"));
-    await signInAs(page, "Ana", ana, personId("ana"));
-    await signInAs(page, "Ben's agent", ben, agentId("ben"));
+    await signInAs(page, "Julia's agent", julia, agentId("julia"));
+    await signInAs(page, "Julia", julia, personId("julia"));
+    await signInAs(page, "Jonas's agent", jonas, agentId("jonas"));
 
     // Each region still holds its own sign-in. The server tells them
     // apart: only the person may read the app folder; an agent has no
@@ -166,15 +166,15 @@ test.describe("sign-in", () => {
     // the same answers in every region.
     const expected: [string, string, string[]][] = [
       [
-        "Ana's agent",
-        agentId("ana"),
-        [`GET ${agentDocument("ana")}: 200`, `GET ${folder("ana")}: 403`],
+        "Julia's agent",
+        agentId("julia"),
+        [`GET ${agentDocument("julia")}: 200`, `GET ${folder("julia")}: 403`],
       ],
-      ["Ana", personId("ana"), [`GET ${folder("ana")}: 200`]],
+      ["Julia", personId("julia"), [`GET ${folder("julia")}: 200`]],
       [
-        "Ben's agent",
-        agentId("ben"),
-        [`GET ${agentDocument("ben")}: 200`, `GET ${folder("ben")}: 403`],
+        "Jonas's agent",
+        agentId("jonas"),
+        [`GET ${agentDocument("jonas")}: 200`, `GET ${folder("jonas")}: 403`],
       ],
     ];
     for (const [role, webId] of expected) {

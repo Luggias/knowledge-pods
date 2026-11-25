@@ -32,13 +32,13 @@ const agent = (pod: string): Omit<Role, "name"> => ({
 });
 
 const roles: Role[] = [
-  { name: "Ana's agent", ...agent("ana") },
+  { name: "Julia's agent", ...agent("julia") },
   {
-    name: "Ana",
-    webId: `${solidServer}ana/profile/card#me`,
-    reads: [folder("ana")],
+    name: "Julia",
+    webId: `${solidServer}julia/profile/card#me`,
+    reads: [folder("julia")],
   },
-  { name: "Ben's agent", ...agent("ben") },
+  { name: "Jonas's agent", ...agent("jonas") },
 ];
 
 const sessionId = (role: Role) => `demo ${role.name}`;
