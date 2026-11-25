@@ -195,9 +195,9 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 |---|---|---|
 | D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
 | D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0038; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
+| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050 (proposed); D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
 | D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3 | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08) |
+| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model, after #67), a precondition of the recording (specification `docs/spec/demo-design.md`) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08) |
 
 ## Validation
 

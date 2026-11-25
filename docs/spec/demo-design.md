@@ -126,6 +126,11 @@ capitals for labels.
 | Popover | Strong glass with a pointer, opened from an avatar; states the consequence before the action | `09` |
 | Chat bubbles | Float above the agent's orb; the person's bubble warm, the agent's grey; ticks under the person's bubble | `01` |
 
+The words on screen are plain: the button "Share" and the state
+"Shared after your review" are what the documents call a release
+(ADR-0014, `docs/glossary.md`); "Keep private" declines. The glossary's
+terms stay the ones used in the documents.
+
 ### The flow
 
 Everything that moves between actors is a **drop** on a hairline:
@@ -217,6 +222,11 @@ declined memory moves to the private container and keeps its topic; the
 list shows it in its topic's row with a lock, because the display
 groups memories by their `topic`, not by their container.
 
+In step 7, ADR-0038 has a recalled item "leave A's Pod" and enter B's
+context. The demo shows this as a copy that travels: the item stays in
+Julia's Pod, and what Jonas's agent has read stays in its context even
+after access ends (step 9).
+
 ## How the demo runs
 
 Decided by Lukas on 2026-11-25 from the questions of a builder's
@@ -267,13 +277,15 @@ harness (Open points).
   amends it, and has to be accepted by both students before this
   specification can be.
 - **A chat of the product's own,** with read receipts, and the harness
-  it builds on: needs an ADR (issue to open).
+  it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts
   of the design language carry over.
 - **Topic overview** (which topics exist and who reads each): not yet
-  designed; needed for D.3.
+  designed; part of task D.3 (#127).
 
 ## Not verified
+
+All three are checked while the animation is built (#126).
 
 - The cost of the gooey filter and `backdrop-filter` with several
   scenes at once on the presenter's machine.
