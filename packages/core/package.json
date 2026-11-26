@@ -10,7 +10,9 @@
     }
   },
   "dependencies": {
-    "n3": "2.13.12"
+    "n3": "2.13.12",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/n3": "1.26.6"
