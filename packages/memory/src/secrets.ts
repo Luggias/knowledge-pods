@@ -9,17 +9,41 @@ export type SecretKind =
 // Not preceded by a letter, a digit or `_`.
 const start = "(?<![A-Za-z0-9_])";
 
+// The words that introduce a password (ADR-0032). They count as a whole
+// word in any case, after a lower-case letter when capitalised
+// (`dbPassword`), and after an upper-case letter when all in capitals
+// (`PGPASSWORD`); the short `PW` and `PIN` only as whole words there,
+// so that `SPIN:` is not read as one.
+const words = [
+  "password",
+  "passwort",
+  "passphrase",
+  "kennwort",
+  "pwd",
+  "pw",
+  "pin",
+];
+const capitalised = (w: string) => w[0]?.toUpperCase() + w.slice(1);
+const variants = (w: string) => [w, capitalised(w), w.toUpperCase()];
+const keyword = [
+  `(?<![A-Za-z0-9])(?:${words.flatMap(variants).join("|")})`,
+  `(?<=[a-z])(?:${words.map(capitalised).join("|")})`,
+  `(?<=[A-Z])(?:${["password", "passwort", "passphrase", "kennwort", "pwd"]
+    .map((w) => w.toUpperCase())
+    .join("|")})`,
+].join("|");
+
 const patterns: [SecretKind, RegExp][] = [
   [
     "password",
+    // A quote may close the key (`"password": "…"`), and the value may
+    // stand indented on the next line, as in YAML.
     new RegExp(
-      // `_` may stand before the word (`DB_PASSWORD=`), and a quote after
-      // it (`"password": "…"`), as in pasted configuration.
-      `(?<![A-Za-z0-9])(?:password|passwort|passphrase|kennwort|pwd|pw|pin)["']?[ \\t]*[:=][ \\t]*\\S{4,}`,
-      "i",
+      `(?:${keyword})["']?[ \\t]*[:=][ \\t]*(?:\\r?\\n[ \\t]+)?\\S{4,}`,
     ),
   ],
-  ["password", new RegExp(`${start}pin[ \\t:]*\\d{4,8}(?!\\d)`, "i")],
+  // Digits alone only after `PIN` in capitals: "we pin 2024" is a verb.
+  ["password", new RegExp(`${start}PIN[ \\t:]*\\d{4,8}(?!\\d)`)],
   ["key or token", new RegExp(`${start}sk-[A-Za-z0-9_-]{20,}`)],
   ["key or token", new RegExp(`${start}AKIA[A-Z0-9]{16}(?![A-Z0-9])`)],
   ["key or token", new RegExp(`${start}ghp_[A-Za-z0-9]{36}(?![A-Za-z0-9])`)],
@@ -32,7 +56,10 @@ const patterns: [SecretKind, RegExp][] = [
       `${start}eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}`,
     ),
   ],
-  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/],
+  [
+    "private key",
+    new RegExp(`${start}-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----`),
+  ],
 ];
 
 interface Windows {
@@ -42,7 +69,7 @@ interface Windows {
   longest: number;
   /** A piece a window may start with. */
   startsWith: (piece: string) => boolean;
-  /** Pieces shorter than this end a window: they belong to no secret. */
+  /** Pieces shorter than this may only end a window. */
   shortest: number;
 }
 
@@ -65,10 +92,13 @@ function anyWindow(
       let window = "";
       for (let to = from; to < pieces.length; to += 1) {
         const piece = pieces[to] ?? "";
-        if (piece.length < shortest) break;
+        // A short piece may only end a window, never start or carry one.
+        const short = piece.length < shortest;
+        if (short && to === from) break;
         window += piece;
         if (window.length > longest) break;
         if (test(window)) return true;
+        if (short) break;
       }
     }
   }
@@ -117,8 +147,9 @@ export function findSecret(text: string): SecretKind | null {
   for (const [kind, pattern] of patterns) {
     if (pattern.test(text)) return kind;
   }
-  // Card numbers are written in groups of at least 3 digits, so shorter
-  // groups (the parts of a date, a list of scores) end a window.
+  // Card numbers are written in groups of at least 3 digits, with at
+  // most a shorter last group, so a short group (the parts of a date, a
+  // list of scores) never starts or carries a window.
   const cards: Windows = {
     run: cardRun,
     separator: /[ -]/,

@@ -263,10 +263,10 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- If the memory server cannot read it, or finds a `kp:sharedTopic`
-  that is not a topic identifier as a string on `<>`, it treats every
-  topic as shared
-  (ADR-0014).
+- If the memory server cannot read it, or finds any statement outside
+  this form (a `kp:sharedTopic` that is not a topic identifier as a
+  string on `<>`, another term, or readers of a topic the list does not
+  name), it treats every topic as shared (ADR-0014).
 
 ## `privacy.md`
 

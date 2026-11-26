@@ -82,6 +82,14 @@ describe("parseSharedTopics", () => {
     ["a topic named by an IRI", "<> kp:sharedTopic <#work> ."],
     ["another subject", '<#list> kp:sharedTopic "work" .'],
     ["a name that breaks the rule", '<> kp:sharedTopic "Not A Name" .'],
+    [
+      "readers of a topic it does not name",
+      '<#food> kp:readingGroupName "Family" .',
+    ],
+    [
+      "a term of another namespace",
+      '<> <https://knowledge-pods.example/vocab/sharedTopic> "work" .',
+    ],
   ])("calls a list with %s invalid", (_, statement) => {
     expect(
       parseSharedTopics(

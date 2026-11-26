@@ -77,18 +77,34 @@ export function parseSharedTopics(
   const all = quads(turtle, url);
   if (all === null) return { status: "invalid" };
   // A list that can be read but not understood must not leave a topic
-  // unshared, so any `kp:sharedTopic` not in the expected form makes the
-  // whole list invalid (ADR-0014: every topic then counts as shared).
+  // unshared, so anything not in the form of specification 1.2 makes the
+  // whole list invalid (ADR-0014: every topic then counts as shared):
+  // `<> kp:sharedTopic "<identifier>"`, and on `<#<identifier>>` of a
+  // named topic only `kp:readingGroupName` and `kp:individualReaders`.
   const topics: string[] = [];
+  const described = new Set<string>();
   for (const q of all) {
-    if (q.predicate.value !== `${kp}sharedTopic`) continue;
-    const named =
-      q.subject.value === url &&
-      q.object.termType === "Literal" &&
-      isTopicIdentifier(q.object.value);
-    if (!named) return { status: "invalid" };
-    topics.push(q.object.value);
+    const predicate = q.predicate.value;
+    const literal = q.object.termType === "Literal";
+    if (predicate === `${kp}sharedTopic`) {
+      const named =
+        q.subject.value === url && literal && isTopicIdentifier(q.object.value);
+      if (!named) return { status: "invalid" };
+      topics.push(q.object.value);
+      continue;
+    }
+    const reader =
+      predicate === `${kp}readingGroupName` ||
+      predicate === `${kp}individualReaders`;
+    const topic = q.subject.value.startsWith(`${url}#`)
+      ? q.subject.value.slice(url.length + 1)
+      : null;
+    if (!reader || !literal || !isTopicIdentifier(topic))
+      return { status: "invalid" };
+    described.add(topic);
   }
+  if ([...described].some((topic) => !topics.includes(topic)))
+    return { status: "invalid" };
   return { status: "ok", topics };
 }
 

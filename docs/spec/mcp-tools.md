@@ -149,7 +149,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    read, every topic counts as shared. Read `privacy.md` (ADR-0024);
    if it is missing, cannot be read or is invalid, every topic counts
    as in `always_ask` and the result carries the warning
-   `privacy-unusable`.
+   `privacy-unusable`. When the topic list cannot be read, `privacy.md`
+   is not read: everything is held back anyway, and its `always_ask`
+   could not be checked against the list.
 3. Split and classify in one call of the classification endpoint. For
    every fact the classification also says whether it is about a
    person other than the owner (`aboutOtherPerson`), which rule 4 of
@@ -332,10 +334,10 @@ message names the kind of secret, never the value.
 
 | Kind (in the message) | Matches |
 |---|---|
-| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`, in any case and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`), then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces, and a value of at least 4 characters that are not spaces; or the word `pin`, then optional spaces or `:`, and 4 to 8 digits |
+| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`: in lower case, capitalised or in capitals and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`); capitalised after a lower-case letter (`dbPassword`, `adminPwd`, `userPin`); or, except `PW` and `PIN`, in capitals after a capital (`PGPASSWORD`). Then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces or a line break and an indentation (a YAML value on the next line), and a value of at least 4 characters that are not spaces. Or `PIN` in capitals, then optional spaces or `:`, and 4 to 8 digits |
 | `key or token` | `sk-` and at least 20 of `A-Z a-z 0-9 _ -`; `AKIA` and exactly 16 of `A-Z 0-9`; `ghp_` and exactly 36 of `A-Z a-z 0-9`; `github_pat_` and at least 22 of `A-Z a-z 0-9 _`; `xoxb-` or `xoxp-` and at least 10 of `A-Z a-z 0-9 -`; `glpat-` and at least 20 of `A-Z a-z 0-9 _ -`; a JSON Web Token: `eyJ` and at least 10 of `A-Z a-z 0-9 _ -`, a dot, at least 10 of them, a dot, at least 10 of them |
 | `private key` | `-----BEGIN `, upper-case letters and spaces, `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----` |
-| `card number` | 13 to 19 digits, the first of them 2 to 6, in groups of at least 3 digits with a single space or dash between groups, that pass the Luhn check |
+| `card number` | 13 to 19 digits, the first of them 2 to 6, in groups of at least 3 digits with a single space or dash between groups, of which only the last may be shorter, that pass the Luhn check |
 | `IBAN` | Two upper-case letters, two digits and 11 to 30 upper-case letters or digits, with single spaces allowed between them, starting at any group that begins with two letters and two digits, whose check digits are valid (ISO 13616: the number read as described there, modulo 97, is 1) |
 
 Every pattern matches only as a whole: a match is not preceded by a
@@ -346,10 +348,13 @@ number keeps 13-digit timestamps in milliseconds out, which begin
 with 1, while ADR-0032's 13 to 19 digits stay; the networks whose
 numbers begin with another digit are not recognised. A password needs
 `:` or `=`, so that "the password is reset monthly" is not refused;
-"my password is hunter2" is not found either. Groups of fewer than 3
-digits end a card number, since cards are written in groups of 4, or
-4, 6 and 5, and two dates or a list of scores would otherwise often
-form a number that passes the Luhn check. The windows of a card number
+"my password is hunter2" is not found either. A group of fewer than 3
+digits may only end a card number, since cards are written in groups
+of 4 (with a shorter last group for 13, 14, 17 or 18 digits), or 4, 6
+and 5, while two dates or a list of scores would otherwise often form
+a number that passes the Luhn check. Digits alone count as a PIN only
+after `PIN` in capitals, so that "we pin 2024 versions" is not
+refused. The windows of a card number
 and an IBAN are bounded by their longest length, so that the work
 grows with the length of `content`, not faster.
 
@@ -707,7 +712,14 @@ recall(query: "how do we merge", topics: ["work"])
     only from groups of at least 3 digits (alternative: any group,
     which refuses two dates in a row or a list of scores), an IBAN
     from any group that begins like one, and a list of shared topics
-    that names a topic in another form counts as unreadable.
+    that names a topic in another form counts as unreadable;
+  - after the second review: a password key in camelCase or with a
+    prefix in capitals, and a YAML value on the next line; digits
+    alone as a PIN only after `PIN` in capitals (alternative: any
+    case, which refuses "we pin 2024"); a short last group of a card
+    number (alternative: only groups of at least 3 digits, which
+    misses 13, 14, 17 and 18 digits in fours); a list of shared topics
+    with any statement outside its form counts as unreadable.
 - **Open, for task 3.1** (#88): which text rendering of `remember`
   each reason of the check gives; `no-topic` without a proposed topic
   and `topic-not-in-list` have no line of their own yet. It comes with

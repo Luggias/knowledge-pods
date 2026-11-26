@@ -43,6 +43,8 @@ const word = ["pass", "word"].join("");
 const card16 = withLuhn("452301" + "123456789");
 const card15 = withLuhn("37" + "123456789012");
 const card13 = withLuhn("4" + "12345678901");
+const card14 = withLuhn("4" + "123456789012");
+const card18 = withLuhn("4" + "1234567890123456");
 const germanIban = iban("DE", "370400440532013000");
 const britishIban = iban("GB", "NWBK60161331926819");
 
@@ -61,6 +63,19 @@ const secrets: [string, string, string][] = [
   ["password", "a key in single quotes", `'pwd': '${"x1y2z3"}'`],
   ["password", "a passphrase", `passphrase: ${"correct horse"}`],
   ["password", "a Kennwort", `Kennwort=${"abc12345"}`],
+  [
+    "password",
+    "a camelCase key in JSON",
+    `{"db${"Password"}": "${"s3cr3tvalue"}"}`,
+  ],
+  [
+    "password",
+    "a prefixed variable in capitals",
+    `PG${word.toUpperCase()}=${"supersecret1"}`,
+  ],
+  ["password", "a camelCase Pwd", `adminPwd: ${"x1y2z3w"}`],
+  ["password", "a camelCase Pin", `userPin: ${"482193"}`],
+  ["password", "a YAML value on the next line", `${word}:\n  ${"hunter22"}`],
   ["key or token", "an sk- key", `key sk-${made(alnum, 24)} here`],
   ["key or token", "an AKIA key", `AKIA${made(upper, 16)}`],
   ["key or token", "a ghp_ token", `ghp_${made(alnum, 36)}`],
@@ -89,6 +104,9 @@ const secrets: [string, string, string][] = [
   ["card number", "16 digits followed by a year", `${card16} 2026`],
   ["card number", "15 digits", card15],
   ["card number", "13 digits beginning with 4", card13],
+  ["card number", "13 digits in fours with one left over", groups(card13, " ")],
+  ["card number", "14 digits in fours with two left over", groups(card14, " ")],
+  ["card number", "18 digits in fours with two left over", groups(card18, "-")],
   ["IBAN", "an IBAN", `IBAN ${germanIban}`],
   ["IBAN", "an IBAN in groups of four", groups(germanIban, " ")],
   ["IBAN", "a British IBAN", britishIban],
@@ -123,6 +141,8 @@ const lookAlikes: [string, string][] = [
   // Both pass Luhn as one window of their digits.
   ["two dates separated by a space", "From 2026-01-18 2026-01-19 on."],
   ["a list of scores", "Scores: 10 23 36 49 62 75 88 12"],
+  ["pin as a verb with a year", "We pin 2024 versions of our deps."],
+  ["a password heading followed by text", `${word}:\nI forgot it again.`],
 ];
 
 describe("findSecret", () => {

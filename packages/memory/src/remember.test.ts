@@ -292,15 +292,21 @@ describe("remember, what it reads", () => {
     });
   });
 
-  it("counts every topic as in always_ask when privacy.md is missing", async () => {
-    const kp = await setUp({ sharedTopics: shared("work"), privacyMd: null });
-    const result = await remember(context(kp, answering(fact)), fact.content);
+  it.each([
+    ["is missing", null],
+    ["is invalid", "---\nconfidence_threshold: 2\nalways_ask: []\n---\n"],
+  ])(
+    "counts every topic as in always_ask when privacy.md %s",
+    async (_, privacyMd) => {
+      const kp = await setUp({ sharedTopics: shared("work"), privacyMd });
+      const result = await remember(context(kp, answering(fact)), fact.content);
 
-    expect(result).toMatchObject({
-      facts: [{ state: "waiting" }],
-      warnings: ["privacy-unusable"],
-    });
-  });
+      expect(result).toMatchObject({
+        facts: [{ state: "waiting" }],
+        warnings: ["privacy-unusable"],
+      });
+    },
+  );
 
   it("offers the classifier the topics without a pending rename", async () => {
     const kp = await setUp();
@@ -362,6 +368,10 @@ describe("remember, what it refuses", () => {
     ["a tag", { tags: [`AKIA${"ABCDEFGHJKLMNPQR"}`] }],
     ["two tags", { tags: [`AKIA${"ABCDEFGH"}`, "JKLMNPQR"] }],
     [
+      "tags read with spaces between them",
+      { tags: ["-----BEGIN", "RSA", "PRIVATE", "KEY-----"] },
+    ],
+    [
       "a proposed topic",
       { topic: null, proposedTopic: `sk-${"abcdefghijkmnopqrstuvwxy"}` },
     ],
@@ -391,6 +401,47 @@ describe("remember, what it refuses", () => {
       message:
         "content: 1 to 8000 characters, at least one of them not a space.",
     });
+  });
+
+  /** The session's fetch, failing every write into memory/ from the nth on. */
+  const failingWrites =
+    (from: number, status: number): typeof fetch =>
+    (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && url.includes("/memory/")) {
+        from -= 1;
+        if (from < 0) return Promise.resolve(new Response(null, { status }));
+      }
+      return session.fetch(input, init);
+    };
+
+  it("reports a refused first write as an unreachable Pod", async () => {
+    const kp = await setUp();
+    const result = await remember(
+      { ...context(kp, answering(fact)), fetch: failingWrites(0, 403) },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+    expect(await items(kp, "work")).toEqual([]);
+  });
+
+  it("names what was stored when a later write fails", async () => {
+    const kp = await setUp();
+    const second = { ...fact, content: "Lena takes over the frontend." };
+    const result = await remember(
+      { ...context(kp, answering(fact, second)), fetch: failingWrites(1, 500) },
+      "both",
+    );
+
+    expect(result).toMatchObject({ status: "error", code: "write-incomplete" });
+    const [stored] = await items(kp, "work");
+    expect(result.status === "error" && result.message).toContain(
+      String(stored?.identifier),
+    );
   });
 
   it("reports an unreachable Pod and writes nothing", async () => {
