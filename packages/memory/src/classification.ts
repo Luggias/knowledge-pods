@@ -80,7 +80,7 @@ const factValues = z
     aboutOtherPerson: z.boolean(),
     onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
     tags: z
-      .array(z.string().min(1).max(40))
+      .array(z.string().max(40).regex(/\S/))
       .max(10)
       .refine((tags) => new Set(tags).size === tags.length),
   })

@@ -274,7 +274,7 @@ Output, as the classifier returns it:
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters |
+| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters, at least one of them not a space |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
@@ -616,23 +616,24 @@ recall(query: "how do we merge", topics: ["work"])
   topic; an item without a topic is only added by the check before a
   write; `promote` checks in the order invalid, declined, without
   topic; no question is sent when no item is left for it.
-- **Confirmed by Lukas** (2026-11-26), to confirm: Amelia: the
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): the
   classification is specified here, in section "The classification",
-  in the same pull request as its code (task 3.2, #89). Proposed by the
-  agent, to confirm by both: the input and output above; that a fact
+  in the same pull request as its code (task 3.2, #89); the input and
+  output above; that a fact
   without a usable `content` makes the whole split unusable; that a
   fact with tags twice or `occurredAt` on a fact that is not episodic
   fails the check instead of being repaired; that keys the table does
   not name are ignored.
-- **Confirmed by Lukas** (2026-11-26, review of task 3.2), to confirm:
-  Amelia: at most 20 facts per call and at most 10 tags of at most 40
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): at most 20
+  facts per call and at most 10 tags of at most 40
   characters per fact, so that a faulty or manipulated classifier
   cannot turn one call into thousands of writes (alternatives: a bound
   that grows with the length of `content`; no bound until task 5.2);
   `null` counts as no answer.
-- **Confirmed by Lukas** (2026-11-26, review round 2 of task 3.2), to
-  confirm: Amelia: a fact of spaces only makes the split unusable, and
-  an empty tag fails the fact, both stricter than specification 1.1,
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): a fact of
+  spaces only makes the split unusable, and an empty tag or a tag of
+  spaces only fails the fact (Amelia's review: one rule for both),
+  both stricter than specification 1.1,
   which says only "not empty" for `content` and nothing for a tag;
   `occurredAt` only in UTC with `Z` (alternative: accept an offset).
 - **Open, for task 5.2** (#115): how the classifier reports a close
@@ -651,11 +652,18 @@ recall(query: "how do we merge", topics: ["work"])
 - **Open, for task 3.1** (#88): a topic with a pending rename is not
   offered (step 2), so the classification may propose its name as a
   new topic; the proposal check sees only the offered topics.
-- **Open, for tasks 3.1 and 5.2** (#88, #115): nothing ties the facts
-  to `content`. A model may leave a sentence out, which nothing
-  reports, or join the parts of a secret that the check of step 1
-  (ADR-0032) did not see. Proposal: run the secret check again on
-  each fact's `content` before it is written.
+- **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
+  before a model replaces the placeholder, every fact it returns is
+  checked against `content`, and a fact not found there is held back
+  with the cautious values, since text inside `content` can steer a
+  model to write a fact nobody said and rate it harmless. How a fact
+  counts as found (word for word, or close to a part of `content`) is
+  decided with 5.2. The placeholder makes no fact, so 3.2 has no case
+  for it.
+- **Open, for tasks 3.1 and 5.2** (#88, #115): a model may leave a
+  sentence out, which nothing reports, or join the parts of a secret
+  that the check of step 1 (ADR-0032) did not see. Proposal: run the
+  secret check again on each fact's `content` before it is written.
 
 ## Not verified
 
