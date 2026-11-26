@@ -143,6 +143,7 @@ describe("classify", () => {
     ],
     ["a tag longer than 40 characters", { tags: ["t".repeat(41)] }],
     ["an empty tag", { tags: [""] }],
+    ["a tag of spaces only", { tags: ["   "] }],
     [
       "an offset instead of Z",
       { memoryType: "episodic", occurredAt: "2026-11-26T10:00:00+01:00" },
