@@ -1,0 +1,112 @@
+// The start values of the memory server (specification 1.5, "Start
+// values"; ADR-0039, ADR-0023).
+import { describe, expect, it } from "vitest";
+import { readStartValues, StartValuesError } from "./config.js";
+
+const home = "/home/julia";
+const file = (content: object | string) => (path: string) => {
+  expect(path).toBe("/home/julia/.config/knowledge-pods/config.json");
+  return typeof content === "string" ? content : JSON.stringify(content);
+};
+
+describe("readStartValues", () => {
+  it("reads the file and names the agent's credentials file", () => {
+    const values = readStartValues({
+      env: {},
+      platform: "darwin",
+      home,
+      readFile: file({
+        webid: "https://pod.example/julia/profile/card#me",
+        pod: "https://pod.example/julia/",
+        "classification.endpoint": "https://classifier.example/v1",
+        "classification.model": "example-model-1",
+        machine: "0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
+      }),
+    });
+
+    expect(values).toEqual({
+      webid: "https://pod.example/julia/profile/card#me",
+      pod: "https://pod.example/julia/",
+      agent: "default",
+      credentials: "/home/julia/.config/knowledge-pods/agents/default.json",
+      classification: {
+        endpoint: "https://classifier.example/v1",
+        model: "example-model-1",
+      },
+    });
+  });
+
+  it("lets every variable override its key", () => {
+    const values = readStartValues({
+      env: {
+        KP_WEBID: "https://pod.example/jonas/profile/card#me",
+        KP_POD: "https://pod.example/jonas/",
+        KP_AGENT: "work",
+        KP_CLASSIFICATION_ENDPOINT: "https://other.example/v1",
+        KP_CLASSIFICATION_MODEL: "other-model",
+      },
+      platform: "linux",
+      home,
+      readFile: file({ webid: "https://pod.example/julia/profile/card#me" }),
+    });
+
+    expect(values).toMatchObject({
+      webid: "https://pod.example/jonas/profile/card#me",
+      pod: "https://pod.example/jonas/",
+      agent: "work",
+      credentials: "/home/julia/.config/knowledge-pods/agents/work.json",
+      classification: {
+        endpoint: "https://other.example/v1",
+        model: "other-model",
+      },
+    });
+  });
+
+  it("works without a file, from the variables alone", () => {
+    const values = readStartValues({
+      env: { KP_WEBID: "https://pod.example/julia/profile/card#me" },
+      platform: "linux",
+      home,
+      readFile: () => null,
+    });
+
+    expect(values).toMatchObject({ agent: "default", classification: {} });
+  });
+
+  it("uses the folder in APPDATA on Windows", () => {
+    const values = readStartValues({
+      env: { APPDATA: "C:\\Users\\julia\\AppData\\Roaming" },
+      platform: "win32",
+      home: "C:\\Users\\julia",
+      readFile: () => null,
+    });
+
+    expect(values.credentials).toBe(
+      "C:\\Users\\julia\\AppData\\Roaming\\knowledge-pods\\agents\\default.json",
+    );
+  });
+
+  it.each([
+    ["a file that is no JSON", file("{ not json")],
+    ["a file that is no object", file("[1, 2]")],
+    ["a value that is no text", file({ pod: 42 })],
+  ])("refuses %s", (_, readFile) => {
+    expect(() =>
+      readStartValues({ env: {}, platform: "linux", home, readFile }),
+    ).toThrow(StartValuesError);
+  });
+
+  it.each([["../../.ssh/id"], ["Work"], [""]])(
+    "refuses an agent name that is no local name: %s",
+    (agent) => {
+      expect(() =>
+        readStartValues({
+          env: { KP_AGENT: agent },
+          platform: "linux",
+          home,
+          readFile: () => null,
+        }),
+      ).toThrow(StartValuesError);
+    },
+  );
+});

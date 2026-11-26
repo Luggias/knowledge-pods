@@ -1,0 +1,162 @@
+// Starting the memory server against the local Solid server: start
+// values, sign-in, the preferences document and the comparison of the
+// classification (specification 1.4, "User settings"; ADR-0039).
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import { StartValuesError, type StartValues } from "./config.js";
+import { startMemoryServer } from "./start.js";
+
+const base = inject("solidServerUrl");
+const { owner } = inject("solidAccounts");
+let session: Awaited<ReturnType<typeof signedIn>>;
+
+beforeAll(async () => {
+  session = await signedIn(owner);
+});
+
+afterAll(async () => {
+  await session.close();
+});
+
+const turtle = "text/turtle";
+const kpNs = "@prefix kp: <https://knowledge-pods.example/vocab#> .\n";
+
+/** A Pod root of its own, with the settings of `<pod>knowledge-pods/`. */
+async function pod(preferences?: string): Promise<string> {
+  const root = `${base}owner/start-test-${crypto.randomUUID()}/`;
+  const put = async (path: string, body: string, type: string) => {
+    const response = await session.fetch(`${root}knowledge-pods/${path}`, {
+      method: "PUT",
+      headers: { "content-type": type },
+      body,
+    });
+    expect(response.ok).toBe(true);
+  };
+  await put(
+    "settings/topics.ttl",
+    `${kpNs}<#work> a kp:Topic ; kp:topicIdentifier "work" .`,
+    turtle,
+  );
+  await put("settings/shared-topics.ttl", kpNs, turtle);
+  await put(
+    "settings/privacy.md",
+    "---\nconfidence_threshold: 0.7\nalways_ask: []\n---\n",
+    "text/markdown",
+  );
+  if (preferences !== undefined)
+    await put("settings/preferences.ttl", `${kpNs}${preferences}`, turtle);
+  return root;
+}
+
+const values = (
+  root: string,
+  change: Partial<StartValues> = {},
+): StartValues => ({
+  webid: owner.webId,
+  pod: root,
+  agent: "default",
+  credentials: "/nowhere/agents/default.json",
+  classification: {},
+  ...change,
+});
+
+async function call(
+  server: Awaited<ReturnType<typeof startMemoryServer>>,
+  content: string,
+) {
+  const client = new Client({ name: "test", version: "0.0.0" });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await Promise.all([
+    server.server.connect(serverSide),
+    client.connect(clientSide),
+  ]);
+  return client.callTool({ name: "remember", arguments: { content } });
+}
+
+describe("startMemoryServer", () => {
+  it("signs in with the agent's credentials file and stores in the Pod", async () => {
+    const root = await pod();
+    let path = "";
+    const server = await startMemoryServer({
+      values: values(root),
+      signIn: (p) => {
+        path = p;
+        return Promise.resolve(session);
+      },
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(path).toBe("/nowhere/agents/default.json");
+    // The placeholder holds the content back; no preferences document
+    // means the defaults and a classification that does not match.
+    expect(result.structuredContent).toMatchObject({
+      facts: [{ topic: null, state: "waiting" }],
+      warnings: ["settings-defaults", "classifier-mismatch"],
+    });
+    const [held] = (
+      result.structuredContent as { facts: { identifier: string }[] }
+    ).facts;
+    const file = held?.identifier.slice("urn:uuid:".length);
+    const stored = await session.fetch(
+      `${root}knowledge-pods/memory/private/${String(file)}.jsonld`,
+    );
+    expect(stored.status).toBe(200);
+  });
+
+  it("reports no mismatch when the Pod names the same classification", async () => {
+    const root = await pod(
+      '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
+    );
+    const server = await startMemoryServer({
+      values: values(root, {
+        classification: {
+          endpoint: "https://classifier.example/v1",
+          model: "m1",
+        },
+      }),
+      signIn: () => Promise.resolve(session),
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(result.structuredContent).toMatchObject({ warnings: [] });
+  });
+
+  it.each([
+    [
+      "another model",
+      { endpoint: "https://classifier.example/v1", model: "m2" },
+    ],
+    ["no model", { endpoint: "https://classifier.example/v1" }],
+  ])("reports a mismatch for %s", async (_, classification) => {
+    const root = await pod(
+      '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
+    );
+    const server = await startMemoryServer({
+      values: values(root, { classification }),
+      signIn: () => Promise.resolve(session),
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(result.structuredContent).toMatchObject({
+      warnings: ["classifier-mismatch"],
+    });
+  });
+
+  it.each([
+    ["no WebID", { webid: undefined }],
+    ["no Pod", { pod: undefined }],
+    ["a Pod that is no URL", { pod: "not a url" }],
+  ])("refuses to start with %s", async (_, change) => {
+    await expect(
+      startMemoryServer({
+        values: values(`${base}owner/`, change as Partial<StartValues>),
+        signIn: () => Promise.resolve(session),
+      }),
+    ).rejects.toThrow(StartValuesError);
+  });
+});

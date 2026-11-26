@@ -1,0 +1,156 @@
+// The MCP server around memory (ADR-0012, ADR-0022), with the tool
+// remember (specification 1.4). It answers tools/list and tools/call
+// itself, so that an input that fails the schema is the tool error
+// `invalid-input: <message>` of the specification, naming the parameter
+// and its bound and never the value received.
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  ListToolsRequestSchema,
+  McpError,
+  type CallToolResult,
+} from "@modelcontextprotocol/sdk/types.js";
+import type { RememberedFact, RememberResult } from "@knowledge-pods/memory";
+import { z } from "zod";
+
+export interface MemoryServerOptions {
+  remember: (content: string) => Promise<RememberResult>;
+  /** Warnings of the start, carried by every result (`settings-defaults`). */
+  startWarnings: string[];
+}
+
+// Specification 1.4, "Tool descriptions".
+const rememberDescription =
+  "Store something worth remembering about the user, their work or the " +
+  "people they mention, in the user's own memory. Call it when the user " +
+  "asks you to remember something, or when a fact, decision, event or " +
+  "convention will matter later. Pass the content in your own words; " +
+  "several facts at once are fine. Never pass passwords, keys, tokens, " +
+  "card or account numbers: they are refused. The result says where each " +
+  "fact went and whether it waits for the user's confirmation.";
+
+const contentSchema = z.string().min(1).max(8000).regex(/\S/);
+const rememberInput = z.strictObject({ content: contentSchema });
+
+const rememberOutput = z.object({
+  facts: z.array(
+    z.object({
+      identifier: z.string(),
+      content: z.string(),
+      memoryType: z.enum(["semantic", "episodic", "procedural"]),
+      topic: z.string().nullable(),
+      outcome: z.enum(["added", "replaced", "unchanged"]),
+      state: z.enum(["stored", "released", "waiting", "declined"]),
+      replaces: z.string().nullable(),
+      proposedTopic: z.string().nullable(),
+    }),
+  ),
+  asked: z.boolean(),
+  warnings: z.array(z.string()),
+});
+
+/** A JSON Schema for the tool list, from the Zod schema it checks with. */
+const jsonSchema = (schema: z.ZodType) => {
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete json.$schema;
+  return json as { type: "object"; [key: string]: unknown };
+};
+
+/** A fact as the structured result holds it: without the reason. */
+function structured(fact: RememberedFact): Omit<RememberedFact, "uncertain"> {
+  const copy: Partial<RememberedFact> = { ...fact };
+  delete copy.uncertain;
+  return copy as Omit<RememberedFact, "uncertain">;
+}
+
+// The sentence of each warning (specification 1.4, "Text rendering").
+const warningSentences: Record<string, string> = {
+  "settings-defaults":
+    "The preferences of the Pod could not be used, so the defaults apply.",
+  "privacy-unusable":
+    "privacy.md could not be used, so every topic counted as one that always asks.",
+  "topic-list-unreadable":
+    "The topic list could not be read, so the content was held back as one item.",
+  "classifier-mismatch":
+    "No classification is configured that the Pod agrees with, so every item is held back.",
+};
+
+/** The line of one fact (specification 1.4, "Text rendering"). */
+function line(fact: RememberedFact): string {
+  const quoted = JSON.stringify(fact.content);
+  if (fact.topic !== null) {
+    const stored = `Stored (${fact.topic}, ${fact.memoryType}): ${quoted}`;
+    return fact.state === "waiting"
+      ? `${stored} - waiting for your confirmation in the owner tool.`
+      : stored;
+  }
+  if (fact.proposedTopic !== null)
+    return `Held back (no topic fits): ${quoted} - proposed new topic "${fact.proposedTopic}"; the owner can add it with kp topic add ${fact.proposedTopic}.`;
+  const why =
+    fact.uncertain === "no-topic"
+      ? "no topic fits"
+      : "no topic could be chosen";
+  return `Held back (${why}): ${quoted} - the owner gives it a topic in the owner tool.`;
+}
+
+const toolError = (code: string, message: string): CallToolResult => ({
+  content: [{ type: "text", text: `${code}: ${message}` }],
+  isError: true,
+});
+
+/** The message of an input that fails the schema; it never holds a value. */
+function inputMessage(args: Record<string, unknown>): string {
+  const unknown = Object.keys(args).some((key) => key !== "content");
+  return unknown
+    ? "unknown parameter; the parameters are: content."
+    : "content: 1 to 8000 characters, at least one of them not a space.";
+}
+
+export function createMemoryServer(options: MemoryServerOptions): Server {
+  const server = new Server(
+    { name: "knowledge-pods", version: "0.0.0" },
+    { capabilities: { tools: {} } },
+  );
+
+  server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: [
+      {
+        name: "remember",
+        description: rememberDescription,
+        inputSchema: jsonSchema(rememberInput),
+        outputSchema: jsonSchema(rememberOutput),
+      },
+    ],
+  }));
+
+  server.setRequestHandler(
+    CallToolRequestSchema,
+    async (request): Promise<CallToolResult> => {
+      if (request.params.name !== "remember")
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Tool ${request.params.name} not found`,
+        );
+      const args = request.params.arguments ?? {};
+      const input = rememberInput.safeParse(args);
+      if (!input.success) return toolError("invalid-input", inputMessage(args));
+
+      const result = await options.remember(input.data.content);
+      if (result.status === "error")
+        return toolError(result.code, result.message);
+
+      const warnings = [...options.startWarnings, ...result.warnings];
+      const facts = result.facts.map(structured);
+      const lines = [
+        ...result.facts.map(line),
+        ...warnings.map((warning) => warningSentences[warning] ?? warning),
+      ];
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        structuredContent: { facts, asked: result.asked, warnings },
+      };
+    },
+  );
+  return server;
+}
