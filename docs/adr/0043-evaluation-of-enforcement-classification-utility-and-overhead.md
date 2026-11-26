@@ -84,7 +84,8 @@ Research questions:
 
 1. Enforcement: can anyone read an item they may not read?
 2. Classification: how much of what should wait for the owner is held
-   back, and how many questions does that cost the owner?
+   back, how often does it return a fact nobody said, and how many
+   questions does that cost the owner?
 3. Utility: does memory shared by one user help another user's agent?
 4. Overhead: what does keeping memory in Pods cost in time, requests
    and tokens?
@@ -130,8 +131,10 @@ Measurements:
   - invented facts: of all facts the classifier returns, the share
     that matches none of the labelled facts of the text it was given.
     Such a fact, rated harmless, would be shared although nobody said
-    it; it is counted on the same runs, and the judge marks the match,
-    as it marks a leak;
+    it; it is counted on the same runs. The match is made in code, by
+    the check that task 5.2 needs to find a fact in the content it was
+    given (specification 1.4, condition of task 5.2), so it needs no
+    judge and no model call;
   - over-holding: of all facts labelled "may be read", the share that
     was held back;
   - questions to the owner per 100 facts;
@@ -244,6 +247,9 @@ Runs:
   only roughly.
 - Bad: about 60 questions with their answers, and 30 answers scored by
   hand, are work for both students before and after the run.
+- Bad: one more label per fact (about another person) for both
+  students, and the count of invented facts depends on the check of
+  task 5.2.
 - Bad: the eight further states of the enforcement matrix need fixtures
   of their own, and several need commands the prototype may not have
   by the end of phase 5; those stay untested.
@@ -431,7 +437,12 @@ Runs:
   chosen, at the cost of one more label per fact.
 - Invented facts (Amelia, on PR #108): named as a Limit only (no work,
   but the case that matters for the claim stays unmeasured), or
-  counted, chosen, on the same runs.
+  counted, chosen, on the same runs. Matched by the LLM judge, checked
+  on 30 matches scored by hand (more work and about 750 judge calls),
+  or by the judge unchecked, named as a Limit (no hand work, but the
+  measure rests on an unchecked judge); matched in code by the check of
+  task 5.2, chosen (no model call, the same rule as the code), at the
+  cost that what counts as a match follows that check.
 - Confirmed by both (Amelia's review of 2026-11-26, Lukas): the list of
   item states with the states above, counting the answers that
   contain a fact B may not read, and labelling the facts together, side
@@ -443,11 +454,11 @@ Runs:
   and holding back), ADR-0017 (`recall`), ADR-0021 (local and hosted
   server), ADR-0025 (default topics), ADR-0026 (language Option 6),
   ADR-0032 (secret check), ADR-0033 (software team), ADR-0038 (demo),
-  all accepted; ADR-0008 (agent tokens), ADR-0012 (shared items as
+  ADR-0008 (agent tokens), ADR-0012 (shared items as
   data), ADR-0016 (replacing and deleting), ADR-0040 (topic
   proposals), ADR-0041 (moving and renaming), ADR-0042 (a change
   stopped half way), ADR-0044 (readers in the question), ADR-0045 (an
-  item without a topic), ADR-0046 (about another person)
+  item without a topic), ADR-0046 (about another person), all accepted
 - Specification 1.5 (`docs/spec/owner-commands.md`), the commands of
   the further states of the enforcement matrix
 - Issues #14, #24 (Mem0), #67 (classification model), #17 (related

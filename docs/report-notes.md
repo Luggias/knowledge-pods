@@ -424,8 +424,9 @@ levels, worked out in ADR-0006:
   topic removed, deleted, replaced, without a topic, review unfinished,
   change stopped half way, agent removed), each tested once its command
   exists; the leak rate per rule, with a label "about another person"
-  and rule 3 checked on the classifier's own confidence; invented
-  facts, those the classifier returns that nobody said; and a judge's
+  and rule 3 checked on the classifier's own confidence; from her
+  later comment, invented facts, those the classifier returns that
+  nobody said, matched in code by the check of task 5.2; and a judge's
   sample over ten cells. Limits to state: whether the question names
   the right readers, whether B's agent treats a shared instruction as
   data, how useful topic proposals are, the check before a write, lost
