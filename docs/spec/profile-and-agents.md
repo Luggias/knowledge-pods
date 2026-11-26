@@ -169,7 +169,11 @@ at sign-in (Option iii, specification 1.5).
 1. Choose the WebID: `default`, or a new `<uuid>` for a role agent.
    The person gives the role a local name (for example `work`); it is
    used for the credentials file and the role view, never in the Pod's
-   addresses.
+   addresses. A local name is 1 to 40 characters, lower-case `a` to
+   `z`, digits and `-`, starting with a letter or a digit, since it
+   becomes a file name (the default agent's is `default`). The owner
+   tool and the memory server both refuse any other name (Lukas,
+   2026-11-27, to confirm: Amelia).
 2. Create `<kp>agents/` and its ACL if they are missing.
 3. Write the agent document (three triples).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to

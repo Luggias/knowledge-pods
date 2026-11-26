@@ -250,7 +250,7 @@ in the text; they decide which line is used:
 |---|---|
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
-| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item is held back.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 
 ## The classification (ADR-0013)
@@ -747,6 +747,9 @@ recall(query: "how do we merge", topics: ["work"])
   server always runs the placeholder and reports `classifier-mismatch`
   when no endpoint is configured (alternative: a warning code of its
   own, which would change this contract).
+- **Open, for task 3.4** (#91): the lines of a fact that is `released`
+  or `declined` after the question; until then no fact of `remember`
+  has either state.
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back

@@ -143,6 +143,20 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
+- A variable set to nothing counts as not set, so the key of the file
+  applies, as MCP configurations often leave a variable empty.
+- `pod` is an `https` address, or `http` only on this machine
+  (`localhost`, `127.0.0.1`, `[::1]`), as for the issuer of a
+  credentials file (specification 1.3): memory and tokens travel to
+  it.
+- The folder of the file and of the credentials files must be an
+  absolute path (the home folder, or `APPDATA` on Windows); otherwise
+  nothing is read, so that a harness started in another folder, such as
+  a cloned repository, never reads a file from there.
+
+These three rules: Lukas, 2026-11-27, from the review of the memory
+server; to confirm: Amelia.
+
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
 document in the Pod, signed in as the person, since the memory server
