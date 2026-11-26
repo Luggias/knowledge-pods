@@ -1,5 +1,5 @@
 ---
-summary: How the demo runs for the recording and the presentation - a thin adapter instead of a model in the chat calls remember and recall directly; the classification on the day of the recording is the model of task 5.2, not the placeholder, so 5.2 (after #67) is a precondition of the recording; the story plays as one continuous run from which the video is cut, with a reset script; live, a full run right before the talk decides whether the run or the recorded video is shown, said openly; amends ADR-0038 on the placeholder.
+summary: How the demo runs for the recording and the presentation - a thin adapter instead of a model in the chat calls remember and recall directly; the classification on the day of the recording is the model of task 5.2, not the placeholder, so 5.2 (after #67) is a precondition of the recording; the story plays as one continuous run from which the video is cut, with a reset script; live, a full run before the talk and a check after the last reset decide whether the run or the recorded video is shown, and the presenter switches to the video at a step that deviates, said openly; amends ADR-0038 on the placeholder and on the fallback for the live presentation.
 read_when:
   - Building the demo's chat, its adapter or its reset script (tasks D.2, D.3).
   - Planning or recording the presentation video (task D.4), or deciding what happens if task 5.2 is late.
@@ -65,8 +65,9 @@ How the live presentation is kept safe:
 
 10. No fallback: the story runs live and is shown as it comes
 11. The recorded video only, no live run
-12. A full run right before the talk, and the recorded video as the
-    fallback, said openly
+12. A full run right before the talk, a check after the last reset,
+    and the recorded video as the fallback from the step that
+    deviates, said openly
 
 ## Decision outcome
 
@@ -76,11 +77,16 @@ keep the story the specification describes, serve both the video and
 the live presentation with one build, and keep a classification that
 comes out differently from breaking the talk.
 
-This amends one rule of ADR-0038 (Data). It replaces:
+This amends two rules of ADR-0038. It replaces, in Data:
 
 > Until task 5.2 the placeholder holds every item back (ADR-0014); the
 > story says so, since an unlabelled screen would otherwise show it as
 > a classification.
+
+and it adds a fallback for the live presentation where ADR-0038, in
+Limits, has none:
+
+> There is no fallback for the core flow (Lukas, 2026-11-25)
 
 The rules that hold instead:
 
@@ -117,12 +123,16 @@ The rules that hold instead:
   run, off camera.
 - **The live presentation** (Amelia's review of PR #151, Lukas). On
   2026-12-08 the story is run once in full on the presenting machine
-  shortly before the talk. If a step does not come out as the
-  specification needs, for example a memory typed as procedural or
-  not marked as about another person, the recorded video is shown
-  instead, and the presenter says so.
+  shortly before the talk. The reset that follows classifies the
+  prepared memories again, so after the last reset their stored values
+  are checked once more against what the specification needs (topic,
+  type, "about another person"). If that check or a step during the
+  talk does not come out as the specification needs, for example a
+  memory typed as procedural or not marked as about another person,
+  the presenter switches to the recorded video at that step and says
+  so.
 
-Everything else in ADR-0038 holds. The three parts are one decision,
+Everything else in ADR-0038 holds. The four parts are one decision,
 how the demo is run for the recording and the presentation, as
 ADR-0038 decides its own parts together.
 
@@ -224,15 +234,18 @@ ADR-0038 decides its own parts together.
 - Bad: no live run, although one build was made for it; the audience
   sees no real call.
 
-### Option 12: A run before the talk, the video as fallback
+### Option 12: A run before the talk, a check, the video as fallback
 
 - Good: live when the run comes out right, the video when it does not;
-  nothing is hidden.
-- Bad: a full run shortly before the talk; the fallback is visible.
+  nothing is hidden; the check after the last reset covers the prepared
+  memories that the reset classifies again.
+- Bad: a full run and a check shortly before the talk; the fallback is
+  visible, and a switch in the middle of the talk has to be prepared.
 
 ## Links
 
-- Amends ADR-0038 (the placeholder until task 5.2)
+- Amends ADR-0038 (the placeholder until task 5.2; a fallback for the
+  live presentation, where ADR-0038 has none)
 - ADR-0012 (tools and harnesses), ADR-0013 (classification), ADR-0014
   (rules), ADR-0029 (procedural items), ADR-0050 (the review in the
   demo is a sheet, proposed)

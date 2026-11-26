@@ -241,21 +241,22 @@ Julia's Pod, and what Jonas's agent has read stays in its context even
 after access ends (step 9).
 
 Step 7 returns the two memories although none of the words of "What's
-new in Work?" occurs in them: `recall` returns every item of the named
-topics when there are at most `recall.returnAllUpTo` (30 by default,
-specification 1.4). The demo relies on that; the value is not lowered
-for it, and the reset keeps Work well below it (Amelia's review of
-PR #151).
+new in Work?" occurs in them, because Work holds fewer items than
+`recall.returnAllUpTo` (see Chat). The demo relies on that; the value is
+not lowered for it, and the reset keeps Work well below it (Amelia's
+review of PR #151).
 
 ## The story on the placeholder
 
 If task 5.2 is not ready on 2026-11-30, both students choose between
-this story and the one above (ADR-0051). The placeholder of task 3.2
+this story and the one above (ADR-0051). It rests on the steps of
+`remember` and on the item without a topic (specification 1.4,
+ADR-0045). The placeholder of task 3.2
 holds every memory back as one item without a topic, so nothing reaches
 Work, nothing is reviewed and nothing reaches Jonas. The story shows
 that: what is held back stays with Julia. A label under the memory
 server says, from the first step on, "Classification: placeholder.
-Every memory is held back until a model classifies (task 5.2)", so that
+Every memory is held back until a model classifies" (task 5.2), so that
 no screen reads as a classification.
 
 | # | The viewer sees | Real event | Live or prepared |
@@ -273,7 +274,9 @@ The rough time budget stays that of the story above, with step 5 left
 out. What this story shows less: topics, "about another person" and a
 decision by Julia; it shows that the placeholder never lets a memory
 through. The row "Held back" is drawn with the building blocks of the
-Pod rows; its label is the only new text.
+Pod rows. New texts on screen: the label under the memory server, the
+row's label "Held back", the agent's reply, "Nothing in Work needs a
+review" and "Nothing in Work yet".
 
 ## How the demo runs
 
@@ -286,7 +289,9 @@ As ADR-0051 (proposed) decides:
   placeholder of task 3.2 does not give: it holds every item back
   without choosing a topic. Task 5.2 therefore has to be done before
   the recording, and the provider and its cost (#67) have to be agreed
-  by both students first (Preconditions).
+  by both students first (Preconditions); otherwise both students choose
+  on 2026-11-30 between this story and the story on the placeholder
+  (ADR-0051).
 - **One continuous run, an edited video.** The demo plays the whole
   story in one run, as the live presentation on 2026-12-08 needs; the
   90-second video is recorded from such runs and cut to remove waiting
@@ -305,7 +310,8 @@ As ADR-0051 (proposed) decides:
   from the share popover, not from a key the presenter presses.
 - **Nothing secret on screen.** The classification key and the
   browser's developer tools are never on screen during the recording
-  or the presentation (Amelia's review of PR #151).
+  or the presentation (ADR-0038, condition 4; Amelia's review of
+  PR #151).
 - **Live, with the video as fallback.** On 2026-12-08 the story is run
   once in full on the presenting machine shortly before the talk; if a
   step does not come out as above, the recorded video is shown instead,
@@ -314,7 +320,11 @@ As ADR-0051 (proposed) decides:
 ## Preconditions
 
 - Task 5.2 (classification by a model) done before the recording,
-  after both students agreed on the provider and its cost (#67).
+  after both students agreed on the provider and its cost (#67), or
+  the story on the placeholder chosen on 2026-11-30 (ADR-0051).
+- Before the live presentation: a full run on the presenting machine,
+  and after the last reset a check of the prepared memories' stored
+  values (ADR-0051).
 - Tasks 3.1, 4.1, 4.3 and 4.4 done (the plan's D.2 row).
 - For step 9: `kp share remove` implemented.
 
@@ -334,7 +344,11 @@ harness (Open points).
   ring on its dot. This differs from ADR-0038; ADR-0050 (proposed)
   amends it, as ADR-0051 (proposed) does for how the demo runs. Both
   have to be accepted by both students before this specification can
-  be (#126).
+  be (#126). Amelia said yes to ADR-0050, and to the adapter and the
+  continuous run of ADR-0051 (review of PR #151, 2026-11-26), and
+  confirmed the derived points: the type scale, the motion durations,
+  the time budget, the memory card as display only, the orb's two
+  states and Lena's surname.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts
