@@ -7,7 +7,7 @@ read_when:
 
 # 0047. Unknown keys: strict when writing, tolerant when reading
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-24
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #80
@@ -55,7 +55,7 @@ while items written by a later version stay readable.
   does not run on it, since the item was valid when read. A move within
   one topic copies the bytes (ADR-0037); a move into another topic
   (`promote`, `kp item move`) changes only `topic` and the release
-  state (ADR-0037 as amended by ADR-0041, proposed) and keeps every
+  state (ADR-0037 as amended by ADR-0041) and keeps every
   other key as read (Lukas, 2026-11-24, from Amelia's review of PR
   #132). The check applies to items our code creates.
 

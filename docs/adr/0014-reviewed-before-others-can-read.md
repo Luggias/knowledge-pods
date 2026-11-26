@@ -8,7 +8,7 @@ read_when:
 
 # 0014. An item is reviewed before others can read it
 
-- Status: accepted, amended by ADR-0029
+- Status: accepted, amended by ADR-0029 and ADR-0044
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -133,7 +133,9 @@ The list of shared topics:
 - The memory server reads the list for every `remember` and every
   `promote`. If it cannot read the list, it treats every topic as
   shared.
-- The list names topics, not readers.
+- The list names topics, not readers. (Amended by ADR-0044: per topic
+  also the names of the reading groups and the number of individual
+  people.)
 - On every run the owner tool compares the list with the ACLs
   (ADR-0009).
 
@@ -257,6 +259,8 @@ The list of shared topics:
 ## Links
 
 - Amended by ADR-0029 (procedural items are always held back)
+- Amended by ADR-0044 (the list of shared topics names reading groups
+  and counts people)
 - Issue #9; related #14 (evaluation), #37 (confirmation modes)
 - ADR-0002 (topics), ADR-0005 (rights of agents), ADR-0009 (owner
   tool), ADR-0010 (`privacy.md`), ADR-0011 (fields of an item),

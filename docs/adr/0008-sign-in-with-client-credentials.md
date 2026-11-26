@@ -51,7 +51,8 @@ Rules:
 - Sign-in lives in one module. The module hands out a connection that
   is signed in as a given WebID; nothing else knows how the token was
   obtained. Client credentials are its only implementation in the
-  prototype.
+  prototype. (ADR-0048 adds a rule: this connection follows no
+  redirect.)
 
 ### Consequences
 

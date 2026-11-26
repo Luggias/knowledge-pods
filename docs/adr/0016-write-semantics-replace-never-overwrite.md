@@ -8,7 +8,7 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029
+- Status: accepted, amended by ADR-0029 and ADR-0041
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -154,7 +154,9 @@ Identifier, links and moves:
   DELETE and answers every other method with 405 (its operation
   handlers, read in the source of v7.1.9).
 - Two copies with the same identifier are resolved on the next run of
-  the memory server or the owner tool, in this order:
+  the memory server or the owner tool, in this order (amended by
+  ADR-0041: not the copies of a pending rename, which only the owner
+  tool completes):
   1. If one of them lies in `/memory/private/`, that one is kept and
      the other is deleted. A confirmation that was interrupted is then
      asked again; nothing is shared that was not confirmed.
@@ -323,6 +325,7 @@ effect yet (ADR-0029). Deleted is not a state: the item is gone.
 ## Links
 
 - Amended by ADR-0029 (episodic items are never replaced)
+- Amended by ADR-0041 (the copies of a pending rename)
 - Issue #10; related #24 (use of Mem0), #36 (lifecycle of the Project
   Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0009 (owner tool), ADR-0011

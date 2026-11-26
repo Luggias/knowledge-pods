@@ -8,7 +8,7 @@ read_when:
 
 # 0039. Settings in the Pod, start values on the machine
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #102

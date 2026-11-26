@@ -1,7 +1,7 @@
 // The classification of `remember` (task 3.2): the classifier's input
 // and output, the check of what it returns, and the placeholder that
 // holds every item back. Specification 1.4, "The classification";
-// ADR-0013, ADR-0014, ADR-0045 and ADR-0046 (both proposed).
+// ADR-0013, ADR-0014, ADR-0045 and ADR-0046.
 import { z } from "zod";
 
 /** A topic the classification may choose (specification 1.2). */

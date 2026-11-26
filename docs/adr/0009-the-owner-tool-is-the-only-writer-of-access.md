@@ -8,7 +8,7 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: accepted, amended by ADR-0028
+- Status: accepted, amended by ADR-0028 and ADR-0042
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -120,7 +120,8 @@ A change of membership:
 
 On every run the owner tool compares and corrects:
 
-- each group block with its group document;
+- each group block with its group document; (amended by ADR-0042: a
+  correction that adds a reader is asked first)
 - each grant directory with the ACLs;
 - the list of shared topics with the ACLs. A topic that has readers
   and is missing from the list is entered and reported, since items
@@ -154,7 +155,8 @@ Two devices:
 - Bad: a removal is in effect topic by topic and counts as done only
   after every ACL was read back (ADR-0003).
 - Bad: an unfinished change that gives access is completed on the next
-  run without asking again. Accepted: the owner ordered it.
+  run without asking again. Accepted: the owner ordered it. (Amended
+  by ADR-0042: it is asked again.)
 - Bad: every run reads all group documents, ACLs and derived
   documents.
 - Bad: there is no single file that shows all rules. The owner tool
@@ -179,7 +181,7 @@ Two devices:
   credentials of the agents to the machine they run on; how a local
   app opens a link (#65).
 - Whether only removals should be completed without asking again, and
-  changes that give access asked again (#69).
+  changes that give access asked again (#69). (Settled by ADR-0042.)
 
 ### Not verified
 
@@ -249,6 +251,8 @@ Two devices:
 
 - Issue #25; related #12 (Solid server)
 - Amended by ADR-0028 (the owner tool's command line is permanent)
+- Amended by ADR-0042 (an unfinished change that gives access is asked
+  again)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),
   ADR-0007 (address book, role views), ADR-0008 (credentials),

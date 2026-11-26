@@ -16,12 +16,11 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
-ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library), all
-accepted. Parts that rest on proposed ADRs say so: ADR-0039
-(settings), ADR-0040 (topic proposals), ADR-0041 (renaming a topic),
-ADR-0044 (the readers named in the question), ADR-0045 (an item
-without a topic) and ADR-0046 (`aboutOtherPerson`); the last two are
-in PR #132.
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
+ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
+topic), ADR-0044 (the readers named in the question), ADR-0045 (an
+item without a topic) and ADR-0046 (`aboutOtherPerson`), all
+accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -65,7 +64,7 @@ specification 1.3.
   empty, and the text rendering names each one:
   - `settings-defaults`: the preferences document was missing or
     invalid when the memory server started, so the defaults below
-    apply (ADR-0039, proposed);
+    apply (ADR-0039);
   - `privacy-unusable`: `remember` or `promote` could not read
     `privacy.md` or found it invalid, so every topic counted as in
     `always_ask` (ADR-0024);
@@ -96,20 +95,20 @@ before a write; a tool parameter can only narrow within them.
 The defaults are start values, to be measured in the evaluation
 (#14). The settings lie in the preferences document in `settings/` of
 the Pod, which the owner tool writes and the agents only read
-(ADR-0039, proposed; the document: specification 1.2). If it is
+(ADR-0039; the document: specification 1.2). If it is
 missing or invalid, the defaults apply and every result carries the
 warning `settings-defaults`.
 
 Start values (the owner's WebID and Pod, the endpoint and model of the
 classification, the name of the default agent) are not settings: they
 lie in the local configuration file, which environment variables
-override (ADR-0039, proposed; keys and names in specification 1.5).
+override (ADR-0039; keys and names in specification 1.5).
 The agent a memory server signs in as is named when it starts, by the
 variable `KP_AGENT` in the harness's MCP configuration (ADR-0023); the
 file only gives the name used when none is named.
 
 The preferences document also names the classification endpoint and
-model (ADR-0039, proposed). When the memory server starts, it compares
+model (ADR-0039). When the memory server starts, it compares
 them with its start values. If they differ, or the document names
 none, `remember` and `promote` hold items back as if every topic were
 in `always_ask` (ADR-0014), and every result carries the warning
@@ -139,7 +138,7 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    lies in the repository (review of PR #81, points 5 and 11).
 2. Read the topic list and the list of shared topics
    (specification 1.2). A topic that carries `kp:renamedTo` (a
-   pending rename, ADR-0041, proposed) is not offered to the
+   pending rename, ADR-0041) is not offered to the
    classification and counts as not in the list. If the topic list cannot be read, no topic can
    be chosen: the whole `content` is held back as one item, as in step
    3 when the endpoint does not answer, and the result carries the
@@ -151,11 +150,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 3. Split and classify in one call of the classification endpoint. For
    every fact the classification also says whether it is about a
    person other than the owner (`aboutOtherPerson`), which rule 4 of
-   ADR-0014 reads (ADR-0046, proposed). Output that cannot be validated, a topic not in the list, or a close
+   ADR-0014 reads (ADR-0046). Output that cannot be validated, a topic not in the list, or a close
    call counts as an uncertain classification (ADR-0013). A fact whose
    topic is not in the list, or whose output cannot be validated, has
-   no topic: it is held back without one and waits (ADR-0045,
-   proposed), with the cautious values of the item held back below
+   no topic: it is held back without one and waits (ADR-0045), with the cautious values of the item held back below
    (`semantic`, the highest sensitivity, confidence 0,
    `aboutOtherPerson` `true`, `onwardSharing` `forbidden`, empty
    `tags`) instead of the values the classification gave, so that the
@@ -168,9 +166,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    `memoryType` `semantic`, the highest sensitivity and confidence 0,
    so that nothing is lost, nobody else reads it, and it never takes
    effect as a rule (Lukas, 2026-11-23, review of PR #100, point 13).
-   It has no `topic` (ADR-0045, proposed), `aboutOtherPerson`
+   It has no `topic` (ADR-0045), `aboutOtherPerson`
    `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
-   on in the result and never created (ADR-0002, ADR-0040, proposed).
+   on in the result and never created (ADR-0002, ADR-0040).
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029). An item without a topic is only
    added: the check has no topic container to compare it with.
@@ -212,11 +210,11 @@ Result (`structuredContent`):
 | `facts[].identifier` | string | The item written, or for `unchanged` the item that holds the fact already |
 | `facts[].content` | string | The fact as stored |
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
-| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045, proposed; specification 1.1) |
+| `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
-| `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040, proposed) |
+| `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
 
@@ -272,13 +270,12 @@ Output, as the classifier returns it:
 | `facts` | An array of 1 to 20 facts |
 | `content` | The fact, at most 8000 characters, with at least one character that is not a space |
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
-| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040, proposed) |
+| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
 | `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
-The classifier sets no `subject`: it knows no WebID (ADR-0046,
-proposed). Keys the table does not name are ignored.
+The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
 
 The check, in this order:
 
@@ -301,8 +298,7 @@ The check, in this order:
    without failing the fact.
 4. **Valid facts** keep the values the classifier gave.
 
-The cautious values (ADR-0045, ADR-0046, both proposed; open points
-below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
+The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
 `confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
 `forbidden`, `tags` empty. A fact with these values is held back
 without a topic (step 3 of `remember`).
@@ -327,8 +323,7 @@ mode, after the items are written to `/memory/private/`, inside the
   read, or that would become a rule. Choose for each."` followed by,
   per item, its topic and who reads it, as the list of shared topics
   names them: the reading groups by name and the number of individual
-  people, for example "work: Team, Design and 1 person" (ADR-0044,
-  proposed; specification 1.2); "shared, readers not known" if the
+  people, for example "work: Team, Design and 1 person" (ADR-0044; specification 1.2); "shared, readers not known" if the
   topic is on the list but its entry is missing, invalid or names no
   group and no person, and for every item if the list of shared topics
   cannot be read; or, for a topic not on a list that was read, "no
@@ -373,7 +368,7 @@ Selection:
 
 - Items are counted once per identifier: when a renamed topic stopped
   half-way and an item lies at two addresses, it is returned once, as
-  the copy under the new name (ADR-0041, proposed). The memory server
+  the copy under the new name (ADR-0041). The memory server
   leaves both copies of a pending rename alone; only the owner tool
   resolves them.
 - The own confirmed rules come first: they are always candidates and
@@ -428,7 +423,7 @@ Result (`structuredContent`):
   `onwardSharing` (ADR-0012).
 - `date` of a non-episodic item is `prov:generatedAtTime`.
 - `topic` is a string, or null in two cases: an own item without a
-  topic that waits in `/memory/private/` (ADR-0045, proposed), and an
+  topic that waits in `/memory/private/` (ADR-0045), and an
   item of another owner whose container name fails the identifier rule
   (above). The text rendering shows both as "[no topic]".
 - `unreachable`: Pods that could not be read, with the HTTP status or
@@ -463,7 +458,7 @@ Steps (ADR-0013): find the item by its identifier in the own Pod;
 refuse, in this order, an item that fails a check of specification 1.1
 (`item-invalid`), is declined (`item-declined`), or has no topic
 (`item-without-topic`: giving it one is the owner's `kp item
-assign-topic`, ADR-0045, proposed); apply the checks of `remember`; an
+assign-topic`, ADR-0045); apply the checks of `remember`; an
 item from `/memory/private/` into a topic with readers always asks; a
 procedural item always asks (ADR-0029); move (ADR-0016), writing
 `topic` as the target and leaving out `releasedAt` and
@@ -522,8 +517,8 @@ container.
 | `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
-| `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041, proposed; specification 1.2) | Unchanged |
-| `item-without-topic` | `promote`: the item has no topic (ADR-0045, proposed) | Unchanged |
+| `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |
+| `item-without-topic` | `promote`: the item has no topic (ADR-0045) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
 | `write-incomplete` | A move or write stopped half-way; the message names the items (ADR-0016: two copies, never none) | As far as it got |
@@ -666,12 +661,9 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036; ADR-0039, 0040, 0041 (PR #107), 0044 (PR #112), 0045,
-  0046 (PR #132), all proposed
-- ADR-0038 (the demo; the placeholder until task 5.2), accepted
-- Specifications 1.1 (items, on `main`; the item without a topic and
-  `aboutOtherPerson` come with PR #132), 1.2 (Pod layout, PR #84), 1.3
-  (agents, on `main`), 1.5 (owner commands, PR #101)
+  0035, 0036, 0038, 0039, 0040, 0041, 0044, 0045, 0046
+- Specifications 1.1 (items), 1.2 (Pod layout), 1.3 (agents), 1.5
+  (owner commands)
 - MCP tools and structured content:
   https://modelcontextprotocol.io/specification/2025-11-25/server/tools
 - MCP elicitation:
