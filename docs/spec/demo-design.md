@@ -296,7 +296,7 @@ harness (Open points).
 - **Which rules an item met** is returned neither by `remember` nor by
   the owner tool's review; the demo shows only stored values (the
   topic, `aboutOtherPerson`). Returning the rules would let the owner
-  see why an item was held back (issue to open).
+  see why an item was held back (#150).
 
 ## Not verified
 
