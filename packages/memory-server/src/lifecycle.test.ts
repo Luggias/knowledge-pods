@@ -7,7 +7,13 @@ import { describe, expect, it } from "vitest";
 import { serveOverStdio } from "./lifecycle.js";
 import { createMemoryServer } from "./server.js";
 
-function setUp() {
+function setUp(
+  options: {
+    close?: () => Promise<void>;
+    idle?: () => Promise<void>;
+    drainMs?: number;
+  } = {},
+) {
   const server = createMemoryServer({
     remember: () => Promise.reject(new Error("not expected")),
     startWarnings: [],
@@ -20,8 +26,10 @@ function setUp() {
     server,
     close: () => {
       closed += 1;
-      return Promise.resolve();
+      return options.close?.() ?? Promise.resolve();
     },
+    idle: options.idle ?? (() => Promise.resolve()),
+    drainMs: options.drainMs ?? 5000,
     stdin,
     stdout,
     signals,
@@ -71,5 +79,68 @@ describe("serveOverStdio", () => {
     await done;
 
     expect(closed()).toBe(1);
+  });
+
+  it("finishes, without an unhandled rejection, when closing the session fails", async () => {
+    const { served, signals } = setUp({
+      close: () => Promise.reject(new Error("logout failed")),
+    });
+    const { done } = await served;
+
+    signals.emit("SIGTERM");
+
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it("waits for a call still running when standard input ends", async () => {
+    const order: string[] = [];
+    const { served, stdin } = setUp({
+      idle: () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            order.push("idle");
+            resolve();
+          }, 50),
+        ),
+      close: () => {
+        order.push("closed");
+        return Promise.resolve();
+      },
+    });
+    const { done } = await served;
+
+    stdin.end();
+    await done;
+
+    expect(order).toEqual(["idle", "closed"]);
+  });
+
+  it("waits no longer than its bound for a call that does not end", async () => {
+    const { served, stdin, closed } = setUp({
+      idle: () => new Promise(() => {}),
+      drainMs: 50,
+    });
+    const { done } = await served;
+
+    stdin.end();
+    await done;
+
+    expect(closed()).toBe(1);
+  });
+
+  it("does not wait for running calls on a signal", async () => {
+    let waited = false;
+    const { served, signals } = setUp({
+      idle: () => {
+        waited = true;
+        return new Promise(() => {});
+      },
+    });
+    const { done } = await served;
+
+    signals.emit("SIGINT");
+    await done;
+
+    expect(waited).toBe(false);
   });
 });

@@ -171,7 +171,10 @@ at sign-in (Option iii, specification 1.5).
    used for the credentials file and the role view, never in the Pod's
    addresses. A local name is 1 to 40 characters, lower-case `a` to
    `z`, digits and `-`, starting with a letter or a digit, since it
-   becomes a file name (the default agent's is `default`). The owner
+   becomes a file name (the default agent's is `default`), and none of
+   the names Windows keeps for devices (`con`, `prn`, `aux`, `nul`,
+   `com1` to `com9`, `lpt1` to `lpt9`), on every system, so that a name
+   made on one system works on every other. The owner
    tool and the memory server both refuse any other name (Lukas,
    2026-11-27, to confirm: Amelia).
 2. Create `<kp>agents/` and its ACL if they are missing.

@@ -36,7 +36,7 @@ export interface RememberContext {
    * `always_ask` and the result carries `classifier-mismatch`
    * (specification 1.4, "User settings"; ADR-0039).
    */
-  classifierMismatch?: boolean;
+  classifierMismatch: boolean;
 }
 
 export interface RememberedFact {
@@ -191,9 +191,9 @@ export async function remember(
   );
 
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
-  if (context.classifierMismatch === true) warnings.push("classifier-mismatch");
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
   const meetsRule = (fact: ClassifiedFact, topic: string) =>
-    context.classifierMismatch === true ||
+    context.classifierMismatch ||
     privacy.status !== "ok" ||
     privacy.alwaysAsk.includes(topic) ||
     fact.sensitivity !== "low" ||

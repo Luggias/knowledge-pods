@@ -55,6 +55,11 @@ specification 1.3.
   (2025-11-25) counts input validation errors as tool execution
   errors. Protocol errors are left to the MCP SDK: an unknown tool, a
   malformed request.
+- When the harness closes standard input, the memory server answers
+  the calls still running, for at most 5 seconds, and then ends; on
+  SIGINT or SIGTERM it ends at once (MCP lets a client close its input
+  and then wait for the answers; Lukas, 2026-11-27, to confirm:
+  Amelia).
 - An item that fails a check of specification 1.1 is never passed to
   the model. `recall` leaves it out, in the own Pod and in others; the
   check before a write (ADR-0016) ignores it; `promote` refuses it with

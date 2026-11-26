@@ -172,6 +172,12 @@ describe("startMemoryServer", () => {
     ["a Pod that is no URL", { pod: "not a url" }],
     ["a Pod on a file address", { pod: "file:///tmp/pod/" }],
     ["a remote Pod over plain http", { pod: "http://pod.example/julia/" }],
+    [
+      "a Pod with a user and password",
+      { pod: "https://u:p@pod.example/julia/" },
+    ],
+    ["a Pod with a query", { pod: "https://pod.example/julia/?x=1" }],
+    ["a Pod with a fragment", { pod: "https://pod.example/julia/#me" }],
   ])("refuses to start with %s", async (_, change) => {
     await expect(
       startMemoryServer({
@@ -179,5 +185,26 @@ describe("startMemoryServer", () => {
         signIn: () => Promise.resolve(session),
       }),
     ).rejects.toThrow(StartValuesError);
+  });
+
+  it("ends the agent's session when starting fails after the sign-in", async () => {
+    let closed = 0;
+    const failing = {
+      ...session,
+      webId: session.webId,
+      fetch: () => Promise.reject(new Error("refused")),
+      close: () => {
+        closed += 1;
+        return Promise.resolve();
+      },
+    } as typeof session;
+
+    await expect(
+      startMemoryServer({
+        values: values(`${base}owner/`),
+        signIn: () => Promise.resolve(failing),
+      }),
+    ).rejects.toThrow();
+    expect(closed).toBe(1);
   });
 });

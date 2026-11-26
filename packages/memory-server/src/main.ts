@@ -24,10 +24,12 @@ try {
     home: homedir(),
     readFile,
   });
-  const { server, close } = await startMemoryServer({ values, signIn });
+  const { server, close, idle } = await startMemoryServer({ values, signIn });
   const { done } = await serveOverStdio({
     server,
     close,
+    idle,
+    drainMs: 5000,
     stdin: process.stdin,
     stdout: process.stdout,
     signals: process,
@@ -46,5 +48,7 @@ try {
       ? `could not start (${code}).`
       : "could not start.";
   process.stderr.write(`knowledge-pods memory server: ${message}\n`);
-  process.exitCode = 1;
+  // Exit at once: a timer left by a failed start must not keep the
+  // process alive.
+  process.exit(1);
 }

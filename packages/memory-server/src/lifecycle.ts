@@ -12,6 +12,13 @@ export interface StdioOptions {
   server: Server;
   /** Ends the agent's session. */
   close: () => Promise<void>;
+  /** Resolves when no call is running any more. */
+  idle: () => Promise<void>;
+  /**
+   * How long to wait for running calls when standard input ends: MCP lets
+   * a client close its input and then wait for the answers.
+   */
+  drainMs: number;
   stdin: Readable;
   stdout: Writable;
   signals: EventEmitter;
@@ -20,6 +27,8 @@ export interface StdioOptions {
 export async function serveOverStdio({
   server,
   close,
+  idle,
+  drainMs,
   stdin,
   stdout,
   signals,
@@ -35,25 +44,37 @@ export async function serveOverStdio({
   // The first call starts the shutdown; every later one, including the
   // transport's onclose that server.close() causes, gets the same promise.
   // The work starts in a later microtask, so that `ended` is set before
-  // server.close() can call back into this function.
+  // server.close() can call back into this function. A failure while
+  // closing is swallowed: it would otherwise crash the process with its
+  // message on standard error.
   const shutdown = () => {
     ended ??= Promise.resolve().then(async () => {
-      try {
-        await server.close();
-      } finally {
-        await close();
-        finish();
-      }
+      await server.close().catch(() => {});
+      await close().catch(() => {});
+      finish();
     });
     return ended;
+  };
+  // On the end of standard input, wait for running calls, but not longer
+  // than `drainMs`; on a signal, close at once.
+  const drainThenShutdown = () => {
+    if (ended !== null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, drainMs);
+    });
+    void Promise.race([idle().catch(() => {}), bound]).then(() => {
+      clearTimeout(timer);
+      return shutdown();
+    });
   };
 
   const transport = new StdioServerTransport(stdin, stdout);
   transport.onclose = () => {
     void shutdown();
   };
-  stdin.once("end", () => void shutdown());
-  stdin.once("close", () => void shutdown());
+  stdin.once("end", drainThenShutdown);
+  stdin.once("close", drainThenShutdown);
   signals.once("SIGINT", () => void shutdown());
   signals.once("SIGTERM", () => void shutdown());
   await server.connect(transport);

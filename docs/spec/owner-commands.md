@@ -148,7 +148,7 @@ its key. The memory server reads the same file (specification 1.4).
 - `pod` is an `https` address, or `http` only on this machine
   (`localhost`, `127.0.0.1`, `[::1]`), as for the issuer of a
   credentials file (specification 1.3): memory and tokens travel to
-  it.
+  it. It holds no user, password, query or fragment.
 - The folder of the file and of the credentials files must be an
   absolute path (the home folder, or `APPDATA` on Windows); otherwise
   nothing is read, so that a harness started in another folder, such as

@@ -33,6 +33,18 @@ function podRoot(pod: string | undefined): URL {
     throw new StartValuesError(
       "The Pod must be an https address (http only on this machine).",
     );
+  // A user and password in the address would travel with every request
+  // or be refused by fetch only after the sign-in; a query or fragment
+  // names no folder.
+  if (
+    root.username !== "" ||
+    root.password !== "" ||
+    root.search !== "" ||
+    root.hash !== ""
+  )
+    throw new StartValuesError(
+      "The Pod's address may hold no user, password, query or fragment.",
+    );
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return root;
 }
@@ -40,14 +52,36 @@ function podRoot(pod: string | undefined): URL {
 export async function startMemoryServer({
   values,
   signIn,
-}: StartOptions): Promise<{ server: Server; close: () => Promise<void> }> {
+}: StartOptions): Promise<{
+  server: Server;
+  close: () => Promise<void>;
+  idle: () => Promise<void>;
+}> {
   if (values.webid === undefined)
     throw new StartValuesError(
       "No WebID is configured: set it with kp config set webid, or KP_WEBID.",
     );
   const appFolder = new URL("knowledge-pods/", podRoot(values.pod)).href;
   const session = await signIn(values.credentials);
+  try {
+    return await afterSignIn(session, values, appFolder);
+  } catch (error) {
+    // The session keeps a timer for its token; left open, it would keep
+    // a process alive that failed to start.
+    await session.close().catch(() => {});
+    throw error;
+  }
+}
 
+async function afterSignIn(
+  session: SignedIn,
+  values: StartValues,
+  appFolder: string,
+): Promise<{
+  server: Server;
+  close: () => Promise<void>;
+  idle: () => Promise<void>;
+}> {
   // A classification the Pod does not name the same way counts as a
   // difference, a missing one included (specification 1.2).
   const preferences = await readPreferences(session.fetch, appFolder);
@@ -59,20 +93,37 @@ export async function startMemoryServer({
     local.endpoint !== pod.endpoint ||
     local.model !== pod.model;
 
+  // The calls still running, so that a shutdown on the end of standard
+  // input can wait for them.
+  const running = new Set<Promise<unknown>>();
+  const track = <T>(call: Promise<T>): Promise<T> => {
+    running.add(call);
+    void call.finally(() => running.delete(call)).catch(() => {});
+    return call;
+  };
+
   const server = createMemoryServer({
     remember: (content) =>
-      remember(
-        {
-          fetch: session.fetch,
-          appFolder,
-          agent: session.webId,
-          classifier: placeholderClassifier,
-          classifierMismatch,
-        },
-        content,
+      track(
+        remember(
+          {
+            fetch: session.fetch,
+            appFolder,
+            agent: session.webId,
+            classifier: placeholderClassifier,
+            classifierMismatch,
+          },
+          content,
+        ),
       ),
     startWarnings: preferences.warnings,
   });
   // `close` ends the agent's session; the caller closes the server.
-  return { server, close: () => session.close() };
+  return {
+    server,
+    close: () => session.close(),
+    idle: async () => {
+      await Promise.allSettled([...running]);
+    },
+  };
 }

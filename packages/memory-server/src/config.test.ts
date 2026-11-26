@@ -124,7 +124,7 @@ describe("readStartValues", () => {
     ).toThrow(StartValuesError);
   });
 
-  it.each([["../../.ssh/id"], ["Work"]])(
+  it.each([["../../.ssh/id"], ["Work"], ["con"], ["nul"], ["com1"], ["lpt9"]])(
     "refuses an agent name that is no local name: %s",
     (agent) => {
       expect(() =>

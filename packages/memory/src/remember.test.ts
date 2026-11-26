@@ -81,6 +81,7 @@ const context = (kp: string, classifier: Classifier): RememberContext => ({
   appFolder: kp,
   agent,
   classifier,
+  classifierMismatch: false,
 });
 
 /** The items in a container of `memory/`, read and parsed. */

@@ -31,6 +31,9 @@ const keys = [
 
 // A local name becomes a file name, so it may not leave the folder.
 const localName = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Names Windows keeps for devices; refused everywhere, so that a name
+// made on one system works on every other (specification 1.3).
+const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 
 export interface StartValuesSource {
   env: Record<string, string | undefined>;
@@ -101,7 +104,7 @@ export function readStartValues(source: StartValuesSource): StartValues {
   }
 
   const agent = values.agent ?? "default";
-  if (!localName.test(agent))
+  if (!localName.test(agent) || reserved.test(agent))
     throw new StartValuesError(
       "The agent's name may hold lower-case letters, digits and hyphens only.",
     );
