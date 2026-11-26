@@ -334,14 +334,16 @@ message names the kind of secret, never the value.
 
 | Kind (in the message) | Matches |
 |---|---|
-| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`: in lower case, capitalised or in capitals and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`); capitalised after a lower-case letter (`dbPassword`, `adminPwd`, `userPin`); or, except `PW` and `PIN`, in capitals after a capital (`PGPASSWORD`). Then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces or a line break and an indentation (a YAML value on the next line), and a value of at least 4 characters that are not spaces. Or `PIN` in capitals, then optional spaces or `:`, and 4 to 8 digits |
+| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`: in any case and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`); capitalised after a lower-case letter (`dbPassword`, `adminPwd`, `userPin`); or, except `PW` and `PIN`, in capitals after a capital (`PGPASSWORD`). Then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces or a line break and an indentation (a YAML value on the next line), and a value of at least 4 characters that are not spaces. Or `PIN` in capitals, then optional spaces or `:`, and 4 to 8 digits |
 | `key or token` | `sk-` and at least 20 of `A-Z a-z 0-9 _ -`; `AKIA` and exactly 16 of `A-Z 0-9`; `ghp_` and exactly 36 of `A-Z a-z 0-9`; `github_pat_` and at least 22 of `A-Z a-z 0-9 _`; `xoxb-` or `xoxp-` and at least 10 of `A-Z a-z 0-9 -`; `glpat-` and at least 20 of `A-Z a-z 0-9 _ -`; a JSON Web Token: `eyJ` and at least 10 of `A-Z a-z 0-9 _ -`, a dot, at least 10 of them, a dot, at least 10 of them |
 | `private key` | `-----BEGIN `, upper-case letters and spaces, `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----` |
 | `card number` | 13 to 19 digits, the first of them 2 to 6, in groups of at least 3 digits with a single space or dash between groups, of which only the last may be shorter, that pass the Luhn check |
 | `IBAN` | Two upper-case letters, two digits and 11 to 30 upper-case letters or digits, with single spaces allowed between them, starting at any group that begins with two letters and two digits, whose check digits are valid (ISO 13616: the number read as described there, modulo 97, is 1) |
 
 Every pattern matches only as a whole: a match is not preceded by a
-letter, a digit or `_` (a password also after `_`), and the characters a pattern counts end where
+letter, a digit or `_` (a password also after `_`; a private key
+block anywhere, since its dashes mark it and in a JSON string a `\n`
+may stand right before it), and the characters a pattern counts end where
 the next character is no longer one of them. A card number and an
 IBAN must also not be followed by a digit. The first digit of a card
 number keeps 13-digit timestamps in milliseconds out, which begin

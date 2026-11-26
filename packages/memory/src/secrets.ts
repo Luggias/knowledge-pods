@@ -24,9 +24,12 @@ const words = [
   "pin",
 ];
 const capitalised = (w: string) => w[0]?.toUpperCase() + w.slice(1);
-const variants = (w: string) => [w, capitalised(w), w.toUpperCase()];
-const keyword = [
-  `(?<![A-Za-z0-9])(?:${words.flatMap(variants).join("|")})`,
+// A quote may close the key (`"password": "…"`), and the value may stand
+// indented on the next line, as in YAML.
+const value = `["']?[ \\t]*[:=][ \\t]*(?:\\r?\\n[ \\t]+)?\\S{4,}`;
+// Inside a longer word the case tells where the word starts, so these
+// two forms are case-sensitive; a whole word counts in any case.
+const inside = [
   `(?<=[a-z])(?:${words.map(capitalised).join("|")})`,
   `(?<=[A-Z])(?:${["password", "passwort", "passphrase", "kennwort", "pwd"]
     .map((w) => w.toUpperCase())
@@ -36,12 +39,9 @@ const keyword = [
 const patterns: [SecretKind, RegExp][] = [
   [
     "password",
-    // A quote may close the key (`"password": "…"`), and the value may
-    // stand indented on the next line, as in YAML.
-    new RegExp(
-      `(?:${keyword})["']?[ \\t]*[:=][ \\t]*(?:\\r?\\n[ \\t]+)?\\S{4,}`,
-    ),
+    new RegExp(`(?<![A-Za-z0-9])(?:${words.join("|")})${value}`, "i"),
   ],
+  ["password", new RegExp(`(?:${inside})${value}`)],
   // Digits alone only after `PIN` in capitals: "we pin 2024" is a verb.
   ["password", new RegExp(`${start}PIN[ \\t:]*\\d{4,8}(?!\\d)`)],
   ["key or token", new RegExp(`${start}sk-[A-Za-z0-9_-]{20,}`)],
@@ -56,10 +56,9 @@ const patterns: [SecretKind, RegExp][] = [
       `${start}eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}`,
     ),
   ],
-  [
-    "private key",
-    new RegExp(`${start}-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----`),
-  ],
+  // The dashes mark the block by themselves; in a JSON string a `\\n`
+  // may stand right before them.
+  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/],
 ];
 
 interface Windows {
