@@ -108,9 +108,9 @@ Rules:
   been answered and stays open for after the prototype: whether a
   directory per reader is the fitting way in Solid, or whether
   notifications or an existing discovery mechanism such as type
-  indexes should be used (#32).
+  indexes should be used (#152).
 - How a reader learns which Pods to ask, beyond entering them by hand
-  (#32).
+  (#152).
 
 ### Not verified
 
