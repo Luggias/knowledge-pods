@@ -274,7 +274,7 @@ Output, as the classifier returns it:
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters, at least one of them not a space |
+| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content` |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
@@ -660,6 +660,10 @@ recall(query: "how do we merge", topics: ["work"])
   counts as found (word for word, or close to a part of `content`) is
   decided with 5.2. The placeholder makes no fact, so 3.2 has no case
   for it.
+- **Open, for task 3.1** (#88; Amelia's review of PR #153, point 2):
+  the same fact twice in one split gives two items. Until the check
+  before a write of task 5.3, `remember` drops exact duplicates of one
+  call.
 - **Open, for tasks 3.1 and 5.2** (#88, #115): a model may leave a
   sentence out, which nothing reports, or join the parts of a secret
   that the check of step 1 (ADR-0032) did not see. Proposal: run the
