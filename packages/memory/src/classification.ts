@@ -54,7 +54,8 @@ const isTopicIdentifier = (value: unknown): value is string =>
   topicIdentifier.test(value) &&
   value !== "private";
 
-const factContent = z.string().min(1).max(8000);
+// Not empty and not only spaces, so that no blank item is written.
+const factContent = z.string().max(8000).regex(/\S/);
 
 // Only the split: 1 to 20 facts, each with a usable content.
 const split = z.object({
@@ -78,7 +79,7 @@ const factValues = z
     aboutOtherPerson: z.boolean(),
     onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
     tags: z
-      .array(z.string().max(40))
+      .array(z.string().min(1).max(40))
       .max(10)
       .refine((tags) => new Set(tags).size === tags.length),
   })

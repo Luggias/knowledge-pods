@@ -117,6 +117,10 @@ describe("classify", () => {
       { facts: [validFact, { ...validFact, content: "" }] },
     ],
     ["a fact that is no object", { facts: [validFact, 42] }],
+    [
+      "a fact of spaces only",
+      { facts: [validFact, { ...validFact, content: "  \n " }] },
+    ],
   ])(
     "holds back the whole content when the split is unusable: %s",
     async (_, output) => {
@@ -138,6 +142,11 @@ describe("classify", () => {
       { tags: Array.from({ length: 11 }, (_, i) => `tag${String(i)}`) },
     ],
     ["a tag longer than 40 characters", { tags: ["t".repeat(41)] }],
+    ["an empty tag", { tags: [""] }],
+    [
+      "an offset instead of Z",
+      { memoryType: "episodic", occurredAt: "2026-11-26T10:00:00+01:00" },
+    ],
     [
       "a proposed topic besides invalid values",
       { proposedTopic: "travel", topic: null, sensitivity: "secret" },
@@ -156,6 +165,23 @@ describe("classify", () => {
       { content: validFact.content, ...cautious, uncertain: "fact-invalid" },
       { ...other, uncertain: null },
     ]);
+  });
+
+  it("keeps facts at every bound: 20 facts of 8000 characters, 10 tags of 40", async () => {
+    const tags = Array.from({ length: 10 }, (_, i) =>
+      `${String(i)}`.padEnd(40, "t"),
+    );
+    const atBounds = Array.from({ length: 20 }, () => ({
+      ...validFact,
+      content: "c".repeat(8000),
+      tags,
+    }));
+
+    const facts = await classify(returning({ facts: atBounds }), input);
+
+    expect(facts).toEqual(
+      atBounds.map((fact) => ({ ...fact, uncertain: null })),
+    );
   });
 
   it("holds back a fact whose topic is not in the list", async () => {

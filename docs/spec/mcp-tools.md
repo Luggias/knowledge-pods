@@ -270,12 +270,12 @@ Output, as the classifier returns it:
 | Key | Value |
 |---|---|
 | `facts` | An array of 1 to 20 facts |
-| `content` | The fact, not empty, at most 8000 characters |
+| `content` | The fact, at most 8000 characters, with at least one character that is not a space |
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040, proposed) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags of at most 40 characters each |
-| `occurredAt` | Only on an episodic fact, and optional there: a date and time as in specification 1.1; when it is absent, the time of writing is used (ADR-0029) |
+| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters |
+| `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046,
 proposed). Keys the table does not name are ignored.
@@ -633,11 +633,17 @@ recall(query: "how do we merge", topics: ["work"])
   cannot turn one call into thousands of writes (alternatives: a bound
   that grows with the length of `content`; no bound until task 5.2);
   `null` counts as no answer.
+- **Confirmed by Lukas** (2026-11-26, review round 2 of task 3.2), to
+  confirm: Amelia: a fact of spaces only makes the split unusable, and
+  an empty tag fails the fact, both stricter than specification 1.1,
+  which says only "not empty" for `content` and nothing for a tag;
+  `occurredAt` only in UTC with `Z` (alternative: accept an offset).
 - **Open, for task 5.2** (#115): how the classifier reports a close
   call between topics, which keeps its topic (above). The placeholder
   makes none, so the check has no case for it yet.
 - **Open, for task 5.2** (#115): the time limit of a call to the
-  classification endpoint, after which it counts as no answer.
+  classification endpoint, after which it counts as no answer, and a
+  bound on the size of its response, read before the check.
 - **Open, for task 3.1** (#88): which text rendering of `remember`
   each reason of the check gives; `no-topic` without a proposed topic
   and `topic-not-in-list` have no line of their own yet.
@@ -662,6 +668,7 @@ recall(query: "how do we merge", topics: ["work"])
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
   0035, 0036; ADR-0039, 0040, 0041 (PR #107), 0044 (PR #112), 0045,
   0046 (PR #132), all proposed
+- ADR-0038 (the demo; the placeholder until task 5.2), accepted
 - Specifications 1.1 (items, on `main`; the item without a topic and
   `aboutOtherPerson` come with PR #132), 1.2 (Pod layout, PR #84), 1.3
   (agents, on `main`), 1.5 (owner commands, PR #101)
