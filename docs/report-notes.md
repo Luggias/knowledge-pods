@@ -500,11 +500,13 @@ specification 1.3):
   `storage/location/pod.json` no token is needed and a second account
   is refused. The framework never writes the token. Whether to report
   this to the CSS maintainers is open. The hosted server of the
-  prototype behaves like `pod.json`: it links an agent WebID in the
-  account's own Pod without a token (spike 8, run by Amelia on
-  2026-11-23 and repeated on 2026-11-24), so agents
-  can be created there; it links even a WebID whose document does not
-  exist.
+  prototype links an agent WebID in the account's own Pod without a
+  token, as with `pod.json` (spike 8, run by Amelia on 2026-11-23 and
+  repeated on 2026-11-24), so agents can be created there; it links
+  even a WebID whose document does not exist. Not tested yet: that a
+  second account is refused, which decides whether another account
+  could take over an agent there; Amelia runs it before any agent with
+  real content is created (#70).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first

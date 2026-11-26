@@ -65,5 +65,8 @@ WebID without a document) and gets no token for it; whatever the
 server allowed is removed again. `node spike8.mjs hosted <file>` reads
 another configuration, for a dry run on a local server.
 
+`hosted.json` holds an account's email, password and client secret:
+never share it, paste it into a chat or an issue, or send it by mail.
+
 `seed.json`, `hosted.json` and `data/` are git-ignored. Every script
 creates a fresh root per run and deletes it at the end.

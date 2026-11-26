@@ -107,8 +107,9 @@ memory server. It would need:
   person's, linked to the person's account, when the server's
   configuration uses `storage/location/pod.json`. On the hosted server
   (spike 8, 2026-11-23 and 2026-11-24): such a document is linked to the account
-  without a registration token. Not tested there: client credentials
-  for the agent and its sign-in (#70).
+  without a registration token, as with `pod.json`. Not tested there:
+  that a second account is refused, and client credentials for the
+  agent and its sign-in (#70).
 - Tested locally on 7.3.0 (spike 7): deleting client credentials
   refuses new sign-ins at once; an access token issued before stays
   valid until it expires, 600 seconds on CSS 7.3.0. See Limits.
