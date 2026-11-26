@@ -1,0 +1,160 @@
+// The classification of `remember` (task 3.2): the classifier's input
+// and output, the check of what it returns, and the placeholder that
+// holds every item back. Specification 1.4, "The classification";
+// ADR-0013, ADR-0014, ADR-0045 and ADR-0046 (both proposed).
+import { z } from "zod";
+
+/** A topic the classification may choose (specification 1.2). */
+export interface TopicOffer {
+  identifier: string;
+  label: string;
+}
+
+export interface ClassifierInput {
+  content: string;
+  topics: readonly TopicOffer[];
+}
+
+/**
+ * Splits and classifies `content`. Returns the raw output, which
+ * `classify` checks; `undefined` or a rejection means no answer.
+ */
+export type Classifier = (input: ClassifierInput) => Promise<unknown>;
+
+/** Why a fact carries the cautious values instead of the classifier's. */
+export type Uncertainty =
+  | "no-answer"
+  | "split-unusable"
+  | "fact-invalid"
+  | "topic-not-in-list"
+  | "no-topic";
+
+export interface ClassifiedFact {
+  content: string;
+  /** Null only together with an uncertainty (ADR-0045). */
+  topic: string | null;
+  proposedTopic: string | null;
+  memoryType: "semantic" | "episodic" | "procedural";
+  occurredAt?: string;
+  sensitivity: "low" | "medium" | "high";
+  confidence: number;
+  aboutOtherPerson: boolean;
+  onwardSharing: "allowed" | "ask" | "forbidden";
+  tags: string[];
+  /** Null when the values are the classifier's. */
+  uncertain: Uncertainty | null;
+}
+
+// A topic identifier (specification 1.2, "Names"); `private` is reserved.
+const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
+const isTopicIdentifier = (value: unknown): value is string =>
+  typeof value === "string" &&
+  topicIdentifier.test(value) &&
+  value !== "private";
+
+const factContent = z.string().min(1).max(8000);
+
+// Only the split: an array of facts, each with a usable content.
+const split = z.object({
+  facts: z.array(z.object({ content: factContent })).min(1),
+});
+
+// The values of one fact (specification 1.1). Keys not named here are
+// dropped; `proposedTopic` is read apart, since a wrong one is dropped
+// rather than failing the fact.
+const factValues = z
+  .object({
+    content: factContent,
+    topic: z.string().nullable(),
+    memoryType: z.enum(["semantic", "episodic", "procedural"]),
+    occurredAt: z.iso.datetime().optional(),
+    sensitivity: z.enum(["low", "medium", "high"]),
+    confidence: z.number().min(0).max(1),
+    aboutOtherPerson: z.boolean(),
+    onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
+    tags: z
+      .array(z.string())
+      .refine((tags) => new Set(tags).size === tags.length),
+  })
+  .refine(
+    (fact) => fact.occurredAt === undefined || fact.memoryType === "episodic",
+  );
+
+/** The values of a fact nobody could judge (ADR-0045, ADR-0046). */
+const held = (
+  content: string,
+  uncertain: Uncertainty,
+  proposedTopic: string | null = null,
+): ClassifiedFact => ({
+  content,
+  topic: null,
+  proposedTopic,
+  memoryType: "semantic",
+  sensitivity: "high",
+  confidence: 0,
+  aboutOtherPerson: true,
+  onwardSharing: "forbidden",
+  tags: [],
+  uncertain,
+});
+
+/** One call; a failure counts as no answer. */
+const ask = async (
+  classifier: Classifier,
+  input: ClassifierInput,
+): Promise<unknown> => {
+  try {
+    return await classifier(input);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Splits and classifies `input.content` with `classifier` and checks the
+ * output (specification 1.4, "The classification"). Never rejects:
+ * whatever cannot be used is held back with the cautious values.
+ */
+export async function classify(
+  classifier: Classifier,
+  input: ClassifierInput,
+): Promise<ClassifiedFact[]> {
+  let output = await ask(classifier, input);
+  if (output === undefined) output = await ask(classifier, input);
+  if (output === undefined) return [held(input.content, "no-answer")];
+
+  const facts = split.safeParse(output);
+  if (!facts.success) return [held(input.content, "split-unusable")];
+
+  const offered = new Set(input.topics.map((topic) => topic.identifier));
+  // The split passed, so `output.facts` is an array of objects.
+  const raw = (output as { facts: Record<string, unknown>[] }).facts;
+
+  return facts.data.facts.map(({ content }, index) => {
+    const fact = factValues.safeParse(raw[index]);
+    if (!fact.success) return held(content, "fact-invalid");
+
+    const { topic, occurredAt, ...values } = fact.data;
+    if (topic === null) {
+      const proposed = raw[index]?.proposedTopic;
+      const keep = isTopicIdentifier(proposed) && !offered.has(proposed);
+      return held(content, "no-topic", keep ? proposed : null);
+    }
+    if (!offered.has(topic)) return held(content, "topic-not-in-list");
+
+    return {
+      ...values,
+      topic,
+      proposedTopic: null,
+      ...(occurredAt === undefined ? {} : { occurredAt }),
+      uncertain: null,
+    };
+  });
+}
+
+/**
+ * The placeholder of task 3.2 until the model of task 5.2: it never
+ * answers, so every content is held back as one fact without a topic.
+ */
+export const placeholderClassifier: Classifier = () =>
+  Promise.resolve(undefined);

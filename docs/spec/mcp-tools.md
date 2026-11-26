@@ -228,6 +228,91 @@ Without a topic for another reason (no answer of the classification,
 an unreadable topic list, output that cannot be validated):
 `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.`
 
+## The classification (ADR-0013)
+
+Step 3 of `remember` hands the content to a classifier and checks
+what comes back in code. The classifier is the placeholder of task
+3.2 until the model of task 5.2 replaces it; both are checked by the
+same code, so one set of tests holds for both.
+
+Input:
+
+```json
+{
+  "content": "The release is planned for 3 March. Lena takes over the frontend from Monday.",
+  "topics": [{ "identifier": "work", "label": "Work" }]
+}
+```
+
+`topics` holds the topics of the topic list that step 2 offers, with
+their `kp:topicIdentifier` and `rdfs:label` (specification 1.2).
+
+Output, as the classifier returns it:
+
+```json
+{
+  "facts": [
+    {
+      "content": "The release is planned for 3 March.",
+      "topic": "work",
+      "proposedTopic": null,
+      "memoryType": "semantic",
+      "sensitivity": "low",
+      "confidence": 0.9,
+      "aboutOtherPerson": false,
+      "onwardSharing": "allowed",
+      "tags": ["release"]
+    }
+  ]
+}
+```
+
+| Key | Value |
+|---|---|
+| `facts` | An array with at least one fact |
+| `content` | The fact, not empty, at most 8000 characters |
+| `topic` | The identifier of one topic of `topics`, or null when none fits |
+| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040, proposed) |
+| `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson`, `tags` | As in specification 1.1 |
+| `occurredAt` | Only on an episodic fact, and optional there: a date and time as in specification 1.1; when it is absent, the time of writing is used (ADR-0029) |
+
+The classifier sets no `subject`: it knows no WebID (ADR-0046,
+proposed). Keys the table does not name are ignored.
+
+The check, in this order:
+
+1. **No answer.** The classifier fails or returns nothing: it is asked
+   once more. If it still gives nothing, the whole `content` becomes
+   one fact with the cautious values below.
+2. **The split.** The output is not an object, `facts` is not an
+   array with at least one fact, or a fact's `content` is not valid:
+   the split cannot be used, and the whole `content` becomes one fact
+   with the cautious values. A fact without a usable `content` would
+   otherwise lose part of what was to be remembered.
+3. **Each fact.** A fact whose other values break the table, whose
+   `topic` is not in `topics`, or whose `topic` is null, keeps its
+   `content` and takes the cautious values. A valid `proposedTopic` is
+   kept only on a fact whose values are valid and whose `topic` is
+   null; on every other fact, and when it is not valid, it is dropped
+   without failing the fact.
+4. **Valid facts** keep the values the classifier gave.
+
+The cautious values (ADR-0045, ADR-0046, both proposed; open points
+below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
+`confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
+`forbidden`, `tags` empty. A fact with these values is held back
+without a topic (step 3 of `remember`).
+
+The check returns, per fact, the values and whether they are the
+classifier's or the cautious ones, with the reason: `no-answer`,
+`split-unusable`, `fact-invalid`, `topic-not-in-list` or `no-topic`.
+The reason decides the text rendering above. It never carries the
+classifier's output, which may repeat the content.
+
+The placeholder classifier never answers, so every call of
+`remember` holds back its whole content as one fact (ADR-0051,
+proposed, for the demo).
+
 ## The confirmation question (ADR-0015)
 
 Sent only if the client declared the elicitation capability, in form
@@ -530,6 +615,17 @@ recall(query: "how do we merge", topics: ["work"])
   topic; an item without a topic is only added by the check before a
   write; `promote` checks in the order invalid, declined, without
   topic; no question is sent when no item is left for it.
+- **Confirmed by Lukas** (2026-11-26), to confirm: Amelia: the
+  classification is specified here, in section "The classification",
+  in the same pull request as its code (task 3.2, #89). Proposed by the
+  agent, to confirm by both: the input and output above; that a fact
+  without a usable `content` makes the whole split unusable; that a
+  fact with tags twice or `occurredAt` on a fact that is not episodic
+  fails the check instead of being repaired; that keys the table does
+  not name are ignored.
+- **Open, for task 5.2** (#115): how the classifier reports a close
+  call between topics, which keeps its topic (above). The placeholder
+  makes none, so the check has no case for it yet.
 
 ## Not verified
 
