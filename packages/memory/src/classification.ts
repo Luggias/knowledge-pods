@@ -17,7 +17,9 @@ export interface ClassifierInput {
 
 /**
  * Splits and classifies `content`. Returns the raw output, which
- * `classify` checks; `undefined` or a rejection means no answer.
+ * `classify` checks; `undefined`, `null` or a rejection means no
+ * answer. A classifier that calls an endpoint bounds the call in time
+ * itself (task 5.2): `classify` waits for it.
  */
 export type Classifier = (input: ClassifierInput) => Promise<unknown>;
 
@@ -54,9 +56,12 @@ const isTopicIdentifier = (value: unknown): value is string =>
 
 const factContent = z.string().min(1).max(8000);
 
-// Only the split: an array of facts, each with a usable content.
+// Only the split: 1 to 20 facts, each with a usable content.
 const split = z.object({
-  facts: z.array(z.object({ content: factContent })).min(1),
+  facts: z
+    .array(z.object({ content: factContent }))
+    .min(1)
+    .max(20),
 });
 
 // The values of one fact (specification 1.1). Keys not named here are
@@ -73,7 +78,8 @@ const factValues = z
     aboutOtherPerson: z.boolean(),
     onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
     tags: z
-      .array(z.string())
+      .array(z.string().max(40))
+      .max(10)
       .refine((tags) => new Set(tags).size === tags.length),
   })
   .refine(
@@ -98,13 +104,13 @@ const held = (
   uncertain,
 });
 
-/** One call; a failure counts as no answer. */
+/** One call; a failure or `null` counts as no answer (`undefined`). */
 const ask = async (
   classifier: Classifier,
   input: ClassifierInput,
 ): Promise<unknown> => {
   try {
-    return await classifier(input);
+    return (await classifier(input)) ?? undefined;
   } catch {
     return undefined;
   }

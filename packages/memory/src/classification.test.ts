@@ -84,7 +84,32 @@ describe("classify", () => {
   });
 
   it.each([
+    ["fails twice", () => Promise.reject(new Error("timeout"))],
+    ["answers null twice", () => Promise.resolve(null)],
+  ])(
+    "holds back the whole content when the classifier %s",
+    async (_, answer) => {
+      let calls = 0;
+      const classifier: Classifier = () => {
+        calls += 1;
+        return answer();
+      };
+
+      const facts = await classify(classifier, input);
+
+      expect(facts).toEqual([
+        { content: input.content, ...cautious, uncertain: "no-answer" },
+      ]);
+      expect(calls).toBe(2);
+    },
+  );
+
+  it.each([
     ["no object", "not json"],
+    [
+      "more than 20 facts",
+      { facts: Array.from({ length: 21 }, () => validFact) },
+    ],
     ["no facts", {}],
     ["an empty split", { facts: [] }],
     [
@@ -108,6 +133,15 @@ describe("classify", () => {
     ["a confidence above 1", { confidence: 1.5 }],
     ["a missing aboutOtherPerson", { aboutOtherPerson: undefined }],
     ["a tag twice", { tags: ["release", "release"] }],
+    [
+      "more than 10 tags",
+      { tags: Array.from({ length: 11 }, (_, i) => `tag${String(i)}`) },
+    ],
+    ["a tag longer than 40 characters", { tags: ["t".repeat(41)] }],
+    [
+      "a proposed topic besides invalid values",
+      { proposedTopic: "travel", topic: null, sensitivity: "secret" },
+    ],
     ["occurredAt on a semantic fact", { occurredAt: "2026-11-26T10:00:00Z" }],
   ])("holds back a fact with %s, keeping its content", async (_, change) => {
     const broken = { ...validFact, ...change };
@@ -126,7 +160,9 @@ describe("classify", () => {
 
   it("holds back a fact whose topic is not in the list", async () => {
     const facts = await classify(
-      returning({ facts: [{ ...validFact, topic: "travel" }] }),
+      returning({
+        facts: [{ ...validFact, topic: "travel", proposedTopic: "travel" }],
+      }),
       input,
     );
 

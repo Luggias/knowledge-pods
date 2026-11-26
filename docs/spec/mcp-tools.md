@@ -269,11 +269,12 @@ Output, as the classifier returns it:
 
 | Key | Value |
 |---|---|
-| `facts` | An array with at least one fact |
+| `facts` | An array of 1 to 20 facts |
 | `content` | The fact, not empty, at most 8000 characters |
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040, proposed) |
-| `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson`, `tags` | As in specification 1.1 |
+| `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
+| `tags` | As in specification 1.1, and at most 10 tags of at most 40 characters each |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time as in specification 1.1; when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046,
@@ -281,11 +282,14 @@ proposed). Keys the table does not name are ignored.
 
 The check, in this order:
 
-1. **No answer.** The classifier fails or returns nothing: it is asked
-   once more. If it still gives nothing, the whole `content` becomes
-   one fact with the cautious values below.
+1. **No answer.** The classifier fails or returns nothing or `null`:
+   it is asked once more. If it still gives nothing, the whole
+   `content` becomes one fact with the cautious values below. The
+   check waits for the classifier; a classifier that calls an
+   endpoint bounds the call in time itself, and a call that runs out
+   of time counts as no answer (task 5.2, #115).
 2. **The split.** The output is not an object, `facts` is not an
-   array with at least one fact, or a fact's `content` is not valid:
+   array of 1 to 20 facts, or a fact's `content` is not valid:
    the split cannot be used, and the whole `content` becomes one fact
    with the cautious values. A fact without a usable `content` would
    otherwise lose part of what was to be remembered.
@@ -310,8 +314,8 @@ The reason decides the text rendering above. It never carries the
 classifier's output, which may repeat the content.
 
 The placeholder classifier never answers, so every call of
-`remember` holds back its whole content as one fact (ADR-0051,
-proposed, for the demo).
+`remember` holds back its whole content as one fact (task 3.2,
+ADR-0014, ADR-0038).
 
 ## The confirmation question (ADR-0015)
 
@@ -623,9 +627,28 @@ recall(query: "how do we merge", topics: ["work"])
   fact with tags twice or `occurredAt` on a fact that is not episodic
   fails the check instead of being repaired; that keys the table does
   not name are ignored.
+- **Confirmed by Lukas** (2026-11-26, review of task 3.2), to confirm:
+  Amelia: at most 20 facts per call and at most 10 tags of at most 40
+  characters per fact, so that a faulty or manipulated classifier
+  cannot turn one call into thousands of writes (alternatives: a bound
+  that grows with the length of `content`; no bound until task 5.2);
+  `null` counts as no answer.
 - **Open, for task 5.2** (#115): how the classifier reports a close
   call between topics, which keeps its topic (above). The placeholder
   makes none, so the check has no case for it yet.
+- **Open, for task 5.2** (#115): the time limit of a call to the
+  classification endpoint, after which it counts as no answer.
+- **Open, for task 3.1** (#88): which text rendering of `remember`
+  each reason of the check gives; `no-topic` without a proposed topic
+  and `topic-not-in-list` have no line of their own yet.
+- **Open, for task 3.1** (#88): a topic with a pending rename is not
+  offered (step 2), so the classification may propose its name as a
+  new topic; the proposal check sees only the offered topics.
+- **Open, for tasks 3.1 and 5.2** (#88, #115): nothing ties the facts
+  to `content`. A model may leave a sentence out, which nothing
+  reports, or join the parts of a secret that the check of step 1
+  (ADR-0032) did not see. Proposal: run the secret check again on
+  each fact's `content` before it is written.
 
 ## Not verified
 
