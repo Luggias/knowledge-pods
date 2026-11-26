@@ -7,8 +7,8 @@ read_when:
 
 # Data flows
 
-> **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0003 and
-> ADR-0005 to ADR-0017 are accepted. ADR-0004 (grant directory),
+> **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0017 are
+> accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
@@ -138,8 +138,7 @@ Decided in ADR-0016.
 
 ## Each run of the owner tool
 
-Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042
-(proposed).
+Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042.
 
 1. Complete removals that stopped half-way; ask the owner again
    before completing a change that stopped half-way and would add a

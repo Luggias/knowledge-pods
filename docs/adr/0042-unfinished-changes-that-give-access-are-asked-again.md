@@ -7,7 +7,7 @@ read_when:
 
 # 0042. Unfinished changes that give access are asked again
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #69

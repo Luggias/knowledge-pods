@@ -131,7 +131,7 @@ is not decided (#34).
   list until research on which kinds of personal data people share
   with which groups gives a better one (settled: ADR-0025).
 - What happens to the items of a topic that the owner removes or
-  renames (#69).
+  renames (#69; settled: ADR-0041).
 
 ## Pros and cons of the options
 
