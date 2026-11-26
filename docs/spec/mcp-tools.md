@@ -115,6 +115,10 @@ them with its start values. If they differ, or the document names
 none, `remember` and `promote` hold items back as if every topic were
 in `always_ask` (ADR-0014), and every result carries the warning
 `classifier-mismatch`, until the owner tool has made both agree.
+Until task 5.2 the memory server always classifies with the
+placeholder; a preferences document that names no endpoint, as `kp
+init` writes it without one, counts as a difference too, so every
+result carries `classifier-mismatch` (Lukas, 2026-11-26).
 
 ## `remember`
 
@@ -230,13 +234,24 @@ Result (`structuredContent`):
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
 
-Text rendering: one line per fact, for example
-`Stored (work, procedural): "Pull requests are merged ..." - waiting for your confirmation in the owner tool.`
-With a proposed topic:
-`Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.`
-Without a topic for another reason (no answer of the classification,
-an unreadable topic list, output that cannot be validated):
-`Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.`
+Text rendering: one line per fact, with the fact in full, then one
+sentence per warning. The reasons of "The classification" never appear
+in the text; they decide which line is used:
+
+| The fact | Line |
+|---|---|
+| In its topic container (`stored`) | `Stored (work, semantic): "..."` |
+| Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` |
+| Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
+| Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
+| Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
+
+| Warning | Sentence |
+|---|---|
+| `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
+| `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item is held back.` |
+| `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 
 ## The classification (ADR-0013)
 
@@ -725,10 +740,13 @@ recall(query: "how do we merge", topics: ["work"])
     number (alternative: only groups of at least 3 digits, which
     misses 13, 14, 17 and 18 digits in fours); a list of shared topics
     with any statement outside its form counts as unreadable.
-- **Open, for task 3.1** (#88): which text rendering of `remember`
-  each reason of the check gives; `no-topic` without a proposed topic
-  and `topic-not-in-list` have no line of their own yet. It comes with
-  the tool in the memory server, the second part of task 3.1.
+- **Confirmed by Lukas** (2026-11-26, task 3.1, the memory server), to
+  confirm: Amelia: the text rendering of `remember` above, with one line
+  per case and one sentence per warning, and no reason of the check in
+  the text (alternative: a line per reason); until task 5.2 the memory
+  server always runs the placeholder and reports `classifier-mismatch`
+  when no endpoint is configured (alternative: a warning code of its
+  own, which would change this contract).
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back
