@@ -135,6 +135,6 @@ Everything else in ADR-0038 holds.
 - Amends ADR-0038 (the visualisation)
 - ADR-0014 (review before the first reader, the four rules), ADR-0013
   (classification), ADR-0029 (procedural items), ADR-0046 (about
-  another person, proposed), ADR-0051 (how the demo runs, proposed)
+  another person), ADR-0051 (how the demo runs, proposed)
 - Specification: `docs/spec/demo-design.md`
 - Issues #125 (D.2), #126 (D.2b)

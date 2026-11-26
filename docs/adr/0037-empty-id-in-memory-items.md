@@ -7,7 +7,7 @@ read_when:
 
 # 0037. The address of a memory item is an empty `@id`
 
-- Status: accepted
+- Status: accepted, amended by ADR-0041
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; from the review of PR #83 (specification 1.1)
@@ -52,7 +52,10 @@ cannot be wrong, and a move then changes nothing in the item.
 - The address of an item is the address it is read from. Code takes it
   from the request, never from the item.
 - A move writes the same item at the target; nothing in it is
-  rewritten for the move.
+  rewritten for the move. (Amended by ADR-0041: nothing is rewritten
+  for its address; a move into another topic sets `topic` and leaves
+  out `releasedAt` and `confirmation`, a rename rewrites `topic`
+  only.)
 - An item with any other `@id` is invalid (specification 1.1).
 
 Replaced rule of ADR-0011 (amended), in the table "What the item
@@ -72,6 +75,8 @@ decided.
   construction; no check is needed for it.
 - Good: a move does not edit the item, so the two copies of a move
   that stopped halfway (ADR-0016) are byte for byte the same.
+  (Amended by ADR-0041: only for a move within one topic; a move into
+  another topic and a rename rewrite `topic`.)
 - Good: the RDF is the same as with the full address.
 - Bad: an item copied out of the Pod, as a file on its own, no longer
   says where it came from. Its `identifier` still names it.
@@ -98,7 +103,7 @@ decided.
    first. What it takes: the owner tool writes into every item the
    address it lies at (one run over all containers); check 5 becomes
    "`@id` equals the address the item was read from"; every move
-   rewrites `@id` again (ADR-0016, renaming in ADR-0041, proposed),
+   rewrites `@id` again (ADR-0016, renaming in ADR-0041),
    and a move that stops halfway leaves two copies that differ.
 
 ### Verified
@@ -142,6 +147,8 @@ decided.
 ## Links
 
 - Amends ADR-0011 (`@id`)
+- Amended by ADR-0041 (a move into another topic and a rename rewrite
+  `topic`)
 - ADR-0014 and ADR-0016 (moves), ADR-0026 (items as plain JSON)
 - Specification 1.1 (`docs/spec/memory-item.md`), review of PR #83
 - JSON-LD 1.1, section 4.1.3 "Base IRI":

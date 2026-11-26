@@ -13,8 +13,9 @@ the same PR as the decision that creates it. How we work with AI agents
 and what we learned from it is collected separately in
 [ai-usage.md](ai-usage.md).
 
-ADR-0001 to ADR-0024 are on `main`. Twenty-one are accepted; ADR-0004,
-ADR-0018 and ADR-0019 are still proposed.
+ADR-0001 to ADR-0024 are on `main`. Twenty-one are accepted,
+ADR-0020 is superseded by ADR-0026; ADR-0018 and ADR-0019 are still
+proposed.
 
 ## Limitations to state openly
 
@@ -135,7 +136,7 @@ levels, worked out in ADR-0006:
   agent-to-agent communication over an existing protocol is allowed
   after the prototype: ADR-0005, ADR-0009, ADR-0001.
 - Solid access follows no redirect (2026-11-24, both students,
-  proposed). A fresh agent review of PR #131 found that Inrupt's fetch
+  accepted 2026-11-25). A fresh agent review of PR #131 found that Inrupt's fetch
   repeats a redirected request at the target, signed in, so a peer's
   server could send the agent to read or overwrite the user's own Pod;
   a test showed the read against Community Solid Server 7.3.0. A 3xx
@@ -322,7 +323,7 @@ levels, worked out in ADR-0006:
   no longer says where it lay; a JSON-LD parser given no base address
   then yields no statements and no error (spike 9). The hosted server
   was not tested. ADR-0037, amending ADR-0011.
-- Three rules of an item (proposed 2026-11-24), all from Amelia's
+- Three rules of an item (proposed 2026-11-24, accepted 2026-11-25), all from Amelia's
   review of specification 1.1 with a JSON-LD processor. An item for
   which no topic could be chosen has no `topic`, rather than a reserved
   name the owner could no longer use. `subject` was "IRI or string",
@@ -442,14 +443,14 @@ levels, worked out in ADR-0006:
   container; the memory server stays on the path. Weighed against a
   reduced stage without the memory server and against ADR-0038 as
   written: ADR-0050.
-- Settings (2026-11-23, Lukas, proposed): the user's preferences,
+- Settings (2026-11-23, Lukas, accepted 2026-11-25): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
   file tools; only the values needed to reach the Pod stay on the
   machine, and environment variables override them for scripted runs.
   Weighed against one local file, environment variables only, and both
   combined: ADR-0039.
-- Removals in the owner tool (2026-11-23, Lukas, proposed): only an
+- Removals in the owner tool (2026-11-23, Lukas, accepted 2026-11-25): only an
   empty topic is removed, and archiving a topic that is not empty is a
   later step, proposed by Lukas: no longer shared or written, read by
   the owner's agents only on request, restored without readers and
@@ -460,7 +461,7 @@ levels, worked out in ADR-0006:
   result in the prototype. Also found: #103 was already settled by
   ADR-0024 (an unreadable `privacy.md` puts every topic in
   `always_ask`): ADR-0040, ADR-0041, ADR-0042.
-- Renaming a topic (2026-11-24, Lukas, proposed): a fresh review of
+- Renaming a topic (2026-11-24, Lukas, accepted 2026-11-25): a fresh review of
   specification 1.5 found that a rename copied items with the old
   topic, and a later one that a stopped rename could not be finished:
   ADR-0016 rolls a stopped move back, and a `remember` during the copy
@@ -470,7 +471,7 @@ levels, worked out in ADR-0006:
   these copies and ADR-0037's "nothing is rewritten for a move".
   Weighed against the container deciding the topic, no rename command,
   and rolling back: ADR-0041.
-- Who the confirmation question names (2026-11-23, Lukas, proposed,
+- Who the confirmation question names (2026-11-23, Lukas, accepted 2026-11-25,
   from Amelia's review of PR #100): ADR-0029 asked for the readers,
   but the agents cannot know them (ADR-0005, ADR-0014). The list of
   shared topics now names the reading groups and counts individual
@@ -561,8 +562,10 @@ The report has to say what was not built or not decided. An accepted
 ADR can still leave a point open; such points are listed here too.
 Current list:
 
-- Still proposed: discovery through the grant directory (ADR-0004,
-  #32), the contact agent and invitations (ADR-0018, ADR-0019, #42).
+- Still proposed: the contact agent and invitations (ADR-0018,
+  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid
+  is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   the classification provider (ADR-0013, #67); reading a `privacy.md`

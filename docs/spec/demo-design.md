@@ -18,11 +18,12 @@ the visualisation), ADR-0014 (review before the first reader),
 ADR-0029 (procedural items are always held back), ADR-0011 and
 ADR-0030 (fields of an item), ADR-0016 (items are replaced, never
 edited), ADR-0012 and ADR-0017 (`recall`), ADR-0021 (local Solid
-server), all accepted. Parts that rest on proposed ADRs say so:
-ADR-0004 (grant directory, steps 6 and 7), ADR-0033 (invented example
-people), ADR-0045 and ADR-0046 (an item without a topic; about another
-person), ADR-0049 (development tools of the demo, PR #148), ADR-0050
-(the review in the demo is a sheet) and ADR-0051 (how the demo runs).
+server), ADR-0004 (grant directory, steps 6 and 7), ADR-0033
+(invented example people), ADR-0045 and ADR-0046 (an item without a
+topic; about another person), all accepted. Parts that rest on
+proposed ADRs say so: ADR-0049 (development tools of the demo, PR
+#148), ADR-0050 (the review in the demo is a sheet) and ADR-0051 (how
+the demo runs).
 
 ## Scope
 

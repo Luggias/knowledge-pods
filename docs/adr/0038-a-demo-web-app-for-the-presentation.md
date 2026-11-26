@@ -355,7 +355,7 @@ Weighed after Amelia's review of PR #106 (Lukas, 2026-11-25):
 - ADR-0009 and ADR-0028 (the owner tool's web app after the
   prototype), ADR-0021 (local server), ADR-0026 (dependencies),
   ADR-0027 (libraries in a browser), ADR-0031 (browser sign-in as a
-  later step, accepted), ADR-0033 (invented example data, proposed),
+  later step, accepted), ADR-0033 (invented example data),
   ADR-0043 (evaluation, PR #108), ADR-0048 (redirects)
 - Issues #39 (UI on hold), #65 (web app and local app), #14
   (evaluation)

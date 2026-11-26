@@ -8,7 +8,7 @@ read_when:
 
 # 0048. Solid access follows no redirect
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-24
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #136
