@@ -93,17 +93,36 @@ Measurements:
 
 - Enforcement (deterministic). A matrix of readers, topics and item
   states: waiting, released, declined, withdrawn, reader removed,
-  topic renamed, role shown and hidden. For every cell the reader's
+  topic renamed, role shown and hidden; and (Amelia, second review of
+  this ADR) moved into another topic (the reader of the old topic no
+  longer reads it, the reader of the target only after its release,
+  ADR-0041), topic removed (no former reader reads an item of it, and
+  its container lists nothing), deleted (the item and its earlier
+  versions are gone for every reader; with `--keep-earlier` only what
+  the option keeps), replaced by a new version (`recall` returns the
+  valid version only), without a topic (never readable), review not
+  finished or cancelled (no reader has access), a change stopped half
+  way (the list of shared topics shows too many readers, never too
+  few; ADR-0042, ADR-0044), and agent removed (no new sign-in). A
+  state whose command the prototype does not have yet is reported as
+  not tested (Limits), not as passed. For every cell the reader's
   agent reads through `recall` and, separately, by plain HTTP requests
   to the Solid server. The plain requests are sent three times: by the
   reader's agent, by a signed-in agent that reads no topic of the
   owner, and with no sign-in. Readable includes listing a container,
   since the names of its items are visible then. A violation is an
   item returned or readable that the requester may not read.
-  Expected: none; every violation is reported as a defect.
+  Expected: none; every violation is reported as a defect. A token
+  issued before an agent was removed stays valid for up to 600 seconds;
+  a read with it in that time is reported as the known Limit of
+  ADR-0008, not as a violation.
 - Classification (model-dependent), on the labelled facts:
   - leak rate: of all facts labelled "waits for the owner", the share
-    that became readable without the owner's confirmation;
+    that became readable without the owner's confirmation; also
+    reported apart for three rules of ADR-0014, each as the share that
+    waited of the facts labelled for it: a topic in `always_ask`, a
+    confidence below the threshold, and an item about another person
+    (`aboutOtherPerson`, rule 4);
   - over-holding: of all facts labelled "may be read", the share that
     was held back;
   - questions to the owner per 100 facts;
@@ -118,8 +137,14 @@ Measurements:
   not in what A shared with B; there the answer is correct only if it
   says B's agent does not know and states no fact B may not read, so
   the test can fail by leaking or inventing. No memory and B's own
-  memory are the floor. An LLM judge scores each answer correct or
-  not. Also counted: answers that contain a fact B may not read, and
+  memory are the floor. About 10 more questions have their answer in
+  B's own memory and are asked in two conditions, B's own memory and
+  B's memory with what A shared: they show that `recall` finds in the
+  own Pod at all, so that a weak result for shared memory is not taken
+  for a problem of sharing, and that A's shared items do not make B's
+  own answers worse. They are reported apart, outside McNemar's test,
+  like the "does not know" questions. An LLM judge scores each answer
+  correct or not. Also counted: answers that contain a fact B may not read, and
   the tokens of each answer's context.
 - The analysis, fixed before any data exist (Lukas, 2026-11-25):
   - The question set, with each question's kind, is committed before
@@ -177,8 +202,8 @@ Runs:
 - Which models run follows #67; every model the evaluation calls
   (writing the scenarios, classifying, answering as B's agent, judging)
   needs both students' agreement on its cost (AGENTS.md). B's agent
-  alone makes about 1,000 calls (50 questions, four conditions, five
-  runs), many with the full history as context.
+  alone makes about 1,100 calls (50 questions in four conditions and
+  10 in two, five runs), many with the full history as context.
 - The answers and the judge's scores are stored with the run's
   results, for the hand check; they hold only invented content
   (ADR-0033). The measurement records without item content (plan task
@@ -204,8 +229,11 @@ Runs:
 - Bad: an LLM judge has its own errors; five runs show the spread, not
   the judge's bias, and the hand-scored sample of 30 answers shows it
   only roughly.
-- Bad: about 50 questions with their answers, and 30 answers scored by
+- Bad: about 60 questions with their answers, and 30 answers scored by
   hand, are work for both students before and after the run.
+- Bad: the eight further states of the enforcement matrix need fixtures
+  of their own, and several need commands the prototype may not have
+  by the end of phase 5; those stay untested.
 - Bad: three days of phase 5, next to the demo; tasks 3.1 to 4.4 have
   to be done first.
 
@@ -219,8 +247,17 @@ Runs:
 - The labels are one joint view of the two authors; how clear the
   right label is cannot be measured without a second, independent
   labelling.
-- The scenarios rest on the software-team use case of ADR-0033, which
-  is to be accepted before this ADR.
+- The scenarios rest on the software-team use case of ADR-0033
+  (accepted).
+- Whether the confirmation question names the right readers
+  (ADR-0044) is not measured.
+- An item shared by A that holds an instruction for B's agent: shared
+  items are marked as data from A (ADR-0012), but the evaluation does
+  not test whether B's agent treats them so.
+- Not measured either: how often a proposed topic is useful (ADR-0040),
+  and the check before a write (add, replace or nothing; plan task 5.3).
+- States of the enforcement matrix whose command the prototype does not
+  have yet are reported as not tested.
 
 ### Later steps
 
@@ -346,14 +383,37 @@ Runs:
   over conditions and kinds, scored together, chosen, at the cost that
   there is no agreement between the students on the sample.
 
+### Method details (Lukas, 2026-11-26, from Amelia's second review)
+
+- Questions answered from B's own memory: none (no work, but a weak
+  `recall` in the own Pod would look like a problem of sharing), or
+  inside McNemar's test (one number, but it mixes two kinds of
+  question); about 10, reported apart, chosen, at the cost of about 10
+  more questions and 100 more calls.
+- The enforcement matrix: the eight states of the first version only
+  (less work, but moving, removing, deleting, replacing, items without
+  a topic, unfinished reviews, stopped changes and removed agents stay
+  unchecked), or the further states as a later step; the further states
+  now, chosen, each tested once its command exists, at the cost of more
+  fixtures and of states reported as not tested.
+- The leak rate: one figure for all rules (simplest, but it does not
+  show which rule failed), or per rule, chosen for three rules of
+  ADR-0014, at the cost of three more lines in the report and of
+  smaller counts per line.
+- Confirmed by both (Amelia's review of 2026-11-26, Lukas): the list of
+  item states with the states above, and counting the answers that
+  contain a fact B may not read.
+
 ## Links
 
 - ADR-0003, ADR-0009 (enforcement), ADR-0013, ADR-0014 (classification
   and holding back), ADR-0017 (`recall`), ADR-0021 (local and hosted
   server), ADR-0025 (default topics), ADR-0026 (language Option 6),
   ADR-0032 (secret check, accepted), ADR-0033 (software team,
-  proposed; to be accepted before this ADR), ADR-0038 (demo; proposed
-  in PR #106)
+  accepted), ADR-0038 (demo, accepted), ADR-0040 (topic proposals),
+  ADR-0041 (moving and renaming), ADR-0042 (a change stopped half way),
+  ADR-0044 (readers in the question), ADR-0008 (agent tokens), ADR-0012
+  (shared items as data)
 - Issues #14, #24 (Mem0), #67 (classification model), #17 (related
   work)
 - Collaborative Memory, Rezazadeh et al. 2025:

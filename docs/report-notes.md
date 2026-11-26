@@ -416,7 +416,16 @@ levels, worked out in ADR-0006:
   the question set and the judge's sample (drawn with a committed
   seed, spread over conditions and kinds of question) fixed before
   run 1; and every model the evaluation calls needs both students'
-  agreement on its cost.
+  agreement on its cost. After Amelia's second review on 2026-11-26,
+  which went through every command and tool for what changes who can
+  read what, Lukas added about 10 questions answered from B's own
+  memory, so that a weak `recall` is not mistaken for a problem of
+  sharing; eight further states of the enforcement matrix (moved,
+  topic removed, deleted, replaced, without a topic, review unfinished,
+  change stopped half way, agent removed), each tested once its command
+  exists; and the leak rate per rule. Limits to state: whether the
+  question names the right readers, and whether B's agent treats a
+  shared instruction as data, are not measured.
 - A demo web app for the presentation (2026-11-22, Lukas, proposed),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,
