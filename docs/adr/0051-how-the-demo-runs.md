@@ -1,5 +1,5 @@
 ---
-summary: How the demo runs for the recording and the presentation - a thin adapter instead of a model in the chat calls remember and recall directly; the classification on the day of the recording is the model of task 5.2, not the placeholder, so 5.2 (after #67) is a precondition of the recording; the story plays as one continuous run from which the video is cut, with a reset script; amends ADR-0038 on the placeholder.
+summary: How the demo runs for the recording and the presentation - a thin adapter instead of a model in the chat calls remember and recall directly; the classification on the day of the recording is the model of task 5.2, not the placeholder, so 5.2 (after #67) is a precondition of the recording; the story plays as one continuous run from which the video is cut, with a reset script; live, a full run right before the talk decides whether the run or the recorded video is shown, said openly; amends ADR-0038 on the placeholder.
 read_when:
   - Building the demo's chat, its adapter or its reset script (tasks D.2, D.3).
   - Planning or recording the presentation video (task D.4), or deciding what happens if task 5.2 is late.
@@ -61,12 +61,20 @@ How the story is recorded:
 8. Scenes recorded one by one; the demo can jump to each step
 9. One take, not cut
 
+How the live presentation is kept safe:
+
+10. No fallback: the story runs live and is shown as it comes
+11. The recorded video only, no live run
+12. A full run right before the talk, and the recorded video as the
+    fallback, said openly
+
 ## Decision outcome
 
-Chosen options: "Option 1", "Option 4" and "Option 7", because they
-show the core flow as live calls without a second model, keep the
-story the specification describes, and serve both the video and the
-live presentation with one build.
+Chosen options: "Option 1", "Option 4", "Option 7" and "Option 12",
+because they show the core flow as live calls without a second model,
+keep the story the specification describes, serve both the video and
+the live presentation with one build, and keep a classification that
+comes out differently from breaking the talk.
 
 This amends one rule of ADR-0038 (Data). It replaces:
 
@@ -91,7 +99,10 @@ The rules that hold instead:
   day what the video shows. They may choose to record on the
   placeholder; if the demo runs on the placeholder, the story says so,
   since an unlabelled screen would otherwise show it as a
-  classification.
+  classification. The story on the placeholder is prepared in the
+  specification beforehand, so that the choice that day is between two
+  prepared stories, not the start of a new design (Amelia's review of
+  PR #151).
 - **The prepared memories** are stored through `remember` before each
   run, so their classification comes from the library, not from a
   hand-written value.
@@ -104,6 +115,12 @@ The rules that hold instead:
   again. It runs only against the local Solid server, signed in with
   the demo's test accounts. The three sign-ins are made before the
   run, off camera.
+- **The live presentation** (Amelia's review of PR #151, Lukas). On
+  2026-12-08 the story is run once in full on the presenting machine
+  shortly before the talk. If a step does not come out as the
+  specification needs, for example a memory typed as procedural or
+  not marked as about another person, the recorded video is shown
+  instead, and the presenter says so.
 
 Everything else in ADR-0038 holds. The three parts are one decision,
 how the demo is run for the recording and the presentation, as
@@ -127,6 +144,10 @@ ADR-0038 decides its own parts together.
   differently from run to run, and the reset script classifies the
   prepared memories again each time.
 - Bad: a reset script and some video editing are needed.
+- Good: a classification that comes out differently does not break the
+  live presentation; the video stands in, said openly.
+- Bad: the audience may see the video instead of the live run, and the
+  run before the talk needs time on the presenting machine.
 
 ### Limits
 
@@ -190,6 +211,24 @@ ADR-0038 decides its own parts together.
 
 - Good: the most authentic recording.
 - Bad: real waiting in the video; 90 seconds become tight.
+
+### Option 10: No fallback
+
+- Good: the most authentic presentation; no preparation.
+- Bad: one memory classified otherwise breaks steps 4 to 7 in front
+  of the audience.
+
+### Option 11: The video only
+
+- Good: nothing can go wrong on stage.
+- Bad: no live run, although one build was made for it; the audience
+  sees no real call.
+
+### Option 12: A run before the talk, the video as fallback
+
+- Good: live when the run comes out right, the video when it does not;
+  nothing is hidden.
+- Bad: a full run shortly before the talk; the fallback is visible.
 
 ## Links
 

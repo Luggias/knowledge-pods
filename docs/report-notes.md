@@ -435,7 +435,10 @@ levels, worked out in ADR-0006:
   placeholder ADR-0038 planned for, and one continuous run from which
   the video is cut, with a reset script. Limits to state: the
   recording depends on 5.2 and #67; the model is not deterministic:
-  ADR-0051.
+  ADR-0051. After Amelia's review (2026-11-26) Lukas added a story on
+  the placeholder, prepared in advance so that 2026-11-30 is a choice
+  between two stories, and for the live talk a full run right before
+  it with the recorded video as an openly named fallback.
 - The review in the demo is a sheet (2026-11-25, Lukas, proposed):
   the review before the first reader is a sheet beside the Pod and a
   waiting memory a ring on its dot, not a station where held memories

@@ -240,6 +240,41 @@ context. The demo shows this as a copy that travels: the item stays in
 Julia's Pod, and what Jonas's agent has read stays in its context even
 after access ends (step 9).
 
+Step 7 returns the two memories although none of the words of "What's
+new in Work?" occurs in them: `recall` returns every item of the named
+topics when there are at most `recall.returnAllUpTo` (30 by default,
+specification 1.4). The demo relies on that; the value is not lowered
+for it, and the reset keeps Work well below it (Amelia's review of
+PR #151).
+
+## The story on the placeholder
+
+If task 5.2 is not ready on 2026-11-30, both students choose between
+this story and the one above (ADR-0051). The placeholder of task 3.2
+holds every memory back as one item without a topic, so nothing reaches
+Work, nothing is reviewed and nothing reaches Jonas. The story shows
+that: what is held back stays with Julia. A label under the memory
+server says, from the first step on, "Classification: placeholder.
+Every memory is held back until a model classifies (task 5.2)", so that
+no screen reads as a classification.
+
+| # | The viewer sees | Real event | Live or prepared |
+|---|---|---|---|
+| 1 | As step 1 above | As above | Live |
+| 2 | The drop pauses at the memory server, whose label shows "No topic could be chosen"; it flows into a row "Held back" below the topics, as a dot with a ring; the agent replies "Held back: no topic could be chosen. You give it a topic in the owner tool." | `remember` holds the content back as one item without a topic and returns it | Live |
+| 3 | Two more memories wait in the row "Held back", each with a ring | Stored through `remember` before the recording | Prepared (through the library) |
+| 4 | Julia shares Work with Jonas; the review sheet says "Nothing in Work needs a review" | The owner tool's review returns an empty list (task 4.1) | Live |
+| 5 | Dropped: there is nothing to decide | None | None |
+| 6 | As step 6 above, but no memory lights up: Work holds none | The ACL is written and read back | Live |
+| 7 | Jonas asks; his request reaches Julia's Pod and comes back empty; his context card says "Nothing in Work yet" | `recall` returns no item | Live |
+| 8 | Optional: the card of a held-back memory, with "No topic could be chosen" and "only you" | None (display only) | Live, display only |
+
+The rough time budget stays that of the story above, with step 5 left
+out. What this story shows less: topics, "about another person" and a
+decision by Julia; it shows that the placeholder never lets a memory
+through. The row "Held back" is drawn with the building blocks of the
+Pod rows; its label is the only new text.
+
 ## How the demo runs
 
 As ADR-0051 (proposed) decides:
@@ -268,6 +303,13 @@ As ADR-0051 (proposed) decides:
   screen.
 - **Every action on screen has its control.** Julia's sharing starts
   from the share popover, not from a key the presenter presses.
+- **Nothing secret on screen.** The classification key and the
+  browser's developer tools are never on screen during the recording
+  or the presentation (Amelia's review of PR #151).
+- **Live, with the video as fallback.** On 2026-12-08 the story is run
+  once in full on the presenting machine shortly before the talk; if a
+  step does not come out as above, the recorded video is shown instead,
+  and the presenter says so (ADR-0051).
 
 ## Preconditions
 
