@@ -106,6 +106,25 @@ describe("startMemoryServer", () => {
     expect(stored.status).toBe(200);
   });
 
+  it("reports a mismatch when the start values name a classification and the Pod none", async () => {
+    const root = await pod("<> kp:recallMaxLimit 40 .");
+    const server = await startMemoryServer({
+      values: values(root, {
+        classification: {
+          endpoint: "https://classifier.example/v1",
+          model: "m1",
+        },
+      }),
+      signIn: () => Promise.resolve(session),
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(result.structuredContent).toMatchObject({
+      warnings: ["classifier-mismatch"],
+    });
+  });
+
   it("reports no mismatch when the Pod names the same classification", async () => {
     const root = await pod(
       '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
@@ -151,6 +170,8 @@ describe("startMemoryServer", () => {
     ["no WebID", { webid: undefined }],
     ["no Pod", { pod: undefined }],
     ["a Pod that is no URL", { pod: "not a url" }],
+    ["a Pod on a file address", { pod: "file:///tmp/pod/" }],
+    ["a remote Pod over plain http", { pod: "http://pod.example/julia/" }],
   ])("refuses to start with %s", async (_, change) => {
     await expect(
       startMemoryServer({

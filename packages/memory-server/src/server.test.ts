@@ -16,6 +16,9 @@ async function connect(options: Partial<MemoryServerOptions> = {}) {
   const client = new Client({ name: "test", version: "0.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  // Listing first makes the client check every structured result against
+  // the tool's outputSchema.
+  await client.listTools();
   return client;
 }
 
@@ -168,7 +171,7 @@ describe("remember as a tool", () => {
     expect(text(result).split("\n").slice(1)).toEqual([
       "The preferences of the Pod could not be used, so the defaults apply.",
       "privacy.md could not be used, so every topic counted as one that always asks.",
-      "No classification is configured that the Pod agrees with, so every item is held back.",
+      "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
     ]);
   });
 
@@ -242,6 +245,21 @@ describe("remember as a tool", () => {
 
     await expect(
       client.callTool({ name: "forget", arguments: {} }),
-    ).rejects.toThrow(/forget/);
+    ).rejects.toMatchObject({ code: -32602 });
+  });
+
+  it("answers an unexpected failure without its message", async () => {
+    const client = await connect({
+      remember: () =>
+        Promise.reject(new Error("boom with sk-not-for-the-client")),
+    });
+
+    const call = client.callTool({
+      name: "remember",
+      arguments: { content: "anything" },
+    });
+
+    await expect(call).rejects.toMatchObject({ code: -32603 });
+    await expect(call).rejects.not.toThrow(/sk-not/);
   });
 });

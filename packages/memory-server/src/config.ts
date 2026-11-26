@@ -45,15 +45,27 @@ function folder({ env, platform, home }: StartValuesSource): {
   dir: string;
   join: (...parts: string[]) => string;
 } {
+  // A folder that is not absolute would be read relative to wherever the
+  // harness starts the server, for example a cloned repository.
+  const absolute = (path: string, name: string) => {
+    const isAbsolute =
+      platform === "win32" ? win32.isAbsolute : posix.isAbsolute;
+    if (path === "" || !isAbsolute(path))
+      throw new StartValuesError(`The ${name} folder is not an absolute path.`);
+    return path;
+  };
   if (platform === "win32") {
-    const appData = env.APPDATA ?? win32.join(home, "AppData", "Roaming");
+    const appData =
+      env.APPDATA === undefined || env.APPDATA === ""
+        ? win32.join(absolute(home, "home"), "AppData", "Roaming")
+        : absolute(env.APPDATA, "APPDATA");
     return {
       dir: win32.join(appData, "knowledge-pods"),
       join: (...p) => win32.join(...p),
     };
   }
   return {
-    dir: posix.join(home, ".config", "knowledge-pods"),
+    dir: posix.join(absolute(home, "home"), ".config", "knowledge-pods"),
     join: (...p) => posix.join(...p),
   };
 }
@@ -81,7 +93,10 @@ export function readStartValues(source: StartValuesSource): StartValues {
     const fromFile = file[key];
     if (fromFile !== undefined && typeof fromFile !== "string")
       throw new StartValuesError(`${key} in ${path} is not text.`);
-    const value = source.env[variable] ?? fromFile;
+    // A variable set to nothing, as MCP configurations often leave one,
+    // counts as not set.
+    const fromEnv = source.env[variable];
+    const value = fromEnv === undefined || fromEnv === "" ? fromFile : fromEnv;
     if (value !== undefined) values[key] = value;
   }
 

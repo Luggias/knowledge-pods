@@ -26,6 +26,13 @@ function podRoot(pod: string | undefined): URL {
     );
   if (!URL.canParse(pod)) throw new StartValuesError("The Pod is no URL.");
   const root = new URL(pod);
+  // Memory and tokens travel to the Pod: https, or http on this machine
+  // only, as for the issuer of a credentials file (specification 1.3).
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(root.hostname);
+  if (root.protocol !== "https:" && !(root.protocol === "http:" && local))
+    throw new StartValuesError(
+      "The Pod must be an https address (http only on this machine).",
+    );
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return root;
 }
@@ -66,11 +73,6 @@ export async function startMemoryServer({
       ),
     startWarnings: preferences.warnings,
   });
-  return {
-    server,
-    close: async () => {
-      await server.close();
-      await session.close();
-    },
-  };
+  // `close` ends the agent's session; the caller closes the server.
+  return { server, close: () => session.close() };
 }

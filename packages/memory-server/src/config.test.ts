@@ -62,6 +62,34 @@ describe("readStartValues", () => {
     });
   });
 
+  it("treats a variable set to nothing as not set", () => {
+    const values = readStartValues({
+      env: { KP_AGENT: "", KP_WEBID: "" },
+      platform: "linux",
+      home,
+      readFile: file({ pod: "https://pod.example/julia/" }),
+    });
+
+    expect(values).toMatchObject({
+      agent: "default",
+      pod: "https://pod.example/julia/",
+    });
+    expect(values.webid).toBeUndefined();
+  });
+
+  it.each([
+    ["an empty home", "linux", "", {}],
+    ["a relative home", "linux", "home/julia", {}],
+    ["a relative APPDATA", "win32", "C:\\Users\\julia", { APPDATA: "AppData" }],
+  ])(
+    "refuses %s, so nothing is read from the working folder",
+    (_, platform, dir, env) => {
+      expect(() =>
+        readStartValues({ env, platform, home: dir, readFile: () => null }),
+      ).toThrow(StartValuesError);
+    },
+  );
+
   it("works without a file, from the variables alone", () => {
     const values = readStartValues({
       env: { KP_WEBID: "https://pod.example/julia/profile/card#me" },
@@ -96,7 +124,7 @@ describe("readStartValues", () => {
     ).toThrow(StartValuesError);
   });
 
-  it.each([["../../.ssh/id"], ["Work"], [""]])(
+  it.each([["../../.ssh/id"], ["Work"]])(
     "refuses an agent name that is no local name: %s",
     (agent) => {
       expect(() =>

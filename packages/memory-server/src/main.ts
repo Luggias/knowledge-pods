@@ -3,9 +3,9 @@
 // Messages go to standard error: standard output carries the protocol.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { signIn, SignInError } from "@knowledge-pods/signin";
 import { readStartValues, StartValuesError } from "./config.js";
+import { serveOverStdio } from "./lifecycle.js";
 import { startMemoryServer } from "./start.js";
 
 function readFile(path: string): string | null {
@@ -25,17 +25,26 @@ try {
     readFile,
   });
   const { server, close } = await startMemoryServer({ values, signIn });
-  const transport = new StdioServerTransport();
-  transport.onclose = () => {
-    void close();
-  };
-  await server.connect(transport);
+  const { done } = await serveOverStdio({
+    server,
+    close,
+    stdin: process.stdin,
+    stdout: process.stdout,
+    signals: process,
+  });
+  await done;
+  process.exit(0);
 } catch (error) {
-  // Only our own messages, which name no secret and no item content.
+  // Only our own messages, and the system's error code with no value:
+  // nothing that names a secret or the content of an item.
   const known =
     error instanceof StartValuesError || error instanceof SignInError;
-  process.stderr.write(
-    `knowledge-pods memory server: ${known ? error.message : "could not start."}\n`,
-  );
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  const message = known
+    ? error.message
+    : typeof code === "string"
+      ? `could not start (${code}).`
+      : "could not start.";
+  process.stderr.write(`knowledge-pods memory server: ${message}\n`);
   process.exitCode = 1;
 }

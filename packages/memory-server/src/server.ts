@@ -73,7 +73,7 @@ const warningSentences: Record<string, string> = {
   "topic-list-unreadable":
     "The topic list could not be read, so the content was held back as one item.",
   "classifier-mismatch":
-    "No classification is configured that the Pod agrees with, so every item is held back.",
+    "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
 };
 
 /** The line of one fact (specification 1.4, "Text rendering"). */
@@ -136,7 +136,14 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
       const input = rememberInput.safeParse(args);
       if (!input.success) return toolError("invalid-input", inputMessage(args));
 
-      const result = await options.remember(input.data.content);
+      let result: RememberResult;
+      try {
+        result = await options.remember(input.data.content);
+      } catch {
+        // An unexpected failure is reported without its message, which
+        // could hold content (specification 1.4, invariant 5).
+        throw new McpError(ErrorCode.InternalError, "remember failed");
+      }
       if (result.status === "error")
         return toolError(result.code, result.message);
 
