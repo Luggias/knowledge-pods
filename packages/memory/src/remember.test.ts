@@ -1,0 +1,367 @@
+// `remember` against the local Solid server (task 3.1; specification
+// 1.4, "remember"; ADR-0013, ADR-0014, ADR-0029, ADR-0032).
+import { checkItem, list, read, write } from "@knowledge-pods/core";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import { placeholderClassifier, type Classifier } from "./classification.js";
+import { remember, type RememberContext } from "./remember.js";
+
+const base = inject("solidServerUrl");
+const { owner } = inject("solidAccounts");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let session: Session;
+
+beforeAll(async () => {
+  session = await signedIn(owner);
+});
+
+afterAll(async () => {
+  await session.close();
+});
+
+const agent = "https://pod.example/julia/knowledge-pods/agents/default#id";
+const topicsTtl = `@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<#work> a kp:Topic ; kp:topicIdentifier "work" ; rdfs:label "Work" .
+<#health> a kp:Topic ; kp:topicIdentifier "health" ; rdfs:label "Health" .
+<#family> a kp:Topic ; kp:topicIdentifier "family" ; kp:renamedTo <#relatives> .
+<#relatives> a kp:Topic ; kp:topicIdentifier "relatives" ; rdfs:label "Relatives" .
+`;
+const shared = (...topics: string[]) =>
+  `@prefix kp: <https://knowledge-pods.example/vocab#> .
+${topics.length === 0 ? "" : `<> kp:sharedTopic ${topics.map((t) => `"${t}"`).join(", ")} .`}
+`;
+const privacy = (alwaysAsk: string[] = []) =>
+  `---\nconfidence_threshold: 0.7\nalways_ask: [${alwaysAsk.join(", ")}]\n---\n\n## My data\n`;
+
+interface Pod {
+  /** The app folder `<kp>` of this test. */
+  kp: string;
+  topics?: string | null;
+  sharedTopics?: string | null;
+  privacyMd?: string | null;
+}
+
+/** A fresh app folder with the settings documents given (null: none). */
+async function setUp(pod: Partial<Pod> = {}): Promise<string> {
+  const kp = `${base}owner/remember-test-${crypto.randomUUID()}/`;
+  const docs: [string, string | null | undefined, string, string][] = [
+    ["topics.ttl", pod.topics, topicsTtl, "text/turtle"],
+    ["shared-topics.ttl", pod.sharedTopics, shared(), "text/turtle"],
+    ["privacy.md", pod.privacyMd, privacy(), "text/markdown"],
+  ];
+  for (const [name, value, fallback, contentType] of docs) {
+    if (value === null) continue;
+    await write(session.fetch, `${kp}settings/${name}`, value ?? fallback, {
+      contentType,
+    });
+  }
+  return kp;
+}
+
+const fact = {
+  content: "The release is planned for 3 March.",
+  topic: "work",
+  proposedTopic: null,
+  memoryType: "semantic",
+  sensitivity: "low",
+  confidence: 0.9,
+  aboutOtherPerson: false,
+  onwardSharing: "allowed",
+  tags: ["release"],
+};
+
+const answering =
+  (...facts: object[]): Classifier =>
+  () =>
+    Promise.resolve({ facts });
+
+const context = (kp: string, classifier: Classifier): RememberContext => ({
+  fetch: session.fetch,
+  appFolder: kp,
+  agent,
+  classifier,
+});
+
+/** The items in a container of `memory/`, read and parsed. */
+async function items(kp: string, container: string) {
+  const listed = await list(session.fetch, `${kp}memory/${container}/`);
+  if (listed.status !== "ok") return [];
+  return Promise.all(
+    listed.members.map(async (url) => {
+      const body = await read(session.fetch, url);
+      if (body.status !== "ok") throw new Error(`cannot read ${url}`);
+      const item: unknown = JSON.parse(body.body);
+      expect(checkItem(item, { address: url, creating: true }).status).toBe(
+        "valid",
+      );
+      return item as Record<string, unknown>;
+    }),
+  );
+}
+
+describe("remember, where an item goes", () => {
+  it("holds back a fact without a topic in private, waiting, without a topic", async () => {
+    const kp = await setUp();
+    const result = await remember(
+      context(kp, answering({ ...fact, topic: null })),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "ok",
+      facts: [
+        {
+          content: fact.content,
+          topic: null,
+          state: "waiting",
+          outcome: "added",
+        },
+      ],
+      asked: false,
+      warnings: [],
+    });
+    const [held] = await items(kp, "private");
+    expect(held).toMatchObject({
+      confirmation: "waiting",
+      content: fact.content,
+    });
+    expect(held).not.toHaveProperty("topic");
+  });
+
+  it("holds back a fact in a topic with readers that meets a rule", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const about = { ...fact, aboutOtherPerson: true };
+    const result = await remember(context(kp, answering(about)), fact.content);
+
+    expect(result).toMatchObject({
+      status: "ok",
+      facts: [{ topic: "work", state: "waiting" }],
+    });
+    expect(await items(kp, "private")).toMatchObject([
+      { topic: "work", confirmation: "waiting", aboutOtherPerson: true },
+    ]);
+    expect(await items(kp, "work")).toEqual([]);
+  });
+
+  it("counts every topic as shared when the list of shared topics cannot be read", async () => {
+    const kp = await setUp({ sharedTopics: null });
+    const sensitive = { ...fact, sensitivity: "medium" };
+    const result = await remember(
+      context(kp, answering(sensitive)),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "waiting" }],
+    });
+    expect(await items(kp, "private")).toHaveLength(1);
+  });
+
+  it("writes a fact that meets a rule into a topic without readers", async () => {
+    const kp = await setUp();
+    const sensitive = { ...fact, sensitivity: "high", aboutOtherPerson: true };
+    const result = await remember(
+      context(kp, answering(sensitive)),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "stored" }],
+    });
+    const [stored] = await items(kp, "work");
+    expect(stored).toMatchObject({ topic: "work", content: fact.content });
+    expect(stored).not.toHaveProperty("confirmation");
+  });
+
+  it("writes a fact that meets no rule into a topic with readers", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const result = await remember(context(kp, answering(fact)), fact.content);
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "stored" }],
+    });
+    expect(await items(kp, "work")).toHaveLength(1);
+  });
+
+  it.each([
+    ["the topic is in always_ask", { privacyMd: privacy(["work"]) }, fact],
+    ["the confidence is below the threshold", {}, { ...fact, confidence: 0.5 }],
+  ])("holds back a fact in a shared topic when %s", async (_, pod, given) => {
+    const kp = await setUp({ sharedTopics: shared("work"), ...pod });
+    const result = await remember(context(kp, answering(given)), fact.content);
+
+    expect(result).toMatchObject({ facts: [{ state: "waiting" }] });
+  });
+
+  it("holds back a procedural fact also in a topic without readers", async () => {
+    const kp = await setUp();
+    const rule = {
+      ...fact,
+      memoryType: "procedural",
+      content: "We merge with merge commits.",
+    };
+    const result = await remember(context(kp, answering(rule)), rule.content);
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "waiting" }],
+    });
+    expect(await items(kp, "private")).toMatchObject([
+      { memoryType: "procedural", topic: "work", confirmation: "waiting" },
+    ]);
+  });
+
+  it("writes an episodic fact with the time of writing when it names none", async () => {
+    const kp = await setUp();
+    const episode = { ...fact, memoryType: "episodic" };
+    await remember(context(kp, answering(episode)), fact.content);
+
+    const [stored] = await items(kp, "work");
+    expect(stored?.occurredAt).toBe(stored?.["prov:generatedAtTime"]);
+  });
+
+  it("holds back the whole content with the placeholder", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const content = "Lena takes over the frontend from Monday.";
+    const result = await remember(context(kp, placeholderClassifier), content);
+
+    expect(result).toMatchObject({
+      facts: [{ content, topic: null, state: "waiting" }],
+    });
+    expect(await items(kp, "private")).toMatchObject([
+      { content, sensitivity: "high", confidence: 0, aboutOtherPerson: true },
+    ]);
+  });
+
+  it("writes each fact of a split as an item of its own", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const lena = {
+      ...fact,
+      content: "Lena takes over the frontend.",
+      aboutOtherPerson: true,
+    };
+    const result = await remember(context(kp, answering(fact, lena)), "both");
+
+    expect(result).toMatchObject({
+      facts: [{ state: "stored" }, { state: "waiting" }],
+    });
+    expect(await items(kp, "work")).toHaveLength(1);
+    expect(await items(kp, "private")).toHaveLength(1);
+  });
+});
+
+describe("remember, what it reads", () => {
+  it("holds back the whole content without asking the classifier when the topic list cannot be read", async () => {
+    const kp = await setUp({ topics: null });
+    let asked = false;
+    const classifier: Classifier = () => {
+      asked = true;
+      return Promise.resolve({ facts: [fact] });
+    };
+    const result = await remember(context(kp, classifier), fact.content);
+
+    expect(asked).toBe(false);
+    expect(result).toMatchObject({
+      facts: [{ content: fact.content, topic: null, state: "waiting" }],
+      warnings: ["topic-list-unreadable"],
+    });
+  });
+
+  it("counts every topic as in always_ask when privacy.md is missing", async () => {
+    const kp = await setUp({ sharedTopics: shared("work"), privacyMd: null });
+    const result = await remember(context(kp, answering(fact)), fact.content);
+
+    expect(result).toMatchObject({
+      facts: [{ state: "waiting" }],
+      warnings: ["privacy-unusable"],
+    });
+  });
+
+  it("offers the classifier the topics without a pending rename", async () => {
+    const kp = await setUp();
+    let offered: string[] = [];
+    const classifier: Classifier = (input) => {
+      offered = input.topics.map((t) => t.identifier);
+      return Promise.resolve({
+        facts: [{ ...fact, topic: null, proposedTopic: "family" }],
+      });
+    };
+    const result = await remember(context(kp, classifier), fact.content);
+
+    expect(offered).toEqual(["work", "health", "relatives"]);
+    // `family` is being renamed: it exists, so it is no new topic.
+    expect(result).toMatchObject({ facts: [{ proposedTopic: null }] });
+  });
+});
+
+describe("remember, what it refuses", () => {
+  const word = ["pass", "word"].join("");
+
+  it("refuses content with a secret and writes nothing", async () => {
+    const kp = await setUp();
+    let asked = false;
+    const classifier: Classifier = () => {
+      asked = true;
+      return Promise.resolve({ facts: [fact] });
+    };
+    const result = await remember(
+      context(kp, classifier),
+      `My ${word}: ${"Tr0ub4dor"}`,
+    );
+
+    expect(result).toEqual({
+      status: "error",
+      code: "secret-found",
+      message:
+        "The content holds a password. Nothing was stored; call remember again without it.",
+    });
+    expect(asked).toBe(false);
+    expect(await items(kp, "private")).toEqual([]);
+    expect(await items(kp, "work")).toEqual([]);
+  });
+
+  it("refuses a fact in which the classification joined a secret", async () => {
+    const kp = await setUp();
+    const key = `sk-${"a1B2c3D4e5F6g7H8i9J0k1L2"}`;
+    const split = `${key.slice(0, 10)} ${key.slice(10)}`;
+    const result = await remember(
+      context(kp, answering(fact, { ...fact, content: `The key is ${key}` })),
+      `The key is ${split}`,
+    );
+
+    expect(result).toMatchObject({ status: "error", code: "secret-found" });
+    expect(await items(kp, "work")).toEqual([]);
+  });
+
+  it.each([
+    ["spaces only", "   \n "],
+    ["nothing", ""],
+    ["more than 8000 characters", "x".repeat(8001)],
+  ])("refuses content of %s as invalid input", async (_, content) => {
+    const kp = await setUp();
+    const result = await remember(context(kp, answering(fact)), content);
+
+    expect(result).toEqual({
+      status: "error",
+      code: "invalid-input",
+      message:
+        "content: 1 to 8000 characters, at least one of them not a space.",
+    });
+  });
+
+  it("reports an unreachable Pod and writes nothing", async () => {
+    const kp = `${base}nobody-${crypto.randomUUID()}/`;
+    const result = await remember(
+      {
+        ...context(kp, answering(fact)),
+        fetch: () => Promise.reject(new TypeError("fetch failed")),
+      },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+  });
+});

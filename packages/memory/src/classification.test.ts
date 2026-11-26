@@ -233,6 +233,21 @@ describe("classify", () => {
     ]);
   });
 
+  it("drops a proposed topic that is on the list without being offered", async () => {
+    // `health` is being renamed: not offered, but it exists.
+    const facts = await classify(
+      returning({
+        facts: [{ ...validFact, topic: null, proposedTopic: "health" }],
+      }),
+      { ...input, topics: [{ identifier: "work", label: "Work" }] },
+      ["work", "health"],
+    );
+
+    expect(facts).toEqual([
+      { content: validFact.content, ...cautious, uncertain: "no-topic" },
+    ]);
+  });
+
   it("drops a proposed topic on a fact that has a topic", async () => {
     const facts = await classify(
       returning({ facts: [{ ...validFact, proposedTopic: "travel" }] }),

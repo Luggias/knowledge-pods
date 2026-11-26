@@ -9,3 +9,10 @@ export {
   type TopicOffer,
   type Uncertainty,
 } from "./classification.js";
+export {
+  remember,
+  type RememberContext,
+  type RememberedFact,
+  type RememberResult,
+} from "./remember.js";
+export { findSecret, type SecretKind } from "./secrets.js";

@@ -1,0 +1,235 @@
+// `remember` (task 3.1; specification 1.4, "remember"; ADR-0013,
+// ADR-0014, ADR-0029, ADR-0032, ADR-0045). The check before a write
+// (step 4, ADR-0016) needs the comparison of task 5.3, so every fact is
+// added; the question of step 6 is task 3.4, so nothing is asked.
+import {
+  checkItem,
+  itemContext,
+  itemFileName,
+  parsePrivacy,
+  parseSharedTopics,
+  parseTopicList,
+  read,
+  write,
+  type MemoryItem,
+} from "@knowledge-pods/core";
+import {
+  classify,
+  type ClassifiedFact,
+  type Classifier,
+} from "./classification.js";
+import { findSecret } from "./secrets.js";
+
+export interface RememberContext {
+  /** A fetch signed in as the agent (ADR-0027). */
+  fetch: typeof fetch;
+  /** The app folder `<kp>` of the owner's Pod, ending with a slash. */
+  appFolder: string;
+  /** The WebID of the agent that writes (`prov:wasAttributedTo`). */
+  agent: string;
+  classifier: Classifier;
+}
+
+export interface RememberedFact {
+  identifier: string;
+  content: string;
+  memoryType: "semantic" | "episodic" | "procedural";
+  topic: string | null;
+  outcome: "added" | "replaced" | "unchanged";
+  state: "stored" | "released" | "waiting" | "declined";
+  replaces: string | null;
+  proposedTopic: string | null;
+}
+
+export type RememberResult =
+  | {
+      status: "ok";
+      facts: RememberedFact[];
+      asked: boolean;
+      warnings: string[];
+    }
+  | { status: "error"; code: string; message: string };
+
+const error = (code: string, message: string): RememberResult => ({
+  status: "error",
+  code,
+  message,
+});
+
+const unreachable = (status: string) =>
+  status === "unreachable" ||
+  status === "unauthorized" ||
+  status === "forbidden";
+
+const ownPodUnreachable = () =>
+  error(
+    "own-pod-unreachable",
+    "The own Pod did not answer or refused access. Nothing was stored.",
+  );
+
+const secretFound = (kind: string) =>
+  error(
+    "secret-found",
+    `The content holds a ${kind}. Nothing was stored; call remember again without it.`,
+  );
+
+/** The whole content, held back without a topic (step 2). */
+const heldWhole = (content: string): ClassifiedFact => ({
+  content,
+  topic: null,
+  proposedTopic: null,
+  memoryType: "semantic",
+  sensitivity: "high",
+  confidence: 0,
+  aboutOtherPerson: true,
+  onwardSharing: "forbidden",
+  tags: [],
+  uncertain: "no-answer",
+});
+
+/** Stores what `content` says in the caller's own Pod. */
+export async function remember(
+  context: RememberContext,
+  content: string,
+): Promise<RememberResult> {
+  const { fetch: fetchFn, appFolder: kp } = context;
+  if (
+    typeof content !== "string" ||
+    content.length < 1 ||
+    content.length > 8000 ||
+    !/\S/.test(content)
+  )
+    return error(
+      "invalid-input",
+      "content: 1 to 8000 characters, at least one of them not a space.",
+    );
+
+  // Step 1: secrets, before anything leaves the call (ADR-0032).
+  const secret = findSecret(content);
+  if (secret !== null) return secretFound(secret);
+
+  // Step 2: the settings.
+  const settings = `${kp}settings/`;
+  const warnings: string[] = [];
+  const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
+    accept: "text/turtle",
+  });
+  if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
+    return ownPodUnreachable();
+  const topicList =
+    topicsRead.status === "ok"
+      ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
+      : ({ status: "invalid" } as const);
+  const listed = topicList.status === "ok" ? topicList.topics : [];
+  const identifiers = listed.map((topic) => topic.identifier);
+
+  const sharedRead = await read(fetchFn, `${settings}shared-topics.ttl`, {
+    accept: "text/turtle",
+  });
+  const sharedList =
+    sharedRead.status === "ok"
+      ? parseSharedTopics(sharedRead.body, `${settings}shared-topics.ttl`)
+      : ({ status: "invalid" } as const);
+  // A list that cannot be read: every topic counts as shared (ADR-0014).
+  const isShared = (topic: string) =>
+    sharedList.status !== "ok" || sharedList.topics.includes(topic);
+
+  const privacyRead = await read(fetchFn, `${settings}privacy.md`);
+  const privacy =
+    privacyRead.status === "ok"
+      ? parsePrivacy(privacyRead.body, identifiers)
+      : ({ status: "invalid" } as const);
+
+  // Step 3: split and classify, then the secret check once more.
+  let facts: ClassifiedFact[];
+  if (topicList.status !== "ok") {
+    warnings.push("topic-list-unreadable");
+    facts = [heldWhole(content)];
+  } else {
+    const offered = listed
+      .filter((topic) => !topic.renamed)
+      .map(({ identifier, label }) => ({ identifier, label }));
+    facts = await classify(
+      context.classifier,
+      { content, topics: offered },
+      identifiers,
+    );
+  }
+  if (privacy.status !== "ok") warnings.push("privacy-unusable");
+  for (const fact of facts) {
+    const joined = findSecret(fact.content);
+    if (joined !== null) return secretFound(joined);
+  }
+
+  // Step 5: choose the container (ADR-0014, ADR-0029) and write.
+  const meetsRule = (fact: ClassifiedFact, topic: string) =>
+    privacy.status !== "ok" ||
+    privacy.alwaysAsk.includes(topic) ||
+    fact.sensitivity !== "low" ||
+    fact.uncertain !== null ||
+    fact.confidence < privacy.confidenceThreshold ||
+    fact.aboutOtherPerson;
+
+  const now = new Date().toISOString();
+  const written: RememberedFact[] = [];
+  for (const fact of facts) {
+    const { topic } = fact;
+    const held =
+      topic === null ||
+      fact.memoryType === "procedural" ||
+      (isShared(topic) && meetsRule(fact, topic));
+    const identifier = `urn:uuid:${crypto.randomUUID()}`;
+    const item: MemoryItem = {
+      "@context": itemContext,
+      "@id": "",
+      "@type": "MemoryItem",
+      identifier,
+      memoryType: fact.memoryType,
+      ...(topic === null ? {} : { topic }),
+      content: fact.content,
+      tags: fact.tags,
+      ...(fact.memoryType === "episodic"
+        ? { occurredAt: fact.occurredAt ?? now }
+        : {}),
+      sensitivity: fact.sensitivity,
+      confidence: fact.confidence,
+      onwardSharing: fact.onwardSharing,
+      aboutOtherPerson: fact.aboutOtherPerson,
+      ...(held ? { confirmation: "waiting" as const } : {}),
+      "prov:wasAttributedTo": context.agent,
+      "prov:generatedAtTime": now,
+    };
+    const container = held ? "private" : topic;
+    const address = `${kp}memory/${container}/${itemFileName(identifier)}`;
+    const check = checkItem(item, { address, creating: true });
+    if (check.status !== "valid")
+      throw new Error(`remember built an invalid item: ${check.error}`);
+
+    const result = await write(fetchFn, address, JSON.stringify(item), {
+      contentType: "application/ld+json",
+      ifNoneMatch: "*",
+    });
+    if (result.status !== "written") {
+      if (written.length === 0 && unreachable(result.status))
+        return ownPodUnreachable();
+      const names = written.map((f) => f.identifier).join(", ");
+      return error(
+        "write-incomplete",
+        written.length === 0
+          ? "No item was stored."
+          : `Stored before the write stopped: ${names}.`,
+      );
+    }
+    written.push({
+      identifier,
+      content: fact.content,
+      memoryType: fact.memoryType,
+      topic,
+      outcome: "added",
+      state: held ? "waiting" : "stored",
+      replaces: null,
+      proposedTopic: fact.proposedTopic,
+    });
+  }
+  return { status: "ok", facts: written, asked: false, warnings };
+}

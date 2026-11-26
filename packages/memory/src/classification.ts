@@ -2,6 +2,7 @@
 // and output, the check of what it returns, and the placeholder that
 // holds every item back. Specification 1.4, "The classification";
 // ADR-0013, ADR-0014, ADR-0045 and ADR-0046.
+import { isTopicIdentifier } from "@knowledge-pods/core";
 import { z } from "zod";
 
 /** A topic the classification may choose (specification 1.2). */
@@ -46,13 +47,6 @@ export interface ClassifiedFact {
   /** Null when the values are the classifier's. */
   uncertain: Uncertainty | null;
 }
-
-// A topic identifier (specification 1.2, "Names"); `private` is reserved.
-const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
-const isTopicIdentifier = (value: unknown): value is string =>
-  typeof value === "string" &&
-  topicIdentifier.test(value) &&
-  value !== "private";
 
 // Not empty and not only spaces, so that no blank fact comes out of a
 // split; the input of `remember` is its own to check (task 3.1).
@@ -122,10 +116,13 @@ const ask = async (
  * Splits and classifies `input.content` with `classifier` and checks the
  * output (specification 1.4, "The classification"). Never rejects:
  * whatever cannot be used is held back with the cautious values.
+ * `listed` names every topic of the topic list, also those not offered
+ * (a pending rename), so that no proposal names one of them.
  */
 export async function classify(
   classifier: Classifier,
   input: ClassifierInput,
+  listed: readonly string[] = [],
 ): Promise<ClassifiedFact[]> {
   let output = await ask(classifier, input);
   if (output === undefined) output = await ask(classifier, input);
@@ -145,7 +142,10 @@ export async function classify(
     const { topic, occurredAt, ...values } = fact.data;
     if (topic === null) {
       const proposed = raw[index]?.proposedTopic;
-      const keep = isTopicIdentifier(proposed) && !offered.has(proposed);
+      const keep =
+        isTopicIdentifier(proposed) &&
+        !offered.has(proposed) &&
+        !listed.includes(proposed);
       return held(content, "no-topic", keep ? proposed : null);
     }
     if (!offered.has(topic)) return held(content, "topic-not-in-list");
