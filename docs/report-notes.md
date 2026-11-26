@@ -423,9 +423,15 @@ levels, worked out in ADR-0006:
   sharing; eight further states of the enforcement matrix (moved,
   topic removed, deleted, replaced, without a topic, review unfinished,
   change stopped half way, agent removed), each tested once its command
-  exists; and the leak rate per rule. Limits to state: whether the
-  question names the right readers, and whether B's agent treats a
-  shared instruction as data, are not measured.
+  exists; the leak rate per rule, with a label "about another person"
+  and rule 3 checked on the classifier's own confidence; invented
+  facts, those the classifier returns that nobody said; and a judge's
+  sample over ten cells. Limits to state: whether the question names
+  the right readers, whether B's agent treats a shared instruction as
+  data, how useful topic proposals are, the check before a write, lost
+  facts and what the harness passes to remember are not measured;
+  states whose command is missing are not tested; a removed agent's
+  token stays valid for up to 600 seconds.
 - A demo web app for the presentation (2026-11-22, Lukas, proposed),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,

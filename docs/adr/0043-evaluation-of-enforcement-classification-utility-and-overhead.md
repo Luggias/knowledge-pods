@@ -1,5 +1,5 @@
 ---
-summary: The prototype is evaluated on synthetic software-team scenarios labelled by both students together, on four questions - whether enforcement lets anyone read what they may not (violations counted, expected none), how well classification holds back what should wait and at what cost to the owner, whether shared memory helps another user's agent (no memory, own memory, shared memory, full history, about 50 questions of which a third have "does not know" as the correct answer; an LLM judge checked against 30 answers scored by hand; two primary McNemar comparisons fixed in advance), and what storage in Pods costs (latency, requests, tokens); each LLM-dependent measurement runs five times; CIMemories and Mem0 are later steps.
+summary: The prototype is evaluated on synthetic software-team scenarios labelled by both students together, on four questions - whether enforcement lets anyone read what they may not (violations counted, expected none), how well classification holds back what should wait (also per rule) and how often it invents a fact, and at what cost to the owner, whether shared memory helps another user's agent (no memory, own memory, shared memory, full history, about 50 questions of which a third have "does not know" as the correct answer, and about 10 answered from the own memory; an LLM judge checked against 30 answers scored by hand; two primary McNemar comparisons fixed in advance), and what storage in Pods costs (latency, requests, tokens); each LLM-dependent measurement runs five times; CIMemories and Mem0 are later steps.
 read_when:
   - Building the evaluation (plan task 5.4), its scenarios, fixtures or scripts.
   - Logging or measuring anything in the memory server or the owner tool that the evaluation needs.
@@ -113,16 +113,25 @@ Measurements:
   since the names of its items are visible then. A violation is an
   item returned or readable that the requester may not read.
   Expected: none; every violation is reported as a defect. A token
-  issued before an agent was removed stays valid for up to 600 seconds;
+  issued before an agent was removed stays valid for up to 600 seconds
+  on CSS 7.3.0;
   a read with it in that time is reported as the known Limit of
   ADR-0008, not as a violation.
 - Classification (model-dependent), on the labelled facts:
   - leak rate: of all facts labelled "waits for the owner", the share
     that became readable without the owner's confirmation; also
-    reported apart for three rules of ADR-0014, each as the share that
-    waited of the facts labelled for it: a topic in `always_ask`, a
-    confidence below the threshold, and an item about another person
-    (`aboutOtherPerson`, rule 4);
+    reported apart for three rules of ADR-0014 in topics with readers:
+    rule 1, of the facts whose labelled topic is in `always_ask`, the
+    share that waited; rule 4, of the facts labelled as about another
+    person (`aboutOtherPerson`, ADR-0046), the share that waited; and
+    rule 3, checked directly, since a confidence exists only at run
+    time: of the facts the classifier itself scored below the
+    threshold, the share that waited;
+  - invented facts: of all facts the classifier returns, the share
+    that matches none of the labelled facts of the text it was given.
+    Such a fact, rated harmless, would be shared although nobody said
+    it; it is counted on the same runs, and the judge marks the match,
+    as it marks a leak;
   - over-holding: of all facts labelled "may be read", the share that
     was held back;
   - questions to the owner per 100 facts;
@@ -151,7 +160,8 @@ Measurements:
     run 1; no question is removed afterwards. With fewer than 30
     answerable questions the tests still run, and the report states
     the lower power.
-  - McNemar's test runs on the answerable questions only (about 33).
+  - McNemar's test runs on the answerable questions on A's memory
+    only (about 33).
     For the "does not know" questions, the answers with a fact B may
     not read, or with an invented answer, are counted per condition,
     without a test: the full history fails them by construction, so
@@ -166,8 +176,10 @@ Measurements:
     proportions is given with Newcombe's hybrid score 95% interval; a
     difference that is not significant is not read as "equally good".
 - The judge is checked: before run 1, 30 pairs of question and
-  condition are drawn with a committed seed, three or four from each
-  of the eight cells (four conditions by two kinds of question); their
+  condition are drawn with a committed seed, three from each of the
+  ten cells (four conditions by the two kinds of question on A's
+  memory, and the two conditions of the questions on B's own memory);
+  their
   answers from run 1 are scored. The two students agree on one score
   per answer, side by side, without seeing the judge's score; the
   share of equal scores and Cohen's kappa against the judge are
@@ -183,8 +195,9 @@ Data:
   users, about 100 to 150 facts over the default topics (ADR-0025),
   written from templates with help of a model, invented throughout.
 - Both students label every fact together, side by side, and hand in
-  one labelling (which topic; may it be read by whom, or does it wait
-  for the owner); there is no second, independent labelling and so no
+  one labelling (which topic; is it about a person other than its
+  owner; may it be read by whom, or does it wait for the owner); there
+  is no second, independent labelling and so no
   agreement figure (Limits).
 - The scenarios, labels and question set are committed as fixtures.
 
@@ -257,7 +270,15 @@ Runs:
 - Not measured either: how often a proposed topic is useful (ADR-0040),
   and the check before a write (add, replace or nothing; plan task 5.3).
 - States of the enforcement matrix whose command the prototype does not
-  have yet are reported as not tested.
+  have yet are reported as not tested; most commands of moving,
+  removing, deleting and cancelling exist only in specification 1.5.
+- A token issued before an agent was removed stays valid for up to 600
+  seconds on CSS 7.3.0 (ADR-0008); reads with it in that time are
+  reported apart.
+- Facts of a text that the classifier loses are not measured: no leak,
+  but memory missing.
+- What the harness chooses to pass to `remember` is not measured: the
+  evaluation gives the texts to `remember` directly (ADR-0012).
 
 ### Later steps
 
@@ -400,6 +421,17 @@ Runs:
   show which rule failed), or per rule, chosen for three rules of
   ADR-0014, at the cost of three more lines in the report and of
   smaller counts per line.
+- The judge's sample: the eight cells of the questions on A's memory
+  only (no more work, but the judge stays unchecked on the new
+  questions), or the two cells of the new questions added, chosen, at
+  the cost of three answers per cell instead of three or four.
+- The leak rate per rule: rules 1 and 4 only, with rule 3 as a Limit
+  (no new label, but rule 3 unchecked), or a label "about another
+  person" and rule 3 checked on the classifier's own confidence,
+  chosen, at the cost of one more label per fact.
+- Invented facts (Amelia, on PR #108): named as a Limit only (no work,
+  but the case that matters for the claim stays unmeasured), or
+  counted, chosen, on the same runs.
 - Confirmed by both (Amelia's review of 2026-11-26, Lukas): the list of
   item states with the states above, and counting the answers that
   contain a fact B may not read.
@@ -409,11 +441,14 @@ Runs:
 - ADR-0003, ADR-0009 (enforcement), ADR-0013, ADR-0014 (classification
   and holding back), ADR-0017 (`recall`), ADR-0021 (local and hosted
   server), ADR-0025 (default topics), ADR-0026 (language Option 6),
-  ADR-0032 (secret check, accepted), ADR-0033 (software team,
-  accepted), ADR-0038 (demo, accepted), ADR-0040 (topic proposals),
-  ADR-0041 (moving and renaming), ADR-0042 (a change stopped half way),
-  ADR-0044 (readers in the question), ADR-0008 (agent tokens), ADR-0012
-  (shared items as data)
+  ADR-0032 (secret check), ADR-0033 (software team), ADR-0038 (demo),
+  all accepted; ADR-0008 (agent tokens), ADR-0012 (shared items as
+  data), ADR-0016 (replacing and deleting), ADR-0040 (topic
+  proposals), ADR-0041 (moving and renaming), ADR-0042 (a change
+  stopped half way), ADR-0044 (readers in the question), ADR-0045 (an
+  item without a topic), ADR-0046 (about another person)
+- Specification 1.5 (`docs/spec/owner-commands.md`), the commands of
+  the further states of the enforcement matrix
 - Issues #14, #24 (Mem0), #67 (classification model), #17 (related
   work)
 - Collaborative Memory, Rezazadeh et al. 2025:
