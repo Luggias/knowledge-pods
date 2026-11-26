@@ -433,8 +433,9 @@ Runs:
   but the case that matters for the claim stays unmeasured), or
   counted, chosen, on the same runs.
 - Confirmed by both (Amelia's review of 2026-11-26, Lukas): the list of
-  item states with the states above, and counting the answers that
-  contain a fact B may not read.
+  item states with the states above, counting the answers that
+  contain a fact B may not read, and labelling the facts together, side
+  by side, in one pass, with no agreement figure (Limits).
 
 ## Links
 
