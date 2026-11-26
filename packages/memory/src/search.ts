@@ -16,7 +16,7 @@ const term = (value: string) =>
 
 /**
  * The identifiers of the items that match `query`, best first, at most
- * `limit`.
+ * `limit`; of two that match equally well, the one given first.
  */
 export function search(
   items: readonly SearchItem[],
@@ -38,8 +38,15 @@ export function search(
     },
   });
   index.addAll(items);
+  // By relevance; equal relevance keeps the order the items came in,
+  // which for `recall` is by date (ADR-0012).
+  const position = new Map(items.map((item, at) => [item.identifier, at]));
   return index
     .search(query)
+    .map((hit) => ({ id: String(hit.id), score: hit.score }))
+    .sort(
+      (a, b) => b.score - a.score || position.get(a.id)! - position.get(b.id)!,
+    )
     .slice(0, limit)
-    .map((hit) => String(hit.id));
+    .map((hit) => hit.id);
 }

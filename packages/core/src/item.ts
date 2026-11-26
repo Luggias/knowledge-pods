@@ -181,6 +181,8 @@ function isItemContext(value: unknown): boolean {
   const keys = Object.keys(value);
   if (keys.length !== Object.keys(expected).length) return false;
   return keys.every((key) => {
+    // Own keys only: `__proto__` or `toString` is no key of the context.
+    if (!Object.hasOwn(expected, key)) return false;
     const wanted = expected[key];
     const found = value[key];
     if (typeof wanted === "string") return found === wanted;

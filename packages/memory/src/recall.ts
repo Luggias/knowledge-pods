@@ -98,11 +98,23 @@ const topicIdentifier = z
 
 /** The input of `recall`, bounded by the settings. */
 export const recallInputSchema = (settings: RecallSettings) =>
-  z.object({
+  z.strictObject({
     query: z.string().min(1).max(1000),
     topics: z.array(topicIdentifier).min(1).max(20).optional(),
     limit: z.number().int().min(1).max(settings.maxLimit).optional(),
   });
+
+// The ranges of "User settings" (specification 1.4). The memory server
+// reads the preferences document and falls back to the defaults; a
+// settings object outside the ranges is a bug of the caller.
+const recallSettingsSchema = z
+  .object({
+    returnAllUpTo: z.number().int().min(1).max(1000),
+    defaultLimit: z.number().int().min(1),
+    maxLimit: z.number().int().min(1).max(200),
+    maxResultChars: z.number().int().min(1000).max(100000),
+  })
+  .refine((settings) => settings.defaultLimit <= settings.maxLimit);
 
 const bounds = (settings: RecallSettings): Record<string, string> => ({
   query: "a string of 1 to 1000 characters",
@@ -135,17 +147,25 @@ function reachable<T extends { status: string }>(
   return result as Exclude<T, Refusal>;
 }
 
-// Runs `task` on every value, a few at a time.
+// Runs `task` on every value, a few at a time. Nothing bounds how many
+// items a Pod holds or how long it takes to answer (#137).
 async function each<T, R>(
   values: readonly T[],
   task: (value: T) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = [];
   let next = 0;
+  // After a failure nothing more is started: the call is over.
+  let failed = false;
   const worker = async () => {
-    while (next < values.length) {
+    while (!failed && next < values.length) {
       const index = next++;
-      results[index] = await task(values[index]);
+      try {
+        results[index] = await task(values[index]);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
@@ -188,13 +208,20 @@ function oncePerIdentifier(
 }
 
 // Valid items only (ADR-0016): not withdrawn, and not named in
-// `supersedes` by an item that is not withdrawn. A withdrawn new
-// version replaces nothing, so the version before it is valid again.
+// `supersedes` by an item that replaces. A withdrawn new version
+// replaces nothing, so the version before it is valid again; neither
+// does one that waits or was declined: "a new version passes the normal
+// check while the old one holds", and a declined one leaves the old one
+// in place. Otherwise a `remember` could take a confirmed rule out of
+// effect without the owner (ADR-0029).
 function valid(found: Found[]): Found[] {
   const live = found.filter((entry) => entry.item.invalidatedAt === undefined);
   const replaced = new Set(
     live.flatMap((entry) =>
-      entry.item.supersedes === undefined ? [] : [entry.item.supersedes],
+      entry.item.supersedes === undefined ||
+      entry.item.confirmation !== undefined
+        ? []
+        : [entry.item.supersedes],
     ),
   );
   return live.filter((entry) => !replaced.has(entry.item.identifier));
@@ -210,6 +237,8 @@ export async function recall(
   context: RecallContext,
 ): Promise<RecallResult> {
   const { settings } = context;
+  if (!recallSettingsSchema.safeParse(settings).success)
+    throw new TypeError("the settings of recall are outside their ranges");
   const parsed = recallInputSchema(settings).safeParse(input);
   if (!parsed.success) {
     // The message names the parameter and its bound, never the value.
@@ -222,14 +251,25 @@ export async function recall(
     };
   }
   const { query, topics, limit } = parsed.data;
-  const wanted = topics === undefined ? null : new Set(topics);
+  const renames = context.pendingRenames ?? new Map<string, string>();
+  // A topic being renamed is found under its new name too, where the
+  // one copy that is returned lies (ADR-0041).
+  const wanted =
+    topics === undefined
+      ? null
+      : new Set(
+          topics.flatMap((topic) => [topic, renames.get(topic) ?? topic]),
+        );
 
   let found: Found[];
   let invalidItems = 0;
   try {
-    // The containers: every topic container and `private`, narrowed to
-    // the named topics. `private` is no topic, so its items are
-    // narrowed by their own `topic` below.
+    // The containers: `private` and every container whose name, as the
+    // server writes it, is a topic identifier (specification 1.2);
+    // anything else in the folder is no topic and is not read. All of
+    // them are fetched, also with `topics` given: which item is valid
+    // follows from links that may lie in another container (ADR-0016),
+    // so narrowing comes after.
     const folder = reachable(await list(context.fetch, context.memory));
     const containers =
       folder?.status !== "ok"
@@ -238,11 +278,11 @@ export async function recall(
             .filter((member) => member.endsWith("/"))
             .map((member) => ({
               url: member,
-              name: decodeURIComponent(member.slice(0, -1).split("/").pop()!),
+              name: member.slice(0, -1).split("/").pop()!,
             }))
             .filter(
               ({ name }) =>
-                wanted === null || name === "private" || wanted.has(name),
+                name === "private" || topicIdentifier.safeParse(name).success,
             );
     const perContainer = await each(containers, async ({ url, name }) => {
       const listing = reachable(await list(context.fetch, url));
@@ -270,13 +310,14 @@ export async function recall(
     };
   }
 
-  const candidates = valid(
-    oncePerIdentifier(found, context.pendingRenames ?? new Map()),
-  ).filter(
+  // Narrowed to the named topics: a topic container by its name, an
+  // item in `private`, which is no topic, by its own `topic`.
+  const candidates = valid(oncePerIdentifier(found, renames)).filter(
     ({ item, container }) =>
       wanted === null ||
-      container !== "private" ||
-      (item.topic !== undefined && wanted.has(item.topic)),
+      (container === "private"
+        ? item.topic !== undefined && wanted.has(item.topic)
+        : wanted.has(container)),
   );
 
   // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
@@ -285,30 +326,34 @@ export async function recall(
   const procedural = candidates.filter(
     ({ item }) => item.memoryType === "procedural",
   );
-  const rules = procedural
-    .filter(({ container }) => container !== "private")
-    .map(({ item }) => item)
-    .sort(newestFirst);
-  const proposedRules = procedural
-    .filter(
-      ({ item, container }) =>
-        container === "private" && item.confirmation === "waiting",
-    )
-    .map(({ item }) => item)
-    .sort(newestFirst);
-  const others = candidates
-    .filter(({ item }) => item.memoryType !== "procedural")
-    .map(({ item }) => item)
-    .sort(newestFirst);
+  // A held-back item that lies in a topic container against invariant 5
+  // of specification 1.1 is no rule.
+  const rules = procedural.filter(
+    ({ item, container }) =>
+      container !== "private" && item.confirmation === undefined,
+  );
+  const proposedRules = procedural.filter(
+    ({ item, container }) =>
+      container === "private" && item.confirmation === "waiting",
+  );
+  const others = candidates.filter(
+    ({ item }) => item.memoryType !== "procedural",
+  );
+  const byDate = (a: Found, b: Found) => newestFirst(a.item, b.item);
+  rules.sort(byDate);
+  proposedRules.sort(byDate);
+  others.sort(byDate);
 
   // Few items: all of them, newest first. Otherwise the search selects
   // at most `limit`, by relevance; equal relevance keeps the order by
   // date the items are given in.
   let selected = others;
   if (others.length > settings.returnAllUpTo) {
-    const byIdentifier = new Map(others.map((item) => [item.identifier, item]));
+    const byIdentifier = new Map(
+      others.map((entry) => [entry.item.identifier, entry]),
+    );
     selected = search(
-      others.map((item) => ({
+      others.map(({ item }) => ({
         identifier: item.identifier,
         content: item.content,
         tags: item.tags,
@@ -331,17 +376,19 @@ export async function recall(
   let left = settings.maxResultChars;
   let cut = false;
   const add = (
-    items: MemoryItem[],
+    entries: Found[],
     into: (item: MemoryItem) => RecalledItem[],
   ) => {
-    for (const item of items) {
+    for (const { item, container } of entries) {
       if (cut || left === 0) {
         output.omitted++;
         continue;
       }
       let content = item.content;
       if (content.length > left) {
-        content = `${content.slice(0, left)}[cut]`;
+        // Not in the middle of a character that takes two units.
+        const end = /[\uD800-\uDBFF]/.test(content[left - 1]) ? left - 1 : left;
+        content = `${content.slice(0, end)}[cut]`;
         cut = true;
         output.warnings.push("result-cut");
       }
@@ -349,7 +396,9 @@ export async function recall(
       into(item).push({
         identifier: item.identifier,
         content,
-        topic: item.topic ?? null,
+        // The container decides who reads an item, so its name is the
+        // topic shown; an item in `private` names its own, or none.
+        topic: container === "private" ? (item.topic ?? null) : container,
         memoryType: item.memoryType,
         author: item["prov:wasAttributedTo"],
         date: date(item),

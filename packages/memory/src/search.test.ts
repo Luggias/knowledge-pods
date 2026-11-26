@@ -55,3 +55,13 @@ test("keeps nothing between calls", () => {
   expect(search(items, "merge", 10)).toHaveLength(2);
   expect(search([items[1]], "merge", 10)).toEqual([]);
 });
+
+test("of two that match equally well, the one given first comes first", () => {
+  const two = [item("newer", "alpha xx"), item("older", "bravo xx")];
+  expect(search(two, "bravo alpha", 10)).toEqual(["newer", "older"]);
+  expect(search(two, "alpha bravo", 10)).toEqual(["newer", "older"]);
+  expect(search([...two].reverse(), "alpha bravo", 10)).toEqual([
+    "older",
+    "newer",
+  ]);
+});

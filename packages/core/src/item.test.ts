@@ -80,6 +80,14 @@ test("check 2: the context is the fixed one, whatever the order of its keys", ()
   expect(error({ ...semantic(), "@context": "https://example.org/ctx" })).toBe(
     "item-context",
   );
+  // An inherited name is no key of the context.
+  const inherited = JSON.parse(
+    JSON.stringify(itemContext).replace(
+      '"invalidatedAt":{"@type":"xsd:dateTime"}',
+      '"__proto__":{"@type":"xsd:dateTime"}',
+    ),
+  ) as unknown;
+  expect(error({ ...semantic(), "@context": inherited })).toBe("item-context");
   const reordered = Object.fromEntries(Object.entries(itemContext).reverse());
   expect(error({ ...semantic(), "@context": reordered })).toBeNull();
 });

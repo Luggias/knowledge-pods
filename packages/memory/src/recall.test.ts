@@ -424,3 +424,204 @@ test("an own Pod that does not answer, or refuses, is own-pod-unreachable", asyn
   );
   expect(down).toMatchObject({ status: "error", code: "own-pod-unreachable" });
 });
+
+test("a new version that waits or was declined replaces nothing", async () => {
+  const memory = memoryFolder();
+  const rule = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Merge with a merge commit.",
+  });
+  await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Squash every merge.",
+    confirmation: "waiting",
+    supersedes: rule,
+  });
+  const kept = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Ask before pushing.",
+  });
+  await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Push without asking.",
+    confirmation: "declined",
+    supersedes: kept,
+  });
+  const fact = await store(memory, "work", { content: "The office is in A." });
+  await store(memory, "private", {
+    content: "The office is in B.",
+    confirmation: "waiting",
+    supersedes: fact,
+  });
+  const output = await ok(memory, { query: "x" });
+  // The rules in effect stay; the waiting one is only proposed.
+  expect(output.own.rules.map((item) => item.content).sort()).toEqual([
+    "Ask before pushing.",
+    "Merge with a merge commit.",
+  ]);
+  expect(output.own.proposedRules.map((item) => item.content)).toEqual([
+    "Squash every merge.",
+  ]);
+  expect(output.own.facts.map((item) => item.content).sort()).toEqual([
+    "The office is in A.",
+    "The office is in B.",
+  ]);
+});
+
+test("a held-back procedural item in a topic container is no rule", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "waiting in the wrong place",
+    confirmation: "waiting",
+  });
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "declined in the wrong place",
+    confirmation: "declined",
+  });
+  const output = await ok(memory, { query: "x" });
+  expect(output.own.rules).toEqual([]);
+  expect(output.own.proposedRules).toEqual([]);
+});
+
+test("only private and containers named like a topic are read; the container names the topic", async () => {
+  const memory = memoryFolder();
+  await store(memory, "Archive", { content: "in a folder that is no topic" });
+  await store(memory, "work", {
+    content: "claims another topic",
+    topic: "health",
+  });
+  const all = await ok(memory, { query: "x" });
+  expect(all.own.facts.map((item) => [item.content, item.topic])).toEqual([
+    ["claims another topic", "work"],
+  ]);
+  expect(all.warnings).toEqual([]);
+  expect(
+    contents(await ok(memory, { query: "x", topics: ["health"] })),
+  ).toEqual([]);
+});
+
+test("a replaced item does not come back when topics names only its container", async () => {
+  const memory = memoryFolder();
+  const old = await store(memory, "work", { content: "old, in work" });
+  await store(memory, "health", { content: "new, in health", supersedes: old });
+  expect(contents(await ok(memory, { query: "x", topics: ["work"] }))).toEqual(
+    [],
+  );
+  expect(
+    contents(await ok(memory, { query: "x", topics: ["health"] })),
+  ).toEqual(["new, in health"]);
+});
+
+test("the old name of a pending rename finds the copy under the new name", async () => {
+  const memory = memoryFolder();
+  await store(memory, "medical", { content: "moved already" });
+  const output = await ok(
+    memory,
+    { query: "x", topics: ["health"] },
+    { pendingRenames: new Map([["health", "medical"]]) },
+  );
+  expect(output.own.facts.map((item) => item.topic)).toEqual(["medical"]);
+});
+
+test("of two copies outside a rename the one in private comes back", async () => {
+  const memory = memoryFolder();
+  const uuid = crypto.randomUUID();
+  const copy = (values: Record<string, unknown>) =>
+    JSON.stringify({
+      "@context": itemContext,
+      "@id": "",
+      "@type": "MemoryItem",
+      identifier: `urn:uuid:${uuid}`,
+      memoryType: "semantic",
+      topic: "work",
+      content: "moved half-way",
+      tags: [],
+      sensitivity: "low",
+      confidence: 1,
+      onwardSharing: "allowed",
+      aboutOtherPerson: false,
+      "prov:wasAttributedTo": agent,
+      "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+      ...values,
+    });
+  await put(`${memory}work/${uuid}.jsonld`, copy({}));
+  await put(
+    `${memory}private/${uuid}.jsonld`,
+    copy({ confirmation: "waiting" }),
+  );
+  const output = await ok(memory, { query: "x" });
+  expect(output.own.facts).toHaveLength(1);
+});
+
+test("a cut never ends in half a character; an item that fits exactly is not cut", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    content: `${"a".repeat(999)}😀 and more`,
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  const settings = { ...defaultRecallSettings, maxResultChars: 1000 };
+  const output = await ok(memory, { query: "x" }, { settings });
+  expect(output.own.facts[0].content).toBe(`${"a".repeat(999)}[cut]`);
+
+  const exact = memoryFolder();
+  await store(exact, "work", {
+    content: "b".repeat(1000),
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  await store(exact, "work", {
+    content: "later",
+    "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+  });
+  const fits = await ok(exact, { query: "x" }, { settings });
+  expect(fits.own.facts.map((item) => item.content)).toEqual([
+    "b".repeat(1000),
+  ]);
+  expect(fits.omitted).toBe(1);
+  expect(fits.warnings).toEqual([]);
+});
+
+test("a parameter the schema does not name is invalid-input, so a misspelling cannot widen", async () => {
+  const memory = memoryFolder();
+  const result = await recall(
+    { query: "x", topic: ["health"] } as unknown as RecallInput,
+    context(memory),
+  );
+  expect(result).toMatchObject({ status: "error", code: "invalid-input" });
+});
+
+test("settings outside their ranges are a bug of the caller and throw", async () => {
+  const memory = memoryFolder();
+  for (const settings of [
+    { ...defaultRecallSettings, maxResultChars: -5 },
+    { ...defaultRecallSettings, maxResultChars: Number.NaN },
+    { ...defaultRecallSettings, defaultLimit: 99, maxLimit: 2 },
+  ])
+    await expect(
+      recall({ query: "x" }, context(memory, { settings })),
+    ).rejects.toThrow(TypeError);
+});
+
+test("one item the server refuses makes the own Pod unreachable; one that is gone is skipped", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", { content: "first" });
+  const second = await store(memory, "work", { content: "second" });
+  const name = `${second.slice("urn:uuid:".length)}.jsonld`;
+  const answering =
+    (status: number): typeof fetch =>
+    async (input, init) =>
+      new Request(input).url.endsWith(name)
+        ? new Response(null, { status })
+        : owner.fetch(input, init);
+  expect(
+    contents(await ok(memory, { query: "x" }, { fetch: answering(404) })),
+  ).toEqual(["first"]);
+  for (const status of [403, 500])
+    expect(
+      await recall(
+        { query: "x" },
+        context(memory, { fetch: answering(status) }),
+      ),
+    ).toMatchObject({ status: "error", code: "own-pod-unreachable" });
+});
