@@ -181,7 +181,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029). An item without a topic is only
-   added: the check has no topic container to compare it with.
+   added: the check has no topic container to compare it with. Until
+   that check exists (task 5.3), facts of one call with the same
+   `content` are written once, the first.
 5. Per fact: choose the container by the rules of ADR-0014 and
    ADR-0029; write the item. An item written into a topic on the list
    of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
@@ -735,6 +737,10 @@ recall(query: "how do we merge", topics: ["work"])
   counts as found (word for word, or close to a part of `content`) is
   decided with 5.2. The placeholder makes no fact, so 3.2 has no case
   for it.
+- **Confirmed by Lukas** (2026-11-26, from Amelia's review of PR #153,
+  point 2), to confirm: Amelia: until the check before a write of task
+  5.3, the same `content` twice in one split is written once, the first
+  (alternative: write both and leave it to 5.3).
 - **Open, for task 5.2** (#115): nothing ties the facts to `content`;
   a model may leave a sentence out, and nothing reports it.
 

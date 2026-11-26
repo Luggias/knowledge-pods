@@ -250,6 +250,19 @@ describe("remember, where an item goes", () => {
     ]);
   });
 
+  it("writes a fact the split returns twice only once", async () => {
+    const kp = await setUp();
+    const again = { ...fact, tags: ["other"] };
+    const result = await remember(
+      context(kp, answering(fact, again)),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({ facts: [{ content: fact.content }] });
+    expect(result.status === "ok" && result.facts).toHaveLength(1);
+    expect(await items(kp, "work")).toMatchObject([{ tags: ["release"] }]);
+  });
+
   it("writes each fact of a split as an item of its own", async () => {
     const kp = await setUp({ sharedTopics: shared("work") });
     const lena = {

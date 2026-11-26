@@ -175,6 +175,14 @@ export async function remember(
     }
   }
 
+  // Step 4 needs the comparison of task 5.3; until then the same fact
+  // twice in one split is written once, the first (Amelia's review of
+  // PR #153).
+  facts = facts.filter(
+    (fact, index) =>
+      facts.findIndex((f) => f.content === fact.content) === index,
+  );
+
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
   const meetsRule = (fact: ClassifiedFact, topic: string) =>
     privacy.status !== "ok" ||
