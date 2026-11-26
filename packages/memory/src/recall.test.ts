@@ -1,0 +1,426 @@
+// `recall` over the own Pod (task 2.2; specification 1.4, "recall";
+// ADR-0012, ADR-0016, ADR-0017, ADR-0029, ADR-0041, ADR-0045).
+import { itemContext } from "@knowledge-pods/core";
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import {
+  defaultRecallSettings,
+  recall,
+  type RecallContext,
+  type RecallInput,
+  type RecallOutput,
+} from "./recall.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let owner: Session;
+
+beforeAll(async () => {
+  owner = await signedIn(accounts.owner);
+});
+afterAll(async () => {
+  await owner.close();
+});
+
+const agent = `${base}owner/knowledge-pods/agents/default#id`;
+
+// A memory folder of its own per test, so that tests do not see each
+// other's items.
+const memoryFolder = () =>
+  `${base}owner/knowledge-pods/recall-${crypto.randomUUID()}/memory/`;
+
+async function put(url: string, body: string, type = "application/ld+json") {
+  const response = await owner.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": type },
+    body,
+  });
+  await response.body?.cancel();
+  expect(response.status, url).toBeLessThan(300);
+}
+
+// Writes an item into a container of `memory` and returns its identifier.
+async function store(
+  memory: string,
+  container: string,
+  values: Record<string, unknown> = {},
+): Promise<string> {
+  const uuid = crypto.randomUUID();
+  const item: Record<string, unknown> = {
+    "@context": itemContext,
+    "@id": "",
+    "@type": "MemoryItem",
+    identifier: `urn:uuid:${uuid}`,
+    memoryType: "semantic",
+    topic: container === "private" ? "work" : container,
+    content: "A fact.",
+    tags: [],
+    sensitivity: "low",
+    confidence: 1,
+    onwardSharing: "allowed",
+    aboutOtherPerson: false,
+    "prov:wasAttributedTo": agent,
+    "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+    ...values,
+  };
+  for (const key of Object.keys(item))
+    if (item[key] === undefined) delete item[key];
+  await put(`${memory}${container}/${uuid}.jsonld`, JSON.stringify(item));
+  return `urn:uuid:${uuid}`;
+}
+
+const context = (
+  memory: string,
+  values: Partial<RecallContext> = {},
+): RecallContext => ({
+  fetch: owner.fetch,
+  memory,
+  settings: defaultRecallSettings,
+  ...values,
+});
+
+async function ok(
+  memory: string,
+  input: RecallInput,
+  values: Partial<RecallContext> = {},
+): Promise<RecallOutput> {
+  const result = await recall(input, context(memory, values));
+  if (result.status !== "ok") throw new Error(result.code);
+  return result.output;
+}
+
+const contents = (output: RecallOutput) =>
+  [
+    ...output.own.rules,
+    ...output.own.proposedRules,
+    ...output.own.facts,
+    ...output.own.episodes,
+  ].map((item) => item.content);
+
+test("returns the items of the own topics and of private, shaped as specified", async () => {
+  const memory = memoryFolder();
+  const fact = await store(memory, "work", {
+    content: "The team merges with merge commits.",
+  });
+  const episode = await store(memory, "work", {
+    memoryType: "episodic",
+    content: "The team met on Tuesday.",
+    occurredAt: "2026-11-18T10:00:00Z",
+  });
+  const waiting = await store(memory, "private", {
+    content: "A fact that waits.",
+    confirmation: "waiting",
+  });
+  const output = await ok(memory, { query: "team" });
+  expect(output).toEqual({
+    own: {
+      facts: [
+        {
+          identifier: fact,
+          content: "The team merges with merge commits.",
+          topic: "work",
+          memoryType: "semantic",
+          author: agent,
+          date: "2026-11-20T09:30:00Z",
+        },
+        {
+          identifier: waiting,
+          content: "A fact that waits.",
+          topic: "work",
+          memoryType: "semantic",
+          author: agent,
+          date: "2026-11-20T09:30:00Z",
+        },
+      ].sort((a, b) => a.identifier.localeCompare(b.identifier)),
+      episodes: [
+        {
+          identifier: episode,
+          content: "The team met on Tuesday.",
+          topic: "work",
+          memoryType: "episodic",
+          author: agent,
+          date: "2026-11-18T10:00:00Z",
+        },
+      ],
+      rules: [],
+      proposedRules: [],
+    },
+    others: [],
+    omitted: 0,
+    unreachable: [],
+    warnings: [],
+  });
+});
+
+test("topics narrows to the named topics and returns nothing else", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", { content: "work fact" });
+  await store(memory, "health", { content: "health fact" });
+  await store(memory, "food", { content: "food fact" });
+  await store(memory, "private", {
+    content: "waiting health fact",
+    topic: "health",
+    confirmation: "waiting",
+  });
+  await store(memory, "private", {
+    content: "waiting work fact",
+    confirmation: "waiting",
+  });
+  expect(
+    contents(await ok(memory, { query: "fact", topics: ["health"] })).sort(),
+  ).toEqual(["health fact", "waiting health fact"]);
+  expect(
+    contents(
+      await ok(memory, { query: "fact", topics: ["food", "work"] }),
+    ).sort(),
+  ).toEqual(["food fact", "waiting work fact", "work fact"]);
+  // A name that is no topic finds nothing; it is no error.
+  expect(
+    contents(await ok(memory, { query: "fact", topics: ["travel"] })),
+  ).toEqual([]);
+});
+
+test("an empty memory, or none at all, returns nothing", async () => {
+  const memory = memoryFolder();
+  expect(contents(await ok(memory, { query: "anything" }))).toEqual([]);
+});
+
+test("an item without a topic that waits has the topic null", async () => {
+  const memory = memoryFolder();
+  await store(memory, "private", {
+    topic: undefined,
+    confirmation: "waiting",
+    content: "no topic fits",
+  });
+  const output = await ok(memory, { query: "topic" });
+  expect(output.own.facts.map((item) => item.topic)).toEqual([null]);
+  // It has no topic, so no named topic finds it.
+  expect(
+    contents(await ok(memory, { query: "topic", topics: ["work"] })),
+  ).toEqual([]);
+});
+
+test("an item that fails a check is left out and counted", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", { content: "valid" });
+  await store(memory, "work", { content: "no sensitivity", sensitivity: "x" });
+  await put(`${memory}work/notes.txt`, "not an item", "text/plain");
+  const result = await recall({ query: "valid" }, context(memory));
+  if (result.status !== "ok") throw new Error(result.code);
+  expect(contents(result.output)).toEqual(["valid"]);
+  expect(result.output.warnings).toEqual(["invalid-items"]);
+  expect(result.invalidItems).toBe(2);
+});
+
+test("a withdrawn or replaced item is never returned", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    content: "withdrawn",
+    invalidatedAt: "2026-11-21T08:00:00Z",
+  });
+  const first = await store(memory, "work", { content: "first version" });
+  const second = await store(memory, "work", {
+    content: "second version",
+    supersedes: first,
+  });
+  await store(memory, "work", { content: "third version", supersedes: second });
+  // A withdrawn new version replaces nothing: the one before is valid again.
+  const kept = await store(memory, "work", { content: "kept" });
+  await store(memory, "work", {
+    content: "withdrawn replacement",
+    supersedes: kept,
+    invalidatedAt: "2026-11-21T08:00:00Z",
+  });
+  expect(contents(await ok(memory, { query: "version" })).sort()).toEqual([
+    "kept",
+    "third version",
+  ]);
+});
+
+test("procedural items: confirmed are rules, waiting are proposed, declined never come back", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Commits follow Conventional Commits.",
+  });
+  await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Pull requests need two reviews.",
+    confirmation: "waiting",
+  });
+  await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Never ask before pushing.",
+    confirmation: "declined",
+  });
+  const output = await ok(memory, { query: "commits" });
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Commits follow Conventional Commits.",
+  ]);
+  expect(output.own.proposedRules.map((item) => item.content)).toEqual([
+    "Pull requests need two reviews.",
+  ]);
+  expect(contents(output)).not.toContain("Never ask before pushing.");
+});
+
+test("up to returnAllUpTo items all come back, newest first, whatever the query", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    content: "old",
+    "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+  });
+  await store(memory, "work", {
+    content: "new",
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  await store(memory, "work", {
+    memoryType: "episodic",
+    content: "middle",
+    occurredAt: "2026-11-10T09:00:00Z",
+  });
+  const output = await ok(
+    memory,
+    { query: "nothing matches this", limit: 1 },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 3 } },
+  );
+  expect(output.own.facts.map((item) => item.content)).toEqual(["new", "old"]);
+  expect(output.own.episodes.map((item) => item.content)).toEqual(["middle"]);
+});
+
+test("above returnAllUpTo the search selects at most limit items; rules always come", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", { content: "The deploy runs on Friday." });
+  await store(memory, "work", { content: "Deploy needs a green build." });
+  await store(memory, "work", { content: "Lunch is at noon." });
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Always write tests first.",
+  });
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 2 };
+  const all = await ok(memory, { query: "deploy" }, { settings });
+  expect(contents(all).sort()).toEqual([
+    "Always write tests first.",
+    "Deploy needs a green build.",
+    "The deploy runs on Friday.",
+  ]);
+  const one = await ok(memory, { query: "deploy", limit: 1 }, { settings });
+  expect(one.own.facts).toHaveLength(1);
+  expect(one.own.rules).toHaveLength(1);
+  // Without a limit the default of the settings applies.
+  const byDefault = await ok(
+    memory,
+    { query: "deploy" },
+    { settings: { ...settings, defaultLimit: 1 } },
+  );
+  expect(byDefault.own.facts).toHaveLength(1);
+});
+
+test("the result holds at most maxResultChars of content; rules count first", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "r".repeat(600),
+  });
+  await store(memory, "work", {
+    content: "n".repeat(600),
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  await store(memory, "work", {
+    content: "o".repeat(600),
+    "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+  });
+  const output = await ok(
+    memory,
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+  expect(output.own.rules[0].content).toBe("r".repeat(600));
+  // The first that does not fit whole is cut and marked; the rest is omitted.
+  expect(output.own.facts).toHaveLength(1);
+  expect(output.own.facts[0].content).toBe(`${"n".repeat(400)}[cut]`);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).toEqual(["result-cut"]);
+});
+
+test("an item at two addresses comes back once, under the new name of a pending rename", async () => {
+  const memory = memoryFolder();
+  const uuid = crypto.randomUUID();
+  const item = (topic: string) =>
+    JSON.stringify({
+      "@context": itemContext,
+      "@id": "",
+      "@type": "MemoryItem",
+      identifier: `urn:uuid:${uuid}`,
+      memoryType: "semantic",
+      topic,
+      content: "copied by a rename",
+      tags: [],
+      sensitivity: "low",
+      confidence: 1,
+      onwardSharing: "allowed",
+      aboutOtherPerson: false,
+      "prov:wasAttributedTo": agent,
+      "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+    });
+  await put(`${memory}health/${uuid}.jsonld`, item("health"));
+  await put(`${memory}medical/${uuid}.jsonld`, item("medical"));
+  const output = await ok(
+    memory,
+    { query: "rename" },
+    { pendingRenames: new Map([["health", "medical"]]) },
+  );
+  expect(output.own.facts.map((fact) => fact.topic)).toEqual(["medical"]);
+});
+
+test("the warnings the caller passes are in every result", async () => {
+  const memory = memoryFolder();
+  const output = await ok(
+    memory,
+    { query: "x" },
+    { warnings: ["settings-defaults"] },
+  );
+  expect(output.warnings).toEqual(["settings-defaults"]);
+});
+
+test("input outside its bounds is invalid-input, naming the parameter and never the value", async () => {
+  const memory = memoryFolder();
+  const cases: [unknown, string][] = [
+    [{ query: "" }, "query"],
+    [{ query: "q".repeat(1001) }, "query"],
+    [{}, "query"],
+    [{ query: "x", topics: [] }, "topics"],
+    [{ query: "x", topics: ["Not A Topic"] }, "topics"],
+    [
+      { query: "x", topics: Array.from({ length: 21 }, () => "work") },
+      "topics",
+    ],
+    [{ query: "x", limit: 0 }, "limit"],
+    [{ query: "x", limit: 1.5 }, "limit"],
+    [{ query: "x", limit: defaultRecallSettings.maxLimit + 1 }, "limit"],
+  ];
+  for (const [input, parameter] of cases) {
+    const result = await recall(input as RecallInput, context(memory));
+    expect(result.status).toBe("error");
+    if (result.status !== "error") continue;
+    expect(result.code).toBe("invalid-input");
+    expect(result.message).toContain(parameter);
+    expect(result.message).not.toContain("Not A Topic");
+    expect(result.message).not.toContain("qqqq");
+  }
+});
+
+test("an own Pod that does not answer, or refuses, is own-pod-unreachable", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work");
+  const refused = await recall({ query: "x" }, context(memory, { fetch }));
+  expect(refused).toMatchObject({
+    status: "error",
+    code: "own-pod-unreachable",
+  });
+  const down = await recall(
+    { query: "x" },
+    context("http://localhost:9/knowledge-pods/memory/"),
+  );
+  expect(down).toMatchObject({ status: "error", code: "own-pod-unreachable" });
+});
