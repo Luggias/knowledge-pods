@@ -24,9 +24,7 @@ evaluation run.
 ## Basis
 
 - Decisions: ADR-0001 to ADR-0017 and ADR-0021 to ADR-0028 in
-  `docs/adr/` (ADR-0020 is superseded by ADR-0026). All are accepted
-  except ADR-0004 (grant directory), which is still proposed and blocks
-  the parts named below, and ADR-0018, ADR-0019 and ADR-0025.
+  `docs/adr/` (ADR-0020 is superseded by ADR-0026). All are accepted.
 - Architecture: `docs/architecture/overview.md` (components and
   boundaries), `docs/architecture/data-flows.md` (the flows built
   here), `docs/architecture/threat-model.md` (what the code must
@@ -74,8 +72,8 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Where agents run | #40 | Locally: the harness starts the memory server over MCP stdio; MCP over HTTP later | ADR-0022, accepted | Memory server start-up |
 | Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, accepted | Every sign-in |
 | Write path | #11 | ADR-0013 | Accepted 2026-11-17 | Nothing |
-| Discovery of shared topics | #32 | ADR-0004 as written | Accept ADR-0004 | Reading another user's Pod |
-| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, proposed | Test scenarios |
+| Discovery of shared topics | #32 | A grant directory per reading agent; whether it is the fitting way in Solid stays a question for the supervisors | ADR-0004, accepted 2026-11-25 | Reading another user's Pod |
+| Primary use case | #13 | Software team built, personal assistant instantiated conceptually | ADR-0033, accepted | Test scenarios |
 | Namespace and provenance of shared items | #68 | Placeholder namespace until hand-in; no `prov:wasDerivedFrom` on items others may read | ADR-0030, accepted | Specification 1.1 |
 | Owner sign-in from the command line | #64 | Client credentials for the person's own WebID, kept in the operating system's keychain; browser sign-in as a later step | ADR-0031, accepted | Specification 1.5, owner commands |
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
@@ -88,13 +86,13 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Memory types in scope | #7 | Semantic, episodic and procedural; episodes only added; a rule from `remember` in effect only after the owner confirmed it | ADR-0029, accepted 2026-11-21; type rules in M3 (task 3.6) | Specification 1.1, task 3.6 |
 | Limits of `recall` and the search library | #14, #33 | Limits: user settings with conservative defaults (specification 1.4), measured in the evaluation; library: MiniSearch behind `search()`, Orama as the fallback | ADR-0036, accepted (library); specification 1.4 (limits) | Specification 1.4, task 2.2 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
-| Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, proposed | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
+| Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, accepted | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
 | Classification model and provider | #67 | A placeholder first, a model in phase 5; any paid provider needs both students' agreement | Open point of ADR-0013 | Phase 5 |
-| Where settings live | #102 | Preferences in the Pod's `settings/`, start values in a local file that environment variables override | ADR-0039, proposed | Specifications 1.4 and 1.5; memory server start-up |
+| Where settings live | #102 | Preferences in the Pod's `settings/`, start values in a local file that environment variables override | ADR-0039, accepted | Specifications 1.4 and 1.5; memory server start-up |
 | What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
-| Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, proposed | Nothing in M3 |
-| Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, proposed | Specification 1.5; the topic commands and runs of the owner tool |
-| Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, proposed | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
+| Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, accepted | Nothing in M3 |
+| Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, accepted | Specification 1.5; the topic commands and runs of the owner tool |
+| Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, accepted | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
 
@@ -127,7 +125,7 @@ is still blocked.
 | 0.1 Accept the stack ADR (ADR-0020) | #5 | Done: accepted 2026-11-17 |
 | 0.2 Accept the Solid server ADR (ADR-0021) | #12 | ADR accepted (done 2026-11-17); setup in README and `.env.example`; the spikes re-run on the version chosen (done 2026-11-17, locally on 7.3.0, same results) |
 | 0.3 Accept the ADRs for the agent runtime (ADR-0022) and credential storage (ADR-0023) | #40, #31 | Done: both accepted 2026-11-17 |
-| 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17 |
+| 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17, ADR-0004 accepted 2026-11-25 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
 | 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
 
@@ -225,11 +223,8 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Test scenarios | ADR-0033 proposed | #13 |
-| Reading another user's Pod (4.3, 4.4) | ADR-0004 proposed | #32 |
-| Specifications 1.2, 1.4, 1.5 (settings, topic proposals, removals) | ADR-0039 to ADR-0042 proposed | PR #107, #102, #104, #69 |
 | Evaluation run (5.4) | Evaluation approach | #14 |
-| Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | ADR-0044 proposed; how its invariants are kept not yet specified in 1.2, 1.4 and 1.5 | PR #112, #139 |
+| Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
 
 ## From plan to work
 

@@ -8,7 +8,7 @@ read_when:
 
 # 0004. Discovery through a grant directory
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32
@@ -103,13 +103,14 @@ Rules:
 
 ### Open points
 
-- The choice of a grant directory was made with reservations and is put
-  to the supervisors before this ADR is accepted: whether a directory
-  per reader is the fitting way in Solid, or whether notifications or
-  an existing discovery mechanism such as type indexes should be used
-  from the start (#32).
+- The choice of a grant directory was made with reservations. It is
+  accepted for the prototype; the question to the supervisors has not
+  been answered and stays open for after the prototype: whether a
+  directory per reader is the fitting way in Solid, or whether
+  notifications or an existing discovery mechanism such as type
+  indexes should be used (#152).
 - How a reader learns which Pods to ask, beyond entering them by hand
-  (#32).
+  (#152).
 
 ### Not verified
 

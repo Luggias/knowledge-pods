@@ -345,7 +345,7 @@ footer a { color: var(--muted); text-decoration: underline; }
 
 <section class="hero">
   <div class="wrap">
-    <div class="status">Nineteen decisions: sixteen accepted, three still proposed</div>
+    <div class="status">Nineteen decisions: seventeen accepted, two still proposed</div>
     <h1>Your memory stays in your Pod.</h1>
     <p class="lead">Pods of Knowledge is a memory layer for LLM agents. Each person's memory lives in their own <span class="term" data-term="pod">Solid Pod</span>. Agents read and write it through a <span class="term" data-term="memory-server">memory server</span>, and people share <strong>selected topics</strong> with other people by granting read access in their own Pod. Nobody in the middle holds anyone's memory.</p>
 
@@ -538,7 +538,7 @@ footer a { color: var(--muted); text-decoration: underline; }
       <div><b>The Solid server</b><span>Community Solid Server 7.3.0 is chosen; some statements are still untested, and the hosted server was not re-run. Issue #70</span></div>
       <div><b>The primary use case</b><span>A software team or a personal assistant. Issue #13</span></div>
       <div><b>Harnesses and elicitation</b><span>Whether each harness shows questions to a person and never answers them itself. Issue #26</span></div>
-      <div><b>Questions for the supervisors</b><span>The grant directory, direct exchange between agents, and how Mem0 is used. Issues #32, #24</span></div>
+      <div><b>Questions for the supervisors</b><span>The grant directory, direct exchange between agents, and how Mem0 is used. Issues #152, #24</span></div>
     </div>
   </div>
 </section>
@@ -694,7 +694,7 @@ footer a { color: var(--muted); text-decoration: underline; }
       lim: ["A link can be intercepted; the inviter confirms who redeemed it.", "WAC has no right that can be used once."] }
   ];
   var LATER = { 18: 1, 19: 1 };
-  var PROPOSED = { 4: 1, 18: 1, 19: 1 };
+  var PROPOSED = { 18: 1, 19: 1 };
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function pad(n) { return "ADR-" + ("000" + n).slice(-4); }

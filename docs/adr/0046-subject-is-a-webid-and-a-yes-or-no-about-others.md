@@ -7,7 +7,7 @@ read_when:
 
 # 0046. The subject is a WebID, and a yes or no says "about others"
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-24
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #78
