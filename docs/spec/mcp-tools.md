@@ -2,6 +2,7 @@
 summary: The contract of the three MCP tools remember, recall and promote - parameters, the structured result and its text rendering, the descriptions the model sees, the elicitation question, the errors, the user settings that bound recall (with conservative defaults) and the search interface behind it.
 read_when:
   - Implementing the memory server's tools (tasks 2.2, 2.3, 3.1 to 3.6).
+  - Building the classification by a model (task 5.2): it must meet "The classification".
   - Writing a tool description, an elicitation message or an error.
   - Changing the limits of recall or the search behind it.
 ---
@@ -16,7 +17,8 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
-ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
+task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic) and ADR-0046 (`aboutOtherPerson`), all
@@ -639,6 +641,10 @@ recall(query: "how do we merge", topics: ["work"])
 - **Open, for task 5.2** (#115): the time limit of a call to the
   classification endpoint, after which it counts as no answer, and a
   bound on the size of its response, read before the check.
+- **Open, for task 3.1** (#88): the `inputSchema` of `remember` lets
+  through a `content` of spaces only, which the placeholder then holds
+  back as a blank item; proposal: `content` needs a character that is
+  not a space.
 - **Open, for task 3.1** (#88): which text rendering of `remember`
   each reason of the check gives; `no-topic` without a proposed topic
   and `topic-not-in-list` have no line of their own yet.

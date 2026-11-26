@@ -16,8 +16,8 @@ export interface ClassifierInput {
 }
 
 /**
- * Splits and classifies `content`. Returns the raw output, which
- * `classify` checks; `undefined`, `null` or a rejection means no
+ * Splits and classifies `content`. Returns the parsed JSON output, not
+ * the response text, which `classify` checks; `undefined`, `null` or a rejection means no
  * answer. A classifier that calls an endpoint bounds the call in time
  * itself (task 5.2): `classify` waits for it.
  */
@@ -54,7 +54,8 @@ const isTopicIdentifier = (value: unknown): value is string =>
   topicIdentifier.test(value) &&
   value !== "private";
 
-// Not empty and not only spaces, so that no blank item is written.
+// Not empty and not only spaces, so that no blank fact comes out of a
+// split; the input of `remember` is its own to check (task 3.1).
 const factContent = z.string().max(8000).regex(/\S/);
 
 // Only the split: 1 to 20 facts, each with a usable content.
