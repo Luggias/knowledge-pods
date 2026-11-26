@@ -8,7 +8,7 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted, amended by ADR-0030 and ADR-0037
+- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045 and ADR-0046
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -55,9 +55,9 @@ What the item says:
 | `@type` | `MemoryItem` | Fixed |
 | `identifier` | IRI, `urn:uuid:…` | The identifier of the item. It never changes |
 | `memoryType` | `semantic`, `episodic`, `procedural` | CoALA type; all three are in scope (ADR-0029) |
-| `topic` | name of a topic | Exactly one, from the owner's list (ADR-0002) |
+| `topic` | name of a topic | Exactly one, from the owner's list (ADR-0002). (Amended by ADR-0045: absent on an item that waits without a topic) |
 | `content` | string | The memory in natural language. Never changed after writing (ADR-0016) |
-| `subject` | IRI (WebID) or string | Whom or what the item is about |
+| `subject` | IRI (WebID) or string | Whom or what the item is about. (Amended by ADR-0046: optional and a WebID only; a yes or no says whether the item is about another person) |
 | `tags` | list of strings | Aid for search; also the further topics a fact fits (ADR-0002) |
 | `occurredAt` | xsd:dateTime | Episodic items only: when the event happened |
 
@@ -248,6 +248,8 @@ now in scope, ADR-0029):
 
 - Amended by ADR-0030 (no `prov:wasDerivedFrom` on items others may read; placeholder namespace)
 - Amended by ADR-0037 (`@id` is written as the empty string)
+- Amended by ADR-0045 (`topic` absent on an item that waits without a topic)
+- Amended by ADR-0046 (`subject` a WebID only; `aboutOtherPerson`)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016

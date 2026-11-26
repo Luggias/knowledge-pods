@@ -11,8 +11,8 @@ Describes what the system looks like. It introduces no decisions: every
 statement rests on an ADR in `docs/adr/` and links to it
 (`docs/agents/documentation.md`).
 
-> **Status:** describes ADR-0001 to ADR-0019; sixteen are accepted,
-> ADR-0004, ADR-0018 and ADR-0019 are still proposed.
+> **Status:** describes ADR-0001 to ADR-0019; seventeen are accepted,
+> ADR-0018 and ADR-0019 are still proposed.
 
 | Document | Content |
 |---|---|

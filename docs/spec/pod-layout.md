@@ -16,11 +16,11 @@ Rests on: ADR-0002 (topics), ADR-0003 (groups written out per topic),
 ADR-0005 (rights of agents), ADR-0006 (sharing per role), ADR-0007
 (role views, address book), ADR-0009 (owner tool), ADR-0014 (list of
 shared topics), ADR-0024 (`privacy.md`), ADR-0030 (namespace),
-ADR-0035 (the app folder; the whole layout rests on it), all
-accepted. Parts that rest on proposed ADRs say so: ADR-0004 (grant
-directories), ADR-0039 (the preferences document), ADR-0040 (topic proposals kept
-nowhere), ADR-0041 (removing and renaming a topic), ADR-0044 (the
-reading groups in the list of shared topics).
+ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
+(grant directories), ADR-0039 (the preferences document), ADR-0040
+(topic proposals kept nowhere), ADR-0041 (removing and renaming a
+topic), ADR-0044 (the reading groups in the list of shared topics),
+all accepted.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -225,10 +225,10 @@ owner's agents:
   missing from the list: adding creates the container, then the entry;
   removing deletes the container first, then the identifier from
   `always_ask`, then the entry; renaming enters the new name first and
-  removes the old name last (ADR-0024, ADR-0041, proposed).
+  removes the old name last (ADR-0024, ADR-0041).
 - A rename that is pending is recorded on the old topic with
   `kp:renamedTo`, naming the new one, from the first step of the
-  rename to its last (ADR-0041, proposed):
+  rename to its last (ADR-0041):
   `<#health> a kp:Topic ; kp:topicIdentifier "health" ; kp:renamedTo <#medical> .`
   The memory server never chooses a topic that carries `kp:renamedTo`,
   and `promote` refuses it as a target. The term name `kp:renamedTo`:
@@ -254,7 +254,7 @@ owner's agents:
   the owner gave them (`kp:readingGroupName`, the group document's
   `vcard:fn`) and the number of individual people who read it
   (`kp:individualReaders`, an `xsd:integer`). It names no member, no
-  WebID and no handle (ADR-0044, proposed; before it, ADR-0014: "names
+  WebID and no handle (ADR-0044; before it, ADR-0014: "names
   topics, not readers").
 - The fragment of each topic node is its identifier, as in the topic
   list. The memory server shows these entries in the confirmation
@@ -271,7 +271,7 @@ owner's agents:
 `<kp>settings/privacy.md`, content type `text/markdown`, format of
 ADR-0024, written by the owner tool, read by the owner's agents.
 
-## The preferences document (ADR-0039, proposed)
+## The preferences document (ADR-0039)
 
 `<kp>settings/preferences.ttl`, written by the owner tool, read by the
 owner's agents when a memory server starts. It holds the user settings
@@ -303,7 +303,7 @@ of specification 1.4, one triple each, all optional:
   name) and every secret never lie here; they lie on the machine
   (ADR-0039).
 
-## Grant directories (ADR-0004, proposed)
+## Grant directories (ADR-0004)
 
 One per agent WebID entered as a reader:
 `<kp>grants/<sha256 of the agent WebID>.ttl` in the owner's Pod.
@@ -444,8 +444,7 @@ owner's Pod (ADR-0007).
 ## Open points
 
 - Proposals of a new topic are kept nowhere in the Pod in the
-  prototype; they stand only in the result of `remember` (ADR-0040,
-  proposed; specification 1.4).
+  prototype; they stand only in the result of `remember` (ADR-0040; specification 1.4).
 - **Confirmed** (Lukas and Amelia, 2026-11-24): the preferences
   document in Turtle with the four `kp:recall...` terms above, as for
   every document but `privacy.md`.

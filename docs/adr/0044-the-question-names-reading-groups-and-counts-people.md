@@ -7,7 +7,7 @@ read_when:
 
 # 0044. The question names reading groups and counts people
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; from the review of PR #100 (specification 1.4, point 1)

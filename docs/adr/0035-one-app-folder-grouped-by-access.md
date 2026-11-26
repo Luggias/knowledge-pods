@@ -71,9 +71,9 @@ Inside, grouped by who may read:
 | Container | Holds | Who reads | Who writes |
 |---|---|---|---|
 | `memory/` | Topic containers and `private/` (ADR-0002) | The owner's agents; readers of a topic per its own ACL (ADR-0003) | The owner's agents (ADR-0005) |
-| `settings/` | `privacy.md`, the topic list, the list of shared topics, the preferences (ADR-0039, proposed in PR #107) | The owner's agents (ADR-0005, ADR-0014) | The owner tool |
+| `settings/` | `privacy.md`, the topic list, the list of shared topics, the preferences (ADR-0039) | The owner's agents (ADR-0005, ADR-0014) | The owner tool |
 | `owner/` | Group documents, the address book | The owner only (ADR-0003, ADR-0007) | The owner tool |
-| `grants/` | One grant directory per reading agent (ADR-0004, proposed) | Each document: that agent and its person | The owner tool |
+| `grants/` | One grant directory per reading agent (ADR-0004) | Each document: that agent and its person | The owner tool |
 | `role-views/` | One role view per contact (ADR-0007) | Each document: that contact | The owner tool |
 | `agents/` | WebID documents of the owner's agents | Each document: everyone (ADR-0007, Limits); the listing of the container: the owner only, so that the list of role agents stays hidden (specification 1.3) | The owner tool |
 
@@ -164,7 +164,7 @@ now: `/knowledge-pods/memory/` carries that ACL.
 ## Links
 
 - Amends ADR-0002 (layout) and ADR-0005 (ACL of `/memory/`)
-- ADR-0003 (group documents), ADR-0004 (grant directory, proposed),
+- ADR-0003 (group documents), ADR-0004 (grant directory),
   ADR-0007 (role views, agent documents), ADR-0014 (list of shared
   topics), ADR-0024 (`privacy.md`)
 - Specifications 1.1 (PR #83), 1.2 (to be written), 1.3 (PR #82)
