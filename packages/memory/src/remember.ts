@@ -156,9 +156,20 @@ export async function remember(
     );
   }
   if (privacy.status !== "ok") warnings.push("privacy-unusable");
+  // Every text the classification returns is checked: the content, each
+  // tag and the tags together, and a proposed topic, which reaches the
+  // result.
   for (const fact of facts) {
-    const joined = findSecret(fact.content);
-    if (joined !== null) return secretFound(joined);
+    const texts = [
+      fact.content,
+      ...fact.tags,
+      fact.tags.join(" "),
+      fact.proposedTopic ?? "",
+    ];
+    for (const text of texts) {
+      const joined = findSecret(text);
+      if (joined !== null) return secretFound(joined);
+    }
   }
 
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.

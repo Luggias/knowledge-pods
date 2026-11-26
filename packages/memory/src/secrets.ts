@@ -34,23 +34,33 @@ const patterns: [SecretKind, RegExp][] = [
 ];
 
 /**
- * The pieces of every candidate in `text`, split at its separators:
- * a candidate starts where `run` matches and must not be followed by a
- * digit; a secret may start and end at any piece within it.
+ * Whether some window of a run in `text` passes `test`. A run is split
+ * at its separators; a window starts and ends at a piece within it, so
+ * it is followed by a separator or by the end of the run, never by a
+ * digit. Windows longer than `longest` characters are not built, so the
+ * work grows with the length of the text, not with its cube.
  */
-function windows(text: string, run: RegExp, separator: RegExp): string[] {
-  const found: string[] = [];
+function anyWindow(
+  text: string,
+  run: RegExp,
+  separator: RegExp,
+  longest: number,
+  test: (window: string) => boolean,
+  fromStartOnly = false,
+): boolean {
   for (const match of text.matchAll(run)) {
     const pieces = match[0].split(separator);
-    for (let from = 0; from < pieces.length; from += 1) {
-      for (let to = from + 1; to <= pieces.length; to += 1) {
-        // A window that ends inside the candidate is followed by a
-        // separator, not by a digit.
-        found.push(pieces.slice(from, to).join(""));
+    const starts = fromStartOnly ? 1 : pieces.length;
+    for (let from = 0; from < starts; from += 1) {
+      let window = "";
+      for (let to = from; to < pieces.length; to += 1) {
+        window += pieces[to];
+        if (window.length > longest) break;
+        if (test(window)) return true;
       }
     }
   }
-  return found;
+  return false;
 }
 
 function passesLuhn(digits: string): boolean {
@@ -95,14 +105,9 @@ export function findSecret(text: string): SecretKind | null {
   for (const [kind, pattern] of patterns) {
     if (pattern.test(text)) return kind;
   }
-  if (windows(text, cardRun, /[ -]/).some(isCard)) return "card number";
+  if (anyWindow(text, cardRun, /[ -]/, 19, isCard)) return "card number";
   // An IBAN starts with its country code, so only windows from the start
-  // of a run count.
-  for (const match of text.matchAll(ibanRun)) {
-    const pieces = match[0].split(" ");
-    for (let to = 1; to <= pieces.length; to += 1) {
-      if (isIban(pieces.slice(0, to).join(""))) return "IBAN";
-    }
-  }
+  // of a run count; it has at most 34 characters.
+  if (anyWindow(text, ibanRun, / /, 34, isIban, true)) return "IBAN";
   return null;
 }

@@ -113,6 +113,18 @@ describe("findSecret", () => {
     expect(findSecret("The release is planned for 3 March.")).toBeNull();
   });
 
+  it("checks 8000 characters of digits and spaces in bounded time", () => {
+    // One run of 4000 single digits: every window of it would be cubic.
+    const digits = Array.from({ length: 4000 }, (_, i) => String(i % 10));
+    const letters = Array.from({ length: 4000 }, () => "A");
+    const started = performance.now();
+
+    findSecret(digits.join(" "));
+    findSecret(`DE00 ${letters.join(" ")}`);
+
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("checks the examples' own checks", () => {
     // The look-alikes rely on these, so the test fails if a helper is wrong.
     expect(timestamp).toHaveLength(13);

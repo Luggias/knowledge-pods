@@ -334,6 +334,24 @@ describe("remember, what it refuses", () => {
   });
 
   it.each([
+    ["a tag", { tags: [`AKIA${"ABCDEFGHJKLMNPQR"}`] }],
+    [
+      "a proposed topic",
+      { topic: null, proposedTopic: `sk-${"abcdefghijkmnopqrstuvwxy"}` },
+    ],
+  ])("refuses a secret the classification put into %s", async (_, change) => {
+    const kp = await setUp();
+    const result = await remember(
+      context(kp, answering({ ...fact, ...change })),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({ status: "error", code: "secret-found" });
+    expect(await items(kp, "work")).toEqual([]);
+    expect(await items(kp, "private")).toEqual([]);
+  });
+
+  it.each([
     ["spaces only", "   \n "],
     ["nothing", ""],
     ["more than 8000 characters", "x".repeat(8001)],

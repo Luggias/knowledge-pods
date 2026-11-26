@@ -172,9 +172,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    It has no `topic` (ADR-0045), `aboutOtherPerson`
    `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040).
-   Then the `content` of every fact is checked for secrets once more,
-   since a model may join what step 1 saw apart, for example a key
-   split by spaces. On a match: error `secret-found`, and nothing of
+   Then every text the classification returned is checked for secrets
+   once more: the `content` of every fact, each tag and the tags
+   together, and a proposed topic, since a model may join what step 1
+   saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029). An item without a topic is only
@@ -323,7 +324,8 @@ ADR-0014, ADR-0038).
 ## The secret check (ADR-0032)
 
 `remember` runs the check on the whole `content` before step 2, and
-again on the `content` of every fact after step 3. One match anywhere
+again on every text the classification returned after step 3 (the
+`content` and the tags of every fact, and a proposed topic). One match anywhere
 refuses the call with `secret-found`: nothing of it is written, and the
 message names the kind of secret, never the value.
 
