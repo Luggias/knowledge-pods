@@ -75,6 +75,21 @@ describe("parseSharedTopics", () => {
       status: "invalid",
     });
   });
+
+  // A list that can be read but not understood must not count a topic as
+  // unshared: it is invalid, so every topic counts as shared (ADR-0014).
+  it.each([
+    ["a topic named by an IRI", "<> kp:sharedTopic <#work> ."],
+    ["another subject", '<#list> kp:sharedTopic "work" .'],
+    ["a name that breaks the rule", '<> kp:sharedTopic "Not A Name" .'],
+  ])("calls a list with %s invalid", (_, statement) => {
+    expect(
+      parseSharedTopics(
+        `${prefixes}${statement}`,
+        `${settings}shared-topics.ttl`,
+      ),
+    ).toEqual({ status: "invalid" });
+  });
 });
 
 describe("parsePrivacy", () => {

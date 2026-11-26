@@ -14,9 +14,11 @@ import {
   type MemoryItem,
 } from "@knowledge-pods/core";
 import {
+  cautiousFact,
   classify,
   type ClassifiedFact,
   type Classifier,
+  type Uncertainty,
 } from "./classification.js";
 import { findSecret } from "./secrets.js";
 
@@ -39,6 +41,12 @@ export interface RememberedFact {
   state: "stored" | "released" | "waiting" | "declined";
   replaces: string | null;
   proposedTopic: string | null;
+  /**
+   * Why the fact carries the cautious values, for the text rendering of
+   * the tool (specification 1.4); null when they are the classifier's.
+   * Not part of the tool's structured result.
+   */
+  uncertain: Uncertainty | "topic-list-unreadable" | null;
 }
 
 export type RememberResult =
@@ -72,20 +80,6 @@ const secretFound = (kind: string) =>
     "secret-found",
     `The content holds a ${kind}. Nothing was stored; call remember again without it.`,
   );
-
-/** The whole content, held back without a topic (step 2). */
-const heldWhole = (content: string): ClassifiedFact => ({
-  content,
-  topic: null,
-  proposedTopic: null,
-  memoryType: "semantic",
-  sensitivity: "high",
-  confidence: 0,
-  aboutOtherPerson: true,
-  onwardSharing: "forbidden",
-  tags: [],
-  uncertain: "no-answer",
-});
 
 /** Stores what `content` says in the caller's own Pod. */
 export async function remember(
@@ -134,17 +128,24 @@ export async function remember(
   const isShared = (topic: string) =>
     sharedList.status !== "ok" || sharedList.topics.includes(topic);
 
-  const privacyRead = await read(fetchFn, `${settings}privacy.md`);
+  // Without the topic list everything is held back anyway, and its
+  // `always_ask` could not be checked against the list.
+  const privacyRead =
+    topicList.status === "ok"
+      ? await read(fetchFn, `${settings}privacy.md`)
+      : null;
   const privacy =
-    privacyRead.status === "ok"
+    privacyRead?.status === "ok"
       ? parsePrivacy(privacyRead.body, identifiers)
       : ({ status: "invalid" } as const);
 
   // Step 3: split and classify, then the secret check once more.
   let facts: ClassifiedFact[];
+  let unreadable = false;
   if (topicList.status !== "ok") {
     warnings.push("topic-list-unreadable");
-    facts = [heldWhole(content)];
+    unreadable = true;
+    facts = [cautiousFact(content, "no-answer")];
   } else {
     const offered = listed
       .filter((topic) => !topic.renamed)
@@ -155,7 +156,8 @@ export async function remember(
       identifiers,
     );
   }
-  if (privacy.status !== "ok") warnings.push("privacy-unusable");
+  if (privacyRead !== null && privacy.status !== "ok")
+    warnings.push("privacy-unusable");
   // Every text the classification returns is checked: the content, each
   // tag and the tags together, and a proposed topic, which reaches the
   // result.
@@ -164,6 +166,7 @@ export async function remember(
       fact.content,
       ...fact.tags,
       fact.tags.join(" "),
+      fact.tags.join(""),
       fact.proposedTopic ?? "",
     ];
     for (const text of texts) {
@@ -240,6 +243,7 @@ export async function remember(
       state: held ? "waiting" : "stored",
       replaces: null,
       proposedTopic: fact.proposedTopic,
+      uncertain: unreadable ? "topic-list-unreadable" : fact.uncertain,
     });
   }
   return { status: "ok", facts: written, asked: false, warnings };

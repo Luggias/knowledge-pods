@@ -174,7 +174,7 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    on in the result and never created (ADR-0002, ADR-0040).
    Then every text the classification returned is checked for secrets
    once more: the `content` of every fact, each tag and the tags
-   together, and a proposed topic, since a model may join what step 1
+   together with and without spaces, and a proposed topic, since a model may join what step 1
    saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
@@ -325,31 +325,38 @@ ADR-0014, ADR-0038).
 
 `remember` runs the check on the whole `content` before step 2, and
 again on every text the classification returned after step 3 (the
-`content` and the tags of every fact, and a proposed topic). One match anywhere
+`content` of every fact, each tag, its tags together with and without
+spaces, and a proposed topic). One match anywhere
 refuses the call with `secret-found`: nothing of it is written, and the
 message names the kind of secret, never the value.
 
 | Kind (in the message) | Matches |
 |---|---|
-| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`, in any case, then optional spaces, `:` or `=`, optional spaces, and a value of at least 4 characters that are not spaces; or the word `pin`, then optional spaces or `:`, and 4 to 8 digits |
+| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`, in any case and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`), then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces, and a value of at least 4 characters that are not spaces; or the word `pin`, then optional spaces or `:`, and 4 to 8 digits |
 | `key or token` | `sk-` and at least 20 of `A-Z a-z 0-9 _ -`; `AKIA` and exactly 16 of `A-Z 0-9`; `ghp_` and exactly 36 of `A-Z a-z 0-9`; `github_pat_` and at least 22 of `A-Z a-z 0-9 _`; `xoxb-` or `xoxp-` and at least 10 of `A-Z a-z 0-9 -`; `glpat-` and at least 20 of `A-Z a-z 0-9 _ -`; a JSON Web Token: `eyJ` and at least 10 of `A-Z a-z 0-9 _ -`, a dot, at least 10 of them, a dot, at least 10 of them |
-| `private key` | `-----BEGIN `, upper-case letters and spaces, `PRIVATE KEY-----` |
-| `card number` | 13 to 19 digits, the first of them 2 to 6, with single spaces or dashes allowed between digits, that pass the Luhn check |
-| `IBAN` | Two upper-case letters, two digits and 11 to 30 upper-case letters or digits, with single spaces allowed between them, whose check digits are valid (ISO 13616: the number read as described there, modulo 97, is 1) |
+| `private key` | `-----BEGIN `, upper-case letters and spaces, `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----` |
+| `card number` | 13 to 19 digits, the first of them 2 to 6, in groups of at least 3 digits with a single space or dash between groups, that pass the Luhn check |
+| `IBAN` | Two upper-case letters, two digits and 11 to 30 upper-case letters or digits, with single spaces allowed between them, starting at any group that begins with two letters and two digits, whose check digits are valid (ISO 13616: the number read as described there, modulo 97, is 1) |
 
 Every pattern matches only as a whole: a match is not preceded by a
-letter, a digit or `_`, and the characters a pattern counts end where
+letter, a digit or `_` (a password also after `_`), and the characters a pattern counts end where
 the next character is no longer one of them. A card number and an
 IBAN must also not be followed by a digit. The first digit of a card
 number keeps 13-digit timestamps in milliseconds out, which begin
 with 1, while ADR-0032's 13 to 19 digits stay; the networks whose
 numbers begin with another digit are not recognised. A password needs
 `:` or `=`, so that "the password is reset monthly" is not refused;
-"my password is hunter2" is not found either.
+"my password is hunter2" is not found either. Groups of fewer than 3
+digits end a card number, since cards are written in groups of 4, or
+4, 6 and 5, and two dates or a list of scores would otherwise often
+form a number that passes the Luhn check. The windows of a card number
+and an IBAN are bounded by their longest length, so that the work
+grows with the length of `content`, not faster.
 
 The tests hold a fixed set of examples: every kind above, and
 look-alikes that must not match (order numbers, phone numbers, ISBNs,
-UUIDs, dates, timestamps in milliseconds, `risk-based`, a sentence
+UUIDs, dates, two dates in a row, a list of scores, timestamps in
+milliseconds, `risk-based`, a sentence
 about a password without a value). Every secret-like value is
 assembled at run time from a prefix and a made-up rest, and every card
 number and IBAN is computed so that its check passes. On this set the
@@ -694,7 +701,13 @@ recall(query: "how do we merge", topics: ["work"])
   - the patterns of "The secret check": a password only with `:` or
     `=` (alternative: also "is" and "ist"); a card number whose first
     digit is 2 to 6 (alternative: 15 to 19 digits only, which would
-    need an ADR amending ADR-0032's 13 to 19).
+    need an ADR amending ADR-0032's 13 to 19);
+  - after the review of the first part of task 3.1: a password also
+    after `_` and before a quote, a PGP private key block, card numbers
+    only from groups of at least 3 digits (alternative: any group,
+    which refuses two dates in a row or a list of scores), an IBAN
+    from any group that begins like one, and a list of shared topics
+    that names a topic in another form counts as unreadable.
 - **Open, for task 3.1** (#88): which text rendering of `remember`
   each reason of the check gives; `no-topic` without a proposed topic
   and `topic-not-in-list` have no line of their own yet. It comes with

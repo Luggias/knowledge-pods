@@ -86,7 +86,10 @@ const context = (kp: string, classifier: Classifier): RememberContext => ({
 /** The items in a container of `memory/`, read and parsed. */
 async function items(kp: string, container: string) {
   const listed = await list(session.fetch, `${kp}memory/${container}/`);
-  if (listed.status !== "ok") return [];
+  // A container that does not exist holds nothing; any other refusal is
+  // a fault of the test, not an empty container.
+  if (listed.status === "not-found") return [];
+  if (listed.status !== "ok") throw new Error(`cannot list ${container}`);
   return Promise.all(
     listed.members.map(async (url) => {
       const body = await read(session.fetch, url);
@@ -116,6 +119,7 @@ describe("remember, where an item goes", () => {
           topic: null,
           state: "waiting",
           outcome: "added",
+          uncertain: "no-topic",
         },
       ],
       asked: false,
@@ -144,19 +148,30 @@ describe("remember, where an item goes", () => {
     expect(await items(kp, "work")).toEqual([]);
   });
 
-  it("counts every topic as shared when the list of shared topics cannot be read", async () => {
-    const kp = await setUp({ sharedTopics: null });
-    const sensitive = { ...fact, sensitivity: "medium" };
-    const result = await remember(
-      context(kp, answering(sensitive)),
-      fact.content,
-    );
+  it.each([
+    ["is missing", null],
+    ["is no Turtle", "<<"],
+    [
+      "names a topic by an IRI",
+      shared().concat("<> kp:sharedTopic <#work> .\n"),
+    ],
+  ])(
+    "counts every topic as shared when the list of shared topics %s",
+    async (_, list) => {
+      const kp = await setUp({ sharedTopics: list });
+      const sensitive = { ...fact, sensitivity: "medium" };
+      const result = await remember(
+        context(kp, answering(sensitive)),
+        fact.content,
+      );
 
-    expect(result).toMatchObject({
-      facts: [{ topic: "work", state: "waiting" }],
-    });
-    expect(await items(kp, "private")).toHaveLength(1);
-  });
+      expect(result).toMatchObject({
+        facts: [{ topic: "work", state: "waiting" }],
+      });
+      expect(await items(kp, "private")).toHaveLength(1);
+      expect(await items(kp, "work")).toEqual([]);
+    },
+  );
 
   it("writes a fact that meets a rule into a topic without readers", async () => {
     const kp = await setUp();
@@ -192,6 +207,8 @@ describe("remember, where an item goes", () => {
     const result = await remember(context(kp, answering(given)), fact.content);
 
     expect(result).toMatchObject({ facts: [{ state: "waiting" }] });
+    expect(await items(kp, "private")).toHaveLength(1);
+    expect(await items(kp, "work")).toEqual([]);
   });
 
   it("holds back a procedural fact also in a topic without readers", async () => {
@@ -252,7 +269,8 @@ describe("remember, where an item goes", () => {
 
 describe("remember, what it reads", () => {
   it("holds back the whole content without asking the classifier when the topic list cannot be read", async () => {
-    const kp = await setUp({ topics: null });
+    // A valid privacy.md naming a topic is not reported as unusable.
+    const kp = await setUp({ topics: null, privacyMd: privacy(["health"]) });
     let asked = false;
     const classifier: Classifier = () => {
       asked = true;
@@ -262,7 +280,14 @@ describe("remember, what it reads", () => {
 
     expect(asked).toBe(false);
     expect(result).toMatchObject({
-      facts: [{ content: fact.content, topic: null, state: "waiting" }],
+      facts: [
+        {
+          content: fact.content,
+          topic: null,
+          state: "waiting",
+          uncertain: "topic-list-unreadable",
+        },
+      ],
       warnings: ["topic-list-unreadable"],
     });
   });
@@ -335,6 +360,7 @@ describe("remember, what it refuses", () => {
 
   it.each([
     ["a tag", { tags: [`AKIA${"ABCDEFGHJKLMNPQR"}`] }],
+    ["two tags", { tags: [`AKIA${"ABCDEFGH"}`, "JKLMNPQR"] }],
     [
       "a proposed topic",
       { topic: null, proposedTopic: `sk-${"abcdefghijkmnopqrstuvwxy"}` },

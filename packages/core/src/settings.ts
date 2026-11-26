@@ -76,12 +76,19 @@ export function parseSharedTopics(
 ): SharedTopicsResult {
   const all = quads(turtle, url);
   if (all === null) return { status: "invalid" };
-  const topics = all
-    .filter(
-      (q) =>
-        q.subject.value === url && q.predicate.value === `${kp}sharedTopic`,
-    )
-    .map((q) => q.object.value);
+  // A list that can be read but not understood must not leave a topic
+  // unshared, so any `kp:sharedTopic` not in the expected form makes the
+  // whole list invalid (ADR-0014: every topic then counts as shared).
+  const topics: string[] = [];
+  for (const q of all) {
+    if (q.predicate.value !== `${kp}sharedTopic`) continue;
+    const named =
+      q.subject.value === url &&
+      q.object.termType === "Literal" &&
+      isTopicIdentifier(q.object.value);
+    if (!named) return { status: "invalid" };
+    topics.push(q.object.value);
+  }
   return { status: "ok", topics };
 }
 

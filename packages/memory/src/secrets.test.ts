@@ -44,6 +44,7 @@ const card16 = withLuhn("452301" + "123456789");
 const card15 = withLuhn("37" + "123456789012");
 const card13 = withLuhn("4" + "12345678901");
 const germanIban = iban("DE", "370400440532013000");
+const britishIban = iban("GB", "NWBK60161331926819");
 
 const secrets: [string, string, string][] = [
   ["password", "a password after a colon", `My ${word}: Tr${"0ub4"}dor`],
@@ -51,11 +52,21 @@ const secrets: [string, string, string][] = [
   ["password", "a Passwort in German", `Passwort = ${"geheim12"}`],
   ["password", "a PIN with digits", `Die PIN ${"4821"} ist neu.`],
   ["password", "a PIN after a colon", `pin:${"482193"}`],
+  [
+    "password",
+    "a variable of a config",
+    `DB_${word.toUpperCase()}=${"supersecret1"}`,
+  ],
+  ["password", "a key in JSON", `{"${word}": "${"hunter22"}"}`],
+  ["password", "a key in single quotes", `'pwd': '${"x1y2z3"}'`],
+  ["password", "a passphrase", `passphrase: ${"correct horse"}`],
+  ["password", "a Kennwort", `Kennwort=${"abc12345"}`],
   ["key or token", "an sk- key", `key sk-${made(alnum, 24)} here`],
   ["key or token", "an AKIA key", `AKIA${made(upper, 16)}`],
   ["key or token", "a ghp_ token", `ghp_${made(alnum, 36)}`],
   ["key or token", "a github_pat_ token", `github_pat_${made(alnum, 30)}`],
   ["key or token", "an xoxb- token", `xoxb-${made(alnum, 12)}`],
+  ["key or token", "an xoxp- token", `xoxp-${made(alnum, 12)}`],
   ["key or token", "a glpat- token", `glpat-${made(alnum, 22)}`],
   [
     "key or token",
@@ -67,6 +78,11 @@ const secrets: [string, string, string][] = [
     "a private key block",
     `-----BEGIN ${"RSA PRIVATE"} KEY-----\n${made(alnum, 40)}`,
   ],
+  [
+    "private key",
+    "a PGP private key block",
+    `-----BEGIN ${"PGP PRIVATE"} KEY BLOCK-----\n${made(alnum, 40)}`,
+  ],
   ["card number", "16 digits", `Card ${card16}.`],
   ["card number", "16 digits in groups of four", groups(card16, " ")],
   ["card number", "16 digits with dashes", groups(card16, "-")],
@@ -75,6 +91,12 @@ const secrets: [string, string, string][] = [
   ["card number", "13 digits beginning with 4", card13],
   ["IBAN", "an IBAN", `IBAN ${germanIban}`],
   ["IBAN", "an IBAN in groups of four", groups(germanIban, " ")],
+  ["IBAN", "a British IBAN", britishIban],
+  [
+    "IBAN",
+    "an IBAN after a token like a country code",
+    `Ref AB12 ${groups(germanIban, " ")}`,
+  ],
 ];
 
 const timestamp = withLuhn("176423" + "456789"); // 13 digits, begins with 1
@@ -97,7 +119,10 @@ const lookAlikes: [string, string][] = [
   ["a timestamp in milliseconds that passes Luhn", `at ${timestamp}`],
   ["16 digits failing Luhn", failingCard],
   ["an IBAN with wrong check digits", wrongIban],
-  ["a card number inside a longer number", `9${card16}`],
+  ["a card number inside a longer number", `${card16}0000`],
+  // Both pass Luhn as one window of their digits.
+  ["two dates separated by a space", "From 2026-01-18 2026-01-19 on."],
+  ["a list of scores", "Scores: 10 23 36 49 62 75 88 12"],
 ];
 
 describe("findSecret", () => {

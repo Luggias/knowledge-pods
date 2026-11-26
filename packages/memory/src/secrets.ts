@@ -13,7 +13,9 @@ const patterns: [SecretKind, RegExp][] = [
   [
     "password",
     new RegExp(
-      `${start}(?:password|passwort|passphrase|kennwort|pwd|pw|pin)[ \\t]*[:=][ \\t]*\\S{4,}`,
+      // `_` may stand before the word (`DB_PASSWORD=`), and a quote after
+      // it (`"password": "…"`), as in pasted configuration.
+      `(?<![A-Za-z0-9])(?:password|passwort|passphrase|kennwort|pwd|pw|pin)["']?[ \\t]*[:=][ \\t]*\\S{4,}`,
       "i",
     ),
   ],
@@ -30,8 +32,19 @@ const patterns: [SecretKind, RegExp][] = [
       `${start}eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}`,
     ),
   ],
-  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/],
 ];
+
+interface Windows {
+  run: RegExp;
+  separator: RegExp;
+  /** Windows longer than this are not built. */
+  longest: number;
+  /** A piece a window may start with. */
+  startsWith: (piece: string) => boolean;
+  /** Pieces shorter than this end a window: they belong to no secret. */
+  shortest: number;
+}
 
 /**
  * Whether some window of a run in `text` passes `test`. A run is split
@@ -42,19 +55,18 @@ const patterns: [SecretKind, RegExp][] = [
  */
 function anyWindow(
   text: string,
-  run: RegExp,
-  separator: RegExp,
-  longest: number,
+  { run, separator, longest, startsWith, shortest }: Windows,
   test: (window: string) => boolean,
-  fromStartOnly = false,
 ): boolean {
   for (const match of text.matchAll(run)) {
     const pieces = match[0].split(separator);
-    const starts = fromStartOnly ? 1 : pieces.length;
-    for (let from = 0; from < starts; from += 1) {
+    for (let from = 0; from < pieces.length; from += 1) {
+      if (!startsWith(pieces[from] ?? "")) continue;
       let window = "";
       for (let to = from; to < pieces.length; to += 1) {
-        window += pieces[to];
+        const piece = pieces[to] ?? "";
+        if (piece.length < shortest) break;
+        window += piece;
         if (window.length > longest) break;
         if (test(window)) return true;
       }
@@ -105,9 +117,25 @@ export function findSecret(text: string): SecretKind | null {
   for (const [kind, pattern] of patterns) {
     if (pattern.test(text)) return kind;
   }
-  if (anyWindow(text, cardRun, /[ -]/, 19, isCard)) return "card number";
-  // An IBAN starts with its country code, so only windows from the start
-  // of a run count; it has at most 34 characters.
-  if (anyWindow(text, ibanRun, / /, 34, isIban, true)) return "IBAN";
+  // Card numbers are written in groups of at least 3 digits, so shorter
+  // groups (the parts of a date, a list of scores) end a window.
+  const cards: Windows = {
+    run: cardRun,
+    separator: /[ -]/,
+    longest: 19,
+    startsWith: () => true,
+    shortest: 3,
+  };
+  if (anyWindow(text, cards, isCard)) return "card number";
+  // An IBAN starts with its country code and check digits and has at
+  // most 34 characters; it may follow a token that looks like a start.
+  const ibans: Windows = {
+    run: ibanRun,
+    separator: / /,
+    longest: 34,
+    startsWith: (piece) => /^[A-Z]{2}\d{2}/.test(piece),
+    shortest: 1,
+  };
+  if (anyWindow(text, ibans, isIban)) return "IBAN";
   return null;
 }

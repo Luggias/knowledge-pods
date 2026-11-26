@@ -263,7 +263,9 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- If the memory server cannot read it, it treats every topic as shared
+- If the memory server cannot read it, or finds a `kp:sharedTopic`
+  that is not a topic identifier as a string on `<>`, it treats every
+  topic as shared
   (ADR-0014).
 
 ## `privacy.md`
@@ -431,7 +433,7 @@ owner's Pod (ADR-0007).
 
 | Situation | Behaviour |
 |---|---|
-| `shared-topics.ttl` cannot be read | Memory server treats every topic as shared (ADR-0014) |
+| `shared-topics.ttl` cannot be read, or names a topic in another form | Memory server treats every topic as shared (ADR-0014) |
 | `topics.ttl` cannot be read | No topic can be chosen, so `remember` holds the whole content back as one waiting item in `memory/private/`, as for an uncertain classification (ADR-0013, ADR-0014; specification 1.4) |
 | `privacy.md` missing, unreadable or invalid | Every topic counts as in `always_ask`, reported as `privacy-unusable` (ADR-0024; specification 1.4) |
 | `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |

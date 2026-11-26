@@ -83,7 +83,7 @@ const factValues = z
   );
 
 /** The values of a fact nobody could judge (ADR-0045, ADR-0046). */
-const held = (
+export const cautiousFact = (
   content: string,
   uncertain: Uncertainty,
   proposedTopic: string | null = null,
@@ -126,10 +126,10 @@ export async function classify(
 ): Promise<ClassifiedFact[]> {
   let output = await ask(classifier, input);
   if (output === undefined) output = await ask(classifier, input);
-  if (output === undefined) return [held(input.content, "no-answer")];
+  if (output === undefined) return [cautiousFact(input.content, "no-answer")];
 
   const facts = split.safeParse(output);
-  if (!facts.success) return [held(input.content, "split-unusable")];
+  if (!facts.success) return [cautiousFact(input.content, "split-unusable")];
 
   const offered = new Set(input.topics.map((topic) => topic.identifier));
   // The split passed, so `output.facts` is an array of objects.
@@ -137,7 +137,7 @@ export async function classify(
 
   return facts.data.facts.map(({ content }, index) => {
     const fact = factValues.safeParse(raw[index]);
-    if (!fact.success) return held(content, "fact-invalid");
+    if (!fact.success) return cautiousFact(content, "fact-invalid");
 
     const { topic, occurredAt, ...values } = fact.data;
     if (topic === null) {
@@ -146,9 +146,9 @@ export async function classify(
         isTopicIdentifier(proposed) &&
         !offered.has(proposed) &&
         !listed.includes(proposed);
-      return held(content, "no-topic", keep ? proposed : null);
+      return cautiousFact(content, "no-topic", keep ? proposed : null);
     }
-    if (!offered.has(topic)) return held(content, "topic-not-in-list");
+    if (!offered.has(topic)) return cautiousFact(content, "topic-not-in-list");
 
     return {
       ...values,
