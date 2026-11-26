@@ -503,10 +503,12 @@ specification 1.3):
   prototype links an agent WebID in the account's own Pod without a
   token, as with `pod.json` (spike 8, run by Amelia on 2026-11-23 and
   repeated on 2026-11-24), so agents can be created there; it links
-  even a WebID whose document does not exist. Not tested yet: that a
-  second account is refused, which decides whether another account
-  could take over an agent there; Amelia runs it before any agent with
-  real content is created (#70).
+  even a WebID whose document does not exist. A second account is refused there: asked
+  for an agent WebID of the owner's Pod, not linked, linked, or without
+  a document, the server wants a token in the document, which only the
+  owner can write, and issues no token for it (spike 8, Amelia,
+  2026-11-26, 6 of 6). Another account cannot take over an agent on
+  the hosted server (#70).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first

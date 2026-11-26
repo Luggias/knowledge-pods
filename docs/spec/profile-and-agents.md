@@ -306,7 +306,7 @@ not see the Pod as the account's own and asks for a registration token
 |---|---|---|
 | Automated tests (ADR-0021) | `spikes/css/memory-pod.json`: `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
 | Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
-| Hosted server (ADR-0021) | Not visible; links without a token, as with `pod.json` | Linking works: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24). Not tested: that a second account is refused; Amelia runs it before an agent with real content is created there (#70) |
+| Hosted server (ADR-0021) | Not visible; links without a token, as with `pod.json` | Linking works: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24). A second account is refused that WebID and gets no token for it (spike 8, 2026-11-26, 6 of 6) |
 
 ## Verified
 
@@ -355,11 +355,19 @@ token did not match that Pod wrote no document and were still linked
 (200): the server does not check that the WebID document exists when
 it links a WebID.
 
+`spikes/css/spike8.mjs hosted` with a second test account, by Amelia
+on 2026-11-26 (`spikes/css/hosted-result-spike8.txt`): the second
+account asks for the owner's agent WebID before the owner linked it,
+after, and for a WebID in the owner's Pod without a document, with the
+agent document public to read as in `agents/`. Each time the server
+answers 400 and asks for a registration token in the document, which
+only the owner can write, and the second account gets no client
+credentials that sign in as the agent (6 of 6).
+
 ### Not verified
 
 - On the hosted server, whose version and configuration are still not
-  visible: whether a second account is refused when it links an agent
-  WebID of another account's Pod, and the rest of spike 7 (#70).
+  visible: the rest of spike 7 (#70).
 - The N3 Patch on the profile document that CSS created (task 2.1).
 - The error answers of CSS for a WebID linked to another account, and
   for a wrong account password (task 2.1).

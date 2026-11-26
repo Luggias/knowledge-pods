@@ -50,6 +50,12 @@ if (process.argv[2] === 'hosted') {
   console.log(`info write agent document: ${(await put(docUrl, `<${agentId}> a <http://www.w3.org/ns/prov#SoftwareAgent> ;
   <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> ;
   <http://www.w3.org/ns/solid/terms#oidcIssuer> <${B}/> .`)).status}`);
+  // As in the app folder (specification 1.3): the agent document is public to read, so the
+  // server can fetch it when another account asks for the WebID.
+  console.log(`info make the folder public to read: ${(await put(`${dir}.acl`, `@prefix acl: <http://www.w3.org/ns/auth/acl#> . @prefix foaf: <http://xmlns.com/foaf/0.1/> .
+<#o> a acl:Authorization ; acl:agent <${person}> ; acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read, acl:Write, acl:Control .
+<#p> a acl:Authorization ; acl:agentClass foaf:Agent ; acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .`)).status}`);
+  console.log(`info agent document without sign-in: ${(await fetch(docUrl)).status}`);
   const linkAs = (a, webId) => fetch(a.c.account.webId, { method: 'POST',
     headers: { ...a.h, 'content-type': 'application/json' }, body: JSON.stringify({ webId }) });
   // A second account (test account "reader") must not get the owner's agent WebID.
