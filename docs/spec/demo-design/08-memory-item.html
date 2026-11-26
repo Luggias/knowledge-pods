@@ -88,11 +88,11 @@
     <div class="layout">
       <div class="pod">
         <div class="row open">
-          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">Ju</span><span class="av jonas">Jo</span></div></div>
+          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">JS</span><span class="av jonas">JG</span></div></div>
           <div class="items" role="listbox" aria-label="Memories in Work" id="list"></div>
         </div>
-        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">Ju</span></div></div>
-        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">Ju</span></div></div>
+        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">JS</span></div></div>
+        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">JS</span></div></div>
       </div>
       <article class="sheet" id="card" aria-live="polite"></article>
     </div>
@@ -103,14 +103,14 @@
 (() => {
   const memories = [
     { color: "var(--amber)", text: "The release is planned for 3 March", type: "Fact", readers: ["julia", "jonas"], private: false,
-      why: null, decision: "No review needed", decided: false, onward: "Readers may pass it on",
-      written: "Julia's agent, 25 Nov, 13:58", sensitivity: "Low, as the classifier saw it (97 % sure)", source: "Not kept, because others can read it", action: "Make private" },
+      review: null, decision: "No review needed", decided: false, onward: "Readers may pass it on",
+      written: "Julia's agent, 25 Nov, 13:58", sensitivity: "Low", confidence: "97 %", source: "Not kept, because others can read it" },
     { color: "var(--coral)", text: "Lena takes over the frontend from Monday", type: "Fact", readers: ["julia", "jonas"], private: false,
-      why: ["about another person", ""], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
-      written: "Julia's agent, 25 Nov, 14:02", sensitivity: "Low, as the classifier saw it (92 % sure)", source: "Not kept, because others can read it", action: "Make private" },
+      review: ["about another person", "sensitivity low"], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
+      written: "Julia's agent, 25 Nov, 14:02", sensitivity: "Low", confidence: "92 %", source: "Not kept, because others can read it" },
     { color: "var(--rose)", text: "Jonas's code reviews take too long for me", type: "Fact", readers: ["julia"], private: true,
-      why: ["about another person", ""], decision: "Kept private", onward: "Nobody else can read it",
-      written: "Julia's agent, 25 Nov, 14:03", sensitivity: "Medium, as the classifier saw it (88 % sure)", source: "The conversation of 25 Nov", action: "Share with Work" },
+      review: ["about another person", "sensitivity medium"], decision: "Kept private", onward: "Nobody else can read it",
+      written: "Julia's agent, 25 Nov, 14:03", sensitivity: "Medium", confidence: "88 %", source: "The conversation of 25 Nov" },
   ];
   const icon = (id) => document.getElementById(id).content.cloneNode(true);
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -137,13 +137,13 @@
   });
 
   function render(m) {
-    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "Jo" : "Ju"}</span>`).join("");
+    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "JG" : "JS"}</span>`).join("");
     const readerNames = m.readers.map((r) => names[r]).join(", ");
     card.innerHTML = `
       <div class="chips"><span class="chip">Work</span><span class="chip">${m.type}</span></div>
       <div class="title"><i class="dot" style="background:${m.color}"></i><h2>${esc(m.text)}</h2></div>
       <div class="sect"><span class="k">Who can read it</span><span class="v"><span class="avatars">${avatars}</span>${m.private ? "Only you" : readerNames}</span></div>
-      <div class="sect"><span class="k">Why you were asked</span><span class="v">${m.why ? `<span class="chip warm">${m.why[0]}</span>${m.why[1]}` : '<span class="muted">You were not asked</span>'}</span></div>
+      <div class="sect"><span class="k">In the review</span><span class="v">${m.review ? `Listed<span class="chip warm">${m.review[0]}</span><span class="muted">${m.review[1]}</span>` : '<span class="muted">Not listed</span>'}</span></div>
       <div class="sect"><span class="k">Your decision</span>${m.decided === false
         ? `<span class="v quiet">${m.decision}</span>`
         : `<span class="v lead-icon" data-i="i-check"><span>${m.decision}</span></span>`}</div>
@@ -154,6 +154,7 @@
           <span class="k">Written by</span><span class="v">${m.written}</span>
           <span class="k">Type</span><span class="v">Fact (stays true until replaced)</span>
           <span class="k">Sensitivity</span><span class="v">${m.sensitivity}</span>
+          <span class="k">Confidence</span><span class="v">${m.confidence}, for the whole classification</span>
           <span class="k">Source</span><span class="v">${m.source}</span>
         </div>
       </details>`;

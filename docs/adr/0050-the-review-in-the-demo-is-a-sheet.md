@@ -118,8 +118,8 @@ Everything else in ADR-0038 holds.
 
 ### Option 2: Memory server node, review as a sheet
 
-- Good: the classification and the reason are visible; the review
-  shows its reasons and the owner's decisions; no invented path.
+- Good: what the classification stored is visible; the sheet shows
+  the listed items and the owner's decisions; no invented path.
 - Bad: one more actor; the release is a ring that closes, not a
   movement.
 

@@ -428,7 +428,7 @@ levels, worked out in ADR-0006:
   state: the demo's chat stands in for a harness; the reason an item
   was held back is not shown; the stage is one person's machine in
   Chrome.
-- How the demo runs (2026-11-25, Lukas, proposed): a thin adapter
+- How the demo runs (2026-11-26, Lukas, proposed): a thin adapter
   instead of a model in the chat, the model classification of task 5.2
   (after #67) as a precondition of the recording instead of the
   placeholder ADR-0038 planned for, and one continuous run from which

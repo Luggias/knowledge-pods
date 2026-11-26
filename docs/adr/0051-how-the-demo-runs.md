@@ -32,8 +32,8 @@ cannot be shown as live.
 
 - Every movement is a real event of the core flow (ADR-0038)
 - Reliable on camera; no surprises during the live presentation
-- No second model call, no key and no cost beyond the classification
-  (ADR-0038, conditions)
+- No second model call and no cost beyond the classification; the
+  one key in the page is the classification's (ADR-0038, conditions)
 - Recording on about 2026-11-30, video due 2026-12-02, presentation on
   2026-12-08
 
@@ -84,29 +84,43 @@ The rules that hold instead:
 - **The classification.** The recording and the presentation run on
   the model of task 5.2. Task 5.2 is a precondition of the recording;
   it needs the provider and its cost agreed by both students first
-  (#67, ADR-0038 condition 5). If 5.2 is not done in time, the rule of
-  ADR-0038 holds: both students decide together what the video shows.
+  (#67, ADR-0038 condition 5).
+- **If 5.2 is not ready.** This is a rule of this ADR, not of ADR-0038,
+  whose rule on deciding together covers the core flow only: if task
+  5.2 is not done on 2026-11-30, both students decide together that
+  day what the video shows. They may choose to record on the
+  placeholder; if the demo runs on the placeholder, the story says so,
+  since an unlabelled screen would otherwise show it as a
+  classification.
 - **The prepared memories** are stored through `remember` before each
   run, so their classification comes from the library, not from a
   hand-written value.
 - **The run.** The story plays as one continuous run, as the live
   presentation needs. The video is cut from such runs to remove waiting
-  (classification, writes to the Pod). A reset script empties the two
-  Pods and stores the prepared memories again before each run. The
-  three sign-ins are made before the run, off camera.
+  (classification, writes to the Pod). Before each run a reset script
+  removes the memories, Jonas's access to Work and its entry in the
+  list of shared topics, keeps everything else (profiles, agents,
+  topics, `privacy.md`, contacts) and stores the prepared memories
+  again. It runs only against the local Solid server, signed in with
+  the demo's test accounts. The three sign-ins are made before the
+  run, off camera.
 
-Everything else in ADR-0038 holds.
+Everything else in ADR-0038 holds. The three parts are one decision,
+how the demo is run for the recording and the presentation, as
+ADR-0038 decides its own parts together.
 
 ### Consequences
 
-- Good: every step on screen is a real call of the libraries; nothing
-  in the chat is scripted beyond the wording of the reply.
+- Good: every step on screen is a real call of the libraries; the
+  adapter fixes only the wording of the reply and the topic Jonas asks
+  about.
 - Good: no second model, no second key, no cost beyond the
   classification.
 - Good: one build serves the video and the live presentation.
 - Bad: the recording depends on task 5.2 and on #67, both open at the
   time of writing; without them the story of the specification cannot
-  be recorded as live.
+  be recorded as live, and a recording on the placeholder shows much
+  less.
 - Bad: the chat has no agent that reasons; a viewer could take the
   stand-in for one. The chat says that it stands in for a harness.
 - Bad: a model is not deterministic; it may type or mark a memory
