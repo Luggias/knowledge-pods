@@ -1,0 +1,138 @@
+// The account steps of specification 1.3 and 1.5 on Community Solid
+// Server 7.3.0: the issuer from the profile, signing in to the account
+// with email and password, and listing, creating and deleting client
+// credentials. The test accounts' email and password are those of
+// test/seed.json.
+import { expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
+import {
+  accountLogin,
+  accountLogout,
+  createClientCredentials,
+  deleteClientCredentials,
+  isOfMachine,
+  listClientCredentials,
+  ownerCredentialsName,
+  readIssuer,
+  type Account,
+} from "./account.js";
+
+const base = inject("solidServerUrl");
+const { member } = inject("solidAccounts");
+const email = "member@example.test";
+const password = "local-test-only";
+
+async function signedInAccount(): Promise<Account> {
+  const result = await accountLogin(fetch, base, email, password);
+  if (result.status !== "ok") throw new Error(`login: ${result.status}`);
+  return result.account;
+}
+
+test("reads the issuer from the person's profile", async () => {
+  expect(await readIssuer(fetch, member.webId)).toEqual({
+    status: "ok",
+    issuer: base,
+  });
+});
+
+test("a wrong password is refused, and the answer holds no password", async () => {
+  const result = await accountLogin(fetch, base, email, "not-the-password");
+
+  expect(result).toEqual({ status: "wrong-login" });
+});
+
+test("creates, lists and deletes client credentials by name", async () => {
+  const account = await signedInAccount();
+  const machine = crypto.randomUUID();
+  const name = ownerCredentialsName(machine);
+
+  const created = await createClientCredentials(
+    fetch,
+    account,
+    name,
+    member.webId,
+  );
+  if (created.status !== "ok") throw new Error(created.status);
+  const listed = await listClientCredentials(fetch, account);
+  if (listed.status !== "ok") throw new Error(listed.status);
+
+  expect(listed.sets).toContainEqual({
+    id: created.credentials.id,
+    resource: created.credentials.resource,
+  });
+  expect(created.credentials.webId).toBe(member.webId);
+  expect(created.credentials.issuer).toBe(base);
+
+  expect(
+    await deleteClientCredentials(fetch, account, created.credentials.resource),
+  ).toEqual({ status: "ok" });
+  const after = await listClientCredentials(fetch, account);
+  if (after.status !== "ok") throw new Error(after.status);
+  expect(after.sets.map((set) => set.id)).not.toContain(created.credentials.id);
+  await accountLogout(fetch, account);
+});
+
+test("the sets of one machine are told apart from every other set", async () => {
+  const account = await signedInAccount();
+  const mine = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  const a = await createClientCredentials(
+    fetch,
+    account,
+    ownerCredentialsName(mine),
+    member.webId,
+  );
+  const b = await createClientCredentials(
+    fetch,
+    account,
+    ownerCredentialsName(other),
+    member.webId,
+  );
+  if (a.status !== "ok" || b.status !== "ok") throw new Error("create");
+  const listed = await listClientCredentials(fetch, account);
+  if (listed.status !== "ok") throw new Error(listed.status);
+
+  const ofMine = listed.sets.filter((set) => isOfMachine(set.id, mine));
+
+  expect(ofMine.map((set) => set.id)).toEqual([a.credentials.id]);
+  for (const created of [a, b])
+    await deleteClientCredentials(fetch, account, created.credentials.resource);
+  await accountLogout(fetch, account);
+});
+
+test("an account interface that names an address on another server is refused", async () => {
+  // The password and the account token must never leave the issuer.
+  const sent: string[] = [];
+  const server = await localServer((request, response) => {
+    sent.push(`${request.method} ${request.url}`);
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        controls: {
+          password: { login: "https://elsewhere.example/login/" },
+        },
+      }),
+    );
+  });
+  try {
+    const result = await accountLogin(fetch, server.url, email, password);
+
+    expect(result).toEqual({ status: "foreign-address" });
+    expect(sent).toEqual(["GET /.account/"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("an issuer that is no https address is refused before anything is sent", async () => {
+  let sent = false;
+  const spy: typeof fetch = () => {
+    sent = true;
+    return Promise.reject(new Error("not expected"));
+  };
+
+  await expect(
+    accountLogin(spy, "http://pod.example/", email, password),
+  ).rejects.toThrow(TypeError);
+  expect(sent).toBe(false);
+});

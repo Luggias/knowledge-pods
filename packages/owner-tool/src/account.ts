@@ -1,0 +1,319 @@
+// The account steps of Community Solid Server 7.3.0 that the owner tool
+// takes signed in to the person's account (specification 1.3, "Creating
+// an agent", steps 4 to 6; specification 1.5, `kp owner login` and
+// `logout --revoke`): the issuer from the profile, signing in with email
+// and password, and listing, creating and deleting client credentials.
+// A library: it receives a fetch and the password, and keeps neither.
+// The password and the account token go only to the issuer's own
+// origin, and no answer is followed elsewhere (ADR-0048).
+import { read } from "@knowledge-pods/core";
+import { Parser } from "n3";
+
+/** A signed-in account: its token and the addresses it names. */
+export interface Account {
+  issuer: string;
+  token: string;
+  clientCredentials: string;
+  logout: string | null;
+}
+
+/** Client credentials as the server created them (specification 1.3). */
+export interface CreatedCredentials {
+  webId: string;
+  issuer: string;
+  id: string;
+  secret: string;
+  resource: string;
+}
+
+export type AccountFailure =
+  | { status: "wrong-login" }
+  /** The server named an address on another origin than the issuer. */
+  | { status: "foreign-address" }
+  | { status: "unreachable" }
+  | { status: "failed"; httpStatus: number };
+
+const noRedirect = { redirect: "manual" } as const;
+const json = { "content-type": "application/json" };
+const solidIssuer = "http://www.w3.org/ns/solid/terms#oidcIssuer";
+
+// The secret and the password go to the issuer, so it must not be
+// reached in clear text, except on this machine (tests, `npm run solid`).
+function issuerUrl(issuer: string): URL {
+  const parsed = URL.canParse(issuer) ? new URL(issuer) : null;
+  const local =
+    parsed !== null &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  if (
+    parsed === null ||
+    !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  )
+    throw new TypeError(
+      "the issuer must be an https address (http only on this machine)",
+    );
+  return parsed;
+}
+
+/** The name of this machine's owner credentials (specification 1.5). */
+export function ownerCredentialsName(machine: string): string {
+  return `knowledge-pods owner ${machine}`;
+}
+
+/**
+ * Whether a set of client credentials is this machine's owner set. The
+ * server turns the name into the start of the id, spaces into hyphens,
+ * followed by `_` and a UUID of its own (measured on CSS 7.3.0).
+ */
+export function isOfMachine(id: string, machine: string): boolean {
+  return id.startsWith(`knowledge-pods-owner-${machine}_`);
+}
+
+/** The issuer the person's profile names (`solid:oidcIssuer`). */
+export async function readIssuer(
+  fetchFn: typeof fetch,
+  webId: string,
+): Promise<
+  { status: "ok"; issuer: string } | { status: "no-issuer" } | AccountFailure
+> {
+  const document = new URL(webId);
+  document.hash = "";
+  const result = await read(fetchFn, document.href, { accept: "text/turtle" });
+  if (result.status === "unreachable") return { status: "unreachable" };
+  if (result.status !== "ok")
+    return {
+      status: "failed",
+      httpStatus: "httpStatus" in result ? result.httpStatus : 0,
+    };
+  let issuers: string[];
+  try {
+    issuers = new Parser({ baseIRI: document.href })
+      .parse(result.body)
+      .filter(
+        (q) => q.subject.value === webId && q.predicate.value === solidIssuer,
+      )
+      .map((q) => q.object.value);
+  } catch {
+    return { status: "no-issuer" };
+  }
+  // A profile that names several issuers leaves the choice to the
+  // person; none is guessed.
+  return issuers.length === 1 && issuers[0] !== undefined
+    ? { status: "ok", issuer: issuers[0] }
+    : { status: "no-issuer" };
+}
+
+// A request to the account interface; answers are JSON.
+async function call(
+  fetchFn: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+): Promise<{ status: "ok"; body: unknown } | AccountFailure> {
+  let response: Response;
+  try {
+    response = await fetchFn(url, { ...init, ...noRedirect });
+  } catch {
+    return { status: "unreachable" };
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    return { status: "failed", httpStatus: response.status };
+  }
+  try {
+    return { status: "ok", body: await response.json() };
+  } catch {
+    return { status: "failed", httpStatus: response.status };
+  }
+}
+
+// A string at a path of an answer, or null.
+function at(body: unknown, ...path: string[]): string | null {
+  let value: unknown = body;
+  for (const key of path) {
+    if (typeof value !== "object" || value === null) return null;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return typeof value === "string" ? value : null;
+}
+
+// An address the server named, only on the issuer's own origin.
+function sameOrigin(issuer: URL, address: string | null): string | null {
+  if (address === null || !URL.canParse(address)) return null;
+  return new URL(address).origin === issuer.origin ? address : null;
+}
+
+/**
+ * Signs in to the account with email and password (specification 1.3,
+ * step 4). Neither is kept; the token lives in the returned account.
+ */
+export async function accountLogin(
+  fetchFn: typeof fetch,
+  issuer: string,
+  email: string,
+  password: string,
+): Promise<{ status: "ok"; account: Account } | AccountFailure> {
+  const origin = issuerUrl(issuer);
+  const indexUrl = new URL(".account/", origin).href;
+  const index = await call(fetchFn, indexUrl);
+  if (index.status !== "ok") return index;
+  const login = sameOrigin(
+    origin,
+    at(index.body, "controls", "password", "login"),
+  );
+  if (login === null) return { status: "foreign-address" };
+  let response: Response;
+  try {
+    response = await fetchFn(login, {
+      ...noRedirect,
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    return { status: "unreachable" };
+  }
+  if (response.status === 403) {
+    await response.body?.cancel();
+    return { status: "wrong-login" };
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    return { status: "failed", httpStatus: response.status };
+  }
+  let token: string | null;
+  try {
+    token = at(await response.json(), "authorization");
+  } catch {
+    token = null;
+  }
+  if (token === null) return { status: "failed", httpStatus: response.status };
+  const authorization = `CSS-Account-Token ${token}`;
+  const signedIn = await call(fetchFn, indexUrl, {
+    headers: { authorization },
+  });
+  if (signedIn.status !== "ok") return signedIn;
+  const clientCredentials = sameOrigin(
+    origin,
+    at(signedIn.body, "controls", "account", "clientCredentials"),
+  );
+  if (clientCredentials === null) return { status: "foreign-address" };
+  return {
+    status: "ok",
+    account: {
+      issuer,
+      token: authorization,
+      clientCredentials,
+      logout: sameOrigin(
+        origin,
+        at(signedIn.body, "controls", "account", "logout"),
+      ),
+    },
+  };
+}
+
+/** The account's client credentials: their id and the address of each. */
+export async function listClientCredentials(
+  fetchFn: typeof fetch,
+  account: Account,
+): Promise<
+  { status: "ok"; sets: { id: string; resource: string }[] } | AccountFailure
+> {
+  const result = await call(fetchFn, account.clientCredentials, {
+    headers: { authorization: account.token },
+  });
+  if (result.status !== "ok") return result;
+  const listed: unknown = (result.body as Record<string, unknown> | null)
+    ?.clientCredentials;
+  if (typeof listed !== "object" || listed === null)
+    return { status: "failed", httpStatus: 200 };
+  const origin = new URL(account.issuer);
+  const sets: { id: string; resource: string }[] = [];
+  for (const [id, resource] of Object.entries(listed)) {
+    const address = sameOrigin(
+      origin,
+      typeof resource === "string" ? resource : null,
+    );
+    if (address === null) return { status: "foreign-address" };
+    sets.push({ id, resource: address });
+  }
+  return { status: "ok", sets };
+}
+
+/** Creates client credentials for a WebID of the account (step 6). */
+export async function createClientCredentials(
+  fetchFn: typeof fetch,
+  account: Account,
+  name: string,
+  webId: string,
+): Promise<{ status: "ok"; credentials: CreatedCredentials } | AccountFailure> {
+  const result = await call(fetchFn, account.clientCredentials, {
+    method: "POST",
+    headers: { authorization: account.token, ...json },
+    body: JSON.stringify({ name, webId }),
+  });
+  if (result.status !== "ok") return result;
+  const id = at(result.body, "id");
+  const secret = at(result.body, "secret");
+  const resource = sameOrigin(
+    new URL(account.issuer),
+    at(result.body, "resource"),
+  );
+  if (id === null || secret === null)
+    return { status: "failed", httpStatus: 200 };
+  if (resource === null) return { status: "foreign-address" };
+  return {
+    status: "ok",
+    credentials: { webId, issuer: account.issuer, id, secret, resource },
+  };
+}
+
+/**
+ * Deletes client credentials by their address, which must lie in the
+ * account's own list of credentials.
+ */
+export async function deleteClientCredentials(
+  fetchFn: typeof fetch,
+  account: Account,
+  resource: string,
+): Promise<{ status: "ok" } | AccountFailure> {
+  if (
+    !URL.canParse(resource) ||
+    !new URL(resource).href.startsWith(account.clientCredentials)
+  )
+    return { status: "foreign-address" };
+  let response: Response;
+  try {
+    response = await fetchFn(resource, {
+      ...noRedirect,
+      method: "DELETE",
+      headers: { authorization: account.token },
+    });
+  } catch {
+    return { status: "unreachable" };
+  }
+  await response.body?.cancel();
+  return response.ok
+    ? { status: "ok" }
+    : { status: "failed", httpStatus: response.status };
+}
+
+/** Ends the account's session; a failure leaves the token to expire. */
+export async function accountLogout(
+  fetchFn: typeof fetch,
+  account: Account,
+): Promise<void> {
+  if (account.logout === null) return;
+  try {
+    const response = await fetchFn(account.logout, {
+      ...noRedirect,
+      method: "POST",
+      headers: { authorization: account.token },
+    });
+    await response.body?.cancel();
+  } catch {
+    // Nothing to report: the token expires on its own.
+  }
+}
