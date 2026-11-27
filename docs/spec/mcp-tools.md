@@ -9,7 +9,7 @@ read_when:
 
 # MCP tools
 
-Specification 1.4 of the plan, a draft. It defines the tool contract
+Specification 1.4 of the plan. It defines the tool contract
 within the ADRs below and decides nothing of its own
 (`docs/agents/documentation.md`).
 

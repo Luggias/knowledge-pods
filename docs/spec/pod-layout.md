@@ -8,7 +8,7 @@ read_when:
 
 # Pod layout and documents
 
-Specification 1.2 of the plan, a draft. It defines paths, formats and
+Specification 1.2 of the plan. It defines paths, formats and
 ACLs within the ADRs below and decides nothing of its own
 (`docs/agents/documentation.md`).
 

@@ -595,6 +595,17 @@ levels, worked out in ADR-0006:
   name would have reached the server as the name of the client
   credentials. Both leaks were invisible in the text and appeared
   only when the ACL was run or the server's view was considered.
+- One approval for a specification (Lukas, 2026-11-27): until then
+  both students confirmed specification details one by one, which took
+  time from the code. From then on a specification needs one student:
+  a specification-only pull request with `risk: low` may be merged by
+  its author after the agent reviews, any other by the other student's
+  approval; a merged specification is accepted as far as its ADRs are.
+  Decisions still need both students in an ADR. Weighed: the other
+  student's approval for every specification, and the author deciding
+  alone what is minor; the existing `risk` field was taken as the
+  boundary because its meaning was already defined and a fresh review
+  checks it.
 
 ## Rejected alternatives worth a sentence
 

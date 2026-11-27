@@ -8,7 +8,7 @@ read_when:
 
 # Owner tool commands
 
-Specification 1.5 of the plan, a draft. It defines the command line
+Specification 1.5 of the plan. It defines the command line
 within the ADRs below and decides nothing of its own
 (`docs/agents/documentation.md`).
 

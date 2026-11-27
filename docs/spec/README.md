@@ -1,5 +1,5 @@
 ---
-summary: The technical specifications layer - what a specification contains, which specifications the ADRs require, their status and what each depends on. The memory item vocabulary and profile and agents are written as drafts.
+summary: The technical specifications layer - what a specification contains, which specifications the ADRs require, their status and what each depends on; a merged specification is accepted as far as its ADRs are.
 read_when:
   - Writing a specification, or implementing a format, a tool contract or a document in the Pod.
   - An ADR says a detail "belongs to the specification".
@@ -25,16 +25,17 @@ that an ADR has not decided (`docs/agents/documentation.md`).
 
 ## Required specifications
 
-Two are written as drafts. The ADRs defer the following details to
-them.
+A merged specification is accepted, as far as the ADRs it rests on
+are (`docs/agents/documentation.md`, "Who does what"). The ADRs defer
+the following details to them.
 
 | Specification | Covers | Deferred from | Depends on | Status |
 |---|---|---|---|---|
-| [Pod layout and documents](pod-layout.md) | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics, topic list, `privacy.md` | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0004, ADR-0021, ADR-0035 (accepted) | Draft |
-| [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030, ADR-0037, ADR-0045 to ADR-0047 (accepted) | Draft, 2026-11-24 |
-| [Profile and agents](profile-and-agents.md) | How a profile names the default agent and the contact agent; properties that link person and agent; agent documents; creating, checking and removing an agent; sign-in | ADR-0005, ADR-0007, ADR-0008, ADR-0023 | ADR-0021, ADR-0030, ADR-0031 (accepted) | Draft |
-| [MCP tools](mcp-tools.md) | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages; limits of `recall` as user settings; the search interface | ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0029, ADR-0030 | ADR-0032, ADR-0036, ADR-0039, ADR-0040, ADR-0041, ADR-0044, ADR-0045, ADR-0046 (accepted) | Draft |
-| [Owner tool](owner-commands.md) | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person, setup of a Pod | ADR-0009, ADR-0014, ADR-0028, ADR-0031 | ADR-0031, ADR-0035, ADR-0039, ADR-0041, ADR-0042, ADR-0044, ADR-0045, ADR-0046 (accepted) | Draft |
+| [Pod layout and documents](pod-layout.md) | Paths and formats of topic containers, group documents, the block per group in an ACL and its reference property, grant directories, role views, address book, list of shared topics, topic list, `privacy.md` | ADR-0002, ADR-0003, ADR-0004, ADR-0007, ADR-0014 | ADR-0004, ADR-0021, ADR-0035 (accepted) | Accepted |
+| [Memory item vocabulary](memory-item.md) | Namespace, JSON-LD context, terms and their types | ADR-0011, ADR-0029, ADR-0030 | ADR-0030, ADR-0037, ADR-0045 to ADR-0047 (accepted) | Accepted |
+| [Profile and agents](profile-and-agents.md) | How a profile names the default agent and the contact agent; properties that link person and agent; agent documents; creating, checking and removing an agent; sign-in | ADR-0005, ADR-0007, ADR-0008, ADR-0023 | ADR-0021, ADR-0030, ADR-0031 (accepted) | Accepted |
+| [MCP tools](mcp-tools.md) | Parameters, results, errors and descriptions of `remember`, `recall`, `promote`; elicitation messages; limits of `recall` as user settings; the search interface | ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0029, ADR-0030 | ADR-0032, ADR-0036, ADR-0039, ADR-0040, ADR-0041, ADR-0044, ADR-0045, ADR-0046 (accepted) | Accepted |
+| [Owner tool](owner-commands.md) | One run: order of comparisons, review before a grant, status of unfinished changes, CLI commands, sign-in of the person, setup of a Pod | ADR-0009, ADR-0014, ADR-0028, ADR-0031 | ADR-0031, ADR-0035, ADR-0039, ADR-0041, ADR-0042, ADR-0044, ADR-0045, ADR-0046 (accepted) | Accepted |
 | [Demo and interface design](demo-design.md) | The demo's design language (stage, colour per person, glass, orbs, the flow of drops, labels, motion) and its 90-second story with the event behind each step; eleven reference drafts | ADR-0038 | ADR-0004, ADR-0014, ADR-0021, ADR-0029, ADR-0033, ADR-0045, ADR-0046 (accepted); ADR-0049 (proposed, PR #148), ADR-0050, ADR-0051 (proposed) | Draft, 2026-11-25 |
 | Messages between contact agents | Format, vocabulary, reasons for refusal | ADR-0018, ADR-0019 | #42 | Not started, after the prototype |
 

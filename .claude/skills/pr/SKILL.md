@@ -43,6 +43,10 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    `gh pr create --title "..." --body-file - --reviewer <other student>`
    (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
+   A PR that changes only specifications with `risk: low` may be merged
+   by its author without that review (`docs/agents/documentation.md`,
+   "Who does what"); say so in the hand-over. The agent still never
+   merges.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
    that is not on the board yet:

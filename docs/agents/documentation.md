@@ -118,11 +118,21 @@ Rules:
 ## Who does what
 
 - The students decide, accept ADRs and approve pull requests.
-- A specification needs one student's approval of its pull request,
-  not both: with that approval it is accepted and may be merged. Its
-  details are settled in that pull request and are not put to both
-  students. Accepting an ADR still needs both
-  (`docs/agents/adr-workflow.md`).
+- **Specifications need one student, not both.** This is the one home
+  of this rule; other documents link here.
+  - A pull request that changes only specifications (`docs/spec/`) and
+    has `risk: low` in its `kp:meta` header (`docs/agents/metadata.md`)
+    may be merged by its author, after the agent reviews of `AGENTS.md`
+    section 4. Any other specification change is approved by the other
+    student, as every pull request is. In neither case are its details
+    put to both students one by one.
+  - The student who merges or approves settles the details there, but
+    only details no ADR has to decide (rule 1). An agent settles none;
+    it marks what it filled in as an **Assumption**.
+  - A merged specification is accepted, as far as the ADRs it rests on
+    are (rule 4); `docs/spec/README.md` lists it as accepted.
+  - A student merges; an agent never does. Accepting an ADR still needs
+    both students (`docs/agents/adr-workflow.md`).
 - Agents propose options, draft documents and run the checks. An agent
   never decides an architectural question, never turns an open question
   into a decision, and never sets an ADR to `accepted`

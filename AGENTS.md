@@ -105,8 +105,10 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 - **Pull requests:** every change goes through a PR reviewed by the other
   student (requested automatically via `.github/CODEOWNERS`; GitHub only
   enforces CODEOWNERS in private repos on paid plans, so request the review
-  manually if no request appears). Agents never
-  merge. Merges are merge commits, no squash. The body starts with the
+  manually if no request appears). One exception: a PR that changes
+  only specifications with `risk: low` may be merged by its author
+  after the agent reviews below (`docs/agents/documentation.md`, "Who
+  does what"). Agents never merge. Merges are merge commits, no squash. The body starts with the
   hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
   closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
