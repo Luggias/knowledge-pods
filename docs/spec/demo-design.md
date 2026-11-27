@@ -1,5 +1,5 @@
 ---
-summary: How the demo looks and moves (tasks D.2 and D.2b) - one design language (dark stage, colour per person, glass, iridescent agent orbs, a liquid drop on a hairline for everything that moves, a line only where access exists, English text) and the story of the demo, each step bound to the real event that triggers it; eleven reference drafts in demo-design/; the same language is a proposal for the product's interface once #65 is decided.
+summary: How the demo looks and moves (tasks D.2 and D.2b) - one design language (dark stage, colour per person, glass, iridescent agent orbs, a liquid drop on a hairline for everything that moves, a line only where access exists, English text) and the story of the demo, each step bound to the real event that triggers it; nine reference drafts in demo-design/; the same language is a proposal for the product's interface once #65 is decided.
 read_when:
   - Building or changing the demo (tasks D.2, D.2b, D.3), its animation or its screens.
   - Designing an interface of the product (owner tool web app, a chat), to start from the same design language.
