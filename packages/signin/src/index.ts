@@ -26,7 +26,8 @@ export type SignInErrorCode =
   | "server-unreachable"
   | "signin-failed"
   | "webid-mismatch"
-  | "credentials-invalid";
+  | "credentials-invalid"
+  | "not-signed-in";
 
 export class SignInError extends Error {
   constructor(
@@ -116,21 +117,43 @@ function readCredentials(path: string): Credentials {
       `${path} is not valid JSON.`,
     );
   }
-  const record = (content ?? {}) as Record<string, unknown>;
+  return checkCredentials(content, path, "credentials-file-invalid");
+}
+
+/**
+ * The five fields of specification 1.3, each a non-empty string, with an
+ * issuer the secret may be sent to; `source` names where they came from
+ * in the message, which never holds the secret.
+ */
+export function checkCredentials(
+  content: unknown,
+  source: string,
+  code: SignInErrorCode,
+  /** Owner credentials entered by hand have no known `resource`. */
+  options: { resourceOptional?: boolean } = {},
+): Credentials {
+  // A copy, so that the caller's object is never changed.
+  const record = {
+    ...(typeof content === "object" && content !== null ? content : {}),
+  } as Record<string, unknown>;
+  if (options.resourceOptional === true && record.resource === undefined)
+    record.resource = "";
   const missing = fields.filter(
-    (field) => typeof record[field] !== "string" || record[field] === "",
+    (field) =>
+      typeof record[field] !== "string" ||
+      (record[field] === "" &&
+        !(field === "resource" && options.resourceOptional === true)),
   );
   if (missing.length > 0) {
-    throw new SignInError(
-      "credentials-file-invalid",
-      `${path} lacks ${missing.join(", ")}.`,
-    );
+    throw new SignInError(code, `${source} lacks ${missing.join(", ")}.`);
   }
-  const credentials = record as unknown as Credentials;
+  const credentials = Object.fromEntries(
+    fields.map((field) => [field, record[field]]),
+  ) as unknown as Credentials;
   if (!safeIssuer(credentials.issuer))
     throw new SignInError(
-      "credentials-file-invalid",
-      `${path} names the issuer ${credentials.issuer}; the secret is sent there, so it must be an https address (http only on this machine).`,
+      code,
+      `${source} names the issuer ${clean(credentials.issuer)}; the secret is sent there, so it must be an https address (http only on this machine).`,
     );
   return credentials;
 }
@@ -233,9 +256,19 @@ async function connect(
  * sign in again when the token expires.
  */
 export async function signIn(path: string): Promise<SignedIn> {
-  const credentials = readCredentials(path);
-  const first = await connect(credentials, path);
-  const connection = renewing(first, () => connect(credentials, path));
+  return signInWith(readCredentials(path), path);
+}
+
+/**
+ * Signs in with credentials already read, for example from the keychain;
+ * `source` names them in messages ("the credentials in <source>").
+ */
+export async function signInWith(
+  credentials: Credentials,
+  source: string,
+): Promise<SignedIn> {
+  const first = await connect(credentials, source);
+  const connection = renewing(first, () => connect(credentials, source));
   // No spread: it would copy `renewalError` once instead of reading it.
   return {
     webId: credentials.webId,
@@ -247,3 +280,6 @@ export async function signIn(path: string): Promise<SignedIn> {
     },
   };
 }
+
+export * from "./config.js";
+export * from "./keychain.js";
