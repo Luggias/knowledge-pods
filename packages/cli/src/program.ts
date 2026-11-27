@@ -64,10 +64,13 @@ class CliError extends Error {
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   const value = values[key];
   if (value !== undefined) {
-    if (!URL.canParse(value))
+    const protocol = URL.canParse(value) ? new URL(value).protocol : "";
+    if (protocol !== "https:" && protocol !== "http:")
       throw new CliError(
         "start-value-invalid",
-        key === "webid" ? "The WebID is no URL." : "The Pod is no URL.",
+        key === "webid"
+          ? "The WebID is no http or https address."
+          : "The Pod is no http or https address.",
       );
     return value;
   }
@@ -134,6 +137,11 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
     throw new CliError(
       "no-issuer",
       `The profile of ${webId} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
+    );
+  if (result.status === "profile-unreadable")
+    throw new CliError(
+      "profile-unreadable",
+      `The profile of ${webId} could not be read (${result.httpStatus}); check the WebID in the start values.`,
     );
   throw accountError(result);
 }

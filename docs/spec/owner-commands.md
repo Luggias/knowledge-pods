@@ -327,6 +327,7 @@ content. Examples:
 | A start value that cannot be used (a broken file, a machine that is no UUID) | `start-value-invalid` | Names the file and the key, never a secret | 1 |
 | The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
+| The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
 | The account interface names an address on another server | `account-foreign-address` | Says that nothing was sent there | 1 |
 | `logout --revoke` for credentials entered with `--manual` | `revoke-unavailable` | "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`." | 1 |
 | `kp init` stopped at a resource (specification 1.2) | `setup-stopped` | Names the resource and why; running `kp init` again continues | 1 |

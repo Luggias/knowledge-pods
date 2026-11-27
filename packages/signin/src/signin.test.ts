@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, inject, test, vi } from "vitest";
 import { localServer } from "../../../test/local-server.js";
-import { signIn, SignInError } from "./index.js";
+import { signIn, SignInError, signInWith } from "./index.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -257,3 +257,26 @@ test("a FIFO at the path is refused without hanging", async () => {
   const error = await errorOf(signIn(path));
   expect(error.code).toBe("credentials-file-unreadable");
 });
+
+test.each([
+  ["an empty id", { id: "" }],
+  ["an issuer that is no https address", { issuer: "http://pod.example/" }],
+])(
+  "signInWith refuses credentials with %s before anything is sent",
+  async (_, wrong) => {
+    const error = await errorOf(
+      signInWith(
+        {
+          webId: owner.webId,
+          issuer: owner.issuer,
+          id: owner.id,
+          secret: owner.secret,
+          resource: owner.resource,
+          ...wrong,
+        },
+        "the test",
+      ),
+    );
+    expect(error.code).toBe("credentials-invalid");
+  },
+);

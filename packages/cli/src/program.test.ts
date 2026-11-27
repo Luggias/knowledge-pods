@@ -349,6 +349,9 @@ test("--manual checks the credentials before it stores them, so a mistyped secre
   expect(await run(["owner", "login", "--manual", "--json"], h.deps)).toBe(1);
 
   expect(h.keychain.get(member.webId)).toBe(before);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "credentials-invalid" },
+  });
   expect([...h.out, ...h.err].join("\n")).not.toContain("a-mistyped-secret");
   await revoke(stored(h));
 });
@@ -463,6 +466,60 @@ test("kp init says which ACLs that existed differ from the layout", async () => 
 
   expect(await run(["init"], h.deps)).toBe(0);
   expect(h.err.join("\n")).toContain(`${kp}settings/.acl`);
+  await revoke(stored(h));
+});
+
+test("a profile that cannot be read is named with the WebID and the server's status", async () => {
+  const server = await localServer((_, response) => {
+    response.writeHead(404).end();
+  });
+  try {
+    const webId = `${server.url}profile#me`;
+    const h = harness({ config: { webid: webId } });
+
+    expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+    const { error } = JSON.parse(h.out.join("")) as {
+      error: { code: string; message: string };
+    };
+    expect(error.code).toBe("profile-unreadable");
+    expect(error.message).toContain(webId);
+    expect(error.message).toContain("404");
+    expect(h.asked).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test.each([["mailto:julia@example.test"], ["urn:example:julia"]])(
+  "a WebID start value %s that is no http address cannot be used",
+  async (webid) => {
+    const h = harness({ config: { webid, pod: podRoot() } });
+
+    expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.join(""))).toMatchObject({
+      error: { code: "start-value-invalid" },
+    });
+  },
+);
+
+test("a Pod that refuses the owner after the login is reported, and kp init stops there", async () => {
+  // The reader's Pod: signed in as the member, it is not the owner's.
+  const pod = `${base}reader/`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "login-check-failed" },
+  });
+
+  h.out.length = 0;
+  expect(await run(["init", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "setup-stopped" },
+  });
   await revoke(stored(h));
 });
 

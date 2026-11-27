@@ -87,17 +87,25 @@ export async function readIssuer(
   fetchFn: typeof fetch,
   webId: string,
 ): Promise<
-  { status: "ok"; issuer: string } | { status: "no-issuer" } | AccountFailure
+  | { status: "ok"; issuer: string }
+  | { status: "no-issuer" }
+  /** The profile answered with an error or a redirect. */
+  | { status: "profile-unreadable"; httpStatus: number }
+  | { status: "unreachable" }
 > {
   const document = new URL(webId);
   document.hash = "";
   const result = await read(fetchFn, document.href, { accept: "text/turtle" });
   if (result.status === "unreachable") return { status: "unreachable" };
-  if (result.status !== "ok")
-    return {
-      status: "failed",
-      httpStatus: "httpStatus" in result ? result.httpStatus : 0,
-    };
+  if (result.status !== "ok") {
+    const httpStatus = {
+      "not-found": 404,
+      forbidden: 403,
+      unauthorized: 401,
+      failed: "httpStatus" in result ? result.httpStatus : 0,
+    }[result.status];
+    return { status: "profile-unreadable", httpStatus };
+  }
   let issuers: string[];
   try {
     issuers = new Parser({ baseIRI: document.href })

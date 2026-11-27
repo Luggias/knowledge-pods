@@ -182,9 +182,14 @@ export async function signIn(path: string): Promise<SignedIn> {
  * `source` names them in messages ("the credentials in <source>").
  */
 export async function signInWith(
-  credentials: Credentials,
+  given: Credentials,
   source: string,
 ): Promise<SignedIn> {
+  // Checked here too, so that no caller sends a secret to an issuer it
+  // may not go to, or signs in with a field missing.
+  const credentials = checkCredentials(given, source, "credentials-invalid", {
+    resourceOptional: true,
+  });
   const first = await connect(credentials, source);
   const connection = renewing(first, () => connect(credentials, source));
   // No spread: it would copy `renewalError` once instead of reading it.

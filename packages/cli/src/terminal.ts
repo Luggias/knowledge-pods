@@ -105,7 +105,9 @@ export function fromTerminal(
     });
   return new Promise((resolve, reject) => {
     let answer = "";
-    let escape = false;
+    // Inside the escape sequence of a key: "esc" right after Esc, "csi"
+    // after Esc [ until its final byte, "ss3" after Esc O for one byte.
+    let escape: "none" | "esc" | "csi" | "ss3" = "none";
     const done = () => {
       input.off("data", onData);
       input.setRawMode(false);
@@ -115,9 +117,18 @@ export function fromTerminal(
     const onData = (chunk: Buffer | string) => {
       for (const char of chunk.toString()) {
         const code = char.codePointAt(0) ?? 0;
-        if (escape) {
-          // An escape sequence ends with a letter or a tilde.
-          if (/[A-Za-z~]/.test(char)) escape = false;
+        if (escape === "esc") {
+          // Esc [ and Esc O start a key's sequence; any other character
+          // after Esc is a key with Alt, and dropped with it.
+          escape = char === "[" ? "csi" : char === "O" ? "ss3" : "none";
+          continue;
+        }
+        if (escape === "csi") {
+          if (code >= 0x40 && code <= 0x7e) escape = "none";
+          continue;
+        }
+        if (escape === "ss3") {
+          escape = "none";
           continue;
         }
         if (char === "\r" || char === "\n") {
@@ -138,7 +149,7 @@ export function fromTerminal(
           continue;
         }
         if (code === 27) {
-          escape = true;
+          escape = "esc";
           continue;
         }
         if (code === 127 || code === 8) {
@@ -148,6 +159,9 @@ export function fromTerminal(
         if (code < 32) continue;
         answer += char;
       }
+      // Esc at the end of what arrived is a key of its own: the next
+      // chunk is no sequence.
+      if (escape === "esc") escape = "none";
     };
     input.setRawMode(true);
     input.resume();
