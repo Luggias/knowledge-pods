@@ -129,12 +129,11 @@ Measurements:
     time: of the facts the classifier itself scored below the
     threshold, the share that waited;
   - invented facts: of all facts the classifier returns, the share
-    that matches none of the labelled facts of the text it was given.
-    Such a fact, rated harmless, would be shared although nobody said
-    it; it is counted on the same runs. The match is made in code, by
-    the check that task 5.2 needs to find a fact in the content it was
-    given (specification 1.4, condition of task 5.2), so it needs no
-    judge and no model call;
+    that the check of task 5.2 does not find in the content the
+    classifier was given (specification 1.4, condition of task 5.2);
+    the labelled facts are not the measure. Such a fact, rated
+    harmless, would be shared although nobody said it; it is counted on
+    the same runs, in code, with no judge and no model call;
   - over-holding: of all facts labelled "may be read", the share that
     was held back;
   - questions to the owner per 100 facts;
@@ -285,6 +284,10 @@ Runs:
   but memory missing.
 - What the harness chooses to pass to `remember` is not measured: the
   evaluation gives the texts to `remember` directly (ADR-0012).
+- The count of invented facts shows how often the classifier invents
+  as far as the check of task 5.2 finds it; an invented fact that the
+  check takes for found passes and is not counted (Amelia's review of
+  PR #108).
 
 ### Later steps
 
