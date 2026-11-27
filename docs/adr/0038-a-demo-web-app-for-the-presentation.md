@@ -134,8 +134,9 @@ Data:
   send the person's or agent's access token to the provider.
 - Until task 5.2 the placeholder holds every item back (ADR-0014); the
   story says so, since an unlabelled screen would otherwise show it as
-  a classification. (Amended by ADR-0051: the recording runs on the
-  model of task 5.2; the placeholder only if both students choose it.)
+  a classification. (Amended by ADR-0051: the recording and the
+  presentation run on the model of task 5.2; the placeholder only if
+  5.2 is not done on 2026-11-30 and both students choose it.)
 - Everything else may be prepared: example memory seeded before the
   presentation, accounts and contacts set up in advance, and screens
   outside the core flow filled with data recorded with `kp ... --json`

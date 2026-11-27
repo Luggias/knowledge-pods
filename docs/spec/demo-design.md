@@ -297,7 +297,9 @@ As ADR-0051 decides:
   recordings for the film are made from such runs and cut to remove waiting
   (classification, writes to the Pod). Before each run a reset script
   removes the memories, Jonas's access to Work and its entry in the
-  list of shared topics, keeps everything else (profiles, agents,
+  list of shared topics (the access and the entry through the owner
+  tool, as `kp share remove` does, since only the owner tool writes
+  access, ADR-0009), keeps everything else (profiles, agents,
   topics, `privacy.md` with Work not in `always_ask`, contacts), and
   stores the prepared memories again through the library. It runs only
   against the local Solid server, signed in with the demo's test
@@ -345,17 +347,11 @@ harness (Open points).
   shot is not yet written down, and the storyboard is not in the
   repository (Amelia's review of PR #151; #128).
 
-- **The review as a sheet, not a station.** ADR-0038 has a memory held
-  back for review stop at the review and move on when released. Here
-  the review is the sheet of step 4 and a waiting memory is shown by a
-  ring on its dot. This differs from ADR-0038; ADR-0050 amends it, as
-  ADR-0051 does for how the demo runs. Settled for the ADRs: both were
-  accepted on 2026-11-27; what is left is that both students accept
-  this specification (#126). Amelia said yes to ADR-0050, and to the adapter and the
-  continuous run of ADR-0051 (review of PR #151, 2026-11-26), and
-  confirmed the derived points: the type scale, the motion durations,
-  the time budget (dropped after her review), the memory card as display only, the orb's two
-  states and Lena's surname.
+- **Accepting this specification** (#126): both students still have to
+  accept it. Amelia confirmed the derived points in her review of PR
+  #151 (2026-11-26): the type scale, the motion durations, the time
+  budget (dropped after her review), the memory card as display only,
+  the orb's two states and Lena's surname.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts
