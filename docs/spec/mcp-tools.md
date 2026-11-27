@@ -51,7 +51,9 @@ specification 1.3.
   code `invalid-input`; its message names the parameter and the bound
   it broke, never the value received (which may hold a secret, since
   the secret check of `remember` runs after it), so that the model can
-  correct the call: MCP
+  correct the call; for a parameter the schema does not name, the
+  message lists the parameters of the tool and does not repeat the
+  key: MCP
   (2025-11-25) counts input validation errors as tool execution
   errors. Protocol errors are left to the MCP SDK: an unknown tool, a
   malformed request.
@@ -89,7 +91,7 @@ before a write; a tool parameter can only narrow within them.
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
-| `recall.returnAllUpTo` | integer, 1 to 1000 | 30 | Up to this many valid items in the searched containers, all are returned; above it, the full-text search selects (ADR-0017) |
+| `recall.returnAllUpTo` | integer, 1 to 1000 | 30 | Up to this many valid items in the searched containers, the own confirmed rules not counted, all are returned; above it, the full-text search selects (ADR-0017) |
 | `recall.defaultLimit` | integer, 1 to `maxLimit` | 10 | Items returned when the call gives no `limit`, above `returnAllUpTo` |
 | `recall.maxLimit` | integer, 1 to 200 | 50 | Largest `limit` a call may ask for |
 | `recall.maxResultChars` | integer, 1000 to 100000 | 8000 | Upper bound on the characters of `content` in one result |
@@ -357,7 +359,7 @@ Input:
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `query` | string, 1 to 1000 characters | yes | What to look for |
-| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
+| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; an own item in `/memory/private/`, which is no topic, counts by its own `topic`, so that what waits for a named topic stays visible to the owner's agent; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
 | `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored |
 
 Steps (ADR-0017): work out the containers (own topics and
@@ -377,18 +379,24 @@ Selection:
   count first towards `recall.maxResultChars`, since a rule cut from
   the result is silently not followed.
 - If the other valid items number at most `recall.returnAllUpTo`, all
-  are candidates, ordered by date, newest first.
+  are candidates, ordered by date, newest first. Proposed rules are
+  among these other items: they are counted, searched and limited like
+  them, since every procedural item is held back first (ADR-0029) and
+  waiting ones would otherwise fill the result.
 - Otherwise the search interface (below) selects at most `limit` of
   them, ordered by relevance, then date (ADR-0012).
 - Items are then added in that order until `recall.maxResultChars`
   characters of `content` are reached. The first item that does not
-  fit whole is cut to the characters left, ends with `[cut]`, and the
-  result carries `result-cut`; every item after it is counted as
-  `omitted`. So an item longer than the whole budget still comes back,
-  in part.
+  fit whole is cut so that it ends with `[cut]` and fills the
+  characters left, the marker included, and the result carries
+  `result-cut`; every item after it is counted as `omitted`. So an
+  item longer than the whole budget still comes back, in part. When
+  five characters or fewer are left, that item is omitted instead and
+  nothing is cut.
 - Procedural items of the own Pod: confirmed ones in a topic container
   are `rules`; waiting ones in `/memory/private/` are `proposedRules`;
-  declined ones are never returned.
+  declined ones are never returned. A declined item of another type
+  stays the owner's own and is returned like any other own item.
 - The name of a container in another owner's Pod is shown to the model
   as its topic only if it passes the identifier rule of specification
   1.2; otherwise the topic is shown as `null`.
@@ -516,7 +524,7 @@ container.
 | Code | When | State after |
 |---|---|---|
 | `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032) | Nothing written |
-| `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
+| `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |
@@ -668,6 +676,27 @@ recall(query: "how do we merge", topics: ["work"])
   sentence out, which nothing reports, or join the parts of a secret
   that the check of step 1 (ADR-0032) did not see. Proposal: run the
   secret check again on each fact's `content` before it is written.
+- **Confirmed** (Lukas and Amelia, 2026-11-27, PR #155), for
+  `recall`: with `topics`, an own item in `/memory/private/` counts by
+  its own `topic`; proposed rules are counted, searched and limited
+  with the other items, and only confirmed rules are always
+  candidates; the cut item with its marker stays within
+  `recall.maxResultChars`; a declined item that is not procedural is
+  returned; an unknown parameter gets a message of its own.
+- **Open, to decide by both** (review of PR #155): `recall` fetches
+  every own container also when `topics` is given, and narrows after
+  it has dropped the items that are not valid, because the item that
+  replaces another may lie in another container (ADR-0016). ADR-0017
+  (steps 2 to 4), "Steps" above and `docs/architecture/data-flows.md`
+  say the opposite order: narrow first, then fetch. Either ADR-0017 is
+  amended, or the code narrows first and a replaced item can come back
+  when `topics` names only its container.
+- **Open** (#137, review of PR #155): the search does unbounded work
+  on a query of many short terms, since every term is matched by
+  prefix and fuzzily (ADR-0036); 500 one-letter terms took 6 s and
+  1.6 GB at 5,000 items. Repeated terms are dropped; a lower bound on
+  the length of a term matched by prefix, or a cap on terms, would
+  change a setting of ADR-0036.
 
 ## Not verified
 

@@ -1,5 +1,7 @@
 // remember, recall, promote, classification, the hold-back rule (ADR-0027).
 // A library: runs in Node and in a browser, never signs in or reads files.
+export * from "./recall.js";
+export * from "./search.js";
 export {
   classify,
   placeholderClassifier,

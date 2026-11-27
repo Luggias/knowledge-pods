@@ -1,0 +1,447 @@
+// `recall` over the own Pod (task 2.2): specification 1.4, "recall",
+// built on ADR-0012 (what it returns), ADR-0016 (valid items only),
+// ADR-0017 (fetch per request, nothing kept), ADR-0029 (rules and
+// proposed rules), ADR-0041 (an item at two addresses during a rename)
+// and ADR-0045 (an item without a topic). Reading the Pods of others
+// follows with task 4.4; `others` and `unreachable` stay empty here.
+import {
+  isTopicIdentifier,
+  list,
+  parseItem,
+  read,
+  type MemoryItem,
+  type Refusal,
+} from "@knowledge-pods/core";
+import { z } from "zod";
+import { search } from "./search.js";
+
+/** The user settings that bound `recall` (specification 1.4). */
+export interface RecallSettings {
+  returnAllUpTo: number;
+  defaultLimit: number;
+  maxLimit: number;
+  maxResultChars: number;
+}
+
+export const defaultRecallSettings: RecallSettings = {
+  returnAllUpTo: 30,
+  defaultLimit: 10,
+  maxLimit: 50,
+  maxResultChars: 8000,
+};
+
+export interface RecallInput {
+  query: string;
+  topics?: string[];
+  limit?: number;
+}
+
+export interface RecallContext {
+  /** Signed in as the owner's agent; the library never signs in. */
+  fetch: typeof fetch;
+  /** The address of `<kp>memory/` in the own Pod. */
+  memory: string;
+  settings: RecallSettings;
+  /**
+   * Renames that are pending, old topic to new one, from the topic
+   * list (`kp:renamedTo`, specification 1.2). An item that lies under
+   * both names is returned once, under the new one.
+   */
+  pendingRenames?: ReadonlyMap<string, string>;
+  /**
+   * Warnings the memory server found when it started, such as
+   * `settings-defaults`; they are part of every result.
+   */
+  warnings?: readonly string[];
+}
+
+/** An item as `recall` returns it. */
+export interface RecalledItem {
+  identifier: string;
+  content: string;
+  /** Null for an own item that waits without a topic (ADR-0045). */
+  topic: string | null;
+  memoryType: "semantic" | "episodic" | "procedural";
+  author: string;
+  /** `occurredAt` of an episodic item, else `prov:generatedAtTime`. */
+  date: string;
+}
+
+export interface RecallOutput {
+  own: {
+    facts: RecalledItem[];
+    episodes: RecalledItem[];
+    rules: RecalledItem[];
+    proposedRules: RecalledItem[];
+  };
+  others: never[];
+  omitted: number;
+  unreachable: never[];
+  warnings: string[];
+}
+
+export type RecallResult =
+  /**
+   * `invalidItems`: how many items failed a check of specification 1.1
+   * and were left out, for the text the memory server renders.
+   */
+  | { status: "ok"; output: RecallOutput; invalidItems: number }
+  | {
+      status: "error";
+      code: "invalid-input" | "own-pod-unreachable";
+      message: string;
+    };
+
+const topicIdentifier = z.string().refine(isTopicIdentifier);
+
+/** The input of `recall`, bounded by the settings. */
+export const recallInputSchema = (settings: RecallSettings) =>
+  z.strictObject({
+    query: z.string().min(1).max(1000),
+    topics: z.array(topicIdentifier).min(1).max(20).optional(),
+    limit: z.number().int().min(1).max(settings.maxLimit).optional(),
+  });
+
+// The ranges of "User settings" (specification 1.4). The memory server
+// reads the preferences document and falls back to the defaults; a
+// settings object outside the ranges is a bug of the caller.
+const recallSettingsSchema = z
+  .object({
+    returnAllUpTo: z.number().int().min(1).max(1000),
+    defaultLimit: z.number().int().min(1),
+    maxLimit: z.number().int().min(1).max(200),
+    maxResultChars: z.number().int().min(1000).max(100000),
+  })
+  .refine((settings) => settings.defaultLimit <= settings.maxLimit);
+
+const bounds = (settings: RecallSettings): Record<string, string> => ({
+  query: "a string of 1 to 1000 characters",
+  topics: "1 to 20 topic identifiers",
+  limit: `an integer from 1 to ${settings.maxLimit}`,
+});
+
+// An item with where it lies.
+interface Found {
+  item: MemoryItem;
+  /** The name of its container: a topic, or `private`. */
+  container: string;
+}
+
+class Unreachable extends Error {}
+
+// A refusal in the own Pod that is not "does not exist" means the Pod
+// cannot be read: no answer, 401, 403 or an error of the server.
+function reachable<T extends { status: string }>(
+  result: T | Refusal,
+): Exclude<T, Refusal> | null {
+  if (result.status === "not-found") return null;
+  if (
+    result.status === "unreachable" ||
+    result.status === "unauthorized" ||
+    result.status === "forbidden" ||
+    result.status === "failed"
+  )
+    throw new Unreachable();
+  return result as Exclude<T, Refusal>;
+}
+
+// Runs `task` on every value, a few at a time. Nothing bounds how many
+// items a Pod holds or how long it takes to answer (#137).
+async function each<T, R>(
+  values: readonly T[],
+  task: (value: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  // After a failure nothing more is started: the call is over.
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < values.length) {
+      const index = next++;
+      try {
+        results[index] = await task(values[index]);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return results;
+}
+
+const date = (item: MemoryItem) =>
+  item.memoryType === "episodic" && item.occurredAt !== undefined
+    ? item.occurredAt
+    : item["prov:generatedAtTime"];
+
+// Newest first; the identifier settles a tie, so that the order is the
+// same on every call.
+const newestFirst = (a: MemoryItem, b: MemoryItem) =>
+  Date.parse(date(b)) - Date.parse(date(a)) ||
+  a.identifier.localeCompare(b.identifier);
+
+// One copy per identifier (ADR-0041): of two, the one under the new
+// name of a pending rename, else the one in `private` (the copy
+// ADR-0016 keeps), else the first by container name.
+function oncePerIdentifier(
+  found: Found[],
+  renames: ReadonlyMap<string, string>,
+): Found[] {
+  const newNames = new Set(renames.values());
+  const rank = (entry: Found) =>
+    newNames.has(entry.container) ? 0 : entry.container === "private" ? 1 : 2;
+  const kept = new Map<string, Found>();
+  for (const entry of found) {
+    const other = kept.get(entry.item.identifier);
+    if (
+      other === undefined ||
+      rank(entry) < rank(other) ||
+      (rank(entry) === rank(other) &&
+        entry.container.localeCompare(other.container) < 0)
+    )
+      kept.set(entry.item.identifier, entry);
+  }
+  return [...kept.values()];
+}
+
+// Valid items only (ADR-0016): not withdrawn, and not named in
+// `supersedes` by an item that replaces. A withdrawn new version
+// replaces nothing, so the version before it is valid again; neither
+// does one that waits or was declined: "a new version passes the normal
+// check while the old one holds", and a declined one leaves the old one
+// in place. Otherwise a `remember` could take a confirmed rule out of
+// effect without the owner (ADR-0029).
+function valid(found: Found[]): Found[] {
+  const live = found.filter((entry) => entry.item.invalidatedAt === undefined);
+  // Nothing in `private` replaces: what lies there waits or was
+  // declined, also when its `confirmation` is missing against
+  // invariant 5 of specification 1.1.
+  const replaced = new Set(
+    live.flatMap((entry) =>
+      entry.item.supersedes === undefined ||
+      entry.item.confirmation !== undefined ||
+      entry.container === "private"
+        ? []
+        : [entry.item.supersedes],
+    ),
+  );
+  return live.filter((entry) => !replaced.has(entry.item.identifier));
+}
+
+/**
+ * Returns what the own Pod holds for `input.query`: the own rules, then
+ * all other valid items if they are few, else those the search selects.
+ * Nothing is kept between calls.
+ */
+export async function recall(
+  input: RecallInput,
+  context: RecallContext,
+): Promise<RecallResult> {
+  const { settings } = context;
+  if (!recallSettingsSchema.safeParse(settings).success)
+    throw new TypeError("the settings of recall are outside their ranges");
+  const parsed = recallInputSchema(settings).safeParse(input);
+  if (!parsed.success) {
+    const { issues } = parsed.error;
+    // A key the schema does not name has no path, so it gets a message
+    // of its own, which lists the parameters and does not repeat the key.
+    if (issues.some((issue) => issue.code === "unrecognized_keys"))
+      return {
+        status: "error",
+        code: "invalid-input",
+        message: "unknown parameter; the parameters are query, topics, limit",
+      };
+    // The message names the parameter and its bound, never the value.
+    const parameter = String(issues[0]?.path[0] ?? "query");
+    const bound = bounds(settings)[parameter] ?? "as the input schema says";
+    return {
+      status: "error",
+      code: "invalid-input",
+      message: `${parameter} must be ${bound}`,
+    };
+  }
+  const { query, topics, limit } = parsed.data;
+  const renames = context.pendingRenames ?? new Map<string, string>();
+  // During a pending rename the old and the new name are one topic
+  // (ADR-0041): the copy that is returned lies under the new name, and
+  // an item the rename has not reached yet still lies under the old
+  // one, or waits in `private` with the old `topic`.
+  const wanted =
+    topics === undefined
+      ? null
+      : new Set(
+          topics.flatMap((topic) => [
+            topic,
+            ...[...renames].flatMap(([from, to]) =>
+              from === topic ? [to] : to === topic ? [from] : [],
+            ),
+          ]),
+        );
+
+  let found: Found[];
+  let invalidItems = 0;
+  try {
+    // The containers: `private` and every container whose name, as the
+    // server writes it, is a topic identifier (specification 1.2);
+    // anything else in the folder is no topic and is not read. All of
+    // them are fetched, also with `topics` given: which item is valid
+    // follows from links that may lie in another container (ADR-0016),
+    // so narrowing comes after.
+    const folder = reachable(await list(context.fetch, context.memory));
+    const containers =
+      folder?.status !== "ok"
+        ? []
+        : folder.members
+            .filter((member) => member.endsWith("/"))
+            .map((member) => ({
+              url: member,
+              name: member.slice(0, -1).split("/").pop()!,
+            }))
+            .filter(
+              ({ name }) =>
+                name === "private" || topicIdentifier.safeParse(name).success,
+            );
+    const perContainer = await each(containers, async ({ url, name }) => {
+      const listing = reachable(await list(context.fetch, url));
+      if (listing?.status !== "ok") return [];
+      const items = listing.members.filter((member) => !member.endsWith("/"));
+      return each(items, async (address): Promise<Found | "invalid" | null> => {
+        const resource = reachable(await read(context.fetch, address));
+        // Gone since the listing: nothing to return.
+        if (resource === null) return null;
+        const check = parseItem(resource.body, address);
+        return check.ok ? { item: check.item, container: name } : "invalid";
+      });
+    });
+    const read_ = perContainer.flat();
+    invalidItems = read_.filter((entry) => entry === "invalid").length;
+    found = read_.filter(
+      (entry): entry is Found => entry !== null && entry !== "invalid",
+    );
+  } catch (error) {
+    if (!(error instanceof Unreachable)) throw error;
+    return {
+      status: "error",
+      code: "own-pod-unreachable",
+      message: "The own Pod does not answer or refuses the sign-in.",
+    };
+  }
+
+  // Narrowed to the named topics: a topic container by its name, an
+  // item in `private`, which is no topic, by its own `topic`.
+  const candidates = valid(oncePerIdentifier(found, renames)).filter(
+    ({ item, container }) =>
+      wanted === null ||
+      (container === "private"
+        ? item.topic !== undefined && wanted.has(item.topic)
+        : wanted.has(container)),
+  );
+
+  // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
+  // topic container and are rules; waiting ones in `private` are
+  // proposed rules; declined ones are never returned. Only the rules
+  // are always candidates. A proposed rule is one of the other valid
+  // items: every procedural item is held back first, so they pile up
+  // until the owner confirms them, and outside the limits they would
+  // fill the result and push out every fact.
+  const procedural = candidates.filter(
+    ({ item }) => item.memoryType === "procedural",
+  );
+  // A held-back item that lies in a topic container against invariant 5
+  // of specification 1.1 is no rule.
+  const rules = procedural.filter(
+    ({ item, container }) =>
+      container !== "private" && item.confirmation === undefined,
+  );
+  const others = candidates.filter(
+    ({ item, container }) =>
+      item.memoryType !== "procedural" ||
+      (container === "private" && item.confirmation === "waiting"),
+  );
+  const byDate = (a: Found, b: Found) => newestFirst(a.item, b.item);
+  rules.sort(byDate);
+  others.sort(byDate);
+
+  // Few items: all of them, newest first. Otherwise the search selects
+  // at most `limit`, by relevance; equal relevance keeps the order by
+  // date the items are given in.
+  let selected = others;
+  if (others.length > settings.returnAllUpTo) {
+    const byIdentifier = new Map(
+      others.map((entry) => [entry.item.identifier, entry]),
+    );
+    selected = search(
+      others.map(({ item }) => ({
+        identifier: item.identifier,
+        content: item.content,
+        tags: item.tags,
+      })),
+      query,
+      limit ?? settings.defaultLimit,
+    ).map((identifier) => byIdentifier.get(identifier)!);
+  }
+
+  // The budget of characters, rules first: a rule cut from the result
+  // would silently not be followed.
+  const output: RecallOutput = {
+    own: { facts: [], episodes: [], rules: [], proposedRules: [] },
+    others: [],
+    omitted: 0,
+    unreachable: [],
+    warnings: [...(context.warnings ?? [])],
+  };
+  if (invalidItems > 0) output.warnings.push("invalid-items");
+  let left = settings.maxResultChars;
+  let cut = false;
+  const marker = "[cut]";
+  const add = (
+    entries: Found[],
+    into: (item: MemoryItem) => RecalledItem[],
+  ) => {
+    for (const { item, container } of entries) {
+      let content = item.content;
+      if (!cut && content.length > left) {
+        // The first item that does not fit whole ends the result. The
+        // marker counts, so the cut item stays within the budget; with
+        // no room for a character before the marker the item is
+        // omitted, not returned as an empty cut.
+        cut = true;
+        if (left > marker.length) {
+          let end = left - marker.length;
+          // Not in the middle of a character that takes two units.
+          if (/[\uD800-\uDBFF]/.test(content[end - 1])) end--;
+          if (end > 0) {
+            content = `${content.slice(0, end)}${marker}`;
+            output.warnings.push("result-cut");
+          } else content = "";
+        } else content = "";
+      } else if (cut) content = "";
+      if (content === "") {
+        output.omitted++;
+        continue;
+      }
+      left -= content.length;
+      into(item).push({
+        identifier: item.identifier,
+        content,
+        // The container decides who reads an item, so its name is the
+        // topic shown; an item in `private` names its own, or none.
+        topic: container === "private" ? (item.topic ?? null) : container,
+        memoryType: item.memoryType,
+        author: item["prov:wasAttributedTo"],
+        date: date(item),
+      });
+    }
+  };
+  add(rules, () => output.own.rules);
+  // In the order of the selection, whatever the type.
+  add(selected, (item) =>
+    item.memoryType === "procedural"
+      ? output.own.proposedRules
+      : item.memoryType === "episodic"
+        ? output.own.episodes
+        : output.own.facts,
+  );
+  return { status: "ok", output, invalidItems };
+}
