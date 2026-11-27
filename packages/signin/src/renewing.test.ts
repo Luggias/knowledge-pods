@@ -353,17 +353,25 @@ test("close during a pending sign-in waits for it and closes the new session", a
   const time = clock();
   let finish: (connection: Connection) => void = () => {};
   let newClosed = false;
+  // Resolves once the sign-in has started, which happens only after the
+  // server answered 401: waiting for it, not for a fixed time, keeps the
+  // test right on a loaded machine.
+  let started: () => void = () => {};
+  const signInStarted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
   const connection = renewing(
     rejected(),
     () =>
       new Promise<Connection>((resolve) => {
         finish = resolve;
+        started();
       }),
     { now: time.now },
   );
   time.advance(600_000);
   const request = connection.fetch(privateNote);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await signInStarted;
   const closing = connection.close();
   finish({
     fetch: globalThis.fetch,
