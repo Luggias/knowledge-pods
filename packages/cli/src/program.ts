@@ -22,6 +22,7 @@ import {
   listClientCredentials,
   ownerCredentialsName,
   issuerOrigin,
+  printable,
   readIssuer,
   setUpPod,
   type Account,
@@ -323,24 +324,6 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
   return response.status;
 }
 
-// Text from a document or a server, without characters that could
-// steer the terminal (controls, and marks that turn the text).
-function printable(text: string): string {
-  return [...text]
-    .filter((char) => {
-      const code = char.codePointAt(0) ?? 0;
-      return !(
-        code < 32 ||
-        (code >= 0x7f && code <= 0x9f) ||
-        code === 0x061c ||
-        (code >= 0x200e && code <= 0x200f) ||
-        (code >= 0x2028 && code <= 0x202e) ||
-        (code >= 0x2066 && code <= 0x2069)
-      );
-    })
-    .join("");
-}
-
 // `kp agent add --default` (specification 1.3, "Creating an agent";
 // task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
 // signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
@@ -534,9 +517,19 @@ async function createDefaultAgent(
           : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
       );
     }
-    // The set of a file that no longer signs in goes with it.
-    if (existing !== null && existing.resource !== "")
-      await deleteClientCredentials(deps.fetch, account, existing.resource);
+    // The set of a file that no longer signs in goes with it; if it cannot
+    // be deleted, the person is told, since no later run knows its id.
+    if (existing !== null && existing.resource !== "") {
+      const gone = await deleteClientCredentials(
+        deps.fetch,
+        account,
+        existing.resource,
+      );
+      if (gone.status !== "ok")
+        deps.err(
+          `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
+        );
+    }
   } finally {
     await accountLogout(deps.fetch, account);
   }

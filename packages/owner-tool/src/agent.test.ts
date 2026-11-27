@@ -232,3 +232,56 @@ _:p a solid:InsertDeletePatch; solid:${verb} { <${accounts.reader.webId}> <${kpN
     await (await patch("deletes")).body?.cancel();
   }
 });
+
+test.each([
+  ["everyone as a class", "acl:agentClass <http://xmlns.com/foaf/0.1/Agent> ;"],
+  ["an origin", "acl:origin <https://app.example> ;"],
+  ["a group", "acl:agentGroup <https://pod.example/groups#team> ;"],
+])(
+  "an #agents block in memory/ that also names %s is not widened by an agent",
+  async (_, extra) => {
+    const kp = await setUp();
+    const url = `${kp}memory/.acl`;
+    const body = [
+      `@prefix acl: <${acl}> .`,
+      `<#owner> a acl:Authorization ; acl:agent <${accounts.member.webId}> ;`,
+      "  acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read, acl:Write, acl:Control .",
+      `<#agents> a acl:Authorization ; ${extra}`,
+      "  acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read, acl:Write .",
+    ].join("\n");
+    const put = await member.fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body,
+    });
+    await put.body?.cancel();
+    expect(put.ok).toBe(true);
+
+    expect(
+      await enterAgent(member.fetch, kp, agentWebId(kp, "default")),
+    ).toEqual({ status: "agents-block-differs", at: url });
+  },
+);
+
+test("an #agents block that governs another container is not used", async () => {
+  const kp = await setUp();
+  const url = `${kp}memory/.acl`;
+  const body = [
+    `@prefix acl: <${acl}> .`,
+    `<#owner> a acl:Authorization ; acl:agent <${accounts.member.webId}> ;`,
+    "  acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read, acl:Write, acl:Control .",
+    "<#agents> a acl:Authorization ; acl:accessTo <../> ; acl:default <../> ;",
+    "  acl:mode acl:Read, acl:Write .",
+  ].join("\n");
+  const put = await member.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body,
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+
+  expect(await enterAgent(member.fetch, kp, agentWebId(kp, "default"))).toEqual(
+    { status: "agents-block-differs", at: url },
+  );
+});

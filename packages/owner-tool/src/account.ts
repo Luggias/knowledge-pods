@@ -317,26 +317,30 @@ export async function linkWebId(
     return { status: "registration-token-required" };
   return {
     status: "link-refused",
-    message: [...message]
-      .filter((char) => {
-        const code = char.codePointAt(0) ?? 0;
-        // No control character (C0, DEL, C1) and no mark that turns or
-        // breaks the text.
-        return !(
-          code < 32 ||
-          (code >= 0x7f && code <= 0x9f) ||
-          code === 0x061c ||
-          code === 0x200e ||
-          code === 0x200f ||
-          code === 0x2028 ||
-          code === 0x2029 ||
-          (code >= 0x202a && code <= 0x202e) ||
-          (code >= 0x2066 && code <= 0x2069)
-        );
-      })
-      .join("")
-      .slice(0, 300),
+    message: printable(message).slice(0, 300),
   };
+}
+
+/**
+ * Text from a server or a document as it may be shown in a terminal:
+ * without control characters (C0, DEL, C1) and without marks that turn
+ * or break the text.
+ */
+export function printable(text: string): string {
+  return [...text]
+    .filter((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return !(
+        code < 32 ||
+        (code >= 0x7f && code <= 0x9f) ||
+        code === 0x061c ||
+        code === 0x200e ||
+        code === 0x200f ||
+        (code >= 0x2028 && code <= 0x202e) ||
+        (code >= 0x2066 && code <= 0x2069)
+      );
+    })
+    .join("");
 }
 
 /** The account's client credentials: their id and the address of each. */

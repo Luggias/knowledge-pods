@@ -217,7 +217,9 @@ file: those are left over from a run that stopped between steps 6
 and 7. A credentials file that signs in and reads `<kp>memory/` skips
 steps 3 to 7, so nothing is asked and no set is created; steps 8 to 10 always
 run, and change nothing when they are done, so that a run after a stop
-in one of them goes on there. A file that no longer works is replaced,
+in one of them goes on there. A stop before the agent can read
+`<kp>memory/` leaves a file that does not count as working, so the next
+run repeats steps 3 to 7 and asks for the account again. A file that no longer works is replaced,
 and its set deleted. Confirmed by Lukas on 2026-11-27 (task 2.0c): the
 run that leaves a working agent alone, and the machine in the name of
 the set (step 6).

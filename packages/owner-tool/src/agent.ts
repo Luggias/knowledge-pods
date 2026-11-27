@@ -294,11 +294,6 @@ export async function enterAgent(
   return { status: "entered" };
 }
 
-/**
- * Names the default agent in the person's profile (step 9) with an N3
- * Patch that inserts one triple and leaves every other one. The profile
- * names exactly one default agent: another one is reported.
- */
 /** The default agents the person's profile names. */
 export async function defaultAgentsOf(
   fetchFn: typeof fetch,
@@ -318,6 +313,11 @@ export async function defaultAgentsOf(
     .map((q) => q.object.value);
 }
 
+/**
+ * Names the default agent in the person's profile (step 9) with an N3
+ * Patch that inserts one triple and leaves every other one. The profile
+ * names exactly one default agent: another one is reported.
+ */
 export async function nameDefaultAgent(
   fetchFn: typeof fetch,
   owner: string,
