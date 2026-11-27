@@ -9,6 +9,7 @@
 import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
 import {
   DataFactory,
+  Parser,
   Writer,
   type NamedNode,
   type Quad,
@@ -71,10 +72,10 @@ const recallDefaults: [term: string, value: number][] = [
   ["recallMaxResultChars", 8000],
 ];
 
-const privacyTemplate = `---
+// The template of ADR-0024; `always_ask` names only topics of the list.
+const privacyTemplate = (ask: string[]) => `---
 confidence_threshold: 0.7
-always_ask:
-${alwaysAsk.map((topic) => `  - ${topic}`).join("\n")}
+always_ask:${ask.length === 0 ? " []" : ask.map((topic) => `\n  - ${topic}`).join("")}
 ---
 
 ## My data
@@ -182,11 +183,37 @@ function podRoot(value: string): string {
   return value;
 }
 
-// The classification endpoint is written as an IRI (specification 1.2).
+// The classification endpoint is written as an IRI (specification 1.2)
+// into a document every agent of the owner reads, where no secret may
+// lie (ADR-0039): an http or https address without a user, query or
+// fragment, which could hold a key. The message never repeats it.
 function endpoint(value: string): string {
-  if (notInIri.test(value) || !URL.canParse(value))
-    throw new TypeError(`${value} is no address of a classification`);
+  const parsed = URL.canParse(value) ? new URL(value) : null;
+  if (
+    notInIri.test(value) ||
+    parsed === null ||
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  )
+    throw new TypeError(
+      "the classification endpoint must be an http or https address without a user, query or fragment",
+    );
   return value;
+}
+
+// The identifiers a topic list names; none for a list that is no Turtle.
+function listedTopics(turtle: string, url: string): string[] {
+  try {
+    return new Parser({ baseIRI: url })
+      .parse(turtle)
+      .filter((q) => q.predicate.value === `${ns.kp}topicIdentifier`)
+      .map((q) => q.object.value);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -235,16 +262,18 @@ export async function setUpPod(
     blocks?: Block[],
   ): Promise<[string, PodSetupStop] | null> => {
     // Community Solid Server 7.3.0 answers a PUT on a container that
-    // exists with 409, whatever the condition, so it is read first.
-    const current = await read(fetchFn, url);
-    if (current.status === "ok") existed.push(url);
-    else if (current.status !== "not-found") return [url, current];
-    else {
+    // exists with 409, whatever the condition, so it is looked at first,
+    // with the HEAD that also names its ACL.
+    let address = await aclAddress(fetchFn, url);
+    if (address.status === "not-found") {
       const stop = await put(url, "", turtleType);
       if (stop !== null) return [url, stop];
-    }
+      if (blocks === undefined) return null;
+      address = await aclAddress(fetchFn, url);
+    } else if (address.status === "ok" || address.status === "no-acl")
+      existed.push(url);
+    else return [url, address];
     if (blocks === undefined) return null;
-    const address = await aclAddress(fetchFn, url);
     if (address.status !== "ok") return [url, address];
     const rest = address.url.slice(url.length);
     if (!address.url.startsWith(url) || rest === "" || /[/?#]/.test(rest))
@@ -271,6 +300,8 @@ export async function setUpPod(
   });
 
   const topicsUrl = `${kp}settings/topics.ttl`;
+  // The topics of the list, once it is read or written.
+  let listed = defaultTopics.map(([identifier]) => identifier);
   const sharedUrl = `${kp}settings/shared-topics.ttl`;
   const preferencesUrl = `${kp}settings/preferences.ttl`;
   const topicQuads = defaultTopics.flatMap(([identifier, label]) => {
@@ -330,13 +361,23 @@ export async function setUpPod(
           modes: ["Read"],
         },
       ]),
-    ...defaultTopics.map(
-      ([identifier]) =>
-        () =>
-          folder(`${kp}memory/${identifier}/`),
-    ),
-    () => folder(`${kp}memory/private/`),
+    // A topic list the owner has is kept, and no default topic comes
+    // back that it lacks: a removed topic loses its container before its
+    // entry (ADR-0024), and a topic is listed exactly when its container
+    // exists (specification 1.2, invariant 4). Without a list, the
+    // containers come first, then their entries.
     async () => {
+      const current = await read(fetchFn, topicsUrl, { accept: turtleType });
+      if (current.status === "ok") {
+        existed.push(topicsUrl);
+        listed = listedTopics(current.body, topicsUrl);
+        return null;
+      }
+      if (current.status !== "not-found") return [topicsUrl, current];
+      for (const [identifier] of defaultTopics) {
+        const stopped = await folder(`${kp}memory/${identifier}/`);
+        if (stopped !== null) return stopped;
+      }
       const stop = await put(
         topicsUrl,
         turtle(topicQuads, topicsUrl, ["kp", "rdfs"]),
@@ -344,6 +385,7 @@ export async function setUpPod(
       );
       return stop === null ? null : [topicsUrl, stop];
     },
+    () => folder(`${kp}memory/private/`),
     async () => {
       const stop = await put(
         sharedUrl,
@@ -354,7 +396,8 @@ export async function setUpPod(
     },
     async () => {
       const url = `${kp}settings/privacy.md`;
-      const stop = await put(url, privacyTemplate, "text/markdown");
+      const ask = alwaysAsk.filter((topic) => listed.includes(topic));
+      const stop = await put(url, privacyTemplate(ask), "text/markdown");
       return stop === null ? null : [url, stop];
     },
     async () => {

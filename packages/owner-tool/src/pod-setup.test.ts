@@ -4,6 +4,7 @@
 // nothing.
 import { Parser } from "n3";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { setUpPod } from "./pod-setup.js";
 
@@ -119,46 +120,75 @@ test("after setup every container, document and ACL of specification 1.2 exists 
   expect(result.existed).toEqual([]);
 });
 
-test("the app folder is the owner's only; memory/ and settings/ name the owner's agents, none yet", async () => {
+test("every ACL holds exactly the blocks of specifications 1.2 and 1.3; the agents' blocks name nobody yet", async () => {
   const pod = podRoot();
   const kp = `${pod}knowledge-pods/`;
   await setUpPod(owner.fetch, { pod, owner: accounts.member.webId });
   const me = accounts.member.webId;
-  const all = [`${acl}Control`, `${acl}Read`, `${acl}Write`];
-
-  const app = await get(owner, `${kp}.acl`);
-  expect(blockOf(app.body, `${kp}.acl`, "owner")).toEqual({
+  const read = `${acl}Read`;
+  const write = `${acl}Write`;
+  const all = [`${acl}Control`, read, write];
+  const ownerBlock = (folder: string) => ({
     agents: [me],
     agentClasses: [],
     modes: all,
-    accessTo: [kp],
-    default: [kp],
+    accessTo: [folder],
+    default: [folder],
   });
-  expect(
-    new Set(quads(app.body, `${kp}.acl`).map((q) => q.subject.value)),
-  ).toEqual(new Set([`${kp}.acl#owner`]));
+  // A block without agents grants nothing; creating an agent enters it
+  // (specification 1.3, step 8).
+  const agentsBlock = (folder: string, modes: string[]) => ({
+    agents: [],
+    agentClasses: [],
+    modes,
+    accessTo: [folder],
+    default: [folder],
+  });
+  const expected: [string, Record<string, object>][] = [
+    [kp, { owner: ownerBlock(kp) }],
+    [
+      `${kp}memory/`,
+      {
+        owner: ownerBlock(`${kp}memory/`),
+        agents: agentsBlock(`${kp}memory/`, [read, write]),
+      },
+    ],
+    [
+      `${kp}settings/`,
+      {
+        owner: ownerBlock(`${kp}settings/`),
+        agents: agentsBlock(`${kp}settings/`, [read]),
+      },
+    ],
+    [
+      `${kp}agents/`,
+      {
+        owner: ownerBlock(`${kp}agents/`),
+        // Everyone reads the documents, nobody but the owner lists them.
+        public: {
+          agents: [],
+          agentClasses: ["http://xmlns.com/foaf/0.1/Agent"],
+          modes: [read],
+          accessTo: [],
+          default: [`${kp}agents/`],
+        },
+      },
+    ],
+  ];
 
-  for (const [folder, modes] of [
-    ["memory/", [`${acl}Read`, `${acl}Write`]],
-    ["settings/", [`${acl}Read`]],
-  ] as const) {
-    const url = `${kp}${folder}.acl`;
+  for (const [folder, blocks] of expected) {
+    const url = `${folder}.acl`;
     const { body } = await get(owner, url);
-    expect(blockOf(body, url, "owner").agents).toEqual([me]);
-    expect(blockOf(body, url, "owner").modes).toEqual(all);
-    // A block without agents grants nothing; creating an agent enters it
-    // (specification 1.3, step 8).
-    expect(blockOf(body, url, "agents")).toEqual({
-      agents: [],
-      agentClasses: [],
-      modes: [...modes],
-      accessTo: [`${kp}${folder}`],
-      default: [`${kp}${folder}`],
-    });
+    const subjects = new Set(quads(body, url).map((q) => q.subject.value));
+    expect(subjects, url).toEqual(
+      new Set(Object.keys(blocks).map((name) => `${url}#${name}`)),
+    );
+    for (const [name, block] of Object.entries(blocks))
+      expect(blockOf(body, url, name), `${url}#${name}`).toEqual(block);
   }
 });
 
-test("nobody else reads the app folder, memory or settings", async () => {
+test("nobody else reads or writes the app folder, memory or settings", async () => {
   const pod = podRoot();
   const kp = `${pod}knowledge-pods/`;
   await setUpPod(owner.fetch, { pod, owner: accounts.member.webId });
@@ -167,12 +197,23 @@ test("nobody else reads the app folder, memory or settings", async () => {
     kp,
     `${kp}memory/`,
     `${kp}memory/health/`,
+    `${kp}settings/`,
     `${kp}settings/privacy.md`,
     `${kp}owner/`,
     `${kp}grants/`,
+    `${kp}role-views/`,
   ]) {
     expect((await get(stranger, url)).status, url).toBe(403);
     expect((await get(null, url)).status, url).toBe(401);
+  }
+  for (const url of [`${kp}memory/health/x.txt`, `${kp}settings/x.txt`]) {
+    const response = await stranger.fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "text/plain" },
+      body: "x",
+    });
+    await response.body?.cancel();
+    expect(response.status, url).toBe(403);
   }
 });
 
@@ -192,14 +233,6 @@ test("agent documents are public to read, but agents/ cannot be listed by others
   expect((await get(null, `${kp}agents/`)).status).toBe(401);
   expect((await get(stranger, `${kp}agents/`)).status).toBe(403);
   expect((await get(owner, `${kp}agents/`)).status).toBe(200);
-  const { body } = await get(owner, `${kp}agents/.acl`);
-  expect(blockOf(body, `${kp}agents/.acl`, "public")).toEqual({
-    agents: [],
-    agentClasses: ["http://xmlns.com/foaf/0.1/Agent"],
-    modes: [`${acl}Read`],
-    accessTo: [],
-    default: [`${kp}agents/`],
-  });
 });
 
 test("the settings hold the ten default topics, an empty list of shared topics, privacy.md and the defaults", async () => {
@@ -277,22 +310,36 @@ test("a second run changes nothing and names everything as existing", async () =
 
   expect(again.status).toBe("set-up");
   expect(again.created).toEqual([]);
-  expect([...again.existed].sort()).toEqual([...everything].sort());
+  // With the topic list in place, the topics' containers are not looked
+  // at again; they are unchanged like everything else.
+  const defaultTopicFolders = topics.map((topic) => `${kp}memory/${topic}/`);
+  expect([...again.existed].sort()).toEqual(
+    everything.filter((url) => !defaultTopicFolders.includes(url)).sort(),
+  );
   const after = await Promise.all(everything.map((url) => get(owner, url)));
   expect(after.map((a) => a.etag)).toEqual(before.map((b) => b.etag));
 });
+
+// The owner's own topic list, written before the setup runs.
+async function ownTopicList(kp: string, identifiers: string[]) {
+  const put = await owner.fetch(`${kp}settings/topics.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: identifiers
+      .map(
+        (id) =>
+          `<#${id}> a <${kpNs}Topic> ; <${kpNs}topicIdentifier> "${id}" .`,
+      )
+      .join("\n"),
+  });
+  expect(put.status).toBe(201);
+}
 
 test("a Pod set up in part is completed, and what the owner wrote stays", async () => {
   const pod = podRoot();
   const kp = `${pod}knowledge-pods/`;
   // The app folder and the owner's own topic list exist; nothing else.
-  const own = "<#work> a <https://knowledge-pods.example/vocab#Topic> .\n";
-  const put = await owner.fetch(`${kp}settings/topics.ttl`, {
-    method: "PUT",
-    headers: { "content-type": "text/turtle" },
-    body: own,
-  });
-  expect(put.status).toBe(201);
+  await ownTopicList(kp, ["work"]);
 
   const result = await setUpPod(owner.fetch, {
     pod,
@@ -305,8 +352,42 @@ test("a Pod set up in part is completed, and what the owner wrote stays", async 
   );
   expect(result.created).toContain(`${kp}.acl`);
   const topicsUrl = `${kp}settings/topics.ttl`;
-  expect(quads((await get(owner, topicsUrl)).body, topicsUrl)).toHaveLength(1);
+  expect(quads((await get(owner, topicsUrl)).body, topicsUrl)).toHaveLength(2);
   expect((await get(stranger, kp)).status).toBe(403);
+});
+
+test("with a topic list of the owner, no default topic comes back that the list lacks", async () => {
+  // A topic the owner removed loses its container first, then its entry
+  // (ADR-0024); a later setup must not bring the container back, so
+  // that a topic is listed exactly when its container exists
+  // (specification 1.2, invariant 4).
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  await ownTopicList(kp, ["work", "health"]);
+
+  await setUpPod(owner.fetch, { pod, owner: accounts.member.webId });
+
+  for (const topic of ["food", "finances", "personal"])
+    expect((await get(owner, `${kp}memory/${topic}/`)).status, topic).toBe(404);
+  expect((await get(owner, `${kp}memory/private/`)).status).toBe(200);
+  // privacy.md names only topics of the list (ADR-0024).
+  const privacy = (await get(owner, `${kp}settings/privacy.md`)).body;
+  expect(privacy).toMatch(
+    /^---\nconfidence_threshold: 0\.7\nalways_ask:\n {2}- health\n---\n/,
+  );
+});
+
+test("privacy.md asks for no topic when the owner's list holds none of the three", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  await ownTopicList(kp, ["work"]);
+
+  await setUpPod(owner.fetch, { pod, owner: accounts.member.webId });
+
+  const privacy = (await get(owner, `${kp}settings/privacy.md`)).body;
+  expect(privacy).toMatch(
+    /^---\nconfidence_threshold: 0\.7\nalways_ask: \[\]\n---\n/,
+  );
 });
 
 test("a refused write stops the setup and says where", async () => {
@@ -326,23 +407,78 @@ test("a refused write stops the setup and says where", async () => {
   });
 });
 
+test("an ACL the server names outside the container is never written", async () => {
+  // A server that names the ACL of the parent for the app folder would
+  // have the setup write one rule for everything above it.
+  const writes: string[] = [];
+  const server = await localServer((request, response) => {
+    if (request.method === "PUT") {
+      writes.push(request.url ?? "");
+      response.writeHead(201).end();
+      return;
+    }
+    if (
+      request.method === "HEAD" &&
+      request.url === "/x/knowledge-pods/" &&
+      writes.length > 0
+    ) {
+      response.writeHead(200, { link: '<../.acl>; rel="acl"' }).end();
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  try {
+    const pod = `${server.url}x/`;
+    const result = await setUpPod(fetch, {
+      pod,
+      owner: `${server.url}x/profile/card#me`,
+    });
+
+    expect(result).toMatchObject({
+      status: "stopped",
+      at: `${pod}knowledge-pods/`,
+      reason: { status: "no-acl" },
+    });
+    expect(writes).toEqual(["/x/knowledge-pods/"]);
+  } finally {
+    await server.close();
+  }
+});
+
 test.each([
   ["a Pod root without a trailing slash", { pod: "https://pod.example/x" }],
   ["a Pod root with a query", { pod: "https://pod.example/x/?a=1" }],
   ["a Pod root that is no http address", { pod: "ftp://pod.example/x/" }],
   ["an owner that is no WebID", { owner: "not a webid" }],
+  [
+    "an endpoint that is no http address",
+    { classification: { endpoint: "ftp://classifier.example/" } },
+  ],
+  [
+    "an endpoint with a user in it",
+    { classification: { endpoint: "https://secret-key@classifier.example/" } },
+  ],
+  [
+    "an endpoint with a query",
+    {
+      classification: {
+        endpoint: "https://classifier.example/v1?key=secret-key",
+      },
+    },
+  ],
 ])("refuses %s before anything is sent", async (_, wrong) => {
   let sent = false;
   const spy: typeof fetch = () => {
     sent = true;
     return Promise.reject(new Error("not expected"));
   };
-  await expect(
-    setUpPod(spy, {
-      pod: "https://pod.example/x/",
-      owner: "https://pod.example/x/profile/card#me",
-      ...wrong,
-    }),
-  ).rejects.toThrow(TypeError);
+  const error: unknown = await setUpPod(spy, {
+    pod: "https://pod.example/x/",
+    owner: "https://pod.example/x/profile/card#me",
+    ...wrong,
+  }).catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(TypeError);
+  // An endpoint may hold a key; the message never repeats it.
+  expect((error as TypeError).message).not.toContain("secret-key");
   expect(sent).toBe(false);
 });
