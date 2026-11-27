@@ -8,7 +8,7 @@ read_when:
 
 # 0043. Evaluation of enforcement, classification, utility and overhead
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #14

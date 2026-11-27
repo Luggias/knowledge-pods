@@ -7,7 +7,7 @@ read_when:
 
 # 0051. How the demo runs
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-26
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #125
@@ -251,7 +251,7 @@ ADR-0038 decides its own parts together.
   live presentation, where ADR-0038 has none)
 - ADR-0012 (tools and harnesses), ADR-0013 (classification), ADR-0014
   (rules), ADR-0029 (procedural items), ADR-0050 (the review in the
-  demo is a sheet, proposed)
+  demo is a sheet)
 - Specification: `docs/spec/demo-design.md`
 - Issues #67 (classification provider), #125 (D.2), #126 (D.2b),
   #127 (D.3)

@@ -385,7 +385,7 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
-- Evaluation (2026-11-23, Lukas, proposed): four research questions
+- Evaluation (2026-11-23, Lukas, accepted 2026-11-27): four research questions
   (enforcement, classification, utility, overhead) on synthetic
   software-team scenarios that both students label together.
   Enforcement is measured as a count of violations over
@@ -433,7 +433,7 @@ levels, worked out in ADR-0006:
   facts and what the harness passes to remember are not measured;
   states whose command is missing are not tested; a removed agent's
   token stays valid for up to 600 seconds.
-- A demo web app for the presentation (2026-11-22, Lukas, proposed),
+- A demo web app for the presentation (2026-11-22, Lukas, accepted 2026-11-25),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,
   another user's agent loads it into its context) always runs live
@@ -477,7 +477,7 @@ levels, worked out in ADR-0006:
   state: the demo's chat stands in for a harness; the reason an item
   was held back is not shown; the stage is one person's machine in
   Chrome.
-- How the demo runs (2026-11-26, Lukas, proposed): a thin adapter
+- How the demo runs (2026-11-26, Lukas, accepted 2026-11-27): a thin adapter
   instead of a model in the chat, the model classification of task 5.2
   (after #67) as a precondition of the recording instead of the
   placeholder ADR-0038 planned for, and one continuous run from which
@@ -487,14 +487,14 @@ levels, worked out in ADR-0006:
   the placeholder, prepared in advance so that 2026-11-30 is a choice
   between two stories, and for the live talk a full run right before
   it with the recorded video as an openly named fallback.
-- The review in the demo is a sheet (2026-11-25, Lukas, proposed):
+- The review in the demo is a sheet (2026-11-25, Lukas, accepted 2026-11-27):
   the review before the first reader is a sheet beside the Pod and a
   waiting memory a ring on its dot, not a station where held memories
   wait, because in the story the memories already lie in the topic
   container; the memory server stays on the path. Weighed against a
   reduced stage without the memory server and against ADR-0038 as
   written: ADR-0050.
-- Development tools of the demo (2026-11-25, Lukas, proposed): the
+- Development tools of the demo (2026-11-25, Lukas, accepted 2026-11-27): the
   demo's sign-in is tested end to end with Playwright, driving the
   presenter's own Chrome, chosen over a single check by an agent in
   its browser pane and over checking by hand, so that a later change

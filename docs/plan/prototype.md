@@ -79,7 +79,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
 | Home of the sign-in module | none (readiness of task 2.1) | A Node-only package `signin` that `memory-server` and `cli` depend on | ADR-0034, accepted | Task 2.1 |
 | Where our documents lie in a Pod | none (specification 1.2) | One app folder `/knowledge-pods/`, grouped by who may read | ADR-0035, accepted | Specifications 1.1 to 1.5, task 2.0 |
-| Evaluation approach and metrics | #14 | Enforcement (violations counted), classification (leak rate, also per rule; invented facts; questions to the owner), utility (no, own, shared memory, full history; two primary comparisons, "does not know" and own-memory questions counted apart), overhead (latency, requests, tokens); synthetic software-team scenarios labelled by both students; five runs | ADR-0043, proposed | Phase 5 (task 5.4), fixtures and logging in phases 3 and 4 |
+| Evaluation approach and metrics | #14 | Enforcement (violations counted), classification (leak rate, also per rule; invented facts; questions to the owner), utility (no, own, shared memory, full history; two primary comparisons, "does not know" and own-memory questions counted apart), overhead (latency, requests, tokens); synthetic software-team scenarios labelled by both students; five runs | ADR-0043, accepted 2026-11-27 | Phase 5 (task 5.4), fixtures and logging in phases 3 and 4 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
@@ -196,11 +196,11 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Task | Rests on | Done when |
 |---|---|---|
-| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021, ADR-0049 (proposed) | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
-| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050 (proposed); D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
-| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model, after #67), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051, proposed) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
+| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021, ADR-0049 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
+| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038, ADR-0051 (the adapter); tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
+| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
+| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038, ADR-0051 (the reset script, prepared memories stored through `remember`); specification 1.5 | The story of the presentation is complete |
+| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model, after #67), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
 
 5.4a can start in phase 3; labelling needs both students. The
 measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
@@ -232,10 +232,9 @@ written, not added afterwards.
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Evaluation (5.4a to 5.4f) | ADR-0043 proposed; the models it calls and their cost (#67) | #14, #67 |
+| Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
-| Animation of the core flow (D.2b) | ADR-0050 proposed; the design specification is a draft | #126 |
-| Recording of the video (D.4) | ADR-0051 proposed; task 5.2 after the classification provider is decided | #67 |
+| Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work
 
