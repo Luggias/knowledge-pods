@@ -96,7 +96,7 @@ Exit codes:
 
 | Command | Does |
 |---|---|
-| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
+| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (the secret hidden, or both from standard input), naming the server they go to, and signs in with them before it stores them. Both ways need the `pod` start value, for the check of step 6 |
 | `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
@@ -345,10 +345,10 @@ content. Examples:
 | `kp init` stopped at a resource (specification 1.2) | `setup-stopped` | Names the resource and why; running `kp init` again continues | 1 |
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
-| Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status and says to check the WebID and the Pod | 1 |
-| No Pod at the `pod` start value (`kp owner login`, step 6) | `pod-not-found` | Names the address and says to check the start value | 1 |
-| The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address and says to set the Pod's root | 1 |
-| The `pod` start value is a Pod the person does not control | `pod-not-yours` | Says to check the WebID and the Pod in the start values | 1 |
+| Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |
+| No Pod at the `pod` start value (`kp owner login`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
 | The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
 | Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |

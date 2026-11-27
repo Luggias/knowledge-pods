@@ -401,7 +401,7 @@ test("an issuer the secret may not go to is refused before anything is asked, an
   });
   try {
     const webId = `${server.url}profile#me`;
-    const h = harness({ config: { webid: webId } });
+    const h = harness({ config: { webid: webId, pod: server.url } });
     expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
     expect(JSON.parse(h.out.join(""))).toMatchObject({
       error: { code: "issuer-unsafe" },
@@ -411,7 +411,10 @@ test("an issuer the secret may not go to is refused before anything is asked, an
     // A local issuer with a character that turns the text around: the
     // question names only its origin.
     issuer = `${server.url}\u202Eevil/`;
-    const shown = harness({ config: { webid: webId }, answers: [email] });
+    const shown = harness({
+      config: { webid: webId, pod: server.url },
+      answers: [email],
+    });
     await run(["owner", "login", "--json"], shown.deps);
     expect(shown.asked[0]).toBe(
       `plain: Email of your account at ${new URL(server.url).origin}: `,
@@ -501,7 +504,7 @@ test("a profile that cannot be read is named with the WebID and the server's sta
   });
   try {
     const webId = `${server.url}profile#me`;
-    const h = harness({ config: { webid: webId } });
+    const h = harness({ config: { webid: webId, pod: server.url } });
 
     expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
     const { error } = JSON.parse(h.out.join("")) as {
@@ -569,6 +572,64 @@ test.each([
   expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
   expect(JSON.parse(h.out.join(""))).toMatchObject({ error: { code } });
   await revoke(stored(h));
+});
+
+test("--manual with a wrong Pod stores the sign-in anyway, as its message says", async () => {
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  const made = await createClientCredentials(
+    fetch,
+    login.account,
+    "made on the account page",
+    member.webId,
+  );
+  if (made.status !== "ok") throw new Error(made.status);
+  const h = harness({
+    config: { webid: member.webId, pod: `${base}member/profile/` },
+    answers: [made.credentials.id, made.credentials.secret],
+  });
+  try {
+    expect(await run(["owner", "login", "--manual", "--json"], h.deps)).toBe(1);
+    const { error } = JSON.parse(h.out.join("")) as {
+      error: { code: string; message: string };
+    };
+    expect(error.code).toBe("pod-not-root");
+    expect(error.message).toContain("Your sign-in is stored");
+    expect(stored(h).id).toBe(made.credentials.id);
+    // The id is asked with the server it goes to.
+    expect(h.asked[0]).toContain(new URL(base).origin);
+  } finally {
+    await deleteClientCredentials(
+      fetch,
+      login.account,
+      made.credentials.resource,
+    );
+    await accountLogout(fetch, login.account);
+  }
+});
+
+test("every failed check of the Pod says that the sign-in stays stored", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: `${base}reader/` },
+    answers: [email, password],
+  });
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  const { error } = JSON.parse(h.out.join("")) as {
+    error: { code: string; message: string };
+  };
+  expect(error.code).toBe("pod-not-yours");
+  expect(error.message).toContain("Your sign-in is stored");
+  await revoke(stored(h));
+});
+
+test("the login needs the Pod start value, and asks nothing without it", async () => {
+  const h = harness({ config: { webid: member.webId } });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "start-value-missing" },
+  });
+  expect(h.asked).toEqual([]);
 });
 
 test("a WebID read in clear text from another machine is refused before anything is sent", async () => {

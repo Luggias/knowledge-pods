@@ -173,23 +173,30 @@ async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
 async function login(deps: Deps, manual: boolean): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
-  // A Pod that cannot be used stops the login before anything is asked.
-  if (values.pod !== undefined) startValue(values, "pod");
+  // The login checks the Pod (step 6), so it needs the Pod start value;
+  // one that is missing or cannot be used stops it before anything is
+  // asked.
+  startValue(values, "pod");
   const issuer = await issuerOf(deps, webId);
 
   if (manual) {
-    const id = await deps.ask("Id of the client credentials: ", false);
+    // The server the secret goes to is named before it is asked.
+    const id = await deps.ask(
+      `Id of the client credentials at ${issuerOrigin(issuer)}: `,
+      false,
+    );
     const secret = await deps.ask("Secret of the client credentials: ", true);
-    // Entered by hand, the address to delete them is not known. They are
-    // checked before they replace an entry that may work.
+    // Entered by hand, the address to delete them is not known. A sign-in
+    // checks them before they replace an entry that may work; then they
+    // are stored, as in the default way, before the Pod is checked.
     const credentials = { webId, issuer, id, secret, resource: "" };
     const session = await signInWith(credentials, "the credentials entered");
     try {
+      await storeOwner(deps.keychain, credentials);
       await check(session, values);
     } finally {
       await session.close();
     }
-    await storeOwner(deps.keychain, credentials);
     deps.err(`Signed in as ${webId}.`);
     return { webId };
   }
@@ -265,7 +272,7 @@ async function check(session: SignedIn, values: StartValues): Promise<void> {
     response.headers.get("wac-allow"),
   );
   const kept =
-    "Your sign-in is stored; fix the pod start value, then run kp init.";
+    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
   switch (verdict.status) {
     case "ok":
       return;
@@ -279,12 +286,12 @@ async function check(session: SignedIn, values: StartValues): Promise<void> {
     case "pod-not-yours":
       throw new CliError(
         "pod-not-yours",
-        `${pod} is not your Pod: you may not control it. Check the WebID and the Pod in the start values.`,
+        `${pod} is not your Pod: you may not control it. ${kept}`,
       );
     case "login-check-failed":
       throw new CliError(
         "login-check-failed",
-        `Signed in, but the Pod answered ${verdict.httpStatus} to the owner; check the WebID and the Pod in the start values.`,
+        `The Pod answered ${verdict.httpStatus} to the owner. ${kept}`,
       );
   }
 }
