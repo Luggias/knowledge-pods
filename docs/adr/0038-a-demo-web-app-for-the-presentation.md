@@ -8,7 +8,8 @@ read_when:
 
 # 0038. A demo web app for the presentation
 
-- Status: accepted (Lukas and Amelia, 2026-11-25, review of PR #106)
+- Status: accepted (Lukas and Amelia, 2026-11-25, review of PR #106),
+  amended by ADR-0049, ADR-0050 and ADR-0051
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; decided by Lukas while planning the demo
@@ -133,7 +134,8 @@ Data:
   send the person's or agent's access token to the provider.
 - Until task 5.2 the placeholder holds every item back (ADR-0014); the
   story says so, since an unlabelled screen would otherwise show it as
-  a classification.
+  a classification. (Amended by ADR-0051: the recording runs on the
+  model of task 5.2; the placeholder only if both students choose it.)
 - Everything else may be prepared: example memory seeded before the
   presentation, accounts and contacts set up in advance, and screens
   outside the core flow filled with data recorded with `kp ... --json`
@@ -157,11 +159,13 @@ The visualisation (Lukas, 2026-11-22):
   makes its orb move. Memory items travel as visible particles along
   paths between the actors: user A's agent, the memory server, A's
   Pod and its topic containers, the review before the first reader,
-  and user B's agent.
+  and user B's agent. (Amended by ADR-0050: the review is a sheet
+  beside the Pod, not a station on a path.)
 - Every animation is triggered by a real event of the core flow (the
   result of `remember`, of the sharing, of `recall`), so the picture
   shows what happened, not a script. An item held back for review
-  stops at the review and moves on only when the owner releases it;
+  stops at the review and moves on only when the owner releases it
+  (amended by ADR-0050: a waiting item is a ring on its dot);
   an item B's agent recalls leaves A's Pod and enters B's context,
   marked as data from A.
 - Calm and uncluttered: few actors on screen at a time, one movement
@@ -173,11 +177,13 @@ The visualisation (Lukas, 2026-11-22):
   React Bits intends, with its licence notice (MIT with the Commons
   Clause: use as part of an application is allowed, selling the
   component is not); `ogl` 1.0.11, which the Orb draws with (WebGL).
+  (Amended by ADR-0049: the demo's development tools are added to
+  the list.)
 
 Who:
 
 - Lukas builds it (tasks D.1 to D.4, about four days) and also takes
-  the evaluation (ADR-0043, PR #108), in parallel with the core
+  the evaluation (ADR-0043), in parallel with the core
   (Lukas, 2026-11-25).
 - To make room, groups of readers (task 5.6) move to after the
   presentation; the demo's question then names its reader as "1
@@ -225,7 +231,8 @@ Who:
   does not run in the browser by the recordings for the video (about
   2026-11-30), the video of 2026-12-02 cannot show the core feature
   live. If so, both students decide together on 2026-11-30 what the
-  video shows.
+  video shows. (Amended by ADR-0051: the live presentation has a
+  fallback, a recorded full run of the story.)
 - The supervisors asked to put the UI on hold (#39); they hear why
   before the recordings.
 - The demo's sign-in uses a `fetch` of the browser, which follows
@@ -352,11 +359,15 @@ Weighed after Amelia's review of PR #106 (Lukas, 2026-11-25):
 
 ## Links
 
+- Amended by ADR-0049 (the demo's development tools)
+- Amended by ADR-0050 (the review in the demo is a sheet)
+- Amended by ADR-0051 (how the demo runs: the classification of the
+  recording, a fallback for the live presentation)
 - ADR-0009 and ADR-0028 (the owner tool's web app after the
   prototype), ADR-0021 (local server), ADR-0026 (dependencies),
   ADR-0027 (libraries in a browser), ADR-0031 (browser sign-in as a
   later step, accepted), ADR-0033 (invented example data),
-  ADR-0043 (evaluation, PR #108), ADR-0048 (redirects)
+  ADR-0043 (evaluation), ADR-0048 (redirects)
 - Issues #39 (UI on hold), #65 (web app and local app), #14
   (evaluation)
 - Specification 1.5 (`kp ... --json`)

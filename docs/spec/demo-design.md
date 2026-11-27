@@ -20,10 +20,9 @@ ADR-0030 (fields of an item), ADR-0016 (items are replaced, never
 edited), ADR-0012 and ADR-0017 (`recall`), ADR-0021 (local Solid
 server), ADR-0004 (grant directory, steps 6 and 7), ADR-0033
 (invented example people), ADR-0045 and ADR-0046 (an item without a
-topic; about another person), all accepted. Parts that rest on
-proposed ADRs say so: ADR-0049 (development tools of the demo, PR
-#148), ADR-0050 (the review in the demo is a sheet) and ADR-0051 (how
-the demo runs).
+topic; about another person), ADR-0049 (development tools of the
+demo), ADR-0050 (the review in the demo is a sheet) and ADR-0051 (how
+the demo runs), all accepted.
 
 ## Scope
 
@@ -281,7 +280,7 @@ review" and "Nothing in Work yet".
 
 ## How the demo runs
 
-As ADR-0051 (proposed) decides:
+As ADR-0051 decides:
 
 - **No model in the chat:** a thin adapter calls `remember` and
   `recall` (see Chat). The only model call is the classification.
@@ -349,10 +348,10 @@ harness (Open points).
 - **The review as a sheet, not a station.** ADR-0038 has a memory held
   back for review stop at the review and move on when released. Here
   the review is the sheet of step 4 and a waiting memory is shown by a
-  ring on its dot. This differs from ADR-0038; ADR-0050 (proposed)
-  amends it, as ADR-0051 (proposed) does for how the demo runs. Both
-  have to be accepted by both students before this specification can
-  be (#126). Amelia said yes to ADR-0050, and to the adapter and the
+  ring on its dot. This differs from ADR-0038; ADR-0050 amends it, as
+  ADR-0051 does for how the demo runs. Settled for the ADRs: both were
+  accepted on 2026-11-27; what is left is that both students accept
+  this specification (#126). Amelia said yes to ADR-0050, and to the adapter and the
   continuous run of ADR-0051 (review of PR #151, 2026-11-26), and
   confirmed the derived points: the type scale, the motion durations,
   the time budget (dropped after her review), the memory card as display only, the orb's two

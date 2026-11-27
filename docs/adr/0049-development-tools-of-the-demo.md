@@ -7,7 +7,7 @@ read_when:
 
 # 0049. Development tools of the demo
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-25
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #124
