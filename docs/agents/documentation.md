@@ -118,6 +118,11 @@ Rules:
 ## Who does what
 
 - The students decide, accept ADRs and approve pull requests.
+- A specification needs one student's approval of its pull request,
+  not both: with that approval it is accepted and may be merged. Its
+  details are settled in that pull request and are not put to both
+  students. Accepting an ADR still needs both
+  (`docs/agents/adr-workflow.md`).
 - Agents propose options, draft documents and run the checks. An agent
   never decides an architectural question, never turns an open question
   into a decision, and never sets an ADR to `accepted`
