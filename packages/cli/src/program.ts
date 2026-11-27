@@ -92,6 +92,10 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   );
 };
 
+// A start value as it is shown: as the URL parser writes it, which
+// percent-encodes control characters (the value passed startValue).
+const shown = (url: string) => new URL(url).href;
+
 // The Pod's root as a container address; a start value without the
 // final slash names the same root (as for the memory server).
 function podRoot(pod: string): string {
@@ -146,12 +150,12 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
   if (result.status === "no-issuer")
     throw new CliError(
       "no-issuer",
-      `The profile of ${webId} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
+      `The profile of ${shown(webId)} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
     );
   if (result.status === "profile-unreadable")
     throw new CliError(
       "profile-unreadable",
-      `The profile of ${webId} could not be read (${result.httpStatus}); check the WebID in the start values.`,
+      `The profile of ${shown(webId)} could not be read (${result.httpStatus}); check the WebID in the start values.`,
     );
   throw accountError(result);
 }
@@ -190,14 +194,14 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
     // checks them before they replace an entry that may work; then they
     // are stored, as in the default way, before the Pod is checked.
     const credentials = { webId, issuer, id, secret, resource: "" };
-    const session = await signInWith(credentials, "the credentials entered");
+    const session = await signInWith(credentials, "your input");
     try {
       await storeOwner(deps.keychain, credentials);
       await check(session, values);
     } finally {
       await session.close();
     }
-    deps.err(`Signed in as ${webId}.`);
+    deps.err(`Signed in as ${shown(webId)}.`);
     return { webId };
   }
   // The machine is named before anything is created, so that a run
@@ -250,7 +254,7 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
   } finally {
     await session.close();
   }
-  deps.err(`Signed in as ${webId}.`);
+  deps.err(`Signed in as ${shown(webId)}.`);
   return { webId };
 }
 
@@ -259,20 +263,26 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
 // a failure says so: after the start value is fixed, `kp init` works
 // without a new login.
 async function check(session: SignedIn, values: StartValues): Promise<void> {
-  if (values.pod === undefined) return;
   const pod = podRoot(startValue(values, "pod"));
-  const response = await session.fetch(pod, {
-    method: "HEAD",
-    redirect: "manual",
-  });
+  const kept =
+    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
+  let response: Response;
+  try {
+    response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
+  } catch (error) {
+    // A sign-in that cannot be renewed keeps its own code.
+    if (error instanceof SignInError) throw error;
+    throw new CliError(
+      "server-unreachable",
+      `The server of ${pod} did not answer. ${kept}`,
+    );
+  }
   await response.body?.cancel();
   const verdict = podRootVerdict(
     response.status,
     response.headers.get("link"),
     response.headers.get("wac-allow"),
   );
-  const kept =
-    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
   switch (verdict.status) {
     case "ok":
       return;
@@ -409,9 +419,13 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       }
     };
 
+  // Commander repeats an unknown option with its value; a secret typed
+  // as an option by mistake must not reach the output.
+  const withoutValues = (text: string) =>
+    text.replace(/(--?[\w-]+)=[^\s']*/g, "$1=...");
   const program = new Command("kp").exitOverride().configureOutput({
     writeOut: (text) => deps.out(text.trimEnd()),
-    writeErr: (text) => deps.err(text.trimEnd()),
+    writeErr: (text) => deps.err(withoutValues(text).trimEnd()),
   });
   const owner = program
     .command("owner")
@@ -455,7 +469,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       if (error.exitCode === 0) return 0;
       if (argv.includes("--json"))
         deps.out(
-          JSON.stringify({ error: { code: "usage", message: error.message } }),
+          JSON.stringify({
+            error: { code: "usage", message: withoutValues(error.message) },
+          }),
         );
       return 2;
     }

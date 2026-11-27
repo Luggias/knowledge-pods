@@ -378,6 +378,8 @@ test("--manual checks the credentials before it stores them, so a mistyped secre
   expect(JSON.parse(h.out.join(""))).toMatchObject({
     error: { code: "credentials-invalid" },
   });
+  // The message names where the credentials came from in plain words.
+  expect(h.out.join("")).toContain("the credentials in your input");
   expect([...h.out, ...h.err].join("\n")).not.toContain("a-mistyped-secret");
   await revoke(stored(h));
 });
@@ -531,7 +533,7 @@ test.each([["mailto:julia@example.test"], ["urn:example:julia"]])(
   },
 );
 
-test("a Pod that refuses the owner after the login is reported, and kp init stops there", async () => {
+test("a Pod the owner does not control is reported after the login, and kp init stops there", async () => {
   // The reader's Pod: signed in as the member, it is not the owner's.
   const pod = `${base}reader/`;
   const h = harness({
@@ -662,6 +664,51 @@ test("a Pod that is no http address stops the login before anything is asked or 
   });
   expect(h.asked).toEqual([]);
   expect(h.keychain.size).toBe(0);
+});
+
+test("a usage error names an unknown option without the value given to it", async () => {
+  // Captured --json output, a CI log for example, must not hold a
+  // secret typed as an option by mistake.
+  const h = harness();
+
+  expect(
+    await run(["owner", "login", "--secret=hunter2", "--json"], h.deps),
+  ).toBe(2);
+  expect([...h.out, ...h.err].join("\n")).not.toContain("hunter2");
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "usage" },
+  });
+});
+
+test("a Pod whose server does not answer after the login is unreachable, and the sign-in stays stored", async () => {
+  // A port nobody listens on any more.
+  const server = await localServer((_, response) => response.end());
+  const pod = server.url;
+  await server.close();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  const { error } = JSON.parse(h.out.join("")) as {
+    error: { code: string; message: string };
+  };
+  expect(error.code).toBe("server-unreachable");
+  expect(error.message).toContain("Your sign-in is stored");
+  await revoke(stored(h));
+});
+
+test("a WebID start value is shown without the control characters it holds", async () => {
+  const webid = `${base}nobody\u001b[31m/profile/card#me`;
+  const h = harness({ config: { webid, pod: `${base}member/` } });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  const { error } = JSON.parse(h.out.join("")) as {
+    error: { code: string; message: string };
+  };
+  expect(error.code).toBe("profile-unreadable");
+  expect(error.message).not.toContain("\u001b");
 });
 
 // Deletes a set of credentials the test created, signed in to the account.

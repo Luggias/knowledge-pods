@@ -116,7 +116,7 @@ async function connect(
   const refused = () =>
     new SignInError(
       "credentials-invalid",
-      `The Solid server at ${credentials.issuer} refused the credentials in ${path}; they are no longer valid. Create new ones for ${credentials.webId}.`,
+      `The Solid server at ${credentials.issuer} refused the credentials in ${path}; they are no longer valid. Create new ones for ${clean(credentials.webId)}.`,
     );
   const session = new Session();
   try {
@@ -151,7 +151,7 @@ async function connect(
     await discard();
     throw new SignInError(
       "webid-mismatch",
-      `The credentials in ${path} sign in as ${clean(webId)}, not as ${credentials.webId}.`,
+      `The credentials in ${path} sign in as ${clean(webId)}, not as ${clean(credentials.webId)}.`,
     );
   }
   const signedInFetch: typeof fetch = session.fetch.bind(session);
@@ -215,7 +215,7 @@ export async function signInAsOwner(
       "not-signed-in",
       "Not signed in as the owner. Run `kp owner login`.",
     );
-  return signInWith(credentials, `the keychain entry for ${webId}`);
+  return signInWith(credentials, `the keychain entry for ${clean(webId)}`);
 }
 
 export * from "./config.js";

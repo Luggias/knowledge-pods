@@ -9,6 +9,7 @@ import {
   SignInError,
   type Credentials,
 } from "./credentials.js";
+import { clean } from "./failure.js";
 
 /** The keychain as the owner commands use it; replaced in tests. */
 export interface Keychain {
@@ -53,7 +54,7 @@ export function systemKeychain(): Keychain {
   };
 }
 
-const source = (webId: string) => `the keychain entry for ${webId}`;
+const source = (webId: string) => `the keychain entry for ${clean(webId)}`;
 
 /** Stores the person's credentials under their WebID. */
 export async function storeOwner(
