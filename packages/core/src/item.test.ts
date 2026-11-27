@@ -1,7 +1,13 @@
 // The checks of a memory item (specification 1.1, "Validation and
 // errors"; ADR-0011, ADR-0037, ADR-0045, ADR-0046, ADR-0047).
 import { expect, test } from "vitest";
-import { checkItem, itemContext, parseItem } from "./item.js";
+import {
+  checkItem,
+  isTopicIdentifier,
+  itemContext,
+  itemFileName,
+  parseItem,
+} from "./item.js";
 
 const uuid = "8c1f4e2a-6b7d-4c39-9a51-0d2e7f3b6a14";
 const address = `https://pod.example/amelia/knowledge-pods/memory/health/${uuid}.jsonld`;
@@ -267,4 +273,27 @@ test("an error never holds a value of the item", () => {
     expect(message).toBe(`item-value:${key}`);
     expect(message).not.toContain(secret);
   }
+});
+
+test("the file name of an item is its UUID with .jsonld, as check 8 expects", () => {
+  expect(itemFileName(`urn:uuid:${uuid}`)).toBe(`${uuid}.jsonld`);
+  expect(address.endsWith(`/${itemFileName(`urn:uuid:${uuid}`)}`)).toBe(true);
+});
+
+test("a topic identifier follows the name rule and is never private", () => {
+  for (const name of ["work", "project-x", "a", `a${"b".repeat(39)}`])
+    expect(isTopicIdentifier(name), name).toBe(true);
+  for (const name of [
+    "private",
+    "",
+    "Work",
+    "1work",
+    "-work",
+    "work_notes",
+    "work/notes",
+    `a${"b".repeat(40)}`,
+    7,
+    null,
+  ])
+    expect(isTopicIdentifier(name), String(name)).toBe(false);
 });

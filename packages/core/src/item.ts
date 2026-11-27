@@ -116,12 +116,19 @@ const webId = iri.refine((value) => {
   }
 });
 
-// The name of a topic (specification 1.2, "Names"); `private` is the
-// container for items that wait and no topic.
-const topic = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{0,39}$/)
-  .refine((value) => value !== "private");
+/**
+ * Whether `value` is the name of a topic (specification 1.2, "Names");
+ * `private` is the container for items that wait and no topic.
+ */
+export function isTopicIdentifier(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[a-z][a-z0-9-]{0,39}$/.test(value) &&
+    value !== "private"
+  );
+}
+
+const topic = z.string().refine(isTopicIdentifier);
 
 // Every key the tables of specification 1.1 name, in their order, with
 // the JSON type and the value it must have. `@context` and `@type` have
@@ -195,6 +202,14 @@ function isItemContext(value: unknown): boolean {
   });
 }
 
+/**
+ * The file name an item is stored under in its container: its UUID with
+ * `.jsonld` (specification 1.1, check 8).
+ */
+export function itemFileName(identifier: string): string {
+  return `${identifier.slice("urn:uuid:".length)}.jsonld`;
+}
+
 // The file name of an address: what follows the last slash of its path.
 function fileName(address: string): string | null {
   try {
@@ -241,8 +256,7 @@ export function checkItem(
   // 8
   if (
     options.address !== undefined &&
-    fileName(options.address) !==
-      `${String(value.identifier).slice("urn:uuid:".length)}.jsonld`
+    fileName(options.address) !== itemFileName(String(value.identifier))
   )
     return fail("item-identifier");
   // 9
