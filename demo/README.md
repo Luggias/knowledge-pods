@@ -64,8 +64,11 @@ owner grants it access, which the seed does not do.
 
 The browser tests (ADR-0049) drive the installed Google Chrome and
 download no browser. They need the local Solid server running; they
-seed it, and start and stop Vite themselves unless `npm run dev`
-already runs:
+seed it, and start and stop Vite themselves. Stop `npm run dev` first:
+a server already on port 5173 is an error, so that the tests never run
+the code of another checkout. The Solid server on port 3000 must be
+the one of this checkout, since the seed writes into whichever server
+answers there:
 
 ```bash
 npm run test:e2e
