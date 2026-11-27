@@ -389,7 +389,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   contradicts ADR-0032 (accepted: an item entered by hand is not
   checked); Lukas chose on 2026-11-25 to follow ADR-0032 (alternatives:
   keep the check, or warn and ask, each needing an ADR that amends
-  ADR-0032). To confirm: Amelia.
+  ADR-0032).
 - **Confirmed** (Lukas and Amelia, 2026-11-24): `kp item add` answered
   with "keep private" writes the item to `/memory/private/` as
   declined; `kp group rename` exists; the error codes

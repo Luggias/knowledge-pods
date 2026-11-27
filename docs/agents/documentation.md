@@ -130,7 +130,9 @@ Rules:
     one by one.
   - For a pull request its author may merge, the fresh review also
     checks the proposed `risk` against `docs/agents/metadata.md` and
-    that the change decides nothing beyond its ADRs. A change that
+    that the change decides nothing beyond its ADRs; it has to confirm
+    `risk: low`. A finding kept with a reason counts as open here: the
+    pull request then needs the other student's approval. A change that
     needs the security read of `AGENTS.md` section 4 (who can read or
     write what, credentials, sign-in) is never `risk: low`.
   - The student who merges or approves settles the details there, but

@@ -106,10 +106,10 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A human approves every merge, whether the author is a person or an agent,
-  and whether or not CI is green. Nobody merges their own PR, except a
-  PR that changes only specifications with `risk: low`, after the agent
-  reviews
+- A human merges every PR, whether the author is a person or an agent,
+  and whether or not CI is green. The other student approves it first,
+  and nobody merges their own PR, except a PR that changes only
+  specifications with `risk: low`, after the agent reviews
   ([docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md),
   "Who does what").
 - Review in this order: does it solve the issue and respect the ADRs; is

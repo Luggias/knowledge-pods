@@ -109,8 +109,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   only specifications with `risk: low` may be merged by its author
   after the agent reviews below (`docs/agents/documentation.md`, "Who
   does what"). Agents never merge. Merges are merge commits, no
-  squash. The body starts with the hidden `kp:meta` header and a visible `Closes #<n>` line, so merging
-  closes the issue: `docs/agents/metadata.md`. Hand over title and
+  squash. The body starts with the hidden `kp:meta` header and a
+  visible `Closes #<n>` line, so merging closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
 - **Agent reviews before review:** before a PR is opened, and again
   before a review is re-requested (then the whole branch again), the
@@ -126,7 +126,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   favour of running it:
   - documentation, which means only `*.md` files under `docs/` except
     `docs/agents/`, the root `README.md` and `docs/architecture.html`:
-    a code review. A
+    a code review; for a PR that changes only specifications, also
+    the checks of `docs/agents/documentation.md` ("Who does what"). A
     security read as well when the change touches
     `docs/architecture/threat-model.md`, or an architecture document,
     ADR or specification that changes who can read or write what (ACLs,

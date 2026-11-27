@@ -587,7 +587,7 @@ recall(query: "how do we merge", topics: ["work"])
 - **Confirmed** (Lukas and Amelia, 2026-11-23): the length bounds (8000 characters for `content`,
   1000 for `query`, 200 for a title in the question).
 - **Assumption:** the wording of the descriptions and the question.
-  To confirm in the elicitation check (task 2.3, #26).
+  To confirm by Lukas in the elicitation check (task 2.3, #26).
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
   out):
   - a fact without a topic takes the cautious values of the no-answer

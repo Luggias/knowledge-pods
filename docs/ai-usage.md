@@ -24,8 +24,9 @@ along the way.
 - **Tests as the feedback loop.** Agents write the test first and iterate
   until it passes; the issue's "Done when" defines success.
 - **Every change is reviewed.** All changes go through a pull request
-  reviewed by the other student, except a specification-only one with
-  `risk: low`, which its author may merge after a fresh agent review
+  approved by the other student before merge, except a
+  specification-only one with `risk: low`, which its author may merge
+  after the agent reviews
   (`docs/agents/documentation.md`, "Who does what"). Agents never
   merge.
 - **Traceable.** PRs record `agent_assisted: true|false` in their
