@@ -65,3 +65,14 @@ test("of two that match equally well, the one given first comes first", () => {
     "newer",
   ]);
 });
+
+test("a term repeated in the query counts once", () => {
+  const items = [
+    { identifier: "a", content: "The deploy runs on Friday.", tags: [] },
+    { identifier: "b", content: "Lunch is at noon.", tags: [] },
+  ];
+  expect(search(items, "deploy ".repeat(100), 10)).toEqual(
+    search(items, "deploy", 10),
+  );
+  expect(search(items, "Deploy DEPLOY deploy", 10)).toEqual(["a"]);
+});

@@ -14,6 +14,12 @@ export interface SearchItem {
 const term = (value: string) =>
   value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
+// How MiniSearch splits a text into terms, so that the query is split
+// as the items are.
+const tokenize = MiniSearch.getDefault("tokenize") as (
+  text: string,
+) => string[];
+
 /**
  * The identifiers of the items that match `query`, best first, at most
  * `limit`; of two that match equally well, the one given first.
@@ -41,8 +47,11 @@ export function search(
   // By relevance; equal relevance keeps the order the items came in,
   // which for `recall` is by date (ADR-0012).
   const position = new Map(items.map((item, at) => [item.identifier, at]));
+  // Each term once: a query that repeats a term costs its matching
+  // again for nothing, and the query comes from the model.
+  const terms = new Set(tokenize(query).map(term).filter(Boolean));
   return index
-    .search(query)
+    .search([...terms].join(" "))
     .map((hit) => ({ id: String(hit.id), score: hit.score }))
     .sort(
       (a, b) => b.score - a.score || position.get(a.id)! - position.get(b.id)!,

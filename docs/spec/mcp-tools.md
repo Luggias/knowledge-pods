@@ -91,7 +91,7 @@ before a write; a tool parameter can only narrow within them.
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
-| `recall.returnAllUpTo` | integer, 1 to 1000 | 30 | Up to this many valid items in the searched containers, all are returned; above it, the full-text search selects (ADR-0017) |
+| `recall.returnAllUpTo` | integer, 1 to 1000 | 30 | Up to this many valid items in the searched containers, the own confirmed rules not counted, all are returned; above it, the full-text search selects (ADR-0017) |
 | `recall.defaultLimit` | integer, 1 to `maxLimit` | 10 | Items returned when the call gives no `limit`, above `returnAllUpTo` |
 | `recall.maxLimit` | integer, 1 to 200 | 50 | Largest `limit` a call may ask for |
 | `recall.maxResultChars` | integer, 1000 to 100000 | 8000 | Upper bound on the characters of `content` in one result |
@@ -524,7 +524,7 @@ container.
 | Code | When | State after |
 |---|---|---|
 | `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032) | Nothing written |
-| `own-pod-unreachable` | The caller's own Pod does not answer, or answers 401 or 403 | Nothing written; for `recall` nothing returned |
+| `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |
@@ -683,6 +683,20 @@ recall(query: "how do we merge", topics: ["work"])
   candidates; the cut item with its marker stays within
   `recall.maxResultChars`; a declined item that is not procedural is
   returned; an unknown parameter gets a message of its own.
+- **Open, to decide by both** (review of PR #155): `recall` fetches
+  every own container also when `topics` is given, and narrows after
+  it has dropped the items that are not valid, because the item that
+  replaces another may lie in another container (ADR-0016). ADR-0017
+  (steps 2 to 4), "Steps" above and `docs/architecture/data-flows.md`
+  say the opposite order: narrow first, then fetch. Either ADR-0017 is
+  amended, or the code narrows first and a replaced item can come back
+  when `topics` names only its container.
+- **Open** (#137, review of PR #155): the search does unbounded work
+  on a query of many short terms, since every term is matched by
+  prefix and fuzzily (ADR-0036); 500 one-letter terms took 6 s and
+  1.6 GB at 5,000 items. Repeated terms are dropped; a lower bound on
+  the length of a term matched by prefix, or a cap on terms, would
+  change a setting of ADR-0036.
 
 ## Not verified
 

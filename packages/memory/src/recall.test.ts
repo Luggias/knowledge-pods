@@ -725,3 +725,72 @@ test("one item the server refuses makes the own Pod unreachable; one that is gon
       ),
     ).toMatchObject({ status: "error", code: "own-pod-unreachable" });
 });
+
+test("during a pending rename each name finds what lies under the other", async () => {
+  const memory = memoryFolder();
+  // The rename has not reached these two yet.
+  await store(memory, "health", { content: "still under the old name" });
+  await store(memory, "private", {
+    content: "waits with the old topic",
+    topic: "health",
+    confirmation: "waiting",
+  });
+  await store(memory, "medical", { content: "already moved" });
+  await store(memory, "work", { content: "another topic" });
+  const pendingRenames = new Map([["health", "medical"]]);
+  for (const name of ["health", "medical"])
+    expect(
+      contents(
+        await ok(memory, { query: "x", topics: [name] }, { pendingRenames }),
+      ).sort(),
+      name,
+    ).toEqual([
+      "already moved",
+      "still under the old name",
+      "waits with the old topic",
+    ]);
+});
+
+test("an item in private replaces nothing, also without its confirmation", async () => {
+  const memory = memoryFolder();
+  const rule = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Always write tests first.",
+  });
+  // Against invariant 5: it lies in private and says neither waiting
+  // nor declined.
+  await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Never write tests.",
+    supersedes: rule,
+  });
+  const output = await ok(memory, { query: "tests" });
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Always write tests first.",
+  ]);
+  expect(contents(output)).not.toContain("Never write tests.");
+});
+
+test("a cut that would leave only the marker omits the item", async () => {
+  const memory = memoryFolder();
+  await store(memory, "work", {
+    content: "b".repeat(994),
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  // Six characters are left: one before the marker, and it would be
+  // half of a character that takes two units.
+  await store(memory, "work", {
+    content: "😀 and more text",
+    "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+  });
+  const output = await ok(
+    memory,
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+  expect(output.own.facts.map((item) => item.content)).toEqual([
+    "b".repeat(994),
+  ]);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).toEqual([]);
+});

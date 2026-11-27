@@ -214,10 +214,14 @@ function oncePerIdentifier(
 // effect without the owner (ADR-0029).
 function valid(found: Found[]): Found[] {
   const live = found.filter((entry) => entry.item.invalidatedAt === undefined);
+  // Nothing in `private` replaces: what lies there waits or was
+  // declined, also when its `confirmation` is missing against
+  // invariant 5 of specification 1.1.
   const replaced = new Set(
     live.flatMap((entry) =>
       entry.item.supersedes === undefined ||
-      entry.item.confirmation !== undefined
+      entry.item.confirmation !== undefined ||
+      entry.container === "private"
         ? []
         : [entry.item.supersedes],
     ),
@@ -259,13 +263,20 @@ export async function recall(
   }
   const { query, topics, limit } = parsed.data;
   const renames = context.pendingRenames ?? new Map<string, string>();
-  // A topic being renamed is found under its new name too, where the
-  // one copy that is returned lies (ADR-0041).
+  // During a pending rename the old and the new name are one topic
+  // (ADR-0041): the copy that is returned lies under the new name, and
+  // an item the rename has not reached yet still lies under the old
+  // one, or waits in `private` with the old `topic`.
   const wanted =
     topics === undefined
       ? null
       : new Set(
-          topics.flatMap((topic) => [topic, renames.get(topic) ?? topic]),
+          topics.flatMap((topic) => [
+            topic,
+            ...[...renames].flatMap(([from, to]) =>
+              from === topic ? [to] : to === topic ? [from] : [],
+            ),
+          ]),
         );
 
   let found: Found[];
@@ -400,8 +411,10 @@ export async function recall(
           let end = left - marker.length;
           // Not in the middle of a character that takes two units.
           if (/[\uD800-\uDBFF]/.test(content[end - 1])) end--;
-          content = `${content.slice(0, end)}${marker}`;
-          output.warnings.push("result-cut");
+          if (end > 0) {
+            content = `${content.slice(0, end)}${marker}`;
+            output.warnings.push("result-cut");
+          } else content = "";
         } else content = "";
       } else if (cut) content = "";
       if (content === "") {
