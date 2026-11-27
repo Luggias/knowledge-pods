@@ -166,3 +166,19 @@ export function writeMachine(target: StartValuesTarget, machine: string): void {
   const { path, file } = readFileObject(target);
   target.writeFile(path, `${JSON.stringify({ ...file, machine }, null, 2)}\n`);
 }
+
+/**
+ * The credentials file of an agent by its local name (ADR-0023), in the
+ * folder of the configuration, whatever KP_AGENT names.
+ */
+export function credentialsPath(
+  source: StartValuesSource,
+  name: string,
+): string {
+  if (!localName.test(name) || reserved.test(name))
+    throw new StartValuesError(
+      "The agent's name may hold lower-case letters, digits and hyphens only.",
+    );
+  const { dir, join } = folder(source);
+  return join(dir, "agents", `${name}.json`);
+}

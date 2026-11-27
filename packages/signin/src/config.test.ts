@@ -1,7 +1,12 @@
 // The start values of the memory server (specification 1.5, "Start
 // values"; ADR-0039, ADR-0023).
 import { describe, expect, it } from "vitest";
-import { readStartValues, StartValuesError, writeMachine } from "./config.js";
+import {
+  credentialsPath,
+  readStartValues,
+  StartValuesError,
+  writeMachine,
+} from "./config.js";
 
 const home = "/home/julia";
 const file = (content: object | string) => (path: string) => {
@@ -219,4 +224,32 @@ describe("writeMachine", () => {
       ),
     ).toThrow(StartValuesError);
   });
+});
+
+describe("credentialsPath", () => {
+  it("names the file of a local name in the configuration folder, whatever KP_AGENT says", () => {
+    expect(
+      credentialsPath(
+        {
+          env: { KP_AGENT: "work" },
+          platform: "linux",
+          home,
+          readFile: () => null,
+        },
+        "default",
+      ),
+    ).toBe("/home/julia/.config/knowledge-pods/agents/default.json");
+  });
+
+  it.each([["../x"], ["Work"], ["con"]])(
+    "refuses the local name %s",
+    (name) => {
+      expect(() =>
+        credentialsPath(
+          { env: {}, platform: "linux", home, readFile: () => null },
+          name,
+        ),
+      ).toThrow(StartValuesError);
+    },
+  );
 });

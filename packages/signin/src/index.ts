@@ -6,9 +6,14 @@ import {
   closeSync,
   constants,
   fstatSync,
+  mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
 } from "node:fs";
+import { dirname } from "node:path";
 import { Session } from "@inrupt/solid-client-authn-node";
 import {
   checkCredentials,
@@ -202,6 +207,43 @@ export async function signInWith(
       return connection.renewalError;
     },
   };
+}
+
+/**
+ * Writes an agent's credentials file (specification 1.3, step 7;
+ * ADR-0023): readable by the user only, in folders only the user opens
+ * when they are created here, through a file of its own that then takes
+ * its name, and checked by reading it back as `signIn` reads it.
+ */
+export function writeCredentialsFile(
+  path: string,
+  credentials: Credentials,
+): void {
+  const checked = checkCredentials(
+    credentials,
+    "the new credentials",
+    "credentials-invalid",
+  );
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, `${JSON.stringify(checked, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+  readCredentials(path);
+}
+
+/**
+ * Reads and checks an agent's credentials file as `signIn` does, without
+ * signing in.
+ */
+export function readCredentialsFile(path: string): Credentials {
+  return readCredentials(path);
 }
 
 /** Signs the person in with the credentials from the keychain. */
