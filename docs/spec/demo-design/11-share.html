@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share a topic</title>
+<style>
+  :root {
+    --bg: #000; --card: #0c0c0e; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.86); --muted: #8e8e93;
+    --edge: rgba(255,255,255,.09); --glass: rgba(255,255,255,.07); --glass-strong: rgba(26,26,30,.88); --row: rgba(255,255,255,.075); --hair: rgba(255,255,255,.07);
+    --amber: #ffb347; --coral: #ff7a59; --rose: #ff9fb6; --cool: #5ec8c0; --mint: #8fe3b0; --violet: #b9a2ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
+  h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
+  .scene { position: relative; background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 18px 24px 24px; margin-bottom: 16px; min-height: 470px; overflow: hidden;
+    background-image: radial-gradient(420px 160px at 20% 25%, rgba(255,150,90,.12), transparent 70%), radial-gradient(420px 170px at 85% 75%, rgba(90,170,200,.10), transparent 70%); }
+  .scene h3 { margin: 0; font-size: 15.5px; font-weight: 600; }
+  .scene > p { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+  .wrap { position: relative; width: 300px; margin-left: 60px; }
+
+  .pod { width: 300px; padding: 12px; border-radius: 24px; background: var(--glass);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 8px 0 14px; border-radius: 15px; background: var(--row); min-height: 38px; overflow: hidden; }
+  .row.simple { min-height: 32px; }
+  .row .main { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; }
+  .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
+  .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; flex: none; }
+  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.jonas { background: linear-gradient(135deg, var(--cool), var(--mint)); }
+  .av.lena { background: linear-gradient(135deg, var(--violet), #8fb8ff); }
+  .av.big { width: 26px; height: 26px; font-size: 11.5px; box-shadow: none; }
+  .share-btn { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); flex: none; }
+  .share-btn svg { width: 15px; height: 15px; }
+  .popover { position: absolute; right: -10px; top: 62px; width: 260px; padding: 14px; border-radius: 18px; background: var(--glass-strong); opacity: 0; z-index: 3;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.5); }
+  .popover::before { content: ""; position: absolute; top: -6px; right: 25px; width: 12px; height: 12px; transform: rotate(45deg); background: rgba(40,40,46,.97); box-shadow: -1px -1px 0 rgba(255,255,255,.14); border-radius: 3px 0 0 0; }
+  .popover h4 { margin: 0 0 10px; font: 600 13.5px -apple-system, sans-serif; }
+  .person { display: grid; grid-template-columns: 26px 1fr 18px; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 11px; }
+  .person.sel { background: rgba(255,255,255,.08); }
+  .person b { display: block; font: 600 13px -apple-system, sans-serif; } .person span { font-size: 11.5px; color: var(--muted); }
+  .tick { width: 18px; height: 18px; opacity: 0; }
+  .go { display: block; margin-top: 10px; text-align: center; font: 600 12.5px -apple-system, sans-serif; border-radius: 11px; padding: 7px 0; color: #2a1408;
+    background: linear-gradient(135deg, var(--amber), #ff8a5c); opacity: .35; }
+  .inline { width: 100%; display: flex; align-items: center; gap: 8px; padding: 2px 0 10px; opacity: 0; height: 0; }
+  .inline .label { font-size: 11.5px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+  .pchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 13px; background: rgba(255,255,255,.07); font: 500 12px -apple-system, sans-serif;
+    box-shadow: inset 0 0 0 1px transparent; }
+  .pchip .av { width: 20px; height: 20px; box-shadow: none; }
+  .pchip.sel { box-shadow: inset 0 0 0 1.5px var(--amber); background: rgba(255,179,71,.10); }
+  .inline .go { margin: 0 0 0 auto; padding: 4px 12px; display: inline-block; }
+  .next { position: absolute; left: 400px; top: 70px; width: 420px; padding: 16px 20px; border-radius: 24px; display: flex; flex-direction: column; justify-content: center; background: var(--glass-strong); opacity: 0;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.5); }
+  .next h4 { margin: 0; font: 600 15px -apple-system, "SF Pro Display", sans-serif; }
+  .next p { margin: 2px 0 10px; font-size: 12.5px; color: var(--muted); }
+  .next .item { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--hair); font-size: 13px; }
+
+  .controls { margin-top: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .note { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Share a topic</h1>
+  <p class="lead">Julia shares Work with Jonas from the row itself. Because Work gets its first reader,
+  the review sheet follows right away.</p>
+
+  <template id="share-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="5.2" r="2.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><path d="M1.8 13.5c.7-2.4 2.5-3.7 4.7-3.7 1.2 0 2.2.3 3 .9" fill="none" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round"/><path d="M12.5 8.5v5M10 11h5" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round"/></svg></template>
+  <template id="tick-icon"><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#ffb347"/><path d="M5.4 9.2l2.3 2.3 4.3-4.6" fill="none" stroke="#2a1408" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+  <template id="next-tpl">
+    <div class="next"><h4>Share Work with Jonas</h4><p>Two memories mention another person. Is that fine here?</p>
+      <div class="item"><i class="dot" style="background:var(--coral)"></i>Lena takes over the frontend from Monday</div>
+      <div class="item"><i class="dot" style="background:var(--rose)"></i>Jonas's code reviews take too long for me</div></div>
+  </template>
+
+  <section class="scene" data-mode="popover">
+    <h3>A: Popover from the row</h3>
+    <p>A quiet share button at the end of the row opens the contacts; one is picked, then "Share".</p>
+    <div class="wrap">
+      <div class="pod">
+        <div class="row"><div class="main"><div class="topic">Work</div><div class="dots"><i class="dot" style="background:var(--amber)"></i><i class="dot" style="background:var(--coral)"></i><i class="dot" style="background:var(--rose)"></i></div><span class="sep"></span><span class="av julia">JS</span><span class="share-btn" data-icon="share-icon"></span></div></div>
+        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Project</div><span class="av julia">JS</span></div></div>
+        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Personal</div><span class="av julia">JS</span></div></div>
+      </div>
+      <div class="popover">
+        <h4>Share Work with…</h4>
+        <div class="person p-jonas"><span class="av jonas big">JG</span><div><b>Jonas Gruber</b><span>Team</span></div><span data-icon="tick-icon"></span></div>
+        <div class="person"><span class="av lena big">LH</span><div><b>Lena Hofmann</b><span>Team</span></div><span></span></div>
+        <span class="go">Share</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button id="toggle" type="button">Pause</button>
+    <button id="slow" type="button">Slow</button>
+    <span class="note">Draft, not product code. People and content are invented.</span>
+  </div>
+</main>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CYCLE = 8200;
+  let SPEED = 1, paused = false;
+  document.querySelectorAll("[data-icon]").forEach((n) => n.append(document.getElementById(n.dataset.icon).content.cloneNode(true)));
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ramp = (now, a, b) => clamp((now - a) / (b - a));
+  const bell = (t, r, h, f) => t < 0 ? 0 : t < r ? t / r : t < r + h ? 1 : Math.max(0, 1 - (t - r - h) / f);
+  const press = (n, k) => n.style.transform = `scale(${(1 - 0.07 * k).toFixed(3)})`;
+
+  const scenes = [...document.querySelectorAll(".scene")].map((sec) => {
+    const next = document.getElementById("next-tpl").content.firstElementChild.cloneNode(true);
+    sec.append(next);
+    const wrap = sec.querySelector(".wrap"), pod = sec.querySelector(".pod");
+    next.style.top = `${wrap.offsetTop + pod.offsetTop}px`;
+    next.style.height = `${pod.offsetHeight}px`;
+    const q = (s) => sec.querySelector(s);
+    return { mode: sec.dataset.mode, btn: q(".share-btn"), pop: q(".popover"), inline: q(".inline"), jonas: q(".p-jonas"),
+      tick: q(".tick"), go: q(".go"), next, row: q(".row") };
+  });
+
+  function draw(s, t) {
+    const back = ramp(t, 7600, 8100);
+    press(s.btn, bell((t - 600) / 350, 0.4, 0.1, 0.5));
+    s.btn.style.background = `rgba(255,255,255,${(0.06 + 0.1 * bell((t - 600) / 3000, 0.05, 0.85, 0.1)).toFixed(3)})`;
+    const open = ease(ramp(t, 800, 1100)) * (1 - ramp(t, 3000, 3300));
+    const chosen = ramp(t, 1700, 1900) * (1 - back);
+    const goPress = bell((t - 2500) / 350, 0.4, 0.1, 0.5);
+    if (s.mode === "popover") {
+      s.pop.style.opacity = open.toFixed(3);
+      s.pop.style.transform = `translateY(${(6 * (1 - open)).toFixed(1)}px) scale(${(0.97 + 0.03 * open).toFixed(3)})`;
+      press(s.jonas, bell((t - 1600) / 300, 0.4, 0.1, 0.5));
+      s.jonas.classList.toggle("sel", chosen > 0.5);
+      s.tick.style.opacity = chosen.toFixed(3);
+    } else {
+      s.inline.style.opacity = open.toFixed(3);
+      s.inline.style.height = `${(40 * open).toFixed(1)}px`;
+      s.inline.style.paddingBottom = `${(10 * open).toFixed(1)}px`;
+      press(s.jonas, bell((t - 1600) / 300, 0.4, 0.1, 0.5));
+      s.jonas.classList.toggle("sel", chosen > 0.5);
+    }
+    s.go.style.opacity = (0.35 + 0.65 * chosen).toFixed(3);
+    press(s.go, goPress);
+    const nxt = ease(ramp(t, 3300, 3700)) * (1 - back);
+    s.next.style.opacity = nxt.toFixed(3);
+    s.next.style.transform = `translateY(${(8 * (1 - nxt)).toFixed(1)}px)`;
+  }
+
+  let clock = 0, last = performance.now();
+  (function frame(now) { const dt = now - last; last = now; if (!paused) clock += dt / SPEED; const t = reduce ? 4000 : clock % CYCLE; scenes.forEach((s) => draw(s, t)); requestAnimationFrame(frame); })(performance.now());
+  document.getElementById("toggle").addEventListener("click", (e) => { paused = !paused; e.currentTarget.textContent = paused ? "Resume" : "Pause"; });
+  document.getElementById("slow").addEventListener("click", (e) => { SPEED = SPEED === 1 ? 2 : 1; e.currentTarget.textContent = SPEED === 2 ? "Normal" : "Slow"; });
+})();
+</script>
+</body>
+</html>
