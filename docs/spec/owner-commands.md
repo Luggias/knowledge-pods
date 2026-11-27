@@ -330,6 +330,14 @@ content. Examples:
 | The account interface names an address on another server | `account-foreign-address` | Says that nothing was sent there | 1 |
 | `logout --revoke` for credentials entered with `--manual` | `revoke-unavailable` | "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`." | 1 |
 | `kp init` stopped at a resource (specification 1.2) | `setup-stopped` | Names the resource and why; running `kp init` again continues | 1 |
+| The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
+| The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
+| Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status and says to check the WebID and the Pod | 1 |
+| The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
+| The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
+| Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |
+| Unknown command or option | `usage` | The command line's own message | 2 |
+| Any other failure | `failed` | The cause, never a secret | 1 |
 | An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
 | A secret in `kp remember` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
 | A flag that `kp item add` needs without a terminal is missing | `flag-missing` (with `flag`) | "No --sensitivity given; without a terminal every value must be set by a flag." | 2 |

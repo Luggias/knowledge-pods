@@ -12,6 +12,7 @@ import {
   isOfMachine,
   listClientCredentials,
   ownerCredentialsName,
+  issuerOrigin,
   readIssuer,
   setUpPod,
   type Account,
@@ -24,10 +25,12 @@ import {
   readStartValues,
   signInAsOwner,
   SignInError,
+  signInWith,
   StartValuesError,
   storeOwner,
   writeMachine,
   type Keychain,
+  type SignedIn,
   type StartValues,
 } from "@knowledge-pods/signin";
 
@@ -60,7 +63,14 @@ class CliError extends Error {
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   const value = values[key];
-  if (value !== undefined) return value;
+  if (value !== undefined) {
+    if (!URL.canParse(value))
+      throw new CliError(
+        "start-value-invalid",
+        key === "webid" ? "The WebID is no URL." : "The Pod is no URL.",
+      );
+    return value;
+  }
   throw new CliError(
     "start-value-missing",
     key === "webid"
@@ -107,7 +117,19 @@ function accountError(failure: AccountFailure): CliError {
 
 async function issuerOf(deps: Deps, webId: string): Promise<string> {
   const result = await readIssuer(deps.fetch, webId);
-  if (result.status === "ok") return result.issuer;
+  if (result.status === "ok") {
+    // Checked before anything is asked: the password and the secret go
+    // there.
+    try {
+      issuerOrigin(result.issuer);
+    } catch {
+      throw new CliError(
+        "issuer-unsafe",
+        "The profile names an issuer that is no https address; the password and the secret would be sent there, so nothing was asked.",
+      );
+    }
+    return result.issuer;
+  }
   if (result.status === "no-issuer")
     throw new CliError(
       "no-issuer",
@@ -117,7 +139,12 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
 }
 
 async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
-  const email = await deps.ask(`Email of your account at ${issuer}: `, false);
+  // Only the origin is shown: a path could hold characters that turn
+  // the text around and make it read as another server.
+  const email = await deps.ask(
+    `Email of your account at ${issuerOrigin(issuer)}: `,
+    false,
+  );
   const password = await deps.ask("Password: ", true);
   const login = await accountLogin(deps.fetch, issuer, email, password);
   if (login.status !== "ok") throw accountError(login);
@@ -133,79 +160,87 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
   if (manual) {
     const id = await deps.ask("Id of the client credentials: ", false);
     const secret = await deps.ask("Secret of the client credentials: ", true);
-    // Entered by hand, the address to delete them is not known.
-    await storeOwner(deps.keychain, {
-      webId,
-      issuer,
-      id,
-      secret,
-      resource: "",
-    });
-  } else {
-    // The machine is named before anything is created, so that a run
-    // that stops later finds and deletes its own set (step 3).
-    let machine = values.machine;
-    if (machine === undefined) {
-      machine = deps.randomUUID();
-      writeMachine(deps, machine);
-    }
-    const account = await signInToAccount(deps, issuer);
+    // Entered by hand, the address to delete them is not known. They are
+    // checked before they replace an entry that may work.
+    const credentials = { webId, issuer, id, secret, resource: "" };
+    const session = await signInWith(credentials, "the credentials entered");
     try {
-      const listed = await listClientCredentials(deps.fetch, account);
-      if (listed.status !== "ok") throw accountError(listed);
-      for (const set of listed.sets.filter((set) =>
-        isOfMachine(set.id, machine),
-      )) {
-        const deleted = await deleteClientCredentials(
-          deps.fetch,
-          account,
-          set.resource,
-        );
-        if (deleted.status !== "ok") throw accountError(deleted);
-      }
-      const created = await createClientCredentials(
+      await check(session, values);
+    } finally {
+      await session.close();
+    }
+    await storeOwner(deps.keychain, credentials);
+    deps.err(`Signed in as ${webId}.`);
+    return { webId };
+  }
+  // The machine is named before anything is created, so that a run
+  // that stops later finds and deletes its own set (step 3).
+  let machine = values.machine;
+  if (machine === undefined) {
+    machine = deps.randomUUID();
+    writeMachine(deps, machine);
+  }
+  const account = await signInToAccount(deps, issuer);
+  try {
+    const listed = await listClientCredentials(deps.fetch, account);
+    if (listed.status !== "ok") throw accountError(listed);
+    for (const set of listed.sets.filter((set) =>
+      isOfMachine(set.id, machine),
+    )) {
+      const deleted = await deleteClientCredentials(
         deps.fetch,
         account,
-        ownerCredentialsName(machine),
-        webId,
+        set.resource,
       );
-      if (created.status !== "ok") throw accountError(created);
-      try {
-        await storeOwner(deps.keychain, created.credentials);
-      } catch (error) {
-        // No set may remain whose secret is lost (step 5).
-        await deleteClientCredentials(
-          deps.fetch,
-          account,
-          created.credentials.resource,
-        );
-        throw error;
-      }
-    } finally {
-      await accountLogout(deps.fetch, account);
+      if (deleted.status !== "ok") throw accountError(deleted);
     }
+    const created = await createClientCredentials(
+      deps.fetch,
+      account,
+      ownerCredentialsName(machine),
+      webId,
+    );
+    if (created.status !== "ok") throw accountError(created);
+    try {
+      await storeOwner(deps.keychain, created.credentials);
+    } catch (error) {
+      // No set may remain whose secret is lost (step 5).
+      await deleteClientCredentials(
+        deps.fetch,
+        account,
+        created.credentials.resource,
+      );
+      throw error;
+    }
+  } finally {
+    await accountLogout(deps.fetch, account);
   }
 
-  // Step 6: sign in once and read the app folder as a check; before
-  // `kp init` it does not exist yet, which is no failure.
+  // Step 6: sign in once from the keychain and check.
   const session = await signInAsOwner(deps.keychain, webId);
   try {
-    if (values.pod !== undefined) {
-      const response = await session.fetch(
-        `${podRoot(values.pod)}knowledge-pods/`,
-        { method: "HEAD", redirect: "manual" },
-      );
-      if (response.status !== 200 && response.status !== 404)
-        throw new CliError(
-          "login-check-failed",
-          `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
-        );
-    }
+    await check(session, values);
   } finally {
     await session.close();
   }
   deps.err(`Signed in as ${webId}.`);
   return { webId };
+}
+
+// Reads the app folder as the person; before `kp init` it does not
+// exist yet, which is no failure.
+async function check(session: SignedIn, values: StartValues): Promise<void> {
+  if (values.pod === undefined) return;
+  const response = await session.fetch(
+    `${podRoot(values.pod)}knowledge-pods/`,
+    { method: "HEAD", redirect: "manual" },
+  );
+  await response.body?.cancel();
+  if (response.status !== 200 && response.status !== 404)
+    throw new CliError(
+      "login-check-failed",
+      `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
+    );
 }
 
 // `kp owner logout [--revoke]`.
@@ -230,7 +265,9 @@ async function logout(deps: Deps, revoke: boolean): Promise<object> {
         account,
         credentials.resource,
       );
-      if (deleted.status !== "ok") throw accountError(deleted);
+      // Already deleted, for example on the account page: revoked.
+      const gone = deleted.status === "failed" && deleted.httpStatus === 404;
+      if (deleted.status !== "ok" && !gone) throw accountError(deleted);
     } finally {
       await accountLogout(deps.fetch, account);
     }
@@ -247,9 +284,11 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   const pod = podRoot(startValue(values, "pod"));
   const session = await signInAsOwner(deps.keychain, webId);
   try {
+    // The owner is the WebID of this sign-in, never the start value
+    // alone (Amelia's review of PR #160).
     const result = await setUpPod(session.fetch, {
       pod,
-      owner: webId,
+      owner: session.webId,
       classification: values.classification,
     });
     if (result.status === "stopped")
@@ -260,6 +299,10 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
     deps.err(
       `Set up ${pod}knowledge-pods/: ${result.created.length} created, ${result.existed.length} existed.`,
     );
+    if (result.aclDiffers.length > 0)
+      deps.err(
+        `These ACLs existed and differ from the layout, and were left unchanged: ${result.aclDiffers.join(", ")}.`,
+      );
     if (result.listedWithoutFolder.length > 0)
       deps.err(
         `Topics in the list without their container: ${result.listedWithoutFolder.join(", ")}.`,
@@ -353,10 +396,16 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   try {
     await program.parseAsync(argv, { from: "user" });
   } catch (error) {
-    if (error instanceof CommanderError)
+    if (error instanceof CommanderError) {
       // Help and version end with 0, every other parse error is a usage
-      // error (exit 2).
-      return error.exitCode === 0 ? 0 : 2;
+      // error (exit 2), printed as JSON with --json.
+      if (error.exitCode === 0) return 0;
+      if (argv.includes("--json"))
+        deps.out(
+          JSON.stringify({ error: { code: "usage", message: error.message } }),
+        );
+      return 2;
+    }
     throw error;
   }
   return exit;

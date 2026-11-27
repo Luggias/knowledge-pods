@@ -4,6 +4,7 @@
 // the local Solid server with the member's test account (test/seed.json);
 // the keychain is a test double, as CI has none.
 import { expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import {
   accountLogin,
   accountLogout,
@@ -335,6 +336,134 @@ test("an unknown command is a usage error", async () => {
   const h = harness();
 
   expect(await run(["owner", "nonsense"], h.deps)).toBe(2);
+});
+
+test("--manual checks the credentials before it stores them, so a mistyped secret keeps the working entry", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: podRoot() },
+    answers: [email, password, "some-id", "a-mistyped-secret"],
+  });
+  await run(["owner", "login"], h.deps);
+  const before = h.keychain.get(member.webId);
+
+  expect(await run(["owner", "login", "--manual", "--json"], h.deps)).toBe(1);
+
+  expect(h.keychain.get(member.webId)).toBe(before);
+  expect([...h.out, ...h.err].join("\n")).not.toContain("a-mistyped-secret");
+  await revoke(stored(h));
+});
+
+test("a WebID start value that is no URL is a start value that cannot be used", async () => {
+  const h = harness({ config: { webid: "not a webid", pod: podRoot() } });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+});
+
+test("an issuer the secret may not go to is refused before anything is asked, and shown only as its origin", async () => {
+  const profile = (issuer: string) =>
+    `<#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <${issuer}> .`;
+  let issuer = "http://pod.example/";
+  const server = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.end(profile(issuer));
+  });
+  try {
+    const webId = `${server.url}profile#me`;
+    const h = harness({ config: { webid: webId } });
+    expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.join(""))).toMatchObject({
+      error: { code: "issuer-unsafe" },
+    });
+    expect(h.asked).toEqual([]);
+
+    // A local issuer with a character that turns the text around: the
+    // question names only its origin.
+    issuer = `${server.url}\u202Eevil/`;
+    const shown = harness({ config: { webid: webId }, answers: [email] });
+    await run(["owner", "login", "--json"], shown.deps);
+    expect(shown.asked[0]).toBe(
+      `plain: Email of your account at ${new URL(server.url).origin}: `,
+    );
+  } finally {
+    await server.close();
+  }
+});
+
+test("a usage error with --json prints the error as JSON", async () => {
+  const h = harness();
+
+  expect(await run(["owner", "login", "--json", "--bogus"], h.deps)).toBe(2);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "usage" },
+  });
+});
+
+test("--revoke without a login says so and asks nothing", async () => {
+  const h = harness({ config: { webid: member.webId } });
+
+  expect(await run(["owner", "logout", "--revoke", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "not-signed-in" },
+  });
+  expect(h.asked).toEqual([]);
+});
+
+test("--revoke of credentials entered by hand says to delete them on the account page", async () => {
+  const h = harness({ config: { webid: member.webId } });
+  h.keychain.set(
+    member.webId,
+    JSON.stringify({
+      webId: member.webId,
+      issuer: member.issuer,
+      id: member.id,
+      secret: member.secret,
+      resource: "",
+    }),
+  );
+
+  expect(await run(["owner", "logout", "--revoke", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "revoke-unavailable" },
+  });
+  expect(h.keychain.size).toBe(1);
+});
+
+test("--revoke of credentials already deleted on the server still signs out", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: podRoot() },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await revoke(stored(h));
+
+  expect(await run(["owner", "logout", "--revoke"], h.deps)).toBe(0);
+  expect(h.keychain.size).toBe(0);
+});
+
+test("kp init says which ACLs that existed differ from the layout", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const session = await signInWith(stored(h), "the test");
+  const put = await session.fetch(`${kp}settings/.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#owner> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agent> <${member.webId}> ; <http://www.w3.org/ns/auth/acl#accessTo> <./> ; <http://www.w3.org/ns/auth/acl#default> <./> ; <http://www.w3.org/ns/auth/acl#mode> <http://www.w3.org/ns/auth/acl#Read>, <http://www.w3.org/ns/auth/acl#Write>, <http://www.w3.org/ns/auth/acl#Control> .`,
+  });
+  await put.body?.cancel();
+  await session.close();
+
+  expect(await run(["init"], h.deps)).toBe(0);
+  expect(h.err.join("\n")).toContain(`${kp}settings/.acl`);
+  await revoke(stored(h));
 });
 
 // Deletes a set of credentials the test created, signed in to the account.
