@@ -36,7 +36,13 @@ export type PodSetupStop =
   /** The server names no ACL directly in the container. */
   | { status: "no-acl" }
   /** The owner's topic list is no Turtle, so no topic of it is known. */
-  | { status: "topic-list-invalid" };
+  | { status: "topic-list-invalid" }
+  /**
+   * `owner` is not the WebID the fetch is signed in as: the app folder's
+   * ACL just written would have handed the folder to that WebID, so it
+   * was deleted again.
+   */
+  | { status: "owner-mismatch" };
 
 export type PodSetupResult =
   /**
@@ -311,7 +317,39 @@ export async function setUpPod(
       aclTurtle(url, address.url, blocks),
       turtleType,
     );
-    return aclStop === null ? null : [address.url, aclStop];
+    if (aclStop !== null) return [address.url, aclStop];
+    if (url === kp && created.includes(address.url)) {
+      const mismatch = await ownerCheck(url, address.url);
+      if (mismatch !== null) return mismatch;
+    }
+    return null;
+  };
+
+  // The app folder's ACL names `owner` alone. If that is not the WebID
+  // the fetch is signed in as, the folder now belongs to someone else,
+  // and no later run could rewrite the ACL (Amelia's review of PR #160).
+  // The signed-in person still owns the Pod and may delete the ACL, on
+  // Community Solid Server 7.3.0 (specification 1.2), which brings back
+  // the Pod's own rule.
+  const ownerCheck = async (
+    url: string,
+    aclUrl: string,
+  ): Promise<[string, PodSetupStop] | null> => {
+    const head = await aclAddress(fetchFn, url);
+    if (head.status !== "forbidden" && head.status !== "unauthorized")
+      return null;
+    try {
+      const removed = await fetchFn(aclUrl, {
+        method: "DELETE",
+        redirect: "manual",
+      });
+      await removed.body?.cancel();
+      if (removed.ok) created.splice(created.indexOf(aclUrl), 1);
+    } catch {
+      // Reported as the mismatch; the ACL may remain, which the message
+      // of the caller has to say.
+    }
+    return [url, { status: "owner-mismatch" }];
   };
 
   const ownerBlock: Block = {

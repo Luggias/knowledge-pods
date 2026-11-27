@@ -516,6 +516,39 @@ test("a refused write stops the setup and says where", async () => {
   });
 });
 
+test("an owner that is not the one signed in gets nothing, and the right one can still set up the Pod", async () => {
+  // Amelia's review of PR #160: with another WebID as `owner`, the app
+  // folder's ACL would name only that person, who could then read and
+  // write it, and no later run could repair it.
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+
+  const wrong = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.reader.webId,
+  });
+
+  expect(wrong).toMatchObject({
+    status: "stopped",
+    at: kp,
+    reason: { status: "owner-mismatch" },
+  });
+  expect((await get(stranger, kp)).status).toBe(403);
+  const put = await stranger.fetch(`${kp}x.txt`, {
+    method: "PUT",
+    headers: { "content-type": "text/plain" },
+    body: "x",
+  });
+  await put.body?.cancel();
+  expect(put.status).toBe(403);
+
+  const right = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+  expect(right.status).toBe("set-up");
+});
+
 test("an ACL the server names outside the container is never written", async () => {
   // A server that names the ACL of the parent for the app folder would
   // have the setup write one rule for everything above it.
