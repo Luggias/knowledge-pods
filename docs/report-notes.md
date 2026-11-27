@@ -606,6 +606,17 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
+- A fact never replaces a rule (ADR-0052, proposed; Amelia's review
+  note on PR #155, weighed by an agent on Lukas's request,
+  2026-11-28): ADR-0029 made sure that nothing becomes a rule without
+  the owner, but a semantic item naming a rule in `supersedes` could
+  take it out of effect without the owner. A link from an item that is
+  not procedural to a procedural one now has no effect where validity
+  is decided. Weighed: replacement only within one type (bars a rule
+  from replacing the fact it grew out of, for no gain), and holding
+  the replacement back for the owner (a new question before M3);
+  limit: an obsolete rule stays in effect until the owner withdraws
+  it.
 
 ## Rejected alternatives worth a sentence
 
