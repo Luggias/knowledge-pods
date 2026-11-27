@@ -8,7 +8,7 @@ read_when:
 
 # Demo and interface design
 
-Specification of tasks D.2 and D.2b, a draft. It describes how the demo
+Specification of tasks D.2 and D.2b. It describes how the demo
 of ADR-0038 looks and moves, within the decisions of the ADRs below,
 and decides nothing of its own (`docs/agents/documentation.md`). The
 reference drafts are in [`demo-design/`](demo-design/).
@@ -20,15 +20,13 @@ ADR-0030 (fields of an item), ADR-0016 (items are replaced, never
 edited), ADR-0012 and ADR-0017 (`recall`), ADR-0021 (local Solid
 server), ADR-0004 (grant directory, steps 6 and 7), ADR-0033
 (invented example people), ADR-0045 and ADR-0046 (an item without a
-topic; about another person), all accepted. Parts that rest on
-proposed ADRs say so: ADR-0049 (development tools of the demo, PR
-#148), ADR-0050 (the review in the demo is a sheet) and ADR-0051 (how
-the demo runs).
+topic; about another person), ADR-0049 (development tools of the
+demo), ADR-0050 (the review in the demo is a sheet) and ADR-0051 (how
+the demo runs), all accepted.
 
 ## Scope
 
-- **Demo:** binding for tasks D.2, D.2b and D.3 once both students
-  accept this specification.
+- **Demo:** binding for tasks D.2, D.2b and D.3.
 - **Product:** a proposal. The owner tool's interfaces come after the
   prototype (ADR-0028) and whether they are a web app or a local app
   is open (#65). The design language below is meant to carry over;
@@ -281,7 +279,7 @@ review" and "Nothing in Work yet".
 
 ## How the demo runs
 
-As ADR-0051 (proposed) decides:
+As ADR-0051 decides:
 
 - **No model in the chat:** a thin adapter calls `remember` and
   `recall` (see Chat). The only model call is the classification.
@@ -298,7 +296,9 @@ As ADR-0051 (proposed) decides:
   recordings for the film are made from such runs and cut to remove waiting
   (classification, writes to the Pod). Before each run a reset script
   removes the memories, Jonas's access to Work and its entry in the
-  list of shared topics, keeps everything else (profiles, agents,
+  list of shared topics (the access and the entry through the owner
+  tool, as `kp share remove` does, since only the owner tool writes
+  access, ADR-0009), keeps everything else (profiles, agents,
   topics, `privacy.md` with Work not in `always_ask`, contacts), and
   stores the prepared memories again through the library. It runs only
   against the local Solid server, signed in with the demo's test
@@ -346,17 +346,10 @@ harness (Open points).
   shot is not yet written down, and the storyboard is not in the
   repository (Amelia's review of PR #151; #128).
 
-- **The review as a sheet, not a station.** ADR-0038 has a memory held
-  back for review stop at the review and move on when released. Here
-  the review is the sheet of step 4 and a waiting memory is shown by a
-  ring on its dot. This differs from ADR-0038; ADR-0050 (proposed)
-  amends it, as ADR-0051 (proposed) does for how the demo runs. Both
-  have to be accepted by both students before this specification can
-  be (#126). Amelia said yes to ADR-0050, and to the adapter and the
-  continuous run of ADR-0051 (review of PR #151, 2026-11-26), and
-  confirmed the derived points: the type scale, the motion durations,
-  the time budget (dropped after her review), the memory card as display only, the orb's two
-  states and Lena's surname.
+- **Confirmed** (Amelia, 2026-11-26, review of PR #151): the derived
+  points, that is the type scale, the motion durations, the time budget
+  (dropped after her review), the memory card as display only, the
+  orb's two states and Lena's surname.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts

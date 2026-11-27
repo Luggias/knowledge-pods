@@ -7,7 +7,7 @@ read_when:
 
 # 0050. The review in the demo is a sheet
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-25
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #126
@@ -135,6 +135,6 @@ Everything else in ADR-0038 holds.
 - Amends ADR-0038 (the visualisation)
 - ADR-0014 (review before the first reader, the four rules), ADR-0013
   (classification), ADR-0029 (procedural items), ADR-0046 (about
-  another person), ADR-0051 (how the demo runs, proposed)
+  another person), ADR-0051 (how the demo runs)
 - Specification: `docs/spec/demo-design.md`
 - Issues #125 (D.2), #126 (D.2b)
