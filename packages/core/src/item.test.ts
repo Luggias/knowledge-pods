@@ -297,3 +297,14 @@ test("a topic identifier follows the name rule and is never private", () => {
   ])
     expect(isTopicIdentifier(name), String(name)).toBe(false);
 });
+
+test.each([
+  ["a path that leaves the folder", "urn:uuid:../../preferences"],
+  ["no urn:uuid prefix", "0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03"],
+  ["a UUID in capitals", "urn:uuid:0B7F3C2E-5A41-4D8E-9C16-2E8F7A4B9D03"],
+  ["more after the UUID", "urn:uuid:0b7f3c2e-5a41-4d8e-9c16-2e8f7a4b9d03/x"],
+])("itemFileName refuses %s", (_, identifier) => {
+  // Callers build an address from it, and remember and promote will be
+  // given identifiers by the model (review of PR #155).
+  expect(() => itemFileName(identifier)).toThrow(TypeError);
+});

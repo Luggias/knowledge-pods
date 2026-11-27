@@ -204,9 +204,13 @@ function isItemContext(value: unknown): boolean {
 
 /**
  * The file name an item is stored under in its container: its UUID with
- * `.jsonld` (specification 1.1, check 8).
+ * `.jsonld` (specification 1.1, check 8). Callers build an address from
+ * it, so anything but a `urn:uuid:` identifier is refused: a path in it
+ * would leave the container (review of PR #155).
  */
 export function itemFileName(identifier: string): string {
+  if (!new RegExp(`^urn:uuid:${uuid}$`).test(identifier))
+    throw new TypeError("an item's identifier must be a lowercase urn:uuid");
   return `${identifier.slice("urn:uuid:".length)}.jsonld`;
 }
 
