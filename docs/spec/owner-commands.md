@@ -105,8 +105,9 @@ Exit codes:
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
 
-1. Ask for the account's email and password with a hidden prompt; keep
-   them in memory for this procedure only, never store or log them.
+1. Ask for the account's email, shown as it is typed, and its password
+   with a hidden prompt (or read both from standard input); keep them in
+   memory for this procedure only, never store or log them.
 2. Sign in to the account (step 4 of "Creating an agent" in
    specification 1.3). The account interface lies at `<issuer>.account/`,
    with the issuer read from `solid:oidcIssuer` in the person's profile
@@ -124,7 +125,10 @@ account steps of specification 1.3:
 5. Store `webId`, `issuer`, `id`, `secret` and `resource` in the
    keychain entry for the WebID. If this fails, delete the set of step
    4 before stopping.
-6. Sign in once with them and read the app folder as a check.
+6. Sign in once with them and read the app folder as a check. Before
+   `kp init` the app folder does not exist yet, so a 404 passes too; a
+   wrong `pod` start value therefore shows only at `kp init`, while a
+   401 or 403 stops here (`login-check-failed`).
 
 Start values (ADR-0039). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
