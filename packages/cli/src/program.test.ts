@@ -666,18 +666,29 @@ test("a Pod that is no http address stops the login before anything is asked or 
   expect(h.keychain.size).toBe(0);
 });
 
-test("a usage error names an unknown option without the value given to it", async () => {
+test.each([
+  ["an option with a value", ["owner", "login", "--secret=hunter2"]],
+  ["a short option with a value", ["owner", "login", "-shunter2"]],
+  [
+    "an argument the command does not take",
+    ["owner", "login", "--manual", "hunter2"],
+  ],
+  ["an unknown command", ["owner", "hunter2"]],
+])("a usage error repeats nothing of %s", async (_, argv) => {
   // Captured --json output, a CI log for example, must not hold a
-  // secret typed as an option by mistake.
-  const h = harness();
+  // secret typed on the command line by mistake.
+  const plain = harness();
+  expect(await run(argv, plain.deps)).toBe(2);
+  expect(plain.err.join("\n")).toMatch(/--help/);
 
-  expect(
-    await run(["owner", "login", "--secret=hunter2", "--json"], h.deps),
-  ).toBe(2);
-  expect([...h.out, ...h.err].join("\n")).not.toContain("hunter2");
+  const h = harness();
+  expect(await run([...argv, "--json"], h.deps)).toBe(2);
   expect(JSON.parse(h.out.join(""))).toMatchObject({
     error: { code: "usage" },
   });
+  expect(
+    [...plain.out, ...plain.err, ...h.out, ...h.err].join("\n"),
+  ).not.toContain("hunter2");
 });
 
 test("a Pod whose server does not answer after the login is unreachable, and the sign-in stays stored", async () => {

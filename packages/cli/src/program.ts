@@ -269,9 +269,7 @@ async function check(session: SignedIn, values: StartValues): Promise<void> {
   let response: Response;
   try {
     response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
-  } catch (error) {
-    // A sign-in that cannot be renewed keeps its own code.
-    if (error instanceof SignInError) throw error;
+  } catch {
     throw new CliError(
       "server-unreachable",
       `The server of ${pod} did not answer. ${kept}`,
@@ -391,6 +389,22 @@ function failure(error: unknown): { code: string; message: string } {
   };
 }
 
+// A usage error as the person can act on it, by the kind Commander
+// gives; never with anything that was typed.
+function usage(code: string): string {
+  const help = "Run the command with --help to see what it takes.";
+  switch (code) {
+    case "commander.unknownOption":
+      return `Unknown option. ${help}`;
+    case "commander.excessArguments":
+      return `Too many arguments. ${help}`;
+    case "commander.unknownCommand":
+      return "Unknown command. Run kp --help to see the commands.";
+    default:
+      return `The command line is not valid. ${help}`;
+  }
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -419,13 +433,15 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       }
     };
 
-  // Commander repeats an unknown option with its value; a secret typed
-  // as an option by mistake must not reach the output.
-  const withoutValues = (text: string) =>
-    text.replace(/(--?[\w-]+)=[^\s']*/g, "$1=...");
+  // Commander's own error messages repeat what was typed (an unknown
+  // option with its value, extra arguments, an unknown command), and a
+  // secret typed there by mistake must not reach the output, a CI log
+  // for example. So they are not printed; `usage` below says what kind
+  // of mistake it was and nothing of the input.
   const program = new Command("kp").exitOverride().configureOutput({
     writeOut: (text) => deps.out(text.trimEnd()),
-    writeErr: (text) => deps.err(withoutValues(text).trimEnd()),
+    writeErr: (text) => deps.err(text.trimEnd()),
+    outputError: () => {},
   });
   const owner = program
     .command("owner")
@@ -467,12 +483,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       // Help and version end with 0, every other parse error is a usage
       // error (exit 2), printed as JSON with --json.
       if (error.exitCode === 0) return 0;
+      const message = usage(error.code);
       if (argv.includes("--json"))
-        deps.out(
-          JSON.stringify({
-            error: { code: "usage", message: withoutValues(error.message) },
-          }),
-        );
+        deps.out(JSON.stringify({ error: { code: "usage", message } }));
+      else deps.err(message);
       return 2;
     }
     throw error;

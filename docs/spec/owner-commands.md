@@ -353,7 +353,7 @@ content. Examples:
 | The server of the `pod` start value did not answer (`kp owner login`, step 6) | `server-unreachable` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
 | Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |
-| Unknown command or option | `usage` | The command line's own message, without a value given to an option | 2 |
+| Unknown command or option, or an argument the command does not take | `usage` | Names the kind of mistake and points to `--help`; repeats nothing that was typed, since it may hold a secret | 2 |
 | Any other failure | `failed` | The cause, never a secret | 1 |
 | An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
 | A secret in `kp remember` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
