@@ -456,7 +456,8 @@ owner's Pod (ADR-0007).
   shared topics, the `privacy.md` template and the preferences
   document with the defaults, in that order (task 2.0
   of the plan, decided by Lukas on 2026-11-22). The command is
-  specification 1.5. Until then, a test helper builds the same layout.
+  specification 1.5; the library function is `setUpPod` of the owner
+  tool.
 
 ## Verified
 
