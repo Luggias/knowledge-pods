@@ -49,14 +49,19 @@ export type PodSetupResult =
    * Every resource the setup looked at exists: `created` by this run, or
    * `existed` before. With a topic list in place no topic container is
    * created: those of its topics are only looked at, and
-   * `listedWithoutFolder` names the topics whose container is missing, which a removal stopped halfway leaves
-   * (ADR-0024) and a later run completes (task 5.1).
+   * `listedWithoutFolder` names the topics whose container is missing,
+   * which a removal stopped halfway leaves (ADR-0024) and a later run
+   * completes (task 5.1). `aclDiffers` names the ACLs that existed and
+   * hold other blocks or rules than the setup would write, the owner's
+   * agents in `#agents` aside; they are left unchanged, and task 5.1
+   * compares them on every run.
    */
   | {
       status: "set-up";
       created: string[];
       existed: string[];
       listedWithoutFolder: string[];
+      aclDiffers: string[];
     }
   /** Stopped at `at`; what came before it was created or existed. */
   | {
@@ -66,6 +71,7 @@ export type PodSetupResult =
       created: string[];
       existed: string[];
       listedWithoutFolder: string[];
+      aclDiffers: string[];
     };
 
 // The ten topics of ADR-0025, with the names shown to the owner, and
@@ -271,6 +277,7 @@ export async function setUpPod(
   const created: string[] = [];
   const existed: string[] = [];
   const listedWithoutFolder: string[] = [];
+  const aclDiffers: string[] = [];
 
   // Creates a resource only if it is absent (If-None-Match: *).
   const put = async (
@@ -318,11 +325,56 @@ export async function setUpPod(
       turtleType,
     );
     if (aclStop !== null) return [address.url, aclStop];
+    if (existed.includes(address.url)) {
+      const differs = await aclDiffersFrom(address.url, url, blocks);
+      if (differs) aclDiffers.push(address.url);
+    }
     if (url === kp && created.includes(address.url)) {
       const mismatch = await ownerCheck(url, address.url);
       if (mismatch !== null) return mismatch;
     }
     return null;
+  };
+
+  // Whether an ACL that existed holds other statements than the one the
+  // setup would write; the agents in `#agents` are not counted, since
+  // creating an agent enters them (specification 1.3, step 8). An ACL
+  // that cannot be read as Turtle differs.
+  const aclDiffersFrom = async (
+    aclUrl: string,
+    container: string,
+    blocks: Block[],
+  ): Promise<boolean> => {
+    const current = await read(fetchFn, aclUrl, { accept: turtleType });
+    if (current.status !== "ok" || !current.contentType.includes(turtleType))
+      return true;
+    const statements = (turtle: string): Set<string> | null => {
+      try {
+        return new Set(
+          new Parser({ baseIRI: aclUrl })
+            .parse(turtle)
+            .filter(
+              (q) =>
+                !(
+                  q.subject.value === `${aclUrl}#agents` &&
+                  q.predicate.value === `${ns.acl}agent`
+                ),
+            )
+            .map(
+              (q) =>
+                `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
+            ),
+        );
+      } catch {
+        return null;
+      }
+    };
+    const found = statements(current.body);
+    const wanted = statements(aclTurtle(container, aclUrl, blocks));
+    if (found === null || wanted === null) return true;
+    return (
+      found.size !== wanted.size || [...found].some((line) => !wanted.has(line))
+    );
   };
 
   // The app folder's ACL names `owner` alone. If that is not the WebID
@@ -541,7 +593,14 @@ export async function setUpPod(
         created,
         existed,
         listedWithoutFolder,
+        aclDiffers,
       };
   }
-  return { status: "set-up", created, existed, listedWithoutFolder };
+  return {
+    status: "set-up",
+    created,
+    existed,
+    listedWithoutFolder,
+    aclDiffers,
+  };
 }
