@@ -666,7 +666,7 @@ async function agentSetsOf(machine: string): Promise<string[]> {
 }
 
 test("kp agent add --default creates the agent with its rights, its file and its name in the profile; a second run changes nothing", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const agent = `${kp}agents/default#id`;
   const h = harness({
@@ -748,7 +748,7 @@ test("kp agent add --default creates the agent with its rights, its file and its
 });
 
 test("a credentials file that cannot be written leaves no set of credentials behind", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const h = harness({
     config: { webid: member.webId, pod },
@@ -772,7 +772,7 @@ test("a credentials file that cannot be written leaves no set of credentials beh
 
 test("kp agent add --default before kp init says to set up the Pod first", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password],
   });
   await run(["owner", "login"], h.deps);
@@ -801,7 +801,7 @@ async function asMember() {
 }
 
 test("a run after a stop in step 8 or 9 completes them, and asks for nothing", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const agent = `${kp}agents/default#id`;
   const h = harness({
@@ -856,7 +856,7 @@ test("a run after a stop in step 8 or 9 completes them, and asks for nothing", a
 });
 
 test("another default agent in the profile stops the run before anything is written or asked", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const other = `${base}member/elsewhere/agents/default#id`;
   const h = harness({
@@ -887,7 +887,7 @@ test("another default agent in the profile stops the run before anything is writ
 });
 
 test("a run deletes this machine's left-over set of the agent, and never another machine's", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const agent = `${kp}agents/default#id`;
   const machine = crypto.randomUUID();
