@@ -79,7 +79,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
 | Home of the sign-in module | none (readiness of task 2.1) | A Node-only package `signin` that `memory-server` and `cli` depend on | ADR-0034, accepted | Task 2.1 |
 | Where our documents lie in a Pod | none (specification 1.2) | One app folder `/knowledge-pods/`, grouped by who may read | ADR-0035, accepted | Specifications 1.1 to 1.5, task 2.0 |
-| Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
+| Evaluation approach and metrics | #14 | Enforcement (violations counted), classification (leak rate, also per rule; invented facts; questions to the owner), utility (no, own, shared memory, full history; two primary comparisons, "does not know" and own-memory questions counted apart), overhead (latency, requests, tokens); synthetic software-team scenarios labelled by both students; five runs | ADR-0043, proposed | Phase 5 (task 5.4), fixtures and logging in phases 3 and 4 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
@@ -180,7 +180,12 @@ errors, examples.
 | 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044 | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2) |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
-| 5.4 Evaluation run | #14 | Results recorded |
+| 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact together (topic, about another person, who may read) and hand in one labelling; about 50 utility questions, a third of them with "does not know" as the correct answer, and about 10 answered from B's own memory | ADR-0043, ADR-0033, ADR-0025 | Fixtures committed, invented throughout |
+| 5.4b Measurement points: time, HTTP requests and tokens per call of `remember` and `recall`, written to a results file without any item content | ADR-0043, ADR-0017 | A scripted call writes one record per call; no content in it |
+| 5.4c Enforcement matrix: readers, topics and item states (waiting, released, declined, withdrawn, reader removed, topic renamed, role shown and hidden, moved, topic removed, deleted, replaced, without a topic, review unfinished, change stopped half way, agent removed), read through `recall` and by plain HTTP from the reader's agent, a signed-in non-reader and no sign-in, listing included | ADR-0043, 4.1 to 4.4, 5.1, specification 1.5 | Violations counted; each one is filed as a defect; a state whose command the prototype does not have is reported as not tested, and reads with a token of a removed agent within its 600 seconds apart |
+| 5.4d Classification and utility: five runs each; leak rate (also per rule), invented facts, over-holding, questions per 100 facts, topic accuracy, secret check; four conditions with an LLM judge and McNemar's test, and the own-memory questions in two conditions | ADR-0043, 5.2, #67 | Mean and spread recorded; McNemar on the answerable questions, on the majority of five runs, two primary comparisons with Holm; "does not know" and own-memory questions counted apart; 30 answers, three from each of ten cells, scored by hand by both students against the judge |
+| 5.4e Overhead: latency (median, 95th percentile) by number of items and Pods, requests per `recall`, tokens; local and hosted server | ADR-0043, 5.4b, #70 | Results recorded |
+| 5.4f Results and their limits into the report | ADR-0043, 5.4c to 5.4e | Tables and limits in `docs/report-notes.md` |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
 | 5.6 Groups (after the presentation, ADR-0038): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
@@ -196,6 +201,10 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 | D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0038; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
 | D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
 | D.4 Run-through of the presentation | D.1 to D.3 | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08) |
+
+5.4a can start in phase 3; labelling needs both students. The
+measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
+written, not added afterwards.
 
 ## Validation
 
@@ -223,7 +232,7 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Evaluation run (5.4) | Evaluation approach | #14 |
+| Evaluation (5.4a to 5.4f) | ADR-0043 proposed; the models it calls and their cost (#67) | #14, #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
 
 ## From plan to work

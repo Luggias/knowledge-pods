@@ -385,6 +385,54 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Evaluation (2026-11-23, Lukas, proposed): four research questions
+  (enforcement, classification, utility, overhead) on synthetic
+  software-team scenarios that both students label together.
+  Enforcement is measured as a count of violations over
+  readers, topics and item states, through our code and through plain
+  HTTP, which Collaborative Memory (Rezazadeh et al. 2025) does not
+  report. Utility compares no memory, own memory, shared memory and
+  the full history with an LLM judge and McNemar's test; each
+  model-dependent measurement runs five times. Limits to state:
+  synthetic data and labels by the authors, an LLM judge, two or three
+  users, one use case; no score comparable with LoCoMo or CIMemories,
+  which stay later steps together with a Mem0 baseline. PrivacyLens
+  (Shao et al. 2024) supports the design choice that prompts do not
+  protect: ADR-0043. After Amelia's review on 2026-11-25 Lukas fixed
+  the method before any data exist: about 50 utility questions, a third
+  of them with "does not know" as the correct answer, so that the test
+  can fail; McNemar on the majority of five runs per question; 30
+  answers scored by hand by both students against the judge; plain
+  HTTP from the reader, a non-reader and no sign-in; and the order of
+  cuts (overhead on the hosted server, then utility). The two students
+  label together instead of independently, so no agreement figure is
+  reported: a limit to state. After a further agent review the same
+  day he fixed the analysis: McNemar's test only on the answerable
+  questions, with the leaks and inventions on the others counted
+  apart; two primary comparisons (shared memory against the full
+  history and against B's own memory) with the two-sided exact
+  McNemar test at 0.05, Holm's correction and 95% intervals, a
+  difference that is not significant never read as "equally good";
+  the question set and the judge's sample (drawn with a committed
+  seed, spread over conditions and kinds of question) fixed before
+  run 1; and every model the evaluation calls needs both students'
+  agreement on its cost. After Amelia's second review on 2026-11-26,
+  which went through every command and tool for what changes who can
+  read what, Lukas added about 10 questions answered from B's own
+  memory, so that a weak `recall` is not mistaken for a problem of
+  sharing; eight further states of the enforcement matrix (moved,
+  topic removed, deleted, replaced, without a topic, review unfinished,
+  change stopped half way, agent removed), each tested once its command
+  exists; the leak rate per rule, with a label "about another person"
+  and rule 3 checked on the classifier's own confidence; from her
+  later comment, invented facts, those the classifier returns that
+  nobody said, matched in code by the check of task 5.2; and a judge's
+  sample over ten cells. Limits to state: whether the question names
+  the right readers, whether B's agent treats a shared instruction as
+  data, how useful topic proposals are, the check before a write, lost
+  facts and what the harness passes to remember are not measured;
+  states whose command is missing are not tested; a removed agent's
+  token stays valid for up to 600 seconds.
 - A demo web app for the presentation (2026-11-22, Lukas, proposed),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,
