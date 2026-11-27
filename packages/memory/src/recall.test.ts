@@ -338,7 +338,8 @@ test("the result holds at most maxResultChars of content; rules count first", as
   expect(output.own.rules[0].content).toBe("r".repeat(600));
   // The first that does not fit whole is cut and marked; the rest is omitted.
   expect(output.own.facts).toHaveLength(1);
-  expect(output.own.facts[0].content).toBe(`${"n".repeat(400)}[cut]`);
+  // The marker counts: 395 characters and `[cut]` fill the 400 left.
+  expect(output.own.facts[0].content).toBe(`${"n".repeat(395)}[cut]`);
   expect(output.omitted).toBe(1);
   expect(output.warnings).toEqual(["result-cut"]);
 });
@@ -558,12 +559,12 @@ test("of two copies outside a rename the one in private comes back", async () =>
 test("a cut never ends in half a character; an item that fits exactly is not cut", async () => {
   const memory = memoryFolder();
   await store(memory, "work", {
-    content: `${"a".repeat(999)}😀 and more`,
+    content: `${"a".repeat(994)}😀 and more`,
     "prov:generatedAtTime": "2026-11-20T09:00:00Z",
   });
   const settings = { ...defaultRecallSettings, maxResultChars: 1000 };
   const output = await ok(memory, { query: "x" }, { settings });
-  expect(output.own.facts[0].content).toBe(`${"a".repeat(999)}[cut]`);
+  expect(output.own.facts[0].content).toBe(`${"a".repeat(994)}[cut]`);
 
   const exact = memoryFolder();
   await store(exact, "work", {
@@ -588,7 +589,106 @@ test("a parameter the schema does not name is invalid-input, so a misspelling ca
     { query: "x", topic: ["health"] } as unknown as RecallInput,
     context(memory),
   );
-  expect(result).toMatchObject({ status: "error", code: "invalid-input" });
+  expect(result).toEqual({
+    status: "error",
+    code: "invalid-input",
+    message: "unknown parameter; the parameters are query, topics, limit",
+  });
+  // The key itself is not repeated, and no other parameter is blamed.
+  const secret = await recall(
+    { query: "x", "my-secret-key": 1 } as unknown as RecallInput,
+    context(memory),
+  );
+  expect(secret).toMatchObject({ status: "error", code: "invalid-input" });
+  if (secret.status === "error")
+    expect(secret.message).not.toContain("my-secret-key");
+});
+
+test("proposed rules are counted, searched and limited like the other items", async () => {
+  const memory = memoryFolder();
+  const waitingRule = (content: string) =>
+    store(memory, "private", {
+      memoryType: "procedural",
+      content,
+      confirmation: "waiting",
+    });
+  await waitingRule("Deploy only on Fridays.");
+  await waitingRule("Lunch is never skipped.");
+  await waitingRule("Reviews take one day.");
+  await store(memory, "work", { content: "The deploy needs a green build." });
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Always write tests first.",
+  });
+  // Four other items, three of them proposed rules: above
+  // `returnAllUpTo` the search selects, among the proposed rules too.
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 3 };
+  const output = await ok(memory, { query: "deploy" }, { settings });
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Always write tests first.",
+  ]);
+  expect(output.own.proposedRules.map((item) => item.content)).toEqual([
+    "Deploy only on Fridays.",
+  ]);
+  expect(output.own.facts.map((item) => item.content)).toEqual([
+    "The deploy needs a green build.",
+  ]);
+  const one = await ok(memory, { query: "deploy", limit: 1 }, { settings });
+  expect(one.own.proposedRules.length + one.own.facts.length).toBe(1);
+
+  // Many proposed rules do not push the facts out of the result: they
+  // share the budget in the order of the selection, newest first.
+  const many = memoryFolder();
+  for (let index = 0; index < 5; index++)
+    await store(many, "private", {
+      memoryType: "procedural",
+      content: "p".repeat(300),
+      confirmation: "waiting",
+      "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+    });
+  await store(many, "work", {
+    content: "the newest fact",
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  const tight = await ok(
+    many,
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+  expect(tight.own.facts.map((item) => item.content)).toEqual([
+    "the newest fact",
+  ]);
+  expect(tight.own.proposedRules.length).toBeLessThan(5);
+  expect(tight.omitted).toBeGreaterThan(0);
+});
+
+test("a declined fact stays the owner's own and comes back; with five characters or fewer left an item is omitted", async () => {
+  const memory = memoryFolder();
+  await store(memory, "private", {
+    content: "kept private",
+    confirmation: "declined",
+  });
+  const output = await ok(memory, { query: "private" });
+  expect(output.own.facts.map((item) => item.content)).toEqual([
+    "kept private",
+  ]);
+
+  const tight = memoryFolder();
+  await store(tight, "work", {
+    content: "b".repeat(996),
+    "prov:generatedAtTime": "2026-11-20T09:00:00Z",
+  });
+  await store(tight, "work", {
+    content: "does not fit",
+    "prov:generatedAtTime": "2026-11-01T09:00:00Z",
+  });
+  const settings = { ...defaultRecallSettings, maxResultChars: 1000 };
+  const result = await ok(tight, { query: "x" }, { settings });
+  expect(result.own.facts.map((item) => item.content)).toEqual([
+    "b".repeat(996),
+  ]);
+  expect(result.omitted).toBe(1);
+  expect(result.warnings).toEqual([]);
 });
 
 test("settings outside their ranges are a bug of the caller and throw", async () => {

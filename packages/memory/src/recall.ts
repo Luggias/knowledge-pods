@@ -5,6 +5,7 @@
 // and ADR-0045 (an item without a topic). Reading the Pods of others
 // follows with task 4.4; `others` and `unreachable` stay empty here.
 import {
+  isTopicIdentifier,
   list,
   parseItem,
   read,
@@ -91,10 +92,7 @@ export type RecallResult =
       message: string;
     };
 
-const topicIdentifier = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{0,39}$/)
-  .refine((value) => value !== "private");
+const topicIdentifier = z.string().refine(isTopicIdentifier);
 
 /** The input of `recall`, bounded by the settings. */
 export const recallInputSchema = (settings: RecallSettings) =>
@@ -241,8 +239,17 @@ export async function recall(
     throw new TypeError("the settings of recall are outside their ranges");
   const parsed = recallInputSchema(settings).safeParse(input);
   if (!parsed.success) {
+    const { issues } = parsed.error;
+    // A key the schema does not name has no path, so it gets a message
+    // of its own, which lists the parameters and does not repeat the key.
+    if (issues.some((issue) => issue.code === "unrecognized_keys"))
+      return {
+        status: "error",
+        code: "invalid-input",
+        message: "unknown parameter; the parameters are query, topics, limit",
+      };
     // The message names the parameter and its bound, never the value.
-    const parameter = String(parsed.error.issues[0]?.path[0] ?? "query");
+    const parameter = String(issues[0]?.path[0] ?? "query");
     const bound = bounds(settings)[parameter] ?? "as the input schema says";
     return {
       status: "error",
@@ -322,7 +329,11 @@ export async function recall(
 
   // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
   // topic container and are rules; waiting ones in `private` are
-  // proposed rules; declined ones are never returned.
+  // proposed rules; declined ones are never returned. Only the rules
+  // are always candidates. A proposed rule is one of the other valid
+  // items: every procedural item is held back first, so they pile up
+  // until the owner confirms them, and outside the limits they would
+  // fill the result and push out every fact.
   const procedural = candidates.filter(
     ({ item }) => item.memoryType === "procedural",
   );
@@ -332,16 +343,13 @@ export async function recall(
     ({ item, container }) =>
       container !== "private" && item.confirmation === undefined,
   );
-  const proposedRules = procedural.filter(
-    ({ item, container }) =>
-      container === "private" && item.confirmation === "waiting",
-  );
   const others = candidates.filter(
-    ({ item }) => item.memoryType !== "procedural",
+    ({ item, container }) =>
+      item.memoryType !== "procedural" ||
+      (container === "private" && item.confirmation === "waiting"),
   );
   const byDate = (a: Found, b: Found) => newestFirst(a.item, b.item);
   rules.sort(byDate);
-  proposedRules.sort(byDate);
   others.sort(byDate);
 
   // Few items: all of them, newest first. Otherwise the search selects
@@ -375,24 +383,32 @@ export async function recall(
   if (invalidItems > 0) output.warnings.push("invalid-items");
   let left = settings.maxResultChars;
   let cut = false;
+  const marker = "[cut]";
   const add = (
     entries: Found[],
     into: (item: MemoryItem) => RecalledItem[],
   ) => {
     for (const { item, container } of entries) {
-      if (cut || left === 0) {
+      let content = item.content;
+      if (!cut && content.length > left) {
+        // The first item that does not fit whole ends the result. The
+        // marker counts, so the cut item stays within the budget; with
+        // no room for a character before the marker the item is
+        // omitted, not returned as an empty cut.
+        cut = true;
+        if (left > marker.length) {
+          let end = left - marker.length;
+          // Not in the middle of a character that takes two units.
+          if (/[\uD800-\uDBFF]/.test(content[end - 1])) end--;
+          content = `${content.slice(0, end)}${marker}`;
+          output.warnings.push("result-cut");
+        } else content = "";
+      } else if (cut) content = "";
+      if (content === "") {
         output.omitted++;
         continue;
       }
-      let content = item.content;
-      if (content.length > left) {
-        // Not in the middle of a character that takes two units.
-        const end = /[\uD800-\uDBFF]/.test(content[left - 1]) ? left - 1 : left;
-        content = `${content.slice(0, end)}[cut]`;
-        cut = true;
-        output.warnings.push("result-cut");
-      }
-      left -= Math.min(item.content.length, left);
+      left -= content.length;
       into(item).push({
         identifier: item.identifier,
         content,
@@ -406,10 +422,13 @@ export async function recall(
     }
   };
   add(rules, () => output.own.rules);
-  add(proposedRules, () => output.own.proposedRules);
   // In the order of the selection, whatever the type.
   add(selected, (item) =>
-    item.memoryType === "episodic" ? output.own.episodes : output.own.facts,
+    item.memoryType === "procedural"
+      ? output.own.proposedRules
+      : item.memoryType === "episodic"
+        ? output.own.episodes
+        : output.own.facts,
   );
   return { status: "ok", output, invalidItems };
 }
