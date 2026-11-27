@@ -7,10 +7,8 @@ import { AsyncEntry } from "@napi-rs/keyring";
 import {
   checkCredentials,
   SignInError,
-  signInWith,
   type Credentials,
-  type SignedIn,
-} from "./index.js";
+} from "./credentials.js";
 
 /** The keychain as the owner commands use it; replaced in tests. */
 export interface Keychain {
@@ -107,18 +105,4 @@ export async function deleteOwner(
   webId: string,
 ): Promise<boolean> {
   return keychain.delete(webId);
-}
-
-/** Signs the person in with the credentials from the keychain. */
-export async function signInAsOwner(
-  keychain: Keychain,
-  webId: string,
-): Promise<SignedIn> {
-  const credentials = await readOwner(keychain, webId);
-  if (credentials === null)
-    throw new SignInError(
-      "not-signed-in",
-      "Not signed in as the owner. Run `kp owner login`.",
-    );
-  return signInWith(credentials, source(webId));
 }

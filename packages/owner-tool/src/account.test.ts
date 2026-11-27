@@ -136,3 +136,32 @@ test("an issuer that is no https address is refused before anything is sent", as
   ).rejects.toThrow(TypeError);
   expect(sent).toBe(false);
 });
+
+test.each([
+  [
+    "a host that only starts like the account's",
+    "https://idp.example.evil.net/x",
+  ],
+  ["a user part that hides another host", "https://idp.example@evil.net/x"],
+  [
+    "a sibling path",
+    "https://idp.example/account/a/client-credentials-other/x",
+  ],
+])("deleting refuses %s, before anything is sent", async (_, resource) => {
+  let sent = false;
+  const spy: typeof fetch = () => {
+    sent = true;
+    return Promise.reject(new Error("not expected"));
+  };
+  const account: Account = {
+    issuer: "https://idp.example/",
+    token: "CSS-Account-Token x",
+    clientCredentials: "https://idp.example/account/a/client-credentials",
+    logout: null,
+  };
+
+  expect(await deleteClientCredentials(spy, account, resource)).toEqual({
+    status: "foreign-address",
+  });
+  expect(sent).toBe(false);
+});

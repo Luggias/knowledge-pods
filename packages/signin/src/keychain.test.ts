@@ -7,11 +7,10 @@ import {
   deleteOwner,
   KeychainError,
   readOwner,
-  signInAsOwner,
   storeOwner,
   type Keychain,
 } from "./keychain.js";
-import { SignInError, type SignedIn } from "./index.js";
+import { SignInError, signInAsOwner, type SignedIn } from "./index.js";
 
 const { member } = inject("solidAccounts");
 

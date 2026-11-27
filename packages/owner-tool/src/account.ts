@@ -58,6 +58,16 @@ function issuerUrl(issuer: string): URL {
   return parsed;
 }
 
+/**
+ * The origin of an issuer the password and the secret may be sent to,
+ * for showing it to the person: no path, which could hold characters
+ * that turn the text around, and the host as the URL parser writes it.
+ * Throws a TypeError for any other issuer, before anything is sent.
+ */
+export function issuerOrigin(issuer: string): string {
+  return issuerUrl(issuer).origin;
+}
+
 /** The name of this machine's owner credentials (specification 1.5). */
 export function ownerCredentialsName(machine: string): string {
   return `knowledge-pods owner ${machine}`;
@@ -279,9 +289,28 @@ export async function deleteClientCredentials(
   account: Account,
   resource: string,
 ): Promise<{ status: "ok" } | AccountFailure> {
+  // Origins and paths are compared apart: a string prefix would let a
+  // host or a path that only starts like the account's through.
+  const list = URL.canParse(account.clientCredentials)
+    ? new URL(account.clientCredentials)
+    : null;
+  const target = URL.canParse(resource) ? new URL(resource) : null;
+  const folder =
+    list === null
+      ? ""
+      : list.pathname.endsWith("/")
+        ? list.pathname
+        : `${list.pathname}/`;
   if (
-    !URL.canParse(resource) ||
-    !new URL(resource).href.startsWith(account.clientCredentials)
+    list === null ||
+    target === null ||
+    target.origin !== list.origin ||
+    target.username !== "" ||
+    target.password !== "" ||
+    target.search !== "" ||
+    target.hash !== "" ||
+    !target.pathname.startsWith(folder) ||
+    target.pathname === folder
   )
     return { status: "foreign-address" };
   let response: Response;
