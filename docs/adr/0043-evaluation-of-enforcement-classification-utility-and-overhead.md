@@ -446,6 +446,11 @@ Runs:
   measure rests on an unchecked judge); matched in code by the check of
   task 5.2, chosen (no model call, the same rule as the code), at the
   cost that what counts as a match follows that check.
+- A hand check of the count (Amelia, on PR #108, optional): 30 facts
+  the check of task 5.2 let pass, drawn with the committed seed and
+  looked at together, would show in about half an hour whether the
+  check misses invented facts; not taken for the three days of phase 5
+  (Lukas, 2026-11-27), so the gap stays a Limit.
 - Confirmed by both (Amelia's review of 2026-11-26, Lukas): the list of
   item states with the states above, counting the answers that
   contain a fact B may not read, and labelling the facts together, side
