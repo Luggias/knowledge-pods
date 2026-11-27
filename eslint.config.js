@@ -76,7 +76,16 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
 });
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "spikes/**", ".data/**"] },
+  // The demo keeps lint rules of its own (ADR-0038).
+  {
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "spikes/**",
+      ".data/**",
+      "demo/**",
+    ],
+  },
   ...tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {

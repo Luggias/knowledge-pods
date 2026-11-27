@@ -2,3 +2,12 @@
 // A library: runs in Node and in a browser, never signs in or reads files.
 export * from "./recall.js";
 export * from "./search.js";
+export {
+  classify,
+  placeholderClassifier,
+  type Classifier,
+  type ClassifierInput,
+  type ClassifiedFact,
+  type TopicOffer,
+  type Uncertainty,
+} from "./classification.js";
