@@ -10,6 +10,7 @@
     }
   },
   "dependencies": {
-    "@knowledge-pods/core": "*"
+    "@knowledge-pods/core": "*",
+    "zod": "4.6.7"
   }
 }

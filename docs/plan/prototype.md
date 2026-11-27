@@ -178,7 +178,7 @@ errors, examples.
 | Task | Rests on | Done when |
 |---|---|---|
 | 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044 | Tests for a stopped change and a hand-edited ACL pass |
-| 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back |
+| 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2) |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
 | 5.4 Evaluation run | #14 | Results recorded |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
