@@ -4,6 +4,7 @@
 // person's answers. Prompts and progress go to standard error; with
 // --json, standard output holds one JSON object and nothing else.
 import { Command, CommanderError } from "commander";
+import { podRootVerdict } from "./pod-check.js";
 import {
   accountLogin,
   accountLogout,
@@ -247,10 +248,9 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
 }
 
 // Checks, as the person, that the Pod start value names a Pod the
-// person owns (step 6): its root answers 200, says it is a storage
-// (`Link: <pim:Storage>; rel="type"`, Solid Protocol) and grants the
-// person control (`WAC-Allow`, Web Access Control). A server that sends
-// no WAC-Allow is judged by the first two alone.
+// person owns (step 6; pod-check.ts). The sign-in is stored before, so
+// a failure says so: after the start value is fixed, `kp init` works
+// without a new login.
 async function check(session: SignedIn, values: StartValues): Promise<void> {
   if (values.pod === undefined) return;
   const pod = podRoot(startValue(values, "pod"));
@@ -259,33 +259,34 @@ async function check(session: SignedIn, values: StartValues): Promise<void> {
     redirect: "manual",
   });
   await response.body?.cancel();
-  if (response.status === 404)
-    throw new CliError(
-      "pod-not-found",
-      `Signed in, but there is no Pod at ${pod}; check the pod start value.`,
-    );
-  if (response.status !== 200)
-    throw new CliError(
-      "login-check-failed",
-      `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
-    );
-  const types = [
-    ...(response.headers.get("link") ?? "").matchAll(
-      /<([^>]*)>\s*;\s*rel="?type"?/g,
-    ),
-  ].map((match) => match[1]);
-  if (!types.includes("http://www.w3.org/ns/pim/space#Storage"))
-    throw new CliError(
-      "pod-not-root",
-      `Signed in, but ${pod} is no Pod's root, only a folder; set the pod start value to the root of your Pod.`,
-    );
-  const allow = response.headers.get("wac-allow");
-  const user = allow === null ? null : /user="([^"]*)"/.exec(allow)?.[1];
-  if (user !== null && !(user ?? "").split(/\s+/).includes("control"))
-    throw new CliError(
-      "pod-not-yours",
-      `Signed in, but ${pod} is not your Pod: you may not control it. Check the WebID and the Pod in the start values.`,
-    );
+  const verdict = podRootVerdict(
+    response.status,
+    response.headers.get("link"),
+    response.headers.get("wac-allow"),
+  );
+  const kept =
+    "Your sign-in is stored; fix the pod start value, then run kp init.";
+  switch (verdict.status) {
+    case "ok":
+      return;
+    case "pod-not-found":
+      throw new CliError("pod-not-found", `There is no Pod at ${pod}. ${kept}`);
+    case "pod-not-root":
+      throw new CliError(
+        "pod-not-root",
+        `${pod} is a folder inside a Pod, not its root. ${kept}`,
+      );
+    case "pod-not-yours":
+      throw new CliError(
+        "pod-not-yours",
+        `${pod} is not your Pod: you may not control it. Check the WebID and the Pod in the start values.`,
+      );
+    case "login-check-failed":
+      throw new CliError(
+        "login-check-failed",
+        `Signed in, but the Pod answered ${verdict.httpStatus} to the owner; check the WebID and the Pod in the start values.`,
+      );
+  }
 }
 
 // `kp owner logout [--revoke]`.

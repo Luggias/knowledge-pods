@@ -132,7 +132,11 @@ account steps of specification 1.3:
    `WAC-Allow` (Web Access Control). So a wrong Pod shows at once, not
    at `kp init`: `pod-not-found`, `pod-not-root` (a folder inside a
    Pod), `pod-not-yours`. A server that sends no `WAC-Allow` is judged
-   by the first two.
+   by the first two. The headers are read as their grammars allow (RFC
+   8288 for `Link`). The sign-in of step 5 stays stored when the check
+   fails, and the message says so. The server sets all three signals,
+   so the check catches mistakes on an honest server, not a server that
+   lies.
 
 Start values (ADR-0039). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
