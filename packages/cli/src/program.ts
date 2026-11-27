@@ -1,0 +1,363 @@
+// The command line kp (specification 1.5): for now the person's sign-in
+// and the setup of the Pod (task 2.0b). Everything it touches comes in
+// as `Deps`, so that tests replace the keychain, the files and the
+// person's answers. Prompts and progress go to standard error; with
+// --json, standard output holds one JSON object and nothing else.
+import { Command, CommanderError } from "commander";
+import {
+  accountLogin,
+  accountLogout,
+  createClientCredentials,
+  deleteClientCredentials,
+  isOfMachine,
+  listClientCredentials,
+  ownerCredentialsName,
+  readIssuer,
+  setUpPod,
+  type Account,
+  type AccountFailure,
+} from "@knowledge-pods/owner-tool";
+import {
+  deleteOwner,
+  KeychainError,
+  readOwner,
+  readStartValues,
+  signInAsOwner,
+  SignInError,
+  StartValuesError,
+  storeOwner,
+  writeMachine,
+  type Keychain,
+  type StartValues,
+} from "@knowledge-pods/signin";
+
+export interface Deps {
+  env: Record<string, string | undefined>;
+  platform: string;
+  home: string;
+  readFile: (path: string) => string | null;
+  writeFile: (path: string, content: string) => void;
+  keychain: Keychain;
+  /** Asks the person one line; `hidden` for a password or a secret. */
+  ask: (question: string, hidden: boolean) => Promise<string>;
+  /** Standard output and standard error, one line each. */
+  out: (text: string) => void;
+  err: (text: string) => void;
+  /** A fetch that is not signed in, for the profile and the account. */
+  fetch: typeof fetch;
+  randomUUID: () => string;
+}
+
+/** A failure the command line reports with its code (specification 1.5). */
+class CliError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const startValue = (values: StartValues, key: "webid" | "pod"): string => {
+  const value = values[key];
+  if (value !== undefined) return value;
+  throw new CliError(
+    "start-value-missing",
+    key === "webid"
+      ? "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable."
+      : "No Pod of the owner. Run `kp config set pod <URL>` or set the variable.",
+  );
+};
+
+// The Pod's root as a container address; a start value without the
+// final slash names the same root (as for the memory server).
+function podRoot(pod: string): string {
+  if (!URL.canParse(pod))
+    throw new CliError("start-value-invalid", "The Pod is no URL.");
+  const root = new URL(pod);
+  if (!root.pathname.endsWith("/")) root.pathname += "/";
+  return root.href;
+}
+
+// An account step that failed, as the person can act on it.
+function accountError(failure: AccountFailure): CliError {
+  switch (failure.status) {
+    case "wrong-login":
+      return new CliError(
+        "login-refused",
+        "The account refused the email and password. Check them and run the command again.",
+      );
+    case "foreign-address":
+      return new CliError(
+        "account-foreign-address",
+        "The Solid server's account interface named an address on another server; nothing was sent there.",
+      );
+    case "unreachable":
+      return new CliError(
+        "server-unreachable",
+        "The Solid server did not answer. Try again later.",
+      );
+    case "failed":
+      return new CliError(
+        "account-failed",
+        `The Solid server's account interface answered ${failure.httpStatus}.`,
+      );
+  }
+}
+
+async function issuerOf(deps: Deps, webId: string): Promise<string> {
+  const result = await readIssuer(deps.fetch, webId);
+  if (result.status === "ok") return result.issuer;
+  if (result.status === "no-issuer")
+    throw new CliError(
+      "no-issuer",
+      `The profile of ${webId} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
+    );
+  throw accountError(result);
+}
+
+async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
+  const email = await deps.ask(`Email of your account at ${issuer}: `, false);
+  const password = await deps.ask("Password: ", true);
+  const login = await accountLogin(deps.fetch, issuer, email, password);
+  if (login.status !== "ok") throw accountError(login);
+  return login.account;
+}
+
+// `kp owner login` (specification 1.5, steps 1 to 6).
+async function login(deps: Deps, manual: boolean): Promise<object> {
+  const values = readStartValues(deps);
+  const webId = startValue(values, "webid");
+  const issuer = await issuerOf(deps, webId);
+
+  if (manual) {
+    const id = await deps.ask("Id of the client credentials: ", false);
+    const secret = await deps.ask("Secret of the client credentials: ", true);
+    // Entered by hand, the address to delete them is not known.
+    await storeOwner(deps.keychain, {
+      webId,
+      issuer,
+      id,
+      secret,
+      resource: "",
+    });
+  } else {
+    // The machine is named before anything is created, so that a run
+    // that stops later finds and deletes its own set (step 3).
+    let machine = values.machine;
+    if (machine === undefined) {
+      machine = deps.randomUUID();
+      writeMachine(deps, machine);
+    }
+    const account = await signInToAccount(deps, issuer);
+    try {
+      const listed = await listClientCredentials(deps.fetch, account);
+      if (listed.status !== "ok") throw accountError(listed);
+      for (const set of listed.sets.filter((set) =>
+        isOfMachine(set.id, machine),
+      )) {
+        const deleted = await deleteClientCredentials(
+          deps.fetch,
+          account,
+          set.resource,
+        );
+        if (deleted.status !== "ok") throw accountError(deleted);
+      }
+      const created = await createClientCredentials(
+        deps.fetch,
+        account,
+        ownerCredentialsName(machine),
+        webId,
+      );
+      if (created.status !== "ok") throw accountError(created);
+      try {
+        await storeOwner(deps.keychain, created.credentials);
+      } catch (error) {
+        // No set may remain whose secret is lost (step 5).
+        await deleteClientCredentials(
+          deps.fetch,
+          account,
+          created.credentials.resource,
+        );
+        throw error;
+      }
+    } finally {
+      await accountLogout(deps.fetch, account);
+    }
+  }
+
+  // Step 6: sign in once and read the app folder as a check; before
+  // `kp init` it does not exist yet, which is no failure.
+  const session = await signInAsOwner(deps.keychain, webId);
+  try {
+    if (values.pod !== undefined) {
+      const response = await session.fetch(
+        `${podRoot(values.pod)}knowledge-pods/`,
+        { method: "HEAD", redirect: "manual" },
+      );
+      if (response.status !== 200 && response.status !== 404)
+        throw new CliError(
+          "login-check-failed",
+          `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
+        );
+    }
+  } finally {
+    await session.close();
+  }
+  deps.err(`Signed in as ${webId}.`);
+  return { webId };
+}
+
+// `kp owner logout [--revoke]`.
+async function logout(deps: Deps, revoke: boolean): Promise<object> {
+  const webId = startValue(readStartValues(deps), "webid");
+  if (revoke) {
+    const credentials = await readOwner(deps.keychain, webId);
+    if (credentials === null)
+      throw new CliError(
+        "not-signed-in",
+        "Not signed in as the owner; there are no credentials to revoke.",
+      );
+    if (credentials.resource === "")
+      throw new CliError(
+        "revoke-unavailable",
+        "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`.",
+      );
+    const account = await signInToAccount(deps, credentials.issuer);
+    try {
+      const deleted = await deleteClientCredentials(
+        deps.fetch,
+        account,
+        credentials.resource,
+      );
+      if (deleted.status !== "ok") throw accountError(deleted);
+    } finally {
+      await accountLogout(deps.fetch, account);
+    }
+  }
+  const had = await deleteOwner(deps.keychain, webId);
+  deps.err(had ? "Signed out." : "Not signed in; nothing to delete.");
+  return { webId, revoked: revoke };
+}
+
+// `kp init`: the setup of task 2.0, signed in as the person.
+async function init(deps: Deps): Promise<{ result: object; exit: number }> {
+  const values = readStartValues(deps);
+  const webId = startValue(values, "webid");
+  const pod = podRoot(startValue(values, "pod"));
+  const session = await signInAsOwner(deps.keychain, webId);
+  try {
+    const result = await setUpPod(session.fetch, {
+      pod,
+      owner: webId,
+      classification: values.classification,
+    });
+    if (result.status === "stopped")
+      throw new CliError(
+        "setup-stopped",
+        `Stopped at ${result.at} (${result.reason.status}); run kp init again once that is resolved.`,
+      );
+    deps.err(
+      `Set up ${pod}knowledge-pods/: ${result.created.length} created, ${result.existed.length} existed.`,
+    );
+    if (result.listedWithoutFolder.length > 0)
+      deps.err(
+        `Topics in the list without their container: ${result.listedWithoutFolder.join(", ")}.`,
+      );
+    return { result, exit: 0 };
+  } finally {
+    await session.close();
+  }
+}
+
+// The code and message of a failure; never a secret (the messages of
+// the libraries name none).
+function failure(error: unknown): { code: string; message: string } {
+  if (error instanceof CliError || error instanceof SignInError)
+    return { code: error.code, message: error.message };
+  if (error instanceof KeychainError)
+    return { code: error.code, message: error.message };
+  if (error instanceof StartValuesError)
+    return { code: "start-value-invalid", message: error.message };
+  return {
+    code: "failed",
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+/** Runs one command line; resolves its exit code (specification 1.5). */
+export async function run(argv: string[], deps: Deps): Promise<number> {
+  let exit = 0;
+  let json = false;
+  const report = (result: object) => {
+    if (json) deps.out(JSON.stringify(result));
+  };
+  const action =
+    (
+      body: (options: Record<string, unknown>) => Promise<{
+        result: object;
+        exit: number;
+      }>,
+    ) =>
+    async (options: Record<string, unknown>) => {
+      json = options.json === true;
+      try {
+        const done = await body(options);
+        report(done.result);
+        exit = done.exit;
+      } catch (error) {
+        const { code, message } = failure(error);
+        if (json) deps.out(JSON.stringify({ error: { code, message } }));
+        else deps.err(message);
+        exit = 1;
+      }
+    };
+
+  const program = new Command("kp").exitOverride().configureOutput({
+    writeOut: (text) => deps.out(text.trimEnd()),
+    writeErr: (text) => deps.err(text.trimEnd()),
+  });
+  const owner = program
+    .command("owner")
+    .description("The person's sign-in for the owner commands");
+  owner
+    .command("login")
+    .description(
+      "Sign in as the owner and keep the credentials in the keychain",
+    )
+    .option("--manual", "enter the id and secret of credentials made by hand")
+    .option("--json", "print one JSON object")
+    .action(
+      action(async (options) => ({
+        result: await login(deps, options.manual === true),
+        exit: 0,
+      })),
+    );
+  owner
+    .command("logout")
+    .description("Delete the owner's credentials from the keychain")
+    .option("--revoke", "delete them on the Solid server first")
+    .option("--json", "print one JSON object")
+    .action(
+      action(async (options) => ({
+        result: await logout(deps, options.revoke === true),
+        exit: 0,
+      })),
+    );
+  program
+    .command("init")
+    .description("Set up the Pod in the layout of specification 1.2")
+    .option("--json", "print one JSON object")
+    .action(action(() => init(deps)));
+
+  try {
+    await program.parseAsync(argv, { from: "user" });
+  } catch (error) {
+    if (error instanceof CommanderError)
+      // Help and version end with 0, every other parse error is a usage
+      // error (exit 2).
+      return error.exitCode === 0 ? 0 : 2;
+    throw error;
+  }
+  return exit;
+}
