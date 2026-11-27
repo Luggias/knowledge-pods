@@ -20,7 +20,10 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    (`git show origin/main:AGENTS.md`) which reviews apply and to run
    them: `/code-review high` with the branch name as target, and
    `/security-review`, the security reads and `npm audit` where
-   section 4 asks for them. Do not tell it which ones to skip. Fix the findings that should be
+   section 4 asks for them. If the branch changes only specifications
+   (`docs/spec/*.md`), propose its `risk` first and give it to the
+   instance, which checks it (`docs/agents/documentation.md`, "Who does
+   what"). Do not tell it which ones to skip. Fix the findings that should be
    fixed and let a new instance review the whole branch again, until a
    round finds nothing that should change, at most three rounds;
    findings that stay get a reason. Note in Verification what ran, how
@@ -43,10 +46,11 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    `gh pr create --title "..." --body-file - --reviewer <other student>`
    (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
-   A PR that changes only specifications with `risk: low` may be merged
-   by its author without that review (`docs/agents/documentation.md`,
-   "Who does what"); say so in the hand-over. The agent still never
-   merges.
+   The review is requested in every case. A PR that changes only
+   specifications with `risk: low`, as the fresh instance confirmed, may
+   be merged by its author without waiting for it
+   (`docs/agents/documentation.md`, "Who does what"); say so in the
+   hand-over. The agent still never merges.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
    that is not on the board yet:

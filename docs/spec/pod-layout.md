@@ -232,7 +232,7 @@ owner's agents:
   `<#health> a kp:Topic ; kp:topicIdentifier "health" ; kp:renamedTo <#medical> .`
   The memory server never chooses a topic that carries `kp:renamedTo`,
   and `promote` refuses it as a target. The term name `kp:renamedTo`:
-  confirmed by Lukas on 2026-11-25; to confirm: Amelia.
+  confirmed by Lukas on 2026-11-25.
 - When a Pod is set up, the list holds the ten topics of ADR-0025.
 
 ## The list of shared topics

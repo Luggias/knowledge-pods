@@ -403,7 +403,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   run repairs a topic left readable off the list, runs step 6 of the
   review and reports it.
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
-  out), to confirm: Amelia:
+  out):
   - a stopped last-reader removal counts as a review not finished and
     is the one removal not completed without asking (alternatives:
     complete it automatically; record which run was under way);
@@ -434,7 +434,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   - `kp topic remove` takes the entry off the list of shared topics
     last (alternative: first).
 - **Confirmed by Lukas** (2026-11-25, explained as having no real
-  alternative), to confirm: Amelia: the error codes `no-review`,
+  alternative): the error codes `no-review`,
   `item-has-topic` and `topic-unknown`; `--about-me` also sets
   `subject`; `kp item move` sets `topic`, drops `releasedAt` and
   `confirmation` and refuses an item without a topic; the question

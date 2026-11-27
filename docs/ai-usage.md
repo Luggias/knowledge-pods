@@ -24,7 +24,10 @@ along the way.
 - **Tests as the feedback loop.** Agents write the test first and iterate
   until it passes; the issue's "Done when" defines success.
 - **Every change is reviewed.** All changes go through a pull request
-  reviewed by the other student. Agents never merge.
+  reviewed by the other student, except a specification-only one with
+  `risk: low`, which its author may merge after a fresh agent review
+  (`docs/agents/documentation.md`, "Who does what"). Agents never
+  merge.
 - **Traceable.** PRs record `agent_assisted: true|false` in their
   `kp:meta` header (`docs/agents/metadata.md`). The student who commits is
   responsible for, and has reviewed, the change.
@@ -40,7 +43,7 @@ along the way.
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
 | CI | hard | The same checks on every push and PR |
 | Agent reviews | soft | Before a PR and before a re-review, a fresh agent instance that did not write the change runs the reviews AGENTS.md section 4 asks for by change type; recorded in the PR's Verification, not enforced |
-| Review | human | PR review by the other student, CODEOWNERS |
+| Review | human | PR review by the other student, CODEOWNERS; a specification-only PR with `risk: low` is merged by its author after the agent reviews |
 
 Tools used: Claude Code (both students). Other harnesses read the same
 `AGENTS.md`.
