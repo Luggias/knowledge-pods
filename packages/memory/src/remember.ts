@@ -223,8 +223,8 @@ export async function remember(
     };
     const container = held ? "private" : topic;
     const address = `${kp}memory/${container}/${itemFileName(identifier)}`;
-    const check = checkItem(item, { address, creating: true });
-    if (check.status !== "valid")
+    const check = checkItem(item, { address, created: true });
+    if (!check.ok)
       throw new Error(`remember built an invalid item: ${check.error}`);
 
     const result = await write(fetchFn, address, JSON.stringify(item), {

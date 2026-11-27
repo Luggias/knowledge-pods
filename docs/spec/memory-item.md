@@ -8,8 +8,8 @@ read_when:
 
 # Memory item vocabulary
 
-> **Status:** draft, 2026-11-24. The ADRs this specification rests on
-> are accepted. Two points are open (see "Open points").
+> The ADRs this specification rests on are accepted. Two points are
+> open (see "Open points").
 
 ## Rests on
 

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory item: list and card</title>
+<style>
+  :root {
+    --bg: #000; --card: #0c0c0e; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.86); --muted: #8e8e93;
+    --edge: rgba(255,255,255,.09); --glass: rgba(255,255,255,.07); --glass-strong: rgba(26,26,30,.86); --row: rgba(255,255,255,.075); --hair: rgba(255,255,255,.07);
+    --amber: #ffb347; --coral: #ff7a59; --rose: #ff9fb6; --cool: #5ec8c0; --mint: #8fe3b0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 48px 24px 72px; }
+  h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
+  .scene { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 28px; overflow: hidden;
+    background-image: radial-gradient(460px 200px at 20% 20%, rgba(255,150,90,.11), transparent 70%), radial-gradient(460px 200px at 85% 80%, rgba(90,170,200,.10), transparent 70%); }
+  .layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .pod { width: 470px; padding: 12px; border-radius: 24px; background: var(--glass); flex: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); min-height: 36px; }
+  .row.open { flex-direction: column; align-items: stretch; padding: 10px 8px 8px; gap: 6px; }
+  .row.open .top { display: flex; align-items: center; gap: 10px; padding: 0 4px 0 6px; }
+  .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); }
+  .count { font-size: 12px; color: var(--muted); }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
+  .avatars { display: flex; align-items: center; }
+  .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; flex: none; }
+  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.jonas { background: linear-gradient(135deg, var(--cool), var(--mint)); }
+  .avatars .av + .av { margin-left: -5px; }
+  .items { display: grid; gap: 2px; }
+  .item { all: unset; display: grid; grid-template-columns: 10px 1fr auto; gap: 12px; align-items: center; padding: 8px 10px 8px 12px; border-radius: 11px; cursor: pointer;
+    transition: background-color .18s ease; }
+  .item:hover { background: rgba(255,255,255,.04); }
+  .item[aria-selected="true"] { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .item:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .item .text { font-size: 12.5px; color: var(--ink-2); }
+  .item.private .text { color: var(--muted); }
+  .meta { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; font: 500 11.5px -apple-system, sans-serif; color: var(--ink-2); background: rgba(255,255,255,.08); padding: 3px 9px; border-radius: 9px; }
+  .chip.warm { color: #ffcf9e; background: rgba(255,160,90,.14); }
+  .icon { width: 14px; height: 14px; flex: none; opacity: .75; }
+  .sheet { width: 430px; padding: 18px 20px 14px; border-radius: 22px; background: var(--glass-strong);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.5);
+    transition: opacity .22s ease, transform .22s ease; }
+  .sheet.swap { opacity: 0; transform: translateY(4px); }
+  .chips { display: flex; gap: 6px; margin-bottom: 12px; }
+  .title { display: grid; grid-template-columns: 10px 1fr; gap: 12px; align-items: baseline; margin-bottom: 14px; }
+  .title .dot { transform: translateY(-1px); }
+  .title h2 { margin: 0; font: 600 17px/1.3 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.015em; }
+  .sect { border-top: 1px solid var(--hair); padding: 10px 0; display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; align-items: center; }
+  .k { font-size: 12px; color: var(--muted); }
+  .v { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .v.lead-icon { flex-wrap: nowrap; align-items: flex-start; }
+  .v.lead-icon .icon { margin-top: 2px; }
+  .v.quiet { color: var(--muted); }
+  details { border-top: 1px solid var(--hair); padding: 10px 0 2px; }
+  summary { cursor: pointer; font-size: 12.5px; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+  summary::-webkit-details-marker { display: none; }
+  summary svg { width: 10px; height: 10px; transition: transform .2s ease; }
+  details[open] summary svg { transform: rotate(90deg); }
+  summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+  .details { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; padding: 10px 0 4px; font-size: 12.5px; }
+  .details .v { font-size: 12.5px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--hair); margin-top: 6px; }
+  .btn { font: 600 12px -apple-system, sans-serif; border-radius: 13px; padding: 6px 12px; background: rgba(255,255,255,.10); color: var(--ink); }
+  .btn.quiet { background: transparent; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .item, summary svg { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Memory item: list and card</h1>
+  <p class="lead">The topic opens into a list. Tap a memory, and its card opens beside it. Try all three.</p>
+
+  <template id="i-eye"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8c1.8-3 4-4.5 6.5-4.5S12.7 5 14.5 8c-1.8 3-4 4.5-6.5 4.5S3.3 11 1.5 8z" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="#f5f5f7"/></svg></template>
+  <template id="i-lock"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="7" rx="1.8" fill="#f5f5f7"/><path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7" fill="none" stroke="#f5f5f7" stroke-width="1.4"/></svg></template>
+  <template id="i-check"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="#ffb347" stroke-width="1.3"/><path d="M5.2 8.2l2 2 3.6-3.9" fill="none" stroke="#ffb347" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+  <template id="i-forward"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3.5L13.5 8 9 12.5M13 8H6a3.5 3.5 0 0 0-3.5 3.5" fill="none" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+
+  <section class="scene">
+    <div class="layout">
+      <div class="pod">
+        <div class="row open">
+          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">JS</span><span class="av jonas">JG</span></div></div>
+          <div class="items" role="listbox" aria-label="Memories in Work" id="list"></div>
+        </div>
+        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">JS</span></div></div>
+        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">JS</span></div></div>
+      </div>
+      <article class="sheet" id="card" aria-live="polite"></article>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const memories = [
+    { color: "var(--amber)", text: "The release is planned for 3 March", type: "Fact", readers: ["julia", "jonas"], private: false,
+      review: null, decision: "No review needed", decided: false, onward: "Readers may pass it on",
+      written: "Julia's agent, 25 Nov, 13:58", sensitivity: "Low", confidence: "97 %", source: "Not kept, because others can read it" },
+    { color: "var(--coral)", text: "Lena takes over the frontend from Monday", type: "Fact", readers: ["julia", "jonas"], private: false,
+      review: ["about another person", "sensitivity low"], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
+      written: "Julia's agent, 25 Nov, 14:02", sensitivity: "Low", confidence: "92 %", source: "Not kept, because others can read it" },
+    { color: "var(--rose)", text: "Jonas's code reviews take too long for me", type: "Fact", readers: ["julia"], private: true,
+      review: ["about another person", "sensitivity medium"], decision: "Kept private", onward: "Nobody else can read it",
+      written: "Julia's agent, 25 Nov, 14:03", sensitivity: "Medium", confidence: "88 %", source: "The conversation of 25 Nov" },
+  ];
+  const icon = (id) => document.getElementById(id).content.cloneNode(true);
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const names = { julia: "Julia", jonas: "Jonas" };
+  const list = document.getElementById("list"), card = document.getElementById("card");
+  let selected = 1;
+
+  const buttons = memories.map((m, i) => {
+    const b = document.createElement("button");
+    b.className = "item" + (m.private ? " private" : "");
+    b.setAttribute("role", "option");
+    b.innerHTML = `<i class="dot" style="background:${m.color}"></i><span class="text">${esc(m.text)}</span><span class="meta"></span>`;
+    const meta = b.querySelector(".meta");
+    if (m.chip) { const c = document.createElement("span"); c.className = "chip warm"; c.textContent = m.chip; meta.append(c); }
+    if (m.private) { const t = document.createElement("span"); t.className = "muted"; t.textContent = "only you"; meta.append(t, icon("i-lock")); }
+    else meta.append(icon("i-eye"));
+    b.addEventListener("click", () => select(i));
+    b.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); select(Math.min(memories.length - 1, i + 1), true); }
+      if (e.key === "ArrowUp") { e.preventDefault(); select(Math.max(0, i - 1), true); }
+    });
+    list.append(b);
+    return b;
+  });
+
+  function render(m) {
+    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "JG" : "JS"}</span>`).join("");
+    const readerNames = m.readers.map((r) => names[r]).join(", ");
+    card.innerHTML = `
+      <div class="chips"><span class="chip">Work</span><span class="chip">${m.type}</span></div>
+      <div class="title"><i class="dot" style="background:${m.color}"></i><h2>${esc(m.text)}</h2></div>
+      <div class="sect"><span class="k">Who can read it</span><span class="v"><span class="avatars">${avatars}</span>${m.private ? "Only you" : readerNames}</span></div>
+      <div class="sect"><span class="k">In the review</span><span class="v">${m.review ? `Listed<span class="chip warm">${m.review[0]}</span><span class="muted">${m.review[1]}</span>` : '<span class="muted">Not listed</span>'}</span></div>
+      <div class="sect"><span class="k">Your decision</span>${m.decided === false
+        ? `<span class="v quiet">${m.decision}</span>`
+        : `<span class="v lead-icon" data-i="i-check"><span>${m.decision}</span></span>`}</div>
+      <div class="sect"><span class="k">Passing it on</span><span class="v lead-icon" data-i="i-forward"><span>${m.onward}</span></span></div>
+      <details>
+        <summary><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 1.8L6.8 5 3.5 8.2" fill="none" stroke="#8e8e93" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Details</summary>
+        <div class="details">
+          <span class="k">Written by</span><span class="v">${m.written}</span>
+          <span class="k">Type</span><span class="v">Fact (stays true until replaced)</span>
+          <span class="k">Sensitivity</span><span class="v">${m.sensitivity}</span>
+          <span class="k">Confidence</span><span class="v">${m.confidence}, for the whole classification</span>
+          <span class="k">Source</span><span class="v">${m.source}</span>
+        </div>
+      </details>`;
+    card.querySelectorAll("[data-i]").forEach((n) => n.prepend(icon(n.dataset.i)));
+  }
+
+  function select(i, focus) {
+    selected = i;
+    buttons.forEach((b, j) => b.setAttribute("aria-selected", j === i ? "true" : "false"));
+    if (focus) buttons[i].focus();
+    card.classList.add("swap");
+    setTimeout(() => { render(memories[i]); card.classList.remove("swap"); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140);
+  }
+  buttons.forEach((b, j) => b.setAttribute("aria-selected", j === selected ? "true" : "false"));
+  render(memories[selected]);
+})();
+</script>
+</body>
+</html>

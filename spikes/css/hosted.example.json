@@ -18,6 +18,10 @@
     "owner": {
       "email": "<account email of the owner test account>",
       "password": "<its password>"
+    },
+    "reader": {
+      "email": "<account email of a second test account, optional>",
+      "password": "<its password>"
     }
   }
 }

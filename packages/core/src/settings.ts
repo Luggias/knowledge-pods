@@ -3,6 +3,7 @@
 // matter of `privacy.md` (ADR-0024).
 import { Parser, type Quad } from "n3";
 import { parse as parseYaml } from "yaml";
+import { isTopicIdentifier } from "./item.js";
 
 export interface ListedTopic {
   identifier: string;
@@ -25,15 +26,6 @@ export type PrivacyResult =
 const kp = "https://knowledge-pods.example/vocab#";
 const rdfType = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const rdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
-
-/** A topic identifier (specification 1.2, "Names"). */
-export function isTopicIdentifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[a-z][a-z0-9-]{0,39}$/.test(value) &&
-    value !== "private"
-  );
-}
 
 function quads(turtle: string, url: string): Quad[] | null {
   try {

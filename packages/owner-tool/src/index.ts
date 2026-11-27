@@ -1,3 +1,4 @@
 // Everything that changes access: topics, groups, readers, ACLs (ADR-0009, ADR-0027).
 // A library: runs in Node and in a browser, never signs in or reads files.
 export * from "./topic-acl.js";
+export * from "./pod-setup.js";

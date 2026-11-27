@@ -95,9 +95,7 @@ async function items(kp: string, container: string) {
       const body = await read(session.fetch, url);
       if (body.status !== "ok") throw new Error(`cannot read ${url}`);
       const item: unknown = JSON.parse(body.body);
-      expect(checkItem(item, { address: url, creating: true }).status).toBe(
-        "valid",
-      );
+      expect(checkItem(item, { address: url, created: true }).ok).toBe(true);
       return item as Record<string, unknown>;
     }),
   );
