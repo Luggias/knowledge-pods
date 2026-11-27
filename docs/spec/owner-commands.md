@@ -105,8 +105,9 @@ Exit codes:
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
 
-1. Ask for the account's email and password with a hidden prompt; keep
-   them in memory for this procedure only, never store or log them.
+1. Ask for the account's email, shown as it is typed, and its password
+   with a hidden prompt (or read both from standard input); keep them in
+   memory for this procedure only, never store or log them.
 2. Sign in to the account (step 4 of "Creating an agent" in
    specification 1.3). The account interface lies at `<issuer>.account/`,
    with the issuer read from `solid:oidcIssuer` in the person's profile
@@ -124,7 +125,14 @@ account steps of specification 1.3:
 5. Store `webId`, `issuer`, `id`, `secret` and `resource` in the
    keychain entry for the WebID. If this fails, delete the set of step
    4 before stopping.
-6. Sign in once with them and read the app folder as a check.
+6. Sign in once with them and check, as the person, that the `pod`
+   start value names the person's own Pod: a `HEAD` on it answers 200,
+   names it a storage (`Link: <http://www.w3.org/ns/pim/space#Storage>;
+   rel="type"`, Solid Protocol) and grants the person `control` in
+   `WAC-Allow` (Web Access Control). So a wrong Pod shows at once, not
+   at `kp init`: `pod-not-found`, `pod-not-root` (a folder inside a
+   Pod), `pod-not-yours`. A server that sends no `WAC-Allow` is judged
+   by the first two.
 
 Start values (ADR-0039). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
@@ -342,6 +350,9 @@ content. Examples:
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
 | Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status and says to check the WebID and the Pod | 1 |
+| No Pod at the `pod` start value (`kp owner login`, step 6) | `pod-not-found` | Names the address and says to check the start value | 1 |
+| The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address and says to set the Pod's root | 1 |
+| The `pod` start value is a Pod the person does not control | `pod-not-yours` | Says to check the WebID and the Pod in the start values | 1 |
 | The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
 | The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
 | Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |

@@ -131,7 +131,33 @@ function harness(
   };
 }
 
-const podRoot = () => `${base}member/c-${crypto.randomUUID()}/`;
+// A Pod of its own per test, created for the member's WebID through
+// the account interface, so that it is a storage the member controls
+// (pim:Storage), as `kp owner login` checks.
+async function newPod(): Promise<string> {
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  const index = (await (
+    await fetch(`${base}.account/`, {
+      headers: { authorization: login.account.token },
+    })
+  ).json()) as { controls: { account: { pod: string } } };
+  const response = await fetch(index.controls.account.pod, {
+    method: "POST",
+    headers: {
+      authorization: login.account.token,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      name: `c${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`,
+      settings: { webId: member.webId },
+    }),
+  });
+  const created = (await response.json()) as { pod?: string };
+  await accountLogout(fetch, login.account);
+  if (created.pod === undefined) throw new Error(`pod: ${response.status}`);
+  return created.pod;
+}
 
 // The client credentials of the member's account named for a machine.
 async function setsOf(machine: string): Promise<string[]> {
@@ -155,7 +181,7 @@ const machineOf = (h: Harness) =>
 
 test("kp owner login creates one set of credentials, stores it in the keychain and names this machine", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password],
   });
 
@@ -196,7 +222,7 @@ test("a second login replaces this machine's set, also one left by a run that st
   if (leftover.status !== "ok" || foreign.status !== "ok")
     throw new Error("create");
   const h = harness({
-    config: { webid: member.webId, pod: podRoot(), machine },
+    config: { webid: member.webId, pod: await newPod(), machine },
     answers: [email, password],
   });
 
@@ -216,7 +242,7 @@ test("a second login replaces this machine's set, also one left by a run that st
 
 test("a wrong password stores nothing and prints no password", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, "not-the-password"],
   });
 
@@ -233,7 +259,7 @@ test("a wrong password stores nothing and prints no password", async () => {
 test("without a keychain the command refuses and leaves no set of credentials behind", async () => {
   const machine = crypto.randomUUID();
   const h = harness({
-    config: { webid: member.webId, pod: podRoot(), machine },
+    config: { webid: member.webId, pod: await newPod(), machine },
     answers: [email, password],
     keychain: "none",
   });
@@ -261,7 +287,7 @@ test("kp owner login --manual stores the id and secret the person gives", async 
   );
   if (made.status !== "ok") throw new Error(made.status);
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [made.credentials.id, made.credentials.secret],
   });
 
@@ -279,7 +305,7 @@ test("kp owner login --manual stores the id and secret the person gives", async 
 
 test("kp owner logout deletes the keychain entry", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password],
   });
   await run(["owner", "login"], h.deps);
@@ -296,7 +322,7 @@ test("kp owner logout deletes the keychain entry", async () => {
 
 test("kp owner logout --revoke deletes the credentials on the server first", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password, email, password],
   });
   await run(["owner", "login"], h.deps);
@@ -313,7 +339,7 @@ test("kp owner logout --revoke deletes the credentials on the server first", asy
 });
 
 test("kp init sets up the Pod signed in as the person, and a second run changes nothing", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const h = harness({
     config: { webid: member.webId, pod },
     answers: [email, password],
@@ -335,7 +361,7 @@ test("kp init sets up the Pod signed in as the person, and a second run changes 
 });
 
 test("kp init without a login says to log in first", async () => {
-  const h = harness({ config: { webid: member.webId, pod: podRoot() } });
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
 
   expect(await run(["init", "--json"], h.deps)).toBe(1);
   expect(JSON.parse(h.out.join(""))).toMatchObject({
@@ -365,7 +391,7 @@ test("an unknown command is a usage error", async () => {
 
 test("--manual checks the credentials before it stores them, so a mistyped secret keeps the working entry", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password, "some-id", "a-mistyped-secret"],
   });
   await run(["owner", "login"], h.deps);
@@ -382,7 +408,7 @@ test("--manual checks the credentials before it stores them, so a mistyped secre
 });
 
 test("a WebID start value that is no URL is a start value that cannot be used", async () => {
-  const h = harness({ config: { webid: "not a webid", pod: podRoot() } });
+  const h = harness({ config: { webid: "not a webid", pod: await newPod() } });
 
   expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
   expect(JSON.parse(h.out.join(""))).toMatchObject({
@@ -461,7 +487,7 @@ test("--revoke of credentials entered by hand says to delete them on the account
 
 test("--revoke of credentials already deleted on the server still signs out", async () => {
   const h = harness({
-    config: { webid: member.webId, pod: podRoot() },
+    config: { webid: member.webId, pod: await newPod() },
     answers: [email, password, email, password],
   });
   await run(["owner", "login"], h.deps);
@@ -472,7 +498,7 @@ test("--revoke of credentials already deleted on the server still signs out", as
 });
 
 test("kp init says which ACLs that existed differ from the layout", async () => {
-  const pod = podRoot();
+  const pod = await newPod();
   const kp = `${pod}knowledge-pods/`;
   const h = harness({
     config: { webid: member.webId, pod },
@@ -518,7 +544,7 @@ test("a profile that cannot be read is named with the WebID and the server's sta
 test.each([["mailto:julia@example.test"], ["urn:example:julia"]])(
   "a WebID start value %s that is no http address cannot be used",
   async (webid) => {
-    const h = harness({ config: { webid, pod: podRoot() } });
+    const h = harness({ config: { webid, pod: await newPod() } });
 
     expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
     expect(JSON.parse(h.out.join(""))).toMatchObject({
@@ -537,7 +563,7 @@ test("a Pod that refuses the owner after the login is reported, and kp init stop
 
   expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
   expect(JSON.parse(h.out.join(""))).toMatchObject({
-    error: { code: "login-check-failed" },
+    error: { code: "pod-not-yours" },
   });
 
   h.out.length = 0;
@@ -545,6 +571,28 @@ test("a Pod that refuses the owner after the login is reported, and kp init stop
   expect(JSON.parse(h.out.join(""))).toMatchObject({
     error: { code: "setup-stopped" },
   });
+  await revoke(stored(h));
+});
+
+test.each([
+  [
+    "a Pod that does not exist",
+    () => `${base}n${crypto.randomUUID().slice(0, 8)}/`,
+    "pod-not-found",
+  ],
+  [
+    "a folder inside the Pod, not its root",
+    () => `${base}member/profile/`,
+    "pod-not-root",
+  ],
+])("the login names %s at once", async (_, pod, code) => {
+  const h = harness({
+    config: { webid: member.webId, pod: pod() },
+    answers: [email, password],
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({ error: { code } });
   await revoke(stored(h));
 });
 

@@ -264,19 +264,45 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
   return { webId };
 }
 
-// Reads the app folder as the person; before `kp init` it does not
-// exist yet, which is no failure.
+// Checks, as the person, that the Pod start value names a Pod the
+// person owns (step 6): its root answers 200, says it is a storage
+// (`Link: <pim:Storage>; rel="type"`, Solid Protocol) and grants the
+// person control (`WAC-Allow`, Web Access Control). A server that sends
+// no WAC-Allow is judged by the first two alone.
 async function check(session: SignedIn, values: StartValues): Promise<void> {
   if (values.pod === undefined) return;
-  const response = await session.fetch(
-    `${podRoot(startValue(values, "pod"))}knowledge-pods/`,
-    { method: "HEAD", redirect: "manual" },
-  );
+  const pod = podRoot(startValue(values, "pod"));
+  const response = await session.fetch(pod, {
+    method: "HEAD",
+    redirect: "manual",
+  });
   await response.body?.cancel();
-  if (response.status !== 200 && response.status !== 404)
+  if (response.status === 404)
+    throw new CliError(
+      "pod-not-found",
+      `Signed in, but there is no Pod at ${pod}; check the pod start value.`,
+    );
+  if (response.status !== 200)
     throw new CliError(
       "login-check-failed",
       `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
+    );
+  const types = [
+    ...(response.headers.get("link") ?? "").matchAll(
+      /<([^>]*)>\s*;\s*rel="?type"?/g,
+    ),
+  ].map((match) => match[1]);
+  if (!types.includes("http://www.w3.org/ns/pim/space#Storage"))
+    throw new CliError(
+      "pod-not-root",
+      `Signed in, but ${pod} is no Pod's root, only a folder; set the pod start value to the root of your Pod.`,
+    );
+  const allow = response.headers.get("wac-allow");
+  const user = allow === null ? null : /user="([^"]*)"/.exec(allow)?.[1];
+  if (user !== null && !(user ?? "").split(/\s+/).includes("control"))
+    throw new CliError(
+      "pod-not-yours",
+      `Signed in, but ${pod} is not your Pod: you may not control it. Check the WebID and the Pod in the start values.`,
     );
 }
 
