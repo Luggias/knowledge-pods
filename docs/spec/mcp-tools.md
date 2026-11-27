@@ -707,7 +707,7 @@ recall(query: "how do we merge", topics: ["work"])
 - **Open, for task 5.2** (#115): the time limit of a call to the
   classification endpoint, after which it counts as no answer, and a
   bound on the size of its response, read before the check.
-- **Confirmed by Lukas** (2026-11-26, task 3.1), to confirm: Amelia:
+- **Confirmed by Lukas** (2026-11-26, task 3.1):
   - a `content` of spaces only is `invalid-input` (alternative: hold
     it back as a blank item);
   - the secret check runs again on every fact and a match refuses the
