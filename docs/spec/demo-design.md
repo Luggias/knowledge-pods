@@ -8,7 +8,7 @@ read_when:
 
 # Demo and interface design
 
-Specification of tasks D.2 and D.2b, a draft. It describes how the demo
+Specification of tasks D.2 and D.2b. It describes how the demo
 of ADR-0038 looks and moves, within the decisions of the ADRs below,
 and decides nothing of its own (`docs/agents/documentation.md`). The
 reference drafts are in [`demo-design/`](demo-design/).
@@ -26,8 +26,7 @@ the demo runs), all accepted.
 
 ## Scope
 
-- **Demo:** binding for tasks D.2, D.2b and D.3 once both students
-  accept this specification.
+- **Demo:** binding for tasks D.2, D.2b and D.3.
 - **Product:** a proposal. The owner tool's interfaces come after the
   prototype (ADR-0028) and whether they are a web app or a local app
   is open (#65). The design language below is meant to carry over;
@@ -347,11 +346,10 @@ harness (Open points).
   shot is not yet written down, and the storyboard is not in the
   repository (Amelia's review of PR #151; #128).
 
-- **Accepting this specification** (#126): both students still have to
-  accept it. Amelia confirmed the derived points in her review of PR
-  #151 (2026-11-26): the type scale, the motion durations, the time
-  budget (dropped after her review), the memory card as display only,
-  the orb's two states and Lena's surname.
+- **Confirmed** (Amelia, 2026-11-26, review of PR #151): the derived
+  points, that is the type scale, the motion durations, the time budget
+  (dropped after her review), the memory card as display only, the
+  orb's two states and Lena's surname.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts

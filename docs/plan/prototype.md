@@ -234,7 +234,6 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
-| Animation of the core flow (D.2b) | The design specification is a draft | #126 |
 | Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work
