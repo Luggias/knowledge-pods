@@ -1,5 +1,5 @@
 ---
-summary: How the demo looks and moves (tasks D.2 and D.2b) - one design language (dark stage, colour per person, glass, iridescent agent orbs, a liquid drop on a hairline for everything that moves, a line only where access exists, English text) and the 90-second story, each step bound to the real event that triggers it; eleven reference drafts in demo-design/; the same language is a proposal for the product's interface once #65 is decided.
+summary: How the demo looks and moves (tasks D.2 and D.2b) - one design language (dark stage, colour per person, glass, iridescent agent orbs, a liquid drop on a hairline for everything that moves, a line only where access exists, English text) and the story of the demo, each step bound to the real event that triggers it; eleven reference drafts in demo-design/; the same language is a proposal for the product's interface once #65 is decided.
 read_when:
   - Building or changing the demo (tasks D.2, D.2b, D.3), its animation or its screens.
   - Designing an interface of the product (owner tool web app, a chat), to start from the same design language.
@@ -222,10 +222,12 @@ Gruber work in one team; Lena Hofmann is a colleague they mention. Julia's Pod h
 | 6 | Julia's warm drop draws the line to Jonas; a cool drop comes back and becomes his avatar in the row; the readable memories light up and get their eye | The ACL is written and read back. Both drops are started by this one event of Julia's; the cool one is coloured by whose access it is, not by who acts (Principle 2) | Live | `06` |
 | 7 | Jonas writes "What's new in Work?"; his cool request passes his memory server to Julia's Pod; copies of the two readable memories travel back through it to him; his context card shows them "from Julia"; the rose memory does not move | `recall` with `topics: ["work"]` returns the items of Julia's Pod (task 4.4) | Live | `07`, `10` |
 | 8 | Optional, if time allows: Julia opens the Work row and the card of the Lena memory | None (display only) | Live, display only | `08` |
-| 9 | Optional, outside the 90 seconds: Julia stops sharing; the line retracts; Jonas's context card stays, marked "read before access ended" | `kp share remove` takes the reader away (specification 1.5) | Live, once that command exists | `09` |
+| 9 | Optional, if time allows: Julia stops sharing; the line retracts; Jonas's context card stays, marked "read before access ended" | `kp share remove` takes the reader away (specification 1.5) | Live, once that command exists | `09` |
 
-Rough time budget for the video: steps 1 to 2 about 20 s, 3 to 5 about
-25 s, 6 about 15 s, 7 about 20 s, a closing view about 10 s.
+The live presentation runs the whole story. The film of 2026-12-02 is
+not this run cut short: it uses short recordings of single steps, and
+which step is recorded for which shot of its storyboard is open (Open
+points).
 
 The decisions in step 5 and the memories in step 3 follow ADR-0014: the
 memories were written while Work had no readers, so they lie in the
@@ -270,8 +272,7 @@ no screen reads as a classification.
 | 7 | Jonas asks; his request reaches Julia's Pod and comes back empty; his context card says "Nothing in Work yet" | `recall` returns no item | Live |
 | 8 | Optional: the card of a held-back memory, with "No topic could be chosen" and "only you" | None (display only) | Live, display only |
 
-The rough time budget stays that of the story above, with step 5 left
-out. What this story shows less: topics, "about another person" and a
+What this story shows less: topics, "about another person" and a
 decision by Julia; it shows that the placeholder never lets a memory
 through. The row "Held back" is drawn with the building blocks of the
 Pod rows. New texts on screen: the label under the memory server, the
@@ -294,7 +295,7 @@ As ADR-0051 (proposed) decides:
   (ADR-0051).
 - **One continuous run, an edited video.** The demo plays the whole
   story in one run, as the live presentation on 2026-12-08 needs; the
-  90-second video is recorded from such runs and cut to remove waiting
+  recordings for the film are made from such runs and cut to remove waiting
   (classification, writes to the Pod). Before each run a reset script
   removes the memories, Jonas's access to Work and its entry in the
   list of shared topics, keeps everything else (profiles, agents,
@@ -339,6 +340,12 @@ harness (Open points).
 
 ## Open points
 
+- **Which step for which shot of the film.** The film of 2026-12-02
+  follows its storyboard (v5, 2026-11-23), which uses the demo for a few
+  short recordings; which step of the story above is recorded for which
+  shot is not yet written down, and the storyboard is not in the
+  repository (Amelia's review of PR #151; #128).
+
 - **The review as a sheet, not a station.** ADR-0038 has a memory held
   back for review stop at the review and move on when released. Here
   the review is the sheet of step 4 and a waiting memory is shown by a
@@ -348,7 +355,7 @@ harness (Open points).
   be (#126). Amelia said yes to ADR-0050, and to the adapter and the
   continuous run of ADR-0051 (review of PR #151, 2026-11-26), and
   confirmed the derived points: the type scale, the motion durations,
-  the time budget, the memory card as display only, the orb's two
+  the time budget (dropped after her review), the memory card as display only, the orb's two
   states and Lena's surname.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
