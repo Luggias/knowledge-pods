@@ -9,14 +9,18 @@ export const notInIri = /[\u0000-\u0020<>"{}|^`\\]/;
 // as entered: the Solid server compares the WebID of a token with
 // `acl:agent` exactly, so a WebID in another spelling (a capital in the
 // host, a default port) would grant nobody. It is checked before
-// anything is sent, as a wrong one is a bug of the caller.
+// anything is sent, as a wrong one is a bug of the caller. The value is
+// never repeated in a message, which may be printed or logged.
 export function webId(value: string): string {
-  if (notInIri.test(value))
-    throw new TypeError(`${value} holds a character no IRI may hold`);
-  const parsed = new URL(value);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
-    throw new TypeError(`${value} is no http or https WebID`);
-  if (parsed.href !== value)
-    throw new TypeError(`${value} is not written as ${parsed.href}`);
+  const parsed = URL.canParse(value) ? new URL(value) : null;
+  if (
+    notInIri.test(value) ||
+    parsed === null ||
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.href !== value
+  )
+    throw new TypeError(
+      "a WebID must be an http or https address, written as the URL parser writes it",
+    );
   return value;
 }

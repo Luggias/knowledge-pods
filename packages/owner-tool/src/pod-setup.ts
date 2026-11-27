@@ -34,11 +34,24 @@ export interface PodSetupOptions {
 export type PodSetupStop =
   | Refusal
   /** The server names no ACL directly in the container. */
-  | { status: "no-acl" };
+  | { status: "no-acl" }
+  /** The owner's topic list is no Turtle, so no topic of it is known. */
+  | { status: "topic-list-invalid" };
 
 export type PodSetupResult =
-  /** Every resource exists: `created` by this run, or `existed` before. */
-  | { status: "set-up"; created: string[]; existed: string[] }
+  /**
+   * Every resource the setup looked at exists: `created` by this run, or
+   * `existed` before. With a topic list in place the topics' containers
+   * are not created; `listedWithoutFolder` names the topics of the list
+   * whose container is missing, which a removal stopped halfway leaves
+   * (ADR-0024) and a later run completes (task 5.1).
+   */
+  | {
+      status: "set-up";
+      created: string[];
+      existed: string[];
+      listedWithoutFolder: string[];
+    }
   /** Stopped at `at`; what came before it was created or existed. */
   | {
       status: "stopped";
@@ -165,13 +178,13 @@ function aclTurtle(container: string, aclUrl: string, blocks: Block[]) {
 // The Pod's root as given: an http or https address of a container,
 // without user, query or fragment, written as the URL parser writes it,
 // so that every address derived from it is the one the server names.
+// The value is never repeated in a message: it may hold a password.
 function podRoot(value: string): string {
-  if (notInIri.test(value))
-    throw new TypeError(`${value} holds a character no IRI may hold`);
-  const parsed = new URL(value);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
-    throw new TypeError(`${value} is no http or https address`);
+  const parsed = URL.canParse(value) ? new URL(value) : null;
   if (
+    notInIri.test(value) ||
+    parsed === null ||
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
     parsed.username !== "" ||
     parsed.password !== "" ||
     parsed.search !== "" ||
@@ -179,7 +192,9 @@ function podRoot(value: string): string {
     !parsed.pathname.endsWith("/") ||
     parsed.href !== value
   )
-    throw new TypeError(`${value} is no Pod root written as a container`);
+    throw new TypeError(
+      "the Pod root must be an http or https address of a container, written as the URL parser writes it, without a user, query or fragment",
+    );
   return value;
 }
 
@@ -204,17 +219,20 @@ function endpoint(value: string): string {
   return value;
 }
 
-// The identifiers a topic list names; none for a list that is no Turtle.
-function listedTopics(turtle: string, url: string): string[] {
+// The identifiers a topic list names; null for a list that is no Turtle.
+function listedTopics(turtle: string, url: string): string[] | null {
   try {
     return new Parser({ baseIRI: url })
       .parse(turtle)
       .filter((q) => q.predicate.value === `${ns.kp}topicIdentifier`)
       .map((q) => q.object.value);
   } catch {
-    return [];
+    return null;
   }
 }
+
+// The topic rule of specification 1.2; `private` is never a topic.
+const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
 
 /**
  * Sets up the Pod in the layout of specification 1.2, signed in as its
@@ -237,6 +255,7 @@ export async function setUpPod(
   const kp = `${pod}knowledge-pods/`;
   const created: string[] = [];
   const existed: string[] = [];
+  const listedWithoutFolder: string[] = [];
 
   // Creates a resource only if it is absent (If-None-Match: *).
   const put = async (
@@ -367,13 +386,52 @@ export async function setUpPod(
     // exists (specification 1.2, invariant 4). Without a list, the
     // containers come first, then their entries.
     async () => {
-      const current = await read(fetchFn, topicsUrl, { accept: turtleType });
-      if (current.status === "ok") {
-        existed.push(topicsUrl);
-        listed = listedTopics(current.body, topicsUrl);
+      // The owner's list, as it is now; null when it is missing. Any
+      // format is accepted, Turtle first, so that a list the server
+      // cannot turn into Turtle comes back as it is (Community Solid
+      // Server 7.3.0 would answer 501) and counts, like one that does not
+      // parse, as invalid.
+      const ownList = async (): Promise<
+        { list: string[] } | { stop: [string, PodSetupStop] } | null
+      > => {
+        const current = await read(fetchFn, topicsUrl, {
+          accept: `${turtleType}, */*;q=0.1`,
+        });
+        if (current.status === "not-found") return null;
+        const invalid = {
+          stop: [topicsUrl, { status: "topic-list-invalid" }] as [
+            string,
+            PodSetupStop,
+          ],
+        };
+        if (current.status !== "ok") return { stop: [topicsUrl, current] };
+        if (!current.contentType.includes(turtleType)) return invalid;
+        const found = listedTopics(current.body, topicsUrl);
+        return found === null ? invalid : { list: found };
+      };
+      // Reports the topics of the owner's list whose container is
+      // missing, and never creates one.
+      const keep = async (
+        found: string[],
+      ): Promise<[string, PodSetupStop] | null> => {
+        listed = found;
+        for (const topic of found) {
+          if (!topicIdentifier.test(topic) || topic === "private") continue;
+          const url = `${kp}memory/${topic}/`;
+          const address = await aclAddress(fetchFn, url);
+          if (address.status === "not-found") listedWithoutFolder.push(topic);
+          else if (address.status !== "ok" && address.status !== "no-acl")
+            return [url, address];
+        }
         return null;
+      };
+
+      const before = await ownList();
+      if (before !== null && "stop" in before) return before.stop;
+      if (before !== null) {
+        existed.push(topicsUrl);
+        return keep(before.list);
       }
-      if (current.status !== "not-found") return [topicsUrl, current];
       for (const [identifier] of defaultTopics) {
         const stopped = await folder(`${kp}memory/${identifier}/`);
         if (stopped !== null) return stopped;
@@ -383,7 +441,15 @@ export async function setUpPod(
         turtle(topicQuads, topicsUrl, ["kp", "rdfs"]),
         turtleType,
       );
-      return stop === null ? null : [topicsUrl, stop];
+      if (stop !== null) return [topicsUrl, stop];
+      if (existed.includes(topicsUrl)) {
+        // Written elsewhere since it was read: that list is the owner's.
+        const now = await ownList();
+        if (now === null) return [topicsUrl, { status: "not-found" }];
+        if ("stop" in now) return now.stop;
+        return keep(now.list);
+      }
+      return null;
     },
     () => folder(`${kp}memory/private/`),
     async () => {
@@ -425,5 +491,5 @@ export async function setUpPod(
         existed,
       };
   }
-  return { status: "set-up", created, existed };
+  return { status: "set-up", created, existed, listedWithoutFolder };
 }

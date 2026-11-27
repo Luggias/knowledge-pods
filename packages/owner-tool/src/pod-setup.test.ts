@@ -354,6 +354,78 @@ test("a Pod set up in part is completed, and what the owner wrote stays", async 
   const topicsUrl = `${kp}settings/topics.ttl`;
   expect(quads((await get(owner, topicsUrl)).body, topicsUrl)).toHaveLength(2);
   expect((await get(stranger, kp)).status).toBe(403);
+  // The list names work, whose container is missing: reported, never
+  // created, since a removal stopped halfway deletes the container
+  // first (ADR-0024); completing it is a later run's (task 5.1).
+  expect(result).toMatchObject({ listedWithoutFolder: ["work"] });
+  expect((await get(owner, `${kp}memory/work/`)).status).toBe(404);
+});
+
+test("a topic list whose topics all have their container reports none missing", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  await ownTopicList(kp, ["work"]);
+  const folder = await owner.fetch(`${kp}memory/work/`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+  });
+  expect(folder.status).toBe(201);
+
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(result).toMatchObject({ status: "set-up", listedWithoutFolder: [] });
+});
+
+test("a topic list that is no Turtle stops the setup before privacy.md", async () => {
+  // Read as empty, it would write privacy.md without the topics that
+  // always ask (ADR-0025).
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const topicsUrl = `${kp}settings/topics.ttl`;
+  const put = await owner.fetch(topicsUrl, {
+    method: "PUT",
+    headers: { "content-type": "text/plain" },
+    body: "this is { no turtle",
+  });
+  expect(put.status).toBe(201);
+
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(result).toMatchObject({
+    status: "stopped",
+    at: topicsUrl,
+    reason: { status: "topic-list-invalid" },
+  });
+  expect((await get(owner, `${kp}settings/privacy.md`)).status).toBe(404);
+});
+
+test("a run that stopped after the topics' containers is completed", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  for (const topic of topics) {
+    const folder = await owner.fetch(`${kp}memory/${topic}/`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+    });
+    expect(folder.status).toBe(201);
+  }
+
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(result).toMatchObject({ status: "set-up", listedWithoutFolder: [] });
+  expect(result.existed).toEqual(
+    expect.arrayContaining(topics.map((topic) => `${kp}memory/${topic}/`)),
+  );
+  expect(result.created).toContain(`${kp}settings/topics.ttl`);
 });
 
 test("with a topic list of the owner, no default topic comes back that the list lacks", async () => {
@@ -465,6 +537,31 @@ test.each([
         endpoint: "https://classifier.example/v1?key=secret-key",
       },
     },
+  ],
+  [
+    "an endpoint with a password",
+    {
+      classification: {
+        endpoint: "https://user:secret-key@classifier.example/",
+      },
+    },
+  ],
+  [
+    "an endpoint with a fragment",
+    { classification: { endpoint: "https://classifier.example/#secret-key" } },
+  ],
+  [
+    "an endpoint that is no address",
+    { classification: { endpoint: "secret-key" } },
+  ],
+  [
+    "a Pod root with a password",
+    { pod: "https://user:secret-key@pod.example/x/" },
+  ],
+  ["a Pod root that is no address", { pod: "secret-key" }],
+  [
+    "an owner written otherwise than its address",
+    { owner: "HTTPS://pod.example/x/secret-key#me" },
   ],
 ])("refuses %s before anything is sent", async (_, wrong) => {
   let sent = false;
