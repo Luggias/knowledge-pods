@@ -41,9 +41,9 @@ export type PodSetupStop =
 export type PodSetupResult =
   /**
    * Every resource the setup looked at exists: `created` by this run, or
-   * `existed` before. With a topic list in place the topics' containers
-   * are not created; `listedWithoutFolder` names the topics of the list
-   * whose container is missing, which a removal stopped halfway leaves
+   * `existed` before. With a topic list in place no topic container is
+   * created: those of its topics are only looked at, and
+   * `listedWithoutFolder` names the topics whose container is missing, which a removal stopped halfway leaves
    * (ADR-0024) and a later run completes (task 5.1).
    */
   | {
@@ -59,6 +59,7 @@ export type PodSetupResult =
       reason: PodSetupStop;
       created: string[];
       existed: string[];
+      listedWithoutFolder: string[];
     };
 
 // The ten topics of ADR-0025, with the names shown to the owner, and
@@ -219,20 +220,28 @@ function endpoint(value: string): string {
   return value;
 }
 
-// The identifiers a topic list names; null for a list that is no Turtle.
+// The topic rule of specification 1.2; `private` is never a topic.
+const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
+
+// The identifiers a topic list names, each once; null for a list that
+// is no Turtle or names one that breaks the topic rule, for which no
+// container can exist (specification 1.2, "Names").
 function listedTopics(turtle: string, url: string): string[] | null {
+  let found: string[];
   try {
-    return new Parser({ baseIRI: url })
+    found = new Parser({ baseIRI: url })
       .parse(turtle)
       .filter((q) => q.predicate.value === `${ns.kp}topicIdentifier`)
       .map((q) => q.object.value);
   } catch {
     return null;
   }
+  if (
+    found.some((topic) => !topicIdentifier.test(topic) || topic === "private")
+  )
+    return null;
+  return [...new Set(found)];
 }
-
-// The topic rule of specification 1.2; `private` is never a topic.
-const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
 
 /**
  * Sets up the Pod in the layout of specification 1.2, signed in as its
@@ -416,12 +425,12 @@ export async function setUpPod(
       ): Promise<[string, PodSetupStop] | null> => {
         listed = found;
         for (const topic of found) {
-          if (!topicIdentifier.test(topic) || topic === "private") continue;
           const url = `${kp}memory/${topic}/`;
           const address = await aclAddress(fetchFn, url);
           if (address.status === "not-found") listedWithoutFolder.push(topic);
-          else if (address.status !== "ok" && address.status !== "no-acl")
-            return [url, address];
+          else if (address.status === "ok" || address.status === "no-acl")
+            existed.push(url);
+          else return [url, address];
         }
         return null;
       };
@@ -444,6 +453,10 @@ export async function setUpPod(
       if (stop !== null) return [topicsUrl, stop];
       if (existed.includes(topicsUrl)) {
         // Written elsewhere since it was read: that list is the owner's.
+        // The default containers created above stay, also those it does
+        // not name; only a second run of the owner tool at the same time
+        // gets here, which the prototype does not support (ADR-0044,
+        // one device at a time).
         const now = await ownList();
         if (now === null) return [topicsUrl, { status: "not-found" }];
         if ("stop" in now) return now.stop;
@@ -489,6 +502,7 @@ export async function setUpPod(
         reason: stopped[1],
         created,
         existed,
+        listedWithoutFolder,
       };
   }
   return { status: "set-up", created, existed, listedWithoutFolder };

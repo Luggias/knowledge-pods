@@ -310,12 +310,7 @@ test("a second run changes nothing and names everything as existing", async () =
 
   expect(again.status).toBe("set-up");
   expect(again.created).toEqual([]);
-  // With the topic list in place, the topics' containers are not looked
-  // at again; they are unchanged like everything else.
-  const defaultTopicFolders = topics.map((topic) => `${kp}memory/${topic}/`);
-  expect([...again.existed].sort()).toEqual(
-    everything.filter((url) => !defaultTopicFolders.includes(url)).sort(),
-  );
+  expect([...again.existed].sort()).toEqual([...everything].sort());
   const after = await Promise.all(everything.map((url) => get(owner, url)));
   expect(after.map((a) => a.etag)).toEqual(before.map((b) => b.etag));
 });
@@ -405,6 +400,47 @@ test("a topic list that is no Turtle stops the setup before privacy.md", async (
   expect((await get(owner, `${kp}settings/privacy.md`)).status).toBe(404);
 });
 
+test.each([["Health"], ["private"], ["../x"]])(
+  "a topic list naming %s, which breaks the topic rule, stops the setup",
+  async (bad) => {
+    // No container can exist for it, so the list could never be
+    // complete (specification 1.2, "Names" and Errors).
+    const pod = podRoot();
+    const kp = `${pod}knowledge-pods/`;
+    const topicsUrl = `${kp}settings/topics.ttl`;
+    const put = await owner.fetch(topicsUrl, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: `<#a> <${kpNs}topicIdentifier> "${bad}" .`,
+    });
+    expect(put.status).toBe(201);
+
+    const result = await setUpPod(owner.fetch, {
+      pod,
+      owner: accounts.member.webId,
+    });
+
+    expect(result).toMatchObject({
+      status: "stopped",
+      at: topicsUrl,
+      reason: { status: "topic-list-invalid" },
+    });
+  },
+);
+
+test("a topic named twice in the list is reported once", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  await ownTopicList(kp, ["work", "work"]);
+
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(result).toMatchObject({ listedWithoutFolder: ["work"] });
+});
+
 test("a run that stopped after the topics' containers is completed", async () => {
   const pod = podRoot();
   const kp = `${pod}knowledge-pods/`;
@@ -476,6 +512,7 @@ test("a refused write stops the setup and says where", async () => {
     reason: { status: "forbidden" },
     created: [],
     existed: [],
+    listedWithoutFolder: [],
   });
 });
 
