@@ -9,7 +9,7 @@ read_when:
 
 # MCP tools
 
-Specification 1.4 of the plan, a draft. It defines the tool contract
+Specification 1.4 of the plan. It defines the tool contract
 within the ADRs below and decides nothing of its own
 (`docs/agents/documentation.md`).
 
@@ -587,9 +587,9 @@ recall(query: "how do we merge", topics: ["work"])
 - **Confirmed** (Lukas and Amelia, 2026-11-23): the length bounds (8000 characters for `content`,
   1000 for `query`, 200 for a title in the question).
 - **Assumption:** the wording of the descriptions and the question.
-  To confirm in the elicitation check (task 2.3, #26).
+  To confirm by Lukas in the elicitation check (task 2.3, #26).
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
-  out), to confirm: Amelia:
+  out):
   - a fact without a topic takes the cautious values of the no-answer
     item, never the classification's (alternatives: keep the valid
     values of the classification; keep them only when the output was
@@ -609,7 +609,7 @@ recall(query: "how do we merge", topics: ["work"])
   - the `invalid-input` message never holds the value (alternative:
     echo it).
 - **Confirmed by Lukas** (2026-11-25, explained as having no real
-  alternative), to confirm: Amelia: a fact whose topic is not in the
+  alternative): a fact whose topic is not in the
   list or whose output cannot be validated has no topic (it follows
   from ADR-0045); the held-back item gets
   `onwardSharing` `forbidden` and empty `tags`; a close call keeps its

@@ -79,7 +79,9 @@ identities). Nothing is shared through the repository; see `.env.example`.
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
    requests the other student's review automatically.
-6. Merge with a merge commit (no squash) after approval and green CI.
+6. Merge with a merge commit (no squash) after approval and green CI
+   (a PR that changes only specifications with `risk: low` needs no
+   approval: see Review below).
 
 New issues use the issue forms (decision, task, research, bug).
 
@@ -104,8 +106,12 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A human approves every merge, whether the author is a person or an agent,
-  and whether or not CI is green. Nobody merges their own PR.
+- A human merges every PR, whether the author is a person or an agent,
+  and whether or not CI is green. The other student approves it first,
+  and nobody merges their own PR, except a PR that changes only
+  specifications with `risk: low`, after the agent reviews
+  ([docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md),
+  "Who does what").
 - Review in this order: does it solve the issue and respect the ADRs; is
   the verification real evidence; is any doc now wrong; only then style.
 - Agents never merge. An agent-written PR gets more scrutiny, not less: it
