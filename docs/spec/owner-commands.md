@@ -324,7 +324,7 @@ content. Examples:
 | Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
-| A start value that cannot be used (a broken file, a machine that is no UUID) | `start-value-invalid` | Names the file and the key, never a secret | 1 |
+| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine) | `start-value-invalid` | Names the file and the key, never a secret | 1 |
 | The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
 | The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |

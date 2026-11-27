@@ -64,13 +64,22 @@ class CliError extends Error {
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   const value = values[key];
   if (value !== undefined) {
-    const protocol = URL.canParse(value) ? new URL(value).protocol : "";
-    if (protocol !== "https:" && protocol !== "http:")
+    // The profile names where the password and the secret go, and the
+    // owner's token goes to the Pod: https, or http on this machine only,
+    // as for the issuer (specification 1.3).
+    const parsed = URL.canParse(value) ? new URL(value) : null;
+    const local =
+      parsed !== null &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    if (
+      parsed === null ||
+      !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local))
+    )
       throw new CliError(
         "start-value-invalid",
         key === "webid"
-          ? "The WebID is no http or https address."
-          : "The Pod is no http or https address.",
+          ? "The WebID must be an https address (http only on this machine)."
+          : "The Pod must be an https address (http only on this machine).",
       );
     return value;
   }
@@ -163,6 +172,8 @@ async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
 async function login(deps: Deps, manual: boolean): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
+  // A Pod that cannot be used stops the login before anything is asked.
+  if (values.pod !== undefined) startValue(values, "pod");
   const issuer = await issuerOf(deps, webId);
 
   if (manual) {
@@ -240,7 +251,7 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
 async function check(session: SignedIn, values: StartValues): Promise<void> {
   if (values.pod === undefined) return;
   const response = await session.fetch(
-    `${podRoot(values.pod)}knowledge-pods/`,
+    `${podRoot(startValue(values, "pod"))}knowledge-pods/`,
     { method: "HEAD", redirect: "manual" },
   );
   await response.body?.cancel();

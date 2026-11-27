@@ -165,3 +165,28 @@ test.each([
   });
   expect(sent).toBe(false);
 });
+
+test.each([
+  [
+    "a literal instead of an address",
+    '<#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> "https://idp.example/\u001b[2J" .',
+    { status: "no-issuer" },
+  ],
+  [
+    "an address written otherwise than the URL parser writes it",
+    "<#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <HTTPS://IDP.example> .",
+    { status: "ok", issuer: "https://idp.example/" },
+  ],
+])("the issuer of a profile with %s", async (_, turtle, expected) => {
+  const server = await localServer((__, response) => {
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.end(turtle);
+  });
+  try {
+    expect(await readIssuer(fetch, `${server.url}profile#me`)).toEqual(
+      expected,
+    );
+  } finally {
+    await server.close();
+  }
+});

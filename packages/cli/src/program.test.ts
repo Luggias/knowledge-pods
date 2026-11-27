@@ -523,6 +523,38 @@ test("a Pod that refuses the owner after the login is reported, and kp init stop
   await revoke(stored(h));
 });
 
+test("a WebID read in clear text from another machine is refused before anything is sent", async () => {
+  // Its profile names the issuer the password and the secret go to; read
+  // over http from another machine, anyone on the way could change it.
+  let sent = false;
+  const h = harness({
+    config: { webid: "http://pod.example/julia/profile/card#me" },
+  });
+  h.deps.fetch = () => {
+    sent = true;
+    return Promise.reject(new Error("not expected"));
+  };
+
+  expect(await run(["owner", "login", "--manual", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+  expect(sent).toBe(false);
+});
+
+test("a Pod that is no http address stops the login before anything is asked or stored", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: "ftp://pod.example/" },
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+  expect(h.asked).toEqual([]);
+  expect(h.keychain.size).toBe(0);
+});
+
 // Deletes a set of credentials the test created, signed in to the account.
 async function revoke(credentials: Credentials): Promise<void> {
   const login = await accountLogin(fetch, base, email, password);

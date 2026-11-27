@@ -110,10 +110,16 @@ export async function readIssuer(
   try {
     issuers = new Parser({ baseIRI: document.href })
       .parse(result.body)
+      // Only an address counts, written as the URL parser writes it: a
+      // literal could carry characters that reach the terminal.
       .filter(
-        (q) => q.subject.value === webId && q.predicate.value === solidIssuer,
+        (q) =>
+          q.subject.value === webId &&
+          q.predicate.value === solidIssuer &&
+          q.object.termType === "NamedNode" &&
+          URL.canParse(q.object.value),
       )
-      .map((q) => q.object.value);
+      .map((q) => new URL(q.object.value).href);
   } catch {
     return { status: "no-issuer" };
   }
