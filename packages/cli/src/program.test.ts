@@ -12,7 +12,9 @@ import {
   deleteClientCredentials,
   agentCredentialsName,
   isAgentSetOfMachine,
+  defaultAgentsOf,
   isOfMachine,
+  linkWebId,
   listClientCredentials,
   nameDefaultAgent,
   ownerCredentialsName,
@@ -650,6 +652,15 @@ test("kp agent add --default creates the agent with its rights, its file and its
     expect(await status(`${kp}settings/x.txt`, put)).toBe(403);
     expect(await status(`${kp}memory/.acl`)).toBe(403);
     expect(await status(`${kp}owner/`)).toBe(403);
+    expect(await status(`${kp}settings/.acl`)).toBe(403);
+    expect(await status(`${kp}agents/default`, put)).toBe(403);
+    expect(
+      await status(member.webId.replace(/#.*$/, ""), {
+        method: "PATCH",
+        headers: { "content-type": "text/n3" },
+        body: "@prefix solid: <http://www.w3.org/ns/solid/terms#>. _:p a solid:InsertDeletePatch; solid:inserts { <#a> <#b> <#c>. }.",
+      }),
+    ).toBe(403);
     await session.close();
     // The profile names this agent: naming it again changes nothing, and
     // naming another one is refused.
@@ -700,6 +711,9 @@ test("a credentials file that cannot be written leaves no set of credentials beh
   await run(["init"], h.deps);
   try {
     expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "credentials-file-unwritable" },
+    });
     expect(await agentSetsOf(machineOf(h))).toEqual([]);
     expect([...h.out, ...h.err].join("\n")).not.toContain(password);
   } finally {
@@ -720,6 +734,157 @@ test("kp agent add --default before kp init says to set up the Pod first", async
       error: { code: "pod-not-set-up" },
     });
   } finally {
+    await revoke(stored(h));
+  }
+});
+
+// Signed in as the member, for setting up what a test needs.
+async function asMember() {
+  return signInWith(
+    {
+      webId: member.webId,
+      issuer: member.issuer,
+      id: member.id,
+      secret: member.secret,
+      resource: member.resource,
+    },
+    "the test",
+  );
+}
+
+test("a run after a stop in step 8 or 9 completes them, and asks for nothing", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    // As if the run had stopped after memory/.acl: settings/.acl without
+    // the agent, the profile without the name.
+    await forgetDefaultAgent(agent);
+    const person = await asMember();
+    const url = `${kp}settings/.acl`;
+    // The ACL of specification 1.2 with an #agents block naming nobody.
+    const body = [
+      "@prefix acl: <http://www.w3.org/ns/auth/acl#> .",
+      `<#owner> a acl:Authorization ; acl:agent <${member.webId}> ;`,
+      "  acl:accessTo <./> ; acl:default <./> ;",
+      "  acl:mode acl:Read, acl:Write, acl:Control .",
+      "<#agents> a acl:Authorization ; acl:accessTo <./> ; acl:default <./> ;",
+      "  acl:mode acl:Read .",
+    ].join("\n");
+    const put = await person.fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body,
+    });
+    await put.body?.cancel();
+    await person.close();
+    const asked = h.asked.length;
+
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+
+    expect(h.asked.length).toBe(asked);
+    const session = await signInWith(
+      h.agentFiles.get(agentFile) as Credentials,
+      "the test",
+    );
+    const read = await session.fetch(`${kp}settings/topics.ttl`);
+    await read.body?.cancel();
+    expect(read.status).toBe(200);
+    await session.close();
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("another default agent in the profile stops the run before anything is written or asked", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const other = `${base}member/elsewhere/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const person = await asMember();
+  expect(await nameDefaultAgent(person.fetch, member.webId, other)).toEqual({
+    status: "named",
+  });
+  try {
+    const asked = h.asked.length;
+    expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "default-agent-exists" },
+    });
+    expect(h.asked.length).toBe(asked);
+    const document = await person.fetch(`${kp}agents/default`);
+    await document.body?.cancel();
+    expect(document.status).toBe(404);
+  } finally {
+    await person.close();
+    await forgetDefaultAgent(other);
+    await revoke(stored(h));
+  }
+});
+
+test("a run deletes this machine's left-over set of the agent, and never another machine's", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const machine = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  const h = harness({
+    config: { webid: member.webId, pod, machine },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  expect(await linkWebId(fetch, login.account, agent)).toEqual({
+    status: "linked",
+  });
+  const leftover = await createClientCredentials(
+    fetch,
+    login.account,
+    agentCredentialsName("default", machine),
+    agent,
+  );
+  const foreign = await createClientCredentials(
+    fetch,
+    login.account,
+    agentCredentialsName("default", other),
+    agent,
+  );
+  if (leftover.status !== "ok" || foreign.status !== "ok")
+    throw new Error("create");
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    const mine = await agentSetsOf(machine);
+    expect(mine).toEqual([h.agentFiles.get(agentFile)?.id]);
+    expect(mine).not.toContain(leftover.credentials.id);
+    expect(await agentSetsOf(other)).toEqual([foreign.credentials.id]);
+  } finally {
+    await deleteClientCredentials(
+      fetch,
+      login.account,
+      foreign.credentials.resource,
+    );
+    await accountLogout(fetch, login.account);
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
     await revoke(stored(h));
   }
 });

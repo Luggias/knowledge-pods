@@ -2,14 +2,15 @@
 // (specification 1.5, "Start values"; ADR-0039): a local file that
 // environment variables override. The agent is named by KP_AGENT in the
 // harness's MCP configuration, and its credentials file lies in the same
-// folder (ADR-0023). `machine` names this machine's owner credentials on
-// the server; only `kp owner login` writes it.
+// folder (ADR-0023). `machine` names this machine's owner and agent
+// credentials on the server; `kp owner login` or `kp agent add` writes
+// it.
 import { posix, win32 } from "node:path";
 
 export interface StartValues {
   webid?: string;
   pod?: string;
-  /** A random UUID naming this machine's owner credentials; file only. */
+  /** A random UUID naming this machine's credentials sets; file only. */
   machine?: string;
   /** The agent's local name; `default` when none is given. */
   agent: string;

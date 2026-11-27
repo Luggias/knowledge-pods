@@ -11,6 +11,7 @@ import {
   agentCredentialsName,
   agentWebId,
   createClientCredentials,
+  defaultAgentsOf,
   enterAgent,
   isAgentSetOfMachine,
   linkWebId,
@@ -322,9 +323,28 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
   return response.status;
 }
 
+// Text from a document or a server, without characters that could
+// steer the terminal (controls, and marks that turn the text).
+function printable(text: string): string {
+  return [...text]
+    .filter((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return !(
+        code < 32 ||
+        (code >= 0x7f && code <= 0x9f) ||
+        code === 0x061c ||
+        (code >= 0x200e && code <= 0x200f) ||
+        (code >= 0x2028 && code <= 0x202e) ||
+        (code >= 0x2066 && code <= 0x2069)
+      );
+    })
+    .join("");
+}
+
 // `kp agent add --default` (specification 1.3, "Creating an agent";
-// task 2.0c). A default agent whose file signs in and reads memory/ is
-// left alone; a run that stopped goes on where it stopped.
+// task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
+// signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
+// run, so that a run after a stop goes on where it stopped.
 async function addDefaultAgent(deps: Deps): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
@@ -333,14 +353,12 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
   const path = credentialsPath(deps, "default");
 
   const existing = deps.readCredentials(path);
+  let working = false;
   if (existing !== null && existing.webId === agent) {
     try {
       const session = await deps.signInAgent(path);
       try {
-        if ((await memoryAnswers(session, kp)) === 200) {
-          deps.err(`The default agent exists: ${agent}`);
-          return { webId: agent, created: false };
-        }
+        working = (await memoryAnswers(session, kp)) === 200;
       } finally {
         await session.close();
       }
@@ -349,12 +367,6 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
     }
   }
 
-  const issuer = await issuerOf(deps, webId);
-  let machine = values.machine;
-  if (machine === undefined) {
-    machine = deps.randomUUID();
-    writeMachine(deps, machine);
-  }
   const person = await signInAsOwner(deps.keychain, webId);
   try {
     // Step 2: agents/ and its ACL come from kp init.
@@ -368,96 +380,49 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
         "pod-not-set-up",
         "No /knowledge-pods/ in this Pod. Run `kp init`.",
       );
-    // Step 3.
-    const document = await writeAgentDocument(person.fetch, {
-      kp,
-      owner: webId,
-      issuer,
-    });
-    if (document.status === "differs")
-      throw new CliError(
-        "agent-document-differs",
-        `The agent document of ${agent} says something else than specification 1.3; check or delete it, then run the command again.`,
-      );
-    if (document.status !== "created" && document.status !== "existed")
+    if (folder.status !== 200)
       throw new CliError(
         "agent-failed",
-        `The agent document of ${agent} could not be written (${document.status}).`,
+        `The Pod answered ${folder.status} for ${kp}agents/; check the WebID and the Pod in the start values.`,
+      );
+    // The profile names exactly one default agent (step 9): another one
+    // stops the run before anything is written or asked.
+    const named = await defaultAgentsOf(person.fetch, webId);
+    if (!Array.isArray(named))
+      throw new CliError(
+        "profile-unreadable",
+        `The profile of ${webId} could not be read (${named.status}).`,
+      );
+    const other = named.find((value) => value !== agent);
+    if (other !== undefined)
+      throw new CliError(
+        "default-agent-exists",
+        `Your profile names another default agent, ${printable(other)}; replace it with kp agent replace-default.`,
       );
 
-    // Steps 4 to 7, signed in to the account.
-    const account = await signInToAccount(deps, issuer);
-    try {
-      const linked = await linkWebId(deps.fetch, account, agent);
-      if (linked.status === "registration-token-required")
-        throw new CliError(
-          "registration-token-required",
-          "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
-        );
-      if (linked.status === "link-refused")
-        throw new CliError(
-          "link-refused",
-          `The account refused to link ${agent}: ${linked.message}`,
-        );
-      if (linked.status !== "linked") throw accountError(linked);
-      const listed = await listClientCredentials(deps.fetch, account);
-      if (listed.status !== "ok") throw accountError(listed);
-      for (const set of listed.sets) {
-        if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
-        if (existing !== null && set.id === existing.id) continue;
-        const deleted = await deleteClientCredentials(
-          deps.fetch,
-          account,
-          set.resource,
-        );
-        if (deleted.status !== "ok") throw accountError(deleted);
-      }
-      const created = await createClientCredentials(
-        deps.fetch,
-        account,
-        agentCredentialsName("default", machine),
-        agent,
-      );
-      if (created.status !== "ok") throw accountError(created);
-      try {
-        deps.writeCredentials(path, created.credentials);
-      } catch (error) {
-        // No set may remain whose secret is lost (step 7).
-        await deleteClientCredentials(
-          deps.fetch,
-          account,
-          created.credentials.resource,
-        );
-        throw new CliError(
-          "credentials-file-unwritable",
-          `The credentials file ${path} could not be written (${error instanceof Error ? error.message : String(error)}); the new credentials were deleted again.`,
-        );
-      }
-      // The set of a file that no longer signs in is gone with it.
-      if (existing !== null && existing.resource !== "")
-        await deleteClientCredentials(deps.fetch, account, existing.resource);
-    } finally {
-      await accountLogout(deps.fetch, account);
-    }
+    if (!working)
+      await createDefaultAgent(deps, values, person, kp, agent, path, existing);
 
     // Step 8.
     const entered = await enterAgent(person.fetch, kp, agent);
     if (entered.status !== "entered")
       throw new CliError(
         "agent-rights-failed",
-        `The agent could not be entered in ${entered.at} (${entered.status}); run the command again.`,
+        entered.status === "agents-block-differs"
+          ? `The #agents block of ${entered.at} grants other rights than specification 1.2; the agent was not entered there. Check that ACL, then run the command again.`
+          : `The agent could not be entered in ${entered.at} (${entered.status}); run the command again.`,
       );
     // Step 9.
-    const named = await nameDefaultAgent(person.fetch, webId, agent);
-    if (named.status === "other-default")
+    const done = await nameDefaultAgent(person.fetch, webId, agent);
+    if (done.status === "other-default")
       throw new CliError(
         "default-agent-exists",
-        `Your profile names another default agent, ${named.agent}; replace it with kp agent replace-default.`,
+        `Your profile names another default agent, ${printable(done.agent)}; replace it with kp agent replace-default.`,
       );
-    if (named.status !== "named")
+    if (done.status !== "named")
       throw new CliError(
         "agent-failed",
-        `Your profile could not name the default agent (${named.status}).`,
+        `Your profile could not name the default agent (${done.status}).`,
       );
   } finally {
     await person.close();
@@ -475,8 +440,106 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
   } finally {
     await session.close();
   }
-  deps.err(`Created agent default: ${agent}`);
-  return { webId: agent, created: true };
+  deps.err(
+    working
+      ? `The default agent exists: ${agent}`
+      : `Created agent default: ${agent}`,
+  );
+  return { webId: agent, created: !working };
+}
+
+// Steps 3 to 7: the document, the link, this machine's left-over sets,
+// one new set and its file.
+async function createDefaultAgent(
+  deps: Deps,
+  values: StartValues,
+  person: SignedIn,
+  kp: string,
+  agent: string,
+  path: string,
+  existing: Credentials | null,
+): Promise<void> {
+  const webId = person.webId;
+  const issuer = await issuerOf(deps, webId);
+  let machine = values.machine;
+  if (machine === undefined) {
+    machine = deps.randomUUID();
+    writeMachine(deps, machine);
+  }
+  // Step 3.
+  const document = await writeAgentDocument(person.fetch, {
+    kp,
+    owner: webId,
+    issuer,
+  });
+  if (document.status === "differs")
+    throw new CliError(
+      "agent-document-differs",
+      `The agent document of ${agent} says something else than specification 1.3; check or delete it, then run the command again.`,
+    );
+  if (document.status !== "created" && document.status !== "existed")
+    throw new CliError(
+      "agent-failed",
+      `The agent document of ${agent} could not be written (${document.status}).`,
+    );
+
+  // Steps 4 to 7, signed in to the account.
+  const account = await signInToAccount(deps, issuer);
+  try {
+    const linked = await linkWebId(deps.fetch, account, agent);
+    if (linked.status === "registration-token-required")
+      throw new CliError(
+        "registration-token-required",
+        "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
+      );
+    if (linked.status === "link-refused")
+      throw new CliError(
+        "link-refused",
+        `The account refused to link ${agent}: ${linked.message}`,
+      );
+    if (linked.status !== "linked") throw accountError(linked);
+    const listed = await listClientCredentials(deps.fetch, account);
+    if (listed.status !== "ok") throw accountError(listed);
+    for (const set of listed.sets) {
+      if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
+      if (existing !== null && set.id === existing.id) continue;
+      const deleted = await deleteClientCredentials(
+        deps.fetch,
+        account,
+        set.resource,
+      );
+      if (deleted.status !== "ok") throw accountError(deleted);
+    }
+    const created = await createClientCredentials(
+      deps.fetch,
+      account,
+      agentCredentialsName("default", machine),
+      agent,
+    );
+    if (created.status !== "ok") throw accountError(created);
+    try {
+      deps.writeCredentials(path, created.credentials);
+    } catch (error) {
+      // No set may remain whose secret is lost (step 7).
+      const deleted = await deleteClientCredentials(
+        deps.fetch,
+        account,
+        created.credentials.resource,
+      );
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new CliError(
+        "credentials-file-unwritable",
+        deleted.status === "ok"
+          ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
+          : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
+      );
+    }
+    // The set of a file that no longer signs in goes with it.
+    if (existing !== null && existing.resource !== "")
+      await deleteClientCredentials(deps.fetch, account, existing.resource);
+  } finally {
+    await accountLogout(deps.fetch, account);
+  }
 }
 
 // `kp init`: the setup of task 2.0, signed in as the person.

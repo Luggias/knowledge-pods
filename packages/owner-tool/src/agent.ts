@@ -151,10 +151,13 @@ export async function writeAgentDocument(
 async function enterIn(
   fetchFn: typeof fetch,
   aclUrl: string,
+  container: string,
+  modes: string[],
   agent: string,
 ): Promise<
   | { status: "entered" }
   | { status: "no-agents-block"; at: string }
+  | { status: "agents-block-differs"; at: string }
   | { status: "not-confirmed"; at: string }
   | { status: "changed-elsewhere"; at: string }
   | (Refusal & { at: string })
@@ -172,6 +175,37 @@ async function enterIn(
     ) ?? false;
   if (quads === null || !isBlock || current.etag === null)
     return { status: "no-agents-block", at: aclUrl };
+  // The block grants exactly the rights of specification 1.2 on this
+  // container and below, and is no wider for the agent entered: an ACL
+  // that existed may say otherwise (ADR-0005, invariant 3).
+  const of = (local: string) =>
+    quads
+      .filter(
+        (q) =>
+          q.subject.equals(block) && q.predicate.value === `${ns.acl}${local}`,
+      )
+      .map((q) => q.object.value)
+      .sort();
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((value, i) => value === b[i]);
+  const others = quads.filter(
+    (q) =>
+      q.subject.equals(block) &&
+      ![
+        `${ns.rdf}type`,
+        `${ns.acl}agent`,
+        `${ns.acl}mode`,
+        `${ns.acl}accessTo`,
+        `${ns.acl}default`,
+      ].includes(q.predicate.value),
+  );
+  if (
+    others.length > 0 ||
+    !same(of("mode"), modes.map((mode) => `${ns.acl}${mode}`).sort()) ||
+    !same(of("accessTo"), [container]) ||
+    !same(of("default"), [container])
+  )
+    return { status: "agents-block-differs", at: aclUrl };
   const has = (all: Quad[]) =>
     all.some(
       (q) =>
@@ -212,6 +246,7 @@ export async function enterAgent(
 ): Promise<
   | { status: "entered" }
   | { status: "no-agents-block"; at: string }
+  | { status: "agents-block-differs"; at: string }
   | { status: "not-confirmed"; at: string }
   | { status: "changed-elsewhere"; at: string }
   | { status: "no-acl"; at: string }
@@ -230,7 +265,7 @@ export async function enterAgent(
       member.endsWith("/") && topicIdentifier.test(name) && name !== "private"
     );
   });
-  const acls: string[] = [];
+  const acls: { url: string; container: string; modes: string[] }[] = [];
   for (const container of [memory, `${folder}settings/`, ...topics]) {
     const address = await aclAddress(fetchFn, container);
     if (address.status !== "ok") {
@@ -246,10 +281,14 @@ export async function enterAgent(
       const own = await read(fetchFn, address.url, { accept: turtleType });
       if (own.status === "not-found") continue;
     }
-    acls.push(address.url);
+    acls.push({
+      url: address.url,
+      container,
+      modes: container === `${folder}settings/` ? ["Read"] : ["Read", "Write"],
+    });
   }
-  for (const url of acls) {
-    const result = await enterIn(fetchFn, url, id);
+  for (const { url, container, modes } of acls) {
+    const result = await enterIn(fetchFn, url, container, modes, id);
     if (result.status !== "entered") return result;
   }
   return { status: "entered" };
@@ -260,6 +299,25 @@ export async function enterAgent(
  * Patch that inserts one triple and leaves every other one. The profile
  * names exactly one default agent: another one is reported.
  */
+/** The default agents the person's profile names. */
+export async function defaultAgentsOf(
+  fetchFn: typeof fetch,
+  owner: string,
+): Promise<string[] | Refusal> {
+  const person = checkedWebId(owner);
+  const profile = new URL(person);
+  profile.hash = "";
+  const current = await read(fetchFn, profile.href, { accept: turtleType });
+  if (current.status !== "ok") return current;
+  return (parse(current.body, profile.href) ?? [])
+    .filter(
+      (q) =>
+        q.subject.value === person &&
+        q.predicate.value === `${ns.kp}defaultAgent`,
+    )
+    .map((q) => q.object.value);
+}
+
 export async function nameDefaultAgent(
   fetchFn: typeof fetch,
   owner: string,
@@ -274,22 +332,14 @@ export async function nameDefaultAgent(
   const id = checkedWebId(agent);
   const profile = new URL(person);
   profile.hash = "";
-  const named = async (): Promise<string[] | Refusal> => {
-    const current = await read(fetchFn, profile.href, { accept: turtleType });
-    if (current.status !== "ok") return current;
-    return (parse(current.body, profile.href) ?? [])
-      .filter(
-        (q) =>
-          q.subject.value === person &&
-          q.predicate.value === `${ns.kp}defaultAgent`,
-      )
-      .map((q) => q.object.value);
-  };
+  const named = () => defaultAgentsOf(fetchFn, person);
   const before = await named();
   if (!Array.isArray(before)) return before;
-  if (before.includes(id)) return { status: "named" };
-  const other = before[0];
+  // Exactly one default agent (specification 1.3): another one, also
+  // next to this one, is reported.
+  const other = before.find((value) => value !== id);
   if (other !== undefined) return { status: "other-default", agent: other };
+  if (before.includes(id)) return { status: "named" };
   let response: Response;
   try {
     response = await fetchFn(profile.href, {

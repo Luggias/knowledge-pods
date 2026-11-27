@@ -215,3 +215,31 @@ test("a WebID in another account's Pod is refused, and named as the registration
   });
   await accountLogout(fetch, account);
 });
+
+test("the message of a refused link keeps no character that could steer the terminal", async () => {
+  const server = await localServer((request, response) => {
+    if (request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ webIdLinks: {} }));
+      return;
+    }
+    response.writeHead(400, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({ message: "no\u009b2J\u200e\u2028\u061c\u001b[2J way" }),
+    );
+  });
+  try {
+    const account: Account = {
+      issuer: server.url,
+      token: "CSS-Account-Token x",
+      clientCredentials: `${server.url}cc/`,
+      logout: null,
+      webIdLinks: `${server.url}webid/`,
+    };
+    expect(
+      await linkWebId(fetch, account, `${server.url}x/agents/default#id`),
+    ).toEqual({ status: "link-refused", message: "no2J[2J way" });
+  } finally {
+    await server.close();
+  }
+});

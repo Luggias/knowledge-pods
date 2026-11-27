@@ -2,15 +2,18 @@
 // file, checks its protection (ADR-0023), signs in with client
 // credentials and hands out an authenticated fetch (specification 1.3).
 // Node only; neither a library nor an entry package.
+import { randomUUID } from "node:crypto";
 import {
   closeSync,
   constants,
   fstatSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -224,12 +227,26 @@ export function writeCredentialsFile(
     "the new credentials",
     "credentials-invalid",
   );
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const temporary = `${path}.${process.pid}.tmp`;
+  const folder = dirname(path);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  // In a folder others may write to, the file could be swapped before it
+  // is read back (ADR-0023).
+  if ((statSync(folder).mode & 0o022) !== 0)
+    throw new SignInError(
+      "credentials-file-unprotected",
+      `${folder} can be written by other users of this machine. Make it yours only: chmod 700 ${folder}`,
+    );
+  // A name nobody can guess, created new (never through a link that is
+  // there already), and on disk before it takes the file's name.
+  const temporary = `${path}.${randomUUID()}.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify(checked, null, 2)}\n`, {
-      mode: 0o600,
-    });
+    const fd = openSync(temporary, "wx", 0o600);
+    try {
+      writeFileSync(fd, `${JSON.stringify(checked, null, 2)}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     renameSync(temporary, path);
   } catch (error) {
     rmSync(temporary, { force: true });

@@ -170,7 +170,10 @@ at sign-in (Option iii, specification 1.5).
    The person gives the role a local name (for example `work`); it is
    used for the credentials file and the role view, never in the Pod's
    addresses.
-2. Create `<kp>agents/` and its ACL if they are missing.
+2. `<kp>agents/` and its ACL are set up with the Pod (`kp init`,
+   specification 1.2); if they are missing the owner tool stops
+   (`pod-not-set-up`). A profile that names another default agent
+   stops it here too, before anything is written (step 9).
 3. Write the agent document (three triples).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
@@ -210,13 +213,14 @@ existing document, an existing link). Before step 6, a new run lists
 the client credentials of the account (`GET` on
 `controls.account.clientCredentials`) and deletes every set named
 for this agent and this machine whose `id` is not in the credentials
-file: those are left over from a run that stopped between steps 6 and
-7. A credentials file that signs in and reads `<kp>memory/` means the
-agent exists: the run changes nothing and says so. A file that no
-longer works is replaced, and its set deleted. The run that changes
-nothing: Lukas, 2026-11-27 (task 2.0c). **Assumption:** the machine in
-the name, added while building task 2.0c; Lukas confirms it in the
-review of that pull request.
+file: those are left over from a run that stopped between steps 6
+and 7. A credentials file that signs in and reads `<kp>memory/` skips
+steps 3 to 7, so nothing is asked and no set is created; steps 8 to 10 always
+run, and change nothing when they are done, so that a run after a stop
+in one of them goes on there. A file that no longer works is replaced,
+and its set deleted. Confirmed by Lukas on 2026-11-27 (task 2.0c): the
+run that leaves a working agent alone, and the machine in the name of
+the set (step 6).
 
 The credentials file (ADR-0023):
 
@@ -314,6 +318,13 @@ gone, since its document no longer exists (ADR-0009).
 The default agent cannot be removed, only replaced (ADR-0005): a new
 default agent is created first, the profile is changed to name it,
 then the old one is removed.
+
+**Open point:** an agent has one set of client credentials per machine
+(step 6), but step 1 above deletes only the set of this machine's
+credentials file; the sets of other machines stay valid, and so do sets
+left when a machine's configuration is lost. Removing and replacing an
+agent therefore have to delete every set named for it, on every
+machine, when they are built (#162).
 
 ## Errors
 
@@ -439,10 +450,9 @@ Lukas creates his default agent:
 
 ```text
 $ kp agent add --default
-Account email: ••••
-Account password: ••••
+Email of your account at https://server.example: lukas@example.org
+Password: ••••
 Created agent default: https://server.example/lukas/knowledge-pods/agents/default#id
-Credentials stored for "default"; signed in and read knowledge-pods/memory/: ok
 ```
 
 Lukas creates a role agent for work:

@@ -138,7 +138,7 @@ its key. The memory server reads the same file (specification 1.4).
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
 | `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification (ADR-0013) | Memory server, `kp remember`, `kp promote` |
 | `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model | As above |
-| `machine` | (none) | A random UUID naming this machine's owner credentials on the server; written by the first `kp owner login`, kept after `logout` | `kp owner login`, `logout --revoke` |
+| `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 
 `kp config set` refuses any key not in this table.

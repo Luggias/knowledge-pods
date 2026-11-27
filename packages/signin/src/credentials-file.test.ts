@@ -3,6 +3,7 @@
 // not at all, and checked by reading it back as the sign-in module does.
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -70,4 +71,23 @@ test("refuses credentials with a field missing, and writes nothing", () => {
     writeCredentialsFile(path, { ...credentials, secret: "" }),
   ).toThrow(SignInError);
   expect(() => statSync(path)).toThrow();
+});
+
+test("refuses a folder others may write to, where the file could be swapped", () => {
+  const base = folder();
+  const open = join(base, "agents");
+  mkdirSync(open);
+  chmodSync(open, 0o777);
+
+  const error: unknown = (() => {
+    try {
+      writeCredentialsFile(join(open, "default.json"), credentials);
+    } catch (caught) {
+      return caught;
+    }
+    return null;
+  })();
+  expect(error).toBeInstanceOf(SignInError);
+  expect((error as SignInError).code).toBe("credentials-file-unprotected");
+  expect(readdirSync(open)).toEqual([]);
 });

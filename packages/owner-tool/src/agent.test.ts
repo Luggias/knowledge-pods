@@ -179,3 +179,56 @@ _:p a solid:InsertDeletePatch; solid:deletes { <${accounts.reader.webId}> <${kpN
     await response.body?.cancel();
   }
 });
+
+test.each([
+  ["memory/", "acl:Read, acl:Write, acl:Control"],
+  ["settings/", "acl:Read, acl:Write"],
+])(
+  "an #agents block in %s that grants %s is not widened by an agent",
+  async (folder, modes) => {
+    // ADR-0005: agents read and write memory/, read settings/, never
+    // control; an ACL that existed may say otherwise (kp init reports
+    // it only).
+    const kp = await setUp();
+    const url = `${kp}${folder}.acl`;
+    const current = await text(member, url);
+    const wider = current.body.replace(
+      /(<#agents>[\s\S]*?acl:mode )[^.;]*/,
+      `$1${modes}`,
+    );
+    expect(wider).not.toBe(current.body);
+    const put = await member.fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: wider,
+    });
+    await put.body?.cancel();
+    expect(put.ok).toBe(true);
+
+    expect(
+      await enterAgent(member.fetch, kp, agentWebId(kp, "default")),
+    ).toEqual({ status: "agents-block-differs", at: url });
+    expect(agentsOf((await text(member, url)).body, url)).toEqual([]);
+  },
+);
+
+test("a profile that names two default agents names no single one", async () => {
+  const profile = accounts.reader.webId.replace(/#.*$/, "");
+  const agent = `${base}reader/knowledge-pods/agents/default#id`;
+  const other = `${base}reader/knowledge-pods/agents/other#id`;
+  const patch = (verb: "inserts" | "deletes") =>
+    reader.fetch(profile, {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.
+_:p a solid:InsertDeletePatch; solid:${verb} { <${accounts.reader.webId}> <${kpNs}defaultAgent> <${agent}>, <${other}>. }.`,
+    });
+  await (await patch("inserts")).body?.cancel();
+  try {
+    expect(
+      await nameDefaultAgent(reader.fetch, accounts.reader.webId, agent),
+    ).toEqual({ status: "other-default", agent: other });
+  } finally {
+    await (await patch("deletes")).body?.cancel();
+  }
+});
