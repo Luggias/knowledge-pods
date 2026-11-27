@@ -36,21 +36,32 @@ export type PodSetupStop =
   /** The server names no ACL directly in the container. */
   | { status: "no-acl" }
   /** The owner's topic list is no Turtle, so no topic of it is known. */
-  | { status: "topic-list-invalid" };
+  | { status: "topic-list-invalid" }
+  /**
+   * `owner` is not the WebID the fetch is signed in as: the app folder's
+   * ACL just written would have handed the folder to that WebID, so it
+   * was deleted again.
+   */
+  | { status: "owner-mismatch" };
 
 export type PodSetupResult =
   /**
    * Every resource the setup looked at exists: `created` by this run, or
    * `existed` before. With a topic list in place no topic container is
    * created: those of its topics are only looked at, and
-   * `listedWithoutFolder` names the topics whose container is missing, which a removal stopped halfway leaves
-   * (ADR-0024) and a later run completes (task 5.1).
+   * `listedWithoutFolder` names the topics whose container is missing,
+   * which a removal stopped halfway leaves (ADR-0024) and a later run
+   * completes (task 5.1). `aclDiffers` names the ACLs that existed and
+   * hold other blocks or rules than the setup would write, the owner's
+   * agents in `#agents` aside; they are left unchanged, and task 5.1
+   * compares them on every run.
    */
   | {
       status: "set-up";
       created: string[];
       existed: string[];
       listedWithoutFolder: string[];
+      aclDiffers: string[];
     }
   /** Stopped at `at`; what came before it was created or existed. */
   | {
@@ -60,6 +71,7 @@ export type PodSetupResult =
       created: string[];
       existed: string[];
       listedWithoutFolder: string[];
+      aclDiffers: string[];
     };
 
 // The ten topics of ADR-0025, with the names shown to the owner, and
@@ -265,6 +277,7 @@ export async function setUpPod(
   const created: string[] = [];
   const existed: string[] = [];
   const listedWithoutFolder: string[] = [];
+  const aclDiffers: string[] = [];
 
   // Creates a resource only if it is absent (If-None-Match: *).
   const put = async (
@@ -311,7 +324,84 @@ export async function setUpPod(
       aclTurtle(url, address.url, blocks),
       turtleType,
     );
-    return aclStop === null ? null : [address.url, aclStop];
+    if (aclStop !== null) return [address.url, aclStop];
+    if (existed.includes(address.url)) {
+      const differs = await aclDiffersFrom(address.url, url, blocks);
+      if (differs) aclDiffers.push(address.url);
+    }
+    if (url === kp && created.includes(address.url)) {
+      const mismatch = await ownerCheck(url, address.url);
+      if (mismatch !== null) return mismatch;
+    }
+    return null;
+  };
+
+  // Whether an ACL that existed holds other statements than the one the
+  // setup would write; the agents in `#agents` are not counted, since
+  // creating an agent enters them (specification 1.3, step 8). An ACL
+  // that cannot be read as Turtle differs.
+  const aclDiffersFrom = async (
+    aclUrl: string,
+    container: string,
+    blocks: Block[],
+  ): Promise<boolean> => {
+    const current = await read(fetchFn, aclUrl, { accept: turtleType });
+    if (current.status !== "ok" || !current.contentType.includes(turtleType))
+      return true;
+    const statements = (turtle: string): Set<string> | null => {
+      try {
+        return new Set(
+          new Parser({ baseIRI: aclUrl })
+            .parse(turtle)
+            .filter(
+              (q) =>
+                !(
+                  q.subject.value === `${aclUrl}#agents` &&
+                  q.predicate.value === `${ns.acl}agent`
+                ),
+            )
+            .map(
+              (q) =>
+                `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
+            ),
+        );
+      } catch {
+        return null;
+      }
+    };
+    const found = statements(current.body);
+    const wanted = statements(aclTurtle(container, aclUrl, blocks));
+    if (found === null || wanted === null) return true;
+    return (
+      found.size !== wanted.size || [...found].some((line) => !wanted.has(line))
+    );
+  };
+
+  // The app folder's ACL names `owner` alone. If that is not the WebID
+  // the fetch is signed in as, the folder now belongs to someone else,
+  // and no later run could rewrite the ACL (Amelia's review of PR #160).
+  // The signed-in person still owns the Pod and may delete the ACL, on
+  // Community Solid Server 7.3.0 (specification 1.2), which brings back
+  // the Pod's own rule.
+  const ownerCheck = async (
+    url: string,
+    aclUrl: string,
+  ): Promise<[string, PodSetupStop] | null> => {
+    const head = await aclAddress(fetchFn, url);
+    if (head.status !== "forbidden" && head.status !== "unauthorized")
+      return null;
+    try {
+      const removed = await fetchFn(aclUrl, {
+        method: "DELETE",
+        redirect: "manual",
+      });
+      await removed.body?.cancel();
+      if (removed.ok) created.splice(created.indexOf(aclUrl), 1);
+    } catch {
+      // Reported as the mismatch; the ACL may remain, which the message
+      // of the caller has to say.
+    }
+    return [url, { status: "owner-mismatch" }];
   };
 
   const ownerBlock: Block = {
@@ -503,7 +593,14 @@ export async function setUpPod(
         created,
         existed,
         listedWithoutFolder,
+        aclDiffers,
       };
   }
-  return { status: "set-up", created, existed, listedWithoutFolder };
+  return {
+    status: "set-up",
+    created,
+    existed,
+    listedWithoutFolder,
+    aclDiffers,
+  };
 }

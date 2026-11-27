@@ -513,7 +513,112 @@ test("a refused write stops the setup and says where", async () => {
     created: [],
     existed: [],
     listedWithoutFolder: [],
+    aclDiffers: [],
   });
+});
+
+test("an owner that is not the one signed in gets nothing, and the right one can still set up the Pod", async () => {
+  // Amelia's review of PR #160: with another WebID as `owner`, the app
+  // folder's ACL would name only that person, who could then read and
+  // write it, and no later run could repair it.
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+
+  const wrong = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.reader.webId,
+  });
+
+  expect(wrong).toMatchObject({
+    status: "stopped",
+    at: kp,
+    reason: { status: "owner-mismatch" },
+  });
+  expect((await get(stranger, kp)).status).toBe(403);
+  const put = await stranger.fetch(`${kp}x.txt`, {
+    method: "PUT",
+    headers: { "content-type": "text/plain" },
+    body: "x",
+  });
+  await put.body?.cancel();
+  expect(put.status).toBe(403);
+
+  const right = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+  expect(right.status).toBe("set-up");
+});
+
+test("an ACL that existed and grants more than specification 1.2 is reported, and left alone", async () => {
+  // Amelia's review of PR #160: until task 5.1 compares ACLs on every
+  // run, a Pod must not be reported as set up without saying that an
+  // existing ACL differs.
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const memoryAcl = `${kp}memory/.acl`;
+  const folder = await owner.fetch(`${kp}memory/`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+  });
+  expect(folder.status).toBe(201);
+  const open = [
+    "@prefix acl: <http://www.w3.org/ns/auth/acl#> .",
+    "@prefix foaf: <http://xmlns.com/foaf/0.1/> .",
+    `<#owner> a acl:Authorization ; acl:agent <${accounts.member.webId}> ;`,
+    "  acl:accessTo <./> ; acl:default <./> ;",
+    "  acl:mode acl:Read, acl:Write, acl:Control .",
+    "<#public> a acl:Authorization ; acl:agentClass foaf:Agent ;",
+    "  acl:accessTo <./> ; acl:default <./> ; acl:mode acl:Read .",
+  ].join("\n");
+  const put = await owner.fetch(memoryAcl, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: open,
+  });
+  expect(put.status).toBe(201);
+
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(result).toMatchObject({ status: "set-up", aclDiffers: [memoryAcl] });
+  expect((await get(owner, memoryAcl)).body).toContain("public");
+});
+
+test("agents entered in the #agents blocks are no difference", async () => {
+  // Creating an agent enters it there (specification 1.3, step 8).
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  await setUpPod(owner.fetch, { pod, owner: accounts.member.webId });
+  for (const folder of ["memory/", "settings/"]) {
+    const url = `${kp}${folder}.acl`;
+    const { body, etag } = await get(owner, url);
+    const agent = `${kp}agents/default#id`;
+    const withAgent = body.replace(
+      /(<#agents>[^.]*?)acl:accessTo/,
+      `$1acl:agent <${agent}> ; acl:accessTo`,
+    );
+    expect(withAgent).not.toBe(body);
+    const put = await owner.fetch(url, {
+      method: "PUT",
+      headers: {
+        "content-type": "text/turtle",
+        ...(etag === null ? {} : { "if-match": etag }),
+      },
+      body: withAgent,
+    });
+    await put.body?.cancel();
+    expect(put.ok, url).toBe(true);
+  }
+
+  const again = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.member.webId,
+  });
+
+  expect(again).toMatchObject({ status: "set-up", aclDiffers: [] });
 });
 
 test("an ACL the server names outside the container is never written", async () => {
