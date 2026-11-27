@@ -187,11 +187,13 @@ at sign-in (Option iii, specification 1.5).
    client credentials for it and act as the agent (spike 8).
 6. Create the client credentials: `POST` to
    `controls.account.clientCredentials` with
-   `{ "name": "knowledge-pods <last path segment of the WebID>",
+   `{ "name": "knowledge-pods <last path segment of the WebID> <machine>",
    "webId": "<agent WebID>" }`, so `default` or the role agent's UUID,
    never the local name of the role, which the server would otherwise
-   see. The answer holds `id`, `secret` and `resource` (the address to
-   delete them).
+   see, and the start value `machine` (specification 1.5), since the
+   credentials file lies on one machine and another machine's set must
+   never be taken for a left-over one. The answer holds `id`, `secret`
+   and `resource` (the address to delete them).
 7. Write the credentials file (ADR-0023) with the content below,
    readable only by the user, and check it. If this fails, the owner
    tool deletes the credentials of step 6 (`DELETE` on `resource`)
@@ -207,8 +209,14 @@ step, and a new run starts again at step 1, reusing what exists (an
 existing document, an existing link). Before step 6, a new run lists
 the client credentials of the account (`GET` on
 `controls.account.clientCredentials`) and deletes every set named
-for this agent whose `id` is not in the credentials file: those are
-left over from a run that stopped between steps 6 and 7.
+for this agent and this machine whose `id` is not in the credentials
+file: those are left over from a run that stopped between steps 6 and
+7. A credentials file that signs in and reads `<kp>memory/` means the
+agent exists: the run changes nothing and says so. A file that no
+longer works is replaced, and its set deleted. The run that changes
+nothing: Lukas, 2026-11-27 (task 2.0c). **Assumption:** the machine in
+the name, added while building task 2.0c; Lukas confirms it in the
+review of that pull request.
 
 The credentials file (ADR-0023):
 

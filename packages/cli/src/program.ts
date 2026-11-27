@@ -1,5 +1,6 @@
 // The command line kp (specification 1.5): for now the person's sign-in
-// and the setup of the Pod (task 2.0b). Everything it touches comes in
+// and the setup of the Pod (task 2.0b), and the default agent (task
+// 2.0c). Everything it touches comes in
 // as `Deps`, so that tests replace the keychain, the files and the
 // person's answers. Prompts and progress go to standard error; with
 // --json, standard output holds one JSON object and nothing else.
@@ -7,7 +8,14 @@ import { Command, CommanderError } from "commander";
 import {
   accountLogin,
   accountLogout,
+  agentCredentialsName,
+  agentWebId,
   createClientCredentials,
+  enterAgent,
+  isAgentSetOfMachine,
+  linkWebId,
+  nameDefaultAgent,
+  writeAgentDocument,
   deleteClientCredentials,
   isOfMachine,
   listClientCredentials,
@@ -19,6 +27,7 @@ import {
   type AccountFailure,
 } from "@knowledge-pods/owner-tool";
 import {
+  credentialsPath,
   deleteOwner,
   KeychainError,
   readOwner,
@@ -29,6 +38,7 @@ import {
   StartValuesError,
   storeOwner,
   writeMachine,
+  type Credentials,
   type Keychain,
   type SignedIn,
   type StartValues,
@@ -49,6 +59,12 @@ export interface Deps {
   /** A fetch that is not signed in, for the profile and the account. */
   fetch: typeof fetch;
   randomUUID: () => string;
+  /** An agent's credentials file, checked; null when there is none or it is broken. */
+  readCredentials: (path: string) => Credentials | null;
+  /** Writes an agent's credentials file readable by the user only (ADR-0023). */
+  writeCredentials: (path: string, credentials: Credentials) => void;
+  /** Signs in as the agent of a credentials file. */
+  signInAgent: (path: string) => Promise<SignedIn>;
 }
 
 /** A failure the command line reports with its code (specification 1.5). */
@@ -296,6 +312,173 @@ async function logout(deps: Deps, revoke: boolean): Promise<object> {
   return { webId, revoked: revoke };
 }
 
+// The status of the agent's own read of memory/, the check of step 10.
+async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
+  const response = await session.fetch(`${kp}memory/`, {
+    method: "HEAD",
+    redirect: "manual",
+  });
+  await response.body?.cancel();
+  return response.status;
+}
+
+// `kp agent add --default` (specification 1.3, "Creating an agent";
+// task 2.0c). A default agent whose file signs in and reads memory/ is
+// left alone; a run that stopped goes on where it stopped.
+async function addDefaultAgent(deps: Deps): Promise<object> {
+  const values = readStartValues(deps);
+  const webId = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  const agent = agentWebId(kp, "default");
+  const path = credentialsPath(deps, "default");
+
+  const existing = deps.readCredentials(path);
+  if (existing !== null && existing.webId === agent) {
+    try {
+      const session = await deps.signInAgent(path);
+      try {
+        if ((await memoryAnswers(session, kp)) === 200) {
+          deps.err(`The default agent exists: ${agent}`);
+          return { webId: agent, created: false };
+        }
+      } finally {
+        await session.close();
+      }
+    } catch {
+      // Not working: created again below.
+    }
+  }
+
+  const issuer = await issuerOf(deps, webId);
+  let machine = values.machine;
+  if (machine === undefined) {
+    machine = deps.randomUUID();
+    writeMachine(deps, machine);
+  }
+  const person = await signInAsOwner(deps.keychain, webId);
+  try {
+    // Step 2: agents/ and its ACL come from kp init.
+    const folder = await person.fetch(`${kp}agents/`, {
+      method: "HEAD",
+      redirect: "manual",
+    });
+    await folder.body?.cancel();
+    if (folder.status === 404)
+      throw new CliError(
+        "pod-not-set-up",
+        "No /knowledge-pods/ in this Pod. Run `kp init`.",
+      );
+    // Step 3.
+    const document = await writeAgentDocument(person.fetch, {
+      kp,
+      owner: webId,
+      issuer,
+    });
+    if (document.status === "differs")
+      throw new CliError(
+        "agent-document-differs",
+        `The agent document of ${agent} says something else than specification 1.3; check or delete it, then run the command again.`,
+      );
+    if (document.status !== "created" && document.status !== "existed")
+      throw new CliError(
+        "agent-failed",
+        `The agent document of ${agent} could not be written (${document.status}).`,
+      );
+
+    // Steps 4 to 7, signed in to the account.
+    const account = await signInToAccount(deps, issuer);
+    try {
+      const linked = await linkWebId(deps.fetch, account, agent);
+      if (linked.status === "registration-token-required")
+        throw new CliError(
+          "registration-token-required",
+          "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
+        );
+      if (linked.status === "link-refused")
+        throw new CliError(
+          "link-refused",
+          `The account refused to link ${agent}: ${linked.message}`,
+        );
+      if (linked.status !== "linked") throw accountError(linked);
+      const listed = await listClientCredentials(deps.fetch, account);
+      if (listed.status !== "ok") throw accountError(listed);
+      for (const set of listed.sets) {
+        if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
+        if (existing !== null && set.id === existing.id) continue;
+        const deleted = await deleteClientCredentials(
+          deps.fetch,
+          account,
+          set.resource,
+        );
+        if (deleted.status !== "ok") throw accountError(deleted);
+      }
+      const created = await createClientCredentials(
+        deps.fetch,
+        account,
+        agentCredentialsName("default", machine),
+        agent,
+      );
+      if (created.status !== "ok") throw accountError(created);
+      try {
+        deps.writeCredentials(path, created.credentials);
+      } catch (error) {
+        // No set may remain whose secret is lost (step 7).
+        await deleteClientCredentials(
+          deps.fetch,
+          account,
+          created.credentials.resource,
+        );
+        throw new CliError(
+          "credentials-file-unwritable",
+          `The credentials file ${path} could not be written (${error instanceof Error ? error.message : String(error)}); the new credentials were deleted again.`,
+        );
+      }
+      // The set of a file that no longer signs in is gone with it.
+      if (existing !== null && existing.resource !== "")
+        await deleteClientCredentials(deps.fetch, account, existing.resource);
+    } finally {
+      await accountLogout(deps.fetch, account);
+    }
+
+    // Step 8.
+    const entered = await enterAgent(person.fetch, kp, agent);
+    if (entered.status !== "entered")
+      throw new CliError(
+        "agent-rights-failed",
+        `The agent could not be entered in ${entered.at} (${entered.status}); run the command again.`,
+      );
+    // Step 9.
+    const named = await nameDefaultAgent(person.fetch, webId, agent);
+    if (named.status === "other-default")
+      throw new CliError(
+        "default-agent-exists",
+        `Your profile names another default agent, ${named.agent}; replace it with kp agent replace-default.`,
+      );
+    if (named.status !== "named")
+      throw new CliError(
+        "agent-failed",
+        `Your profile could not name the default agent (${named.status}).`,
+      );
+  } finally {
+    await person.close();
+  }
+
+  // Step 10: only an agent that signs in and reads memory/ counts.
+  const session = await deps.signInAgent(path);
+  try {
+    const status = await memoryAnswers(session, kp);
+    if (status !== 200)
+      throw new CliError(
+        "agent-check-failed",
+        `The agent signed in, but memory/ answered ${status}; run the command again.`,
+      );
+  } finally {
+    await session.close();
+  }
+  deps.err(`Created agent default: ${agent}`);
+  return { webId: agent, created: true };
+}
+
 // `kp init`: the setup of task 2.0, signed in as the person.
 async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   const values = readStartValues(deps);
@@ -405,6 +588,16 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         result: await logout(deps, options.revoke === true),
         exit: 0,
       })),
+    );
+  program
+    .command("agent")
+    .description("The owner's agents (specification 1.3)")
+    .command("add")
+    .description("Create the default agent")
+    .requiredOption("--default", "the default agent (role agents come later)")
+    .option("--json", "print one JSON object")
+    .action(
+      action(async () => ({ result: await addDefaultAgent(deps), exit: 0 })),
     );
   program
     .command("init")

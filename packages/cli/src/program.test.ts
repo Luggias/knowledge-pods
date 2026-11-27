@@ -10,8 +10,11 @@ import {
   accountLogout,
   createClientCredentials,
   deleteClientCredentials,
+  agentCredentialsName,
+  isAgentSetOfMachine,
   isOfMachine,
   listClientCredentials,
+  nameDefaultAgent,
   ownerCredentialsName,
 } from "@knowledge-pods/owner-tool";
 import {
@@ -33,6 +36,8 @@ interface Harness {
   deps: Deps;
   files: Map<string, string>;
   keychain: Map<string, string>;
+  /** The agents' credentials files, by path. */
+  agentFiles: Map<string, Credentials>;
   out: string[];
   err: string[];
   asked: string[];
@@ -46,12 +51,15 @@ function harness(
     answers?: string[];
     keychain?: "none";
     env?: Record<string, string>;
+    /** Writing a credentials file fails, as on a full disk. */
+    failCredentialsFile?: true;
   } = {},
 ): Harness {
   const files = new Map<string, string>();
   if (options.config !== undefined)
     files.set(configPath, JSON.stringify(options.config));
   const entries = new Map<string, string>();
+  const agentFiles = new Map<string, Credentials>();
   const out: string[] = [];
   const err: string[] = [];
   const asked: string[] = [];
@@ -80,6 +88,7 @@ function harness(
   return {
     files,
     keychain: entries,
+    agentFiles,
     out,
     err,
     asked,
@@ -102,6 +111,20 @@ function harness(
       err: (text) => err.push(text),
       fetch,
       randomUUID: () => crypto.randomUUID(),
+      readCredentials: (path) => agentFiles.get(path) ?? null,
+      writeCredentials: (path, credentials) => {
+        if (options.failCredentialsFile === true)
+          throw new Error("no space left on the device");
+        agentFiles.set(path, credentials);
+      },
+      signInAgent: (path) => {
+        const credentials = agentFiles.get(path);
+        if (credentials === undefined)
+          return Promise.reject(
+            new SignInError("credentials-file-missing", path),
+          );
+        return signInWith(credentials, path);
+      },
     },
   };
 }
@@ -553,6 +576,171 @@ test("a Pod that is no http address stops the login before anything is asked or 
   });
   expect(h.asked).toEqual([]);
   expect(h.keychain.size).toBe(0);
+});
+
+const agentFile = "/home/julia/.config/knowledge-pods/agents/default.json";
+const kpNs = "https://knowledge-pods.example/vocab#";
+
+// The member's profile names no default agent after a test.
+async function forgetDefaultAgent(agent: string): Promise<void> {
+  const person = await signInWith(
+    {
+      webId: member.webId,
+      issuer: member.issuer,
+      id: member.id,
+      secret: member.secret,
+      resource: member.resource,
+    },
+    "the test",
+  );
+  const response = await person.fetch(member.webId.replace(/#.*$/, ""), {
+    method: "PATCH",
+    headers: { "content-type": "text/n3" },
+    body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.
+_:p a solid:InsertDeletePatch; solid:deletes { <${member.webId}> <${kpNs}defaultAgent> <${agent}>. }.`,
+  });
+  await response.body?.cancel();
+  await person.close();
+}
+
+// The agent sets of the member's account named for a machine.
+async function agentSetsOf(machine: string): Promise<string[]> {
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  const listed = await listClientCredentials(fetch, login.account);
+  await accountLogout(fetch, login.account);
+  if (listed.status !== "ok") throw new Error(listed.status);
+  return listed.sets
+    .filter((set) => isAgentSetOfMachine(set.id, "default", machine))
+    .map((set) => set.id);
+}
+
+test("kp agent add --default creates the agent with its rights, its file and its name in the profile; a second run changes nothing", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    expect(h.err).toContain(`Created agent default: ${agent}`);
+
+    const credentials = h.agentFiles.get(agentFile);
+    expect(credentials?.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+    // The agent reads and writes memory/, reads settings/, nothing more
+    // (ADR-0005).
+    const session = await signInWith(credentials as Credentials, "the test");
+    const status = async (url: string, init?: RequestInit) => {
+      const response = await session.fetch(url, init);
+      await response.body?.cancel();
+      return response.status;
+    };
+    const put = {
+      method: "PUT",
+      headers: { "content-type": "text/plain" },
+      body: "x",
+    };
+    expect(await status(`${kp}memory/work/a.txt`, put)).toBe(201);
+    expect(await status(`${kp}settings/topics.ttl`)).toBe(200);
+    expect(await status(`${kp}settings/x.txt`, put)).toBe(403);
+    expect(await status(`${kp}memory/.acl`)).toBe(403);
+    expect(await status(`${kp}owner/`)).toBe(403);
+    await session.close();
+    // The profile names this agent: naming it again changes nothing, and
+    // naming another one is refused.
+    const person = await signInWith(
+      {
+        webId: member.webId,
+        issuer: member.issuer,
+        id: member.id,
+        secret: member.secret,
+        resource: member.resource,
+      },
+      "the test",
+    );
+    expect(await nameDefaultAgent(person.fetch, member.webId, agent)).toEqual({
+      status: "named",
+    });
+    expect(
+      await nameDefaultAgent(person.fetch, member.webId, `${kp}agents/x#id`),
+    ).toEqual({ status: "other-default", agent });
+    await person.close();
+    const printed = [...h.out, ...h.err].join("\n");
+    expect(printed).not.toContain(password);
+    expect(printed).not.toContain(credentials?.secret ?? "no secret");
+
+    // A second run finds the agent working and asks for nothing.
+    const asked = h.asked.length;
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    expect(h.asked.length).toBe(asked);
+    expect(h.err.at(-1)).toBe(`The default agent exists: ${agent}`);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("a credentials file that cannot be written leaves no set of credentials behind", async () => {
+  const pod = podRoot();
+  const kp = `${pod}knowledge-pods/`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+    failCredentialsFile: true,
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+    expect(await agentSetsOf(machineOf(h))).toEqual([]);
+    expect([...h.out, ...h.err].join("\n")).not.toContain(password);
+  } finally {
+    await forgetDefaultAgent(`${kp}agents/default#id`);
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent add --default before kp init says to set up the Pod first", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: podRoot() },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "pod-not-set-up" },
+    });
+  } finally {
+    await revoke(stored(h));
+  }
+});
+
+test("the agent sets of one machine are told apart from those of another", () => {
+  const mine = crypto.randomUUID();
+  const name = agentCredentialsName("default", mine);
+  expect(name).toBe(`knowledge-pods default ${mine}`);
+  expect(
+    isAgentSetOfMachine(`knowledge-pods-default-${mine}_x`, "default", mine),
+  ).toBe(true);
+  expect(
+    isAgentSetOfMachine(
+      `knowledge-pods-default-${crypto.randomUUID()}_x`,
+      "default",
+      mine,
+    ),
+  ).toBe(false);
+  expect(
+    isAgentSetOfMachine(`knowledge-pods-owner-${mine}_x`, "default", mine),
+  ).toBe(false);
 });
 
 // Deletes a set of credentials the test created, signed in to the account.
