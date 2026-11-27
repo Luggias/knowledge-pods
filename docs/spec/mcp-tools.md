@@ -2,6 +2,7 @@
 summary: The contract of the three MCP tools remember, recall and promote - parameters, the structured result and its text rendering, the descriptions the model sees, the elicitation question, the errors, the user settings that bound recall (with conservative defaults) and the search interface behind it.
 read_when:
   - Implementing the memory server's tools (tasks 2.2, 2.3, 3.1 to 3.6).
+  - Building the classification by a model (task 5.2): it must meet "The classification".
   - Writing a tool description, an elicitation message or an error.
   - Changing the limits of recall or the search behind it.
 ---
@@ -16,7 +17,8 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
-ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
+task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic) and ADR-0046 (`aboutOtherPerson`), all
@@ -225,6 +227,93 @@ With a proposed topic:
 Without a topic for another reason (no answer of the classification,
 an unreadable topic list, output that cannot be validated):
 `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.`
+
+## The classification (ADR-0013)
+
+Step 3 of `remember` hands the content to a classifier and checks
+what comes back in code. The classifier is the placeholder of task
+3.2 until the model of task 5.2 replaces it; both are checked by the
+same code, so one set of tests holds for both.
+
+Input:
+
+```json
+{
+  "content": "The release is planned for 3 March. Lena takes over the frontend from Monday.",
+  "topics": [{ "identifier": "work", "label": "Work" }]
+}
+```
+
+`topics` holds the topics of the topic list that step 2 offers, with
+their `kp:topicIdentifier` and `rdfs:label` (specification 1.2).
+
+Output, as the classifier returns it:
+
+```json
+{
+  "facts": [
+    {
+      "content": "The release is planned for 3 March.",
+      "topic": "work",
+      "proposedTopic": null,
+      "memoryType": "semantic",
+      "sensitivity": "low",
+      "confidence": 0.9,
+      "aboutOtherPerson": false,
+      "onwardSharing": "allowed",
+      "tags": ["release"]
+    }
+  ]
+}
+```
+
+| Key | Value |
+|---|---|
+| `facts` | An array of 1 to 20 facts |
+| `content` | The fact, at most 8000 characters, with at least one character that is not a space |
+| `topic` | The identifier of one topic of `topics`, or null when none fits |
+| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040) |
+| `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
+| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content` |
+| `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
+
+The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
+
+The check, in this order:
+
+1. **No answer.** The classifier fails or returns nothing or `null`:
+   it is asked once more. If it still gives nothing, the whole
+   `content` becomes one fact with the cautious values below. The
+   check waits for the classifier; a classifier that calls an
+   endpoint bounds the call in time itself, and a call that runs out
+   of time counts as no answer (task 5.2, #115).
+2. **The split.** The output is not an object, `facts` is not an
+   array of 1 to 20 facts, or a fact's `content` is not valid:
+   the split cannot be used, and the whole `content` becomes one fact
+   with the cautious values. A fact without a usable `content` would
+   otherwise lose part of what was to be remembered.
+3. **Each fact.** A fact whose other values break the table, whose
+   `topic` is not in `topics`, or whose `topic` is null, keeps its
+   `content` and takes the cautious values. A valid `proposedTopic` is
+   kept only on a fact whose values are valid and whose `topic` is
+   null; on every other fact, and when it is not valid, it is dropped
+   without failing the fact.
+4. **Valid facts** keep the values the classifier gave.
+
+The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
+`confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
+`forbidden`, `tags` empty. A fact with these values is held back
+without a topic (step 3 of `remember`).
+
+The check returns, per fact, the values and whether they are the
+classifier's or the cautious ones, with the reason: `no-answer`,
+`split-unusable`, `fact-invalid`, `topic-not-in-list` or `no-topic`.
+The reason decides the text rendering above. It never carries the
+classifier's output, which may repeat the content.
+
+The placeholder classifier never answers, so every call of
+`remember` holds back its whole content as one fact (task 3.2,
+ADR-0014, ADR-0038).
 
 ## The confirmation question (ADR-0015)
 
@@ -527,6 +616,58 @@ recall(query: "how do we merge", topics: ["work"])
   topic; an item without a topic is only added by the check before a
   write; `promote` checks in the order invalid, declined, without
   topic; no question is sent when no item is left for it.
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): the
+  classification is specified here, in section "The classification",
+  in the same pull request as its code (task 3.2, #89); the input and
+  output above; that a fact
+  without a usable `content` makes the whole split unusable; that a
+  fact with tags twice or `occurredAt` on a fact that is not episodic
+  fails the check instead of being repaired; that keys the table does
+  not name are ignored.
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): at most 20
+  facts per call and at most 10 tags of at most 40
+  characters per fact, so that a faulty or manipulated classifier
+  cannot turn one call into thousands of writes (alternatives: a bound
+  that grows with the length of `content`; no bound until task 5.2);
+  `null` counts as no answer.
+- **Confirmed** (Lukas and Amelia, 2026-11-26, PR #153): a fact of
+  spaces only makes the split unusable, and an empty tag or a tag of
+  spaces only fails the fact (Amelia's review: one rule for both),
+  both stricter than specification 1.1,
+  which says only "not empty" for `content` and nothing for a tag;
+  `occurredAt` only in UTC with `Z` (alternative: accept an offset).
+- **Open, for task 5.2** (#115): how the classifier reports a close
+  call between topics, which keeps its topic (above). The placeholder
+  makes none, so the check has no case for it yet.
+- **Open, for task 5.2** (#115): the time limit of a call to the
+  classification endpoint, after which it counts as no answer, and a
+  bound on the size of its response, read before the check.
+- **Open, for task 3.1** (#88): the `inputSchema` of `remember` lets
+  through a `content` of spaces only, which the placeholder then holds
+  back as a blank item; proposal: `content` needs a character that is
+  not a space.
+- **Open, for task 3.1** (#88): which text rendering of `remember`
+  each reason of the check gives; `no-topic` without a proposed topic
+  and `topic-not-in-list` have no line of their own yet.
+- **Open, for task 3.1** (#88): a topic with a pending rename is not
+  offered (step 2), so the classification may propose its name as a
+  new topic; the proposal check sees only the offered topics.
+- **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
+  before a model replaces the placeholder, every fact it returns is
+  checked against `content`, and a fact not found there is held back
+  with the cautious values, since text inside `content` can steer a
+  model to write a fact nobody said and rate it harmless. How a fact
+  counts as found (word for word, or close to a part of `content`) is
+  decided with 5.2. The placeholder makes no fact, so 3.2 has no case
+  for it.
+- **Open, for task 3.1** (#88; Amelia's review of PR #153, point 2):
+  the same fact twice in one split gives two items. Until the check
+  before a write of task 5.3, `remember` drops exact duplicates of one
+  call.
+- **Open, for tasks 3.1 and 5.2** (#88, #115): a model may leave a
+  sentence out, which nothing reports, or join the parts of a secret
+  that the check of step 1 (ADR-0032) did not see. Proposal: run the
+  secret check again on each fact's `content` before it is written.
 
 ## Not verified
 
@@ -538,7 +679,7 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036, 0039, 0040, 0041, 0044, 0045, 0046
+  0035, 0036, 0038, 0039, 0040, 0041, 0044, 0045, 0046
 - Specifications 1.1 (items), 1.2 (Pod layout), 1.3 (agents), 1.5
   (owner commands)
 - MCP tools and structured content:

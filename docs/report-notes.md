@@ -385,6 +385,54 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
+- Evaluation (2026-11-23, Lukas, proposed): four research questions
+  (enforcement, classification, utility, overhead) on synthetic
+  software-team scenarios that both students label together.
+  Enforcement is measured as a count of violations over
+  readers, topics and item states, through our code and through plain
+  HTTP, which Collaborative Memory (Rezazadeh et al. 2025) does not
+  report. Utility compares no memory, own memory, shared memory and
+  the full history with an LLM judge and McNemar's test; each
+  model-dependent measurement runs five times. Limits to state:
+  synthetic data and labels by the authors, an LLM judge, two or three
+  users, one use case; no score comparable with LoCoMo or CIMemories,
+  which stay later steps together with a Mem0 baseline. PrivacyLens
+  (Shao et al. 2024) supports the design choice that prompts do not
+  protect: ADR-0043. After Amelia's review on 2026-11-25 Lukas fixed
+  the method before any data exist: about 50 utility questions, a third
+  of them with "does not know" as the correct answer, so that the test
+  can fail; McNemar on the majority of five runs per question; 30
+  answers scored by hand by both students against the judge; plain
+  HTTP from the reader, a non-reader and no sign-in; and the order of
+  cuts (overhead on the hosted server, then utility). The two students
+  label together instead of independently, so no agreement figure is
+  reported: a limit to state. After a further agent review the same
+  day he fixed the analysis: McNemar's test only on the answerable
+  questions, with the leaks and inventions on the others counted
+  apart; two primary comparisons (shared memory against the full
+  history and against B's own memory) with the two-sided exact
+  McNemar test at 0.05, Holm's correction and 95% intervals, a
+  difference that is not significant never read as "equally good";
+  the question set and the judge's sample (drawn with a committed
+  seed, spread over conditions and kinds of question) fixed before
+  run 1; and every model the evaluation calls needs both students'
+  agreement on its cost. After Amelia's second review on 2026-11-26,
+  which went through every command and tool for what changes who can
+  read what, Lukas added about 10 questions answered from B's own
+  memory, so that a weak `recall` is not mistaken for a problem of
+  sharing; eight further states of the enforcement matrix (moved,
+  topic removed, deleted, replaced, without a topic, review unfinished,
+  change stopped half way, agent removed), each tested once its command
+  exists; the leak rate per rule, with a label "about another person"
+  and rule 3 checked on the classifier's own confidence; from her
+  later comment, invented facts, those the classifier returns that
+  nobody said, matched in code by the check of task 5.2; and a judge's
+  sample over ten cells. Limits to state: whether the question names
+  the right readers, whether B's agent treats a shared instruction as
+  data, how useful topic proposals are, the check before a write, lost
+  facts and what the harness passes to remember are not measured;
+  states whose command is missing are not tested; a removed agent's
+  token stays valid for up to 600 seconds.
 - A demo web app for the presentation (2026-11-22, Lukas, proposed),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,
@@ -446,6 +494,16 @@ levels, worked out in ADR-0006:
   container; the memory server stays on the path. Weighed against a
   reduced stage without the memory server and against ADR-0038 as
   written: ADR-0050.
+- Development tools of the demo (2026-11-25, Lukas, proposed): the
+  demo's sign-in is tested end to end with Playwright, driving the
+  presenter's own Chrome, chosen over a single check by an agent in
+  its browser pane and over checking by hand, so that a later change
+  cannot break the sign-in unnoticed before the recording. Vitest's
+  browser mode cannot follow the sign-in to the server's pages. The
+  demo is linted with the root's rules, and its setup script signs in
+  with the library the repository already uses. Limits to state: the
+  tests run only on a machine with Chrome, and CI checks nothing in
+  `demo/`: ADR-0049.
 - Settings (2026-11-23, Lukas, accepted 2026-11-25): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
@@ -638,10 +696,36 @@ specification 1.3):
   credentials for it and act as it (201 on the victim's memory). With
   `storage/location/pod.json` no token is needed and a second account
   is refused. The framework never writes the token. Whether to report
-  this to the CSS maintainers is open.
+  this to the CSS maintainers is open. The hosted server of the
+  prototype links an agent WebID in the account's own Pod without a
+  token, as with `pod.json` (spike 8, run by Amelia on 2026-11-23 and
+  repeated on 2026-11-24), so agents can be created there; it links
+  even a WebID whose document does not exist. Not tested yet: that a
+  second account is refused, which decides whether another account
+  could take over an agent there; Amelia runs it before any agent with
+  real content is created (#70).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first
 in 10 to 11 of 12 queries at 13 ms for 3,000 items; no library found
 German compounds written apart, which supports ADR-0017's choice to
 let the model see all items while they are few.
+
+Browser sign-in of the demo (task D.1, ADR-0038), on 2026-11-25,
+locally on CSS 7.3.0 with `@inrupt/solid-client-authn-browser` 5.0.3
+in Chrome, checked by the demo's browser tests (ADR-0049):
+
+- The server's consent page lists every WebID linked to the account,
+  so a person picks the agent's WebID there and the browser session
+  then acts as the agent.
+- One page holds the three sign-ins of the core flow at once, and the
+  server tells them apart: on the app folder of A's Pod the person
+  gets 200 and A's agent, not yet granted, 403. This needs the
+  server's pages to open in a window of their own: the library keeps
+  a session's keys in memory, and a sign-in that leaves the page loses
+  the sessions held before. `login()` of the browser library does not
+  settle after handing over the server's address; the page waits for
+  the window's answer instead.
+- The root of a Pod created by CSS is public to read
+  (`acl:accessTo` only); what lies below it is the owner's
+  (`acl:default`).
