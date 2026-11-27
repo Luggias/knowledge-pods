@@ -15,6 +15,8 @@ export interface Account {
   token: string;
   clientCredentials: string;
   logout: string | null;
+  /** Where the account's WebIDs are listed and linked (step 5). */
+  webIdLinks: string | null;
 }
 
 /** Client credentials as the server created them (specification 1.3). */
@@ -80,6 +82,25 @@ export function ownerCredentialsName(machine: string): string {
  */
 export function isOfMachine(id: string, machine: string): boolean {
   return id.startsWith(`knowledge-pods-owner-${machine}_`);
+}
+
+/**
+ * The name of an agent's client credentials on one machine
+ * (specification 1.3, step 6): the last segment of the agent's address
+ * (`default` or its UUID, never the role's local name) and the machine,
+ * so that a run on one machine never deletes another machine's set.
+ */
+export function agentCredentialsName(segment: string, machine: string): string {
+  return `knowledge-pods ${segment} ${machine}`;
+}
+
+/** Whether a set is an agent's set of this machine (as `isOfMachine`). */
+export function isAgentSetOfMachine(
+  id: string,
+  segment: string,
+  machine: string,
+): boolean {
+  return id.startsWith(`knowledge-pods-${segment}-${machine}_`);
 }
 
 /** The issuer the person's profile names (`solid:oidcIssuer`). */
@@ -234,7 +255,80 @@ export async function accountLogin(
         origin,
         at(signedIn.body, "controls", "account", "logout"),
       ),
+      webIdLinks: sameOrigin(
+        origin,
+        at(signedIn.body, "controls", "account", "webId"),
+      ),
     },
+  };
+}
+
+/**
+ * Links a WebID to the account (specification 1.3, step 5). A WebID the
+ * account lists already is done. CSS asks for a registration token when
+ * it does not see the WebID's Pod as the account's own (spike 8); the
+ * token is never written, so that is reported. Any other refusal names
+ * the server's message, without characters that could reach the
+ * terminal.
+ */
+export async function linkWebId(
+  fetchFn: typeof fetch,
+  account: Account,
+  webId: string,
+): Promise<
+  | { status: "linked" }
+  | { status: "registration-token-required" }
+  | { status: "link-refused"; message: string }
+  | AccountFailure
+> {
+  if (account.webIdLinks === null) return { status: "foreign-address" };
+  const listed = await call(fetchFn, account.webIdLinks, {
+    headers: { authorization: account.token },
+  });
+  if (listed.status !== "ok") return listed;
+  const links: unknown = (listed.body as Record<string, unknown> | null)
+    ?.webIdLinks;
+  if (typeof links === "object" && links !== null && webId in links)
+    return { status: "linked" };
+  let response: Response;
+  try {
+    response = await fetchFn(account.webIdLinks, {
+      ...noRedirect,
+      method: "POST",
+      headers: { authorization: account.token, ...json },
+      body: JSON.stringify({ webId }),
+    });
+  } catch {
+    return { status: "unreachable" };
+  }
+  if (response.ok) {
+    await response.body?.cancel();
+    return { status: "linked" };
+  }
+  let message = "";
+  try {
+    message = at(await response.json(), "message") ?? "";
+  } catch {
+    // No message to report.
+  }
+  if (response.status !== 400)
+    return { status: "failed", httpStatus: response.status };
+  if (message.includes("oidcIssuerRegistrationToken"))
+    return { status: "registration-token-required" };
+  return {
+    status: "link-refused",
+    message: [...message]
+      .filter((char) => {
+        const code = char.codePointAt(0) ?? 0;
+        return (
+          code >= 32 &&
+          code !== 127 &&
+          !(code >= 0x202a && code <= 0x202e) &&
+          !(code >= 0x2066 && code <= 0x2069)
+        );
+      })
+      .join("")
+      .slice(0, 300),
   };
 }
 

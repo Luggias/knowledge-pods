@@ -11,6 +11,7 @@ import {
   createClientCredentials,
   deleteClientCredentials,
   isOfMachine,
+  linkWebId,
   listClientCredentials,
   ownerCredentialsName,
   readIssuer,
@@ -158,6 +159,7 @@ test.each([
     token: "CSS-Account-Token x",
     clientCredentials: "https://idp.example/account/a/client-credentials",
     logout: null,
+    webIdLinks: null,
   };
 
   expect(await deleteClientCredentials(spy, account, resource)).toEqual({
@@ -189,4 +191,27 @@ test.each([
   } finally {
     await server.close();
   }
+});
+
+test("links a WebID in the account's own Pod, and a second link of it is done already", async () => {
+  // Specification 1.3, step 5, and its Errors: a WebID already linked is
+  // treated as done.
+  const account = await signedInAccount();
+  const webId = `${base}member/l-${crypto.randomUUID()}/knowledge-pods/agents/default#id`;
+
+  expect(await linkWebId(fetch, account, webId)).toEqual({ status: "linked" });
+  expect(await linkWebId(fetch, account, webId)).toEqual({ status: "linked" });
+  await accountLogout(fetch, account);
+});
+
+test("a WebID in another account's Pod is refused, and named as the registration token CSS asks for", async () => {
+  // Spike 8: CSS asks for a registration token in the document, which the
+  // owner tool never writes.
+  const account = await signedInAccount();
+  const webId = `${base}reader/l-${crypto.randomUUID()}/agents/default#id`;
+
+  expect(await linkWebId(fetch, account, webId)).toEqual({
+    status: "registration-token-required",
+  });
+  await accountLogout(fetch, account);
 });
