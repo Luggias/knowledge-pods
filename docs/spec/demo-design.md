@@ -314,7 +314,8 @@ As ADR-0051 (proposed) decides:
   PR #151).
 - **Live, with the video as fallback.** On 2026-12-08 the story is run
   once in full on the presenting machine shortly before the talk; if a
-  step does not come out as above, the recorded video is shown instead,
+  step does not come out as above, the recording of one full run, made
+  with the recordings for the film, is shown instead,
   and the presenter says so (ADR-0051).
 
 ## Preconditions

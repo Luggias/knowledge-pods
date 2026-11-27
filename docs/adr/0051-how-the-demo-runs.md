@@ -66,7 +66,7 @@ How the live presentation is kept safe:
 10. No fallback: the story runs live and is shown as it comes
 11. The recorded video only, no live run
 12. A full run right before the talk, a check after the last reset,
-    and the recorded video as the fallback from the step that
+    and a recorded full run as the fallback from the step that
     deviates, said openly
 
 ## Decision outcome
@@ -130,7 +130,10 @@ The rules that hold instead:
   talk does not come out as the specification needs, for example a
   memory typed as procedural or not marked as about another person,
   the presenter switches to the recorded video at that step and says
-  so.
+  so. The recorded video is one full run of the story, recorded when
+  the recordings for the film are made; the 90-second film holds only
+  seconds of the demo and cannot stand in for it (Amelia's review of
+  PR #151).
 
 Everything else in ADR-0038 holds. The four parts are one decision,
 how the demo is run for the recording and the presentation, as
