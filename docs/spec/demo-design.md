@@ -119,7 +119,7 @@ capitals for labels.
 | Memory dot | 9 px, in the memory's tone. A thin ring while it waits for review. Badges: an eye when others can read it, a lock when it is private | `05`, `06` |
 | Reader avatar | 18 px circle with the initials of first and last name (JS, JG), in the person's colour; overlapping when several | `05`, `06` |
 | Hairline | 1.25 px, straight; brighter while something flows | `06` |
-| Drop | See "The flow" below | `02`, `06`, `07` |
+| Drop | See "The flow" below | `04`, `06`, `07` |
 | Review sheet | Strong glass. The memories the owner tool's review returns (specification 1.5), each with its content, the chip "about another person" where the stored item says so, and the buttons "Include" and "Keep private"; the topic's other memories are listed above them, muted, as needing no review. The review returns no reason, so the sheet shows none beyond stored values | `05` |
 | Memory list | The topic row opens in place into one line per memory: dot, content, eye or "only you" with a lock, the chip "shared after review" | `08` |
 | Memory card | Opens beside the list. Chips (topic, type), the dot before the title, then sections in plain words: "Who can read it"; "In the review", which says whether the review listed the item and shows its stored values ("about another person", the sensitivity), never a rule; "Your decision"; "Passing it on"; "Details" folded (written by, type, sensitivity, the classifier's confidence in the whole classification, source). In the demo it is a display only, without actions: the prototype has no command that makes a shared item private again. The product proposal adds "Replace" and "Make private" | `08` |
@@ -213,7 +213,7 @@ Gruber work in one team; Lena Hofmann is a colleague they mention. Julia's Pod h
 | # | The viewer sees | Real event | Live or prepared | Draft |
 |---|---|---|---|---|
 | 1 | Julia writes "Remember: the release is planned for 3 March." One tick, then two; her orb starts working | The adapter takes the message and starts `remember` | Live | `01` |
-| 2 | A warm drop leaves the orb, pauses at the memory server while its label shows "Work", flows into the Work row; the slot springs, the Pod glows; the agent replies "Saved under Work." with a memory chip | `remember` classifies and returns the stored item | Live | `01`, `10`, `03` |
+| 2 | A warm drop leaves the orb, pauses at the memory server while its label shows "Work", flows into the Work row; the slot springs, the Pod glows; the agent replies "Saved under Work." with a memory chip | `remember` classifies and returns the stored item | Live | `01`, `10` |
 | 3 | Two more memories are already in Work: "Lena takes over the frontend from Monday" and "Jonas's code reviews take too long for me" | None on screen; they were stored through `remember` before the recording, so their classification comes from the library | Prepared (seeded through the library) | `05` |
 | 4 | Julia opens "Share Work with…" on the Work row and picks Jonas. The review sheet lists the two memories the review returns, each marked "about another person"; the release memory is listed above them as needing no review | The owner tool's review before the first reader returns its list (task 4.1) | Live | `11`, `05` |
 | 5 | Julia includes the one about Lena and keeps the one about Jonas private; the rings close, the rose dot gets its lock | Each decision is carried out | Live | `05` |
@@ -386,9 +386,7 @@ design in motion. Open them in Chrome.
 | File | Shows |
 |---|---|
 | [`01-chat.html`](demo-design/01-chat.html) | Chat bubbles at the orb, ticks, the memory chip, the drop into Work |
-| [`02-store.html`](demo-design/02-store.html) | The drop out of the orb into the Pod (older Pod interior) |
-| [`03-arrival.html`](demo-design/03-arrival.html) | Arrival: the slot springs, a warm glow around the Pod |
-| [`04-labels.html`](demo-design/04-labels.html) | Labels at rest and in motion |
+| [`04-labels.html`](demo-design/04-labels.html) | Labels at rest and in motion, with the drop into the Pod and its arrival: the slot springs, a warm glow around the Pod (older Pod interior) |
 | [`05-review.html`](demo-design/05-review.html) | The review before sharing, with the sheet |
 | [`06-access.html`](demo-design/06-access.html) | Access is granted on one axis; Jonas joins; eyes appear |
 | [`07-read.html`](demo-design/07-read.html) | Jonas reads; copies travel; the context card |

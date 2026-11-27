@@ -76,8 +76,7 @@
   <p class="lead">Julia taps Jonas in the Work row and stops sharing. His agent can no longer read Work.
   What it has already read stays in its context: the card stays, marked as read before access ended.</p>
 
-  <section class="scene" data-mode="retract"><h3>A: Retract</h3><p>Jonas's avatar flies home as a cool drop, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
-  <section class="scene" data-mode="fade"><h3>B: Fade</h3><p>Avatar and line fade quietly where they are; no movement.</p><div class="stage"></div></section>
+  <section class="scene"><h3>Retract</h3><p>Jonas's avatar flies home as a cool drop, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
 
   <div class="controls">
     <button id="toggle" type="button">Pause</button>
@@ -170,7 +169,6 @@
   }
 
   function setup(sec, id) {
-    const mode = sec.dataset.mode;
     const stage = sec.querySelector(".stage");
     const svg = el("svg", { viewBox: "0 0 900 390", "aria-hidden": "true" }, stage);
     stage.appendChild(document.getElementById("tpl").content.cloneNode(true));
@@ -198,7 +196,7 @@
     access.setAttribute("stroke-dasharray", `${L} ${L}`);
     const home = makeFlow(svg, defs, `${id}-h`, `M ${(avJ.l + avJ.r) / 2} ${rowY} H ${N.x - N.r}`, COOL);
     const orbs = [orb(svg, defs, `${id}-j`, J, 0, "Julia"), orb(svg, defs, `${id}-n`, N, 150, "Jonas")];
-    return { mode, access, L, home, orbs, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
+    return { access, L, home, orbs, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
       cap, ended: q(".ended"), entries: [...stage.querySelectorAll(".entry")] };
   }
 
@@ -218,22 +216,14 @@
     s.pop.style.transform = `translateY(${(6 * (1 - popOn)).toFixed(1)}px) scale(${(0.97 + 0.03 * popOn).toFixed(3)})`;
     s.danger.style.transform = `scale(${(1 - 0.05 * bell((t - 1900) / 350, 0.4, 0.1, 0.5)).toFixed(3)})`;
 
-    if (s.mode === "retract") {
-      const k = ramp(t, 2600, 4000);
-      drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
-      const gone = ease(ramp(t, 2600, 2900));
-      s.av.style.opacity = ((1 - gone) + back).toFixed(3);
-      s.av.style.marginLeft = `${(-5 - 13 * gone * (1 - back)).toFixed(2)}px`;
-      const pull = ease(ramp(t, 3000, 4300)) * (1 - back);
-      s.access.setAttribute("stroke-dashoffset", (s.L * pull).toFixed(2));
-      s.access.setAttribute("opacity", "1");
-    } else {
-      const fade = ease(ramp(t, 2600, 3600)) * (1 - back);
-      s.av.style.opacity = (1 - fade).toFixed(3);
-      s.av.style.marginLeft = `${(-5 - 13 * ease(ramp(t, 3400, 3700)) * (1 - back)).toFixed(2)}px`;
-      s.access.setAttribute("stroke-dashoffset", "0");
-      s.access.setAttribute("opacity", (1 - fade).toFixed(3));
-    }
+    const k = ramp(t, 2600, 4000);
+    drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
+    const gone = ease(ramp(t, 2600, 2900));
+    s.av.style.opacity = ((1 - gone) + back).toFixed(3);
+    s.av.style.marginLeft = `${(-5 - 13 * gone * (1 - back)).toFixed(2)}px`;
+    const pull = ease(ramp(t, 3000, 4300)) * (1 - back);
+    s.access.setAttribute("stroke-dashoffset", (s.L * pull).toFixed(2));
+    s.access.setAttribute("opacity", "1");
     s.eyes.forEach((e, i) => {
       const k = ease(ramp(t, 4100 + i * 200, 4400 + i * 200)) * (1 - back);
       e.style.opacity = (1 - k).toFixed(3); e.style.transform = `scale(${(1 - 0.7 * k).toFixed(3)})`;
