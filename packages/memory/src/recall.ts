@@ -2,14 +2,18 @@
 // built on ADR-0012 (what it returns), ADR-0016 (valid items only),
 // ADR-0017 (fetch per request, nothing kept), ADR-0029 (rules and
 // proposed rules), ADR-0041 (an item at two addresses during a rename)
-// and ADR-0045 (an item without a topic). Reading the Pods of others
-// follows with task 4.4; `others` and `unreachable` stay empty here.
+// and ADR-0045 (an item without a topic); and across Pods (task 4.4):
+// the containers the grant directories of the session's agent list in
+// the Pods of others (ADR-0004), their items apart from the own ones.
 import {
+  appFolder,
   defaultSettings,
   isTopicIdentifier,
   list,
   parseItem,
   read,
+  readGrantDirectory,
+  webId,
   type MemoryItem,
   type RecallSettings,
   type Refusal,
@@ -46,6 +50,29 @@ export interface RecallContext {
    * `settings-defaults`; they are part of every result.
    */
   warnings?: readonly string[];
+  /**
+   * The WebID of the agent `fetch` is signed in as: the grant directory
+   * it reads in the Pod of someone else is named after it (ADR-0004).
+   * Needed when `others` names a Pod.
+   */
+  agent?: string;
+  /**
+   * The Pods of others the session asks, each with its owner's WebID
+   * and its root, ending with a slash (ADR-0004: which Pods a reader
+   * asks is entered by hand). None when left out.
+   */
+  others?: readonly OtherPod[];
+  /**
+   * How long a request to the Pod of someone else may take before the
+   * Pod counts as not answering; 10 seconds when left out.
+   */
+  othersTimeoutMs?: number;
+}
+
+/** The Pod of someone else: its owner's WebID and its root. */
+export interface OtherPod {
+  owner: string;
+  pod: string;
 }
 
 /** An item as `recall` returns it. */
@@ -66,6 +93,18 @@ export interface RecalledItem {
   state: "stored" | "released" | "waiting" | "declined";
 }
 
+/** An item of someone else as `recall` returns it (ADR-0012). */
+export interface OtherItem {
+  identifier: string;
+  content: string;
+  /** The name of its container, or null if that is no topic identifier. */
+  topic: string | null;
+  memoryType: "semantic" | "episodic" | "procedural";
+  author: string;
+  date: string;
+  onwardSharing: "allowed" | "ask" | "forbidden";
+}
+
 export interface RecallOutput {
   own: {
     facts: RecalledItem[];
@@ -73,9 +112,14 @@ export interface RecallOutput {
     rules: RecalledItem[];
     proposedRules: RecalledItem[];
   };
-  others: never[];
+  /** Grouped by owner, in the order the Pods were given. */
+  others: { owner: string; pod: string; items: OtherItem[] }[];
   omitted: number;
-  unreachable: never[];
+  /**
+   * Pods of others that could not be read, with the HTTP status or
+   * "no answer", so that a missing answer is not read as nothing shared.
+   */
+  unreachable: { owner: string; pod: string; status: number | "no answer" }[];
   warnings: string[];
 }
 
@@ -134,6 +178,8 @@ interface Found {
   item: MemoryItem;
   /** The name of its container: a topic, or `private`. */
   container: string;
+  /** The Pod of someone else it was read from; none for an own item. */
+  from?: OtherPod;
 }
 
 class Unreachable extends Error {}
@@ -153,6 +199,34 @@ function reachable<T extends { status: string }>(
     throw new Unreachable();
   return result as Exclude<T, Refusal>;
 }
+
+// The Pod of someone else cannot be read: no answer, 401, or an error
+// of its server (specification 1.4, `unreachable`).
+class OtherUnreachable extends Error {
+  constructor(readonly status: number | "no answer") {
+    super();
+  }
+}
+
+// In the Pod of someone else 403 and 404 mean "not shared with this
+// session", also for a container its grant directory still lists
+// (ADR-0004: the Solid server decides, the directory decides nothing).
+function shared<T extends { status: string }>(
+  result: T | Refusal,
+): Exclude<T, Refusal> | null {
+  if (result.status === "not-found" || result.status === "forbidden")
+    return null;
+  if (result.status === "unreachable") throw new OtherUnreachable("no answer");
+  if (result.status === "unauthorized") throw new OtherUnreachable(401);
+  if (result.status === "failed")
+    throw new OtherUnreachable((result as { httpStatus: number }).httpStatus);
+  return result as Exclude<T, Refusal>;
+}
+
+// A request given up after its time: the signal's own error.
+const gaveUp = (error: unknown) =>
+  error instanceof DOMException &&
+  (error.name === "TimeoutError" || error.name === "AbortError");
 
 // Runs `task` on every value, a few at a time. Nothing bounds how many
 // items a Pod holds or how long it takes to answer (#137).
@@ -247,10 +321,79 @@ function valid(found: Found[]): Found[] {
   return live.filter((entry) => !replaced.has(entry.item.identifier));
 }
 
+// Every item of the containers, with `gate` deciding what a refusal
+// means: for the own Pod that it cannot be read, for the Pod of someone
+// else that the resource is not shared.
+async function readContainers(
+  fetchFn: typeof fetch,
+  containers: readonly { url: string; name: string }[],
+  gate: typeof reachable,
+): Promise<(Found | "invalid" | null)[]> {
+  const perContainer = await each(containers, async ({ url, name }) => {
+    const listing = gate(await list(fetchFn, url));
+    if (listing?.status !== "ok") return [];
+    const items = listing.members.filter((member) => !member.endsWith("/"));
+    return each(items, async (address): Promise<Found | "invalid" | null> => {
+      const resource = gate(await read(fetchFn, address));
+      // Gone since the listing: nothing to return.
+      if (resource === null) return null;
+      const check = parseItem(resource.body, address);
+      return check.ok ? { item: check.item, container: name } : "invalid";
+    });
+  });
+  return perContainer.flat();
+}
+
+// The valid items the Pod of someone else shares with the session: the
+// containers its grant directory for the session's agent lists
+// (ADR-0004), or why the Pod could not be read. Which item is valid is
+// settled within that Pod alone: an item never replaces one of another
+// owner. An item that fails a check, or that is held back against
+// invariant 5 of specification 1.1, is left out; it is its owner's to
+// repair, so it is not counted.
+async function readOther(
+  fetchFn: typeof fetch,
+  other: OtherPod,
+  kp: string,
+  agent: string,
+  timeoutMs: number,
+): Promise<Found[] | { status: number | "no answer" }> {
+  // No request to that Pod waits longer than `timeoutMs`.
+  const bounded: typeof fetch = (input, init) =>
+    fetchFn(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  try {
+    const directory = shared(
+      await readGrantDirectory(bounded, kp, agent, { asReader: true }),
+    );
+    // No directory, or one this session may not read: nothing is
+    // shared with it in that Pod (specification 1.2).
+    if (directory?.status !== "ok") return [];
+    const containers = directory.containers.map((url) => ({
+      url,
+      name: url.slice(0, -1).split("/").pop()!,
+    }));
+    const found = (await readContainers(bounded, containers, shared)).filter(
+      (entry): entry is Found =>
+        entry !== null &&
+        entry !== "invalid" &&
+        entry.item.confirmation === undefined,
+    );
+    return valid(oncePerIdentifier(found, new Map())).map((entry) => ({
+      ...entry,
+      from: other,
+    }));
+  } catch (error) {
+    if (error instanceof OtherUnreachable) return { status: error.status };
+    if (gaveUp(error)) return { status: "no answer" };
+    throw error;
+  }
+}
+
 /**
- * Returns what the own Pod holds for `input.query`: the own rules, then
- * all other valid items if they are few, else those the search selects.
- * Nothing is kept between calls.
+ * Returns what the own Pod holds for `input.query`, and what the Pods
+ * of others share with the session: the own rules, then all other valid
+ * items if they are few, else those the search selects. Nothing is kept
+ * between calls.
  */
 export async function recall(
   input: RecallInput,
@@ -280,6 +423,19 @@ export async function recall(
     };
   }
   const { query, topics, limit } = parsed.data;
+  // The Pods of others, each once, as app folders. An address that is
+  // no Pod root, or a missing agent, is a bug of the caller, thrown
+  // before anything is sent. The own Pod is no Pod of someone else.
+  const otherPods = new Map<string, OtherPod>();
+  for (const other of context.others ?? []) {
+    if (context.agent === undefined)
+      throw new TypeError("recall across Pods needs the agent's WebID");
+    webId(context.agent);
+    webId(other.owner);
+    const kp = appFolder(`${other.pod}knowledge-pods/`);
+    if (`${kp}memory/` !== context.memory && !otherPods.has(kp))
+      otherPods.set(kp, other);
+  }
   const renames = context.pendingRenames ?? new Map<string, string>();
   // During a pending rename the old and the new name are one topic
   // (ADR-0041): the copy that is returned lies under the new name, and
@@ -320,19 +476,7 @@ export async function recall(
               ({ name }) =>
                 name === "private" || topicIdentifier.safeParse(name).success,
             );
-    const perContainer = await each(containers, async ({ url, name }) => {
-      const listing = reachable(await list(context.fetch, url));
-      if (listing?.status !== "ok") return [];
-      const items = listing.members.filter((member) => !member.endsWith("/"));
-      return each(items, async (address): Promise<Found | "invalid" | null> => {
-        const resource = reachable(await read(context.fetch, address));
-        // Gone since the listing: nothing to return.
-        if (resource === null) return null;
-        const check = parseItem(resource.body, address);
-        return check.ok ? { item: check.item, container: name } : "invalid";
-      });
-    });
-    const read_ = perContainer.flat();
+    const read_ = await readContainers(context.fetch, containers, reachable);
     invalidItems = read_.filter((entry) => entry === "invalid").length;
     found = read_.filter(
       (entry): entry is Found => entry !== null && entry !== "invalid",
@@ -346,15 +490,36 @@ export async function recall(
     };
   }
 
-  // Narrowed to the named topics: a topic container by its name, an
-  // item in `private`, which is no topic, by its own `topic`.
-  const candidates = valid(oncePerIdentifier(found, renames)).filter(
-    ({ item, container }) =>
-      wanted === null ||
-      (container === "private"
-        ? item.topic !== undefined && wanted.has(item.topic)
-        : wanted.has(container)),
+  // The Pods of others, each on its own: one that cannot be read is
+  // listed as unreachable and takes nothing from the rest.
+  const unreachable: RecallOutput["unreachable"] = [];
+  const theirs: Found[] = [];
+  const answers = await Promise.all(
+    [...otherPods].map(([kp, other]) =>
+      readOther(
+        context.fetch,
+        other,
+        kp,
+        context.agent!,
+        context.othersTimeoutMs ?? 10_000,
+      ),
+    ),
   );
+  [...otherPods.values()].forEach((other, index) => {
+    const answer = answers[index];
+    if (Array.isArray(answer)) theirs.push(...answer);
+    else unreachable.push({ ...other, status: answer.status });
+  });
+
+  // Narrowed to the named topics: a topic container by its name, in
+  // every Pod; an own item in `private`, which is no topic, by its own
+  // `topic`.
+  const named = ({ item, container }: Found) =>
+    wanted === null ||
+    (container === "private"
+      ? item.topic !== undefined && wanted.has(item.topic)
+      : wanted.has(container));
+  const candidates = valid(oncePerIdentifier(found, renames)).filter(named);
 
   // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
   // topic container and are rules; waiting ones in `private` are
@@ -372,11 +537,17 @@ export async function recall(
     ({ item, container }) =>
       container !== "private" && item.confirmation === undefined,
   );
-  const others = candidates.filter(
-    ({ item, container }) =>
-      item.memoryType !== "procedural" ||
-      (container === "private" && item.confirmation === "waiting"),
-  );
+  // The other valid items: the own ones that are no rule, and every
+  // item of others, procedural ones among them (ADR-0029: a rule of
+  // someone else is data until the user adopts it).
+  const others = [
+    ...candidates.filter(
+      ({ item, container }) =>
+        item.memoryType !== "procedural" ||
+        (container === "private" && item.confirmation === "waiting"),
+    ),
+    ...theirs.filter(named),
+  ];
   const byDate = (a: Found, b: Found) => newestFirst(a.item, b.item);
   rules.sort(byDate);
   others.sort(byDate);
@@ -386,18 +557,17 @@ export async function recall(
   // date the items are given in.
   let selected = others;
   if (others.length > settings.returnAllUpTo) {
-    const byIdentifier = new Map(
-      others.map((entry) => [entry.item.identifier, entry]),
-    );
+    // By position, not by identifier: two Pods may hold an item under
+    // the same identifier.
     selected = search(
-      others.map(({ item }) => ({
-        identifier: item.identifier,
+      others.map(({ item }, index) => ({
+        identifier: String(index),
         content: item.content,
         tags: item.tags,
       })),
       query,
       limit ?? settings.defaultLimit,
-    ).map((identifier) => byIdentifier.get(identifier)!);
+    ).map((index) => others[Number(index)]);
   }
 
   // The budget of characters, rules first: a rule cut from the result
@@ -406,18 +576,19 @@ export async function recall(
     own: { facts: [], episodes: [], rules: [], proposedRules: [] },
     others: [],
     omitted: 0,
-    unreachable: [],
+    unreachable,
     warnings: [...(context.warnings ?? [])],
   };
   if (invalidItems > 0) output.warnings.push("invalid-items");
   let left = settings.maxResultChars;
   let cut = false;
   const marker = "[cut]";
+  const groups = new Map<OtherPod, OtherItem[]>();
   const add = (
     entries: Found[],
     into: (item: MemoryItem) => RecalledItem[],
   ) => {
-    for (const { item, container } of entries) {
+    for (const { item, container, from } of entries) {
       let content = item.content;
       if (!cut && content.length > left) {
         // The first item that does not fit whole ends the result. The
@@ -440,6 +611,21 @@ export async function recall(
         continue;
       }
       left -= content.length;
+      if (from !== undefined) {
+        if (!groups.has(from)) groups.set(from, []);
+        groups.get(from)!.push({
+          identifier: item.identifier,
+          content,
+          // The name of a container in the Pod of someone else is shown
+          // as the topic only if it is a topic identifier.
+          topic: isTopicIdentifier(container) ? container : null,
+          memoryType: item.memoryType,
+          author: item["prov:wasAttributedTo"],
+          date: date(item),
+          onwardSharing: item.onwardSharing,
+        });
+        continue;
+      }
       into(item).push({
         identifier: item.identifier,
         content,
@@ -470,5 +656,10 @@ export async function recall(
         ? output.own.episodes
         : output.own.facts,
   );
+  // Grouped by owner, in the order the Pods were given.
+  for (const other of otherPods.values()) {
+    const items = groups.get(other);
+    if (items !== undefined) output.others.push({ ...other, items });
+  }
   return { status: "ok", output, invalidItems };
 }
