@@ -23,7 +23,9 @@ on an item entered by hand), ADR-0035 (paths), ADR-0039 (settings and start valu
 give access), ADR-0044 (the reading groups in the list of shared
 topics, required and unique group names), ADR-0045 (an item without a
 topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`), all
-accepted.
+accepted; and ADR-0054 (a sharing record for individual grants),
+**proposed**: the parts resting on it are marked and are not built
+before it is accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -239,9 +241,10 @@ last step of their removal, after the ACL without them was read back
 (ADR-0044, invariant 1; the write order for every kind of change:
 #139).
 
-How an entry is kept, for individual readers (ADR-0044; the part of
-#139 that task 4.1 needs, Lukas, 2026-11-28; groups, renames, names
-and the comparison of every run follow with tasks 5.1 and 5.6). The
+How an entry is kept, for individual readers (ADR-0044, and the
+**proposed** ADR-0054, which this part rests on; the part of #139 that
+task 4.1 needs; groups, renames, names and the comparison of every run
+follow with tasks 5.1 and 5.6). The
 owner tool records what it grants, and what it is in the middle of
 granting or removing, in the sharing record `<kp>owner/sharing.ttl`
 (specification 1.2), readable by the owner only. The ACL decides who
@@ -514,16 +517,15 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 ## Open points
 
-- **Confirmed by Lukas** (2026-11-28, task 4.1, part of #139): how an
+- **Rests on the proposed ADR-0054** (task 4.1, part of #139): how an
   entry is kept for individual readers ("Sharing"): a sharing record,
   readable by the owner only, holds each grant and its state, and the
-  entry counts its grants (alternatives weighed in two reviews: a count
-  changed by deltas, which a re-run counts twice; a count tied to the
-  people the ACL grants, which cannot finish a stopped removal, forgets
-  a replaced default agent, and cannot tell a new reader in a review
-  not finished); "readers not known" stays until task 5.1; a changed
-  default agent is reported, not an error, and confirming it replaces
-  the old one in every grant (ADR-0009).
+  entry counts its grants; the options weighed and their drawbacks are
+  in the ADR. Until both students accept it, this part is not built.
+- **Confirmed by Lukas** (2026-11-28, task 4.1): "readers not known"
+  stays until task 5.1; a changed default agent is reported, not an
+  error, and confirming it replaces the old one in every grant
+  (ADR-0009).
 - **Assumption** (an agent's choice, to confirm in the review of the
   pull request): three tries of a conditional write; the codes
   `shared-list-busy`, `default-agent-changed`, `readers-not-known` and

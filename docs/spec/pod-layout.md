@@ -20,7 +20,9 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 (grant directories), ADR-0039 (the preferences document), ADR-0040
 (topic proposals kept nowhere), ADR-0041 (removing and renaming a
 topic), ADR-0044 (the reading groups in the list of shared topics),
-all accepted.
+all accepted; and ADR-0054 (a sharing record for individual grants),
+**proposed**: "The sharing record" rests on it and is not built before
+it is accepted.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -388,8 +390,8 @@ owner's Pod (ADR-0007).
 
 ## The sharing record
 
-`<kp>owner/sharing.ttl`, readable by the owner only (specification 1.5,
-"Sharing"; part of #139):
+`<kp>owner/sharing.ttl`, readable by the owner only (the **proposed**
+ADR-0054; specification 1.5, "Sharing"; part of #139):
 
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .

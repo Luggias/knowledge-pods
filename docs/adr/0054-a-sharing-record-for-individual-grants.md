@@ -1,0 +1,196 @@
+---
+summary: The owner tool records each individual grant in a sharing record readable by the owner only, with the contact, their agents and the state of the change (adding, granted, removing), so that a stopped run can be finished and the entry of the list of shared topics, which counts the grants, never names fewer people than read; amends ADR-0009 and ADR-0042.
+read_when:
+  - Sharing a topic with a contact or taking it away (task 4.1).
+  - Keeping the entries of the list of shared topics (ADR-0044, #139).
+  - Finishing a change of access that stopped half-way.
+---
+
+# 0054. A sharing record for individual grants
+
+- Status: proposed
+- Date: 2026-11-28
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: #139
+
+## Context and problem statement
+
+ADR-0044 puts in the list of shared topics, per topic, the number of
+individual people who read it, and requires that the entry never names
+fewer readers than read, also after a stopped run (invariant 1). For a
+group the group document records the members (ADR-0009); for an
+individual reader the topic's ACL is the only record (ADR-0042). Three
+fresh reviews of the specification for task 4.1 (sharing a topic with
+one contact) showed that a number in the entry, kept from the ACL
+alone, cannot hold the invariant: a run that stops between writing the
+list and writing the ACL, or between the ACL and the list, leaves
+nothing that says whom the number counts or which change was under
+way.
+
+## Decision drivers
+
+- Invariant 1 of ADR-0044: never fewer readers than read, at every
+  stop
+- A change that stopped half-way is completed or shown, never silent
+  (ADR-0009); a removal is the critical direction (ADR-0003)
+- Nothing gains access without a current yes of the owner (ADR-0042)
+- One state that holds: as few descriptions of access as possible
+  (ADR-0009)
+- Effort before M4: one mechanism that the owner tool can test at
+  every stop point
+
+## Considered options
+
+1. A count changed by deltas: an addition raises the entry by one
+   before the ACL, a removal lowers it by one after
+2. A count tied to the people the ACL grants: an addition sets the
+   entry to at least the people of the new ACL, a removal lowers it
+   only after removing a person's grants
+3. A sharing record readable by the owner only, with one grant per
+   topic and contact and its state; the entry counts the grants
+4. No mechanism: accept that a stopped run may leave the entry too low
+
+## Decision outcome
+
+Proposed: Option 3, because it is the only option of the four that
+lets a run finish what a stopped one began and count whom it counts,
+which the entry's invariant needs; Options 1 and 2 each failed a
+review on cases the specification must handle. Lukas chose it on
+2026-11-28; it needs Amelia's decision before it is accepted.
+
+- The owner tool keeps a sharing record, `<kp>owner/sharing.ttl`,
+  readable by the owner only. It holds one grant per topic and
+  contact: the contact's WebID, every agent of theirs the topic's ACL
+  grants or is about to grant, and the state `adding`, `granted` or
+  `removing`. Only the owner tool writes it, with conditional writes;
+  no agent reads it. Its format is specification 1.2.
+- The entry of a topic in the list of shared topics counts the
+  topic's grants, in any state. A grant enters the record before the
+  ACL grants the contact, and leaves it only after the ACL without the
+  contact was read back.
+- A grant in state `adding` is completed only by the owner giving the
+  same contact to the same topic again (`kp share add`); no comparison
+  and no other command completes it, since that would give access
+  without a current yes (ADR-0042). A grant in state `removing` is
+  completed by any run, without asking (ADR-0009).
+- Cancelling a review not finished removes the topic's grants from the
+  record before it takes the topic off the list.
+- A removal removes from the topic's ACL the contact's WebID and every
+  agent of theirs: those of the grant, the default agent of the address
+  book, and any agent the check of specification 1.3 ties to the
+  contact, also when the record holds no grant. When no grant is left,
+  the run sets the entry from the record and takes the topic off the
+  list if its ACL grants nobody but the owner and the owner's agents.
+- Replacing a contact's default agent writes the new agent into the
+  grant before into the ACL, and removes the old agent from the ACL,
+  read back, before from the grant.
+- The review before the first reader (ADR-0014) runs before the ACL of
+  that reader is written; a stopped review starts again at its step 1.
+- Groups keep their group document as the record (ADR-0009); this
+  record holds individual grants only, until groups are specified
+  (task 5.6, #139).
+
+Amendment of ADR-0009. This ADR replaces one rule of ADR-0009, under
+"Source of truth":
+
+> Group documents and ACLs are the source of truth for access. The
+> group document states who is a member of a group. The ACL of a topic
+> states which groups and which people read it.
+
+It now holds with one addition: the ACL of a topic still states who
+reads it, and the sharing record states which individual grants the
+owner tool made or is making, so that a stopped change can be finished
+and counted. The ACL decides access; the record decides nothing a
+Solid server checks.
+
+Amendment of ADR-0042. This ADR replaces one rule of ADR-0042, under
+"Decision outcome":
+
+> Adding an individual reader writes the ACL in one step, so no
+> half-written addition of one exists.
+
+It now reads: an addition of an individual reader is half-written
+while its grant is `adding`; it is completed only as stated above.
+
+### Consequences
+
+- Good: every stop point of an addition, a removal, a cancel and a
+  replaced agent has a defined outcome, and the entry counts exactly
+  the grants, never fewer than read.
+- Good: a removal finds every agent of a contact, also a replaced
+  default agent and one added by hand.
+- Bad: one more document the owner tool must keep in step with the ACLs
+  and the list, with logic of its own for resuming: the cost ADR-0009
+  named when it did not take a journal.
+- Bad: a second description of individual access next to the ACL,
+  which ADR-0009's driver "one state that holds" wanted to avoid; the
+  ACL stays the one the Solid server checks.
+- Bad: the record names readers. It lies in `owner/`, readable by the
+  owner only, so the memory server and every agent never see it
+  (ADR-0044, invariant 2).
+
+### Limits
+
+- A hand edit of an ACL outside the owner tool is not in the record;
+  the entry becomes "readers not known" (specification 1.5) until a
+  later run settles it (task 5.1).
+- Two devices of one owner changing access at once stay outside
+  invariant 1, as ADR-0044 says; conditional writes narrow it.
+
+### Open points
+
+- How an entry leaves "readers not known", and what every run compares
+  between the record, the ACLs and the list: task 5.1 (#139).
+- Groups, renames and names: task 5.6 (#139).
+
+### Not verified
+
+- That Community Solid Server 7.3.0 honours `If-Match` on the sharing
+  record and on the list of shared topics (tested for ACLs and group
+  documents only, #70).
+
+## Pros and cons of the options
+
+### Option 1: a count changed by deltas
+
+- Good: no new document; the change is one number.
+- Bad: a re-run after a stop counts the same person twice; a mistaken
+  removal lowers the count while the reader still reads; a reader
+  added by hand is never counted, although ADR-0044 lets a comparison
+  add one; an addition turns "readers not known" back into a number
+  that may be too low (first review, 2026-11-28).
+
+### Option 2: a count tied to the people the ACL grants
+
+- Good: no new document; re-runs and mistaken removals are safe.
+- Bad: a removal stopped after its ACL write cannot be finished, since
+  the re-run no longer sees whom it was removing; after a confirmed new
+  default agent nothing records that the old one was the contact's,
+  so removing the contact could leave it reading; a review not
+  finished, continued with another reader, cannot tell that reader is
+  new (second review, 2026-11-28).
+
+### Option 3: a sharing record
+
+- Good: a stopped change is finished from its state; the entry counts
+  exactly; a removal finds every agent of a contact.
+- Bad: the costs under Consequences: one more document, logic for
+  resuming, a second description of individual access, and an
+  amendment of ADR-0009 and ADR-0042.
+
+### Option 4: no mechanism
+
+- Good: nothing to build.
+- Bad: breaks invariant 1 of ADR-0044 at the stops the reviews named;
+  the confirmation question could name fewer readers than read.
+
+## Links
+
+- Amends ADR-0009 (the owner tool is the only writer of access) and
+  ADR-0042 (unfinished changes that give access are asked again)
+- ADR-0044 (the readers in the list of shared topics), ADR-0014 (the
+  review before the first reader), ADR-0003 (a removal is the critical
+  direction), ADR-0006, ADR-0007
+- #139 (how the readers in the list are kept), #94 (task 4.1)
+- Specification 1.2, "The sharing record"; specification 1.5,
+  "Sharing"

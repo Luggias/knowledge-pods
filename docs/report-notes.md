@@ -632,6 +632,19 @@ levels, worked out in ADR-0006:
   low; the review of the ADR found it, a case for reviews by a fresh
   instance.
 
+- A sharing record for individual grants (ADR-0054, proposed; #139,
+  2026-11-28): the entry of the list of shared topics counts the
+  individual readers of a topic and must never count fewer than read
+  (ADR-0044). Three fresh reviews of the specification for task 4.1
+  showed that a bare count cannot hold this across stopped runs: a
+  count changed by deltas counts a re-run twice; a count tied to the
+  ACL cannot finish a removal stopped after its ACL write and forgets
+  a replaced default agent. A record of each grant and its state,
+  readable by the owner only, can; it is the journal ADR-0009 did not
+  take, and it amends ADR-0009 and ADR-0042. Lukas chose it; Amelia
+  has not decided yet. A case where a specification turned out to
+  need an architecture decision, found by reviews.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
