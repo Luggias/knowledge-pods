@@ -25,7 +25,10 @@ export type ClassificationWrite =
   | { status: "written" }
   /** The Pod has no preferences document: `kp init` writes it. */
   | { status: "missing" }
-  /** The document is no Turtle; it is left as it is. */
+  /**
+   * The document is no Turtle, or not one the memory server would use;
+   * it is left as it is.
+   */
   | { status: "invalid" }
   /**
    * The document changed between read and write twice; it was read and
@@ -80,6 +83,11 @@ export async function setClassification(
     } catch {
       return { status: "invalid" };
     }
+    // A document the memory server would not use (a limit out of its
+    // range, two models) could never be confirmed by the read-back, so
+    // every run would write again: it is left for the owner to fix.
+    if (parsePreferences(current.body, url).status !== "ok")
+      return { status: "invalid" };
     // Without a version the write could replace a document changed since.
     if (current.etag === null) return { status: "no-version" };
     const kept = quads.filter(

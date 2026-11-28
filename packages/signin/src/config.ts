@@ -330,8 +330,19 @@ export function describeStartValues(source: StartValuesSource): {
         : key === "agent"
           ? "default"
           : "missing";
-    // An address that a reader could not use may hold a user name and
-    // a password, and is never shown (specification 1.5).
+    // A value that a reader could not use is marked; an address may hold
+    // a user name and a password, and is never shown (specification 1.5).
+    if (
+      from !== "missing" &&
+      value !== undefined &&
+      key === "classification.model"
+    ) {
+      try {
+        checkStartValue(key, value);
+      } catch {
+        return { key, variable, from, invalid: true, value: null };
+      }
+    }
     if (
       from !== "missing" &&
       value !== undefined &&

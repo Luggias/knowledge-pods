@@ -455,8 +455,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   file, so that a failed sign-in changes nothing (Lukas, 2026-11-28);
   that it refuses an endpoint that is not https (http only on this
   machine) or holds a user name, a password, a query or a fragment,
-  the one rule that `kp init`, `kp config set` and the memory server
-  apply, since a query could hold a key and the preferences lie where
+  the one rule that `kp init` and `kp config set` apply, since a query could hold a key and the preferences lie where
   every agent reads (ADR-0039); that `kp config show` shows a
   value a reader could not use as `invalid`, without the value; and
   that it warns when a variable overrides the key it set.

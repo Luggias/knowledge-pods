@@ -332,3 +332,28 @@ test("an endpoint is accepted as signin accepts it, with spaces at either end", 
     }),
   ).toEqual({ status: "written" });
 });
+
+test("a document the memory server would not use is not written", async () => {
+  // Valid Turtle, but a limit out of its range: the read-back could never
+  // confirm the write, and every run would write again.
+  const seen: string[] = [];
+  const fetchFn = scripted(
+    () =>
+      new Response(
+        `<> <https://knowledge-pods.example/vocab#recallMaxLimit> "99999"^^<http://www.w3.org/2001/XMLSchema#integer> .`,
+        {
+          status: 200,
+          headers: { "content-type": "text/turtle", etag: '"v1"' },
+        },
+      ),
+    seen,
+  );
+  expect(
+    await setClassification(fetchFn, {
+      kp: "https://pod.example/julia/knowledge-pods/",
+      key: "model",
+      value: "example-model-2",
+    }),
+  ).toEqual({ status: "invalid" });
+  expect(seen).toEqual(["GET"]);
+});

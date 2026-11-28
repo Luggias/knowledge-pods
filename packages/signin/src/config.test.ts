@@ -396,6 +396,24 @@ describe("describeStartValues with a value that cannot be used", () => {
   });
 });
 
+describe("describeStartValues with a model that cannot be used", () => {
+  it("marks an empty model invalid, as kp config set refuses it", () => {
+    const report = describeStartValues({
+      env: {},
+      platform: "linux",
+      home,
+      readFile: file({ "classification.model": "" }),
+    });
+    expect(report.values[4]).toEqual({
+      key: "classification.model",
+      variable: "KP_CLASSIFICATION_MODEL",
+      from: "file",
+      invalid: true,
+      value: null,
+    });
+  });
+});
+
 describe("writeStartValue", () => {
   const target = (content: object | null) => {
     const written: { path: string; content: string }[] = [];

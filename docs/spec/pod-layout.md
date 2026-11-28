@@ -300,7 +300,10 @@ of specification 1.4, one triple each, all optional:
   writes both places together; the memory server compares them, and
   on a difference every topic counts as in `always_ask`, so every item
   for a topic others read is held back (ADR-0039, specification 1.4). They are not defaults: a missing one counts as a difference.
-  `kp init` writes them from the start values.
+  `kp init` writes them from the start values; `kp config set`
+  replaces one and keeps every other statement, though not the
+  document's comments or prefixes, as it writes the document anew
+  (specification 1.5).
 - The other start values (the owner's WebID and Pod, the agent's
   name) and every secret never lie here; they lie on the machine
   (ADR-0039).

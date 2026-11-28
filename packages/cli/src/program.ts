@@ -105,8 +105,7 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
 // The Pod's root as a container address; a start value without the
 // final slash names the same root (as for the memory server).
 function podRoot(pod: string): string {
-  if (!URL.canParse(pod))
-    throw new CliError("start-value-invalid", "The Pod is no URL.");
+  // startValue has checked it with checkAddress.
   const root = new URL(pod);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return root.href;
@@ -574,6 +573,8 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   // the sign-in, so that a refused one is start-value-invalid.
   if (values.classification.endpoint !== undefined)
     checkAddress("classification.endpoint", values.classification.endpoint);
+  if (values.classification.model !== undefined)
+    checkStartValue("classification.model", values.classification.model);
   const session = await signInAsOwner(deps.keychain, webId);
   try {
     // The owner is the WebID of this sign-in, never the start value

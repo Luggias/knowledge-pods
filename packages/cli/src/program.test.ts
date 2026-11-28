@@ -1337,3 +1337,17 @@ test("kp config show prints no control character of a value", async () => {
   expect(await run(["config", "show"], h.deps)).toBe(0);
   expect(h.out.join("\n")).not.toContain("\u001b");
 });
+
+test("kp init with an empty model says so before signing in", async () => {
+  const h = harness({
+    config: {
+      webid: member.webId,
+      pod: "https://pod.example/julia/",
+      "classification.model": "",
+    },
+  });
+  expect(await run(["init", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+});
