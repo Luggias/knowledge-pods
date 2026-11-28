@@ -95,7 +95,10 @@ Decided in ADR-0003, ADR-0004, ADR-0006, ADR-0009, ADR-0014.
 8. Owner tool: rewrites the grant directories of the agents concerned.
 
 A stop at any step is completed on the next run, starting again at step
-2 (ADR-0009).
+2 (ADR-0009). For an individual reader (ADR-0054, proposed), a stop
+before step 6 is completed only when the owner names the reader again
+(`kp share add`); a stop after it is completed by any run, which still
+starts again at step 2.
 
 ## Changing a group
 

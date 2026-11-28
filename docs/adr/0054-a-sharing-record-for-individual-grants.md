@@ -80,8 +80,11 @@ review on cases the specification must handle. Lukas chose it on
   needs a current yes (ADR-0042). Until then the owner tool shows it
   on every run, as an addition not in effect. Once the ACL grants the
   contact, any run completes the grant (grant directories, then
-  `granted`) without asking, since that adds no reader to any ACL.
-  "Any run" is the comparison of ADR-0009 that every command changing
+  `granted`) without asking, since that adds no reader to any ACL. For
+  a topic's first reader, completing it runs the review before the
+  first reader again from its step 1 (ADR-0014): it asks only about
+  items not released yet, and its last step moves away what arrived
+  in between, before the grant becomes `granted`. "Any run" is the comparison of ADR-0009 that every command changing
   access runs first, and `kp sync`.
 - A grant in state `removing` is completed by any run, without asking
   (ADR-0009). The record tells such a removal apart from a review not
@@ -93,10 +96,15 @@ review on cases the specification must handle. Lukas chose it on
   contact's WebID and every agent of theirs: those of the grant, the
   default agent of the address book, and any agent the check of
   specification 1.3 ties to the contact. It does so also when the
-  record holds no grant for the contact. After every removal the run
-  sets the entry as the counting rule above says, and takes the topic
-  off the list when no grant is left and its ACL grants nobody but the
-  owner and the owner's agents.
+  record holds no grant for the contact. An agent in that block whose
+  agent document cannot be read, and that no other grant of the topic
+  names, is removed too: a removal errs on the side of removing
+  (ADR-0003). After every removal its own run sets the entry as the
+  counting rule above says, and takes the topic off the list when no
+  grant is left and its ACL grants nobody but the owner and the
+  owner's agents. No other run lowers an entry (ADR-0044, invariant 1):
+  a removal stopped after its grant left the record is finished by the
+  same removal run again.
 - A grant names every agent of the contact that the ACL grants or is
   about to grant. When a contact's default agent changes, the owner
   confirms removing the old agent or replacing it (ADR-0009; removing
@@ -108,18 +116,18 @@ review on cases the specification must handle. Lukas chose it on
   it enters the ACL when that grant is completed; a grant `removing`
   gets nothing. A grant that names an agent the address book no longer
   names for the contact is a removal of that agent under way, and any
-  run completes it without asking. A grant that lacks the default
-  agent the address book names is a replacement not finished: shown on
+  run completes it without asking. A grant `granted` that lacks the
+  default agent the address book names is a replacement not finished: shown on
   every run, and completed only by the owner confirming the agent
   again.
 - When the ACL of a topic is missing, nobody but the owner and the
   owner's agents reads the topic until it is written again, since it
-  inherits the ACL of `memory/`. The owner tool shows each grant in
-  state `granted` of that topic as an addition not in effect and asks
-  the owner, one at a time (ADR-0042); on yes it enters the block for
-  individual grants, on no the grant is removed as any removal. A grant
-  `adding` is completed only as above, and a grant `removing` is not
-  written back.
+  inherits the ACL of `memory/`. Before the owner tool writes the ACL
+  again, without the block for individual grants, it sets each grant
+  `granted` of that topic to `adding`. Each is then an addition not
+  finished, completed only as above, by `kp share add`, with the
+  review before the first reader when the ACL grants nobody yet
+  (ADR-0009). A grant `removing` is not written back.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
 - Groups keep their group document as the record (ADR-0009); this
@@ -148,8 +156,8 @@ of each group stays as it is:
 > back. A condition does not protect this write: a PUT with `If-Match`
 > on a missing ACL creates it (spike 5, #43).
 
-It now holds for the group blocks; the block for individual grants is
-asked for, grant by grant, as stated above.
+It now holds for the group blocks; for the block for individual
+grants, the grants become `adding` and are completed as stated above.
 
 Amendment of ADR-0042. This ADR replaces two rules of ADR-0042, under
 "Decision outcome". The second bullet:
@@ -159,9 +167,9 @@ Amendment of ADR-0042. This ADR replaces two rules of ADR-0042, under
 > tool shows it, for example "addition of Lukas to family not in
 > effect in 2 of 5 topics", and asks the owner, one change at a time.
 
-It now holds for groups and for a missing ACL as it stands. For an
-individual reader whose grant is `adding` and whose ACL does not
-grant the contact yet, the owner tool shows it on every run and asks
+It now holds for groups as it stands. For an individual reader whose
+grant is `adding` and whose ACL does not grant the contact yet, also
+after a missing ACL, the owner tool shows it on every run and asks
 nothing: the yes is `kp share add` for that contact and topic, and
 `kp share remove` or `kp share cancel` is the no.
 
@@ -182,7 +190,8 @@ adds a reader; once the ACL grants the contact, completing it adds no
 reader to any ACL and is therefore not asked.
 
 On acceptance of this ADR, ADR-0009's status becomes `accepted,
-amended by ADR-0054` and ADR-0042's `accepted, amended by ADR-0054`,
+amended by ADR-0028, ADR-0042 and ADR-0054` and ADR-0042's `accepted,
+amended by ADR-0054`,
 and each replaced rule there gets a one-line note pointing here
 (`docs/agents/adr-workflow.md`, rule 7).
 

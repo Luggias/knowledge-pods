@@ -27,8 +27,8 @@ it is accepted.
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
 individual grants, group documents, the topic list, the list of shared
-topics, `privacy.md`, the preferences document, grant directories and
-the address book. Role views belong to role agents, which the plan
+topics, `privacy.md`, the preferences document, grant directories, the
+address book and the sharing record (proposed ADR-0054). Role views belong to role agents, which the plan
 puts after the prototype; they are specified here so that the layout
 does not change later.
 
