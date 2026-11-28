@@ -2,7 +2,12 @@
 // The entry of `kp`: the real files, keychain, terminal and network for
 // the program of program.ts.
 import { homedir } from "node:os";
-import { systemKeychain } from "@knowledge-pods/signin";
+import {
+  readCredentialsFile,
+  signIn,
+  systemKeychain,
+  writeCredentialsFile,
+} from "@knowledge-pods/signin";
 import { run } from "./program.js";
 import {
   fromTerminal,
@@ -32,6 +37,15 @@ process.exitCode = await run(process.argv.slice(2), {
   err: (text) => process.stderr.write(`${text}\n`),
   fetch,
   randomUUID: () => crypto.randomUUID(),
+  readCredentials: (path) => {
+    try {
+      return readCredentialsFile(path);
+    } catch {
+      return null;
+    }
+  },
+  writeCredentials: writeCredentialsFile,
+  signInAgent: signIn,
 });
 // Standard input may stay open in a script; once the command is done no
 // answer is needed, and an open stream would keep the process alive.

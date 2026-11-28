@@ -11,6 +11,7 @@ import {
   createClientCredentials,
   deleteClientCredentials,
   isOfMachine,
+  linkWebId,
   listClientCredentials,
   ownerCredentialsName,
   readIssuer,
@@ -158,6 +159,7 @@ test.each([
     token: "CSS-Account-Token x",
     clientCredentials: "https://idp.example/account/a/client-credentials",
     logout: null,
+    webIdLinks: null,
   };
 
   expect(await deleteClientCredentials(spy, account, resource)).toEqual({
@@ -201,6 +203,57 @@ test.each([
     expect(await readIssuer(fetch, `${server.url}profile#me`)).toEqual(
       expected,
     );
+  } finally {
+    await server.close();
+  }
+});
+
+test("links a WebID in the account's own Pod, and a second link of it is done already", async () => {
+  // Specification 1.3, step 5, and its Errors: a WebID already linked is
+  // treated as done.
+  const account = await signedInAccount();
+  const webId = `${base}member/l-${crypto.randomUUID()}/knowledge-pods/agents/default#id`;
+
+  expect(await linkWebId(fetch, account, webId)).toEqual({ status: "linked" });
+  expect(await linkWebId(fetch, account, webId)).toEqual({ status: "linked" });
+  await accountLogout(fetch, account);
+});
+
+test("a WebID in another account's Pod is refused, and named as the registration token CSS asks for", async () => {
+  // Spike 8: CSS asks for a registration token in the document, which the
+  // owner tool never writes.
+  const account = await signedInAccount();
+  const webId = `${base}reader/l-${crypto.randomUUID()}/agents/default#id`;
+
+  expect(await linkWebId(fetch, account, webId)).toEqual({
+    status: "registration-token-required",
+  });
+  await accountLogout(fetch, account);
+});
+
+test("the message of a refused link keeps no character that could steer the terminal", async () => {
+  const server = await localServer((request, response) => {
+    if (request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ webIdLinks: {} }));
+      return;
+    }
+    response.writeHead(400, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({ message: "no\u009b2J\u200e\u2028\u061c\u001b[2J way" }),
+    );
+  });
+  try {
+    const account: Account = {
+      issuer: server.url,
+      token: "CSS-Account-Token x",
+      clientCredentials: `${server.url}cc/`,
+      logout: null,
+      webIdLinks: `${server.url}webid/`,
+    };
+    expect(
+      await linkWebId(fetch, account, `${server.url}x/agents/default#id`),
+    ).toEqual({ status: "link-refused", message: "no2J[2J way" });
   } finally {
     await server.close();
   }
