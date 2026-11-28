@@ -4,9 +4,10 @@
 // in with the demo's test accounts, and can run again before every run:
 //
 // 1. the people of seed.json exist (`seed`);
-// 2. each Pod has the layout of specification 1.2, and the person's
-//    default agent is entered in its `#agents` blocks (specification
-//    1.3, step 8), as `kp init` and `kp agent add --default` do;
+// 2. each Pod has the layout of specification 1.2, the person's default
+//    agent is entered in its `#agents` blocks and named in the profile
+//    (specification 1.3, steps 8 and 9), as `kp init` and the last steps
+//    of `kp agent add --default` do;
 // 3. the memories in the owner's Pod are removed, the items of the last
 //    run among them;
 // 4. the prepared memories are stored again through `remember`, as the
@@ -26,7 +27,11 @@ import {
   remember,
   type RememberedFact,
 } from "@knowledge-pods/memory";
-import { enterAgent, setUpPod } from "@knowledge-pods/owner-tool";
+import {
+  enterAgent,
+  nameDefaultAgent,
+  setUpPod,
+} from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
 import {
   account,
@@ -34,6 +39,7 @@ import {
   controls,
   failure,
   logOut,
+  onLocalServer,
   seed,
   solidServer,
   type Controls,
@@ -74,6 +80,8 @@ async function signedIn<T>(
     }),
   );
   const session = new Session();
+  let result: T | undefined;
+  let failed: unknown;
   try {
     await session.login({
       clientId: credentials.id,
@@ -81,21 +89,35 @@ async function signedIn<T>(
       oidcIssuer: solidServer,
       tokenType: "DPoP",
     });
-    return await work(session.fetch);
-  } finally {
-    // The client credentials go in any case; a failure to delete them
-    // is reported and does not hide what came first.
-    await session.logout().catch(() => undefined);
-    const removed = await fetch(credentials.resource, {
+    result = await work(session.fetch);
+  } catch (error) {
+    failed = error;
+  }
+  // The client credentials go in any case. A failure to delete them is
+  // an error of its own when nothing failed before, and is reported
+  // without hiding the error that came first otherwise, as in seed.ts.
+  await session.logout().catch(() => undefined);
+  let left: Error | undefined;
+  try {
+    const removed = await fetch(onLocalServer(credentials.resource), {
       method: "DELETE",
       headers: { authorization },
     });
-    if (!removed.ok)
-      console.error(
-        `Temporary client credentials left: ${(await failure(removed)).message}`,
-      );
+    if (!removed.ok) left = await failure(removed);
     else await removed.body?.cancel();
+  } catch (error) {
+    left = error instanceof Error ? error : new Error(String(error));
   }
+  if (failed !== undefined) {
+    if (left)
+      console.error(`Temporary client credentials left: ${left.message}`);
+    throw failed instanceof Error
+      ? failed
+      : new Error("Preparing failed.", { cause: failed });
+  }
+  if (left)
+    throw new Error(`Temporary client credentials left: ${left.message}`);
+  return result as T;
 }
 
 // Runs `work` signed in to the person's account, and logs out after.
@@ -134,6 +156,21 @@ async function layout(person: Person): Promise<void> {
         throw new Error(
           `Entering the agent of ${person.pod} failed (${entered.status}).`,
         );
+      const named = await nameDefaultAgent(
+        fetchFn,
+        personId(person),
+        agentId(person),
+      );
+      if (named.status !== "named")
+        throw new Error(
+          `Naming the agent of ${person.pod} in the profile failed (${named.status}).`,
+        );
+      // What a run that shared a topic leaves, until the reset takes the
+      // access away (task 4.1).
+      if (setUp.aclDiffers.length > 0)
+        console.warn(
+          `ACLs that differ from the layout, left as they are: ${setUp.aclDiffers.join(", ")}`,
+        );
     }),
   );
 }
@@ -158,21 +195,58 @@ async function itemAddresses(
   return addresses;
 }
 
-/** The content of every item in the owner's memory, sorted. */
-export async function storedContents(): Promise<string[]> {
+/** What an item in the owner's memory holds that a run is checked for. */
+export interface StoredItem {
+  content: string;
+  container: string;
+  topic: string | null;
+  memoryType: string;
+  aboutOtherPerson: boolean;
+  confirmation: string | null;
+}
+
+/**
+ * Every item in the owner's memory, sorted by content, with the values
+ * the check after a reset looks at (ADR-0051): where it lies, its topic,
+ * its type and whether it is about another person. A resource that is
+ * no item is listed with its address as content.
+ */
+export async function storedItems(): Promise<StoredItem[]> {
   const [owner] = people;
+  const memory = `${appFolder(owner)}memory/`;
   return withAccount(owner, (token, own) =>
     signedIn(token, own, personId(owner), async (fetchFn) => {
-      const contents: string[] = [];
+      const items: StoredItem[] = [];
       for (const address of await itemAddresses(fetchFn, owner)) {
-        const item = await read(fetchFn, address);
-        if (item.status !== "ok")
-          throw new Error(`Reading ${address} failed (${item.status}).`);
-        contents.push((JSON.parse(item.body) as { content: string }).content);
+        const container = address.slice(memory.length).split("/")[0] ?? "";
+        const resource = await read(fetchFn, address);
+        if (resource.status !== "ok")
+          throw new Error(`Reading ${address} failed (${resource.status}).`);
+        let item: Record<string, unknown> = {};
+        try {
+          item = JSON.parse(resource.body) as Record<string, unknown>;
+        } catch {
+          // No item: listed by its address.
+        }
+        items.push({
+          content: typeof item.content === "string" ? item.content : address,
+          container,
+          topic: typeof item.topic === "string" ? item.topic : null,
+          memoryType:
+            typeof item.memoryType === "string" ? item.memoryType : "",
+          aboutOtherPerson: item.aboutOtherPerson === true,
+          confirmation:
+            typeof item.confirmation === "string" ? item.confirmation : null,
+        });
       }
-      return contents.sort();
+      return items.sort((a, b) => a.content.localeCompare(b.content));
     }),
   );
+}
+
+/** The content of every item in the owner's memory, sorted. */
+export async function storedContents(): Promise<string[]> {
+  return (await storedItems()).map((item) => item.content);
 }
 
 // Stores each content through `remember`, as the owner's agent.
@@ -249,8 +323,12 @@ export async function prepare(): Promise<{
 if (import.meta.main) {
   const { removed, stored } = await prepare();
   console.log(
-    `Prepared ${people.map((p) => p.pod).join(", ")}: ${removed} memories removed, ${stored.length} stored (${stored
-      .map((fact) => `${fact.state}${fact.topic ? ` in ${fact.topic}` : ""}`)
-      .join(", ")}).`,
+    `Prepared ${people.map((p) => p.pod).join(", ")}: ${removed} memories removed, ${stored.length} stored.`,
   );
+  // The check after a reset (ADR-0051): what the classification gave
+  // each prepared memory, read back from the Pod.
+  for (const item of await storedItems())
+    console.log(
+      `- "${item.content}": in ${item.container}, topic ${item.topic ?? "none"}, ${item.memoryType}${item.aboutOtherPerson ? ", about another person" : ""}${item.confirmation ? `, ${item.confirmation}` : ""}`,
+    );
 }

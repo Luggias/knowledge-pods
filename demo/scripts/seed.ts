@@ -56,7 +56,22 @@ export async function controls(token?: string): Promise<Controls> {
   const index = await answer<{ controls: Controls }>(
     await fetch(`${solidServer}.account/`, { headers }),
   );
+  // Passwords, the account token and client secrets go to the addresses
+  // the server names: only to the local server, whatever answers on its
+  // port.
+  for (const group of Object.values(index.controls))
+    for (const address of Object.values(group as Record<string, unknown>))
+      if (typeof address === "string") onLocalServer(address);
   return index.controls;
+}
+
+/** The address, if it lies on the local Solid server; throws otherwise. */
+export function onLocalServer(address: string): string {
+  if (new URL(address).origin !== new URL(solidServer).origin)
+    throw new Error(
+      `The server on ${solidServer} names an address on another server; nothing was sent there.`,
+    );
+  return address;
 }
 
 // Signs in to the account, or creates it. The server answers an unknown
