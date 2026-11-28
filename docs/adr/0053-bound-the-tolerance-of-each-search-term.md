@@ -10,7 +10,7 @@ read_when:
 - Status: proposed
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: #137
+- Issue: #33 (its latency question stays open); related #137
 
 ## Context and problem statement
 
@@ -25,7 +25,7 @@ items. A bound of 64 distinct terms is proposed in PR #171 (open). It
 caps the number of terms, not the cost of each: a short term matched
 by prefix meets a large part of the index, and a long term matched by
 up to 6 letters meets many variants. Measured on 5,000 items from a
-large word list, 47 terms of 20 letters, within the bound, took 1.5 s.
+large word list, 47 terms of 20 letters, within the bound, took 1.4 s.
 
 ## Decision drivers
 
@@ -48,8 +48,8 @@ large word list, 47 terms of 20 letters, within the bound, took 1.5 s.
 
 Chosen option: "Option 3", because it keeps the quality of ADR-0036
 on its benchmark and finds as many words with a typing error, while
-the worst query within the bound costs about an eighth of the time and
-half the memory: 180 ms and 76 MB against 1,458 ms and 159 MB, on
+the worst query within the bound costs about a seventh of the time
+and half the memory: 196 ms and 77 MB against 1,437 ms and 159 MB, on
 5,000 items from a large word list.
 
 Amendment of ADR-0036. This ADR replaces one rule of ADR-0036, under
@@ -68,19 +68,21 @@ diacritics removed. Every other rule of ADR-0036 stays.
 
 ### Consequences
 
-- Good: the worst query within the bound of PR #171 fell from
-  1,458 ms (long terms) and 159 MB (short terms) to 180 ms and 76 MB
-  (64 common prefixes of 3 letters) in the measurement.
+- Good: the worst query within the bound proposed in PR #171 fell
+  from 1,437 ms (long terms) and 159 MB (short terms) to 196 ms and
+  77 MB (64 common prefixes of 3 letters) in the measurement.
 - Good: the 12 benchmark queries of ADR-0036 come out as before, and
   37 of 40 words with one letter changed are found, as before.
-- Bad: the cost is cut, not removed. Prefixes of 3 and 4 letters stay
-  the most costly queries; Option 6 would cut them further at the cost
-  of quality.
+- Bad: the cost is cut, not removed. Common prefixes of 3 to 5 letters
+  stay the most costly queries (196, 79 and 92 ms); Option 6 would
+  remove the first at the cost of quality.
 - Bad: a term of one or two letters no longer finds longer words ("ux"
-  no longer finds "uxdesign").
+  no longer finds "uxdesign") nor a word one letter off ("ux" no
+  longer finds "ui").
 - Bad: a word of 3 or 4 letters with a typing error is no longer found
-  ("nutz" no longer finds "nuts"), except a missing last letter, which
-  the prefix match still finds ("tes" finds "test").
+  ("nutz" no longer finds "nuts"); a word of 4 letters missing its last
+  letter is still found by prefix ("tes" finds "test"), one of 3
+  letters is not ("ap" no longer finds "app").
 - Bad: a word of 9 or more letters with 3 or more typing errors is no
   longer found ("inxerfaxx" no longer finds "interface").
 
@@ -92,58 +94,63 @@ diacritics removed. Every other rule of ADR-0036 stays.
 - The check before a write (ADR-0016, task 5.3) searches with an
   item's content, up to 8000 characters and about 2,000 terms; this
   ADR bounds the cost of each term there too, not their number (#137).
+  A content of 8000 characters of common 3-letter prefixes took 596 ms
+  and 188 MB under Option 3, 841 ms and 220 MB under ADR-0036.
 - The bound of 64 terms this ADR builds on is proposed, not accepted
   (PR #171). Without it, more terms add more cost.
 
 ### Not verified
 
-- Quality and speed on real items (#14, as in ADR-0036); the
+- Quality and speed on real items (#117, the evaluation data); the
   measurement used generated items, 12 queries and one machine.
 
 ## Pros and cons of the options
 
 The numbers come from `spikes/search/` (`variants.mjs`, `bench.mjs`,
 `cost.mjs`, 2026-11-28, Node 26, macOS, arm64): quality on the 12
-queries of ADR-0036 at 300 and 3,000 items; search time and the heap a
-search adds, median of five runs after one to warm up, for the worst
-queries within the bound, on 5,000 items of 80 words drawn from
-`/usr/share/dict/words` (179,115 distinct words); and whether a word
-of an item with one letter changed finds the item in the first 10 (40
-cases).
+queries of ADR-0036 at 300 and 3,000 items; search time, median of
+five runs after one to warm up, and the heap in use when the search
+returns (a lower bound of its peak), for the worst queries within the
+bound, on 5,000 items of 80 words drawn from `/usr/share/dict/words`
+(179,115 distinct words in the items); and whether a word of an item
+with one letter changed finds the item in the first 10 (40 cases).
 
 ### Option 1: as ADR-0036
 
 - Good: 11/12 and MRR 0.92 at 300 items, 10/12 and 0.88 at 3,000;
   37 of 40 changed words found.
-- Bad: 47 terms of 20 letters took 1,458 ms; 64 terms of one or two
-  letters 511 ms and 159 MB; 64 prefixes of 3 letters 215 ms.
+- Bad: 47 terms of 20 letters took 1,437 ms; 64 terms of one or two
+  letters 462 ms and 159 MB; 64 prefixes of 3 letters 191 ms; a
+  content of 8000 characters 841 ms and 220 MB. (A first draft of
+  this ADR cited 2.3 s from a review; its source could not be found,
+  so the measured figures stand in its place.)
 
 ### Option 2: at most 2 letters
 
-- Good: quality as Option 1; 47 terms of 20 letters took 23 ms.
-- Bad: 64 terms of one or two letters still took 474 ms and 158 MB:
+- Good: quality as Option 1; 47 terms of 20 letters took 22 ms.
+- Bad: 64 terms of one or two letters still took 509 ms and 159 MB:
   the prefix match is the cost there, not the fuzzy one.
 
 ### Option 3: prefix from 3, fuzzy from 5 up to 2 letters
 
 - Good: quality as Option 1; 37 of 40 changed words found; terms of
   one or two letters cost nothing; 22 ms for 47 terms of 20 letters;
-  35 to 45 ms for 64 words of 5 to 8 letters.
-- Bad: 64 prefixes of 3 letters took 180 ms and 76 MB, of 4 letters
-  82 ms; and the losses named under Consequences.
+  34 to 42 ms for 64 words of 5 to 8 letters.
+- Bad: 64 prefixes of 3 letters took 196 ms and 77 MB, of 4 letters
+  79 ms, of 5 letters 92 ms; and the losses named under Consequences.
 
 ### Option 4: as Option 3 with fuzzy 0.2
 
-- Good: 40 of 40 changed words found; 4 to 6 ms for 64 words of 5 to 7
-  letters, since these may differ by only 1 letter; otherwise the cost
-  of Option 3.
+- Good: 40 of 40 changed words found; 4 to 5 ms for 64 words of 5 to 7
+  letters and 44 ms for 64 prefixes of 5, since these may differ by
+  only 1 letter; otherwise the cost of Option 3.
 - Bad: loses the question in a full sentence: 10/12 and MRR 0.85 at
   300 items, 0.83 at 3,000. ADR-0036 had chosen 0.3 over 0.2 for this
   reason.
 
 ### Option 5: no fuzzy matching
 
-- Good: 1 ms or less for every query except prefixes (181 ms for 3
+- Good: 1 ms or less for every query except prefixes (175 ms for 3
   letters, as Option 3).
 - Bad: 10/12 and MRR 0.83; no word with a changed letter found (0 of
   40).
@@ -151,10 +158,11 @@ cases).
 ### Option 6: prefix from 4 letters
 
 - Good: 64 prefixes of 3 letters cost nothing; the worst query, 64
-  prefixes of 4 letters, took 75 ms and 33 MB; 37 of 40 changed words
-  found.
-- Bad: loses the query of a short term ("rel" for "release"): 10/12
-  and MRR 0.83 at 300 items, 9/12 and 0.79 at 3,000.
+  prefixes of 5 letters, took 87 ms and 44 MB; a content of 8000
+  characters of 3-letter prefixes, the check before a write, 4 ms
+  instead of 596 ms; 37 of 40 changed words found.
+- Bad: loses the benchmark query of a short term ("ACL" for "ACLs"):
+  10/12 and MRR 0.83 at 300 items, 9/12 and 0.79 at 3,000.
 
 ## Links
 

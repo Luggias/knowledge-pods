@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks';
 const require = createRequire(new URL('./package.json', import.meta.url));
 const MiniSearch = require('minisearch');
 const { variants } = await import('./variants.mjs');
-if (process.env.VARIANT && !(process.env.VARIANT in variants))
+if (process.env.VARIANT && !Object.hasOwn(variants, process.env.VARIANT))
   throw new Error(`unknown VARIANT; the variants are ${Object.keys(variants).join(', ')}`);
 const FlexSearch = require('flexsearch');
 const { create, insertMultiple, search: oramaSearch } = require('@orama/orama');

@@ -3,7 +3,10 @@
 // (#137). Items: 5,000 of 80 words each, drawn from the system's word
 // list (/usr/share/dict/words, macOS), so that prefixes and fuzzy
 // matches meet a large vocabulary. Each query runs once to warm up,
-// then five times; the median is shown, with the heap the search adds.
+// then five times; the median is shown, with the heap in use when the
+// search returns, against the heap after a collection before it: a
+// lower bound of its peak, since garbage collected during the search
+// is not counted.
 // Run: node --expose-gc --max-old-space-size=8000 cost.mjs
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -26,10 +29,10 @@ const words = new Set(items.flatMap((item) => item.content.split(' ')));
 const fold = (v) => v.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 // The prefixes of `length` letters most indexed words start with.
-const commonPrefixes = (length) => {
-  const count = new Map();
-  for (const w of words) if (w.length > length) count.set(w.slice(0, length), (count.get(w.slice(0, length)) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 64).map(([p]) => p);
+const commonPrefixes = (length, count = 64) => {
+  const counts = new Map();
+  for (const w of words) if (w.length > length) counts.set(w.slice(0, length), (counts.get(w.slice(0, length)) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, count).map(([p]) => p);
 };
 const ofLength = (n) => dict.filter((w) => w.length === n);
 const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -38,8 +41,13 @@ const queries = {
   '64 of 1-2 letters': Array.from({ length: 64 }, (_, i) => letters[i % 36] + (i >= 36 ? letters[i % 26] : '')).join(' '),
   '64 prefixes of 3': commonPrefixes(3).join(' '),
   '64 prefixes of 4': commonPrefixes(4).join(' '),
+  '64 prefixes of 5': commonPrefixes(5).join(' '),
+  '64 prefixes of 6': commonPrefixes(6).join(' '),
   ...Object.fromEntries([5, 6, 7, 8].map((n) => [`64 words of ${n}`, Array.from({ length: 64 }, () => pick(ofLength(n))).join(' ')])),
   '47 of 20 letters': Array.from({ length: 47 }, () => { let w = ''; while (w.length < 20) w += pick(); return w.slice(0, 20); }).join(' '),
+  // The check before a write searches with an item's content: up to
+  // 8000 characters, which no bound on terms covers (task 5.3).
+  'content of 8000: prefixes of 3': commonPrefixes(3, 2000).join(' ').slice(0, 8000),
 };
 // A word of an item with one letter changed: is the item in the first ten?
 const typos = Array.from({ length: 40 }, (_, k) => {
