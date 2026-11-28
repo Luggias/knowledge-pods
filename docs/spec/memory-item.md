@@ -463,6 +463,7 @@ every term of the vocabulary findable in one place.
 | `kp:readingGroupName`, `kp:individualReaders` | Pod layout and documents (`pod-layout.md`, PR #84) | The list of shared topics (ADR-0044) |
 | `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039) |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:source`, `kp:sourceOwner`, `kp:sourcePod` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0055, proposed) | The source list |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 
 `kp:` is the default namespace above. The file names become links once

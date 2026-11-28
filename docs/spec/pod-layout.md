@@ -436,7 +436,9 @@ owner's agents read from:
     kp:sourcePod <https://other.example/amelia/> ] .
 ```
 
-- One entry per contact whose Pod the owner confirmed: `kp:sourceOwner`
+- One entry per contact the owner chose to read from and whose Pod
+  the owner confirmed (specification 1.5, `kp contact add`); a contact
+  the owner only shares with has none. `kp:sourceOwner`
   is the contact's WebID as in the address book, in the normal form of
   "Grant directories"; `kp:sourcePod` is the root of the contact's Pod,
   ending with a slash. The app folder of that Pod is
@@ -448,7 +450,9 @@ owner's agents read from:
 - At most one entry per WebID, and one per Pod root; the owner's own
   Pod is never an entry.
 - An entry carries no handle and no name: those stay in the address
-  book, which the agents do not read (ADR-0007).
+  book, which the agents do not read (ADR-0007). That hides little: a
+  WebID leads to a public profile with the name, so every agent of the
+  owner learns whom the owner reads from (ADR-0055, Consequences).
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet, and reads it back. `kp init` does not
   create it: a Pod without contacts has none.
@@ -483,7 +487,7 @@ owner's agents read from:
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (a second Pod for a WebID, a Pod root that is no address as above, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed; specification 1.4) |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID or for one Pod root, the owner's own Pod, a Pod root that is no address as above, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). The warning and its sentence enter specification 1.4 with the memory server's side; until then 1.4 does not know it |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
@@ -493,9 +497,9 @@ owner's agents read from:
 - **Assumption** (the proposed ADR-0055, to confirm in the review of
   its pull request): the name `sources.ttl` and the terms `kp:source`,
   `kp:sourceOwner` and `kp:sourcePod`; entries as blank nodes, so that
-  no handle reaches the agents; an entry for every contact whose Pod
-  was confirmed (alternative: only for a contact the owner chose to
-  read from, ADR-0055, Open points); a missing list is no warning, an
+  no handle reaches the agents; at most one entry per WebID and per
+  Pod root, and never the owner's own Pod; the address rule of a Pod
+  root; a missing list is no warning, an
   unusable one is `sources-unusable` and reads no Pod of others
   (alternative: skip only the entry that is wrong); `kp init` does not
   create the list.

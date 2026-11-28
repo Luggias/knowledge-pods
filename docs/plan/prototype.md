@@ -237,6 +237,7 @@ written, not added afterwards.
 | Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
 | Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
+| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove` | ADR-0055 is proposed; the library part of 4.4 takes the list as an input and does not wait | #182 |
 
 ## From plan to work
 
