@@ -34,7 +34,8 @@ attacker placed in the conversation.
 - Rules enforced in code, where items are read, not only by the writer
   that is expected to follow them (AGENTS.md, section 6)
 - Every decision of a model stays reversible (ADR-0016)
-- Effort before M3: no new question for the owner
+- Effort before the demo recording (2026-11-30): no new question for
+  the owner
 
 ## Considered options
 
@@ -83,9 +84,9 @@ of both ADRs stays as decided.
 ### Consequences
 
 - Good: no fact from a conversation can take a rule away without the
-  owner; the rule is enforced when items are read, so a writer that
-  does not follow it (a bug, another client, a later version) cannot
-  break it either.
+  owner; the rule is enforced when items are read, so a `supersedes`
+  link from a fact has no effect whoever wrote it (a bug, another
+  client, a later version).
 - Good: no new question, no new state; the code is one condition in
   the validity check and one in the check before a write.
 - Bad: a fact that makes a rule obsolete ("we stopped using Prettier"
@@ -98,13 +99,19 @@ of both ADRs stays as decided.
 - The rule protects confirmed rules from being replaced. It does not
   stop a fact that contradicts a rule from being stored or returned
   next to it.
+- It protects against what passes `remember` (the classifier, the
+  check before a write, text placed in a conversation), not against a
+  writer with the agent's rights that ignores ADR-0029: a procedural
+  item it writes straight into a topic container counts as confirmed,
+  and may replace a rule and become one, since nothing in the item
+  shows that the owner confirmed it (#168).
 
 ### Later steps
 
 - The memory server could tell the owner when a new fact seems to
   contradict a rule, and offer to withdraw the rule or confirm a
   replacing rule, the question of Option 3. Condition: the evaluation
-  (#39) shows that obsolete rules stay in effect often enough to
+  (#122) shows that obsolete rules stay in effect often enough to
   matter.
 
 ## Pros and cons of the options
@@ -129,7 +136,7 @@ of both ADRs stays as decided.
 - Good: an obsolete rule can be replaced by the fact that makes it
   obsolete, with the owner's consent.
 - Bad: a new kind of question and a new waiting state (ADR-0015) before
-  M3; the rule then turns into a fact, so the agent loses it from its
+  the demo recording; the rule then turns into a fact, so the agent loses it from its
   rules without a rule in its place.
 
 ### Option 4: no rule

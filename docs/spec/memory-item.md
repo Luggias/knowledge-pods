@@ -17,6 +17,8 @@ read_when:
 - ADR-0029: the three memory types and what each requires.
 - ADR-0014, ADR-0015: `confirmation` and `releasedAt`.
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
+- ADR-0052 (proposed): a `supersedes` link from an item that is not
+  procedural to a procedural item has no effect.
 - ADR-0026: an item is read as plain JSON with a fixed context and
   validated with Zod.
 - ADR-0030: the placeholder namespace; no

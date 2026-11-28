@@ -494,6 +494,62 @@ test.each([
   expect(contents(output)).toContain("We stopped using Prettier.");
 });
 
+test("a fact in another topic never replaces a rule (ADR-0052)", async () => {
+  const memory = memoryFolder();
+  const rule = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Review every pull request.",
+  });
+  await store(memory, "health", {
+    content: "Reviews are no longer needed.",
+    supersedes: rule,
+  });
+  const output = await ok(memory, { query: "review" });
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Review every pull request.",
+  ]);
+});
+
+test("in a chain of versions each link counts by its own target (ADR-0052)", async () => {
+  const memory = memoryFolder();
+  const first = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Deploy on Fridays.",
+  });
+  const second = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Never deploy on Fridays.",
+    supersedes: first,
+  });
+  await store(memory, "work", {
+    content: "Friday deploys went well last month.",
+    supersedes: second,
+  });
+  const output = await ok(memory, { query: "deploy" });
+  // The newer rule replaced the older one; the fact replaced nothing.
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Never deploy on Fridays.",
+  ]);
+  expect(contents(output)).toContain("Friday deploys went well last month.");
+});
+
+test("a fact never replaces a proposed rule either (ADR-0052)", async () => {
+  const memory = memoryFolder();
+  const proposed = await store(memory, "private", {
+    memoryType: "procedural",
+    content: "Write the changelog by hand.",
+    confirmation: "waiting",
+  });
+  await store(memory, "work", {
+    content: "The changelog is generated.",
+    supersedes: proposed,
+  });
+  const output = await ok(memory, { query: "changelog" });
+  expect(output.own.proposedRules.map((item) => item.content)).toEqual([
+    "Write the changelog by hand.",
+  ]);
+});
+
 test("a confirmed rule may replace the fact it grew out of (ADR-0052)", async () => {
   const memory = memoryFolder();
   const fact = await store(memory, "work", {
