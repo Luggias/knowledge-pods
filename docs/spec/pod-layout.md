@@ -1,5 +1,5 @@
 ---
-summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book and agent documents.
+summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book, the source list (proposed ADR-0055) and agent documents.
 read_when:
   - Reading or writing any document in a Pod, or an ACL.
   - Implementing the owner tool's writes, the memory server's reads, or a reader's discovery.
@@ -441,14 +441,20 @@ owner's agents read from:
   the owner only shares with has none. `kp:sourceOwner`
   is the contact's WebID as in the address book, in the normal form of
   "Grant directories"; `kp:sourcePod` is the root of the contact's Pod,
-  ending with a slash. The app folder of that Pod is
-  `<kp:sourcePod>knowledge-pods/` (ADR-0035).
+  in the same normal form, ending with a slash. The app folder of that
+  Pod is `<kp:sourcePod>knowledge-pods/` (ADR-0035).
+- Of a Pod it names, only containers inside that Pod are read: the
+  topic containers of its app folder that its grant directory lists
+  (`<kp:sourcePod>knowledge-pods/memory/<topic>/`, "Grant
+  directories"). Whatever else a grant directory names is not read.
 - A Pod root is an `https:` address, `http:` only for a server on this
   machine, without a user name, a password, a query or a fragment: the
   rule of the `pod` start value (specification 1.5). The agent's
   signed-in requests go there.
-- At most one entry per WebID, and one per Pod root; the owner's own
-  Pod is never an entry.
+- At most one entry per WebID. No Pod root of an entry lies inside
+  another's or contains it, and none lies inside the owner's own Pod
+  or contains it: compared in the normal form, by path prefix, not
+  only for equality.
 - An entry carries no handle and no name: those stay in the address
   book, which the agents do not read (ADR-0007). That hides little: a
   WebID leads to a public profile with the name, so every agent of the
@@ -487,19 +493,19 @@ owner's agents read from:
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID or for one Pod root, the owner's own Pod, a Pod root that is no address as above, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). The warning and its sentence enter specification 1.4 with the memory server's side; until then 1.4 does not know it |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root not in the normal form or no address as above, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). The warning and its sentence enter specification 1.4 with the memory server's side; until then 1.4 does not know it |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
 
 ## Open points
 
-- **Assumption** (the proposed ADR-0055, to confirm in the review of
-  its pull request): the name `sources.ttl` and the terms `kp:source`,
+- **Assumption** (the proposed ADR-0055, to confirm by Lukas in the
+  review of its pull request): the name `sources.ttl` and the terms `kp:source`,
   `kp:sourceOwner` and `kp:sourcePod`; entries as blank nodes, so that
-  no handle reaches the agents; at most one entry per WebID and per
-  Pod root, and never the owner's own Pod; the address rule of a Pod
-  root; a missing list is no warning, an
+  no handle reaches the agents; at most one entry per WebID, and the
+  prefix rule for Pod roots against each other and the own Pod; the
+  normal form and the address rule of a Pod root; a missing list is no warning, an
   unusable one is `sources-unusable` and reads no Pod of others
   (alternative: skip only the entry that is wrong); `kp init` does not
   create the list.

@@ -30,32 +30,45 @@ agent the memory server signs in as cannot take them from there.
 - Nothing that a project's configuration can change decides which
   server the agent's signed-in requests go to (threat model, the row on
   changed start values; ADR-0039)
-- One writer per document, and the owner's yes for what gives or
-  widens a flow (ADR-0009)
+- What the agents read in `settings/` has one writer, the owner tool
+  (ADR-0035, ADR-0039), and what decides where the agent's requests
+  go is entered only with the owner's confirmation, as the default
+  agent of a contact (ADR-0007)
 - The same on every machine of the user (ADR-0039: what the agents
   read lies in the Pod)
 - The owner's agents learn as little as possible about the owner's
   social graph: "group members and the address book stay owner-only"
-  (ADR-0044), and the address book is the owner's only (ADR-0024)
+  (ADR-0044), and the address book is the owner's only (ADR-0024);
+  and "no new way for agents to read access data" (ADR-0044, after
+  ADR-0005)
 - Effort before the recording of 2026-11-30: the core flow of the demo
   (task D.2) needs a reader's `recall`
 
 ## Considered options
 
-1. A source list: a document in `settings/` of the own Pod with each
-   contact's WebID and Pod root, written by the owner tool and read by
-   the owner's agents
-2. A start value on the machine: a key of the configuration file, or a
+1. A source list: a document in `settings/` of the own Pod with the
+   WebID and Pod root of each contact the owner chose to read from,
+   written by the owner tool and read by the owner's agents
+2. A source list as in Option 1, with an entry for every contact whose
+   Pod the owner confirmed
+3. A start value on the machine: a key of the configuration file, or a
    variable
-3. The Pod taken from each contact's profile (`pim:storage`) whenever
+4. The Pod taken from each contact's profile (`pim:storage`) whenever
    the memory server starts
 
 ## Decision outcome
 
-Chosen option: "Option 1", because it is the only one in which neither
-a variable on the machine nor a profile that someone else writes
-decides where the agent's requests go, and it holds on every machine.
-Both students chose it on 2026-11-28 (#182).
+Chosen option: "Option 1". A source list in the own Pod is the only
+way in which neither a variable on the machine nor a profile that
+someone else writes decides where the agent's requests go, and it
+holds on every machine; both students chose it on 2026-11-28 (#182,
+there in the form of Option 2: "one entry per contact"). That only the
+contacts the owner chose to read from get an entry (Option 1 over
+Option 2) is Amelia's choice of the same day, after a review of this
+ADR showed the conflict with ADR-0044 (below); **Lukas confirms it in
+the review of this ADR**. The two rules on `kp contact add` and
+removing a contact are Lukas's points in #182 ("could propose" taken
+as a rule), which Amelia agreed to.
 
 - The Pods of others that the owner's agents read from are named in
   the source list, a document in `settings/` of the owner's own Pod.
@@ -85,12 +98,19 @@ owner-only; the address book is never copied". The source list copies
 a part of the address book, the WebID and the Pod of each contact the
 owner reads from, to where every agent of the owner reads. That
 cannot be avoided for a contact that shares something: `recall` names
-the owner of every item of someone else (ADR-0012), so the agents and
-the model learn that contact anyway. It can be avoided for every other
-contact, which is why an entry needs the owner's choice to read from
-that contact and is not made for every contact. ADR-0044's rules on
-the list of shared topics stay as decided; this ADR does not amend
-them, and it names what it costs under Consequences and Limits.
+the owner of every item of someone else (specification 1.4,
+`others[].owner`), so the agents and the model learn that contact
+anyway. It can be avoided for every other contact, which is why an
+entry needs the owner's choice to read from that contact. The source
+list is no access data in the sense of ADR-0044's driver "no new way
+for agents to read access data": it decides nothing about access and
+names nobody who reads the owner's Pod, only Pods the owner reads
+from. ADR-0044's rules stay as decided; this ADR does not amend them.
+Its summary ("the owner's agents learn group names, never members or
+contacts") is no longer true in its last word once this ADR is
+accepted, and is not changed by it; ADR-0035's table of what
+`settings/` holds is not either. The costs stand under Consequences
+and Limits.
 
 For the recording of 2026-11-30, as agreed in #182: until `kp contact
 add` writes the source list, the owners of the demo Pods write theirs
@@ -109,8 +129,10 @@ and the last rule:
 > server by hand.
 
 They now read: which Pods a reader asks is named in the reader's
-source list, which the owner tool writes when a contact is added and
-the owner confirmed the contact's Pod. Every other rule of ADR-0004
+source list, which the owner tool writes for each contact the owner
+chose to read from, with the Pod the owner confirmed (and, for the
+recording of 2026-11-30 only, the owner by hand, as stated above).
+Every other rule of ADR-0004
 stays as decided; its open point on how a reader learns which Pods
 concern it beyond that (#152) stays open.
 
@@ -146,9 +168,18 @@ their words; the status and the notes say where the rule now stands.
 ### Limits
 
 - Nothing ties an entry's WebID to its Pod beyond the owner's
-  confirmation. An entry with one person's WebID and another server's
-  root makes that server's items come back as that person's data. They
-  stay marked as data of someone else (ADR-0012).
+  confirmation: neither the contact's profile nor the Pod is asked
+  whether the Pod is that contact's (a check when the Pod is entered
+  was not weighed; Later steps). An entry with one person's WebID and
+  another server's root makes that server's items come back as that
+  person's data, under the trust that person's name carries. They stay
+  marked as data of someone else (ADR-0012), and only containers
+  inside that entry's own Pod are read (specification 1.2): a wrong
+  entry cannot make the agent read the owner's own Pod or a third
+  Pod's containers as that contact's.
+- A list written by hand (the recording) or through a shell never
+  passes the check that each Pod is a Pod root; when it is read, only
+  its form is checked.
 - Every Pod in the list receives the signed-in requests of the agent
   the session runs as, on every `recall`. The access token is bound to
   the session's key and cannot be used elsewhere (ADR-0008), and the
@@ -156,15 +187,18 @@ their words; the status and the notes say where the rule now stands.
   listed contact learns that agent's WebID, also a role agent's that
   the contact was never shown (ADR-0007), and when the user recalls.
 - The Pod and the WebID of a listed contact whose Pod cannot be read
-  reach the tool result of `recall` (`unreachable`, specification
-  1.4), and with it the model and its provider, also when that contact
+  reach the tool result of `recall` (`unreachable`, in the form that
+  #184 gives specification 1.4), and with it the model and its provider, also when that contact
   shares nothing. ADR-0044 keeps its entries out of tool results; this
   list cannot, without hiding that an answer is missing.
 - A session with a shell can enter a Pod: the person's secret lies in
   the keychain, so it can run `kp contact add` with the flags that
   stand for the owner's answers (ADR-0031; ADR-0039 says the same of
-  `kp config set`). Unlike a variable, such an entry holds on every
-  machine. That the agents themselves cannot write the list is
+  `kp config set`). Code that a project's MCP configuration runs in a
+  server (for example through `NODE_OPTIONS`, threat model) can do the
+  same. Unlike a variable, such an entry holds on every machine; the
+  boundary is the harness, which asks before it starts a server from a
+  project's configuration. That the agents themselves cannot write the list is
   enforced by the Solid server, through the ACL of `settings/`.
 - A contact's profile can name the Pod of someone else. The owner
   confirms an address, not whose Pod it is; the check that the address
@@ -175,6 +209,15 @@ their words; the status and the notes say where the rule now stands.
 
 ### Later steps
 
+- A check when a Pod is entered: the owner tool asks the contact's
+  profile whether it names that Pod (`pim:storage`), and the Pod
+  whether its owner is that WebID, and warns when not. Condition: the
+  evaluation shows wrong entries, or the source list is filled from
+  something else than the owner's typing.
+- The contact agent (after the prototype, ADR-0018) reads `settings/`
+  as every agent of the owner does, so it would learn the source list
+  while it handles requests of others. Condition: when the contact
+  agent is built, its rights on `settings/` are weighed.
 - Notifications (ADR-0004, Later steps): the owner's side tells a
   reader that a grant directory changed, and with it which Pods
   concern the reader. Condition: after the prototype, with the inbox
@@ -199,17 +242,30 @@ their words; the status and the notes say where the rule now stands.
 
 ## Pros and cons of the options
 
-### Option 1: a source list in the own Pod
+### Option 1: a source list, only the contacts the owner reads from
 
 - Good: written by the one writer of the Pod's settings, with the
   owner's confirmation; no variable can change it.
 - Good: the same on every machine.
+- Good: a contact the owner only shares with stays unknown to the
+  agents, as ADR-0044 wants.
 - Bad: one more document to keep in step with the address book.
-- Bad: the owner's agents learn the contacts that have an entry,
-  against the driver of ADR-0044; lessened, not removed, by entering
-  only the contacts the owner reads from.
+- Bad: the agents still learn the contacts that have an entry, against
+  the driver of ADR-0044.
+- Bad: one more question in `kp contact add`; a contact that starts to
+  share later is not read until the owner says yes for it.
 
-### Option 2: a start value on the machine
+### Option 2: a source list with every confirmed contact
+
+- Good: as Option 1, without the question; a contact that starts to
+  share is read at once.
+- Bad: every agent, and the model behind it, learns every contact
+  whose Pod was confirmed, also one that shares nothing, against the
+  driver of ADR-0044 for no gain.
+- Bad: every `recall` asks the Pod of every such contact, and its
+  address reaches the tool result whenever it does not answer.
+
+### Option 3: a start value on the machine
 
 - Good: the least to build: one key and one variable.
 - Bad: kept per machine; a second machine reads nothing of others
@@ -219,7 +275,7 @@ their words; the status and the notes say where the rule now stands.
   covers the own Pod only (specification 1.4).
 - Bad: changes the start values that ADR-0039 lists.
 
-### Option 3: the Pod from the contact's profile at every start
+### Option 4: the Pod from the contact's profile at every start
 
 - Good: nothing to keep; a contact that moves its Pod is followed.
 - Bad: the agent cannot read the address book, so it needs a list of
