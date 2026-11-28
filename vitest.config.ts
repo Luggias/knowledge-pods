@@ -20,5 +20,9 @@ export default defineConfig({
     include: ["packages/*/src/**/*.test.ts", "test/**/*.test.ts"],
     // One fresh Solid server per test run (ADR-0021).
     globalSetup: ["./test/solid-server.ts"],
+    // Every test file shares that one server, so a test that sets up a
+    // Pod can take several times as long in a full run as alone; one
+    // bound for all files, well above the slowest test.
+    testTimeout: 20_000,
   },
 });
