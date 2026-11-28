@@ -161,8 +161,14 @@ test("a directory with no container left is deleted, and then answers as any oth
   expect(
     await readGrantDirectory(sessions.owner.fetch, kp, reader.agent),
   ).toEqual({ status: "none" });
-  // Specification 1.2: an agent without grants gets 403 signed in.
+  // Specification 1.2: an agent without grants gets 403 signed in,
+  // which the reader reads as no grant.
   expect(await status(sessions.readerAgent, url)).toBe(403);
+  expect(
+    await readGrantDirectory(sessions.readerAgent.fetch, kp, reader.agent, {
+      asReader: true,
+    }),
+  ).toEqual({ status: "none" });
 });
 
 test.each([
@@ -653,39 +659,49 @@ test("a rewrite whose ACL cannot be read passes the failure on, as nothing was w
   expect(seen.filter((s) => s.startsWith("PUT"))).toEqual([]);
 });
 
+// Measured only against this stand-in: whether Community Solid Server
+// keeps an ACL whose resource was deleted is not verified.
 test("a stale ACL left at a new directory's address is put right before the document", async () => {
   const url = await grantDirectoryUrl(fakeKp, reader.agent);
-  const seen: string[] = [];
-  let aclWritten = false;
-  let docWritten = false;
-  const fetchFn = scripted((method, address) => {
+  const stored = new Map<string, string>([
+    [
+      `${url}.acl`,
+      `<#all> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agentClass> <http://xmlns.com/foaf/0.1/Agent> .`,
+    ],
+  ]);
+  const puts: string[] = [];
+  const fetchFn: typeof fetch = (input, init) => {
+    const address = target(input);
+    const method = init?.method ?? "GET";
     if (method === "PUT") {
-      if (address === url) docWritten = true;
-      else aclWritten = true;
-      return new Response(null, { status: 201 });
+      puts.push(address);
+      stored.set(address, typeof init?.body === "string" ? init.body : "");
+      return Promise.resolve(new Response(null, { status: 201 }));
     }
     if (method === "HEAD")
-      return new Response(null, {
-        status: 200,
-        headers: { link: `<${url}.acl>; rel="acl"` },
-      });
-    if (address === `${url}.acl` && !aclWritten)
-      return turtle(
-        `<#all> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agentClass> <http://xmlns.com/foaf/0.1/Agent> .`,
-        '"old"',
+      return Promise.resolve(
+        new Response(null, {
+          status: stored.has(address) ? 200 : 404,
+          headers: { link: `<${url}.acl>; rel="acl"` },
+        }),
       );
-    if (address === url && !docWritten)
-      return new Response(null, { status: 404 });
-    return new Response(null, { status: 404 });
-  }, seen);
-  await writeGrantDirectory(fetchFn, {
-    kp: fakeKp,
-    owner: fakeOwner,
-    ...reader,
-    containers: [`${fakeKp}memory/food/`],
-    basedOn: "none",
-  });
-  expect(seen.filter((s) => s.startsWith("PUT"))[0]).toBe(`PUT ${url}.acl`);
+    const body = stored.get(address);
+    return Promise.resolve(
+      body === undefined
+        ? new Response(null, { status: 404 })
+        : turtle(body, `"${puts.length}"`),
+    );
+  };
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "written" });
+  expect(puts).toEqual([`${url}.acl`, url]);
 });
 
 test("an ACL read back otherwise than written is not-confirmed", async () => {

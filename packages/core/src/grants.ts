@@ -7,6 +7,7 @@
 // checks the topic's ACL on every request.
 import { Parser } from "n3";
 import { appFolder, notInIri, webId } from "./iri.js";
+import { isTopicIdentifier } from "./item.js";
 import { read, type Refusal } from "./solid.js";
 
 const kpNs = "https://knowledge-pods.example/vocab#";
@@ -38,21 +39,29 @@ export async function grantDirectoryUrl(
  * (ADR-0035, ADR-0045). A grant directory names nothing else.
  */
 export function isGrantedContainer(kp: string, url: string): boolean {
-  const prefix = `${kp}memory/`;
+  const prefix = `${appFolder(kp)}memory/`;
   const topic = url.startsWith(prefix) ? url.slice(prefix.length) : "";
   return (
     !notInIri.test(url) &&
-    /^[a-z][a-z0-9-]{0,39}\/$/.test(topic) &&
-    topic !== "private/"
+    topic.endsWith("/") &&
+    isTopicIdentifier(topic.slice(0, -1))
   );
 }
 
 export type GrantDirectoryRead =
   /**
-   * `etag` is null when the server sends none; such a directory cannot
-   * be rewritten on a condition.
+   * `containers` are the topic containers of this app folder it names;
+   * `ignored` counts the other addresses it names, which a hand edit put
+   * there and which the owner tool reports (task 5.1). `etag` is null
+   * when the server sends none; such a directory cannot be rewritten on
+   * a condition.
    */
-  | { status: "ok"; containers: string[]; etag: string | null }
+  | {
+      status: "ok";
+      containers: string[];
+      ignored: number;
+      etag: string | null;
+    }
   /** The agent has no grant directory: it reads nothing in this Pod. */
   | { status: "none" }
   | Refusal;
@@ -61,25 +70,34 @@ export type GrantDirectoryRead =
  * Reads the topic containers a grant directory names, and its version.
  * Only topic containers of this app folder are kept: a hand edit could
  * name any address, and a reader would send its signed-in fetch there.
+ * With `asReader`, signed in as the agent itself: an agent without
+ * grants gets 403 (specification 1.2), which then also means none. The
+ * owner may read every directory, so for the owner 403 stays a refusal.
  */
 export async function readGrantDirectory(
   fetchFn: typeof fetch,
   kp: string,
   agent: string,
+  options: { asReader?: boolean } = {},
 ): Promise<GrantDirectoryRead> {
   const url = await grantDirectoryUrl(kp, agent);
   const result = await read(fetchFn, url, { accept: turtleType });
-  if (result.status === "not-found") return { status: "none" };
+  if (
+    result.status === "not-found" ||
+    (result.status === "forbidden" && options.asReader === true)
+  )
+    return { status: "none" };
   if (result.status !== "ok") return result;
   const containers = containersOf(result.body, url);
   // A body that is no Turtle is the refusal `failed`, as in `list`: read
   // as an empty directory, it would look like no grant.
   if (containers === null) return { status: "failed", httpStatus: 200 };
+  const named = [...new Set(containers)];
+  const granted = named.filter((c) => isGrantedContainer(kp, c));
   return {
     status: "ok",
-    containers: [
-      ...new Set(containers.filter((c) => isGrantedContainer(kp, c))),
-    ],
+    containers: granted,
+    ignored: named.length - granted.length,
     etag: result.etag,
   };
 }

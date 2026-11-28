@@ -144,10 +144,10 @@ const uncertain = (result: { status: string; httpStatus?: number }) =>
  * directory, as specification 1.2 asks. Signed in as the owner. A new
  * directory is written before its ACL: until then it inherits the
  * owner-only ACL of `grants/` (specification 1.2), so this holds only
- * while `grants/` has no ACL of its own and no ACL of an earlier
- * directory at that address was left behind; an owner who widened
- * either by hand widened the new directory too, until its ACL is
- * written. An existing one gets its ACL put right first, so that an
+ * while `grants/` has no ACL of its own; an owner who widened it by
+ * hand widened the new directory too, until its ACL is written. An ACL
+ * of an earlier directory left at that address is put right before the
+ * document is written. An existing one gets its ACL put right first, so that an
  * ACL changed by hand never shows new containers to someone it should
  * not.
  */
@@ -265,6 +265,9 @@ export async function writeGrantDirectory(
       contentType: turtleType,
       ifNoneMatch: "*",
     });
+    // After the stale ACL was put right, the write did change something,
+    // so even a definite refusal of the document leaves it not-confirmed;
+    // the next read shows the state.
     if (written.status !== "written")
       return fixStale || uncertain(written)
         ? { status: "not-confirmed" }

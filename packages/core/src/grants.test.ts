@@ -3,7 +3,11 @@
 // and the topic containers it names. In core, so that the owner tool
 // that writes it and the reader's recall (task 4.4) use one rule.
 import { expect, test } from "vitest";
-import { grantDirectoryUrl, readGrantDirectory } from "./grants.js";
+import {
+  grantDirectoryUrl,
+  isGrantedContainer,
+  readGrantDirectory,
+} from "./grants.js";
 
 const kp = "https://pod.example/julia/knowledge-pods/";
 const agent = "https://server.example/amelia/knowledge-pods/agents/default#id";
@@ -58,6 +62,7 @@ test("a directory is read with its version", async () => {
   expect(read).toEqual({
     status: "ok",
     containers: [`${kp}memory/food/`],
+    ignored: 0,
     etag: '"v1"',
   });
 });
@@ -79,7 +84,7 @@ test("only topic containers of this app folder, named by the directory itself, a
       turtle(
         [
           "@prefix kp: <https://knowledge-pods.example/vocab#> .",
-          `<> kp:grantedContainer <${kp}memory/food/>, "text", [],`,
+          `<> kp:grantedContainer <${kp}memory/food/>, <${kp}memory/food/>, "text", [],`,
           "  <https://elsewhere.example/x/knowledge-pods/memory/food/>,",
           `  <${kp}memory/private/>, <${kp}memory/food/item.jsonld>,`,
           `  <${kp}settings/>, <${kp}memory/Food/> .`,
@@ -93,6 +98,28 @@ test("only topic containers of this app folder, named by the directory itself, a
   expect(read.status === "ok" && read.containers).toEqual([
     `${kp}memory/food/`,
   ]);
+  // The owner sees that the stored document names more (task 5.1): the
+  // foreign address, private/, the item, settings/ and Food/.
+  expect(read.status === "ok" && read.ignored).toBe(5);
+});
+
+test("signed in as a reader, 403 means no grant, as specification 1.2 says", async () => {
+  const forbidden = answering(() => new Response(null, { status: 403 }));
+  expect(
+    await readGrantDirectory(forbidden, kp, agent, { asReader: true }),
+  ).toEqual({ status: "none" });
+  // For the owner, 403 stays what it is: the owner may read every one.
+  expect(await readGrantDirectory(forbidden, kp, agent)).toEqual({
+    status: "forbidden",
+  });
+});
+
+test("whether an address is a topic container depends on a valid app folder", () => {
+  expect(isGrantedContainer(kp, `${kp}memory/food/`)).toBe(true);
+  expect(() => isGrantedContainer("", "memory/food/")).toThrow(TypeError);
+  expect(() => isGrantedContainer(`${kp}?`, `${kp}?memory/food/`)).toThrow(
+    TypeError,
+  );
 });
 
 test("a directory that is no Turtle is a failed read, not an empty one", async () => {
