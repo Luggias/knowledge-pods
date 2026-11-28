@@ -77,8 +77,7 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   running the command that made the change again completes it, the
   opposite command (`kp group member remove`) takes it back. An
   individual reader's grant `adding` asks nothing: it is reported, and
-  only `kp share add` completes it ("Sharing", below; ADR-0054,
-  proposed). Removals are completed without asking.
+  only `kp share add` completes it ("Sharing", below; ADR-0054). Removals are completed without asking.
 - With `--json`, a command that fails (exit 1 or 2) prints
   `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
   where the error table names them (`items` for `decision-needed`).
@@ -836,7 +835,6 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
   0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045, 0054
-  (proposed)
 - Specifications 1.1, 1.2, 1.3 and 1.4
 - Plan task 5.6 (groups, M4)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)

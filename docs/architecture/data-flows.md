@@ -9,8 +9,8 @@ read_when:
 
 > **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0017 are
 > accepted.
-> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed,
-> as is ADR-0054 (the sharing record), named where it applies;
+> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
+> ADR-0054 (the sharing record) is named where it applies;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
