@@ -5,7 +5,7 @@ import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
-import { aclAddress, list, read, write } from "./solid.js";
+import { aclAddress, list, read, remove, write } from "./solid.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -187,6 +187,40 @@ test("write with ifNoneMatch creates a resource but never replaces one", async (
   expect(after.status === "ok" && after.body).toBe("first");
 });
 
+test("remove with the current ETag deletes the resource", async () => {
+  const url = `${unique()}note.txt`;
+  await write(ownerFetch, url, "one", { contentType: "text/plain" });
+  const current = await read(ownerFetch, url);
+  if (current.status !== "ok" || current.etag === null)
+    throw new Error("no version");
+  expect(await remove(ownerFetch, url, { ifMatch: current.etag })).toEqual({
+    status: "deleted",
+  });
+  expect((await read(ownerFetch, url)).status).toBe("not-found");
+});
+
+test("remove with an outdated ETag reports a change elsewhere and deletes nothing", async () => {
+  const url = `${unique()}note.txt`;
+  await write(ownerFetch, url, "one", { contentType: "text/plain" });
+  const first = await read(ownerFetch, url);
+  if (first.status !== "ok" || first.etag === null)
+    throw new Error("no version");
+  await write(ownerFetch, url, "two", { contentType: "text/plain" });
+  expect(await remove(ownerFetch, url, { ifMatch: first.etag })).toEqual({
+    status: "changed-elsewhere",
+  });
+  const after = await read(ownerFetch, url);
+  expect(after.status === "ok" && after.body).toBe("two");
+});
+
+test("remove of a missing resource and of a forbidden one are refusals", async () => {
+  const url = `${unique()}note.txt`;
+  expect(await remove(ownerFetch, url)).toEqual({ status: "not-found" });
+  await write(ownerFetch, url, "one", { contentType: "text/plain" });
+  expect(await remove(readerFetch, url)).toEqual({ status: "forbidden" });
+  expect((await read(ownerFetch, url)).status).toBe("ok");
+});
+
 test("an address that is no http(s) address is thrown, whatever the fetch", async () => {
   const options = { contentType: "text/plain" };
   for (const fetchFn of [globalThis.fetch, ownerFetch]) {
@@ -195,6 +229,7 @@ test("an address that is no http(s) address is thrown, whatever the fetch", asyn
       write(fetchFn, "ftp://example.org/a", "a", options),
     ).rejects.toThrow(TypeError);
     await expect(list(fetchFn, "nonsense/")).rejects.toThrow(TypeError);
+    await expect(remove(fetchFn, "nonsense")).rejects.toThrow(TypeError);
   }
 });
 

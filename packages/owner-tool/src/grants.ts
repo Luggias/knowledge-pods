@@ -5,9 +5,15 @@
 // everything and that agent and the person it belongs to read it. It
 // decides nothing: the Solid server checks the topic's ACL on every
 // request, so a container listed by mistake is refused anyway.
-import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
+import {
+  aclAddress,
+  read,
+  remove,
+  write,
+  type Refusal,
+} from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
-import { notInIri, webId } from "./iri.js";
+import { appFolder, notInIri, webId } from "./iri.js";
 
 const namedNode = (iri: string) => DataFactory.namedNode(iri);
 const quad = (
@@ -19,7 +25,6 @@ const aclNs = "http://www.w3.org/ns/auth/acl#";
 const kpNs = "https://knowledge-pods.example/vocab#";
 const rdfType = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
 const turtleType = "text/turtle";
-const noRedirect = { redirect: "manual" } as const;
 
 /**
  * The address of the grant directory of `agent` in the app folder `kp`.
@@ -38,7 +43,7 @@ export async function grantDirectoryUrl(
   const hash = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  return `${kp}grants/${hash}.ttl`;
+  return `${appFolder(kp)}grants/${hash}.ttl`;
 }
 
 // A topic container of this app folder: one segment directly in
@@ -71,14 +76,14 @@ export async function readGrantDirectory(
   const result = await read(fetchFn, url, { accept: turtleType });
   if (result.status === "not-found") return { status: "none" };
   if (result.status !== "ok") return result;
-  return {
-    status: "ok",
-    containers: containersOf(result.body, url),
-    etag: result.etag,
-  };
+  const containers = containersOf(result.body, url);
+  // A body that is no Turtle is the refusal `failed`, as in `list` of
+  // core: read as an empty directory, it would look like no grant.
+  if (containers === null) return { status: "failed", httpStatus: 200 };
+  return { status: "ok", containers, etag: result.etag };
 }
 
-function containersOf(turtle: string, url: string): string[] {
+function containersOf(turtle: string, url: string): string[] | null {
   try {
     return new Parser({ baseIRI: url })
       .parse(turtle)
@@ -89,7 +94,7 @@ function containersOf(turtle: string, url: string): string[] {
       )
       .map((q) => q.object.value);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -116,7 +121,11 @@ export type GrantDirectoryWrite =
   | { status: "deleted" }
   /** The directory changed since the version the write was based on. */
   | { status: "changed-elsewhere" }
-  /** Written, but what was read back differs or could not be read. */
+  /**
+   * Maybe written: the answer did not arrive or was a server error, or
+   * what was read back differs or could not be read. Read again before
+   * the next write.
+   */
   | { status: "not-confirmed" }
   | Refusal;
 
@@ -175,13 +184,22 @@ function aclQuads(
   ];
 }
 
+// An answer that leaves open whether the server carried out the write:
+// none arrived, or a server error. Refusals the server gives before it
+// acts (401, 403, 404, 412) stay what they are.
+const uncertain = (result: { status: string; httpStatus?: number }) =>
+  result.status === "unreachable" ||
+  (result.status === "failed" && (result.httpStatus ?? 0) >= 500);
+
 /**
  * Writes an agent's grant directory and its ACL, only on the version it
  * is based on, and reads both back; with no container it deletes the
- * directory, as specification 1.2 asks. Signed in as the owner. The
- * document is written before its ACL: until then it inherits the
- * owner-only ACL of `grants/`, so it is never readable by more than it
- * should be.
+ * directory, as specification 1.2 asks. Signed in as the owner. A new
+ * directory is written before its ACL: until then it inherits the
+ * owner-only ACL of `grants/`. An existing one gets its ACL put right
+ * first, so that an ACL changed by hand never shows new containers to
+ * someone it should not. Either way it is never readable by more than
+ * it should be because of this write.
  */
 export async function writeGrantDirectory(
   fetchFn: typeof fetch,
@@ -190,31 +208,30 @@ export async function writeGrantDirectory(
   const owner = webId(options.owner);
   const agent = webId(options.agent);
   const person = webId(options.person);
+  if (agent === owner || person === owner)
+    throw new TypeError("the owner is never the reader of a grant directory");
   const containers = [
     ...new Set(options.containers.map((c) => grantedContainer(options.kp, c))),
   ].sort();
   const url = await grantDirectoryUrl(options.kp, agent);
 
-  if (options.basedOn !== "none") {
-    // Community Solid Server 7.3.0 creates a missing resource whatever
-    // If-Match says, so a directory deleted since it was read would come
-    // back; it is checked first.
-    const current = await read(fetchFn, url, { accept: turtleType });
-    if (current.status === "not-found") return { status: "changed-elsewhere" };
-    if (current.status !== "ok") return current;
-  }
+  // Community Solid Server 7.3.0 creates a missing resource whatever
+  // If-Match says, so a directory deleted since it was read would come
+  // back; and a delete with no version would remove one written since.
+  // Whether it exists is checked first.
+  const current = await read(fetchFn, url, { accept: turtleType });
+  if (current.status !== "ok" && current.status !== "not-found") return current;
+  if ((current.status === "ok") !== (options.basedOn !== "none"))
+    return { status: "changed-elsewhere" };
 
   if (containers.length === 0) {
     if (options.basedOn === "none") return { status: "deleted" };
-    const response = await fetchFn(url, {
-      ...noRedirect,
-      method: "DELETE",
-      headers: { "if-match": options.basedOn.etag },
+    const removed = await remove(fetchFn, url, {
+      ifMatch: options.basedOn.etag,
     });
-    await response.body?.cancel();
-    if (response.status === 412) return { status: "changed-elsewhere" };
-    if (response.ok || response.status === 404) return { status: "deleted" };
-    return { status: "failed", httpStatus: response.status };
+    if (removed.status === "deleted" || removed.status === "not-found")
+      return { status: "deleted" };
+    return uncertain(removed) ? { status: "not-confirmed" } : removed;
   }
 
   const document = await serialise(
@@ -223,34 +240,43 @@ export async function writeGrantDirectory(
     ),
     url,
   );
+  // The ACL of specification 1.2 lies at `<name>.ttl.acl`; an ACL the
+  // server links elsewhere could be another resource's, and is left.
+  const aclUrl = `${url}.acl`;
+  const acl = await serialise(
+    aclQuads(aclUrl, url, owner, [...new Set([agent, person])]),
+    aclUrl,
+  );
+  const putAcl = async (): Promise<boolean> => {
+    const address = await aclAddress(fetchFn, url);
+    if (address.status !== "ok" || address.url !== aclUrl) return false;
+    const now = await read(fetchFn, aclUrl, { accept: turtleType });
+    if (
+      now.status === "ok" &&
+      canonical(now.body, aclUrl) === canonical(acl, aclUrl)
+    )
+      return true;
+    const written = await write(fetchFn, aclUrl, acl, {
+      contentType: turtleType,
+      ...(now.status === "ok" && now.etag !== null
+        ? { ifMatch: now.etag }
+        : { ifNoneMatch: "*" as const }),
+    });
+    return written.status === "written";
+  };
+
+  if (options.basedOn !== "none" && !(await putAcl()))
+    return { status: "not-confirmed" };
   const written = await write(fetchFn, url, document, {
     contentType: turtleType,
     ...(options.basedOn === "none"
       ? { ifNoneMatch: "*" as const }
       : { ifMatch: options.basedOn.etag }),
   });
-  if (written.status !== "written") return written;
-
-  const address = await aclAddress(fetchFn, url);
-  if (address.status !== "ok") return { status: "not-confirmed" };
-  const aclUrl = address.url;
-  const acl = await serialise(
-    aclQuads(aclUrl, url, owner, [...new Set([agent, person])]),
-    aclUrl,
-  );
-  const aclNow = await read(fetchFn, aclUrl, { accept: turtleType });
-  if (
-    aclNow.status !== "ok" ||
-    canonical(aclNow.body, aclUrl) !== canonical(acl, aclUrl)
-  ) {
-    const aclWritten = await write(fetchFn, aclUrl, acl, {
-      contentType: turtleType,
-      ...(aclNow.status === "ok" && aclNow.etag !== null
-        ? { ifMatch: aclNow.etag }
-        : { ifNoneMatch: "*" as const }),
-    });
-    if (aclWritten.status !== "written") return { status: "not-confirmed" };
-  }
+  if (written.status !== "written")
+    return uncertain(written) ? { status: "not-confirmed" } : written;
+  if (options.basedOn === "none" && !(await putAcl()))
+    return { status: "not-confirmed" };
 
   const docBack = await read(fetchFn, url, { accept: turtleType });
   const aclBack = await read(fetchFn, aclUrl, { accept: turtleType });

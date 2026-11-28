@@ -24,3 +24,23 @@ export function webId(value: string): string {
     );
   return value;
 }
+
+// The app folder as given: an http or https address ending with
+// `knowledge-pods/`, written as the URL parser writes it, with no query
+// or fragment. A bare `?` or `#` leaves the parser's search and hash
+// empty but stays in the address, so the address is compared with its
+// origin and path, not with those two.
+export function appFolder(kp: string): string {
+  const parsed = URL.canParse(kp) ? new URL(kp) : null;
+  if (
+    notInIri.test(kp) ||
+    parsed === null ||
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    kp !== `${parsed.origin}${parsed.pathname}` ||
+    !parsed.pathname.endsWith("/knowledge-pods/")
+  )
+    throw new TypeError(
+      "the app folder must be an address ending in knowledge-pods/",
+    );
+  return kp;
+}

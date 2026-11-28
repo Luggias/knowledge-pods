@@ -54,14 +54,18 @@ test("the address of a grant directory is the SHA-256 of the agent's WebID", asy
   const kp = "https://pod.example/julia/knowledge-pods/";
   const agent =
     "https://server.example/amelia/knowledge-pods/agents/default#id";
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(agent),
+  // Computed apart from the code, with shasum -a 256.
+  expect(await grantDirectoryUrl(kp, agent)).toBe(
+    `${kp}grants/ca9d294a22450d8d2049b2af66cde9f58a5b11c77851fc8b089b504750a70492.ttl`,
   );
-  const hash = [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  expect(await grantDirectoryUrl(kp, agent)).toBe(`${kp}grants/${hash}.ttl`);
+});
+
+test.each([
+  ["a bare question mark", "https://pod.example/julia/knowledge-pods/?"],
+  ["a bare hash", "https://pod.example/julia/knowledge-pods/#"],
+  ["another last segment", "https://pod.example/julia/other/"],
+])("an app folder with %s is refused", async (_, kp) => {
+  await expect(grantDirectoryUrl(kp, reader.agent)).rejects.toThrow(TypeError);
 });
 
 test.each([
@@ -173,6 +177,13 @@ test.each([
   ["the private container", "private"],
   ["a document, not a container", "memory/food/item.jsonld"],
   ["an address outside memory/", "settings/"],
+  ["memory/ itself", "memory/"],
+  ["a container without its slash", "memory/food"],
+  ["a container below a topic", "memory/food/sub/"],
+  ["a topic in capitals", "memory/Food/"],
+  ["a container with a query", "memory/food/?x"],
+  ["a container with a fragment", "memory/food/#x"],
+  ["a dot segment", "memory/../settings/"],
 ])(
   "a directory naming %s is refused before anything is written",
   async (_, container) => {
@@ -197,5 +208,217 @@ test.each([
       }),
     ).rejects.toThrow(TypeError);
     expect(sent).toBe(false);
+  },
+);
+
+test("the agent and its person read the directory with their own sign-in; others are refused", async () => {
+  const kp = await appFolder();
+  await writeGrantDirectory(sessions.owner.fetch, {
+    kp,
+    owner: accounts.owner.webId,
+    ...reader,
+    containers: [`${kp}memory/food/`],
+    basedOn: "none",
+  });
+
+  for (const session of [sessions.readerAgent, sessions.reader]) {
+    const read = await readGrantDirectory(session.fetch, kp, reader.agent);
+    expect(read.status === "ok" && read.containers).toEqual([
+      `${kp}memory/food/`,
+    ]);
+  }
+  expect(
+    await readGrantDirectory(sessions.member.fetch, kp, reader.agent),
+  ).toEqual({ status: "forbidden" });
+  expect(await readGrantDirectory(fetch, kp, reader.agent)).toEqual({
+    status: "unauthorized",
+  });
+});
+
+test("deleting with no version read, while a directory exists, changes nothing", async () => {
+  const kp = await appFolder();
+  const options = { kp, owner: accounts.owner.webId, ...reader };
+  await writeGrantDirectory(sessions.owner.fetch, {
+    ...options,
+    containers: [`${kp}memory/food/`],
+    basedOn: "none",
+  });
+
+  expect(
+    await writeGrantDirectory(sessions.owner.fetch, {
+      ...options,
+      containers: [],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+  const now = await readGrantDirectory(sessions.owner.fetch, kp, reader.agent);
+  expect(now.status === "ok" && now.containers.length).toBe(1);
+});
+
+test("on a rewrite the ACL is put right before the document, so a wrong reader never sees new containers", async () => {
+  const kp = await appFolder();
+  const options = { kp, owner: accounts.owner.webId, ...reader };
+  await writeGrantDirectory(sessions.owner.fetch, {
+    ...options,
+    containers: [`${kp}memory/food/`],
+    basedOn: "none",
+  });
+  const url = await grantDirectoryUrl(kp, reader.agent);
+  // A hand edit lets the member read the directory too.
+  const widened = await sessions.owner.fetch(`${url}.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix acl: <http://www.w3.org/ns/auth/acl#> .",
+      `<#owner> a acl:Authorization ; acl:agent <${accounts.owner.webId}> ;`,
+      `  acl:accessTo <${url}> ; acl:mode acl:Read, acl:Write, acl:Control .`,
+      `<#reader> a acl:Authorization ; acl:agent <${accounts.member.webId}> ;`,
+      `  acl:accessTo <${url}> ; acl:mode acl:Read .`,
+    ].join("\n"),
+  });
+  await widened.body?.cancel();
+  expect(widened.ok).toBe(true);
+  const read = await readGrantDirectory(sessions.owner.fetch, kp, reader.agent);
+  if (read.status !== "ok" || read.etag === null) throw new Error("no version");
+
+  const puts: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    if (init?.method === "PUT") puts.push(target(input));
+    return sessions.owner.fetch(input, init);
+  };
+  expect(
+    await writeGrantDirectory(recording, {
+      ...options,
+      containers: [`${kp}memory/food/`, `${kp}memory/work/`],
+      basedOn: { etag: read.etag },
+    }),
+  ).toEqual({ status: "written" });
+  expect(puts).toEqual([`${url}.acl`, url]);
+  expect(await status(sessions.member, url)).toBe(403);
+});
+
+// The address a fetch was called with, whatever form it was given in.
+const target = (input: Parameters<typeof fetch>[0]) =>
+  input instanceof Request
+    ? input.url
+    : input instanceof URL
+      ? input.href
+      : input;
+
+// A fetch that answers from a table, for the cases a Solid server does
+// not produce on demand.
+function scripted(
+  answer: (method: string, url: string) => Response | Error,
+  seen: string[] = [],
+): typeof fetch {
+  return (input, init) => {
+    const method = init?.method ?? "GET";
+    seen.push(`${method} ${target(input)}`);
+    const result = answer(method, target(input));
+    return result instanceof Error
+      ? Promise.reject(result)
+      : Promise.resolve(result);
+  };
+}
+
+const fakeKp = "https://pod.example/julia/knowledge-pods/";
+const fakeOwner = "https://pod.example/julia/profile/card#me";
+
+test("an ACL the server links elsewhere than <directory>.acl is not written", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const seen: string[] = [];
+  const fetchFn = scripted((method) => {
+    if (method === "PUT") return new Response(null, { status: 201 });
+    if (method === "HEAD")
+      return new Response(null, {
+        status: 200,
+        headers: { link: `<${fakeKp}grants/other.acl>; rel="acl"` },
+      });
+    return new Response(null, { status: 404 });
+  }, seen);
+
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "not-confirmed" });
+  expect(seen.filter((s) => s.startsWith("PUT"))).toEqual([`PUT ${url}`]);
+});
+
+test.each([
+  [
+    "the connection breaks",
+    () => Object.assign(new TypeError("fetch failed"), { cause: new Error() }),
+  ],
+  ["the server fails", () => new Response(null, { status: 503 })],
+])(
+  "a write whose outcome is unknown because %s is not-confirmed",
+  async (_, failure) => {
+    const fetchFn = scripted((method) =>
+      method === "PUT" ? failure() : new Response(null, { status: 404 }),
+    );
+    expect(
+      await writeGrantDirectory(fetchFn, {
+        kp: fakeKp,
+        owner: fakeOwner,
+        ...reader,
+        containers: [`${fakeKp}memory/food/`],
+        basedOn: "none",
+      }),
+    ).toEqual({ status: "not-confirmed" });
+  },
+);
+
+test("a write the server refuses stays a refusal", async () => {
+  const fetchFn = scripted(
+    (method) => new Response(null, { status: method === "PUT" ? 403 : 404 }),
+  );
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "forbidden" });
+});
+
+test("a directory that is no Turtle is a failed read, not an empty one", async () => {
+  const fetchFn = scripted(
+    () =>
+      new Response("<<< no turtle", {
+        status: 200,
+        headers: { "content-type": "text/turtle" },
+      }),
+  );
+  expect(await readGrantDirectory(fetchFn, fakeKp, reader.agent)).toEqual({
+    status: "failed",
+    httpStatus: 200,
+  });
+});
+
+test.each([
+  ["the agent", { agent: fakeOwner, person: reader.person }],
+  ["the person", { agent: reader.agent, person: fakeOwner }],
+])(
+  "the owner as %s of a directory is refused before anything is sent",
+  async (_, who) => {
+    const seen: string[] = [];
+    const fetchFn = scripted(() => new Error("not expected"), seen);
+    await expect(
+      writeGrantDirectory(fetchFn, {
+        kp: fakeKp,
+        owner: fakeOwner,
+        ...who,
+        containers: [`${fakeKp}memory/food/`],
+        basedOn: "none",
+      }),
+    ).rejects.toThrow(TypeError);
+    expect(seen).toEqual([]);
   },
 );
