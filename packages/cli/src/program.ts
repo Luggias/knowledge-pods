@@ -647,8 +647,14 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
       if ((await readOwner(deps.keychain, webId)) !== null)
         session = await signInAsOwner(deps.keychain, webId);
     } catch (error) {
-      if (!(error instanceof SignInError) || !renew.has(error.code))
-        throw error;
+      if (!(error instanceof SignInError)) throw error;
+      // Said with how to go on from kp setup; a moved server or port of
+      // the issuer is fixed by a new sign-in.
+      if (!renew.has(error.code))
+        throw new SignInError(
+          error.code,
+          `${error.message} Then run kp setup again; if the Solid server moved, run kp owner login first.`,
+        );
     }
     if (session !== null) {
       try {
@@ -660,7 +666,7 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
     }
     if (!alreadySignedIn) await login(deps, false, accounts, "kp setup");
     // Step 2.
-    const pod = await init(deps);
+    const pod = await init(deps, "kp setup");
     // Step 3.
     const agent = await addDefaultAgent(deps, accounts);
     return {
@@ -677,7 +683,10 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
 }
 
 // `kp init`: the setup of task 2.0, signed in as the person.
-async function init(deps: Deps): Promise<{ result: object; exit: number }> {
+async function init(
+  deps: Deps,
+  next: "kp init" | "kp setup" = "kp init",
+): Promise<{ result: object; exit: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const pod = podRoot(startValue(values, "pod"));
@@ -699,7 +708,7 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
     if (result.status === "stopped")
       throw new CliError(
         "setup-stopped",
-        `Stopped at ${result.at} (${result.reason.status}); run kp init again once that is resolved.`,
+        `Stopped at ${result.at} (${result.reason.status}); run ${next} again once that is resolved.`,
       );
     deps.err(
       `Set up ${pod}knowledge-pods/: ${result.created.length} created, ${result.existed.length} existed.`,

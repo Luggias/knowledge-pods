@@ -36,7 +36,7 @@ import { run, type Deps } from "./program.js";
 vi.setConfig({ testTimeout: 20_000 });
 
 const base = inject("solidServerUrl");
-const { member } = inject("solidAccounts");
+const { member, reader } = inject("solidAccounts");
 const email = "member@example.test";
 const password = "local-test-only";
 const configPath = "/home/julia/.config/knowledge-pods/config.json";
@@ -1427,10 +1427,14 @@ test.each([
       answers: [email, password, email, password],
     });
     try {
-      for (const command of done) await run(command, h.deps);
+      for (const command of done) expect(await run(command, h.deps)).toBe(0);
       const asked = h.asked.length;
+      const owner = stored(h).id;
       expect(await run(["setup"], h.deps)).toBe(0);
       expect(h.asked.length - asked).toBe(2);
+      // The sign-in was kept, not made anew: the two questions are the
+      // agent's.
+      expect(stored(h).id).toBe(owner);
       expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
     } finally {
       await cleanUp(h, agent);
@@ -1455,9 +1459,11 @@ test("kp setup stopped while creating the agent is completed by the next run, wh
     expect(await agentSetsOf(machineOf(h))).toEqual([]);
 
     h.failCredentialsFile.now = false;
+    const owner = stored(h).id;
     expect(await run(["setup"], h.deps)).toBe(0);
     // The sign-in of the first run stands, so only the agent asks.
     expect(h.asked).toHaveLength(4);
+    expect(stored(h).id).toBe(owner);
     const credentials = h.agentFiles.get(agentFile);
     expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
   } finally {
@@ -1592,9 +1598,13 @@ test("kp setup whose sign-in fails for a reason a new login cannot fix stops wit
       }),
     );
     expect(await run(["setup", "--json"], h.deps)).toBe(1);
-    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
-      error: { code: "server-unreachable" },
-    });
+    const failed = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { code: string; message: string };
+    };
+    expect(failed.error.code).toBe("server-unreachable");
+    // It says how to go on: again, or a new sign-in if the server moved.
+    expect(failed.error.message).toContain("kp setup");
+    expect(failed.error.message).toContain("kp owner login");
     expect(h.asked).toHaveLength(2);
     h.keychain.set(member.webId, JSON.stringify(working));
   } finally {
@@ -1636,6 +1646,33 @@ _:p a solid:InsertDeletePatch; solid:deletes { <#agents> <http://www.w3.org/ns/a
     await memory.body?.cancel();
     await session.close();
     expect(memory.status).toBe(200);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup with a keychain entry that signs in as someone else signs in anew", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  // The entry for the member holds the reader's credentials.
+  h.keychain.set(
+    member.webId,
+    JSON.stringify({
+      webId: member.webId,
+      issuer: reader.issuer,
+      id: reader.id,
+      secret: reader.secret,
+      resource: reader.resource,
+    }),
+  );
+  try {
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(stored(h).id).not.toBe(reader.id);
   } finally {
     await cleanUp(h, agent);
   }
