@@ -21,9 +21,10 @@ const tokenize = MiniSearch.getDefault("tokenize") as (
 ) => string[];
 
 /**
- * How many distinct terms a query may hold (specification 1.4). Every
- * term is matched by prefix and fuzzily, so the work grows with the
- * terms; the query comes from the model.
+ * How many distinct terms a query may hold (specification 1.4). The
+ * work grows with the number of terms (a term of 3 or more letters
+ * matches by prefix, one of 5 or more fuzzily, ADR-0053); the query
+ * comes from the model.
  */
 export const maxQueryTerms = 64;
 

@@ -42,6 +42,12 @@ test.each([
   ["a term of 3 letters finds words it begins", "tes", ["test"], true],
   ["a term of 2 letters finds whole words only", "ap", ["app"], false],
   ["a term of 2 letters finds itself", "ap", ["ap"], true],
+  [
+    "a term of 2 letters does not find a word it begins",
+    "ux",
+    ["uxdesign"],
+    false,
+  ],
   // Fuzzy matching from 5 letters, by up to 2 letters (ADR-0053).
   [
     "a term of 4 letters with a typing error is not found",
