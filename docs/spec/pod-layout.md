@@ -263,6 +263,9 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
+- The owner tool changes an entry only by a delta and writes the list
+  with `If-Match`; a topic node without statements reads as "readers
+  not known" (specification 1.5, "Sharing").
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
