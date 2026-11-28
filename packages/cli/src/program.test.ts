@@ -3,7 +3,7 @@
 // logout with the credentials in the keychain, and kp init. Run against
 // the local Solid server with the member's test account (test/seed.json);
 // the keychain is a test double, as CI has none.
-import { expect, inject, test, vi } from "vitest";
+import { expect, inject, test } from "vitest";
 import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import {
@@ -28,12 +28,6 @@ import {
   type Keychain,
 } from "@knowledge-pods/signin";
 import { run, type Deps } from "./program.js";
-
-// Each test takes a few seconds alone, but every test file shares one
-// local Solid server, and in a full run with the kp setup tests the
-// kp init test crossed the default of 5 s (as pod-setup in #175 and the
-// agent tests in #179).
-vi.setConfig({ testTimeout: 20_000 });
 
 const base = inject("solidServerUrl");
 const { member, reader } = inject("solidAccounts");
