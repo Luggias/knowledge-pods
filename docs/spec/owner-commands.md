@@ -98,11 +98,34 @@ Exit codes:
 
 | Command | Does |
 |---|---|
+| `kp setup [--json]` | The first start in one command: the person's sign-in, the setup of the Pod and the default agent, with the account's email and password asked at most once (below) |
 | `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (the secret hidden, or both from standard input), naming the server they go to, and signs in with them before it stores them. Both ways need the `pod` start value, for the check of step 6 |
 | `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039). Running it again changes nothing that exists (task 2.0) |
+
+`kp setup` (task 2.0d, #165; ADR-0005 sets the default agent up with
+the Pod; Lukas, 2026-11-28) runs three steps, each as the command of
+the same name does it:
+
+1. The person's sign-in, as `kp owner login`, unless the keychain
+   entry for the WebID signs in and passes the check of its step 6;
+   then nothing is asked or created.
+2. The setup of the Pod, as `kp init`; what exists stays unchanged.
+3. The default agent, as `kp agent add --default`, unless its
+   credentials file signs in and reads `memory/`.
+
+The account's email and password are asked at most once: the first
+step that needs the account signs in to it, and that one account
+session serves every later step and ends with the command, also when
+it stops. Since every step finds what is done and leaves it, a stop in
+any step is completed by running `kp setup` again, and a second run on
+a set-up machine asks for nothing. On a second machine the same
+command signs in, finds the Pod set up and creates this machine's own
+agent set (specification 1.3, step 6). The three commands stay for
+repairs; `kp owner login --manual` is the way without the account's
+password.
 
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
@@ -418,9 +441,7 @@ The first run on a new machine, in the order that works:
 ```text
 $ kp config set webid https://server.example/lukas/profile/card#me
 $ kp config set pod https://server.example/lukas/
-$ kp owner login                  # account email and password, asked once
-$ kp init                         # app folder, topics, privacy.md, preferences
-$ kp agent add --default          # the default agent, account password once more
+$ kp setup                        # sign-in, Pod and default agent; email and password asked once
 $ kp status
 ```
 

@@ -72,7 +72,8 @@ Once per machine, as the owner: put your WebID and your Pod into
 on Windows; `{ "webid": "...", "pod": "..." }`,
 or the variables `KP_WEBID` and `KP_POD`, or `kp config set webid <WebID>`
 and `kp config set pod <URL>`; `kp config show` prints them and where
-each comes from), then run `kp owner login`, `kp init` and `kp agent add --default`
+each comes from), then run `kp setup` (the sign-in, `kp init` and the default
+agent in one, with the account's email and password asked once)
 (specification 1.5). Then build the
 packages with `npm run build` and add the memory server to a project:
 
