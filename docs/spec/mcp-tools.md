@@ -114,7 +114,13 @@ lie in the local configuration file, which environment variables
 override (ADR-0039; keys and names in specification 1.5).
 The agent a memory server signs in as is named when it starts, by the
 variable `KP_AGENT` in the harness's MCP configuration (ADR-0023); the
-file only gives the name used when none is named.
+file only gives the name used when none is named. After the sign-in,
+the agent's WebID from the token must be `<kp>agents/<name>#id` in the
+Pod of the `pod` start value, since an agent lies in the Pod it acts
+for (ADR-0005); otherwise the memory server does not start. A `pod`
+changed by someone else, for example by a variable in a project's MCP
+configuration, would otherwise receive every fact and give its items
+as the owner's rules.
 
 The preferences document also names the classification endpoint and
 model (ADR-0039). When the memory server starts, it compares

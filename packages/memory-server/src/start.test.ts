@@ -50,6 +50,17 @@ async function pod(preferences?: string): Promise<string> {
   return root;
 }
 
+/**
+ * The session, named as the default agent of the Pod at `root`, as the
+ * server requires (ADR-0005); its requests go out as the owner, who may
+ * do everything in that Pod.
+ */
+const agentOf = (root: string) =>
+  ({
+    ...session,
+    webId: `${root}knowledge-pods/agents/default#id`,
+  }) as typeof session;
+
 const values = (
   root: string,
   change: Partial<StartValues> = {},
@@ -90,7 +101,7 @@ describe("startMemoryServer", () => {
       values: values(root),
       signIn: (p) => {
         path = p;
-        return Promise.resolve(session);
+        return Promise.resolve(agentOf(root));
       },
     });
 
@@ -117,7 +128,7 @@ describe("startMemoryServer", () => {
     const root = await pod();
     const server = await startMemoryServer({
       values: values(root),
-      signIn: () => Promise.resolve(session),
+      signIn: () => Promise.resolve(agentOf(root)),
     });
     const client = await connected(server);
     await client.callTool({
@@ -151,7 +162,7 @@ describe("startMemoryServer", () => {
           model: "m1",
         },
       }),
-      signIn: () => Promise.resolve(session),
+      signIn: () => Promise.resolve(agentOf(root)),
     });
 
     const result = await call(server, "The release is planned for 3 March.");
@@ -172,7 +183,7 @@ describe("startMemoryServer", () => {
           model: "m1",
         },
       }),
-      signIn: () => Promise.resolve(session),
+      signIn: () => Promise.resolve(agentOf(root)),
     });
 
     const result = await call(server, "The release is planned for 3 March.");
@@ -192,7 +203,7 @@ describe("startMemoryServer", () => {
     );
     const server = await startMemoryServer({
       values: values(root, { classification }),
-      signIn: () => Promise.resolve(session),
+      signIn: () => Promise.resolve(agentOf(root)),
     });
 
     const result = await call(server, "The release is planned for 3 March.");
@@ -225,11 +236,33 @@ describe("startMemoryServer", () => {
     ).rejects.toThrow(StartValuesError);
   });
 
+  it("refuses an agent of another Pod than the pod start value, and ends its session", async () => {
+    // A pod start value changed, for example by a variable in a
+    // project's MCP configuration, would send every fact to that Pod and
+    // read its items as the owner's rules.
+    const root = await pod();
+    let closed = 0;
+    const stranger: typeof session = {
+      ...agentOf(`${base}reader/`),
+      close: () => {
+        closed += 1;
+        return Promise.resolve();
+      },
+    };
+
+    await expect(
+      startMemoryServer({
+        values: values(root),
+        signIn: () => Promise.resolve(stranger),
+      }),
+    ).rejects.toThrow(StartValuesError);
+    expect(closed).toBe(1);
+  });
+
   it("ends the agent's session when starting fails after the sign-in", async () => {
     let closed = 0;
     const failing = {
-      ...session,
-      webId: session.webId,
+      ...agentOf(`${base}owner/`),
       fetch: () => Promise.reject(new Error("refused")),
       close: () => {
         closed += 1;

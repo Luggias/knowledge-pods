@@ -89,6 +89,16 @@ async function afterSignIn(
   close: () => Promise<void>;
   idle: () => Promise<void>;
 }> {
+  // The agent's WebID comes from the token of its credentials file, and
+  // an agent lies in the Pod it acts for (ADR-0005). A pod start value
+  // that names another Pod, set by a variable in a project's MCP
+  // configuration for example, would get every fact and give its items
+  // as the owner's rules; so the server does not start. The values are
+  // not named: the start value may come from someone else.
+  if (session.webId !== `${appFolder}agents/${values.agent}#id`)
+    throw new StartValuesError(
+      "The agent's credentials file signs in as an agent of another Pod than the pod start value names. Check pod (or KP_POD) and the agent.",
+    );
   // A classification the Pod does not name the same way counts as a
   // difference, a missing one included (specification 1.2).
   const preferences = await readPreferences(session.fetch, appFolder);
