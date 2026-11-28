@@ -332,11 +332,16 @@ can finish what a stopped one began and the entry can be counted.
   itself removes; and no question in it ever stops a removal. The
   comparison of everything else is task 5.1.
 - **A first reader.** A grant is a topic's first reader when the
-  topic's ACL grants nobody but the owner and the owner's agents at
-  the run that writes it; for that grant the review before the first
-  reader runs (ADR-0014). A later run tells it by the record: no other
-  grant of the topic is `granted`, and the ACL grants nobody but this
-  contact, the owner and the owner's agents.
+  topic's ACL granted nobody but the owner and the owner's agents
+  before it (ADR-0054); for that grant the review before the first
+  reader runs (ADR-0014). Since a hand edit (a class, an origin, an
+  agent that is none of the owner's) can make an ACL name others while
+  nobody of the record reads, every run, the one that writes the ACL
+  and any later one, runs the review for a grant unless the topic is
+  on the list of shared topics and the record holds another grant of
+  the topic that is `granted` and whose WebID the ACL grants: the
+  review then runs once too often rather than once too seldom (fail
+  closed).
 - **Adding a reader** (`kp share add --contact`): (1) the grant enters
   the record as `adding`; (2) the entry is set to the record's count,
   unless it is "readers not known";
