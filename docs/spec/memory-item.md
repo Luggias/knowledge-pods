@@ -462,7 +462,7 @@ every term of the vocabulary findable in one place.
 | `kp:sharedTopic` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:readingGroupName`, `kp:individualReaders` | Pod layout and documents (`pod-layout.md`, PR #84) | The list of shared topics (ADR-0044) |
 | `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039) |
-| `kp:Grant`, `kp:topic`, `kp:person`, `kp:grantedAgent`, `kp:grantState`, `kp:adding`, `kp:granted`, `kp:removing` | Pod layout and documents (`pod-layout.md`, PR #84) | The sharing record (proposed ADR-0054) |
+| `kp:Grant`, `kp:person`, `kp:grantedAgent`, `kp:grantState`, `kp:adding`, `kp:granted`, `kp:removing` | Pod layout and documents (`pod-layout.md`, PR #84) | The sharing record (proposed ADR-0054), which also uses `kp:topic`, the item term `topic` above |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 

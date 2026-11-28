@@ -34,8 +34,8 @@ way.
 - A change that stopped half-way is completed or shown, never silent
   (ADR-0009); a removal is the critical direction (ADR-0003)
 - Nothing gains access without a current yes of the owner (ADR-0042)
-- One state that holds: as few descriptions of access as possible
-  (ADR-0009)
+- ADR-0009: "One state that holds: no second description of access
+  that an ACL is generated from"
 - Effort before M4: one mechanism that the owner tool can test at
   every stop point
 
@@ -64,26 +64,44 @@ review on cases the specification must handle. Lukas chose it on
   grants or is about to grant, and the state `adding`, `granted` or
   `removing`. Only the owner tool writes it, with conditional writes;
   no agent reads it. Its format is specification 1.2.
-- The entry of a topic in the list of shared topics counts the
-  topic's grants, in any state. A grant enters the record before the
-  ACL grants the contact, and leaves it only after the ACL without the
-  contact was read back.
-- A grant in state `adding` is completed only by the owner giving the
-  same contact to the same topic again (`kp share add`); no comparison
-  and no other command completes it, since that would give access
-  without a current yes (ADR-0042). A grant in state `removing` is
-  completed by any run, without asking (ADR-0009).
+- As long as a topic has no group block (groups come with task 5.6),
+  its entry in the list of shared topics counts the topic's grants, in
+  any state. A grant enters the record before the ACL grants the
+  contact, and leaves it only after the ACL without the contact was
+  read back. How ADR-0044's rule that a person who also reads through
+  a named group is not counted again is kept follows with task 5.6
+  (#139).
+- A grant in state `adding` whose topic's ACL does not yet grant the
+  contact is completed only by the owner giving the same contact to
+  the same topic again (`kp share add`), since that adds a reader and
+  needs a current yes (ADR-0042). Once the ACL grants the contact, any
+  run completes the grant (grant directories, then `granted`) without
+  asking, since that adds no reader to any ACL.
+- A grant in state `removing` is completed by any run, without asking
+  (ADR-0009). The record tells such a removal apart from a review not
+  finished, whose grant is `adding`.
 - Cancelling a review not finished removes the topic's grants from the
   record before it takes the topic off the list.
-- A removal removes from the topic's ACL the contact's WebID and every
-  agent of theirs: those of the grant, the default agent of the address
-  book, and any agent the check of specification 1.3 ties to the
-  contact, also when the record holds no grant. When no grant is left,
-  the run sets the entry from the record and takes the topic off the
-  list if its ACL grants nobody but the owner and the owner's agents.
-- Replacing a contact's default agent writes the new agent into the
-  grant before into the ACL, and removes the old agent from the ACL,
-  read back, before from the grant.
+- A removal removes from the topic's block for individual grants the
+  contact's WebID and every agent of theirs: those of the grant, the
+  default agent of the address book, and any agent the check of
+  specification 1.3 ties to the contact. It does so also when the
+  record holds no grant for the contact. After every removal the run
+  sets the entry from the record, and takes the topic off the list
+  when no grant is left and its ACL grants nobody but the owner and the
+  owner's agents.
+- A grant names every agent of the contact that the ACL grants or is
+  about to grant. When a contact's default agent changes, the owner
+  confirms removing the old agent or replacing it (ADR-0009; removing
+  is preselected). Replacing writes the new agent into the grant
+  before into the ACL; both remove the old agent from the ACL, read
+  back, before from the grant. A grant that names an agent the address
+  book no longer names for the contact is a removal of that agent
+  under way, and any run completes it without asking.
+- When the ACL of a topic is missing, the owner tool writes its block
+  for individual grants from the grants in state `granted` only
+  (ADR-0009): a grant `adding` is then completed only as above, and a
+  grant `removing` is not written back.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
 - Groups keep their group document as the record (ADR-0009); this
@@ -103,14 +121,22 @@ owner tool made or is making, so that a stopped change can be finished
 and counted. The ACL decides access; the record decides nothing a
 Solid server checks.
 
-Amendment of ADR-0042. This ADR replaces one rule of ADR-0042, under
-"Decision outcome":
+Amendment of ADR-0042. This ADR replaces one rule of ADR-0042, the
+last bullet under "Decision outcome":
 
-> Adding an individual reader writes the ACL in one step, so no
-> half-written addition of one exists.
+> An individual reader has no group document: the ACL of the topic is
+> its desired state (ADR-0009). An unfinished individual grant is an
+> ACL that names the reader while a derived document, such as the
+> grant directory, does not yet; completing it adds no reader to any
+> ACL and is therefore not asked. Adding an individual reader writes
+> the ACL in one step, so no half-written addition of one exists.
 
-It now reads: an addition of an individual reader is half-written
-while its grant is `adding`; it is completed only as stated above.
+It now reads: an individual reader's grant in the sharing record,
+with the topic's ACL, is its desired state. An addition is
+half-written while its grant is `adding`. Before the ACL grants the
+contact, only `kp share add` for that contact completes it, since that
+adds a reader; once the ACL grants the contact, completing it adds no
+reader to any ACL and is therefore not asked.
 
 ### Consequences
 
@@ -123,8 +149,10 @@ while its grant is `adding`; it is completed only as stated above.
   and the list, with logic of its own for resuming: the cost ADR-0009
   named when it did not take a journal.
 - Bad: a second description of individual access next to the ACL,
-  which ADR-0009's driver "one state that holds" wanted to avoid; the
-  ACL stays the one the Solid server checks.
+  and one the ACL is partly written from (a removal, a missing ACL),
+  which ADR-0009's driver "no second description of access that an ACL
+  is generated from" wanted to avoid; the ACL stays the one the Solid
+  server checks.
 - Bad: the record names readers. It lies in `owner/`, readable by the
   owner only, so the memory server and every agent never see it
   (ADR-0044, invariant 2).
@@ -141,7 +169,8 @@ while its grant is `adding`; it is completed only as stated above.
 
 - How an entry leaves "readers not known", and what every run compares
   between the record, the ACLs and the list: task 5.1 (#139).
-- Groups, renames and names: task 5.6 (#139).
+- Groups, renames and names, and how a person who reads both through a
+  group and individually is counted once (ADR-0044): task 5.6 (#139).
 
 ### Not verified
 

@@ -178,7 +178,7 @@ errors, examples.
 
 | Task | Rests on | Done when |
 |---|---|---|
-| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044 | Tests for a stopped change and a hand-edited ACL pass |
+| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044, ADR-0054 (proposed) | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2) |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016, ADR-0052 | Tests with similar items pass; a new item that is not procedural never replaces a procedural one |
 | 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact together (topic, about another person, who may read) and hand in one labelling; about 50 utility questions, a third of them with "does not know" as the correct answer, and about 10 answered from B's own memory | ADR-0043, ADR-0033, ADR-0025 | Fixtures committed, invented throughout |
