@@ -3,7 +3,8 @@
 // logout with the credentials in the keychain, and kp init. Run against
 // the local Solid server with the member's test account (test/seed.json);
 // the keychain is a test double, as CI has none.
-import { expect, inject, test } from "vitest";
+import { expect, inject, test, vi } from "vitest";
+import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import {
   accountLogin,
@@ -28,8 +29,14 @@ import {
 } from "@knowledge-pods/signin";
 import { run, type Deps } from "./program.js";
 
+// Each test takes a few seconds alone, but every test file shares one
+// local Solid server, and in a full run with the kp setup tests the
+// kp init test crossed the default of 5 s (as pod-setup in #175 and the
+// agent tests in #179).
+vi.setConfig({ testTimeout: 20_000 });
+
 const base = inject("solidServerUrl");
-const { member } = inject("solidAccounts");
+const { member, reader } = inject("solidAccounts");
 const email = "member@example.test";
 const password = "local-test-only";
 const configPath = "/home/julia/.config/knowledge-pods/config.json";
@@ -38,6 +45,8 @@ interface Harness {
   deps: Deps;
   /** Set to make every later write of a file fail, as on a full disk. */
   failWrites: { now: boolean };
+  /** Set to make writing an agent's credentials file fail. */
+  failCredentialsFile: { now: boolean };
   files: Map<string, string>;
   keychain: Map<string, string>;
   /** The agents' credentials files, by path. */
@@ -68,6 +77,7 @@ function harness(
   const err: string[] = [];
   const asked: string[] = [];
   const failWrites = { now: false };
+  const failCredentialsFile = { now: options.failCredentialsFile === true };
   const answers = [...(options.answers ?? [])];
   const check = () => {
     if (options.keychain === "none")
@@ -92,6 +102,7 @@ function harness(
   };
   return {
     failWrites,
+    failCredentialsFile,
     files,
     keychain: entries,
     agentFiles,
@@ -120,7 +131,7 @@ function harness(
       randomUUID: () => crypto.randomUUID(),
       readCredentials: (path) => agentFiles.get(path) ?? null,
       writeCredentials: (path, credentials) => {
-        if (options.failCredentialsFile === true)
+        if (failCredentialsFile.now)
           throw new Error("no space left on the device");
         agentFiles.set(path, credentials);
       },
@@ -1350,4 +1361,319 @@ test("kp init with an empty model says so before signing in", async () => {
   expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
     error: { code: "start-value-invalid" },
   });
+});
+
+// kp setup (task #165; specification 1.5, "Sign-in and setup"): the
+// sign-in, the setup of the Pod and the default agent in one command.
+async function cleanUp(h: Harness, agent: string): Promise<void> {
+  await forgetDefaultAgent(agent);
+  const credentials = h.agentFiles.get(agentFile);
+  if (credentials !== undefined) await revoke(credentials);
+  if (h.keychain.has(member.webId)) await revoke(stored(h));
+}
+
+test("kp setup on a new Pod asks once, and leaves the owner signed in, the Pod set up and the default agent working", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    expect(await run(["setup", "--json"], h.deps)).toBe(0);
+    // Email and password, once, for both sets of credentials.
+    expect(h.asked).toEqual([
+      expect.stringMatching(/^plain: /),
+      expect.stringMatching(/^hidden: /),
+    ]);
+    expect(stored(h)).toMatchObject({ webId: member.webId });
+    expect(await setsOf(machineOf(h))).toContain(stored(h).id);
+    const credentials = h.agentFiles.get(agentFile);
+    expect(credentials?.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+    const session = await signInWith(credentials as Credentials, "the test");
+    const memory = await session.fetch(`${kp}memory/`);
+    await memory.body?.cancel();
+    await session.close();
+    expect(memory.status).toBe(200);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      webId: member.webId,
+      agent,
+    });
+    const printed = [...h.out, ...h.err].join("\n");
+    expect(printed).not.toContain(password);
+    expect(printed).not.toContain(credentials?.secret ?? "no secret");
+
+    // A second run finds everything done and asks for nothing.
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test.each([
+  ["after the sign-in", [["owner", "login"]]],
+  ["after the setup of the Pod", [["owner", "login"], ["init"]]],
+] as [string, string[][]][])(
+  "kp setup stopped %s is completed by the next run, which asks once",
+  async (_, done) => {
+    const pod = await newPod();
+    const agent = `${pod}knowledge-pods/agents/default#id`;
+    const h = harness({
+      config: { webid: member.webId, pod },
+      answers: [email, password, email, password],
+    });
+    try {
+      for (const command of done) expect(await run(command, h.deps)).toBe(0);
+      const asked = h.asked.length;
+      const owner = stored(h).id;
+      expect(await run(["setup"], h.deps)).toBe(0);
+      expect(h.asked.length - asked).toBe(2);
+      // The sign-in was kept, not made anew: the two questions are the
+      // agent's.
+      expect(stored(h).id).toBe(owner);
+      expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
+    } finally {
+      await cleanUp(h, agent);
+    }
+  },
+);
+
+test("kp setup stopped while creating the agent is completed by the next run, which leaves no set behind", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+    failCredentialsFile: true,
+  });
+  try {
+    expect(await run(["setup", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "credentials-file-unwritable" },
+    });
+    expect(h.asked).toHaveLength(2);
+    expect(await agentSetsOf(machineOf(h))).toEqual([]);
+
+    h.failCredentialsFile.now = false;
+    const owner = stored(h).id;
+    expect(await run(["setup"], h.deps)).toBe(0);
+    // The sign-in of the first run stands, so only the agent asks.
+    expect(h.asked).toHaveLength(4);
+    expect(stored(h).id).toBe(owner);
+    const credentials = h.agentFiles.get(agentFile);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup on a second machine signs in, finds the Pod set up and creates this machine's agent set", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const first = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  const second = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    expect(await run(["setup"], first.deps)).toBe(0);
+    const firstSet = first.agentFiles.get(agentFile)?.id;
+
+    expect(await run(["setup", "--json"], second.deps)).toBe(0);
+    expect(second.asked).toHaveLength(2);
+    expect(machineOf(second)).not.toBe(machineOf(first));
+    const secondSet = second.agentFiles.get(agentFile)?.id;
+    expect(await agentSetsOf(machineOf(second))).toEqual([secondSet]);
+    // The first machine keeps its own sets.
+    expect(await agentSetsOf(machineOf(first))).toEqual([firstSet]);
+    expect(await setsOf(machineOf(first))).toContain(stored(first).id);
+  } finally {
+    await cleanUp(second, agent);
+    const credentials = first.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(first));
+  }
+});
+
+// The account sessions a run logs out of, by the POST to the logout
+// address the account interface names.
+function recordLogouts(h: Harness): string[] {
+  const logouts: string[] = [];
+  const inner = h.deps.fetch;
+  h.deps.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (init?.method === "POST" && url.includes("logout")) logouts.push(url);
+    return inner(input, init);
+  };
+  return logouts;
+}
+
+test("kp setup logs out of the account once, after a run that succeeded and after one that stopped", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+    failCredentialsFile: true,
+  });
+  const logouts = recordLogouts(h);
+  try {
+    expect(await run(["setup"], h.deps)).toBe(1);
+    expect(logouts).toHaveLength(1);
+    h.failCredentialsFile.now = false;
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(logouts).toHaveLength(2);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup with a keychain entry that is no JSON signs in anew", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  h.keychain.set(member.webId, "not json");
+  try {
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(stored(h)).toMatchObject({ webId: member.webId });
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup whose sign-in works but whose Pod check fails stops and says to run kp setup again", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    await run(["setup"], h.deps);
+    // A Pod the member does not control.
+    h.files.set(
+      configPath,
+      JSON.stringify({ ...fileOf(h), pod: `${base}owner/` }),
+    );
+    expect(await run(["setup", "--json"], h.deps)).toBe(1);
+    const failed = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { code: string; message: string };
+    };
+    expect(failed.error.code).toMatch(/^pod-/);
+    expect(failed.error.message).toContain("kp setup");
+    expect(h.asked).toHaveLength(2);
+  } finally {
+    h.files.set(configPath, JSON.stringify({ ...fileOf(h), pod }));
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup whose sign-in fails for a reason a new login cannot fix stops without asking", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    await run(["setup"], h.deps);
+    const working = stored(h);
+    // An issuer that does not answer.
+    h.keychain.set(
+      member.webId,
+      JSON.stringify({
+        ...working,
+        issuer: `http://localhost:${await freePort()}/`,
+      }),
+    );
+    expect(await run(["setup", "--json"], h.deps)).toBe(1);
+    const failed = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { code: string; message: string };
+    };
+    expect(failed.error.code).toBe("server-unreachable");
+    // It says how to go on: again, or a new sign-in if the server moved.
+    expect(failed.error.message).toContain("kp setup");
+    expect(failed.error.message).toContain("kp owner login");
+    expect(h.asked).toHaveLength(2);
+    h.keychain.set(member.webId, JSON.stringify(working));
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup completes an agent whose rights were not entered, as after a stop in steps 8 to 10", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  try {
+    await run(["setup"], h.deps);
+    const before = h.agentFiles.get(agentFile)?.id;
+    // Take the agent out of the #agents block of memory/, as a stop
+    // before step 8 leaves it.
+    const person = await signInWith(stored(h), "the test");
+    const patched = await person.fetch(`${kp}memory/.acl`, {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.
+_:p a solid:InsertDeletePatch; solid:deletes { <#agents> <http://www.w3.org/ns/auth/acl#agent> <${agent}>. }.`,
+    });
+    await patched.body?.cancel();
+    await person.close();
+    expect(patched.ok).toBe(true);
+
+    expect(await run(["setup"], h.deps)).toBe(0);
+    const after = h.agentFiles.get(agentFile);
+    expect(after?.id).not.toBe(before);
+    // The set of the file that no longer worked is gone.
+    expect(await agentSetsOf(machineOf(h))).toEqual([after?.id]);
+    const session = await signInWith(after as Credentials, "the test");
+    const memory = await session.fetch(`${kp}memory/`);
+    await memory.body?.cancel();
+    await session.close();
+    expect(memory.status).toBe(200);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup with a keychain entry that signs in as someone else signs in anew", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  // The entry for the member holds the reader's credentials.
+  h.keychain.set(
+    member.webId,
+    JSON.stringify({
+      webId: member.webId,
+      issuer: reader.issuer,
+      id: reader.id,
+      secret: reader.secret,
+      resource: reader.resource,
+    }),
+  );
+  try {
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(stored(h).id).not.toBe(reader.id);
+  } finally {
+    await cleanUp(h, agent);
+  }
 });
