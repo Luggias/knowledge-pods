@@ -3,7 +3,10 @@ import { EVENTS, Session } from "@inrupt/solid-client-authn-browser";
 
 // The local Solid server (ADR-0021) and the three sign-ins of the core
 // flow (ADR-0038): A's agent stores, A as the person shares, B's agent
-// reads. The agents' WebIDs are chosen at the server's consent page.
+// reads. B is Jonas, or Lea for the film run with `?reader=lea`
+// (specification "Demo and interface design"), so the page never holds
+// more than three sign-ins. The agents' WebIDs are chosen at the
+// server's consent page.
 const solidServer = "http://localhost:3000/";
 
 interface Role {
@@ -32,14 +35,25 @@ const agent = (pod: string): Omit<Role, "name"> => ({
 });
 
 const roles: Role[] = [
-  { name: "Julia's agent", ...agent("julia") },
+  { name: "Richard's agent", ...agent("richard") },
   {
-    name: "Julia",
-    webId: `${solidServer}julia/profile/card#me`,
-    reads: [folder("julia")],
+    name: "Richard",
+    webId: `${solidServer}richard/profile/card#me`,
+    reads: [folder("richard")],
   },
-  { name: "Jonas's agent", ...agent("jonas") },
+  readerRole(),
 ];
+
+// The reader is read from the page's own address once, when it loads,
+// in any case and without spaces, so that a typed "Lea" does not quietly
+// record the film run with Jonas; anything but "lea" keeps Jonas.
+function readerRole(): Role {
+  const reader = new URLSearchParams(window.location.search).get("reader");
+  const lea = reader?.trim().toLowerCase() === "lea";
+  return lea
+    ? { name: "Lea's agent", ...agent("lea") }
+    : { name: "Jonas's agent", ...agent("jonas") };
+}
 
 const sessionId = (role: Role) => `demo ${role.name}`;
 
@@ -84,6 +98,10 @@ export function passOnSignIn(): boolean {
 const closedGrace = 1000;
 
 async function signIn(role: Role, session: Session): Promise<string> {
+  // The library replaces this page's address with the answer's, cleaned,
+  // even when the sign-in fails; that would drop `?reader=lea`, and a
+  // reload would show Jonas. The address is put back at the end.
+  const address = window.location.href;
   // Opened on the click itself, so that the browser does not block it.
   const popup = window.open("", message, "popup,width=480,height=720");
   if (!popup) throw new Error("The browser blocked the sign-in window.");
@@ -139,6 +157,9 @@ async function signIn(role: Role, session: Session): Promise<string> {
     clearInterval(watch);
     waiting = undefined;
     if (!popup.closed) popup.close();
+    if (window.location.href !== address) {
+      window.history.replaceState(window.history.state, "", address);
+    }
   }
 }
 

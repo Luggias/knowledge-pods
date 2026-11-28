@@ -4,7 +4,8 @@ The demo web app for the presentation (ADR-0038). It lives outside the
 npm workspace and is deleted when the owner tool's web app exists.
 So far it holds task D.1: the browser sign-in against the local Solid
 server, for the three roles of the core flow (A's agent, A as the
-person, B's agent).
+person, B's agent). A is Richard; B is Jonas, or Lea for the film run
+(specification "Demo and interface design").
 
 It runs only on the presenter's machine, from the Vite development
 server on `127.0.0.1`, and is never built or deployed (ADR-0038,
@@ -33,12 +34,15 @@ npm run seed
 npm run dev
 ```
 
-and open http://127.0.0.1:5173/.
+and open http://127.0.0.1:5173/. For the film run, with Lea's agent in
+place of Jonas's, open http://127.0.0.1:5173/?reader=lea instead (the
+value is read in any case and trimmed; any other value keeps Jonas).
 
-`npm run seed` creates two invented people, Julia and Jonas (`seed.json`),
-each with an account, a Pod and a default agent (specification 1.3,
-steps 2 to 5), and links the agent's WebID to the account so that the
-server's consent page offers it. Their passwords are local test values,
+`npm run seed` creates three invented people, Richard, Jonas and Lea
+(`seed.json`, the people of the project film), each with an account, a
+Pod and a default agent (specification 1.3, steps 2 to 5), and links
+the agent's WebID to the account so that the server's consent page
+offers it. Their passwords are local test values,
 never real ones. Running it again changes nothing.
 
 ## Signing in
@@ -77,9 +81,13 @@ npm run test:e2e
 They check that a person signs in and the page reads their Pod; that
 an agent signs in with the WebID chosen at the consent page and reads
 its document; that one page holds the three sign-ins with the server
-telling them apart; and that a sign-in refused, closed by hand or
-started while another runs is handled. They are not part of the root
-`npm test` and do not run in CI.
+telling them apart, with Jonas's agent or Lea's as the reader; that the
+film run keeps `?reader=lea` through a sign-in and a reload, finds the
+reader in any case and with spaces, and that any other value keeps
+Jonas; that each agent's panel, Lea's included, refuses the person's
+WebID; and that a sign-in refused, closed by hand or started while
+another runs is handled. They are not part of the root `npm test` and
+do not run in CI.
 
 ```bash
 npm run typecheck
