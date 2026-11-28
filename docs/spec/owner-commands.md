@@ -22,10 +22,8 @@ on an item entered by hand), ADR-0035 (paths), ADR-0039 (settings and start valu
 (removing and renaming a topic), ADR-0042 (unfinished changes that
 give access), ADR-0044 (the reading groups in the list of shared
 topics, required and unique group names), ADR-0045 (an item without a
-topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`), all
-accepted; and ADR-0054 (a sharing record for individual grants),
-**proposed**: the parts resting on it are marked and are not built
-before it is accepted.
+topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`), ADR-0054 (a
+sharing record for individual grants), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -255,7 +253,7 @@ there until the owner sets the same value with `kp config set`.
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
 | `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. Until task 5.6 specifies how the grants of the sharing record follow a rename (ADR-0054, Open points), a topic with a grant in the record is refused with `rename-has-grants`; the owner removes its readers first. When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
-| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. Before the container is removed, every grant of the topic leaves the sharing record as a removal does, steps 1 to 5 ("How an entry is kept"; ADR-0054, proposed), and the topic's entry then names no individual reader. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. Before the container is removed, every grant of the topic leaves the sharing record as a removal does, steps 1 to 5 ("How an entry is kept"; ADR-0054), and the topic's entry then names no individual reader. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
@@ -290,7 +288,7 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet, with the contact whose grant is `adding` in the sharing record; its new items are held back |
 | `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader, whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
-| `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first |
+| `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first. In the prototype `--every-role` grants the contact's WebID and confirmed default agent; role agents come after the prototype ("How an entry is kept") |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). In a review not finished, the contact's grant leaves the sharing record and the entry; with no grant left, the review ends as with `kp share cancel` ("How an entry is kept") |
 
 Every command that adds or removes a reader, renames a group or changes
@@ -304,8 +302,8 @@ was read back (ADR-0044, invariant 1; the write order for every kind
 of change: #139). For an individual reader the grant then leaves the
 sharing record, which is not the list ("How an entry is kept").
 
-How an entry is kept, for individual readers (ADR-0044, and the
-**proposed** ADR-0054, which this part rests on; the part of #139 that
+How an entry is kept, for individual readers (ADR-0044, ADR-0054; the
+part of #139 that
 task 4.1 needs; groups, renames, names and the comparison of every run
 follow with tasks 5.1 and 5.6). The
 owner tool records what it grants, and what it is in the middle of
@@ -711,13 +709,13 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 ## Open points
 
-- **Open point** (#139): how an entry is kept for individual readers
-  ("Sharing") rests on ADR-0054, which is proposed: a sharing record,
-  readable by the owner only, holds each grant and its state, and the
-  entry counts its grants; the options weighed and their drawbacks are
-  in the ADR. Until both students accept it, this part is not built.
-- **Assumption** (an agent's choice, to confirm in the review of the
-  pull request): three tries of a conditional write; the codes
+- **Decided** (ADR-0054, accepted by both students on 2026-11-28,
+  #176): how an entry is kept for individual readers ("Sharing"): a
+  sharing record, readable by the owner only, holds each grant and its
+  state, and the entry counts its grants; the options weighed and their
+  drawbacks are in the ADR.
+- **Confirmed** (Lukas and Amelia, 2026-11-28, review of #178): three
+  tries of a conditional write; the codes
   `shared-list-busy`, `default-agent-changed`, `readers-not-known`,
   `replacement-unfinished`, `agent-not-checked`, `no-default-agent`,
   `contact-profile-unreadable`, `review-unfinished`, `rename-has-grants`, the message of
@@ -779,12 +777,12 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   - a stopped last-reader removal counts as a review not finished and
     is the one removal not completed without asking (alternatives:
     complete it automatically; record which run was under way).
-    Replaced by the proposed ADR-0054: the sharing record tells it
+    Replaced by the ADR-0054: the sharing record tells it
     apart, and any run completes it;
   - `kp share cancel` tests only "on the list, no ACL grant"; `kp
     share remove` of a reader not yet granted changes only the entry
     and ends the review when no named reader is left (alternative:
-    refuse). Replaced by the proposed ADR-0054: cancel also covers a
+    refuse). Replaced by the ADR-0054: cancel also covers a
     review that is in the record only, and a removal changes the record
     too;
   - a review continued with another reader lists the items released

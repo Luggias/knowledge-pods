@@ -641,7 +641,7 @@ levels, worked out in ADR-0006:
   low; the review of the ADR found it, a case for reviews by a fresh
   instance.
 
-- A sharing record for individual grants (ADR-0054, proposed; #139,
+- A sharing record for individual grants (ADR-0054, accepted; #139, #176,
   2026-11-28): the entry of the list of shared topics counts the
   individual readers of a topic and must never count fewer than read
   (ADR-0044). Three fresh reviews of the specification for task 4.1
@@ -650,8 +650,8 @@ levels, worked out in ADR-0006:
   ACL cannot finish a removal stopped after its ACL write and forgets
   a replaced default agent. A record of each grant and its state,
   readable by the owner only, can; it is the journal ADR-0009 did not
-  take, and it amends ADR-0009 and ADR-0042. Lukas chose it; Amelia
-  has not decided yet. A missing ACL is no longer rebuilt silently:
+  take, and it amends ADR-0009 and ADR-0042. Lukas chose it, and Amelia
+  agreed in her review of #178. A missing ACL is no longer rebuilt silently:
   each individual grant is asked again (Lukas, 2026-11-28), since
   writing it back would give access without a current yes (ADR-0042).
   A case where a specification turned out to need an architecture

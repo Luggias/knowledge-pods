@@ -169,7 +169,7 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044, ADR-0054 (proposed); 1.2 (the sharing record), 1.5 ("Sharing") | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the sharing record and the list's entry at the first step, so a stop never shows fewer readers; the stop points of specification 1.5, "Sharing" | Tests pass |
+| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044, ADR-0054; 1.2 (the sharing record), 1.5 ("Sharing") | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the sharing record and the list's entry at the first step, so a stop never shows fewer readers; the stop points of specification 1.5, "Sharing" | Tests pass |
 | 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
 | 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
 | 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing` | ADR-0012, ADR-0017 | A revoked topic is no longer returned on the next call | Tests pass |
@@ -179,7 +179,7 @@ errors, examples.
 
 | Task | Rests on | Done when |
 |---|---|---|
-| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044, ADR-0054 (proposed) | Tests for a stopped change and a hand-edited ACL pass |
+| 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044, ADR-0054 | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2) |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016, ADR-0052 | Tests with similar items pass; a new item that is not procedural never replaces a procedural one |
 | 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact together (topic, about another person, who may read) and hand in one labelling; about 50 utility questions, a third of them with "does not know" as the correct answer, and about 10 answered from B's own memory | ADR-0043, ADR-0033, ADR-0025 | Fixtures committed, invented throughout |
@@ -236,7 +236,6 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
-| Sharing a topic with a reader (4.1) | ADR-0054 (the sharing record for individual grants) is proposed; both students accept it first | #176 |
 | Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work

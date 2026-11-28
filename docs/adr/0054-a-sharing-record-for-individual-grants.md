@@ -8,7 +8,7 @@ read_when:
 
 # 0054. A sharing record for individual grants
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #176 (decision), #139
@@ -52,11 +52,13 @@ way.
 
 ## Decision outcome
 
-Proposed: Option 3, because it is the only option of the four that
-lets a run finish what a stopped one began and count whom it counts,
-which the entry's invariant needs; Options 1 and 2 each failed a
-review on cases the specification must handle. Lukas chose it on
-2026-11-28; it needs Amelia's decision before it is accepted.
+Chosen option: Option 3, because it is the only option of the four
+that lets a run finish what a stopped one began and count whom it
+counts, which the entry's invariant needs; Options 1 and 2 each failed
+a review on cases the specification must handle. The cost, a second
+description of individual access next to the ACL, is accepted because
+the Solid server still checks only the ACL and no agent reads the
+record.
 
 - The owner tool keeps a sharing record, `<kp>owner/sharing.ttl`,
   readable by the owner only. It holds one grant per topic and
@@ -206,10 +208,9 @@ contact, only `kp share add` for that contact completes it, since that
 adds a reader; once the ACL grants the contact, completing it adds no
 reader to any ACL and is therefore not asked.
 
-On acceptance of this ADR, ADR-0009's status becomes `accepted,
-amended by ADR-0028, ADR-0042 and ADR-0054` and ADR-0042's `accepted,
-amended by ADR-0054`,
-and each replaced rule there gets a one-line note pointing here
+ADR-0009's status is therefore `accepted, amended by ADR-0028,
+ADR-0042 and ADR-0054` and ADR-0042's `accepted, amended by ADR-0054`,
+and each replaced rule there has a one-line note pointing here
 (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
