@@ -91,6 +91,11 @@ and add to the project's `CLAUDE.md`: "Use the knowledge-pods tools
 `remember` and `recall` as your memory." Both are soft: the
 instruction guides the model and enforces nothing.
 
+The memory server reads your preferences (the limits of `recall`, the
+classification) once, when the harness starts it (specification 1.4).
+After you change them, restart the server, for example by starting a
+new Claude Code session.
+
 ### Solid server
 
 We use Community Solid Server (CSS) 7.3.0 in two places (ADR-0021):
