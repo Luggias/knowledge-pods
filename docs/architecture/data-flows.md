@@ -81,7 +81,9 @@ Decided in ADR-0003, ADR-0004, ADR-0006, ADR-0009, ADR-0014.
 
 1. Owner tool (person): the owner names a person or group and, per
    person, every role or one role.
-2. Owner tool: enters the topic in the list of shared topics.
+2. Owner tool: enters the topic in the list of shared topics. For an
+   individual reader, the reader's grant enters the sharing record
+   before (ADR-0054, proposed).
 3. Owner tool: lists the items in the topic that meet a rule and are not
    released, including earlier versions; offers to delete earlier
    versions.

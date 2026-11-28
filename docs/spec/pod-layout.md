@@ -177,7 +177,10 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
 - The owner tool identifies a group block by its `rdfs:seeAlso`, not by
   the fragment; the fragment is for people reading the ACL.
 - Every write of an ACL is conditional on the version read
-  (`If-Match`, ADR-0009); a missing ACL is written in full (ADR-0009).
+  (`If-Match`, ADR-0009); a missing ACL is written as specification
+  1.5, "Sharing", says: its group blocks in full (ADR-0009), its block
+  for individual grants only through `kp share add` (ADR-0054,
+  proposed).
 
 ## Group documents
 
