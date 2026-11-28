@@ -155,6 +155,11 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
+The commands use `webid` and `pod` as the URL parser writes them
+(WHATWG URL): a host in capitals or a default port names the same
+address, and a control or direction character is percent-encoded
+before the value is compared, stored or shown.
+
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
 document in the Pod, signed in as the person, since the memory server

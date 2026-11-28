@@ -710,8 +710,8 @@ test("a Pod whose server does not answer after the login is unreachable, and the
   await revoke(stored(h));
 });
 
-test("a WebID start value is shown without the control characters it holds", async () => {
-  const webid = `${base}nobody\u001b[31m/profile/card#me`;
+test("a WebID start value is shown without the control and direction characters it holds", async () => {
+  const webid = `${base}nobody\u001b[31m‮/profile/card#me`;
   const h = harness({ config: { webid, pod: `${base}member/` } });
 
   expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
@@ -719,7 +719,24 @@ test("a WebID start value is shown without the control characters it holds", asy
     error: { code: string; message: string };
   };
   expect(error.code).toBe("profile-unreadable");
-  expect(error.message).not.toContain("\u001b");
+  const printed = [...h.out, ...h.err].join("\n");
+  expect(printed).not.toContain("\u001b");
+  expect(printed).not.toContain("‮");
+});
+
+test("a WebID start value is used as the URL parser writes it", async () => {
+  // A host in capitals names the same WebID; the profile and the
+  // keychain know it in its usual form.
+  const webid = member.webId.replace("localhost", "LOCALHOST");
+  expect(webid).not.toBe(member.webId);
+  const h = harness({
+    config: { webid, pod: await newPod() },
+    answers: [email, password],
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(0);
+  expect(JSON.parse(h.out.join(""))).toEqual({ webId: member.webId });
+  await revoke(stored(h));
 });
 
 // Deletes a set of credentials the test created, signed in to the account.

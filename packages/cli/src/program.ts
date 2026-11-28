@@ -82,7 +82,10 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
           ? "The WebID must be an https address (http only on this machine)."
           : "The Pod must be an https address (http only on this machine).",
       );
-    return value;
+    // As the URL parser writes it: the form the profile, the token and
+    // the keychain use, with control and direction characters
+    // percent-encoded, so that it can be shown as it is.
+    return parsed.href;
   }
   throw new CliError(
     "start-value-missing",
@@ -91,10 +94,6 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
       : "No Pod of the owner. Run `kp config set pod <URL>` or set the variable.",
   );
 };
-
-// A start value as it is shown: as the URL parser writes it, which
-// percent-encodes control characters (the value passed startValue).
-const shown = (url: string) => new URL(url).href;
 
 // The Pod's root as a container address; a start value without the
 // final slash names the same root (as for the memory server).
@@ -150,12 +149,12 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
   if (result.status === "no-issuer")
     throw new CliError(
       "no-issuer",
-      `The profile of ${shown(webId)} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
+      `The profile of ${webId} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
     );
   if (result.status === "profile-unreadable")
     throw new CliError(
       "profile-unreadable",
-      `The profile of ${shown(webId)} could not be read (${result.httpStatus}); check the WebID in the start values.`,
+      `The profile of ${webId} could not be read (${result.httpStatus}); check the WebID in the start values.`,
     );
   throw accountError(result);
 }
@@ -201,7 +200,7 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
     } finally {
       await session.close();
     }
-    deps.err(`Signed in as ${shown(webId)}.`);
+    deps.err(`Signed in as ${webId}.`);
     return { webId };
   }
   // The machine is named before anything is created, so that a run
@@ -254,7 +253,7 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
   } finally {
     await session.close();
   }
-  deps.err(`Signed in as ${shown(webId)}.`);
+  deps.err(`Signed in as ${webId}.`);
   return { webId };
 }
 

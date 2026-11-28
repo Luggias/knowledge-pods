@@ -136,7 +136,7 @@ async function connect(
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
       "signin-failed",
-      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
+      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that this is the right issuer and that this machine's clock is correct.`,
     );
   }
   // A session that is not used is logged out, which clears Inrupt's
