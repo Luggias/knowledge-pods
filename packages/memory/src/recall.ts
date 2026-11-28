@@ -58,6 +58,12 @@ export interface RecalledItem {
   author: string;
   /** `occurredAt` of an episodic item, else `prov:generatedAtTime`. */
   date: string;
+  /**
+   * As in `remember`: in its topic container (`stored`), confirmed for
+   * its readers (`released`), held back until the owner confirms it
+   * (`waiting`), or kept private by the owner (`declined`).
+   */
+  state: "stored" | "released" | "waiting" | "declined";
 }
 
 export interface RecallOutput {
@@ -433,6 +439,15 @@ export async function recall(
         memoryType: item.memoryType,
         author: item["prov:wasAttributedTo"],
         date: date(item),
+        // What lies in `private` waits, also without `confirmation`
+        // against invariant 5 of specification 1.1.
+        state:
+          item.confirmation ??
+          (container === "private"
+            ? "waiting"
+            : item.releasedAt === undefined
+              ? "stored"
+              : "released"),
       });
     }
   };

@@ -74,7 +74,7 @@ describe("the tool list", () => {
     });
     expect(tool?.outputSchema).toMatchObject({
       type: "object",
-      required: ["facts", "asked", "warnings"],
+      required: ["facts", "asked", "warnings", "notes"],
     });
   });
 });
@@ -99,9 +99,10 @@ describe("remember as a tool", () => {
     const stored: Partial<typeof fact> = { ...fact };
     delete stored.uncertain;
     expect(result.structuredContent).toEqual({
-      facts: [stored],
+      facts: [{ ...stored, note: "Stored (work, semantic)." }],
       asked: false,
       warnings: [],
+      notes: [],
     });
     expect(text(result)).toBe(
       'Stored (work, semantic): "The release is planned for 3 March."',
@@ -153,6 +154,17 @@ describe("remember as a tool", () => {
     });
 
     expect(text(result)).toBe(line);
+    // The note says the same without the fact, for a client that gives
+    // the model the structured result alone.
+    const [{ note }] = (
+      result.structuredContent as { facts: { note: string }[] }
+    ).facts as [{ note: string }];
+    expect(note).toBe(
+      line
+        .replace(` "${fact.content}"`, "")
+        .replace(": -", " -")
+        .replace(/:$/, "."),
+    );
   });
 
   it("names every warning in a sentence, those of the start included", async () => {
@@ -173,6 +185,11 @@ describe("remember as a tool", () => {
         "settings-defaults",
         "privacy-unusable",
         "classifier-mismatch",
+      ],
+      notes: [
+        "The preferences of the Pod could not be used, so the defaults apply.",
+        "privacy.md could not be used, so every topic counted as one that always asks.",
+        "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
       ],
     });
     expect(text(result).split("\n").slice(1)).toEqual([
@@ -292,7 +309,14 @@ describe("the tool list for recall", () => {
     });
     expect(tool?.outputSchema).toMatchObject({
       type: "object",
-      required: ["own", "others", "omitted", "unreachable", "warnings"],
+      required: [
+        "own",
+        "others",
+        "omitted",
+        "unreachable",
+        "warnings",
+        "notes",
+      ],
     });
   });
 });
@@ -308,6 +332,7 @@ const item = (
   memoryType: memoryType as "semantic" | "episodic" | "procedural",
   author: "https://pod.example/julia/knowledge-pods/agents/default#id",
   date: "2026-11-20T09:30:00Z",
+  state: "stored" as "stored" | "released" | "waiting" | "declined",
 });
 
 const recalled = (
@@ -335,7 +360,11 @@ describe("recall as a tool", () => {
         item("Commits follow Conventional Commits.", "work", "procedural"),
       ],
       proposedRules: [item("Merge with a merge commit.", "work", "procedural")],
-      facts: [item("Lukas does not eat nuts.", "health")],
+      facts: [
+        item("Lukas does not eat nuts.", "health"),
+        { ...item("The release is on 3 March.", null), state: "waiting" },
+        { ...item("Lena likes long meetings.", "work"), state: "declined" },
+      ],
       episodes: [
         {
           ...item("The team chose JSON-LD.", "work", "episodic"),
@@ -358,7 +387,7 @@ describe("recall as a tool", () => {
     expect(given).toEqual({ query: "conventions", topics: ["work"] });
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual(
-      output.status === "ok" ? output.output : null,
+      output.status === "ok" ? { ...output.output, notes: [] } : null,
     );
     expect(text(result)).toBe(
       [
@@ -366,6 +395,8 @@ describe("recall as a tool", () => {
         '- [work, rule] "Commits follow Conventional Commits."',
         '- [work, proposed rule, not in effect] "Merge with a merge commit."',
         '- [health] "Lukas does not eat nuts."',
+        '- [no topic, waiting for confirmation] "The release is on 3 March."',
+        '- [work, declined, kept private] "Lena likes long meetings."',
         '- [work, event on 2026-11-03] "The team chose JSON-LD."',
       ].join("\n"),
     );
@@ -412,6 +443,14 @@ describe("recall as a tool", () => {
       arguments: { query: "x" },
     });
 
+    expect(result.structuredContent).toMatchObject({
+      notes: [
+        "3 more items matched but did not fit into the result.",
+        "The preferences of the Pod could not be used, so the defaults apply.",
+        "2 items in your Pod are no valid memory items and were left out; the owner tool lists them.",
+        "One item was cut to fit the result; it ends with [cut].",
+      ],
+    });
     expect(text(result)).toBe(
       [
         "Your memory holds nothing that matches.",
