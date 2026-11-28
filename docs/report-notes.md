@@ -642,8 +642,11 @@ levels, worked out in ADR-0006:
   a replaced default agent. A record of each grant and its state,
   readable by the owner only, can; it is the journal ADR-0009 did not
   take, and it amends ADR-0009 and ADR-0042. Lukas chose it; Amelia
-  has not decided yet. A case where a specification turned out to
-  need an architecture decision, found by reviews.
+  has not decided yet. A missing ACL is no longer rebuilt silently:
+  each individual grant is asked again (Lukas, 2026-11-28), since
+  writing it back would give access without a current yes (ADR-0042).
+  A case where a specification turned out to need an architecture
+  decision, found by reviews.
 
 ## Rejected alternatives worth a sentence
 
