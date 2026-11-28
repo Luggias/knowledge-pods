@@ -78,6 +78,8 @@ specification 1.3.
     (below);
   - `topic-list-unreadable`: `remember` could not read the topic list
     and held the content back as one item (step 2);
+  - `topic-folder-missing`: `remember` held back an item whose topic is
+    on the list but has no container (step 5);
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
     document names none, so every topic counted as in `always_ask`
@@ -188,7 +190,15 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    that check exists (task 5.3), facts of one call with the same
    `content` are written once, the first.
 5. Per fact: choose the container by the rules of ADR-0014 and
-   ADR-0029; write the item. An item written into a topic on the list
+   ADR-0029; write the item. A topic on the list whose container does
+   not exist (a `HEAD` answers 404, asked once per topic and call) is
+   not written into: the server would make the container on the way,
+   without an ACL of its own, so that the layout of specification 1.2
+   no longer held. The item is held back in `/memory/private/` with its
+   topic, waiting, and the result carries `topic-folder-missing`. A
+   removal of a topic that stopped half-way leaves this state
+   (ADR-0024); `kp init` reports it, and completing the removal is
+   task 5.1 (Amelia's review of PR #169). An item written into a topic on the list
    of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
    invariant 9 of specification 1.1).
 6. If items are held back and the client declared elicitation, ask

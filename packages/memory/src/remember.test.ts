@@ -40,6 +40,8 @@ interface Pod {
   topics?: string | null;
   sharedTopics?: string | null;
   privacyMd?: string | null;
+  /** The topic containers that exist; by default those of the list. */
+  folders?: string[];
 }
 
 /** A fresh app folder with the settings documents given (null: none). */
@@ -55,6 +57,21 @@ async function setUp(pod: Partial<Pod> = {}): Promise<string> {
     await write(session.fetch, `${kp}settings/${name}`, value ?? fallback, {
       contentType,
     });
+  }
+  // A Pod set up by `kp init` has a container for every listed topic.
+  for (const topic of pod.folders ?? [
+    "work",
+    "health",
+    "family",
+    "relatives",
+  ]) {
+    const made = await session.fetch(`${kp}memory/${topic}/`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: "",
+    });
+    await made.body?.cancel();
+    expect(made.ok).toBe(true);
   }
   return kp;
 }
@@ -520,6 +537,23 @@ describe("remember, what it refuses", () => {
     );
 
     expect(conditions).toEqual(["*"]);
+  });
+
+  it("holds back an item whose topic has no container, and says so", async () => {
+    // Writing into it would let the server make the container without
+    // an ACL of its own, so that the layout of specification 1.2 no
+    // longer held (Amelia's review of PR #169).
+    const kp = await setUp({ folders: ["health"] });
+    const result = await remember(context(kp, answering(fact)), fact.content);
+
+    expect(result).toMatchObject({
+      status: "ok",
+      facts: [{ topic: "work", state: "waiting" }],
+      warnings: ["topic-folder-missing"],
+    });
+    expect(await items(kp, "private")).toHaveLength(1);
+    const folder = await session.fetch(`${kp}memory/work/`, { method: "HEAD" });
+    expect(folder.status).toBe(404);
   });
 
   it("reports an unreachable Pod and writes nothing", async () => {
