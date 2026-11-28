@@ -13,22 +13,27 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
     font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
-  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 24px 72px; }
   h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
   .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
   .scene { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 0 12px; margin-bottom: 16px; overflow: hidden;
     background-image: radial-gradient(420px 150px at 18% 25%, rgba(255,150,90,.12), transparent 70%), radial-gradient(420px 170px at 82% 45%, rgba(90,170,200,.12), transparent 70%); }
   .scene h3 { margin: 0 24px; font-size: 15.5px; font-weight: 600; }
   .scene p { margin: 0 24px 4px; color: var(--muted); font-size: 13px; }
-  .stage { position: relative; width: 900px; height: 390px; margin: 0 auto; transform-origin: top left; }
-  .stage > svg { position: absolute; inset: 0; width: 900px; height: 390px; overflow: visible; }
-  .name { font: 600 14px -apple-system, "SF Pro Text", sans-serif; fill: var(--ink); }
-  .role { font: 400 12.5px -apple-system, "SF Pro Text", sans-serif; fill: var(--muted); }
+  .stage { position: relative; width: 1080px; height: 390px; margin: 0 auto; transform-origin: top left; }
+  .stage > svg { position: absolute; inset: 0; width: 1080px; height: 390px; overflow: visible; }
+  .label { position: absolute; width: 200px; text-align: center; }
+  .label b { display: block; font: 600 14px -apple-system, "SF Pro Text", sans-serif; color: var(--ink); }
+  .label .sub { display: grid; font-size: 12.5px; color: var(--muted); }
+  .label .sub span { grid-area: 1 / 1; }
+  .label .sub span + span { opacity: 0; color: var(--ink-2); }
+  .ms { position: absolute; display: grid; place-items: center; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08)), #0c0c0e; z-index: 1;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.14), 0 8px 24px rgba(0,0,0,.3); }
+  .ms.pill { height: 34px; padding: 0 14px; border-radius: 17px; font: 600 12px -apple-system, sans-serif; color: var(--ink-2); gap: 8px; grid-auto-flow: column; }
+  .ms svg { width: 18px; height: 18px; }
 
-  .pod { position: absolute; left: 300px; top: 73px; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
+  .pod { position: absolute; left: 425px; top: 73px; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
-  .pod-name { position: absolute; left: 300px; width: 230px; text-align: center; }
-  .pod-name b { display: block; font: 600 14px -apple-system, sans-serif; } .pod-name span { font-size: 12.5px; color: var(--muted); }
   .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); height: 38px; }
   .row.simple { height: 32px; }
   .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); }
@@ -41,7 +46,7 @@
   .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
   .avatars { display: flex; align-items: center; }
   .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; flex: none; }
-  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.richard { background: linear-gradient(135deg, var(--amber), var(--coral)); }
   .av.jonas { background: linear-gradient(135deg, var(--cool), var(--mint)); margin-left: -5px; position: relative; z-index: 1; }
 
   .popover { position: absolute; width: 250px; padding: 12px 14px; border-radius: 16px; background: var(--glass-strong); opacity: 0;
@@ -53,14 +58,11 @@
   .popover p { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.4; }
   .popover .danger { display: block; text-align: center; font: 600 12.5px -apple-system, sans-serif; color: #fff; background: var(--red); border-radius: 11px; padding: 7px 0; }
 
-  .cap { position: absolute; width: 260px; text-align: center; opacity: 0; }
-  .cap b { display: block; font: 500 13px -apple-system, sans-serif; } .cap span { font-size: 12px; color: var(--muted); }
-
-  .context { position: absolute; width: 270px; padding: 14px 14px 10px; border-radius: 20px; background: var(--glass-strong);
+  .context { position: absolute; width: 310px; padding: 14px 14px 10px; border-radius: 20px; background: var(--glass-strong);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 14px 34px rgba(0,0,0,.45); }
   .context h4 { margin: 0 0 8px; font: 600 13px -apple-system, sans-serif; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
   .context h4 i { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, var(--cool), var(--mint)); }
-  .context .ended { font: 500 10.5px -apple-system, sans-serif; color: var(--muted); background: rgba(255,255,255,.08); padding: 1px 7px; border-radius: 8px; margin-left: auto; opacity: 0; }
+  .context .ended { font: 500 10.5px -apple-system, sans-serif; color: var(--muted); background: rgba(255,255,255,.08); padding: 1px 7px; border-radius: 8px; margin-left: auto; opacity: 0; white-space: nowrap; }
   .entry { display: grid; grid-template-columns: 12px 1fr; gap: 2px 8px; align-items: center; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); }
   .entry .text { font: 500 12.5px -apple-system, sans-serif; }
   .entry .from { grid-column: 2; justify-self: start; font: 500 10.5px -apple-system, sans-serif; color: #ffcf9e; background: rgba(255,160,90,.14); padding: 1px 7px; border-radius: 8px; }
@@ -73,10 +75,10 @@
 <body>
 <main>
   <h1>Stop sharing</h1>
-  <p class="lead">Julia taps Jonas in the Work row and stops sharing. His agent can no longer read Work.
+  <p class="lead">Richard taps Jonas in the Product row and stops sharing. His agent can no longer read Product.
   What it has already read stays in its context: the card stays, marked as read before access ended.</p>
 
-  <section class="scene"><h3>Retract</h3><p>Jonas's avatar flies home as a cool drop, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
+  <section class="scene"><h3>Retract</h3><p>Jonas's avatar flies home as a cool drop, through his memory server, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
 
   <div class="controls">
     <button id="toggle" type="button">Pause</button>
@@ -87,37 +89,44 @@
 
 <template id="tpl">
   <div class="pod">
-    <div class="row work"><div class="topic">Work</div>
+    <div class="row product"><div class="topic">Product</div>
       <div class="dots"><i class="dot amber"><span class="badge b-eye eye"></span></i><i class="dot coral"><span class="badge b-eye eye"></span></i><i class="dot rose"><span class="badge b-lock"></span></i></div>
-      <span class="sep"></span><div class="avatars"><span class="av julia">JS</span><span class="av jonas">JG</span></div></div>
-    <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">JS</span></div></div>
-    <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">JS</span></div></div>
+      <span class="sep"></span><div class="avatars"><span class="av richard">RB</span><span class="av jonas">JG</span></div></div>
+    <div class="row simple"><div class="topic">Investors</div><div class="avatars"><span class="av richard">RB</span></div></div>
+    <div class="row simple"><div class="topic">Health</div><div class="avatars"><span class="av richard">RB</span></div></div>
   </div>
-  <div class="pod-name"><b>Julia</b><span>Pod</span></div>
+  <div class="label pod-label"><b>Richard</b><div class="sub"><span>Pod</span><span>Jonas can no longer read Product</span></div></div>
+  <div class="label agent-r"><b>Richard</b><div class="sub"><span>Agent</span></div></div>
+  <div class="label agent-j"><b>Jonas</b><div class="sub"><span>Agent</span><span>can no longer read Product</span></div></div>
   <div class="popover">
-    <div class="who"><span class="av jonas" style="margin:0">JG</span>Jonas can read Work</div>
-    <p>If you stop sharing, his agent can't read Work anymore. What it has already read stays with it.</p>
+    <div class="who"><span class="av jonas" style="margin:0">JG</span>Jonas can read Product</div>
+    <p>If you stop sharing, his agent can't read Product anymore. What it has already read stays with it.</p>
     <span class="danger">Stop sharing</span>
   </div>
-  <div class="cap"><b>Jonas can no longer read Work</b><span>what he already read stays with him</span></div>
   <div class="context">
     <h4><i></i>Context of Jonas's agent<span class="ended">read before access ended</span></h4>
-    <div class="entry"><i class="dot amber"></i><span class="text">The release is planned for 3 March</span><span class="from">from Julia</span></div>
-    <div class="entry"><i class="dot coral"></i><span class="text">Lena takes over the frontend from Monday</span><span class="from">from Julia</span></div>
+    <div class="entry"><i class="dot amber"></i><span class="text">Our nightly deploy runs at 02:00</span><span class="from">from Richard</span></div>
+    <div class="entry"><i class="dot coral"></i><span class="text">Jonas takes over the backend from Monday</span><span class="from">from Richard</span></div>
   </div>
+</template>
+<template id="ms-icon">
+  <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="3" width="12" height="4.2" rx="1.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><rect x="3" y="10.8" width="12" height="4.2" rx="1.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><circle cx="5.6" cy="5.1" r=".9" fill="#f5f5f7"/><circle cx="5.6" cy="12.9" r=".9" fill="#f5f5f7"/></svg>
 </template>
 
 <script>
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const CYCLE = 10400;
+  const W = 1080, H = 390, CYCLE = 10400;
   let SPEED = 1, paused = false;
   const COOL = ["#5ec8c0", "#8fe3b0"];
   const el = (name, attrs, parent) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent && parent.appendChild(e); return e; };
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const ramp = (now, a, b) => clamp((now - a) / (b - a));
+  const states = (label, ws) => { const spans = label.spans; const sum = ws.reduce((a, b) => a + b, 0);
+    spans.forEach((sp, i) => sp.style.opacity = (i === 0 ? Math.max(0, 1 - sum) : (ws[i - 1] || 0)).toFixed(3)); };
+  const glowNode = (ms, k, rgb) => ms.style.boxShadow = `inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(${rgb},${(0.14 + 0.5 * k).toFixed(2)}), 0 0 ${(18 * k).toFixed(1)}px rgba(${rgb},${(0.35 * k).toFixed(2)}), 0 8px 24px rgba(0,0,0,.3)`;
   const bell = (t, r, h, f) => t < 0 ? 0 : t < r ? t / r : t < r + h ? 1 : Math.max(0, 1 - (t - r - h) / f);
 
   function makeFlow(svg, defs, id, d, colors) {
@@ -152,6 +161,7 @@
       piece.setAttribute("stroke-width", (2.3 - 1.4 * q).toFixed(2));
       piece.setAttribute("opacity", (Math.pow(1 - q, 1.5) * 0.9 * fade).toFixed(3));
     });
+    return moving ? p.x : null;
   }
   function orb(svg, defs, id, c, shift, label) {
     const clip = el("clipPath", { id: `oc-${id}` }, defs); el("circle", { cx: c.x, cy: c.y, r: c.r }, clip);
@@ -163,31 +173,42 @@
     const b1 = el("circle", { cx: c.x - 11, cy: c.y - 15, r: 21 }, spin), b2 = el("circle", { cx: c.x + 15, cy: c.y + 13, r: 19 }, spin);
     el("circle", { cx: c.x - 8, cy: c.y - 11, r: 8, fill: "#fff", opacity: 0.5, filter: `url(#ob-${id})` }, g);
     el("circle", { cx: c.x, cy: c.y, r: c.r - 0.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.3 }, svg);
-    const t1 = el("text", { x: c.x, y: c.y + 56, "text-anchor": "middle", class: "name" }, svg); t1.textContent = label;
-    const t2 = el("text", { x: c.x, y: c.y + 73, "text-anchor": "middle", class: "role" }, svg); t2.textContent = "Agent";
     return { c, aura, baseC, spin, b1, b2, shift };
   }
 
   function setup(sec, id) {
     const stage = sec.querySelector(".stage");
-    const svg = el("svg", { viewBox: "0 0 900 390", "aria-hidden": "true" }, stage);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }, stage);
     stage.appendChild(document.getElementById("tpl").content.cloneNode(true));
     const q = (s) => stage.querySelector(s);
-    const fit = () => { const w = sec.clientWidth; const s = w ? Math.min(1, w / 900) : 1; stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * 390}px`; };
+    const fit = () => { const w = sec.clientWidth; const s = w ? Math.min(1, w / W) : 1; stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * H}px`; };
     addEventListener("resize", fit); fit();
     const rect = (n) => {
       let l = 0, t = 0, e = n;
       while (e && e !== stage) { l += e.offsetLeft; t += e.offsetTop; e = e.offsetParent; }
       return { l, t, r: l + n.offsetWidth, b: t + n.offsetHeight };
     };
-    const pod = rect(q(".pod")), row = rect(q(".work")), avJ = rect(q(".pod .av.jonas"));
+    const pod = rect(q(".pod")), row = rect(q(".product")), avJ = rect(q(".pod .av.jonas"));
     const rowY = (row.t + row.b) / 2;
-    q(".pod-name").style.top = `${pod.b + 12}px`;
-    const J = { x: 96, y: rowY, r: 30 }, N = { x: 760, y: rowY, r: 30 };
+    const J = { x: 90, y: rowY, r: 30 }, N = { x: 990, y: rowY, r: 30 };
+    const place = (n, cx, top) => { n.style.left = `${cx - n.offsetWidth / 2}px`; n.style.top = `${top}px`; };
+    place(q(".pod-label"), (pod.l + pod.r) / 2, pod.b + 12);
+    place(q(".agent-r"), J.x, J.y + 42);
+    place(q(".agent-j"), N.x, N.y + 42);
+    const node = (cx) => {
+      const ms = document.createElement("div");
+      ms.className = "ms pill";
+      ms.append(document.getElementById("ms-icon").content.cloneNode(true), "Memory server");
+      stage.append(ms);
+      ms.style.left = `${cx - ms.offsetWidth / 2}px`; ms.style.top = `${rowY - ms.offsetHeight / 2}px`;
+      ms.cx = cx; ms.w = ms.offsetWidth;
+      return ms;
+    };
+    node((J.x + J.r + pod.l) / 2);
+    const msJ = node((pod.r + N.x - N.r) / 2);
 
     const pop = q(".popover"); pop.style.left = `${avJ.r - 236}px`; pop.style.top = `${row.b + 10}px`;
-    const cap = q(".cap"); cap.style.left = `${N.x - 130}px`; cap.style.top = `${N.y + 82}px`;
-    const ctx = q(".context"); ctx.style.left = `${N.x - 135}px`; ctx.style.top = `${N.y + 128}px`;
+    const ctx = q(".context"); ctx.style.left = `${W - 16 - ctx.offsetWidth}px`; ctx.style.top = `${N.y + 84}px`;
 
     const defs = el("defs", {}, svg);
     el("path", { d: `M ${J.x + J.r} ${J.y} H ${pod.l}`, fill: "none", stroke: "rgba(245,245,247,.12)", "stroke-width": 1.25 }, svg);
@@ -195,9 +216,10 @@
     const L = access.getTotalLength();
     access.setAttribute("stroke-dasharray", `${L} ${L}`);
     const home = makeFlow(svg, defs, `${id}-h`, `M ${(avJ.l + avJ.r) / 2} ${rowY} H ${N.x - N.r}`, COOL);
-    const orbs = [orb(svg, defs, `${id}-j`, J, 0, "Julia"), orb(svg, defs, `${id}-n`, N, 150, "Jonas")];
-    return { access, L, home, orbs, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
-      cap, ended: q(".ended"), entries: [...stage.querySelectorAll(".entry")] };
+    const orbs = [orb(svg, defs, `${id}-j`, J, 0, "Richard"), orb(svg, defs, `${id}-n`, N, 150, "Jonas")];
+    const lab = (n) => ({ spans: [...n.querySelectorAll(".sub span")] });
+    return { access, L, home, orbs, msJ, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
+      ended: q(".ended"), entries: [...stage.querySelectorAll(".entry")], podLabel: lab(q(".pod-label")), jLabel: lab(q(".agent-j")) };
   }
 
   function draw(s, now) {
@@ -217,7 +239,8 @@
     s.danger.style.transform = `scale(${(1 - 0.05 * bell((t - 1900) / 350, 0.4, 0.1, 0.5)).toFixed(3)})`;
 
     const k = ramp(t, 2600, 4000);
-    drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
+    const x = drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
+    glowNode(s.msJ, x === null ? 0 : clamp(1 - Math.abs(x - s.msJ.cx) / (s.msJ.w / 2 + 40)), "110,210,190");
     const gone = ease(ramp(t, 2600, 2900));
     s.av.style.opacity = ((1 - gone) + back).toFixed(3);
     s.av.style.marginLeft = `${(-5 - 13 * gone * (1 - back)).toFixed(2)}px`;
@@ -231,7 +254,8 @@
     const ended = ease(ramp(t, 4700, 5100)) * (1 - back);
     s.ended.style.opacity = ended.toFixed(3);
     s.entries.forEach((e) => e.style.opacity = (1 - 0.45 * ended).toFixed(3));
-    s.cap.style.opacity = bell((t - 4600) / 4800, 0.1, 0.75, 0.15).toFixed(3);
+    const said = reduce ? 1 : bell((t - 4300) / 5000, 0.1, 0.75, 0.15);
+    states(s.podLabel, [said]); states(s.jLabel, [said]);
   }
 
   const scenes = [...document.querySelectorAll(".scene")].map((sec, i) => setup(sec, `s${i}`));

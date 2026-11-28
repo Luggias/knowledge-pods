@@ -6,257 +6,221 @@
 <title>Labels</title>
 <style>
   :root {
-    --bg: #000000; --card: #0c0c0e; --ink: #f5f5f7; --muted: #8e8e93;
-    --hair: rgba(245, 245, 247, 0.12); --hair-on: rgba(245, 245, 247, 0.24); --edge: rgba(255, 255, 255, 0.09);
-    --glass: rgba(255, 255, 255, 0.07); --slot: rgba(255, 255, 255, 0.08);
-    --stage-a: rgba(255, 150, 90, 0.16); --stage-b: rgba(90, 140, 255, 0.14);
-    --warm-a: #ffb347;
+    --bg: #000; --card: #0c0c0e; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.86); --muted: #8e8e93;
+    --edge: rgba(255,255,255,.09); --glass: rgba(255,255,255,.07); --row: rgba(255,255,255,.075);
+    --amber: #ffb347; --coral: #ff7a59; --rose: #ff9fb6;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  main { max-width: 880px; margin: 0 auto; padding: 48px 24px 72px; }
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
   h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
-  .lead { color: var(--muted); margin: 0 0 36px; max-width: 62ch; }
-  .variant { background: var(--card); border: 1px solid var(--edge); border-radius: 24px; padding: 22px 24px 12px; margin-bottom: 18px; overflow: hidden; }
-  .variant h2 { font-size: 17px; font-weight: 600; margin: 0 0 2px; }
-  .variant p { color: var(--muted); margin: 0 0 4px; }
-  svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .name { font: 600 14px -apple-system, "SF Pro Text", sans-serif; fill: var(--ink); letter-spacing: -0.01em; }
-  .role { font: 400 12.5px -apple-system, "SF Pro Text", sans-serif; fill: var(--muted); }
-  .slot-label { font: 500 11px -apple-system, sans-serif; fill: var(--muted); }
-  .caption { font: 500 13px -apple-system, "SF Pro Text", sans-serif; fill: var(--ink); }
-  .caption-sub { font: 400 12px -apple-system, "SF Pro Text", sans-serif; fill: var(--muted); }
-  .controls { margin-top: 8px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
+  .scene { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px 0 12px; margin-bottom: 16px; overflow: hidden;
+    background-image: radial-gradient(420px 150px at 18% 30%, rgba(255,150,90,.12), transparent 70%), radial-gradient(420px 170px at 85% 60%, rgba(90,170,200,.10), transparent 70%); }
+  .scene h3 { margin: 0 24px; font-size: 15.5px; font-weight: 600; }
+  .scene p { margin: 0 24px 4px; color: var(--muted); font-size: 13px; }
+  .stage { position: relative; width: 900px; height: 280px; margin: 0 auto; transform-origin: top left; }
+  .stage > svg { position: absolute; inset: 0; width: 900px; height: 280px; overflow: visible; }
+
+  .label { position: absolute; width: 180px; text-align: center; }
+  .label b { display: block; font: 600 14px -apple-system, "SF Pro Text", sans-serif; color: var(--ink); }
+  .label .sub { display: grid; font-size: 12.5px; color: var(--muted); }
+  .label .sub span { grid-area: 1 / 1; }
+  .label .act { opacity: 0; color: var(--ink-2); }
+
+  .pod { position: absolute; left: 600px; top: 60px; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 7px; }
+  .pod-glow { position: absolute; left: 600px; top: 60px; border-radius: 24px; pointer-events: none; opacity: 0;
+    box-shadow: 0 0 0 1.5px rgba(255,111,97,.55), 0 0 22px 6px rgba(255,111,97,.45), 0 0 46px 12px rgba(255,160,90,.18); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); height: 38px; }
+  .row.simple { height: 32px; }
+  .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); }
+  .dots { display: flex; gap: 10px; align-items: center; min-width: 9px; }
+  .dot { position: relative; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
+  .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20;
+    background: linear-gradient(135deg, var(--amber), var(--coral)); }
+
+  .ms { position: absolute; display: grid; place-items: center; background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08)), #0c0c0e;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.14), 0 8px 24px rgba(0,0,0,.3); }
+  .ms.pill { height: 34px; padding: 0 14px; border-radius: 17px; font: 600 12px -apple-system, sans-serif; color: var(--ink-2); gap: 8px; grid-auto-flow: column; }
+  .ms svg { width: 18px; height: 18px; }
+  .classify { position: absolute; display: flex; gap: 6px; justify-content: center; width: 240px; opacity: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px -apple-system, sans-serif; color: var(--ink-2); background: rgba(255,255,255,.09); padding: 3px 9px; border-radius: 9px; white-space: nowrap; }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+
+  .controls { margin-top: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   button { font: inherit; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-  button:focus-visible { outline: 2px solid var(--warm-a); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   .note { font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
   <h1>Labels</h1>
-  <p class="lead">At rest, name and role, quietly. While something happens, a short sentence says what.</p>
+  <p class="lead">At rest, name and role, quietly. While something happens, a short sentence below the actor says what, for as long as the step lasts.
+  Both scenes run the same step: Richard's agent remembers something, the memory server classifies it, it arrives in the Product row.</p>
 
-  <section class="variant" data-labels="stack">
-    <h2>At rest: name and role</h2>
-    <p>Like Apple's contacts: the name strong, the role quiet below.</p>
-    <svg viewBox="0 0 800 230" aria-label="Name and role"></svg>
-  </section>
-
-  <section class="variant" data-labels="activity">
-    <h2>In motion: what happens</h2>
-    <p>When someone acts, a short sentence says what happens.</p>
-    <svg viewBox="0 0 800 230" aria-label="In motion"></svg>
-  </section>
+  <section class="scene" data-labels="rest"><h3>At rest: name and role</h3><p>Like Apple's contacts: the name strong, the role quiet below.</p><div class="stage"></div></section>
+  <section class="scene" data-labels="activity"><h3>In motion: what happens</h3><p>While the agent works, "remembers something"; when the memory arrives, "new memory in Product".</p><div class="stage"></div></section>
 
   <div class="controls">
     <button id="toggle" type="button">Pause</button>
     <button id="slow" type="button">Slow</button>
-    <span class="note">Draft, not product code.</span>
+    <span class="note">Draft, not product code. Content is invented.</span>
   </div>
 </main>
+
+<template id="tpl">
+  <div class="pod-glow"></div>
+  <div class="pod">
+    <div class="row product"><div class="topic">Product</div><div class="dots"><i class="dot" style="background:var(--amber)"></i><i class="dot new" style="background:var(--coral);opacity:0"></i></div><span class="sep"></span><span class="av">RB</span></div>
+    <div class="row simple"><div class="topic">Investors</div><span class="av">RB</span></div>
+    <div class="row simple"><div class="topic">Health</div><span class="av">RB</span></div>
+  </div>
+  <div class="label pod-label"><b>Richard</b><div class="sub"><span class="rest">Pod</span><span class="act">new memory in Product</span></div></div>
+  <div class="label agent-label"><b>Richard</b><div class="sub"><span class="rest">Agent</span><span class="act">remembers something</span></div></div>
+  <div class="classify"><span class="chip"><i></i>Product</span></div>
+</template>
+<template id="ms-icon">
+  <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="3" width="12" height="4.2" rx="1.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><rect x="3" y="10.8" width="12" height="4.2" rx="1.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><circle cx="5.6" cy="5.1" r=".9" fill="#f5f5f7"/><circle cx="5.6" cy="12.9" r=".9" fill="#f5f5f7"/></svg>
+</template>
 
 <script>
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let TRAVEL = 2800, REST = 2200, paused = false;
-  const OX = 100, OY = 112, OR = 32;
-  const WARM_A = "#ffb347", WARM_B = "#ff6f61";
-
-  const el = (name, attrs, parent) => {
-    const e = document.createElementNS(NS, name);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    parent && parent.appendChild(e);
-    return e;
-  };
-  const text = (parent, x, y, cls, str, anchor = "middle") => {
-    const t = el("text", { x, y, class: cls, "text-anchor": anchor }, parent);
-    t.textContent = str;
-    return t;
-  };
+  const CYCLE = 7800;
+  let SPEED = 1, paused = false;
+  const CORAL = ["#ff9a7a", "#ff7a59"];
+  const el = (name, attrs, parent) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent && parent.appendChild(e); return e; };
+  const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ramp = (now, a, b) => clamp((now - a) / (b - a));
   const spring = (t) => (t <= 0 || t >= 1 ? 0 : Math.exp(-5.5 * t) * Math.sin(Math.PI * 2.2 * t) / 0.62);
-  const bell = (t, rise, hold, fall) => t < 0 ? 0 : t < rise ? t / rise : t < rise + hold ? 1 : Math.max(0, 1 - (t - rise - hold) / fall);
+  const bell = (t, r, h, f) => t < 0 ? 0 : t < r ? t / r : t < r + h ? 1 : Math.max(0, 1 - (t - r - h) / f);
 
-  function setup(svg, id, mode) {
-    const POD = mode === "inside" ? { x: 596, y: 40, w: 160, h: 140, r: 26 } : { x: 610, y: 64, w: 140, h: 96, r: 24 };
-    const EY = POD.y + POD.h / 2;
-    const D = `M ${OX + OR - 1} ${OY} C ${OX + 150} ${OY - 78}, ${POD.x - 150} ${EY - 78}, ${POD.x} ${EY}`;
-    const defs = el("defs", {}, svg);
-    const soft = el("filter", { id: `soft-${id}`, x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
-    el("feGaussianBlur", { stdDeviation: "40" }, soft);
-    el("ellipse", { cx: 190, cy: 70, rx: 170, ry: 66, style: "fill: var(--stage-a)", filter: `url(#soft-${id})` }, svg);
-    el("ellipse", { cx: 640, cy: 175, rx: 190, ry: 66, style: "fill: var(--stage-b)", filter: `url(#soft-${id})` }, svg);
-
-    const warm = el("linearGradient", { id: `warm-${id}`, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
-    el("stop", { offset: "0%", "stop-color": WARM_A }, warm);
-    el("stop", { offset: "100%", "stop-color": WARM_B }, warm);
-
-    const hair = el("path", { d: D, fill: "none", "stroke-width": 1.25, "stroke-linecap": "round", style: "stroke: var(--hair)" }, svg);
-    const hairOn = el("path", { d: D, fill: "none", "stroke-width": 1.25, "stroke-linecap": "round", style: "stroke: var(--hair-on)", opacity: 0 }, svg);
-    const length = hair.getTotalLength();
-    const trail = Array.from({ length: 26 }, () => el("path", { d: D, fill: "none", "stroke-linecap": "round", stroke: `url(#warm-${id})` }, svg));
-
+  function makeFlow(svg, defs, id, d, colors) {
+    const grad = el("linearGradient", { id: `g-${id}`, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+    el("stop", { offset: "0%", "stop-color": colors[0] }, grad); el("stop", { offset: "100%", "stop-color": colors[1] }, grad);
     const goo = el("filter", { id: `goo-${id}`, x: "-10%", y: "-60%", width: "120%", height: "220%", "color-interpolation-filters": "sRGB" }, defs);
     el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: "3", result: "b" }, goo);
     el("feColorMatrix", { in: "b", mode: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -6" }, goo);
-    const gooey = el("g", { filter: `url(#goo-${id})` }, svg);
-    el("circle", { cx: OX, cy: OY, r: OR, fill: WARM_B }, gooey);
-    const neck = Array.from({ length: 4 }, () => el("path", { d: D, fill: "none", "stroke-linecap": "round", stroke: WARM_B }, gooey));
-    const bead = el("circle", { r: 0, fill: `url(#warm-${id})` }, gooey);
-
-    const clip = el("clipPath", { id: `oc-${id}` }, defs);
-    el("circle", { cx: OX, cy: OY, r: OR }, clip);
-    const blur = el("filter", { id: `ob-${id}`, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs);
-    el("feGaussianBlur", { stdDeviation: "9" }, blur);
-    const aura = el("circle", { cx: OX, cy: OY, r: 44, opacity: 0.07, filter: `url(#ob-${id})` }, svg);
-    const orb = el("g", { "clip-path": `url(#oc-${id})` }, svg);
-    const base = el("circle", { cx: OX, cy: OY, r: OR }, orb);
-    const spin = el("g", { filter: `url(#ob-${id})` }, orb);
-    const b1 = el("circle", { cx: OX - 12, cy: OY - 16, r: 22 }, spin);
-    const b2 = el("circle", { cx: OX + 16, cy: OY + 14, r: 20 }, spin);
-    el("circle", { cx: OX - 8, cy: OY - 12, r: 9, fill: "#fff", opacity: 0.5, filter: `url(#ob-${id})` }, orb);
-    el("circle", { cx: OX, cy: OY, r: OR - 0.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.3 }, svg);
-
-    const sh = el("filter", { id: `sh-${id}`, x: "-30%", y: "-30%", width: "160%", height: "160%" }, defs);
-    el("feDropShadow", { dx: 0, dy: 8, stdDeviation: 12, "flood-color": "#000", "flood-opacity": 0.10 }, sh);
-    const rim = el("linearGradient", { id: `rim-${id}`, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-    el("stop", { offset: "0%", "stop-color": "#fff", "stop-opacity": 0.9 }, rim);
-    el("stop", { offset: "100%", "stop-color": "#fff", "stop-opacity": 0.15 }, rim);
-    const gf = el("filter", { id: `gl-${id}`, x: "-40%", y: "-60%", width: "180%", height: "220%" }, defs);
-    el("feGaussianBlur", { stdDeviation: "10" }, gf);
-    const glow = el("rect", { x: POD.x - 2, y: POD.y - 2, width: POD.w + 4, height: POD.h + 4, rx: POD.r + 2, fill: "none",
-      stroke: WARM_B, "stroke-width": 8, opacity: 0, filter: `url(#gl-${id})` }, svg);
-    el("rect", { x: POD.x, y: POD.y, width: POD.w, height: POD.h, rx: POD.r, style: "fill: var(--glass)", filter: `url(#sh-${id})` }, svg);
-    el("rect", { x: POD.x + 0.5, y: POD.y + 0.5, width: POD.w - 1, height: POD.h - 1, rx: POD.r - 0.5, fill: "none", stroke: `url(#rim-${id})` }, svg);
-
-    const slotTop = mode === "inside" ? POD.y + 52 : POD.y + 14;
-    const slotX = POD.x + 16, slotW = POD.w - 32;
-    const slots = ["Work", "Project", "Personal"].map((name, i) => {
-      const y = slotTop + i * 24;
-      const g = el("g", {}, svg);
-      el("rect", { x: slotX, y, width: slotW, height: 18, rx: 9, style: "fill: var(--slot)" }, g);
-      const f = el("rect", { x: slotX, y, width: slotW, height: 18, rx: 9, fill: `url(#warm-${id})`, opacity: 0 }, g);
-      const tl = text(g, slotX + 12, y + 12.5, "slot-label", name, "start");
-      return { g, f, text: tl, cx: slotX + slotW / 2, cy: y + 9 };
-    });
-
-    const podCx = POD.x + POD.w / 2;
-    let captions = null;
-    if (mode === "stack") {
-      text(svg, OX, OY + 62, "name", "Julia");
-      text(svg, OX, OY + 79, "role", "Agent");
-      text(svg, podCx, POD.y + POD.h + 30, "name", "Julia");
-      text(svg, podCx, POD.y + POD.h + 47, "role", "Pod");
-    } else if (mode === "capsule") {
-      const capsule = (cx, y, role) => {
-        const w = 104, h = 26;
-        el("rect", { x: cx - w / 2, y, width: w, height: h, rx: 13, style: "fill: var(--glass)" }, svg);
-        el("rect", { x: cx - w / 2 + 0.5, y: y + 0.5, width: w - 1, height: h - 1, rx: 12.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.18 }, svg);
-        el("circle", { cx: cx - w / 2 + 15, cy: y + h / 2, r: 4, fill: `url(#warm-${id})` }, svg);
-        const t = el("text", { x: cx - w / 2 + 26, y: y + 17.5, "text-anchor": "start" }, svg);
-        const a = el("tspan", { class: "name", style: "font-size: 13px" }, t); a.textContent = "Julia ";
-        const b = el("tspan", { class: "role" }, t); b.textContent = role;
-      };
-      capsule(OX, OY + 50, "Agent");
-      capsule(podCx, POD.y + POD.h + 18, "Pod");
-    } else if (mode === "inside") {
-      text(svg, OX, OY + 62, "name", "Julia");
-      text(svg, OX, OY + 79, "role", "Agent");
-      el("circle", { cx: POD.x + 22, cy: POD.y + 25, r: 4, fill: `url(#warm-${id})` }, svg);
-      text(svg, POD.x + 32, POD.y + 30, "name", "Julia", "start");
-      text(svg, POD.x + 32, POD.y + 44, "role", "Pod", "start").setAttribute("style", "font-size: 11.5px");
-    } else if (mode === "activity") {
-      const a = el("g", { opacity: 0 }, svg);
-      text(a, OX, OY + 62, "caption", "Julia's agent");
-      text(a, OX, OY + 79, "caption-sub", "remembers something");
-      const p = el("g", { opacity: 0 }, svg);
-      text(p, podCx, POD.y + POD.h + 30, "caption", "In Julia's Pod");
-      text(p, podCx, POD.y + POD.h + 47, "caption-sub", "topic Work");
-      captions = { a, p };
-    }
-
-    return { mode, hair, hairOn, length, trail, neck, bead, base, b1, b2, aura, spin, slot: slots[0], glow, captions };
+    const path = el("path", { d, fill: "none", stroke: "none" }, svg);
+    const length = path.getTotalLength();
+    const trail = Array.from({ length: 20 }, () => el("path", { d, fill: "none", "stroke-linecap": "round", stroke: `url(#g-${id})` }, svg));
+    const g = el("g", { filter: `url(#goo-${id})` }, svg);
+    const neck = Array.from({ length: 4 }, () => el("path", { d, fill: "none", "stroke-linecap": "round", stroke: colors[1] }, g));
+    const bead = el("circle", { r: 0, fill: `url(#g-${id})` }, g);
+    return { path, length, trail, neck, bead };
   }
-
-  const seg = (path, length, from, to) => {
+  const seg = (p, length, from, to) => {
     const a = Math.max(0, from), b = Math.min(length, to);
-    if (b <= a) { path.setAttribute("stroke-width", 0); return false; }
-    path.setAttribute("stroke-dasharray", `${(b - a).toFixed(2)} ${length}`);
-    path.setAttribute("stroke-dashoffset", (-a).toFixed(2));
-    return true;
+    if (b <= a) { p.setAttribute("stroke-width", 0); return false; }
+    p.setAttribute("stroke-dasharray", `${(b - a).toFixed(2)} ${length}`); p.setAttribute("stroke-dashoffset", (-a).toFixed(2)); return true;
   };
-
-  function draw(s, now) {
-    const cycle = TRAVEL + REST;
-    const local = reduce ? TRAVEL + 400 : now % cycle;
-    const t = Math.min(local / TRAVEL, 1);
-    const moving = t < 1 && !reduce;
-
-    const h = reduce ? 20 : (now / 40) % 360;
-    s.base.setAttribute("fill", `hsl(${h}, 92%, 62%)`);
-    s.b1.setAttribute("fill", `hsl(${(h + 120) % 360}, 90%, 66%)`);
-    s.b2.setAttribute("fill", `hsl(${(h + 220) % 360}, 90%, 62%)`);
-    s.aura.setAttribute("fill", `hsl(${(h + 60) % 360}, 90%, 62%)`);
-    s.spin.setAttribute("transform", `rotate(${reduce ? 0 : ((now / 60) % 360).toFixed(2)} ${OX} ${OY})`);
-
-    const lineOn = reduce ? 0 : local < TRAVEL ? Math.min(1, local / 300) : Math.max(0, 1 - (local - TRAVEL) / 700);
-    s.hairOn.setAttribute("opacity", lineOn.toFixed(3));
-
-    const at = ease(t) * s.length;
-    const p = s.hair.getPointAtLength(Math.min(at, s.length));
-    s.bead.setAttribute("cx", p.x.toFixed(2)); s.bead.setAttribute("cy", p.y.toFixed(2));
-    s.bead.setAttribute("r", moving ? (6.5 * Math.min(1, t / 0.05, (1 - t) / 0.08)).toFixed(2) : 0);
-    s.neck.forEach((n, i) => {
-      if (moving && seg(n, s.length, at - (i + 1) * 7, at - i * 7)) n.setAttribute("stroke-width", (5 - i * 0.9).toFixed(2));
+  function drawFlow(f, k, fade) {
+    const moving = k > 0 && k < 1 && !reduce;
+    const at = ease(k) * f.length;
+    const p = f.path.getPointAtLength(at);
+    f.bead.setAttribute("cx", p.x.toFixed(2)); f.bead.setAttribute("cy", p.y.toFixed(2));
+    f.bead.setAttribute("r", moving ? (6 * Math.min(1, k / 0.1, (1 - k) / 0.1)).toFixed(2) : 0);
+    f.neck.forEach((n, i) => { if (moving && seg(n, f.length, at - (i + 1) * 7, at - i * 7)) n.setAttribute("stroke-width", (4.6 - i * 0.85).toFixed(2)); else n.setAttribute("stroke-width", 0); });
+    f.trail.forEach((piece, i) => {
+      const q = i / f.trail.length;
+      if (reduce || k <= 0 || !seg(piece, f.length, at - (i + 1) * (120 / f.trail.length), at - i * (120 / f.trail.length))) { piece.setAttribute("stroke-width", 0); return; }
+      piece.setAttribute("stroke-width", (2.3 - 1.4 * q).toFixed(2));
+      piece.setAttribute("opacity", (Math.pow(1 - q, 1.5) * 0.9 * fade).toFixed(3));
     });
-    const TL = 190;
-    const fadeOut = local < TRAVEL ? 1 : Math.max(0, 1 - (local - TRAVEL) / 900);
-    s.trail.forEach((piece, k) => {
-      const f = k / s.trail.length;
-      if (reduce || !seg(piece, s.length, at - (k + 1) * (TL / s.trail.length), at - k * (TL / s.trail.length))) { piece.setAttribute("stroke-width", 0); return; }
-      piece.setAttribute("stroke-width", (2.4 - 1.5 * f).toFixed(2));
-      piece.setAttribute("opacity", (Math.pow(1 - f, 1.5) * 0.9 * fadeOut).toFixed(3));
-    });
+  }
+  const swap = (label, k) => { label.rest.style.opacity = (1 - k).toFixed(3); label.act.style.opacity = k.toFixed(3); };
 
-    const after = local - TRAVEL;
-    const fillOn = reduce ? 0.85 : after > 0 ? Math.min(1, after / 350) * Math.max(0, 1 - Math.max(0, after - REST * 0.65) / (REST * 0.35)) : 0;
-    s.slot.f.setAttribute("opacity", (0.85 * fillOn).toFixed(3));
-    s.slot.text.style.fill = fillOn > 0.45 ? "#2a1408" : "";
-    const k = reduce ? 0 : spring(after / 700);
-    const scale = 1 + 0.07 * k;
-    s.slot.g.setAttribute("transform", `translate(${s.slot.cx} ${s.slot.cy}) scale(${scale.toFixed(4)}) translate(${-s.slot.cx} ${-s.slot.cy})`);
-    s.glow.setAttribute("opacity", (0.55 * bell(reduce ? 0 : after / 1100, 0.18, 0.15, 0.67)).toFixed(3));
+  function setup(sec, id) {
+    const activity = sec.dataset.labels === "activity";
+    const stage = sec.querySelector(".stage");
+    const svg = el("svg", { viewBox: "0 0 900 280", "aria-hidden": "true" }, stage);
+    stage.appendChild(document.getElementById("tpl").content.cloneNode(true));
+    const q = (s) => stage.querySelector(s);
+    const fit = () => { const w = sec.clientWidth; const s = w ? Math.min(1, w / 900) : 1; stage.style.transform = `scale(${s})`; stage.style.marginBottom = `${(s - 1) * 280}px`; };
+    addEventListener("resize", fit); fit();
+    const off = (n) => { let l = 0, t = 0, e = n; while (e && e !== stage) { l += e.offsetLeft; t += e.offsetTop; e = e.offsetParent; } return { l, t, r: l + n.offsetWidth, b: t + n.offsetHeight }; };
+    const pod = off(q(".pod")), row = off(q(".product"));
+    const Y = (row.t + row.b) / 2;
+    const glow = q(".pod-glow");
+    glow.style.width = `${pod.r - pod.l}px`; glow.style.height = `${pod.b - pod.t}px`;
+    const podLabel = q(".pod-label");
+    podLabel.style.left = `${(pod.l + pod.r) / 2 - 90}px`; podLabel.style.top = `${pod.b + 12}px`;
+    const J = { x: 150, y: Y, r: 30 };
+    const agentLabel = q(".agent-label");
+    agentLabel.style.left = `${J.x - 90}px`; agentLabel.style.top = `${J.y + 42}px`;
 
-    if (s.captions) {
-      const agentOn = reduce ? 1 : bell(local / 1600, 0.18, 0.5, 0.32);
-      const podOn = reduce ? 1 : bell(after / 1800, 0.15, 0.55, 0.3);
-      s.captions.a.setAttribute("opacity", agentOn.toFixed(3));
-      s.captions.p.setAttribute("opacity", podOn.toFixed(3));
+    const ms = document.createElement("div");
+    ms.className = "ms pill";
+    ms.append(document.getElementById("ms-icon").content.cloneNode(true), "Memory server");
+    stage.append(ms);
+    const NX = (J.x + J.r + pod.l) / 2;
+    ms.style.left = `${NX - ms.offsetWidth / 2}px`; ms.style.top = `${Y - ms.offsetHeight / 2}px`;
+    const nodeL = NX - ms.offsetWidth / 2, nodeR = NX + ms.offsetWidth / 2;
+    const classify = q(".classify");
+    classify.style.left = `${NX - 120}px`; classify.style.top = `${Y + 30}px`;
+
+    const defs = el("defs", {}, svg);
+    el("path", { d: `M ${J.x + J.r} ${Y} H ${nodeL}`, fill: "none", stroke: "rgba(245,245,247,.14)", "stroke-width": 1.25 }, svg);
+    el("path", { d: `M ${nodeR} ${Y} H ${pod.l}`, fill: "none", stroke: "rgba(245,245,247,.14)", "stroke-width": 1.25 }, svg);
+    const toServer = makeFlow(svg, defs, `${id}-1`, `M ${J.x + J.r - 2} ${Y} H ${nodeL + 6}`, CORAL);
+    const toPod = makeFlow(svg, defs, `${id}-2`, `M ${nodeR - 6} ${Y} H ${pod.l + 4}`, CORAL);
+
+    const clip = el("clipPath", { id: `oc-${id}` }, defs); el("circle", { cx: J.x, cy: J.y, r: J.r }, clip);
+    const blur = el("filter", { id: `ob-${id}`, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs); el("feGaussianBlur", { stdDeviation: "9" }, blur);
+    const aura = el("circle", { cx: J.x, cy: J.y, r: J.r + 12, opacity: 0.07, filter: `url(#ob-${id})` }, svg);
+    const g = el("g", { "clip-path": `url(#oc-${id})` }, svg);
+    const baseC = el("circle", { cx: J.x, cy: J.y, r: J.r }, g);
+    const spin = el("g", { filter: `url(#ob-${id})` }, g);
+    const b1 = el("circle", { cx: J.x - 11, cy: J.y - 15, r: 21 }, spin), b2 = el("circle", { cx: J.x + 15, cy: J.y + 13, r: 19 }, spin);
+    el("circle", { cx: J.x - 8, cy: J.y - 11, r: 8, fill: "#fff", opacity: 0.5, filter: `url(#ob-${id})` }, g);
+    el("circle", { cx: J.x, cy: J.y, r: J.r - 0.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.3 }, svg);
+
+    const lab = (n) => ({ rest: n.querySelector(".rest"), act: n.querySelector(".act") });
+    return { activity, toServer, toPod, ms, classify, glow, row: q(".product"), newDot: q(".dot.new"), angle: 0,
+      orb: { c: J, aura, baseC, spin, b1, b2 }, agentLabel: lab(agentLabel), podLabel: lab(podLabel) };
+  }
+
+  function draw(s, now, dt) {
+    const t = reduce ? 6000 : now % CYCLE;
+    const reset = 1 - ramp(t, 7100, 7700);
+    const working = t > 300 && t < 4200 && !reduce;
+    if (!reduce) s.angle += dt * (working ? 0.06 : 0.008);
+    const o = s.orb, h = reduce ? 20 : (now / 40) % 360;
+    o.baseC.setAttribute("fill", `hsl(${h}, 92%, 62%)`); o.b1.setAttribute("fill", `hsl(${(h + 120) % 360}, 90%, 66%)`);
+    o.b2.setAttribute("fill", `hsl(${(h + 220) % 360}, 90%, 62%)`); o.aura.setAttribute("fill", `hsl(${(h + 60) % 360}, 90%, 62%)`);
+    o.spin.setAttribute("transform", `rotate(${s.angle.toFixed(2)} ${o.c.x} ${o.c.y})`);
+    o.aura.setAttribute("opacity", (0.07 + (working ? 0.1 : 0)).toFixed(3));
+
+    drawFlow(s.toServer, ramp(t, 500, 1400), t < 1400 ? 1 : Math.max(0, 1 - (t - 1400) / 600));
+    const at = reduce ? 0 : bell((t - 1350) / 1700, 0.15, 0.7, 0.15);
+    s.ms.style.boxShadow = `inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,${(255 - 90 * at).toFixed(0)},${(255 - 160 * at).toFixed(0)},${(0.14 + 0.5 * at).toFixed(2)}), 0 0 ${(18 * at).toFixed(1)}px rgba(255,140,90,${(0.35 * at).toFixed(2)}), 0 8px 24px rgba(0,0,0,.3)`;
+    const chips = reduce ? 1 : ease(ramp(t, 1700, 2000)) * (1 - ramp(t, 4600, 5000)) * reset;
+    s.classify.style.opacity = chips.toFixed(3);
+    s.classify.style.transform = `translateY(${(4 * (1 - chips)).toFixed(1)}px)`;
+    drawFlow(s.toPod, ramp(t, 2900, 4100), t < 4100 ? 1 : Math.max(0, 1 - (t - 4100) / 600));
+    const land = ease(ramp(t, 4000, 4300)) * reset;
+    s.newDot.style.opacity = land.toFixed(3);
+    s.newDot.style.transform = `scale(${(land * (1 + 0.4 * (reduce ? 0 : spring((t - 4100) / 650)))).toFixed(3)})`;
+    s.row.style.transform = `scale(${(1 + 0.04 * (reduce ? 0 : spring((t - 4100) / 700))).toFixed(4)})`;
+    s.glow.style.opacity = (reduce ? 0 : bell((t - 4050) / 1100, 0.18, 0.15, 0.67)).toFixed(3);
+
+    if (s.activity) {
+      swap(s.agentLabel, reduce ? 0 : bell((t - 300) / 3900, 0.06, 0.84, 0.1));
+      swap(s.podLabel, reduce ? 0 : bell((t - 4050) / 1900, 0.15, 0.6, 0.25));
     }
   }
 
-  const scenes = [...document.querySelectorAll(".variant")].map((sec, i) => setup(sec.querySelector("svg"), `v${i}`, sec.dataset.labels));
-  let offset = 0, pausedAt = 0;
-  (function frame(now) {
-    if (!paused) scenes.forEach((s) => draw(s, now - offset));
-    requestAnimationFrame(frame);
-  })(performance.now());
-
-  document.getElementById("toggle").addEventListener("click", (e) => {
-    paused = !paused;
-    const now = performance.now();
-    if (paused) pausedAt = now; else offset += now - pausedAt;
-    e.currentTarget.textContent = paused ? "Resume" : "Pause";
-  });
-  document.getElementById("slow").addEventListener("click", (e) => {
-    const slow = TRAVEL === 2800;
-    TRAVEL = slow ? 5600 : 2800; REST = slow ? 3600 : 2200;
-    e.currentTarget.textContent = slow ? "Normal" : "Slow";
-  });
+  const scenes = [...document.querySelectorAll(".scene")].map((sec, i) => setup(sec, `s${i}`));
+  let clock = 0, last = performance.now();
+  (function frame(now) { const dt = now - last; last = now; const step = paused ? 0 : dt / SPEED; clock += step; scenes.forEach((s) => draw(s, clock, step)); requestAnimationFrame(frame); })(performance.now());
+  document.getElementById("toggle").addEventListener("click", (e) => { paused = !paused; e.currentTarget.textContent = paused ? "Resume" : "Pause"; });
+  document.getElementById("slow").addEventListener("click", (e) => { SPEED = SPEED === 1 ? 2 : 1; e.currentTarget.textContent = SPEED === 2 ? "Normal" : "Slow"; });
 })();
 </script>
 </body>

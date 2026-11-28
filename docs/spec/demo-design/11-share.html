@@ -32,9 +32,9 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
   .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; flex: none; }
-  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.richard { background: linear-gradient(135deg, var(--amber), var(--coral)); }
   .av.jonas { background: linear-gradient(135deg, var(--cool), var(--mint)); }
-  .av.lena { background: linear-gradient(135deg, var(--violet), #8fb8ff); }
+  .av.lea { background: linear-gradient(135deg, var(--violet), #8fb8ff); }
   .av.big { width: 26px; height: 26px; font-size: 11.5px; box-shadow: none; }
   .share-btn { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); flex: none; }
   .share-btn svg { width: 15px; height: 15px; }
@@ -70,15 +70,15 @@
 <body>
 <main>
   <h1>Share a topic</h1>
-  <p class="lead">Julia shares Work with Jonas from the row itself. Because Work gets its first reader,
+  <p class="lead">Richard shares Product with Jonas from the row itself. Because Product gets its first reader,
   the review sheet follows right away.</p>
 
   <template id="share-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="5.2" r="2.6" fill="none" stroke="#f5f5f7" stroke-width="1.3"/><path d="M1.8 13.5c.7-2.4 2.5-3.7 4.7-3.7 1.2 0 2.2.3 3 .9" fill="none" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round"/><path d="M12.5 8.5v5M10 11h5" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round"/></svg></template>
   <template id="tick-icon"><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#ffb347"/><path d="M5.4 9.2l2.3 2.3 4.3-4.6" fill="none" stroke="#2a1408" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
   <template id="next-tpl">
-    <div class="next"><h4>Share Work with Jonas</h4><p>Two memories mention another person. Is that fine here?</p>
-      <div class="item"><i class="dot" style="background:var(--coral)"></i>Lena takes over the frontend from Monday</div>
-      <div class="item"><i class="dot" style="background:var(--rose)"></i>Jonas's code reviews take too long for me</div></div>
+    <div class="next"><h4>Share Product with Jonas</h4><p>Two memories mention another person. Is that fine here?</p>
+      <div class="item"><i class="dot" style="background:var(--coral)"></i>Jonas takes over the backend from Monday</div>
+      <div class="item"><i class="dot" style="background:var(--rose)"></i>Investor Sarah thinks our pricing is too low</div></div>
   </template>
 
   <section class="scene" data-mode="popover">
@@ -86,14 +86,14 @@
     <p>A quiet share button at the end of the row opens the contacts; one is picked, then "Share".</p>
     <div class="wrap">
       <div class="pod">
-        <div class="row"><div class="main"><div class="topic">Work</div><div class="dots"><i class="dot" style="background:var(--amber)"></i><i class="dot" style="background:var(--coral)"></i><i class="dot" style="background:var(--rose)"></i></div><span class="sep"></span><span class="av julia">JS</span><span class="share-btn" data-icon="share-icon"></span></div></div>
-        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Project</div><span class="av julia">JS</span></div></div>
-        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Personal</div><span class="av julia">JS</span></div></div>
+        <div class="row"><div class="main"><div class="topic">Product</div><div class="dots"><i class="dot" style="background:var(--amber)"></i><i class="dot" style="background:var(--coral)"></i><i class="dot" style="background:var(--rose)"></i></div><span class="sep"></span><span class="av richard">RB</span><span class="share-btn" data-icon="share-icon"></span></div></div>
+        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Investors</div><span class="av richard">RB</span></div></div>
+        <div class="row simple"><div class="main" style="height:32px"><div class="topic">Health</div><span class="av richard">RB</span></div></div>
       </div>
       <div class="popover">
-        <h4>Share Work with…</h4>
+        <h4>Share Product with…</h4>
         <div class="person p-jonas"><span class="av jonas big">JG</span><div><b>Jonas Gruber</b><span>Team</span></div><span data-icon="tick-icon"></span></div>
-        <div class="person"><span class="av lena big">LH</span><div><b>Lena Hofmann</b><span>Team</span></div><span></span></div>
+        <div class="person"><span class="av lea big">LH</span><div><b>Lea Hofmann</b><span>Team</span></div><span></span></div>
         <span class="go">Share</span>
       </div>
     </div>
