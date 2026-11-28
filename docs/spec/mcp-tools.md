@@ -358,7 +358,7 @@ Input:
 
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
-| `query` | string, 1 to 1000 characters | yes | What to look for |
+| `query` | string, 1 to 1000 characters, at most 64 distinct terms | yes | What to look for. Terms are counted as the search splits them: lower case, diacritics removed, a repeated term once |
 | `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; an own item in `/memory/private/`, which is no topic, counts by its own `topic`, so that what waits for a named topic stays visible to the owner's agent; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
 | `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored |
 
@@ -515,7 +515,9 @@ search(items: SearchItem[], query: string, limit: number): string[]
 
 Implemented with MiniSearch: fields `content` and `tags`, `tags`
 boosted by 2, prefix matching, fuzzy 0.3, terms lowercased with
-diacritics removed. No other code imports the library. The search
+diacritics removed. A query of more than 64 distinct terms never
+reaches it: `recall` refuses it as `invalid-input`, since every term
+is matched by prefix and fuzzily and the query comes from the model. No other code imports the library. The search
 before a write (ADR-0016) uses the same function on one topic
 container.
 
@@ -691,12 +693,16 @@ recall(query: "how do we merge", topics: ["work"])
   say the opposite order: narrow first, then fetch. Either ADR-0017 is
   amended, or the code narrows first and a replaced item can come back
   when `topics` names only its container.
-- **Open** (#137, review of PR #155): the search does unbounded work
+- **Open** (#137, review of PR #155): the search did unbounded work
   on a query of many short terms, since every term is matched by
   prefix and fuzzily (ADR-0036); 500 one-letter terms took 6 s and
-  1.6 GB at 5,000 items. Repeated terms are dropped; a lower bound on
-  the length of a term matched by prefix, or a cap on terms, would
-  change a setting of ADR-0036.
+  1.6 GB at 5,000 items. Repeated terms are dropped, and since
+  2026-11-28 a query holds at most 64 distinct terms (agreed in the
+  review of PR #155, an input bound, no ADR). A lower bound on the
+  length of a term matched by prefix would change a setting of
+  ADR-0036 and stays with #137. Not measured: what the bound saves on
+  real items; with generated items neither 64 nor 500 terms took more
+  than 60 ms.
 
 ## Not verified
 

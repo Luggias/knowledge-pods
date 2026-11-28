@@ -384,6 +384,29 @@ test("the warnings the caller passes are in every result", async () => {
   expect(output.warnings).toEqual(["settings-defaults"]);
 });
 
+/** A query of `count` distinct terms, each three letters long. */
+const terms = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, at) =>
+      `t${String.fromCharCode(97 + Math.floor(at / 26))}${String.fromCharCode(97 + (at % 26))}`,
+  ).join(" ");
+
+test("a query of at most 64 distinct terms is taken, repeated terms counted once", async () => {
+  const memory = memoryFolder();
+  for (const query of [terms(64), `${terms(64)} ${terms(64)}`]) {
+    const result = await recall({ query }, context(memory));
+    expect(result.status, query.slice(0, 20)).toBe("ok");
+  }
+  const refused = await recall({ query: terms(65) }, context(memory));
+  expect(refused).toEqual({
+    status: "error",
+    code: "invalid-input",
+    message:
+      "query must be a string of 1 to 1000 characters, with at most 64 distinct terms",
+  });
+});
+
 test("input outside its bounds is invalid-input, naming the parameter and never the value", async () => {
   const memory = memoryFolder();
   const cases: [unknown, string][] = [
@@ -399,6 +422,8 @@ test("input outside its bounds is invalid-input, naming the parameter and never 
     [{ query: "x", limit: 0 }, "limit"],
     [{ query: "x", limit: 1.5 }, "limit"],
     [{ query: "x", limit: defaultRecallSettings.maxLimit + 1 }, "limit"],
+    // More distinct terms than the search may take (specification 1.4).
+    [{ query: terms(65) }, "query"],
   ];
   for (const [input, parameter] of cases) {
     const result = await recall(input as RecallInput, context(memory));
