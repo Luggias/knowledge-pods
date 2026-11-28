@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "kp": "./dist/main.js",
+    "knowledge-pods": "./dist/main.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -11,6 +15,8 @@
   },
   "dependencies": {
     "@knowledge-pods/memory": "*",
-    "@knowledge-pods/owner-tool": "*"
+    "@knowledge-pods/owner-tool": "*",
+    "@knowledge-pods/signin": "*",
+    "commander": "15.1.0"
   }
 }

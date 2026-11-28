@@ -13,7 +13,7 @@ import {
   type Refusal,
 } from "@knowledge-pods/core";
 import { z } from "zod";
-import { search } from "./search.js";
+import { maxQueryTerms, queryTerms, search } from "./search.js";
 
 /** The user settings that bound `recall` (specification 1.4). */
 export interface RecallSettings {
@@ -97,7 +97,17 @@ const topicIdentifier = z.string().refine(isTopicIdentifier);
 /** The input of `recall`, bounded by the settings. */
 export const recallInputSchema = (settings: RecallSettings) =>
   z.strictObject({
-    query: z.string().min(1).max(1000),
+    // `abort`: a query too long is refused before its terms are
+    // counted, which would split all of it. The description carries
+    // the bound on terms into the JSON Schema the model sees.
+    query: z
+      .string()
+      .min(1)
+      .max(1000, { abort: true })
+      .refine((query) => queryTerms(query).length <= maxQueryTerms)
+      .describe(
+        `What to look for: at most ${maxQueryTerms} distinct terms; a repeated term counts once.`,
+      ),
     topics: z.array(topicIdentifier).min(1).max(20).optional(),
     limit: z.number().int().min(1).max(settings.maxLimit).optional(),
   });
@@ -115,7 +125,7 @@ const recallSettingsSchema = z
   .refine((settings) => settings.defaultLimit <= settings.maxLimit);
 
 const bounds = (settings: RecallSettings): Record<string, string> => ({
-  query: "a string of 1 to 1000 characters",
+  query: `a string of 1 to 1000 characters, with at most ${maxQueryTerms} distinct terms`,
   topics: "1 to 20 topic identifiers",
   limit: `an integer from 1 to ${settings.maxLimit}`,
 });

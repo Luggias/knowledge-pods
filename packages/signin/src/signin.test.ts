@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, inject, test, vi } from "vitest";
 import { localServer } from "../../../test/local-server.js";
-import { signIn, SignInError } from "./index.js";
+import { signIn, SignInError, signInWith } from "./index.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -143,6 +143,21 @@ test("tells a server that does not answer from refused credentials", async () =>
   expect(error.message).not.toContain(owner.secret);
 });
 
+test("names an issuer without the control characters it holds", async () => {
+  const path = credentialsFile({
+    webId: owner.webId,
+    issuer: "http://127.0.0.1:1/\u001b[31m",
+    id: owner.id,
+    secret: owner.secret,
+    resource: owner.resource,
+  });
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("server-unreachable");
+  expect(error.message).not.toContain("\u001b");
+  // It names where the issuer came from.
+  expect(error.message).toContain(`the issuer in ${path} may be wrong`);
+});
+
 // Root reads every file, so the permissions cannot make it fail.
 const asRoot = process.getuid?.() === 0;
 
@@ -257,3 +272,26 @@ test("a FIFO at the path is refused without hanging", async () => {
   const error = await errorOf(signIn(path));
   expect(error.code).toBe("credentials-file-unreadable");
 });
+
+test.each([
+  ["an empty id", { id: "" }],
+  ["an issuer that is no https address", { issuer: "http://pod.example/" }],
+])(
+  "signInWith refuses credentials with %s before anything is sent",
+  async (_, wrong) => {
+    const error = await errorOf(
+      signInWith(
+        {
+          webId: owner.webId,
+          issuer: owner.issuer,
+          id: owner.id,
+          secret: owner.secret,
+          resource: owner.resource,
+          ...wrong,
+        },
+        "the test",
+      ),
+    );
+    expect(error.code).toBe("credentials-invalid");
+  },
+);

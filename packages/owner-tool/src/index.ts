@@ -2,3 +2,5 @@
 // A library: runs in Node and in a browser, never signs in or reads files.
 export * from "./topic-acl.js";
 export * from "./pod-setup.js";
+export * from "./account.js";
+export * from "./agent.js";

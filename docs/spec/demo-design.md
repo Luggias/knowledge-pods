@@ -186,9 +186,11 @@ adapter takes the person's message and calls the library directly.
   and its chip are filled from the result of `remember`.
 - Jonas's message ("What's new in Work?"): his bubble floats at his
   orb; the adapter calls `recall` with `topics: ["work"]` and the
-  message as `query`. With no more than `recall.returnAllUpTo` items in
-  the searched containers (default 30), every item he may read is
-  returned, whatever the query (specification 1.4, Selection).
+  message as `query`, cut to its first 64 distinct terms, since a
+  longer query is `invalid-input` (specification 1.4). With no more
+  than `recall.returnAllUpTo` items in the searched containers
+  (default 30), every item he may read is returned, whatever the query
+  (specification 1.4, Selection).
 
 ### Accessibility
 
