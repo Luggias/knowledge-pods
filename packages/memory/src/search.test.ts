@@ -37,6 +37,42 @@ test("matches a prefix and a small typing error", () => {
   expect(search(items, "meetnig", 10)).toEqual(["b"]);
 });
 
+test.each([
+  // Prefix matching from 3 letters (ADR-0053).
+  ["a term of 3 letters finds words it begins", "tes", ["test"], true],
+  ["a term of 2 letters finds whole words only", "ap", ["app"], false],
+  ["a term of 2 letters finds itself", "ap", ["ap"], true],
+  // Fuzzy matching from 5 letters, by up to 2 letters (ADR-0053).
+  [
+    "a term of 4 letters with a typing error is not found",
+    "nutz",
+    ["nuts"],
+    false,
+  ],
+  ["a term of 2 letters one letter off is not found", "ux", ["ui"], false],
+  [
+    "a term of 9 letters with 2 typing errors is found",
+    "inxerfaxe",
+    ["interface"],
+    true,
+  ],
+  [
+    "a term of 9 letters with 3 typing errors is not found",
+    "inxerfaxx",
+    ["interface"],
+    false,
+  ],
+  [
+    "a term of 5 letters with 2 typing errors is found",
+    "mxrgx",
+    ["merge"],
+    true,
+  ],
+])("%s (ADR-0053)", (_, query, words, found) => {
+  const one = [item("x", words.join(" "))];
+  expect(search(one, query, 10)).toEqual(found ? ["x"] : []);
+});
+
 test("ignores case and diacritics, in the query and in the item", () => {
   expect(search(items, "CAFE", 10)).toEqual(["c"]);
   expect(search(items, "café", 10)).toEqual(["c"]);

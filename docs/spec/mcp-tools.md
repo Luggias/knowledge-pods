@@ -582,11 +582,12 @@ search(items: SearchItem[], query: string, limit: number): string[]
 ```
 
 Implemented with MiniSearch: fields `content` and `tags`, `tags`
-boosted by 2, prefix matching, fuzzy 0.3, terms lowercased with
-diacritics removed. A `recall` query of more than 64 distinct terms
-never reaches it: `recall` refuses it as `invalid-input`, since every
-term is matched by prefix and fuzzily and the query comes from the
-model. No other code imports the library. The search before a write
+boosted by 2, terms lowercased with diacritics removed; a term of 3 or
+more letters also matches words it begins, a shorter one whole words
+only; a term of 5 or more letters also matches words up to 2 letters
+off, a shorter one none (ADR-0053). A `recall` query of more than 64
+distinct terms never reaches it: `recall` refuses it as
+`invalid-input`, since the query comes from the model. No other code imports the library. The search before a write
 (ADR-0016) uses the same function on one topic container; its query
 is an item's `content`, up to 8000 characters, which this bound does
 not cover (task 5.3, #137).
@@ -781,19 +782,16 @@ recall(query: "how do we merge", topics: ["work"])
   say the opposite order: narrow first, then fetch. Either ADR-0017 is
   amended, or the code narrows first and a replaced item can come back
   when `topics` names only its container.
-- **Open** (#137, review of PR #155): the search does more work the
-  more terms a query has and the longer they are, since every term is
-  matched by prefix and fuzzily (ADR-0036: a term may differ in up to
-  30 percent of its letters, at most 6). Repeated terms are dropped,
-  and since 2026-11-28 a `recall` query holds at most 64 distinct
-  terms (agreed in the review of PR #155, an input bound, no ADR).
-  That bounds the number of terms, not the cost of each: measured on
-  2026-11-28 with 5,000 items of 80 words each from a large word list,
-  64 short terms took 1.1 s, 345 short terms (now refused) 1.4 s, and
-  47 terms of 20 letters (accepted) 2.1 to 2.3 s; with 5,000 items of
-  25 words from a vocabulary of 5,000 words every query stayed below
-  0.25 s. The cost per term is a setting of ADR-0036 and stays with
-  #137.
+- **Settled** (#33, #137; ADR-0053): the search did more work the
+  more terms a query had and the longer they were. A `recall` query
+  holds at most 64 distinct terms (agreed in the review of PR #155, an
+  input bound, no ADR), and ADR-0053 bounds the cost of each term:
+  prefix from 3 letters, fuzzy from 5 by up to 2. Measured on
+  2026-11-28 with 5,000 items of 80 words from a large word list, the
+  worst query within the bound took 196 ms and 77 MB, against 1,437 ms
+  and 159 MB before (`spikes/search/`). **Open:** building the index,
+  about 0.6 s per request at that size (#33), and the number of terms
+  of the check before a write, an item's content (task 5.3).
 
 ## Not verified
 

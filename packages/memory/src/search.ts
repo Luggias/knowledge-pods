@@ -51,10 +51,16 @@ export function search(
     extractField: (item, field) =>
       field === "tags" ? item.tags.join(" ") : item[field as "content"],
     processTerm: term,
+    // ADR-0053: a term of 3 or more letters also matches words it
+    // begins; one of 5 or more also matches words up to 2 letters off
+    // (MiniSearch allows round(length * 0.3), at most maxFuzzy).
+    // Shorter terms match whole words only, so that neither many short
+    // terms nor long ones make the search slow.
     searchOptions: {
       boost: { tags: 2 },
-      prefix: true,
-      fuzzy: 0.3,
+      prefix: (value) => value.length >= 3,
+      fuzzy: (value) => (value.length >= 5 ? 0.3 : false),
+      maxFuzzy: 2,
       processTerm: term,
     },
   });
