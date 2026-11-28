@@ -178,8 +178,58 @@ async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
   return login.account;
 }
 
+// One sign-in to the account per command, made only when a step needs
+// it: `kp setup` asks the email and password once for the owner's and
+// the agent's credentials (specification 1.5). The command closes it,
+// also when it stops.
+interface AccountSession {
+  get(issuer: string): Promise<Account>;
+  close(): Promise<void>;
+}
+
+function accountSession(deps: Deps): AccountSession {
+  let open: { issuer: string; account: Account } | null = null;
+  return {
+    async get(issuer) {
+      if (open !== null) {
+        // Owner and agent belong to one person, so one issuer; another
+        // one would be a bug, not a second account to sign in to.
+        if (open.issuer !== issuer)
+          throw new Error("one account session serves one issuer");
+        return open.account;
+      }
+      const account = await signInToAccount(deps, issuer);
+      open = { issuer, account };
+      return account;
+    },
+    async close() {
+      if (open === null) return;
+      const { account } = open;
+      open = null;
+      await accountLogout(deps.fetch, account);
+    },
+  };
+}
+
+// Runs a command with its own account session, closed at the end.
+async function withAccount<T>(
+  deps: Deps,
+  body: (accounts: AccountSession) => Promise<T>,
+): Promise<T> {
+  const accounts = accountSession(deps);
+  try {
+    return await body(accounts);
+  } finally {
+    await accounts.close();
+  }
+}
+
 // `kp owner login` (specification 1.5, steps 1 to 6).
-async function login(deps: Deps, manual: boolean): Promise<object> {
+async function login(
+  deps: Deps,
+  manual: boolean,
+  accounts: AccountSession,
+): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   // The login checks the Pod (step 6), so it needs the Pod start value;
@@ -216,8 +266,8 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
     machine = deps.randomUUID();
     writeMachine(deps, machine);
   }
-  const account = await signInToAccount(deps, issuer);
-  try {
+  const account = await accounts.get(issuer);
+  {
     const listed = await listClientCredentials(deps.fetch, account);
     if (listed.status !== "ok") throw accountError(listed);
     for (const set of listed.sets.filter((set) =>
@@ -248,8 +298,6 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
       );
       throw error;
     }
-  } finally {
-    await accountLogout(deps.fetch, account);
   }
 
   // Step 6: sign in once from the keychain and check.
@@ -357,7 +405,10 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
 // task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
 // signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
 // run, so that a run after a stop goes on where it stopped.
-async function addDefaultAgent(deps: Deps): Promise<object> {
+async function addDefaultAgent(
+  deps: Deps,
+  accounts: AccountSession,
+): Promise<{ webId: string; created: boolean }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
@@ -413,7 +464,16 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
       );
 
     if (!working)
-      await createDefaultAgent(deps, values, person, kp, agent, path, existing);
+      await createDefaultAgent(
+        deps,
+        values,
+        person,
+        kp,
+        agent,
+        path,
+        existing,
+        accounts,
+      );
 
     // Step 8.
     const entered = await enterAgent(person.fetch, kp, agent);
@@ -470,6 +530,7 @@ async function createDefaultAgent(
   agent: string,
   path: string,
   existing: Credentials | null,
+  accounts: AccountSession,
 ): Promise<void> {
   const webId = person.webId;
   const issuer = await issuerOf(deps, webId);
@@ -496,8 +557,8 @@ async function createDefaultAgent(
     );
 
   // Steps 4 to 7, signed in to the account.
-  const account = await signInToAccount(deps, issuer);
-  try {
+  const account = await accounts.get(issuer);
+  {
     const linked = await linkWebId(deps.fetch, account, agent);
     if (linked.status === "registration-token-required")
       throw new CliError(
@@ -559,9 +620,53 @@ async function createDefaultAgent(
           `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
         );
     }
-  } finally {
-    await accountLogout(deps.fetch, account);
   }
+}
+
+// `kp setup` (task 2.0d; specification 1.5): the sign-in, the setup of
+// the Pod and the default agent, each as its own command does it, with
+// one account session for both sets of credentials.
+async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
+  return withAccount(deps, async (accounts) => {
+    const values = readStartValues(deps);
+    const webId = startValue(values, "webid");
+    startValue(values, "pod");
+    // Step 1: skipped while the keychain entry signs in and the Pod
+    // check passes; a check that fails is the owner's to fix, and
+    // signing in anew would not change it.
+    let signedIn = false;
+    if ((await readOwner(deps.keychain, webId)) !== null) {
+      let session: SignedIn | null = null;
+      try {
+        session = await signInAsOwner(deps.keychain, webId);
+      } catch (error) {
+        if (!(error instanceof SignInError)) throw error;
+      }
+      if (session !== null) {
+        try {
+          await check(session, values);
+          signedIn = true;
+        } finally {
+          await session.close();
+        }
+      }
+    }
+    if (!signedIn) await login(deps, false, accounts);
+    // Step 2.
+    const pod = await init(deps);
+    // Step 3.
+    const agent = await addDefaultAgent(deps, accounts);
+    return {
+      result: {
+        webId,
+        signedIn: !signedIn,
+        pod: pod.result,
+        agent: agent.webId,
+        agentCreated: agent.created,
+      },
+      exit: pod.exit,
+    };
+  });
 }
 
 // `kp init`: the setup of task 2.0, signed in as the person.
@@ -808,7 +913,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--json", "print one JSON object")
     .action(
       action(async (options) => ({
-        result: await login(deps, options.manual === true),
+        result: await withAccount(deps, (accounts) =>
+          login(deps, options.manual === true, accounts),
+        ),
         exit: 0,
       })),
     );
@@ -831,13 +938,25 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .requiredOption("--default", "the default agent (role agents come later)")
     .option("--json", "print one JSON object")
     .action(
-      action(async () => ({ result: await addDefaultAgent(deps), exit: 0 })),
+      action(async () => ({
+        result: await withAccount(deps, (accounts) =>
+          addDefaultAgent(deps, accounts),
+        ),
+        exit: 0,
+      })),
     );
   program
     .command("init")
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+  program
+    .command("setup")
+    .description(
+      "Sign in, set up the Pod and create the default agent, asking the account's password once",
+    )
+    .option("--json", "print one JSON object")
+    .action(action(() => setup(deps)));
 
   const config = program
     .command("config")

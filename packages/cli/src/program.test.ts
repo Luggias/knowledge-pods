@@ -38,6 +38,8 @@ interface Harness {
   deps: Deps;
   /** Set to make every later write of a file fail, as on a full disk. */
   failWrites: { now: boolean };
+  /** Set to make writing an agent's credentials file fail. */
+  failCredentialsFile: { now: boolean };
   files: Map<string, string>;
   keychain: Map<string, string>;
   /** The agents' credentials files, by path. */
@@ -68,6 +70,7 @@ function harness(
   const err: string[] = [];
   const asked: string[] = [];
   const failWrites = { now: false };
+  const failCredentialsFile = { now: options.failCredentialsFile === true };
   const answers = [...(options.answers ?? [])];
   const check = () => {
     if (options.keychain === "none")
@@ -92,6 +95,7 @@ function harness(
   };
   return {
     failWrites,
+    failCredentialsFile,
     files,
     keychain: entries,
     agentFiles,
@@ -120,7 +124,7 @@ function harness(
       randomUUID: () => crypto.randomUUID(),
       readCredentials: (path) => agentFiles.get(path) ?? null,
       writeCredentials: (path, credentials) => {
-        if (options.failCredentialsFile === true)
+        if (failCredentialsFile.now)
           throw new Error("no space left on the device");
         agentFiles.set(path, credentials);
       },
@@ -1350,4 +1354,137 @@ test("kp init with an empty model says so before signing in", async () => {
   expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
     error: { code: "start-value-invalid" },
   });
+});
+
+// kp setup (task #165; specification 1.5, "Sign-in and setup"): the
+// sign-in, the setup of the Pod and the default agent in one command.
+async function cleanUp(h: Harness, agent: string): Promise<void> {
+  await forgetDefaultAgent(agent);
+  const credentials = h.agentFiles.get(agentFile);
+  if (credentials !== undefined) await revoke(credentials);
+  if (h.keychain.has(member.webId)) await revoke(stored(h));
+}
+
+test("kp setup on a new Pod asks once, and leaves the owner signed in, the Pod set up and the default agent working", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    expect(await run(["setup", "--json"], h.deps)).toBe(0);
+    // Email and password, once, for both sets of credentials.
+    expect(h.asked).toEqual([
+      expect.stringMatching(/^plain: /),
+      expect.stringMatching(/^hidden: /),
+    ]);
+    expect(stored(h)).toMatchObject({ webId: member.webId });
+    expect(await setsOf(machineOf(h))).toContain(stored(h).id);
+    const credentials = h.agentFiles.get(agentFile);
+    expect(credentials?.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+    const session = await signInWith(credentials as Credentials, "the test");
+    const memory = await session.fetch(`${kp}memory/`);
+    await memory.body?.cancel();
+    await session.close();
+    expect(memory.status).toBe(200);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      webId: member.webId,
+      agent,
+    });
+    const printed = [...h.out, ...h.err].join("\n");
+    expect(printed).not.toContain(password);
+    expect(printed).not.toContain(credentials?.secret ?? "no secret");
+
+    // A second run finds everything done and asks for nothing.
+    expect(await run(["setup"], h.deps)).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test.each([
+  ["after the sign-in", [["owner", "login"]]],
+  ["after the setup of the Pod", [["owner", "login"], ["init"]]],
+] as [string, string[][]][])(
+  "kp setup stopped %s is completed by the next run, which asks once",
+  async (_, done) => {
+    const pod = await newPod();
+    const agent = `${pod}knowledge-pods/agents/default#id`;
+    const h = harness({
+      config: { webid: member.webId, pod },
+      answers: [email, password, email, password],
+    });
+    try {
+      for (const command of done) await run(command, h.deps);
+      const asked = h.asked.length;
+      expect(await run(["setup"], h.deps)).toBe(0);
+      expect(h.asked.length - asked).toBe(2);
+      expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
+    } finally {
+      await cleanUp(h, agent);
+    }
+  },
+);
+
+test("kp setup stopped while creating the agent is completed by the next run, which leaves no set behind", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+    failCredentialsFile: true,
+  });
+  try {
+    expect(await run(["setup", "--json"], h.deps)).toBe(1);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "credentials-file-unwritable" },
+    });
+    expect(h.asked).toHaveLength(2);
+    expect(await agentSetsOf(machineOf(h))).toEqual([]);
+
+    h.failCredentialsFile.now = false;
+    expect(await run(["setup"], h.deps)).toBe(0);
+    // The sign-in of the first run stands, so only the agent asks.
+    expect(h.asked).toHaveLength(4);
+    const credentials = h.agentFiles.get(agentFile);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await cleanUp(h, agent);
+  }
+});
+
+test("kp setup on a second machine signs in, finds the Pod set up and creates this machine's agent set", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const first = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  const second = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  try {
+    expect(await run(["setup"], first.deps)).toBe(0);
+    const firstSet = first.agentFiles.get(agentFile)?.id;
+
+    expect(await run(["setup", "--json"], second.deps)).toBe(0);
+    expect(second.asked).toHaveLength(2);
+    expect(machineOf(second)).not.toBe(machineOf(first));
+    const secondSet = second.agentFiles.get(agentFile)?.id;
+    expect(await agentSetsOf(machineOf(second))).toEqual([secondSet]);
+    // The first machine keeps its own sets.
+    expect(await agentSetsOf(machineOf(first))).toEqual([firstSet]);
+    expect(await setsOf(machineOf(first))).toContain(stored(first).id);
+  } finally {
+    await cleanUp(second, agent);
+    const credentials = first.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(first));
+  }
 });
