@@ -62,6 +62,7 @@ except `privacy.md` is Turtle.
     preferences.ttl
   owner/                          owner only (inherited from <kp>)
     contacts.ttl
+    sharing.ttl
     groups/<group>.ttl
   grants/                         owner only; each document its own ACL
     <sha256 of an agent WebID>.ttl
@@ -263,9 +264,10 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- How the owner tool keeps an entry for individual readers, and when
-  it removes the entry's statements so that the topic reads as
-  "readers not known", is specification 1.5, "Sharing".
+- For individual readers, each entry counts the grants of the sharing
+  record (below); when the owner tool removes an entry's statements so
+  that the topic reads as "readers not known" is specification 1.5,
+  "Sharing".
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
@@ -383,6 +385,32 @@ owner's Pod (ADR-0007).
   in as the person (ADR-0007).
 - Nothing is shown by default: no role view exists for a contact
   until the owner shows a role.
+
+## The sharing record
+
+`<kp>owner/sharing.ttl`, readable by the owner only (specification 1.5,
+"Sharing"; part of #139):
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<#g-5f0c9b1e> a kp:Grant ;
+  kp:topic "food" ;
+  kp:person <https://server.example/amelia/profile/card#me> ;
+  kp:grantedAgent <https://server.example/amelia/knowledge-pods/agents/default#id> ;
+  kp:grantState kp:granted .
+```
+
+- One `kp:Grant` per topic and contact the owner tool shares it with;
+  its fragment is free, unique in the document.
+- `kp:topic` is a topic identifier; `kp:person` the contact's WebID
+  as in the address book; `kp:grantedAgent` each agent of theirs the
+  topic's ACL grants or is about to grant, a replaced default agent
+  included until it is out of the ACL.
+- `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
+- Only the owner tool writes it, with `If-Match`; no agent reads it. It
+  names readers, which the list of shared topics never does
+  (ADR-0044), and so lies in `owner/`, not in `settings/`.
 
 ## The address book
 
