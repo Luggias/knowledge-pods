@@ -7,7 +7,9 @@ import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   placeholderClassifier,
   readPreferences,
+  recall,
   remember,
+  type RecallInput,
 } from "@knowledge-pods/memory";
 import {
   StartValuesError,
@@ -121,6 +123,18 @@ async function afterSignIn(
           content,
         ),
       ),
+    // recall checks the arguments itself and carries the warnings of
+    // the start in its result.
+    recall: (args) =>
+      track(
+        recall(args as unknown as RecallInput, {
+          fetch: session.fetch,
+          memory: `${appFolder}memory/`,
+          settings: preferences.settings,
+          warnings: preferences.warnings,
+        }),
+      ),
+    recallSettings: preferences.settings,
     startWarnings: preferences.warnings,
   });
   // `close` ends the agent's session; the caller closes the server.

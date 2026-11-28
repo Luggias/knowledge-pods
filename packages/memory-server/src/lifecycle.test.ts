@@ -3,6 +3,7 @@
 // transport closes itself.
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
+import { defaultRecallSettings } from "@knowledge-pods/memory";
 import { describe, expect, it } from "vitest";
 import { serveOverStdio } from "./lifecycle.js";
 import { createMemoryServer } from "./server.js";
@@ -16,6 +17,8 @@ function setUp(
 ) {
   const server = createMemoryServer({
     remember: () => Promise.reject(new Error("not expected")),
+    recall: () => Promise.reject(new Error("not expected")),
+    recallSettings: defaultRecallSettings,
     startWarnings: [],
   });
   const stdin = new PassThrough();

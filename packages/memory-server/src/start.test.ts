@@ -62,9 +62,8 @@ const values = (
   ...change,
 });
 
-async function call(
+async function connected(
   server: Awaited<ReturnType<typeof startMemoryServer>>,
-  content: string,
 ) {
   const client = new Client({ name: "test", version: "0.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -72,6 +71,14 @@ async function call(
     server.server.connect(serverSide),
     client.connect(clientSide),
   ]);
+  return client;
+}
+
+async function call(
+  server: Awaited<ReturnType<typeof startMemoryServer>>,
+  content: string,
+) {
+  const client = await connected(server);
   return client.callTool({ name: "remember", arguments: { content } });
 }
 
@@ -104,6 +111,35 @@ describe("startMemoryServer", () => {
       `${root}knowledge-pods/memory/private/${String(file)}.jsonld`,
     );
     expect(stored.status).toBe(200);
+  });
+
+  it("recalls what it stored, from the own Pod", async () => {
+    const root = await pod();
+    const server = await startMemoryServer({
+      values: values(root),
+      signIn: () => Promise.resolve(session),
+    });
+    const client = await connected(server);
+    await client.callTool({
+      name: "remember",
+      arguments: { content: "The release is planned for 3 March." },
+    });
+
+    const result = await client.callTool({
+      name: "recall",
+      arguments: { query: "release" },
+    });
+
+    // The placeholder held it back without a topic; it is the owner's
+    // own item, so recall returns it as a fact without a topic.
+    expect(result.structuredContent).toMatchObject({
+      own: {
+        facts: [
+          { content: "The release is planned for 3 March.", topic: null },
+        ],
+      },
+      warnings: ["settings-defaults"],
+    });
   });
 
   it("reports a mismatch when the start values name a classification and the Pod none", async () => {
