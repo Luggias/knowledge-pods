@@ -4,7 +4,8 @@ The demo web app for the presentation (ADR-0038). It lives outside the
 npm workspace and is deleted when the owner tool's web app exists.
 So far it holds task D.1: the browser sign-in against the local Solid
 server, for the three roles of the core flow (A's agent, A as the
-person, B's agent).
+person, B's agent) and a fourth reader's agent that the project film
+needs (specification "Demo and interface design", step 8).
 
 It runs only on the presenter's machine, from the Vite development
 server on `127.0.0.1`, and is never built or deployed (ADR-0038,
@@ -35,7 +36,8 @@ npm run dev
 
 and open http://127.0.0.1:5173/.
 
-`npm run seed` creates two invented people, Julia and Jonas (`seed.json`),
+`npm run seed` creates three invented people, Richard, Jonas and Lea
+(`seed.json`, the people of the project film),
 each with an account, a Pod and a default agent (specification 1.3,
 steps 2 to 5), and links the agent's WebID to the account so that the
 server's consent page offers it. Their passwords are local test values,
@@ -49,7 +51,7 @@ the agent's (`.../knowledge-pods/agents/default#id`) for an agent, the
 profile (`.../profile/card#me`) for the person. The window closes, and
 the page holds the sign-in for as long as it is open.
 
-The window is what lets one page hold three sign-ins: the Inrupt
+The window is what lets one page hold four sign-ins: the Inrupt
 library keeps a session's keys in memory, so a sign-in that leaves the
 page would lose the others. The window passes the server's answer back
 to the page, which completes the sign-in itself. One sign-in runs at a
@@ -76,7 +78,7 @@ npm run test:e2e
 
 They check that a person signs in and the page reads their Pod; that
 an agent signs in with the WebID chosen at the consent page and reads
-its document; that one page holds the three sign-ins with the server
+its document; that one page holds the four sign-ins with the server
 telling them apart; and that a sign-in refused, closed by hand or
 started while another runs is handled. They are not part of the root
 `npm test` and do not run in CI.

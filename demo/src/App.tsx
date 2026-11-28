@@ -3,7 +3,9 @@ import { EVENTS, Session } from "@inrupt/solid-client-authn-browser";
 
 // The local Solid server (ADR-0021) and the three sign-ins of the core
 // flow (ADR-0038): A's agent stores, A as the person shares, B's agent
-// reads. The agents' WebIDs are chosen at the server's consent page.
+// reads; and a fourth reader's agent, Lea's, for the film (specification
+// "Demo and interface design", step 8). The agents' WebIDs are chosen at
+// the server's consent page.
 const solidServer = "http://localhost:3000/";
 
 interface Role {
@@ -32,13 +34,14 @@ const agent = (pod: string): Omit<Role, "name"> => ({
 });
 
 const roles: Role[] = [
-  { name: "Julia's agent", ...agent("julia") },
+  { name: "Richard's agent", ...agent("richard") },
   {
-    name: "Julia",
-    webId: `${solidServer}julia/profile/card#me`,
-    reads: [folder("julia")],
+    name: "Richard",
+    webId: `${solidServer}richard/profile/card#me`,
+    reads: [folder("richard")],
   },
   { name: "Jonas's agent", ...agent("jonas") },
+  { name: "Lea's agent", ...agent("lea") },
 ];
 
 const sessionId = (role: Role) => `demo ${role.name}`;
