@@ -297,9 +297,9 @@ of specification 1.4, one triple each, all optional:
   warning `settings-defaults` (specification 1.4).
 - `kp:classificationEndpoint` (an IRI) and `kp:classificationModel` (a
   string) repeat the start values of the same name. The owner tool
-  writes both places together; the memory server compares them and
-  holds every item back on a difference (ADR-0039, specification
-  1.4). They are not defaults: a missing one counts as a difference.
+  writes both places together; the memory server compares them, and
+  on a difference every topic counts as in `always_ask`, so every item
+  for a topic others read is held back (ADR-0039, specification 1.4). They are not defaults: a missing one counts as a difference.
   `kp init` writes them from the start values.
 - The other start values (the owner's WebID and Pod, the agent's
   name) and every secret never lie here; they lie on the machine

@@ -18,3 +18,8 @@ export {
   type RememberResult,
 } from "./remember.js";
 export { findSecret, type SecretKind } from "./secrets.js";
+export {
+  readPreferences,
+  type Preferences,
+  type RecallSettings,
+} from "./preferences.js";

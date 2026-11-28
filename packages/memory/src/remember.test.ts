@@ -98,6 +98,7 @@ const context = (kp: string, classifier: Classifier): RememberContext => ({
   appFolder: kp,
   agent,
   classifier,
+  classifierMismatch: false,
 });
 
 /** The items in a container of `memory/`, read and parsed. */
@@ -296,6 +297,19 @@ describe("remember, where an item goes", () => {
 });
 
 describe("remember, what it reads", () => {
+  it("holds back everything in a topic with readers when the classifier does not match", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const result = await remember(
+      { ...context(kp, answering(fact)), classifierMismatch: true },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "waiting" }],
+      warnings: ["classifier-mismatch"],
+    });
+  });
+
   it("holds back the whole content without asking the classifier when the topic list cannot be read", async () => {
     // A valid privacy.md naming a topic is not reported as unusable.
     const kp = await setUp({ topics: null, privacyMd: privacy(["health"]) });

@@ -2,7 +2,13 @@
 // list of shared topics (specification 1.2) and the front matter of
 // `privacy.md` (ADR-0024).
 import { describe, expect, it } from "vitest";
-import { parsePrivacy, parseSharedTopics, parseTopicList } from "./settings.js";
+import {
+  defaultSettings,
+  parsePreferences,
+  parsePrivacy,
+  parseSharedTopics,
+  parseTopicList,
+} from "./settings.js";
 
 const settings = "https://pod.example/julia/knowledge-pods/settings/";
 const prefixes = `@prefix kp: <https://knowledge-pods.example/vocab#> .
@@ -136,5 +142,49 @@ describe("parsePrivacy", () => {
     ],
   ])("calls %s invalid", (_, markdown) => {
     expect(parsePrivacy(markdown, topics)).toEqual({ status: "invalid" });
+  });
+});
+
+describe("parsePreferences", () => {
+  const url = `${settings}preferences.ttl`;
+  const doc = (body: string) => `${prefixes}${body}`;
+
+  it("reads the settings and the classification", () => {
+    const turtle = doc(`<> kp:recallReturnAllUpTo 20 ; kp:recallDefaultLimit 5 ;
+  kp:recallMaxLimit 40 ; kp:recallMaxResultChars 6000 ;
+  kp:classificationEndpoint <https://classifier.example/v1> ;
+  kp:classificationModel "example-model-1" .`);
+
+    expect(parsePreferences(turtle, url)).toEqual({
+      status: "ok",
+      settings: {
+        returnAllUpTo: 20,
+        defaultLimit: 5,
+        maxLimit: 40,
+        maxResultChars: 6000,
+      },
+      classification: {
+        endpoint: "https://classifier.example/v1",
+        model: "example-model-1",
+      },
+    });
+  });
+
+  it("takes the default for a setting that is missing", () => {
+    expect(parsePreferences(doc("<> kp:recallMaxLimit 40 ."), url)).toEqual({
+      status: "ok",
+      settings: { ...defaultSettings, maxLimit: 40 },
+      classification: {},
+    });
+  });
+
+  it.each([
+    ["no Turtle", "<<"],
+    ["a value out of range", doc("<> kp:recallMaxResultChars 10 .")],
+    ["a value that is no integer", doc('<> kp:recallMaxLimit "many" .')],
+    ["a default limit above the largest", doc("<> kp:recallDefaultLimit 60 .")],
+    ["an endpoint given as text", doc('<> kp:classificationEndpoint "x" .')],
+  ])("calls a document with %s invalid", (_, turtle) => {
+    expect(parsePreferences(turtle, url)).toEqual({ status: "invalid" });
   });
 });

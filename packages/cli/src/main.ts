@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The entry of `kp`: the real files, keychain, terminal and network for
 // the program of program.ts.
-import { homedir } from "node:os";
 import {
+  accountHome,
   readCredentialsFile,
   signIn,
   systemKeychain,
@@ -25,10 +25,20 @@ function ask(question: string, hidden: boolean): Promise<string> {
   return piped(question);
 }
 
+// The home folder of the user account, as the memory server reads it
+// (specification 1.5), so that both use the same configuration.
+let home = "";
+try {
+  home = accountHome();
+} catch (error) {
+  process.stderr.write(`${(error as Error).message}\n`);
+  process.exit(1);
+}
+
 process.exitCode = await run(process.argv.slice(2), {
   env: process.env,
   platform: process.platform,
-  home: homedir(),
+  home,
   readFile: readFileOrNull,
   writeFile: writeFileAtomic,
   keychain: systemKeychain(),

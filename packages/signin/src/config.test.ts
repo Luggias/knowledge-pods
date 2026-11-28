@@ -2,6 +2,7 @@
 // values"; ADR-0039, ADR-0023).
 import { describe, expect, it } from "vitest";
 import {
+  accountHome,
   credentialsPath,
   readStartValues,
   StartValuesError,
@@ -266,4 +267,18 @@ describe("credentialsPath", () => {
       ).toThrow(StartValuesError);
     },
   );
+});
+
+describe("accountHome", () => {
+  it("takes the home folder of the user account, not HOME", () => {
+    expect(accountHome(() => ({ homedir: "/home/julia" }))).toBe("/home/julia");
+  });
+
+  it("names the cause when the user account has no home folder", () => {
+    expect(() =>
+      accountHome(() => {
+        throw new Error("ENOENT: no such user");
+      }),
+    ).toThrow(StartValuesError);
+  });
 });

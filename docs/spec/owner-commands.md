@@ -157,15 +157,33 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
+- A variable set to nothing counts as not set, so the key of the file
+  applies, as MCP configurations often leave a variable empty.
+- `pod` is an `https` address, or `http` only on this machine
+  (`localhost`, `127.0.0.1`, `[::1]`), as for the issuer of a
+  credentials file (specification 1.3): memory and tokens travel to
+  it. It holds no user, password, query or fragment, not even an empty
+  one (a bare `?` or `#`).
+- The folder of the file and of the credentials files must be an
+  absolute path (the home folder, or `APPDATA` on Windows); otherwise
+  nothing is read, so that a harness started in another folder, such as
+  a cloned repository, never reads a file from there. The home folder
+  is that of the user account, not the `HOME` variable, for the
+  commands and the memory server alike, so that both read the same file
+  and a variable in a project's MCP configuration cannot point them at
+  another.
+
+These three rules: Lukas, 2026-11-27, from the review of the memory
+server.
+
 Every reader of these values, the commands and the memory server,
 uses `webid` and `pod` as the URL parser writes them (WHATWG URL),
 before the value is compared, stored or shown: a host in capitals or a
 default port names the same address; spaces and control characters at
 either end, and a tab or a line break anywhere, are removed; another
 control or direction character is percent-encoded in the path and the
-fragment, and makes the value unusable in the host. A `webid` or `pod`
-with a user name or a password, and a `pod` with a query or a fragment,
-even an empty one (a bare `?` or `#`), cannot be used.
+fragment, and makes the value unusable in the host. A `webid` with a
+user name or a password cannot be used either.
 
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences

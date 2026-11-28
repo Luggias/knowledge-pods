@@ -139,3 +139,86 @@ export function parsePrivacy(
     alwaysAsk: alwaysAsk as string[],
   };
 }
+
+/** The user settings of specification 1.4 that bound `recall`. */
+export interface RecallSettings {
+  returnAllUpTo: number;
+  defaultLimit: number;
+  maxLimit: number;
+  maxResultChars: number;
+}
+
+/** The defaults of specification 1.4, "User settings". */
+export const defaultSettings: Readonly<RecallSettings> = Object.freeze({
+  returnAllUpTo: 30,
+  defaultLimit: 10,
+  maxLimit: 50,
+  maxResultChars: 8000,
+});
+
+export type PreferencesResult =
+  | {
+      status: "ok";
+      settings: RecallSettings;
+      /** As the document names them; a missing one is left out. */
+      classification: { endpoint?: string; model?: string };
+    }
+  | { status: "invalid" };
+
+const xsdInteger = "http://www.w3.org/2001/XMLSchema#integer";
+const ranges: Record<keyof RecallSettings, [string, number, number]> = {
+  returnAllUpTo: ["recallReturnAllUpTo", 1, 1000],
+  defaultLimit: ["recallDefaultLimit", 1, 200],
+  maxLimit: ["recallMaxLimit", 1, 200],
+  maxResultChars: ["recallMaxResultChars", 1000, 100000],
+};
+
+/**
+ * Reads `settings/preferences.ttl` (specification 1.2, ADR-0039). A value
+ * out of its range, or a document that cannot be parsed, makes the whole
+ * document invalid: the caller then uses the defaults for all settings.
+ */
+export function parsePreferences(
+  turtle: string,
+  url: string,
+): PreferencesResult {
+  const invalid = { status: "invalid" } as const;
+  const all = quads(turtle, url);
+  if (all === null) return invalid;
+  const of = (local: string) =>
+    all.filter(
+      (q) => q.subject.value === url && q.predicate.value === `${kp}${local}`,
+    );
+  const settings: RecallSettings = { ...defaultSettings };
+  for (const [key, [local, low, high]] of Object.entries(ranges) as [
+    keyof RecallSettings,
+    [string, number, number],
+  ][]) {
+    const found = of(local);
+    if (found.length === 0) continue;
+    const [q] = found;
+    if (found.length > 1 || q === undefined) return invalid;
+    const value = Number(q.object.value);
+    const integer =
+      q.object.termType === "Literal" &&
+      q.object.datatype.value === xsdInteger &&
+      Number.isInteger(value);
+    if (!integer || value < low || value > high) return invalid;
+    settings[key] = value;
+  }
+  if (settings.defaultLimit > settings.maxLimit) return invalid;
+
+  const classification: { endpoint?: string; model?: string } = {};
+  const [endpoint, ...moreEndpoints] = of("classificationEndpoint");
+  const [model, ...moreModels] = of("classificationModel");
+  if (moreEndpoints.length > 0 || moreModels.length > 0) return invalid;
+  if (endpoint !== undefined) {
+    if (endpoint.object.termType !== "NamedNode") return invalid;
+    classification.endpoint = endpoint.object.value;
+  }
+  if (model !== undefined) {
+    if (model.object.termType !== "Literal") return invalid;
+    classification.model = model.object.value;
+  }
+  return { status: "ok", settings, classification };
+}

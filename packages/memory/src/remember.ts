@@ -31,6 +31,13 @@ export interface RememberContext {
   /** The WebID of the agent that writes (`prov:wasAttributedTo`). */
   agent: string;
   classifier: Classifier;
+  /**
+   * The classification of the start values differs from the preferences
+   * document, or the document names none: every topic counts as in
+   * `always_ask` and the result carries `classifier-mismatch`
+   * (specification 1.4, "User settings"; ADR-0039).
+   */
+  classifierMismatch: boolean;
 }
 
 export interface RememberedFact {
@@ -188,7 +195,9 @@ export async function remember(
   );
 
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
   const meetsRule = (fact: ClassifiedFact, topic: string) =>
+    context.classifierMismatch ||
     privacy.status !== "ok" ||
     privacy.alwaysAsk.includes(topic) ||
     fact.sensitivity !== "low" ||

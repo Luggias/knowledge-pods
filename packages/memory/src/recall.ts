@@ -5,30 +5,23 @@
 // and ADR-0045 (an item without a topic). Reading the Pods of others
 // follows with task 4.4; `others` and `unreachable` stay empty here.
 import {
+  defaultSettings,
   isTopicIdentifier,
   list,
   parseItem,
   read,
   type MemoryItem,
+  type RecallSettings,
   type Refusal,
 } from "@knowledge-pods/core";
 import { z } from "zod";
 import { maxQueryTerms, queryTerms, search } from "./search.js";
 
-/** The user settings that bound `recall` (specification 1.4). */
-export interface RecallSettings {
-  returnAllUpTo: number;
-  defaultLimit: number;
-  maxLimit: number;
-  maxResultChars: number;
-}
-
-export const defaultRecallSettings: RecallSettings = {
-  returnAllUpTo: 30,
-  defaultLimit: 10,
-  maxLimit: 50,
-  maxResultChars: 8000,
-};
+/**
+ * The defaults of the settings that bound `recall`; core holds them and
+ * their ranges, with the preferences document (specification 1.4).
+ */
+export const defaultRecallSettings: Readonly<RecallSettings> = defaultSettings;
 
 export interface RecallInput {
   query: string;
@@ -65,6 +58,12 @@ export interface RecalledItem {
   author: string;
   /** `occurredAt` of an episodic item, else `prov:generatedAtTime`. */
   date: string;
+  /**
+   * As in `remember`: in its topic container (`stored`), confirmed for
+   * its readers (`released`), held back until the owner confirms it
+   * (`waiting`), or kept private by the owner (`declined`).
+   */
+  state: "stored" | "released" | "waiting" | "declined";
 }
 
 export interface RecallOutput {
@@ -450,6 +449,15 @@ export async function recall(
         memoryType: item.memoryType,
         author: item["prov:wasAttributedTo"],
         date: date(item),
+        // What lies in `private` waits, also without `confirmation`
+        // against invariant 5 of specification 1.1.
+        state:
+          item.confirmation ??
+          (container === "private"
+            ? "waiting"
+            : item.releasedAt === undefined
+              ? "stored"
+              : "released"),
       });
     }
   };

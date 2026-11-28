@@ -32,6 +32,7 @@ what the system does about each.
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+| A harness with a memory of its own competes with the Pod: in the first run (2026-11-28) Claude Code stored "remember this" in its own memory and called `remember` only when asked to by name | Turn the harness's memory off per project and tell the model in `CLAUDE.md` to use `remember` and `recall` (README); both are soft, and no harness we know redirects its memory to an MCP tool | README, ADR-0012 |
 
 - The person's secret in the keychain (ADR-0031): on macOS any Node.js
   program of the user reads it without a prompt (measured by Amelia,
@@ -617,6 +618,14 @@ levels, worked out in ADR-0006:
   the replacement back for the owner (a new question before M3);
   limit: an obsolete rule stays in effect until the owner withdraws
   it.
+- What the model reads stands in the structured result (specification
+  1.4, 2026-11-28): MCP lets a client hand the model `structuredContent`
+  alone. In the first run in Claude Code the model could not tell what
+  `classifier-mismatch` meant nor whether a waiting item was
+  confirmed, although the text said both; with `notes`, a `note` per
+  fact and a `state` per own item in the structured result, the second
+  run explained both correctly. Claude Code does not document which of
+  the two it passes on.
 
 - The tolerance of each search term (ADR-0053, accepted; #33,
   2026-11-28): the bound of 64 terms on a `recall` query (PR
@@ -767,3 +776,9 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
 - The root of a Pod created by CSS is public to read
   (`acl:accessTo` only); what lies below it is the owner's
   (`acl:default`).
+- The memory server in Claude Code 2.1.332 on macOS against the hosted
+  server (Lukas, 2026-11-28): it starts as the default agent of
+  `kp agent add --default`, checks that the agent lies in the Pod the
+  start values name, and serves `remember` and `recall`; `remember`
+  wrote a held-back item into `memory/private/`, and `recall` returned
+  it with the agent as its author.
