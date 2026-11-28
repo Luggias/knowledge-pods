@@ -72,6 +72,12 @@ export type TopicAclWrite =
   | { status: "no-acl" }
   /** The ACL to change is no Turtle this code can read (`editTopicAcl`). */
   | { status: "not-turtle" }
+  /**
+   * The block for individual grants grants more than Read on the topic,
+   * or a block besides `#owner` grants Control, so a reader added there
+   * would get more than reading (`editTopicAcl`; invariants 2 and 3).
+   */
+  | { status: "individual-block-differs" }
   | Refusal;
 
 /** A change of an ACL that exists, everything else in it kept. */
@@ -222,9 +228,25 @@ function canonical(turtle: string, base: string): string | null {
   } catch {
     return null;
   }
+  // Blank nodes get labels of their own on every parse; they are named
+  // by the order in which they first appear in the statements sorted
+  // without them, so that the same document compares equal.
+  const key = (t: Quad["subject"] | Quad["object"]) =>
+    t.termType === "BlankNode" ? "_" : `${t.termType}:${t.value}`;
+  const labels = new Map<string, string>();
+  for (const q of [...parsed].sort((a, b) =>
+    `${key(a.subject)} ${a.predicate.value} ${key(a.object)}`.localeCompare(
+      `${key(b.subject)} ${b.predicate.value} ${key(b.object)}`,
+    ),
+  ))
+    for (const t of [q.subject, q.object])
+      if (t.termType === "BlankNode" && !labels.has(t.value))
+        labels.set(t.value, `_:b${labels.size.toString()}`);
+  const name = (t: Quad["subject"] | Quad["object"]) =>
+    t.termType === "BlankNode" ? (labels.get(t.value) ?? "_") : t.value;
   const lines = parsed.map(
     (q) =>
-      `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
+      `${name(q.subject)} ${q.predicate.value} ${q.object.termType}:${name(q.object)}`,
   );
   return [...new Set(lines)].sort().join("\n");
 }
@@ -311,6 +333,54 @@ async function confirmed(
     : { status: "not-confirmed" };
 }
 
+// Whether a reader added to the block for individual grants gets Read
+// on the topic and nothing more: that block, where it exists, is the one
+// specification 1.2 writes, and no block besides #owner grants Control.
+function readOnly(
+  quads: Quad[],
+  individual: NamedNode,
+  topic: string,
+  acl: string,
+): boolean {
+  const owner = `${acl}#owner`;
+  if (
+    quads.some(
+      (q) =>
+        q.predicate.equals(term("mode")) &&
+        q.object.equals(term("Control")) &&
+        q.subject.value !== owner,
+    )
+  )
+    return false;
+  const own = quads.filter((q) => q.subject.equals(individual));
+  if (own.length === 0) return true;
+  const values = (local: string) =>
+    own
+      .filter((q) => q.predicate.equals(term(local)))
+      .map((q) => q.object.value);
+  // Whom else the block names changes nothing of what a reader added
+  // to it gets; its modes and the resources they cover do.
+  const allowed = [
+    "agent",
+    "agentClass",
+    "agentGroup",
+    "origin",
+    "mode",
+    "accessTo",
+    "default",
+  ].map((l) => `${aclNs}${l}`);
+  return (
+    own.every(
+      (q) =>
+        allowed.includes(q.predicate.value) ||
+        (q.predicate.equals(rdfType) && q.object.equals(term("Authorization"))),
+    ) &&
+    values("mode").join() === `${aclNs}Read` &&
+    values("accessTo").join() === topic &&
+    values("default").join() === topic
+  );
+}
+
 /**
  * Changes the topic's ACL that exists, on the version it is based on
  * (ADR-0009), and reads it back: `remove` leaves every block, `add`
@@ -361,6 +431,8 @@ export async function editTopicAcl(
       .map((q) => q.object.value),
   );
   const fresh = adding.filter((a) => !named.has(a));
+  if (fresh.length > 0 && !readOnly(kept, individual, topic, acl))
+    return { status: "individual-block-differs" };
   const next =
     hasBlock || fresh.length === 0
       ? [

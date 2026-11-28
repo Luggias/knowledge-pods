@@ -92,7 +92,8 @@ export type ShareAddResult =
 export type ShareRemoveResult =
   | {
       status: "removed";
-      hadGrant: boolean;
+      /** Whether the record held a grant; null when it could not be read. */
+      hadGrant: boolean | null;
       /**
        * Agents whose document could not be read (`agent-not-checked`):
        * removed unless another grant of the topic names them.
@@ -198,12 +199,15 @@ async function updateList(
 function entryFor(
   topic: string,
   grants: Grant[],
-  acl: { others: string[]; foreign: boolean },
+  acl: Readers,
   current: SharedEntry | undefined,
 ): SharedEntry {
   const own = grants.filter((g) => g.topic === topic);
   const known = new Set(own.flatMap((g) => [g.person, ...g.agents]));
-  const outsider = acl.foreign || acl.others.some((r) => !known.has(r));
+  const outsider =
+    acl.foreign ||
+    acl.forced.length > 0 ||
+    acl.others.some((r) => !known.has(r));
   return {
     topic,
     groups: current?.groups ?? [],
@@ -244,60 +248,114 @@ const agentsOf = (quads: Quad[], block: string) =>
     )
     .map((q) => q.object.value);
 
-interface AclState {
+/** Who an ACL grants besides the owner and the owner's agents. */
+interface Readers {
+  /** Every agent any block names. */
+  others: string[];
+  /**
+   * Agents `#owner` or `#agents` name: outsiders whatever the record
+   * holds (specification 1.5, "Readers not known").
+   */
+  forced: string[];
+  /** A block grants a class, a group or an origin. */
+  foreign: boolean;
+}
+
+const isNobody = (r: Readers) => r.others.length === 0 && !r.foreign;
+
+function readersOf(
+  quads: Quad[],
+  aclUrl: string,
+  owner: string,
+  ownerAgents: string[],
+): Readers {
+  const outside = (a: string) => a !== owner && !ownerAgents.includes(a);
+  const named = quads
+    .filter((q) => q.predicate.value === aclTerm("agent"))
+    .map((q) => q.object.value);
+  return {
+    others: [...new Set(named)].filter(outside),
+    forced: [
+      ...new Set([
+        ...agentsOf(quads, `${aclUrl}#owner`),
+        ...agentsOf(quads, `${aclUrl}#agents`),
+      ]),
+    ].filter(outside),
+    foreign: quads.some((q) => wider.has(q.predicate.value)),
+  };
+}
+
+interface AclState extends Readers {
   /** The topic's own ACL; null when it has none and inherits memory/.acl. */
   own: { url: string; etag: string } | null;
   /** The owner's agents: those `memory/.acl#agents` names (`enterAgent`). */
   ownerAgents: string[];
   /** The agents the block for individual grants names. */
   readers: string[];
-  /** Every agent any block names, the owner and the owner's agents aside. */
-  others: string[];
-  /** A block grants a class, a group or an origin. */
-  foreign: boolean;
+  /**
+   * Who `memory/.acl` grants besides the owner and the owner's agents:
+   * they read the topic whenever it has no ACL of its own.
+   */
+  inherited: Readers;
 }
 
-// The topic's ACL as it is, every block of it. One that cannot be read
-// as Turtle stops the run: read as "no readers" it would let a removal
-// report success and an addition skip the count (fail closed).
+// The topic's ACL as it is, every block of it; without one of its own,
+// what it inherits from memory/.acl. One that cannot be read as Turtle
+// stops the run: read as "no readers" it would let a removal report
+// success and an addition skip the count (fail closed).
 async function aclState(
   fetchFn: typeof fetch,
   target: ShareTarget,
 ): Promise<AclState | ShareStop> {
   const memoryAcl = `${target.kp}memory/.acl`;
-  const inherited = await read(fetchFn, memoryAcl, { accept: turtleType });
-  if (inherited.status !== "ok") return stopped("acl", inherited);
-  const memoryQuads = parseAcl(inherited.body, memoryAcl);
+  const memoryRead = await read(fetchFn, memoryAcl, { accept: turtleType });
+  if (memoryRead.status !== "ok") return stopped("acl", memoryRead);
+  const memoryQuads = parseAcl(memoryRead.body, memoryAcl);
   if (memoryQuads === null) return stopped("acl", { status: "acl-invalid" });
   const ownerAgents = agentsOf(memoryQuads, `${memoryAcl}#agents`);
+  const fromMemory = readersOf(
+    memoryQuads,
+    memoryAcl,
+    target.owner,
+    ownerAgents,
+  );
+  // Nothing in memory/.acl is the owner tool's grant of a reader.
+  const inherited = { ...fromMemory, forced: fromMemory.others };
   const acl = await readTopicAcl(fetchFn, topicFolder(target.kp, target.topic));
   if (acl.status === "none")
-    return { own: null, ownerAgents, readers: [], others: [], foreign: false };
+    return { own: null, ownerAgents, readers: [], ...inherited, inherited };
   if (acl.status === "not-turtle")
     return stopped("acl", { status: "acl-invalid" });
   if (acl.status !== "ok") return stopped("acl", acl);
   if (acl.etag === null) return stopped("acl", { status: "no-version" });
   const quads = parseAcl(acl.turtle, acl.url);
   if (quads === null) return stopped("acl", { status: "acl-invalid" });
-  const named = quads
-    .filter((q) => q.predicate.value === aclTerm("agent"))
-    .map((q) => q.object.value);
   return {
     own: { url: acl.url, etag: acl.etag },
     ownerAgents,
     readers: agentsOf(quads, `${acl.url}#individual`),
-    others: [...new Set(named)].filter(
-      (a) => a !== target.owner && !ownerAgents.includes(a),
-    ),
-    foreign: quads.some((q) => wider.has(q.predicate.value)),
+    ...readersOf(quads, acl.url, target.owner, ownerAgents),
+    inherited,
   };
+}
+
+// Who reads once `leaving` is out of the ACL: with nobody left in the
+// topic's own ACL it is deleted, and what memory/.acl grants reads.
+function readersAfter(state: AclState, leaving: Set<string>): Readers {
+  const left: Readers = {
+    others: state.others.filter((a) => !leaving.has(a)),
+    forced: state.forced.filter((a) => !leaving.has(a)),
+    foreign: state.foreign,
+  };
+  return state.own !== null && isNobody(left) ? state.inherited : left;
 }
 
 // Writes the topic's ACL. One that exists is changed and keeps what the
 // owner tool did not write; with nobody left but the owner and the
-// owner's agents it is deleted, at the address it was read from, so
-// that the topic inherits memory/.acl again (specification 1.2); a new
-// one names the owner, the owner's agents and `add`.
+// owner's agents it is deleted, at the address it was read from, and
+// read back as gone, so that the topic inherits memory/.acl again
+// (specification 1.2); a new one names the owner, the owner's agents
+// and `add`.
 async function writeAcl(
   fetchFn: typeof fetch,
   target: ShareTarget,
@@ -323,8 +381,12 @@ async function writeAcl(
     const gone = await remove(fetchFn, state.own.url, {
       ifMatch: state.own.etag,
     });
-    if (gone.status === "deleted" || gone.status === "not-found") return null;
-    return stopped("acl", gone);
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      return stopped("acl", gone);
+    const back = await read(fetchFn, state.own.url, { accept: turtleType });
+    return back.status === "not-found"
+      ? null
+      : stopped("acl", { status: "not-confirmed" });
   }
   const written = await editTopicAcl(
     fetchFn,
@@ -335,10 +397,15 @@ async function writeAcl(
   return written.status === "written" ? null : stopped("acl", written);
 }
 
+// An agent document is read for at most this long, and this much of it.
+const documentTimeout = 5_000;
+const documentBytes = 64 * 1024;
+
 // Whom an agent's document says the agent acts for (specification 1.3),
-// or null when it cannot be read. Agent documents are public, so they
-// are read without the owner's sign-in: an address a hand edit put in
-// an ACL gets no token.
+// or null when it cannot be read in time. Agent documents are public, so
+// they are read without the owner's sign-in: an address a hand edit put
+// in an ACL gets no token, and a server that answers slowly or without
+// end holds nothing up.
 async function actingFor(agent: string): Promise<string[] | null> {
   let document: URL;
   try {
@@ -349,18 +416,47 @@ async function actingFor(agent: string): Promise<string[] | null> {
   if (document.protocol !== "http:" && document.protocol !== "https:")
     return null;
   document.hash = "";
-  let got;
   try {
-    got = await read(globalThis.fetch, document.href, { accept: turtleType });
+    const response = await globalThis.fetch(document.href, {
+      headers: { accept: turtleType },
+      redirect: "manual",
+      signal: AbortSignal.timeout(documentTimeout),
+    });
+    if (!response.ok || response.body === null) {
+      await response.body?.cancel();
+      return null;
+    }
+    const reader = response.body.getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > documentBytes) {
+        await reader.cancel();
+        return null;
+      }
+      parts.push(value);
+    }
+    const body = new TextDecoder().decode(
+      parts.reduce((all, part) => {
+        const joined = new Uint8Array(all.byteLength + part.byteLength);
+        joined.set(all);
+        joined.set(part, all.byteLength);
+        return joined;
+      }, new Uint8Array()),
+    );
+    const quads = parseAcl(body, document.href);
+    if (quads === null) return null;
+    return quads
+      .filter(
+        (q) => q.subject.value === agent && q.predicate.value === actedFor,
+      )
+      .map((q) => q.object.value);
   } catch {
     return null;
   }
-  if (got.status !== "ok") return null;
-  const quads = parseAcl(got.body, document.href);
-  if (quads === null) return null;
-  return quads
-    .filter((q) => q.subject.value === agent && q.predicate.value === actedFor)
-    .map((q) => q.object.value);
 }
 
 const isWebId = (value: string) => {
@@ -684,6 +780,26 @@ async function moveArrivals(
 const sameGrant = (g: Grant, target: ShareTarget) =>
   g.topic === target.topic && g.person === target.contact.person;
 
+// The review before the first reader runs for a grant unless the topic
+// is on the list of shared topics and another grant of the record is
+// `granted` and read through the ACL (specification 1.5, "A first
+// reader"): once too often rather than once too seldom.
+function isFirstReader(
+  grants: Grant[],
+  target: ShareTarget,
+  acl: AclState,
+  onList: boolean,
+): boolean {
+  const anotherReads = grants.some(
+    (g) =>
+      g.topic === target.topic &&
+      g.state === "granted" &&
+      !sameGrant(g, target) &&
+      acl.readers.includes(g.person),
+  );
+  return !(onList && anotherReads);
+}
+
 // No record while an ACL of a shared topic grants a reader: the record
 // was lost, and a count from an empty record would name fewer people
 // than read (ADR-0044, invariant 1). Nothing is granted until it is put
@@ -696,7 +812,7 @@ async function recordMissing(
   const record = await readSharingRecord(fetchFn, target.kp);
   if (record.status !== "none") return null;
   const lost = stopped("record", { status: "record-missing" });
-  if (before.others.length > 0 || before.foreign) return lost;
+  if (before.readers.length > 0) return lost;
   const listed = await readSharedTopicsList(fetchFn, target.kp);
   if (listed.status === "invalid" || listed.status === "none")
     return stopped("list", { status: `list-${listed.status}` });
@@ -704,7 +820,7 @@ async function recordMissing(
   for (const entry of listed.entries) {
     const state = await aclState(fetchFn, { ...target, topic: entry.topic });
     if ("status" in state) return state;
-    if (state.others.length > 0 || state.foreign) return lost;
+    if (state.readers.length > 0) return lost;
   }
   return null;
 }
@@ -731,11 +847,10 @@ export async function shareAdd(
   if (missing !== null) return missing;
   const granting = new Set([target.contact.person, ...target.contact.agents]);
   const aclGrants = [...granting].every((r) => before.readers.includes(r));
-  // A first reader: the ACL grants nobody but this contact, the owner and
-  // the owner's agents (specification 1.5). Whatever the record says of
-  // other grants: one whose ACL is missing reads nothing.
-  const firstReader =
-    !before.foreign && before.others.every((r) => granting.has(r));
+  const listedBefore = await readSharedTopicsList(fetchFn, target.kp);
+  const onList =
+    listedBefore.status === "ok" &&
+    listedBefore.entries.some((e) => e.topic === target.topic);
 
   // Step 1: the grant enters the record as `adding`. A grant `granted`
   // whose ACL does not grant the contact's WebID (a missing ACL, a hand
@@ -785,6 +900,7 @@ export async function shareAdd(
     return stopped("record", { status: "removal-not-finished" });
   if (own?.state === "granted")
     return { status: "shared", firstReader: false, ...result };
+  const firstReader = isFirstReader(grants, target, before, onList);
 
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
@@ -883,7 +999,10 @@ export async function shareAdd(
   }
 
   // Review step 6, also when a stopped first reader is completed: what
-  // arrived meanwhile and meets a rule is moved away first.
+  // arrived meanwhile and meets a rule is moved away first. The review
+  // "again from its step 1" that specification 1.5 asks for then finds
+  // nothing to ask: what it decided is released or private, and step 6
+  // moved every other item that meets a rule.
   if (firstReader) {
     const moved = await moveArrivals(fetchFn, target.kp, target.topic);
     if (typeof moved !== "number") return moved;
@@ -942,53 +1061,70 @@ export async function shareRemove(
   const grants = Array.isArray(recorded) ? recorded : [];
   const own = grants.find((g) => sameGrant(g, target));
 
-  // Step 2: every agent of the contact's, in every block. Besides the
-  // ones the grant and the address book name, an agent whose document
-  // says it acts for the contact; one whose document cannot be read is
-  // removed unless another grant of the topic names it (specification
-  // 1.5, "An agent that cannot be checked").
-  const state = await aclState(fetchFn, target);
-  if ("status" in state) return state;
-  const theirs = new Set([
-    person,
-    ...target.contact.agents,
-    ...(own?.agents ?? []),
-  ]);
-  const namedElsewhere = (a: string) =>
-    grants.some(
-      (g) =>
-        g.topic === target.topic &&
-        g !== own &&
-        (g.person === a || g.agents.includes(a)),
+  // Step 2, first for the agents known to be the contact's: the grant's
+  // and the address book's; no other server is asked before they are
+  // out of the ACL.
+  const first = await aclState(fetchFn, target);
+  if ("status" in first) return first;
+  const notOwners = (values: Iterable<string>, state: AclState) =>
+    new Set(
+      [...values].filter(
+        (a) => a !== target.owner && !state.ownerAgents.includes(a),
+      ),
     );
-  const agentNotChecked: string[] = [];
-  for (const other of state.others.filter((a) => !theirs.has(a))) {
-    const actsFor = await actingFor(other);
-    if (actsFor === null) {
-      agentNotChecked.push(other);
-      if (!namedElsewhere(other)) theirs.add(other);
-    } else if (actsFor.includes(person)) theirs.add(other);
-  }
-  agentNotChecked.sort();
-  const leaving = new Set(
-    [...theirs].filter(
-      (a) => a !== target.owner && !state.ownerAgents.includes(a),
-    ),
+  const known = notOwners(
+    [person, ...target.contact.agents, ...(own?.agents ?? [])],
+    first,
   );
-  if (state.others.some((a) => leaving.has(a))) {
+  let state = first;
+  if (state.others.some((a) => known.has(a))) {
     const acl = await writeAcl(fetchFn, target, state, {
       add: [],
-      remove: leaving,
+      remove: known,
+    });
+    if (acl !== null) return acl;
+    const next = await aclState(fetchFn, target);
+    if ("status" in next) return next;
+    state = next;
+  }
+
+  // Then any other agent no grant of the topic names (those are their
+  // contacts', ADR-0054): out when its document says it acts for the
+  // contact, and out when its document cannot be read, unless the record
+  // could not be read, since then nobody knows whose it is
+  // (specification 1.5, "An agent that cannot be checked").
+  const namedByGrant = (a: string) =>
+    grants.some(
+      (g) =>
+        g.topic === target.topic && (g.person === a || g.agents.includes(a)),
+    );
+  const unknown = state.others.filter((a) => !known.has(a) && !namedByGrant(a));
+  const checked = await Promise.all(
+    unknown.map(async (a) => ({ agent: a, actsFor: await actingFor(a) })),
+  );
+  const agentNotChecked = checked
+    .filter((c) => c.actsFor === null)
+    .map((c) => c.agent)
+    .sort();
+  const theirs = checked
+    .filter((c) => c.actsFor?.includes(person) === true)
+    .map((c) => c.agent);
+  const extra = notOwners([...theirs, ...(lost ? [] : agentNotChecked)], state);
+  if (extra.size > 0) {
+    const acl = await writeAcl(fetchFn, target, state, {
+      add: [],
+      remove: extra,
     });
     if (acl !== null) return acl;
   }
-  const after = {
-    others: state.others.filter((a) => !leaving.has(a)),
-    foreign: state.foreign,
-  };
+  const after = readersAfter(state, extra);
 
-  // Step 3.
-  for (const agent of [...leaving].filter((a) => a !== person && isWebId(a))) {
+  // Step 3: the grant directories of the contact's agents only; any
+  // other agent's directory is not this contact's to write.
+  const directories = [
+    ...new Set([...target.contact.agents, ...(own?.agents ?? []), ...theirs]),
+  ].filter((a) => a !== person && isWebId(a));
+  for (const agent of directories) {
     const directory = await changeDirectory(
       fetchFn,
       target,
@@ -998,7 +1134,6 @@ export async function shareRemove(
     );
     if (directory !== null) return directory;
   }
-  const nobodyLeft = after.others.length === 0 && !after.foreign;
 
   if (lost) {
     // Step 4 without a record to count: nobody left, the topic leaves
@@ -1006,12 +1141,12 @@ export async function shareRemove(
     const entered = await updateList(fetchFn, target.kp, "list", (entries) => {
       const current = entries.find((e) => e.topic === target.topic);
       if (current === undefined) return entries;
-      if (nobodyLeft && current.groups.length === 0)
+      if (isNobody(after) && current.groups.length === 0)
         return entries.filter((e) => e.topic !== target.topic);
       return withEntry(entries, { ...current, individual: null });
     });
     if (!Array.isArray(entered)) return entered;
-    return { status: "removed", hadGrant: false, agentNotChecked };
+    return { status: "removed", hadGrant: null, agentNotChecked };
   }
 
   if (own === undefined)
@@ -1024,7 +1159,7 @@ export async function shareRemove(
     const current = entries.find((e) => e.topic === target.topic);
     if (current === undefined) return entries;
     const left = rest.filter((g) => g.topic === target.topic);
-    if (left.length === 0 && nobodyLeft && current.groups.length === 0)
+    if (left.length === 0 && isNobody(after) && current.groups.length === 0)
       return entries.filter((e) => e.topic !== target.topic);
     return withEntry(entries, entryFor(target.topic, rest, after, current));
   });
@@ -1064,6 +1199,13 @@ export interface StoppedDone {
   additionUnfinished: GrantName[];
   /** Grants this run could not complete; it went on with the others. */
   stops: (GrantName & { stop: ShareStop })[];
+  /** What the removals it completed could not check (`agent-not-checked`). */
+  agentNotChecked: string[];
+  /**
+   * The record could not be read or is not valid: nothing was completed,
+   * and the command's own removal still goes on (specification 1.2).
+   */
+  recordUnusable: boolean;
 }
 
 async function readGrants(
@@ -1110,7 +1252,10 @@ export async function completeStopped(
     reviewUnfinished: [],
     additionUnfinished: [],
     stops: [],
+    agentNotChecked: [],
+    recordUnusable: false,
   };
+  const unusable = { ...done, recordUnusable: true };
   const skipped = (g: Grant) =>
     options.except?.some((e) => e.topic === g.topic && e.person === g.person) ??
     false;
@@ -1126,39 +1271,46 @@ export async function completeStopped(
   });
 
   const first = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(first)) return first;
+  if (!Array.isArray(first)) return unusable;
   for (const g of first.filter((g) => g.state === "removing" && !skipped(g))) {
     const removed = await shareRemove(fetchFn, targetOf(g));
-    if (removed.status === "removed") done.completed += 1;
-    else done.stops.push({ ...nameOf(g), stop: removed });
+    if (removed.status === "removed") {
+      done.completed += 1;
+      done.agentNotChecked.push(...removed.agentNotChecked);
+    } else done.stops.push({ ...nameOf(g), stop: removed });
   }
 
   // A missing ACL: absent while the record holds a grant `granted` for a
   // topic of the topic list. Its grants become `adding` before anything
-  // else, read back (ADR-0042, ADR-0054).
+  // else, read back (ADR-0042, ADR-0054). So does a grant `granted`
+  // whose ACL does not grant its WebID (a hand edit): it reads nothing,
+  // and only `kp share add` gives it back.
   const second = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(second)) return second;
+  if (!Array.isArray(second)) return unusable;
   const listed = await listedTopics(fetchFn, options.kp);
-  const missing: string[] = [];
+  const notInEffect = new Set<string>();
   const granted = second.filter((g) => g.state === "granted" && !skipped(g));
   for (const topic of [...new Set(granted.map((g) => g.topic))]) {
-    const g = granted.find((o) => o.topic === topic);
-    if (g === undefined) continue;
-    const state = await aclState(fetchFn, targetOf(g));
+    const ofTopic = granted.filter((o) => o.topic === topic);
+    const state = await aclState(fetchFn, targetOf(ofTopic[0]));
     if ("status" in state) {
-      for (const o of granted.filter((o) => o.topic === topic))
-        done.stops.push({ ...nameOf(o), stop: state });
+      for (const o of ofTopic) done.stops.push({ ...nameOf(o), stop: state });
       continue;
     }
     // A topic list that cannot be read counts every topic: setting a
     // grant `adding` takes nothing from anyone who reads.
-    if (state.own === null && (listed === null || listed.includes(topic)))
-      missing.push(topic);
+    for (const o of ofTopic)
+      if (
+        state.own === null
+          ? listed === null || listed.includes(topic)
+          : !state.readers.includes(o.person)
+      )
+        notInEffect.add(o.id);
   }
-  if (missing.length > 0) {
+  if (notInEffect.size > 0) {
     const set = await updateRecord(fetchFn, options.kp, "record", (all) =>
       all.map((g) =>
-        g.state === "granted" && missing.includes(g.topic) && !skipped(g)
+        g.state === "granted" && notInEffect.has(g.id)
           ? { ...g, state: "adding" as const }
           : g,
       ),
@@ -1167,7 +1319,8 @@ export async function completeStopped(
   }
 
   const grants = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(grants)) return grants;
+  if (!Array.isArray(grants)) return unusable;
+  const shared = await readSharedTopicsList(fetchFn, options.kp);
   for (const g of grants.filter((g) => g.state === "adding" && !skipped(g))) {
     const state = await aclState(fetchFn, targetOf(g));
     if ("status" in state) {
@@ -1192,9 +1345,9 @@ export async function completeStopped(
       else done.additionUnfinished.push(nameOf(g));
       continue;
     }
-    const firstReader =
-      !state.foreign && state.others.every((r) => named.includes(r));
-    if (firstReader) {
+    const onList =
+      shared.status === "ok" && shared.entries.some((e) => e.topic === g.topic);
+    if (isFirstReader(grants, targetOf(g), state, onList)) {
       const moved = await moveArrivals(fetchFn, options.kp, g.topic);
       if (typeof moved !== "number")
         done.stops.push({ ...nameOf(g), stop: moved });

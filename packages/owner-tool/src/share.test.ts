@@ -10,6 +10,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser } from "n3";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { accountLogin, accountLogout } from "./account.js";
 import { enterAgent } from "./agent.js";
@@ -516,8 +517,8 @@ test("what arrives in the topic after the ACL and is no item is moved away befor
 // ---- second part of the tests, from the first review of this branch
 
 // The owner's own session, to hand-edit an ACL as a person might.
-async function patchAcl(kp: string, body: string) {
-  const response = await sessions.owner.fetch(`${kp}memory/food/.acl`, {
+async function patchAcl(kp: string, body: string, path = "memory/food/.acl") {
+  const response = await sessions.owner.fetch(`${kp}${path}`, {
     method: "PATCH",
     headers: { "content-type": "text/n3" },
     body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>. @prefix acl: <http://www.w3.org/ns/auth/acl#>. ${body}`,
@@ -1176,4 +1177,244 @@ test("with a record that is not valid, a removal leaves the entry 'readers not k
   });
   expect(await entryOf(kp, "food")).toMatchObject({ individual: null });
   expect(await status(sessions.member, `${kp}memory/food/`)).toBe(200);
+});
+
+// ---- fourth part of the tests, from the third review of this branch
+
+test("an agent document that never answers does not hold up a removal", async () => {
+  const waiting: { destroy: () => void }[] = [];
+  const silent = await localServer((_, response) => {
+    waiting.push(response);
+  });
+  try {
+    const kp = await appFolder();
+    await shareAdd(sessions.owner.fetch, target(kp));
+    await shareAdd(sessions.owner.fetch, target(kp, bob));
+    const stalled = `${silent.url}agents/default#id`;
+    await patchAcl(
+      kp,
+      `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${stalled}>. }.`,
+    );
+
+    const started = Date.now();
+    expect(
+      await shareRemove(sessions.owner.fetch, target(kp, bob)),
+    ).toMatchObject({ status: "removed", agentNotChecked: [stalled] });
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(await status(sessions.member, `${kp}memory/food/`)).toBe(403);
+  } finally {
+    for (const response of waiting) response.destroy();
+    await silent.close();
+  }
+});
+
+test("a hand edit that names an origin does not let a first reader skip the review", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#owner> acl:origin <https://app.example>. }.`,
+  );
+  await shareRemove(sessions.owner.fetch, target(kp, bob));
+  const secret = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Allergy.",
+  });
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toEqual({
+    status: "decision-needed",
+    items: [secret],
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test.each([
+  ["grants more than Read", `<#individual> acl:mode acl:Write.`],
+  [
+    "is not the only block with Control",
+    `<#more> a acl:Authorization; acl:agent <${agents.owner.webId}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Control.`,
+  ],
+])(
+  "an addition is refused where the ACL %s, and nothing is granted",
+  async (_, inserted) => {
+    const kp = await appFolder();
+    await shareAdd(sessions.owner.fetch, target(kp, bob));
+    await patchAcl(
+      kp,
+      `_:p a solid:InsertDeletePatch; solid:inserts { ${inserted} }.`,
+    );
+
+    expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+      status: "stopped",
+      at: "acl",
+      reason: "individual-block-differs",
+    });
+    expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+  },
+);
+
+test("with a record that cannot be read, a removal keeps an agent it cannot check, and says the grant is not known", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${nowhere}>. }.`,
+  );
+  const unreadable = answering(
+    sessions.owner.fetch,
+    (method, url) => method === "GET" && url.endsWith("/owner/sharing.ttl"),
+    () => new Response("", { status: 500 }),
+  );
+
+  expect(await shareRemove(unreadable, target(kp))).toMatchObject({
+    status: "removed",
+    hadGrant: null,
+    agentNotChecked: [nowhere],
+  });
+  expect(await aclNames(kp)).toContain(nowhere);
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("an agent whose document names the contact stays where another grant names it", async () => {
+  const kp = await appFolder();
+  const person = { person: amelia.person, agents: [] };
+  // Bob's grant names the agent; its document names Amelia.
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  const record = await readSharingRecord(sessions.owner.fetch, kp);
+  if (record.status !== "ok" || record.etag === null) throw new Error("record");
+  await writeSharingRecord(sessions.owner.fetch, {
+    kp,
+    grants: record.grants.map((g) => ({ ...g, agents: [agents.reader.webId] })),
+    basedOn: { etag: record.etag },
+  });
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${agents.reader.webId}>. }.`,
+  );
+  await shareAdd(sessions.owner.fetch, target(kp, person));
+
+  expect(
+    await shareRemove(sessions.owner.fetch, target(kp, person)),
+  ).toMatchObject({ status: "removed" });
+  expect(await aclNames(kp)).toContain(agents.reader.webId);
+});
+
+test("a topic that inherits a reader from memory/.acl stays on the list with readers not known", async () => {
+  const kp = await appFolder();
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#extra> a acl:Authorization; acl:agent <${accounts.member.webId}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read. }.`,
+    "memory/.acl",
+  );
+  await shareAdd(sessions.owner.fetch, target(kp));
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: null });
+
+  await shareRemove(sessions.owner.fetch, target(kp));
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: null });
+});
+
+test("any run reports what its removals could not check, and a record that is not valid stops no run", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${nowhere}>. }.`,
+  );
+  await shareRemove(
+    stoppingAt(sessions.owner.fetch, put("memory/food/.acl")()),
+    target(kp, bob),
+  );
+  const options = { kp, owner: accounts.owner.webId };
+  expect(await completeStopped(sessions.owner.fetch, options)).toMatchObject({
+    status: "done",
+    completed: 1,
+    agentNotChecked: [nowhere],
+  });
+
+  const broken = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `@prefix kp: <https://knowledge-pods.example/vocab#> . <#x> kp:unknown "y" .`,
+  });
+  await broken.body?.cancel();
+  expect(broken.ok).toBe(true);
+  expect(await completeStopped(sessions.owner.fetch, options)).toMatchObject({
+    status: "done",
+    recordUnusable: true,
+  });
+});
+
+test("a contact hand-added to #owner makes the entry 'readers not known'", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#owner> acl:agent <${amelia.person}>. }.`,
+  );
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: null });
+});
+
+test("an ACL with a blank node is confirmed when read back", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  const extra = await sessions.owner.fetch(`${kp}memory/food/.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `${await aclText(kp)}\n[] a <http://www.w3.org/ns/auth/acl#Authorization>; <http://www.w3.org/ns/auth/acl#agent> <${accounts.member.webId}>; <http://www.w3.org/ns/auth/acl#accessTo> <./>; <http://www.w3.org/ns/auth/acl#mode> <http://www.w3.org/ns/auth/acl#Read>.`,
+  });
+  await extra.body?.cancel();
+  expect(extra.ok).toBe(true);
+
+  expect(await shareRemove(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "removed",
+  });
+});
+
+test.each([
+  ["after the grant became removing", put("owner/sharing.ttl")],
+  ["after the topic left the list", put("shared-topics.ttl")],
+  ["after the entry, before the grant left", secondRecordPut],
+])(
+  "a removal in a review not finished, stopped %s, then run again, ends the review",
+  async (_, stopAt) => {
+    const kp = await appFolder();
+    await item(kp, "food", { sensitivity: "high", content: "Allergy." });
+    expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+      status: "decision-needed",
+    });
+
+    await shareRemove(stoppingAt(sessions.owner.fetch, stopAt()), target(kp));
+    expect(await shareRemove(sessions.owner.fetch, target(kp))).toMatchObject({
+      status: "removed",
+    });
+    expect(await entryOf(kp, "food")).toBeUndefined();
+    expect(await grantsOf(kp)).toEqual([]);
+  },
+);
+
+test("a topic ACL that is still there after its deletion is not taken for deleted", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  const acl = `${kp}memory/food/.acl`;
+  let deleted = false;
+  const lingering: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? "GET";
+    if (method === "DELETE" && url === acl) {
+      deleted = true;
+      return new Response(null, { status: 205 });
+    }
+    return sessions.owner.fetch(input, init);
+  };
+
+  expect(await shareRemove(lingering, target(kp))).toMatchObject({
+    status: "stopped",
+    at: "acl",
+  });
+  expect(deleted).toBe(true);
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: 1 });
 });
