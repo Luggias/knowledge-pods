@@ -70,7 +70,17 @@ export type TopicAclWrite =
   | { status: "not-confirmed" }
   /** The server names no ACL directly in the topic container. */
   | { status: "no-acl" }
+  /** The ACL to change is no Turtle this code can read (`editTopicAcl`). */
+  | { status: "not-turtle" }
   | Refusal;
+
+/** A change of an ACL that exists, everything else in it kept. */
+export interface TopicAclEdit {
+  /** Agents that leave every block. */
+  remove: string[];
+  /** Agents the block for individual grants names in addition. */
+  add: string[];
+}
 
 // The address of a topic container, normalised once and used for every
 // request and every IRI in the ACL alike: an address written otherwise
@@ -282,13 +292,101 @@ export async function writeTopicAcl(
   )
     return { status: "not-confirmed" };
   if (written.status !== "written") return written;
-  // From here on the new ACL may be in effect, so every failure to
-  // confirm it is reported as such, never as nothing written.
-  const back = await read(fetchFn, address.url, { accept: turtleType });
+  return confirmed(fetchFn, address.url, turtle);
+}
+
+// From a write on, the new ACL may be in effect, so every failure to
+// confirm it is reported as such, never as nothing written.
+async function confirmed(
+  fetchFn: typeof fetch,
+  aclUrl: string,
+  turtle: string,
+): Promise<TopicAclWrite> {
+  const back = await read(fetchFn, aclUrl, { accept: turtleType });
   if (back.status !== "ok" || !back.contentType.includes(turtleType))
     return { status: "not-confirmed" };
-  const found = canonical(back.body, address.url);
-  return found !== null && found === canonical(turtle, address.url)
+  const found = canonical(back.body, aclUrl);
+  return found !== null && found === canonical(turtle, aclUrl)
     ? { status: "written" }
     : { status: "not-confirmed" };
+}
+
+/**
+ * Changes the topic's ACL that exists, on the version it is based on
+ * (ADR-0009), and reads it back: `remove` leaves every block, `add`
+ * joins the block for individual grants; every other statement stays as
+ * it is, so that what the owner tool did not write is neither lost nor
+ * granted anew (specification 1.5, "Removing a reader", step 2).
+ */
+export async function editTopicAcl(
+  fetchFn: typeof fetch,
+  topicUrl: string,
+  edit: TopicAclEdit,
+  options: { basedOn: { etag: string } },
+): Promise<TopicAclWrite> {
+  const topic = container(topicUrl);
+  const adding = [...new Set(edit.add.map(webId))];
+  const leaving = new Set(edit.remove);
+  const address = await aclAddress(fetchFn, topic);
+  if (address.status !== "ok") return address;
+  if (!inside(topic, address.url)) return { status: "no-acl" };
+  const acl = aclOf(topic, address.url);
+  const current = await read(fetchFn, acl, { accept: turtleType });
+  // Gone since it was read: CSS 7.3.0 would create it whatever If-Match
+  // says (see writeTopicAcl).
+  if (current.status === "not-found") return { status: "changed-elsewhere" };
+  if (current.status !== "ok") return current;
+  if (current.etag !== options.basedOn.etag)
+    return { status: "changed-elsewhere" };
+  let quadsNow: Quad[];
+  try {
+    quadsNow = new Parser({ baseIRI: acl }).parse(current.body);
+  } catch {
+    return { status: "not-turtle" };
+  }
+  const agent = term("agent");
+  const individual = namedNode(`${acl}#individual`);
+  const kept = quadsNow.filter(
+    (q) => !(q.predicate.equals(agent) && leaving.has(q.object.value)),
+  );
+  const hasBlock = kept.some(
+    (q) =>
+      q.subject.equals(individual) &&
+      q.predicate.equals(rdfType) &&
+      q.object.equals(term("Authorization")),
+  );
+  const named = new Set(
+    kept
+      .filter((q) => q.subject.equals(individual) && q.predicate.equals(agent))
+      .map((q) => q.object.value),
+  );
+  const fresh = adding.filter((a) => !named.has(a));
+  const next =
+    hasBlock || fresh.length === 0
+      ? [
+          ...kept,
+          ...fresh.map((a) =>
+            DataFactory.quad(individual, agent, namedNode(a)),
+          ),
+        ]
+      : [...kept, ...block(acl, topic, "individual", fresh, ["Read"])];
+  const writer = new Writer({ prefixes: { acl: aclNs }, baseIRI: acl });
+  writer.addQuads(next);
+  const turtle = await new Promise<string>((resolve, reject) => {
+    writer.end((error, result: string) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+  const written = await write(fetchFn, acl, turtle, {
+    contentType: turtleType,
+    ifMatch: options.basedOn.etag,
+  });
+  if (
+    written.status === "unreachable" ||
+    (written.status === "failed" && written.httpStatus >= 500)
+  )
+    return { status: "not-confirmed" };
+  if (written.status !== "written") return written;
+  return confirmed(fetchFn, acl, turtle);
 }
