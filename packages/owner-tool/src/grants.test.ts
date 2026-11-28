@@ -2,16 +2,11 @@
 // ADR-0004): one document per agent entered as a reader, in the owner's
 // Pod, naming the containers granted to that agent, readable only by the
 // owner, that agent and the person it belongs to.
-import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import { grantDirectoryUrl, readGrantDirectory } from "@knowledge-pods/core";
 import { writeGrantDirectory } from "./grants.js";
 import { setUpPod } from "./pod-setup.js";
-
-// Every test sets up a Pod of its own on the Solid server all test
-// files share; in a full run that crossed the default of 5 s, as in
-// pod-setup.test.ts.
-vi.setConfig({ testTimeout: 20_000 });
 
 const base = inject("solidServerUrl");
 const accounts = inject("solidAccounts");
