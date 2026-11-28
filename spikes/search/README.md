@@ -86,7 +86,7 @@ with `maxFuzzy` 6 by default. `variants.mjs` names six settings;
 benchmark above with one of them (an unknown name stops it), and
 `node --expose-gc --max-old-space-size=8000 cost.mjs` measures the
 worst queries within the bound of 64 distinct terms and 1000
-characters proposed in PR #171, and a content of 8000 characters as
+characters of PR #171, and a content of 8000 characters as
 the check before a write would search with, on 5,000 items of 80 words
 drawn from the system's word list (`/usr/share/dict/words`, macOS;
 179,115 distinct words in the items): search time, median of five runs

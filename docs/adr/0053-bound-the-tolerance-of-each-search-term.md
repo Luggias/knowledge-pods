@@ -7,7 +7,7 @@ read_when:
 
 # 0053. Bound the tolerance of each search term
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #33 (its latency question stays open); related #137
@@ -21,8 +21,8 @@ fuzzily with 0.3. MiniSearch lets a term differ by
 to 8, 3 for 9 to 11, up to 6 from 19 letters. The query comes from the
 model, and the index is built anew per request (ADR-0017). In the
 review of PR #155, 500 one-letter terms took 6 s and 1.6 GB at 5,000
-items. A bound of 64 distinct terms is proposed in PR #171 (open). It
-caps the number of terms, not the cost of each: a short term matched
+items. A bound of 64 distinct terms followed (specification 1.4, PR
+#171). It caps the number of terms, not the cost of each: a short term matched
 by prefix meets a large part of the index, and a long term matched by
 up to 6 letters meets many variants. Measured on 5,000 items from a
 large word list, 47 terms of 20 letters, within the bound, took 1.4 s.
@@ -68,7 +68,7 @@ diacritics removed. Every other rule of ADR-0036 stays.
 
 ### Consequences
 
-- Good: the worst query within the bound proposed in PR #171 fell
+- Good: the worst query within the bound of PR #171 fell
   from 1,437 ms (long terms) and 159 MB (short terms) to 196 ms and
   77 MB (64 common prefixes of 3 letters) in the measurement.
 - Good: the 12 benchmark queries of ADR-0036 come out as before, and
@@ -96,8 +96,9 @@ diacritics removed. Every other rule of ADR-0036 stays.
   ADR bounds the cost of each term there too, not their number (#137).
   A content of 8000 characters of common 3-letter prefixes took 596 ms
   and 188 MB under Option 3, 841 ms and 220 MB under ADR-0036.
-- The bound of 64 terms this ADR builds on is proposed, not accepted
-  (PR #171). Without it, more terms add more cost.
+- The bound of 64 terms (specification 1.4, PR #171) caps the number
+  of terms of a `recall` query; this ADR caps the cost of each. Both
+  together bound the search of `recall`.
 
 ### Not verified
 
@@ -163,6 +164,12 @@ with one letter changed finds the item in the first 10 (40 cases).
   instead of 596 ms; 37 of 40 changed words found.
 - Bad: loses the benchmark query of a short term ("ACL" for "ACLs"):
   10/12 and MRR 0.83 at 300 items, 9/12 and 0.79 at 3,000.
+- Bad: short acronyms with a plural (ACLs, PRs, ADRs, APIs) are what a
+  software team asks for. What it buys is mostly the check before a
+  write (task 5.3), which does not exist yet; there, bounding the
+  number of terms is the lever, as #171 did for the query. If 5.3
+  shows that this is not enough, it can come back with real items
+  (#117). (Amelia, review of PR #172.)
 
 ## Links
 

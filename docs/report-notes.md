@@ -607,8 +607,8 @@ levels, worked out in ADR-0006:
   boundary because its meaning was already defined and a fresh review
   checks it.
 
-- The tolerance of each search term (ADR-0053, proposed; #33,
-  2026-11-28): the proposed bound of 64 terms on a `recall` query (PR
+- The tolerance of each search term (ADR-0053, accepted; #33,
+  2026-11-28): the bound of 64 terms on a `recall` query (PR
   #171) does not cap the cost, since a short term is matched by prefix
   and a long one fuzzily by up to 6 letters. Prefix from 3 letters and
   fuzzy from 5, up to 2 letters, keep the quality ADR-0036 measured

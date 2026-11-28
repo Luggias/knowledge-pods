@@ -8,7 +8,7 @@ read_when:
 
 # 0036. MiniSearch for the full-text search of recall
 
-- Status: accepted
+- Status: accepted, amended by ADR-0053
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #33 (the library; the latency question of #33 stays open)
@@ -56,7 +56,8 @@ MIT-licensed and the smallest of the candidates.
   ADR-0016 use MiniSearch.
 - Settings: fields `content` and `tags`; `tags` boosted by 2; prefix
   matching on; fuzzy matching 0.3; terms lowercased with diacritics
-  removed.
+  removed. (Amended by ADR-0053: prefix from 3 letters, fuzzy from 5
+  letters by up to 2.)
 - The `memory` library calls the search through an interface of its
   own, `search(items, query, limit)`, returning item identifiers in
   rank order. No other code imports MiniSearch, so replacing it is a
