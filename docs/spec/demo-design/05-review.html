@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review before sharing</title>
+<style>
+  :root {
+    --bg: #000; --card: #0c0c0e; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.86); --muted: #8e8e93; --muted-2: rgba(142,142,147,.8);
+    --edge: rgba(255,255,255,.09); --glass: rgba(255,255,255,.07); --glass-strong: rgba(28,28,32,.82); --row: rgba(255,255,255,.075);
+    --amber: #ffb347; --coral: #ff7a59; --rose: #ff9fb6; --cool: #5ec8c0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
+  h1 { font: 600 28px/1.2 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 66ch; }
+  .frame { background: var(--card); border: 1px solid var(--edge); border-radius: 24px; padding: 20px 0 26px; overflow: hidden;
+    background-image: radial-gradient(420px 170px at 18% 8%, rgba(255,150,90,.13), transparent 70%), radial-gradient(420px 170px at 85% 60%, rgba(90,170,200,.11), transparent 70%); }
+  .stage { position: relative; width: 900px; height: 300px; margin: 0 auto; transform-origin: top left; }
+  .stage svg { position: absolute; inset: 0; width: 900px; height: 300px; overflow: visible; }
+  .name { font: 600 14px -apple-system, "SF Pro Text", sans-serif; fill: var(--ink); letter-spacing: -0.01em; }
+  .role { font: 400 12.5px -apple-system, "SF Pro Text", sans-serif; fill: var(--muted); }
+
+  .caption { position: absolute; text-align: center; width: 260px; opacity: 0; pointer-events: none; }
+  .caption b { display: block; font: 500 13px -apple-system, "SF Pro Text", sans-serif; color: var(--ink); }
+  .caption span { font-size: 12px; color: var(--muted); }
+  .pod { position: absolute; left: 335px; top: 62px; width: 230px; padding: 12px; border-radius: 24px; background: var(--glass);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.25);
+    backdrop-filter: blur(20px) saturate(140%); display: grid; gap: 7px; }
+  .pod-name { position: absolute; left: 335px; width: 230px; top: 208px; text-align: center; }
+  .pod-name b { display: block; font: 600 14px -apple-system, "SF Pro Text", sans-serif; letter-spacing: -0.01em; }
+  .pod-name span { font-size: 12.5px; color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 15px; background: var(--row); height: 38px; }
+  .row.simple { height: 32px; }
+  .topic { flex: 1; font: 600 12.5px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--ink-2); letter-spacing: -0.005em; }
+  .dots { display: flex; gap: 8px; align-items: center; }
+  .dot { position: relative; width: 9px; height: 9px; border-radius: 50%; flex: none; outline: 1.2px solid transparent; outline-offset: 2.5px; }
+  .dot.amber { background: var(--amber); } .dot.coral { background: var(--coral); } .dot.rose { background: var(--rose); }
+  .badge { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; border-radius: 50%; opacity: 0; transform: scale(.3);
+    background: #2a2a2e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Crect x='1' y='5' width='8' height='6.5' rx='1.6' fill='%23f5f5f7'/%3E%3Cpath d='M2.8 5V3.6a2.2 2.2 0 0 1 4.4 0V5' fill='none' stroke='%23f5f5f7' stroke-width='1.3'/%3E%3C/svg%3E") center/6px 7px no-repeat;
+    box-shadow: 0 0 0 1.5px #1c1c1f; }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
+  .avatars { display: flex; align-items: center; }
+  .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; }
+  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.jonas { background: linear-gradient(135deg, var(--cool), #8fe3b0); margin-left: -18px; opacity: 0; position: relative; z-index: 1; }
+  .sheet { width: 520px; margin: 6px auto 0; padding: 18px 20px 14px; border-radius: 22px; background: var(--glass-strong);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.45); opacity: 0; transform: translateY(8px); }
+  .sheet h3 { margin: 0; font: 600 15px -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.01em; }
+  .sheet .sub { margin: 2px 0 12px; font-size: 12.5px; color: var(--muted); }
+  .item { display: grid; grid-template-columns: 14px 1fr auto; gap: 4px 10px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.07); }
+  .item .dot { margin-left: 2px; }
+  .item .text { font: 500 13px -apple-system, sans-serif; }
+  .item.through .text { font-weight: 400; color: var(--muted); }
+  .item .chip { grid-column: 2; justify-self: start; font: 500 11px -apple-system, sans-serif; color: #ffcf9e; background: rgba(255,160,90,.14); padding: 1px 8px; border-radius: 9px; }
+  .item .act { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: 8px; align-items: center; position: relative; min-width: 186px; justify-content: flex-end; }
+  .btn { font: 600 12px -apple-system, sans-serif; border-radius: 13px; padding: 5px 12px; white-space: nowrap; }
+  .btn.yes { background: linear-gradient(135deg, var(--amber), var(--coral)); color: #2a1408; }
+  .btn.no { background: rgba(255,255,255,.10); color: var(--ink); }
+  .state { position: absolute; right: 0; font: 500 12px -apple-system, sans-serif; color: var(--muted); opacity: 0; }
+  .note-pass { font-size: 12px; color: var(--muted); }
+
+  .controls { margin-top: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .note { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Review before sharing</h1>
+  <p class="lead">Julia shares Work with Jonas. One memory needs no review. Two are about another person and wait for her: she includes the one about Lena and keeps the one about Jonas private. Only then is access granted.</p>
+
+  <div class="frame">
+    <div class="stage" id="stage">
+      <svg id="svg" viewBox="0 0 900 300" aria-hidden="true"></svg>
+      <div class="caption" id="cap-share" style="left: 290px; top: 4px; width: 320px"><b>Julia shares Work with Jonas</b><span>Two memories mention another person</span></div>
+      <div class="pod" id="pod">
+        <div class="row" id="row-work"><div class="topic">Work</div>
+          <div class="dots"><i class="dot amber"></i><i class="dot coral" id="d-lena"></i><i class="dot rose" id="d-jonas"><span class="badge" id="lock"></span></i></div>
+          <span class="sep"></span>
+          <div class="avatars"><span class="av julia">JS</span><span class="av jonas" id="av-jonas">JG</span></div></div>
+        <div class="row simple"><div class="topic">Project</div><div class="avatars"><span class="av julia">JS</span></div></div>
+        <div class="row simple"><div class="topic">Personal</div><div class="avatars"><span class="av julia">JS</span></div></div>
+      </div>
+      <div class="pod-name"><b>Julia</b><span>Pod</span></div>
+      <div class="caption" id="cap-done" style="left: 686px; top: 234px"><b>Jonas can read Work</b><span>without the note about him</span></div>
+    </div>
+
+    <div class="sheet" id="sheet">
+      <h3>Share Work with Jonas</h3>
+      <div class="sub">Two memories mention another person. Is that fine here?</div>
+      <div class="item through"><i class="dot amber"></i><div class="text">The release is planned for 3 March</div><div class="act"><span class="note-pass">no review needed</span></div></div>
+      <div class="item"><i class="dot coral"></i><div class="text">Lena takes over the frontend from Monday</div>
+        <div class="act" id="act-lena"><span class="btn yes" id="b-lena-yes">Include</span><span class="btn no">Keep private</span><span class="state" id="s-lena">Included ✓</span></div>
+        <span class="chip">about another person</span></div>
+      <div class="item"><i class="dot rose"></i><div class="text">Jonas's code reviews take too long for me</div>
+        <div class="act" id="act-jonas"><span class="btn yes">Include</span><span class="btn no" id="b-jonas-no">Keep private</span><span class="state" id="s-jonas">Stays with you</span></div>
+        <span class="chip">about another person</span></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="toggle" type="button">Pause</button>
+    <button id="slow" type="button">Slow</button>
+    <span class="note">Draft, not product code. People and content are invented.</span>
+  </div>
+</main>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CYCLE = 12500;
+  let SPEED = 1, paused = false;
+  const $ = (id) => document.getElementById(id);
+  const svg = $("svg"), stage = $("stage");
+  const J = { x: 96, y: 128, r: 30 }, N = { x: 806, y: 128, r: 30 };
+
+  const el = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent && parent.appendChild(e);
+    return e;
+  };
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ramp = (now, a, b) => clamp((now - a) / (b - a));
+  const spring = (t) => (t <= 0 || t >= 1 ? 0 : Math.exp(-5.5 * t) * Math.sin(Math.PI * 2.2 * t) / 0.62);
+  const bell = (t, r, h, f) => t < 0 ? 0 : t < r ? t / r : t < r + h ? 1 : Math.max(0, 1 - (t - r - h) / f);
+
+  const fit = () => { const w = stage.parentElement.clientWidth; const s = Math.min(1, w / 900);
+    stage.style.transform = `scale(${s})`; stage.style.marginLeft = s < 1 ? "0" : ""; stage.parentElement.style.minHeight = ""; stage.style.height = "300px"; };
+  addEventListener("resize", fit); fit();
+
+  const pod = $("pod").getBoundingClientRect(), base = stage.getBoundingClientRect(), row = $("row-work").getBoundingClientRect();
+  const scale = base.width / 900;
+  const P = { left: (pod.left - base.left) / scale, right: (pod.right - base.left) / scale, mid: (pod.top + pod.height / 2 - base.top) / scale,
+    rowY: (row.top + row.height / 2 - base.top) / scale };
+
+  const defs = el("defs", {}, svg);
+  el("path", { d: `M ${J.x + J.r - 1} ${J.y} C ${J.x + 120} ${J.y - 60}, ${P.left - 110} ${P.mid - 60}, ${P.left} ${P.mid}`,
+    fill: "none", stroke: "rgba(245,245,247,.12)", "stroke-width": 1.25 }, svg);
+  const access = el("path", { d: `M ${P.right} ${P.rowY} C ${P.right + 110} ${P.rowY - 40}, ${N.x - 130} ${N.y - 55}, ${N.x - N.r + 1} ${N.y}`,
+    fill: "none", stroke: "rgba(245,245,247,.28)", "stroke-width": 1.25, "stroke-linecap": "round" }, svg);
+  const L = access.getTotalLength();
+  access.setAttribute("stroke-dasharray", `${L} ${L}`);
+
+  function orb(id, c, shift) {
+    const clip = el("clipPath", { id: `oc-${id}` }, defs); el("circle", { cx: c.x, cy: c.y, r: c.r }, clip);
+    const blur = el("filter", { id: `ob-${id}`, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs);
+    el("feGaussianBlur", { stdDeviation: "9" }, blur);
+    const aura = el("circle", { cx: c.x, cy: c.y, r: c.r + 12, opacity: 0.07, filter: `url(#ob-${id})` }, svg);
+    const g = el("g", { "clip-path": `url(#oc-${id})` }, svg);
+    const base = el("circle", { cx: c.x, cy: c.y, r: c.r }, g);
+    const spin = el("g", { filter: `url(#ob-${id})` }, g);
+    const b1 = el("circle", { cx: c.x - 11, cy: c.y - 15, r: 21 }, spin);
+    const b2 = el("circle", { cx: c.x + 15, cy: c.y + 13, r: 19 }, spin);
+    el("circle", { cx: c.x - 8, cy: c.y - 11, r: 8, fill: "#fff", opacity: 0.5, filter: `url(#ob-${id})` }, g);
+    el("circle", { cx: c.x, cy: c.y, r: c.r - 0.5, fill: "none", stroke: "#fff", "stroke-opacity": 0.3 }, svg);
+    const t1 = el("text", { x: c.x, y: c.y + 58, "text-anchor": "middle", class: "name" }, svg); t1.textContent = id === "j" ? "Julia" : "Jonas";
+    const t2 = el("text", { x: c.x, y: c.y + 75, "text-anchor": "middle", class: "role" }, svg); t2.textContent = "Agent";
+    return { c, aura, base, spin, b1, b2, shift };
+  }
+  const orbs = [orb("j", J, 0), orb("n", N, 150)];
+
+  const lena = $("d-lena"), jonasDot = $("d-jonas"), lock = $("lock"), avJonas = $("av-jonas"), sheet = $("sheet");
+  const press = (node, k) => node.style.transform = `scale(${(1 - 0.06 * k).toFixed(3)})`;
+  const ring = (node, a, color) => node.style.outlineColor = `rgba(${color}, ${a.toFixed(3)})`;
+
+  function draw(now) {
+    for (const o of orbs) {
+      const h = reduce ? 20 + o.shift : (now / 40 + o.shift) % 360;
+      o.base.setAttribute("fill", `hsl(${h}, 92%, 62%)`);
+      o.b1.setAttribute("fill", `hsl(${(h + 120) % 360}, 90%, 66%)`);
+      o.b2.setAttribute("fill", `hsl(${(h + 220) % 360}, 90%, 62%)`);
+      o.aura.setAttribute("fill", `hsl(${(h + 60) % 360}, 90%, 62%)`);
+      o.spin.setAttribute("transform", `rotate(${reduce ? 0 : ((now / 60) % 360).toFixed(2)} ${o.c.x} ${o.c.y})`);
+    }
+    const t = reduce ? 8000 : now % CYCLE;
+    const reset = 1 - ramp(t, 11200, 12300);
+    const share = ramp(t, 200, 900);
+    const pulse = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(t / 260));
+
+    $("cap-share").style.opacity = bell(t / 5200, 0.12, 0.7, 0.18).toFixed(3);
+    sheet.style.opacity = (ease(ramp(t, 500, 1100)) * (1 - ramp(t, 5800, 6400))).toFixed(3);
+    sheet.style.transform = `translateY(${(8 * (1 - ease(ramp(t, 500, 1100)))).toFixed(1)}px)`;
+
+    const rel = ramp(t, 2000, 2400);
+    ring(lena, share * pulse * (1 - rel) * reset, "255,122,89");
+    lena.style.transform = `scale(${(1 + 0.35 * (reduce ? 0 : spring((t - 2300) / 650))).toFixed(3)})`;
+
+    const keep = ramp(t, 3900, 4300);
+    ring(jonasDot, share * pulse * (1 - keep) * reset, "255,159,182");
+    const lk = ease(ramp(t, 4000, 4500)) * reset;
+    lock.style.opacity = lk.toFixed(3);
+    lock.style.transform = `scale(${(0.3 + 0.7 * lk + 0.25 * (reduce ? 0 : spring((t - 4300) / 600))).toFixed(3)})`;
+
+    const d = ease(ramp(t, 5800, 7200)) * reset;
+    access.setAttribute("stroke-dashoffset", (L * (1 - d)).toFixed(2));
+    access.setAttribute("opacity", (0.45 + 0.55 * (1 - ramp(t, 7600, 8800))).toFixed(3));
+    const av = ease(ramp(t, 7000, 7600)) * reset;
+    avJonas.style.opacity = av.toFixed(3);
+    avJonas.style.marginLeft = `${(-18 + 13 * av).toFixed(2)}px`;
+    $("cap-done").style.opacity = bell((t - 6800) / 4000, 0.12, 0.7, 0.18).toFixed(3);
+
+    press($("b-lena-yes"), bell((t - 1950) / 360, 0.4, 0.1, 0.5));
+    press($("b-jonas-no"), bell((t - 3750) / 360, 0.4, 0.1, 0.5));
+    for (const [act, s, a, b] of [["act-lena", "s-lena", 2200, 2500], ["act-jonas", "s-jonas", 4000, 4300]]) {
+      const k = ramp(t, a, b);
+      [...$(act).querySelectorAll(".btn")].forEach((n) => n.style.opacity = (1 - k).toFixed(3));
+      $(s).style.opacity = ramp(t, a + 100, b + 100).toFixed(3);
+    }
+  }
+
+  let clock = 0, last = performance.now();
+  (function frame(now) {
+    const dt = now - last; last = now;
+    if (!paused) clock += dt / SPEED;
+    draw(clock);
+    requestAnimationFrame(frame);
+  })(performance.now());
+  $("toggle").addEventListener("click", (e) => { paused = !paused; e.currentTarget.textContent = paused ? "Resume" : "Pause"; });
+  $("slow").addEventListener("click", (e) => { SPEED = SPEED === 1 ? 2 : 1; e.currentTarget.textContent = SPEED === 2 ? "Normal" : "Slow"; });
+})();
+</script>
+</body>
+</html>

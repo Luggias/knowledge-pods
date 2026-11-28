@@ -8,7 +8,7 @@ read_when:
 
 # Owner tool commands
 
-Specification 1.5 of the plan, a draft. It defines the command line
+Specification 1.5 of the plan. It defines the command line
 within the ADRs below and decides nothing of its own
 (`docs/agents/documentation.md`).
 
@@ -403,7 +403,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   contradicts ADR-0032 (accepted: an item entered by hand is not
   checked); Lukas chose on 2026-11-25 to follow ADR-0032 (alternatives:
   keep the check, or warn and ask, each needing an ADR that amends
-  ADR-0032). To confirm: Amelia.
+  ADR-0032).
 - **Confirmed** (Lukas and Amelia, 2026-11-24): `kp item add` answered
   with "keep private" writes the item to `/memory/private/` as
   declined; `kp group rename` exists; the error codes
@@ -417,7 +417,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   run repairs a topic left readable off the list, runs step 6 of the
   review and reports it.
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid
-  out), to confirm: Amelia:
+  out):
   - a stopped last-reader removal counts as a review not finished and
     is the one removal not completed without asking (alternatives:
     complete it automatically; record which run was under way);
@@ -448,7 +448,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   - `kp topic remove` takes the entry off the list of shared topics
     last (alternative: first).
 - **Confirmed by Lukas** (2026-11-25, explained as having no real
-  alternative), to confirm: Amelia: the error codes `no-review`,
+  alternative): the error codes `no-review`,
   `item-has-topic` and `topic-unknown`; `--about-me` also sets
   `subject`; `kp item move` sets `topic`, drops `releasedAt` and
   `confirmation` and refuses an item without a topic; the question

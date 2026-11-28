@@ -8,8 +8,8 @@ read_when:
 
 # Memory item vocabulary
 
-> **Status:** draft, 2026-11-24. The ADRs this specification rests on
-> are accepted. Two points are open (see "Open points").
+> The ADRs this specification rests on are accepted. Two points are
+> open (see "Open points").
 
 ## Rests on
 
@@ -17,6 +17,8 @@ read_when:
 - ADR-0029: the three memory types and what each requires.
 - ADR-0014, ADR-0015: `confirmation` and `releasedAt`.
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
+- ADR-0052 (proposed): a `supersedes` link from an item that is not
+  procedural to a procedural item has no effect.
 - ADR-0026: an item is read as plain JSON with a fixed context and
   validated with Zod.
 - ADR-0030: the placeholder namespace; no
@@ -194,7 +196,9 @@ fractions of a second.
     (ADR-0047). A moved item keeps the keys it was read with.
 
 Which item is valid is not stored on the item; it follows from
-`supersedes` and `invalidatedAt` (ADR-0016).
+`supersedes` and `invalidatedAt` (ADR-0016). A `supersedes` link from
+an item that is not procedural to a procedural item has no effect
+(ADR-0052, proposed).
 
 ## Validation and errors
 

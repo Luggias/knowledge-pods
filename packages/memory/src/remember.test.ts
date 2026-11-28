@@ -96,9 +96,7 @@ async function items(kp: string, container: string) {
       const body = await read(session.fetch, url);
       if (body.status !== "ok") throw new Error(`cannot read ${url}`);
       const item: unknown = JSON.parse(body.body);
-      expect(checkItem(item, { address: url, creating: true }).status).toBe(
-        "valid",
-      );
+      expect(checkItem(item, { address: url, created: true }).ok).toBe(true);
       return item as Record<string, unknown>;
     }),
   );
@@ -378,6 +376,21 @@ describe("remember, what it refuses", () => {
     expect(await items(kp, "work")).toEqual([]);
   });
 
+  it("names a kind of secret with the right article", async () => {
+    const kp = await setUp();
+    // The example IBAN of the German banks' documentation.
+    const result = await remember(
+      context(kp, answering(fact)),
+      "Pay to DE89 3704 0044 0532 0130 00.",
+    );
+
+    expect(result).toMatchObject({
+      code: "secret-found",
+      message:
+        "The content holds an IBAN. Nothing was stored; call remember again without it.",
+    });
+  });
+
   it("refuses a fact in which the classification joined a secret", async () => {
     const kp = await setUp();
     const key = `sk-${"a1B2c3D4e5F6g7H8i9J0k1L2"}`;
@@ -469,6 +482,58 @@ describe("remember, what it refuses", () => {
     expect(result.status === "error" && result.message).toContain(
       String(stored?.identifier),
     );
+  });
+
+  it("reports a server error on the first write as an unreachable Pod", async () => {
+    // Specification 1.4: a server error counts as unreachable, also for
+    // a single item.
+    const kp = await setUp();
+    const result = await remember(
+      { ...context(kp, answering(fact)), fetch: failingWrites(0, 500) },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+  });
+
+  it("reports a topic list that fails on the server as an unreachable Pod", async () => {
+    const kp = await setUp();
+    const failing: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.endsWith("/settings/topics.ttl")
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : session.fetch(input, init);
+    };
+    const result = await remember(
+      { ...context(kp, answering(fact)), fetch: failing },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+    expect(await items(kp, "private")).toEqual([]);
+  });
+
+  it("writes an item only where nothing lies yet", async () => {
+    const kp = await setUp();
+    const conditions: (string | null)[] = [];
+    const watching: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && url.includes("/memory/"))
+        conditions.push(new Headers(init.headers).get("if-none-match"));
+      return session.fetch(input, init);
+    };
+    await remember(
+      { ...context(kp, answering(fact)), fetch: watching },
+      fact.content,
+    );
+
+    expect(conditions).toEqual(["*"]);
   });
 
   it("reports an unreachable Pod and writes nothing", async () => {

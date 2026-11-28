@@ -5,6 +5,7 @@
 // way of sharing). Group blocks follow with groups (task 5.6, M4).
 import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type NamedNode, type Quad } from "n3";
+import { notInIri, webId } from "./iri.js";
 
 // Every term of an ACL here is a named node.
 const namedNode = (iri: string): NamedNode => DataFactory.namedNode(iri);
@@ -64,26 +65,6 @@ export type TopicAclWrite =
   /** The server names no ACL directly in the topic container. */
   | { status: "no-acl" }
   | Refusal;
-
-// Characters Turtle does not allow in an IRI (IRIREF), and that the URL
-// parser lets through in a path or fragment.
-const notInIri = /[\u0000-\u0020<>"{}|^`\\]/;
-
-// A WebID must be an http or https address (specification 1.3), written
-// as entered: the Solid server compares the WebID of a token with
-// `acl:agent` exactly, so a WebID in another spelling (a capital in the
-// host, a default port) would grant nobody. It is checked before
-// anything is sent, as a wrong one is a bug of the caller.
-function webId(value: string): string {
-  if (notInIri.test(value))
-    throw new TypeError(`${value} holds a character no IRI may hold`);
-  const parsed = new URL(value);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
-    throw new TypeError(`${value} is no http or https WebID`);
-  if (parsed.href !== value)
-    throw new TypeError(`${value} is not written as ${parsed.href}`);
-  return value;
-}
 
 // The address of a topic container, normalised once and used for every
 // request and every IRI in the ACL alike: an address written otherwise

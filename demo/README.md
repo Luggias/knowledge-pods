@@ -1,0 +1,93 @@
+# Demo
+
+The demo web app for the presentation (ADR-0038). It lives outside the
+npm workspace and is deleted when the owner tool's web app exists.
+So far it holds task D.1: the browser sign-in against the local Solid
+server, for the three roles of the core flow (A's agent, A as the
+person, B's agent).
+
+It runs only on the presenter's machine, from the Vite development
+server on `127.0.0.1`, and is never built or deployed (ADR-0038,
+condition 1).
+
+## Start
+
+From the root of the repository, start the local Solid server
+(README, "Solid server"):
+
+```bash
+npm run solid
+```
+
+Then, in `demo/`:
+
+```bash
+npm install
+```
+
+```bash
+npm run seed
+```
+
+```bash
+npm run dev
+```
+
+and open http://127.0.0.1:5173/.
+
+`npm run seed` creates two invented people, Julia and Jonas (`seed.json`),
+each with an account, a Pod and a default agent (specification 1.3,
+steps 2 to 5), and links the agent's WebID to the account so that the
+server's consent page offers it. Their passwords are local test values,
+never real ones. Running it again changes nothing.
+
+## Signing in
+
+Each role has a "Sign in" button. The server's login and consent pages
+open in a window of their own; at the consent page, choose the WebID:
+the agent's (`.../knowledge-pods/agents/default#id`) for an agent, the
+profile (`.../profile/card#me`) for the person. The window closes, and
+the page holds the sign-in for as long as it is open.
+
+The window is what lets one page hold three sign-ins: the Inrupt
+library keeps a session's keys in memory, so a sign-in that leaves the
+page would lose the others. The window passes the server's answer back
+to the page, which completes the sign-in itself. One sign-in runs at a
+time; a refused sign-in or a window closed by hand shows why.
+
+"Read Pod" reads the app folder `knowledge-pods/` of the role's
+person, and for an agent first its own document, which is public. The
+person reads the folder (200); an agent is refused (403) until the
+owner grants it access, which the seed does not do.
+
+## Tests
+
+The browser tests (ADR-0049) drive the installed Google Chrome and
+download no browser. They need the local Solid server running; they
+seed it, and start and stop Vite themselves. Stop `npm run dev` first:
+a server already on port 5173 is an error, so that the tests never run
+the code of another checkout. The Solid server on port 3000 must be
+the one of this checkout, since the seed writes into whichever server
+answers there:
+
+```bash
+npm run test:e2e
+```
+
+They check that a person signs in and the page reads their Pod; that
+an agent signs in with the WebID chosen at the consent page and reads
+its document; that one page holds the three sign-ins with the server
+telling them apart; and that a sign-in refused, closed by hand or
+started while another runs is handled. They are not part of the root
+`npm test` and do not run in CI.
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run lint
+```
+
+The demo has a lint of its own, with the type-checked rules of the
+root (ADR-0049); the root's `npm run lint` leaves `demo/` out.

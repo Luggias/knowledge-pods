@@ -71,10 +71,13 @@ const error = (code: string, message: string): RememberResult => ({
   message,
 });
 
+// No answer, 401, 403 or another failure of the server, a redirect
+// among them (specification 1.4, `own-pod-unreachable`).
 const unreachable = (status: string) =>
   status === "unreachable" ||
   status === "unauthorized" ||
-  status === "forbidden";
+  status === "forbidden" ||
+  status === "failed";
 
 const ownPodUnreachable = () =>
   error(
@@ -85,7 +88,7 @@ const ownPodUnreachable = () =>
 const secretFound = (kind: string) =>
   error(
     "secret-found",
-    `The content holds a ${kind}. Nothing was stored; call remember again without it.`,
+    `The content holds ${/^[AEIOU]/i.test(kind) ? "an" : "a"} ${kind}. Nothing was stored; call remember again without it.`,
   );
 
 /** Stores what `content` says in the caller's own Pod. */
@@ -232,8 +235,8 @@ export async function remember(
     };
     const container = held ? "private" : topic;
     const address = `${kp}memory/${container}/${itemFileName(identifier)}`;
-    const check = checkItem(item, { address, creating: true });
-    if (check.status !== "valid")
+    const check = checkItem(item, { address, created: true });
+    if (!check.ok)
       throw new Error(`remember built an invalid item: ${check.error}`);
 
     const result = await write(fetchFn, address, JSON.stringify(item), {

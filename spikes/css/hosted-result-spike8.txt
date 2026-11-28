@@ -1,0 +1,52 @@
+Spike 8 on the hosted CSS (https://wiser-solid-xi.interactions.ics.unisg.ch)
+Command: node spike8.mjs hosted
+
+First run: Amelia, 2026-11-23, with the owner test account (one Pod); reported on #70 with
+the same lines as below, except "info pods of the owner account: 1".
+
+Repeated: Lukas, 2026-11-24, with a test account of his own with two Pods; the spike used
+the first one, signed in with client credentials of that Pod's WebID:
+
+info pods of the owner account: 2
+info create folder: 201
+info write agent document: 201
+RESULT link agent WebID in own Pod: 200 (no token needed)
+info unlink again: 200
+info delete document: 205
+info delete folder: 205
+
+Reading: the hosted server links an agent WebID whose document lies in the account's own
+Pod without asking for a registration token, as with storage/location/pod.json; the
+procedure of specification 1.3 ("Creating an agent") works there. Nothing was left behind.
+
+Two earlier runs, before the token matched the Pod the spike uses, wrote nothing (403 on
+the folder and the document) and still got "200 (no token needed)" for the link: the
+server does not check that the agent's WebID document exists when it links the WebID.
+
+Second account: Amelia, 2026-11-26, with the owner and the reader test account (accounts.owner
+and accounts.reader in hosted.json); the agent document is public to read, as in agents/:
+
+info pods of the owner account: 1
+info create folder: 201
+info write agent document: 201
+info make the folder public to read: 201
+info agent document without sign-in: 200
+ok   second account cannot link the agent WebID, not linked yet: false
+info   answer: 400 (asks for a token)
+ok   second account gets no token for the agent WebID, not linked yet: false
+ok   second account cannot link a WebID in the owner's Pod without a document: false
+info   answer: 400 (asks for a token)
+ok   second account gets no token for a WebID in the owner's Pod without a document: false
+RESULT link agent WebID in own Pod: 200 (no token needed)
+ok   second account cannot link the agent WebID, linked to the owner: false
+info   answer: 400 (asks for a token)
+ok   second account gets no token for the agent WebID, linked to the owner: false
+6 of 6 checks
+info unlink again: 200
+info delete document: 205
+info delete folder: 205
+
+Reading: another account on the hosted server cannot link an agent WebID of the owner's Pod,
+whether the owner has linked it or not and whether its document exists or not. The server asks
+for a registration token in the document, which only the owner can write and our code never
+writes, and issues no token for the WebID. Nothing was left behind.

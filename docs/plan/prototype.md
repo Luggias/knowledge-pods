@@ -31,8 +31,8 @@ evaluation run.
   enforce).
 - Evidence: the spikes in `spikes/css/`, run on Community Solid Server
   7.1.9 locally and on a hosted server, and locally on 7.3.0.
-- Specifications: the memory item vocabulary as a draft; the five the
-  prototype needs are tasks of phase 1 (`docs/spec/README.md`).
+- Specifications: 1.1 to 1.5, written in phase 1, and the demo
+  design, each with its status in `docs/spec/README.md`.
 
 ## Scope
 
@@ -79,7 +79,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Secrets in memory | #62 | `remember` refuses content that matches a pattern for secrets, before any LLM call | ADR-0032, accepted | Specification 1.4, task 3.1 |
 | Home of the sign-in module | none (readiness of task 2.1) | A Node-only package `signin` that `memory-server` and `cli` depend on | ADR-0034, accepted | Task 2.1 |
 | Where our documents lie in a Pod | none (specification 1.2) | One app folder `/knowledge-pods/`, grouped by who may read | ADR-0035, accepted | Specifications 1.1 to 1.5, task 2.0 |
-| Evaluation approach and metrics | #14 | Not yet proposed | New ADR | Phase 5 |
+| Evaluation approach and metrics | #14 | Enforcement (violations counted), classification (leak rate, also per rule; invented facts; questions to the owner), utility (no, own, shared memory, full history; two primary comparisons, "does not know" and own-memory questions counted apart), overhead (latency, requests, tokens); synthetic software-team scenarios labelled by both students; five runs | ADR-0043, accepted 2026-11-27 | Phase 5 (task 5.4), fixtures and logging in phases 3 and 4 |
 | Use of Mem0 | #24 | Concepts only (ADR-0016 follows its operations) | New ADR | Nothing in M3 |
 | Format of `privacy.md` | #30 | Front matter with the threshold and the topics that always ask, four sections of free text | ADR-0024, accepted | Task 3.1 (rules 1 and 3 of ADR-0014 read it) |
 | Default topic list | #29 | Ten topics, `health`, `finances` and `personal` in `always_ask` | ADR-0025, accepted 2026-11-21 | Task 3.1, test scenarios |
@@ -148,6 +148,7 @@ errors, examples.
 |---|---|---|---|
 | 2.0 Set up a Pod: the app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics, an empty list of shared topics, the `privacy.md` template, the preferences document (owner tool, as a library function; tested with a test account's `fetch`) | 1.2, 1.5, ADR-0035, ADR-0039 | After setup every container and ACL of specification 1.2 exists and reads back; a second run changes nothing | Tests pass |
 | 2.0b The person's sign-in for the owner commands: `kp owner login` and `logout`, credentials in the keychain; `kp init` runs 2.0 signed in as the person | 1.3, 1.5, ADR-0031, ADR-0034 | Login stores and logout deletes the keychain entry; without a keychain the command refuses; `kp init` against the local Solid server | Tests pass; `kp init` sets up a Pod by hand |
+| 2.0c The default agent: `kp agent add --default` by "Creating an agent" of specification 1.3 (agent document, link to the account, client credentials, the credentials file), entering it in the `#agents` blocks of `memory/.acl` and `settings/.acl` (step 8) and in the profile (step 9); every user has one, set up with the Pod (ADR-0005) | 1.3, 1.5, ADR-0005, ADR-0008, ADR-0023; 2.0, 2.0b | The agent signs in and reads and writes `memory/`, reads `settings/`, writes nothing else; a credentials file readable only by the user; a failed step deletes the credentials it created | Tests pass; the memory server signs in as the agent in Claude Code |
 | 2.1 Solid access as an agent: sign-in with client credentials, read, write, list a container | 1.3 | Sign-in and a read against the local Solid server, in a Pod that a test helper sets up in the layout of 1.2 (until 2.0 exists) | Tests pass in CI |
 | 2.2 Memory server with `recall` over the own Pod | 1.1, 1.2, 1.4 | `recall` returns items of the named topics and nothing else | Tests pass; the server answers in Claude Code |
 | 2.3 Elicitation check in Claude Code: form shown to the person, never answered by the harness itself | 1.4 | Manual check, recorded | Result recorded on #26 and in ADR-0015 ("Not verified") |
@@ -158,7 +159,7 @@ errors, examples.
 |---|---|---|---|
 | 3.1 `remember`: split, classify, choose container, write | 1.4, ADR-0013, ADR-0014 | No topic: private; topic with readers and a rule met: private and waiting; failing list of shared topics: every topic counts as shared | Tests pass |
 | 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
-| 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016 | A replaced item is not returned; the old resource still exists | Tests pass |
+| 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016, ADR-0052 (proposed) | A replaced item is not returned; the old resource still exists; a `supersedes` link from a semantic or episodic item to a procedural one has no effect, so that no fact takes a rule out of effect | Tests pass |
 | 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.4, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
 | 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
 | 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
@@ -179,8 +180,13 @@ errors, examples.
 |---|---|---|
 | 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book | ADR-0009, ADR-0044 | Tests for a stopped change and a hand-edited ACL pass |
 | 5.2 Classification by a model, replacing the placeholder | Stack ADR, cost agreement | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2) |
-| 5.3 Check before writing (add, replace, nothing) | ADR-0016 | Tests with similar items pass |
-| 5.4 Evaluation run | #14 | Results recorded |
+| 5.3 Check before writing (add, replace, nothing) | ADR-0016, ADR-0052 (proposed) | Tests with similar items pass; a new item that is not procedural never replaces a procedural one |
+| 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact together (topic, about another person, who may read) and hand in one labelling; about 50 utility questions, a third of them with "does not know" as the correct answer, and about 10 answered from B's own memory | ADR-0043, ADR-0033, ADR-0025 | Fixtures committed, invented throughout |
+| 5.4b Measurement points: time, HTTP requests and tokens per call of `remember` and `recall`, written to a results file without any item content | ADR-0043, ADR-0017 | A scripted call writes one record per call; no content in it |
+| 5.4c Enforcement matrix: readers, topics and item states (waiting, released, declined, withdrawn, reader removed, topic renamed, role shown and hidden, moved, topic removed, deleted, replaced, without a topic, review unfinished, change stopped half way, agent removed), read through `recall` and by plain HTTP from the reader's agent, a signed-in non-reader and no sign-in, listing included | ADR-0043, 4.1 to 4.4, 5.1, specification 1.5 | Violations counted; each one is filed as a defect; a state whose command the prototype does not have is reported as not tested, and reads with a token of a removed agent within its 600 seconds apart |
+| 5.4d Classification and utility: five runs each; leak rate (also per rule), invented facts, over-holding, questions per 100 facts, topic accuracy, secret check; four conditions with an LLM judge and McNemar's test, and the own-memory questions in two conditions | ADR-0043, 5.2, #67 | Mean and spread recorded; McNemar on the answerable questions, on the majority of five runs, two primary comparisons with Holm; "does not know" and own-memory questions counted apart; 30 answers, three from each of ten cells, scored by hand by both students against the judge |
+| 5.4e Overhead: latency (median, 95th percentile) by number of items and Pods, requests per `recall`, tokens; local and hosted server | ADR-0043, 5.4b, #70 | Results recorded |
+| 5.4f Results and their limits into the report | ADR-0043, 5.4c to 5.4e | Tables and limits in `docs/report-notes.md` |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
 | 5.6 Groups (after the presentation, ADR-0038): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
@@ -191,11 +197,15 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Task | Rests on | Done when |
 |---|---|---|
-| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
-| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038; tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as particles between agent, memory server, Pod, review and the reader's context, each step triggered by the real event | ADR-0038; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
-| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038; specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3 | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08) |
+| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021, ADR-0049 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
+| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038, ADR-0051 (the adapter); tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
+| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
+| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038, ADR-0051 (the reset script, prepared memories stored through `remember`); specification 1.5 | The story of the presentation is complete |
+| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model, after #67), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
+
+5.4a can start in phase 3; labelling needs both students. The
+measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
+written, not added afterwards.
 
 ## Validation
 
@@ -223,8 +233,9 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Evaluation run (5.4) | Evaluation approach | #14 |
+| Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question and in the list (3.4, 4.1, 5.1), groups (5.6) | How the invariants of ADR-0044 are kept is not yet specified in 1.2, 1.4 and 1.5 | #139 |
+| Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work
 

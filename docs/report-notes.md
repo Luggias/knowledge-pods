@@ -385,7 +385,55 @@ levels, worked out in ADR-0006:
   ADR-0015.
 - The memory server classifies itself, so that who may read an item
   does not depend on the harness: ADR-0013.
-- A demo web app for the presentation (2026-11-22, Lukas, proposed),
+- Evaluation (2026-11-23, Lukas, accepted 2026-11-27): four research questions
+  (enforcement, classification, utility, overhead) on synthetic
+  software-team scenarios that both students label together.
+  Enforcement is measured as a count of violations over
+  readers, topics and item states, through our code and through plain
+  HTTP, which Collaborative Memory (Rezazadeh et al. 2025) does not
+  report. Utility compares no memory, own memory, shared memory and
+  the full history with an LLM judge and McNemar's test; each
+  model-dependent measurement runs five times. Limits to state:
+  synthetic data and labels by the authors, an LLM judge, two or three
+  users, one use case; no score comparable with LoCoMo or CIMemories,
+  which stay later steps together with a Mem0 baseline. PrivacyLens
+  (Shao et al. 2024) supports the design choice that prompts do not
+  protect: ADR-0043. After Amelia's review on 2026-11-25 Lukas fixed
+  the method before any data exist: about 50 utility questions, a third
+  of them with "does not know" as the correct answer, so that the test
+  can fail; McNemar on the majority of five runs per question; 30
+  answers scored by hand by both students against the judge; plain
+  HTTP from the reader, a non-reader and no sign-in; and the order of
+  cuts (overhead on the hosted server, then utility). The two students
+  label together instead of independently, so no agreement figure is
+  reported: a limit to state. After a further agent review the same
+  day he fixed the analysis: McNemar's test only on the answerable
+  questions, with the leaks and inventions on the others counted
+  apart; two primary comparisons (shared memory against the full
+  history and against B's own memory) with the two-sided exact
+  McNemar test at 0.05, Holm's correction and 95% intervals, a
+  difference that is not significant never read as "equally good";
+  the question set and the judge's sample (drawn with a committed
+  seed, spread over conditions and kinds of question) fixed before
+  run 1; and every model the evaluation calls needs both students'
+  agreement on its cost. After Amelia's second review on 2026-11-26,
+  which went through every command and tool for what changes who can
+  read what, Lukas added about 10 questions answered from B's own
+  memory, so that a weak `recall` is not mistaken for a problem of
+  sharing; eight further states of the enforcement matrix (moved,
+  topic removed, deleted, replaced, without a topic, review unfinished,
+  change stopped half way, agent removed), each tested once its command
+  exists; the leak rate per rule, with a label "about another person"
+  and rule 3 checked on the classifier's own confidence; from her
+  later comment, invented facts, those the classifier returns that
+  nobody said, matched in code by the check of task 5.2; and a judge's
+  sample over ten cells. Limits to state: whether the question names
+  the right readers, whether B's agent treats a shared instruction as
+  data, how useful topic proposals are, the check before a write, lost
+  facts and what the harness passes to remember are not measured;
+  states whose command is missing are not tested; a removed agent's
+  token stays valid for up to 600 seconds.
+- A demo web app for the presentation (2026-11-22, Lukas, accepted 2026-11-25),
   although the supervisors asked to put the UI on hold (#39); they
   should hear why. Its core flow (one user stores and shares a memory,
   another user's agent loads it into its context) always runs live
@@ -410,6 +458,52 @@ levels, worked out in ADR-0006:
   the recording; the supervisors hear why before the recordings, and
   without the core flow on 2026-11-30 both decide together what the
   video shows.
+- The demo's design (2026-11-25, Lukas, draft specification
+  `docs/spec/demo-design.md`): chosen from a series of drafts, with
+  Apple's interface guidelines, Linear, Things and Raycast as models.
+  Worth explaining: colour means a person, so a memory keeps its
+  owner's colour wherever it goes; a line exists only where access
+  exists; everything that moves is a liquid drop on a hairline; the
+  limits are shown rather than hidden (what a reader's agent has read
+  stays with it; "passing it on" is a request, not a lock). A
+  builder's reading of the draft found that the classification was
+  invisible and that the chat had no agent behind it; Lukas then chose
+  a memory server node where the classification appears. A fresh
+  review then found that the first memory, a team rule, would be
+  procedural and always held back (ADR-0029), so it became a plain
+  fact, and that neither `remember` nor the review returns why an item
+  was held back, so the demo shows stored values only (`topic`,
+  `aboutOtherPerson`) instead of evaluating rules itself. Limits to
+  state: the demo's chat stands in for a harness; the reason an item
+  was held back is not shown; the stage is one person's machine in
+  Chrome.
+- How the demo runs (2026-11-26, Lukas, accepted 2026-11-27): a thin adapter
+  instead of a model in the chat, the model classification of task 5.2
+  (after #67) as a precondition of the recording instead of the
+  placeholder ADR-0038 planned for, and one continuous run from which
+  the video is cut, with a reset script. Limits to state: the
+  recording depends on 5.2 and #67; the model is not deterministic:
+  ADR-0051. After Amelia's review (2026-11-26) Lukas added a story on
+  the placeholder, prepared in advance so that 2026-11-30 is a choice
+  between two stories, and for the live talk a full run right before
+  it with the recorded video as an openly named fallback.
+- The review in the demo is a sheet (2026-11-25, Lukas, accepted 2026-11-27):
+  the review before the first reader is a sheet beside the Pod and a
+  waiting memory a ring on its dot, not a station where held memories
+  wait, because in the story the memories already lie in the topic
+  container; the memory server stays on the path. Weighed against a
+  reduced stage without the memory server and against ADR-0038 as
+  written: ADR-0050.
+- Development tools of the demo (2026-11-25, Lukas, accepted 2026-11-27): the
+  demo's sign-in is tested end to end with Playwright, driving the
+  presenter's own Chrome, chosen over a single check by an agent in
+  its browser pane and over checking by hand, so that a later change
+  cannot break the sign-in unnoticed before the recording. Vitest's
+  browser mode cannot follow the sign-in to the server's pages. The
+  demo is linted with the root's rules, and its setup script signs in
+  with the library the repository already uses. Limits to state: the
+  tests run only on a machine with Chrome, and CI checks nothing in
+  `demo/`: ADR-0049.
 - Settings (2026-11-23, Lukas, accepted 2026-11-25): the user's preferences,
   such as the limits of `recall`, lie in the Pod next to `privacy.md`,
   so that a session cannot change them even through the harness's own
@@ -501,6 +595,28 @@ levels, worked out in ADR-0006:
   name would have reached the server as the name of the client
   credentials. Both leaks were invisible in the text and appeared
   only when the ACL was run or the server's view was considered.
+- One approval for a specification (Lukas, 2026-11-27): until then
+  both students confirmed specification details one by one, which took
+  time from the code. From then on a specification needs one student:
+  a specification-only pull request with `risk: low` may be merged by
+  its author after the agent reviews, any other by the other student's
+  approval; a merged specification is accepted as far as its ADRs are.
+  Decisions still need both students in an ADR. Weighed: the other
+  student's approval for every specification, and the author deciding
+  alone what is minor; the existing `risk` field was taken as the
+  boundary because its meaning was already defined and a fresh review
+  checks it.
+- A fact never replaces a rule (ADR-0052, proposed; Amelia's review
+  note on PR #155, weighed by an agent on Lukas's request,
+  2026-11-28): ADR-0029 made sure that nothing becomes a rule without
+  the owner, but a semantic item naming a rule in `supersedes` could
+  take it out of effect without the owner. A link from an item that is
+  not procedural to a procedural one now has no effect where validity
+  is decided. Weighed: replacement only within one type (bars a rule
+  from replacing the fact it grew out of, for no gain), and holding
+  the replacement back for the owner (a new question before M3);
+  limit: an obsolete rule stays in effect until the owner withdraws
+  it.
 
 ## Rejected alternatives worth a sentence
 
@@ -602,10 +718,38 @@ specification 1.3):
   credentials for it and act as it (201 on the victim's memory). With
   `storage/location/pod.json` no token is needed and a second account
   is refused. The framework never writes the token. Whether to report
-  this to the CSS maintainers is open.
+  this to the CSS maintainers is open. The hosted server of the
+  prototype links an agent WebID in the account's own Pod without a
+  token, as with `pod.json` (spike 8, run by Amelia on 2026-11-23 and
+  repeated on 2026-11-24), so agents can be created there; it links
+  even a WebID whose document does not exist. A second account is refused there: asked
+  for an agent WebID of the owner's Pod, not linked, linked, or without
+  a document, the server wants a token in the document, which only the
+  owner can write, and issues no token for it (spike 8, Amelia,
+  2026-11-26, 6 of 6). Another account cannot take over an agent on
+  the hosted server (#70).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first
 in 10 to 11 of 12 queries at 13 ms for 3,000 items; no library found
 German compounds written apart, which supports ADR-0017's choice to
 let the model see all items while they are few.
+
+Browser sign-in of the demo (task D.1, ADR-0038), on 2026-11-25,
+locally on CSS 7.3.0 with `@inrupt/solid-client-authn-browser` 5.0.3
+in Chrome, checked by the demo's browser tests (ADR-0049):
+
+- The server's consent page lists every WebID linked to the account,
+  so a person picks the agent's WebID there and the browser session
+  then acts as the agent.
+- One page holds the three sign-ins of the core flow at once, and the
+  server tells them apart: on the app folder of A's Pod the person
+  gets 200 and A's agent, not yet granted, 403. This needs the
+  server's pages to open in a window of their own: the library keeps
+  a session's keys in memory, and a sign-in that leaves the page loses
+  the sessions held before. `login()` of the browser library does not
+  settle after handing over the server's address; the page waits for
+  the window's answer instead.
+- The root of a Pod created by CSS is public to read
+  (`acl:accessTo` only); what lies below it is the owner's
+  (`acl:default`).
