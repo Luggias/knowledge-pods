@@ -21,12 +21,13 @@ export default defineConfig({
     // One fresh Solid server per test run (ADR-0021).
     globalSetup: ["./test/solid-server.ts"],
     // Every test file shares that one server. A test that sets up a Pod
-    // makes some thirty requests and takes a second or two alone, but in
+    // makes some thirty requests and takes about a second alone, but in
     // a full run it took three to eight times as long and crossed
     // Vitest's default of 5 s, in one file after another (pod-setup in
     // #175, the agents in #179, the command line in #180, grant
-    // directories and preferences after them). One bound for all files,
-    // instead of one per file.
+    // directories and preferences on main after #180). One bound for all
+    // files, instead of one per file; the slowest test took about 8.5 s
+    // in a full run on 2026-11-28.
     testTimeout: 20_000,
   },
 });
