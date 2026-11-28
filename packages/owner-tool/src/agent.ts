@@ -6,13 +6,15 @@
 // the entry package.
 import {
   aclAddress,
+  appFolder,
+  webId as checkedWebId,
   list,
+  notInIri,
   read,
   write,
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type NamedNode, type Quad } from "n3";
-import { appFolder, notInIri, webId as checkedWebId } from "./iri.js";
 
 const ns = {
   acl: "http://www.w3.org/ns/auth/acl#",

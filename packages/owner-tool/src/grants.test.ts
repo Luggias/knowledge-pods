@@ -4,11 +4,8 @@
 // owner, that agent and the person it belongs to.
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
-import {
-  grantDirectoryUrl,
-  readGrantDirectory,
-  writeGrantDirectory,
-} from "./grants.js";
+import { grantDirectoryUrl, readGrantDirectory } from "@knowledge-pods/core";
+import { writeGrantDirectory } from "./grants.js";
 import { setUpPod } from "./pod-setup.js";
 
 const base = inject("solidServerUrl");
@@ -49,37 +46,6 @@ const reader = {
   agent: agents.reader.webId,
   person: accounts.reader.webId,
 };
-
-test("the address of a grant directory is the SHA-256 of the agent's WebID", async () => {
-  const kp = "https://pod.example/julia/knowledge-pods/";
-  const agent =
-    "https://server.example/amelia/knowledge-pods/agents/default#id";
-  // Computed apart from the code, with shasum -a 256.
-  expect(await grantDirectoryUrl(kp, agent)).toBe(
-    `${kp}grants/ca9d294a22450d8d2049b2af66cde9f58a5b11c77851fc8b089b504750a70492.ttl`,
-  );
-});
-
-test.each([
-  ["a bare question mark", "https://pod.example/julia/knowledge-pods/?"],
-  ["a bare hash", "https://pod.example/julia/knowledge-pods/#"],
-  ["another last segment", "https://pod.example/julia/other/"],
-])("an app folder with %s is refused", async (_, kp) => {
-  await expect(grantDirectoryUrl(kp, reader.agent)).rejects.toThrow(TypeError);
-});
-
-test.each([
-  ["a host in capitals", "https://Server.example/amelia/agents/default#id"],
-  ["a default port", "https://server.example:443/amelia/agents/default#id"],
-  ["no http address", "urn:uuid:5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035"],
-])(
-  "a WebID with %s is refused, so that one agent never has two names",
-  async (_, agent) => {
-    await expect(
-      grantDirectoryUrl("https://pod.example/julia/knowledge-pods/", agent),
-    ).rejects.toThrow(TypeError);
-  },
-);
 
 test("written, the directory names the containers and only its agent and person read it", async () => {
   const kp = await appFolder();
@@ -418,20 +384,6 @@ test("a write the server refuses stays a refusal", async () => {
   ).toEqual({ status: "forbidden" });
 });
 
-test("a directory that is no Turtle is a failed read, not an empty one", async () => {
-  const fetchFn = scripted(
-    () =>
-      new Response("<<< no turtle", {
-        status: 200,
-        headers: { "content-type": "text/turtle" },
-      }),
-  );
-  expect(await readGrantDirectory(fetchFn, fakeKp, reader.agent)).toEqual({
-    status: "failed",
-    httpStatus: 200,
-  });
-});
-
 test.each([
   ["the agent", { agent: fakeOwner, person: reader.person }],
   ["the person", { agent: reader.agent, person: fakeOwner }],
@@ -582,23 +534,6 @@ test("a rewrite whose document is refused after its ACL was written is not-confi
   expect(puts).toEqual([`PUT ${url}.acl`, `PUT ${url}`]);
 });
 
-test("a directory naming a literal or a blank node reads only its addresses", async () => {
-  const url = await grantDirectoryUrl(fakeKp, reader.agent);
-  const fetchFn = scripted(() =>
-    turtle(
-      [
-        "@prefix kp: <https://knowledge-pods.example/vocab#> .",
-        `<> kp:grantedContainer <${fakeKp}memory/food/>, "text", [] .`,
-      ].join("\n"),
-    ),
-  );
-  const read = await readGrantDirectory(fetchFn, fakeKp, reader.agent);
-  expect(read.status === "ok" && read.containers).toEqual([
-    `${fakeKp}memory/food/`,
-  ]);
-  expect(url).toContain("/grants/");
-});
-
 test("a rewrite whose ACL was right already passes on the document's refusal", async () => {
   const kp = await appFolder();
   const options = { kp, owner: accounts.owner.webId, ...reader };
@@ -631,4 +566,182 @@ test("a rewrite whose ACL was right already passes on the document's refusal", a
       basedOn: { etag: read.etag },
     }),
   ).toEqual({ status: "changed-elsewhere" });
+});
+
+test("a directory gone since it was read is changed-elsewhere, for a delete and a rewrite", async () => {
+  const kp = await appFolder();
+  const options = { kp, owner: accounts.owner.webId, ...reader };
+  await writeGrantDirectory(sessions.owner.fetch, {
+    ...options,
+    containers: [`${kp}memory/food/`],
+    basedOn: "none",
+  });
+  const read = await readGrantDirectory(sessions.owner.fetch, kp, reader.agent);
+  if (read.status !== "ok" || read.etag === null) throw new Error("no version");
+  const gone = await sessions.owner.fetch(
+    await grantDirectoryUrl(kp, reader.agent),
+    { method: "DELETE" },
+  );
+  await gone.body?.cancel();
+
+  for (const containers of [[], [`${kp}memory/work/`]])
+    expect(
+      await writeGrantDirectory(sessions.owner.fetch, {
+        ...options,
+        containers,
+        basedOn: { etag: read.etag },
+      }),
+    ).toEqual({ status: "changed-elsewhere" });
+  expect(
+    await readGrantDirectory(sessions.owner.fetch, kp, reader.agent),
+  ).toEqual({ status: "none" });
+});
+
+test("a delete the server only accepts (202) is not-confirmed", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const fetchFn = scripted((method, address) => {
+    if (method === "DELETE") return new Response(null, { status: 202 });
+    if (address === url)
+      return turtle(
+        `<> <https://knowledge-pods.example/vocab#grantedContainer> <${fakeKp}memory/food/> .`,
+        '"v1"',
+      );
+    return new Response(null, { status: 404 });
+  });
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [],
+      basedOn: { etag: '"v1"' },
+    }),
+  ).toEqual({ status: "not-confirmed" });
+});
+
+test("a rewrite whose ACL lookup fails at the server passes the failure on, as nothing was written", async () => {
+  const { result, puts } = await rewrite(new Response(null, { status: 503 }));
+  expect(result).toEqual({ status: "failed", httpStatus: 503 });
+  expect(puts).toEqual([]);
+});
+
+test("a rewrite whose ACL cannot be read passes the failure on, as nothing was written", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const seen: string[] = [];
+  const fetchFn = scripted((method, address) => {
+    if (method === "HEAD")
+      return new Response(null, {
+        status: 200,
+        headers: { link: `<${url}.acl>; rel="acl"` },
+      });
+    if (address === `${url}.acl`) return new Response(null, { status: 503 });
+    if (method === "PUT") return new Response(null, { status: 201 });
+    return turtle(
+      `<> <https://knowledge-pods.example/vocab#grantedContainer> <${fakeKp}memory/food/> .`,
+      '"v1"',
+    );
+  }, seen);
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/work/`],
+      basedOn: { etag: '"v1"' },
+    }),
+  ).toEqual({ status: "failed", httpStatus: 503 });
+  expect(seen.filter((s) => s.startsWith("PUT"))).toEqual([]);
+});
+
+test("a stale ACL left at a new directory's address is put right before the document", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const seen: string[] = [];
+  let aclWritten = false;
+  let docWritten = false;
+  const fetchFn = scripted((method, address) => {
+    if (method === "PUT") {
+      if (address === url) docWritten = true;
+      else aclWritten = true;
+      return new Response(null, { status: 201 });
+    }
+    if (method === "HEAD")
+      return new Response(null, {
+        status: 200,
+        headers: { link: `<${url}.acl>; rel="acl"` },
+      });
+    if (address === `${url}.acl` && !aclWritten)
+      return turtle(
+        `<#all> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agentClass> <http://xmlns.com/foaf/0.1/Agent> .`,
+        '"old"',
+      );
+    if (address === url && !docWritten)
+      return new Response(null, { status: 404 });
+    return new Response(null, { status: 404 });
+  }, seen);
+  await writeGrantDirectory(fetchFn, {
+    kp: fakeKp,
+    owner: fakeOwner,
+    ...reader,
+    containers: [`${fakeKp}memory/food/`],
+    basedOn: "none",
+  });
+  expect(seen.filter((s) => s.startsWith("PUT"))[0]).toBe(`PUT ${url}.acl`);
+});
+
+test("an ACL read back otherwise than written is not-confirmed", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  let docWritten = false;
+  const fetchFn = scripted((method, address) => {
+    if (method === "PUT") {
+      if (address === url) docWritten = true;
+      return new Response(null, { status: 201 });
+    }
+    if (method === "HEAD")
+      return new Response(null, {
+        status: 200,
+        headers: { link: `<${url}.acl>; rel="acl"` },
+      });
+    if (address === url && docWritten)
+      return turtle(
+        `<> <https://knowledge-pods.example/vocab#grantedContainer> <${fakeKp}memory/food/> .`,
+      );
+    if (address === `${url}.acl` && docWritten)
+      return turtle(
+        `<#all> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agentClass> <http://xmlns.com/foaf/0.1/Agent> .`,
+        '"other"',
+      );
+    return new Response(null, { status: 404 });
+  });
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "not-confirmed" });
+});
+
+test("a new directory refused after a stale ACL was put right is not-confirmed", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const fetchFn = scripted((method, address) => {
+    if (method === "PUT")
+      return new Response(null, { status: address === url ? 403 : 201 });
+    if (address === `${url}.acl`)
+      return turtle(
+        `<#all> a <http://www.w3.org/ns/auth/acl#Authorization> ; <http://www.w3.org/ns/auth/acl#agentClass> <http://xmlns.com/foaf/0.1/Agent> .`,
+        '"old"',
+      );
+    return new Response(null, { status: 404 });
+  });
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "not-confirmed" });
 });

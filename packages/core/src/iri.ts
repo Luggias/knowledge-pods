@@ -1,5 +1,6 @@
 // Checks of the addresses the owner tool writes into ACLs and documents,
-// shared by the modules of this package and not exported from it.
+// and that a reader derives addresses from: in core, so that both use
+// one rule (ADR-0027).
 
 // Characters Turtle does not allow in an IRI (IRIREF), and that the URL
 // parser lets through in a path or fragment.

@@ -1,5 +1,6 @@
-// Grant directories (task 4.3): specification 1.2, "Grant directories",
-// built on ADR-0004. One document per agent entered as a reader, at
+// Writing grant directories (task 4.3): specification 1.2, "Grant
+// directories", built on ADR-0004; their address and reading are in
+// core. One document per agent entered as a reader, at
 // <kp>grants/<sha256 of the agent WebID>.ttl in the owner's Pod, naming
 // the containers granted to that agent. Its own ACL lets the owner do
 // everything and that agent and the person it belongs to read it. It
@@ -7,13 +8,15 @@
 // request, so a container listed by mistake is refused anyway.
 import {
   aclAddress,
+  grantDirectoryUrl,
+  isGrantedContainer,
   read,
   remove,
+  webId,
   write,
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
-import { appFolder, notInIri, webId } from "./iri.js";
 
 const namedNode = (iri: string) => DataFactory.namedNode(iri);
 const quad = (
@@ -26,79 +29,12 @@ const kpNs = "https://knowledge-pods.example/vocab#";
 const rdfType = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
 const turtleType = "text/turtle";
 
-/**
- * The address of the grant directory of `agent` in the app folder `kp`.
- * The WebID must already be in the form the URL parser writes, which is
- * the normal form of specification 1.2 (scheme and host in lower case,
- * no default port): one agent must never have two names.
- */
-export async function grantDirectoryUrl(
-  kp: string,
-  agent: string,
-): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(webId(agent)),
-  );
-  const hash = [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  return `${appFolder(kp)}grants/${hash}.ttl`;
-}
-
-// A topic container of this app folder: one segment directly in
-// <kp>memory/, never memory/ itself or private/ (ADR-0035, ADR-0045).
+// A topic container of this app folder; anything else is a bug of the
+// caller, thrown before anything is sent.
 function grantedContainer(kp: string, url: string): string {
-  const prefix = `${kp}memory/`;
-  const topic = url.startsWith(prefix) ? url.slice(prefix.length) : "";
-  if (
-    notInIri.test(url) ||
-    !/^[a-z][a-z0-9-]{0,39}\/$/.test(topic) ||
-    topic === "private/"
-  )
+  if (!isGrantedContainer(kp, url))
     throw new TypeError("a grant directory names topic containers only");
   return url;
-}
-
-export type GrantDirectoryRead =
-  | { status: "ok"; containers: string[]; etag: string | null }
-  /** The agent has no grant directory: it reads nothing in this Pod. */
-  | { status: "none" }
-  | Refusal;
-
-/** Reads the containers a grant directory names, and its version. */
-export async function readGrantDirectory(
-  fetchFn: typeof fetch,
-  kp: string,
-  agent: string,
-): Promise<GrantDirectoryRead> {
-  const url = await grantDirectoryUrl(kp, agent);
-  const result = await read(fetchFn, url, { accept: turtleType });
-  if (result.status === "not-found") return { status: "none" };
-  if (result.status !== "ok") return result;
-  const containers = containersOf(result.body, url);
-  // A body that is no Turtle is the refusal `failed`, as in `list` of
-  // core: read as an empty directory, it would look like no grant.
-  if (containers === null) return { status: "failed", httpStatus: 200 };
-  return { status: "ok", containers, etag: result.etag };
-}
-
-// The addresses the directory names, as stored: a hand edit may name
-// any address, so a caller checks them before writing them again.
-function containersOf(turtle: string, url: string): string[] | null {
-  try {
-    return new Parser({ baseIRI: url })
-      .parse(turtle)
-      .filter(
-        (q) =>
-          q.subject.value === url &&
-          q.predicate.value === `${kpNs}grantedContainer` &&
-          q.object.termType === "NamedNode",
-      )
-      .map((q) => q.object.value);
-  } catch {
-    return null;
-  }
 }
 
 export interface WriteGrantDirectoryOptions {
@@ -254,6 +190,9 @@ export async function writeGrantDirectory(
     });
     if (removed.status === "deleted" || removed.status === "not-found")
       return { status: "deleted" };
+    // 202: the server accepted the delete and may carry it out later.
+    if (removed.status === "failed" && removed.httpStatus === 202)
+      return { status: "not-confirmed" };
     return uncertain(removed) ? { status: "not-confirmed" } : removed;
   }
 
@@ -279,12 +218,12 @@ export async function writeGrantDirectory(
     const address = await aclAddress(fetchFn, url);
     if (address.status === "not-found") return { status: "changed-elsewhere" };
     if (address.status === "no-acl") return { status: "acl-elsewhere" };
-    if (address.status !== "ok")
-      return uncertain(address) ? { status: "not-confirmed" } : address;
+    // Nothing is written before the ACL's own write, so a failed lookup
+    // is passed on as it is.
+    if (address.status !== "ok") return address;
     if (address.url !== aclUrl) return { status: "acl-elsewhere" };
     const now = await read(fetchFn, aclUrl, { accept: turtleType });
-    if (now.status !== "ok" && now.status !== "not-found")
-      return uncertain(now) ? { status: "not-confirmed" } : now;
+    if (now.status !== "ok" && now.status !== "not-found") return now;
     if (
       now.status === "ok" &&
       canonical(now.body, aclUrl) === canonical(acl, aclUrl)
@@ -304,12 +243,32 @@ export async function writeGrantDirectory(
   };
 
   if (options.basedOn === "none") {
+    // An ACL left at this address (a server that keeps an ACL when its
+    // resource is deleted) would apply to the new document at once: it
+    // is put right first. With none, the document inherits grants/.
+    const stale = await read(fetchFn, aclUrl, { accept: turtleType });
+    if (stale.status !== "ok" && stale.status !== "not-found") return stale;
+    const fixStale =
+      stale.status === "ok" &&
+      canonical(stale.body, aclUrl) !== canonical(acl, aclUrl);
+    if (fixStale) {
+      const fixed = await write(fetchFn, aclUrl, acl, {
+        contentType: turtleType,
+        ...(stale.etag !== null
+          ? { ifMatch: stale.etag }
+          : { ifNoneMatch: "*" as const }),
+      });
+      if (fixed.status !== "written")
+        return uncertain(fixed) ? { status: "not-confirmed" } : fixed;
+    }
     const written = await write(fetchFn, url, document, {
       contentType: turtleType,
       ifNoneMatch: "*",
     });
     if (written.status !== "written")
-      return uncertain(written) ? { status: "not-confirmed" } : written;
+      return fixStale || uncertain(written)
+        ? { status: "not-confirmed" }
+        : written;
     // The document is written: whatever stops the ACL leaves it unsure.
     if ((await putAcl()).status !== "done") return { status: "not-confirmed" };
   } else {
