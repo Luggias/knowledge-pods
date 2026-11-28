@@ -120,22 +120,31 @@ const warningSentences: Record<string, string> = {
     "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
 };
 
+// A content as one line of the text: a JSON string, with the line and
+// paragraph separators of Unicode escaped too, which JSON leaves as they
+// are, so that no content can read as a line of its own.
+const quoted = (content: string) =>
+  JSON.stringify(content).replace(
+    /[\u2028\u2029\u0085]/g,
+    (sign) => `\\u${sign.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+
 /** The line of one fact (specification 1.4, "Text rendering"). */
 function line(fact: RememberedFact): string {
-  const quoted = JSON.stringify(fact.content);
+  const shown = quoted(fact.content);
   if (fact.topic !== null) {
-    const stored = `Stored (${fact.topic}, ${fact.memoryType}): ${quoted}`;
+    const stored = `Stored (${fact.topic}, ${fact.memoryType}): ${shown}`;
     return fact.state === "waiting"
       ? `${stored} - waiting for your confirmation in the owner tool.`
       : stored;
   }
   if (fact.proposedTopic !== null)
-    return `Held back (no topic fits): ${quoted} - proposed new topic "${fact.proposedTopic}"; the owner can add it with kp topic add ${fact.proposedTopic}.`;
+    return `Held back (no topic fits): ${shown} - proposed new topic "${fact.proposedTopic}"; the owner can add it with kp topic add ${fact.proposedTopic}.`;
   const why =
     fact.uncertain === "no-topic"
       ? "no topic fits"
       : "no topic could be chosen";
-  return `Held back (${why}): ${quoted} - the owner gives it a topic in the owner tool.`;
+  return `Held back (${why}): ${shown} - the owner gives it a topic in the owner tool.`;
 }
 
 // The text of recall (specification 1.4, "recall", "Text rendering").
@@ -144,7 +153,7 @@ function line(fact: RememberedFact): string {
 function recallText(result: Extract<RecallResult, { status: "ok" }>): string {
   const { own, omitted, warnings } = result.output;
   const entry = (item: RecalledItem, kind?: string) =>
-    `- [${[item.topic ?? "no topic", ...(kind === undefined ? [] : [kind])].join(", ")}] ${JSON.stringify(item.content)}`;
+    `- [${[item.topic ?? "no topic", ...(kind === undefined ? [] : [kind])].join(", ")}] ${quoted(item.content)}`;
   const items = [
     ...own.rules.map((item) => entry(item, "rule")),
     ...own.proposedRules.map((item) =>
@@ -188,7 +197,7 @@ const toolError = (code: string, message: string): CallToolResult => ({
 function inputMessage(args: Record<string, unknown>): string {
   const unknown = Object.keys(args).some((key) => key !== "content");
   return unknown
-    ? "unknown parameter; the parameters are: content."
+    ? "unknown parameter; the parameters are content"
     : "content: 1 to 8000 characters, at least one of them not a space.";
 }
 

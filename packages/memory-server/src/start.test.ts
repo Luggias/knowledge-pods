@@ -5,7 +5,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
-import { StartValuesError, type StartValues } from "@knowledge-pods/signin";
+import {
+  SignInError,
+  StartValuesError,
+  type StartValues,
+} from "@knowledge-pods/signin";
 import { startMemoryServer } from "./start.js";
 
 const base = inject("solidServerUrl");
@@ -82,6 +86,9 @@ async function connected(
     server.server.connect(serverSide),
     client.connect(clientSide),
   ]);
+  // Listing first makes the client check every structured result of
+  // the real library against the tool's outputSchema.
+  await client.listTools();
   return client;
 }
 
@@ -257,6 +264,34 @@ describe("startMemoryServer", () => {
       }),
     ).rejects.toThrow(StartValuesError);
     expect(closed).toBe(1);
+  });
+
+  it("says once on standard error when signing in again as the agent failed, without the reason's text", async () => {
+    const root = await pod();
+    const failed = new SignInError(
+      "credentials-invalid",
+      "The Solid server refused the credentials in /home/julia/secret-path.",
+    );
+    const lines: string[] = [];
+    const renewing: typeof session = {
+      ...agentOf(root),
+      get renewalError() {
+        return failed;
+      },
+    };
+    const server = await startMemoryServer({
+      values: values(root),
+      signIn: () => Promise.resolve(renewing),
+      log: (line) => lines.push(line),
+    });
+
+    const client = await connected(server);
+    for (const content of ["The release is planned.", "Lena takes over."])
+      await client.callTool({ name: "remember", arguments: { content } });
+
+    expect(lines).toEqual([
+      "signing in again as the agent failed (credentials-invalid); if its credentials were deleted, run kp agent add --default.",
+    ]);
   });
 
   it("ends the agent's session when starting fails after the sign-in", async () => {

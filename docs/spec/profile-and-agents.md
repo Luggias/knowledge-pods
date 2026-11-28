@@ -176,7 +176,7 @@ at sign-in (Option iii, specification 1.5).
    `com1` to `com9`, `lpt1` to `lpt9`), on every system, so that a name
    made on one system works on every other. The owner
    tool and the memory server both refuse any other name (Lukas,
-   2026-11-27, to confirm: Amelia).
+   2026-11-27).
 2. Create `<kp>agents/` and its ACL if they are missing.
 3. Write the agent document (three triples).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to

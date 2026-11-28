@@ -60,8 +60,7 @@ specification 1.3.
 - When the harness closes standard input, the memory server answers
   the calls still running, for at most 5 seconds, and then ends; on
   SIGINT or SIGTERM it ends at once (MCP lets a client close its input
-  and then wait for the answers; Lukas, 2026-11-27, to confirm:
-  Amelia).
+  and then wait for the answers; Lukas, 2026-11-27).
 - An item that fails a check of specification 1.1 is never passed to
   the model. `recall` leaves it out, in the own Pod and in others; the
   check before a write (ADR-0016) ignores it; `promote` refuses it with
@@ -777,8 +776,7 @@ recall(query: "how do we merge", topics: ["work"])
     number (alternative: only groups of at least 3 digits, which
     misses 13, 14, 17 and 18 digits in fours); a list of shared topics
     with any statement outside its form counts as unreadable.
-- **Confirmed by Lukas** (2026-11-26, task 3.1, the memory server), to
-  confirm: Amelia: the text rendering of `remember` above, with one line
+- **Confirmed by Lukas** (2026-11-26, task 3.1, the memory server): the text rendering of `remember` above, with one line
   per case and one sentence per warning, and no reason of the check in
   the text (alternative: a line per reason); until task 5.2 the memory
   server always runs the placeholder and reports `classifier-mismatch`

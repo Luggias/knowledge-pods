@@ -28,7 +28,12 @@ try {
     home: homedir(),
     readFile,
   });
-  const { server, close, idle } = await startMemoryServer({ values, signIn });
+  const { server, close, idle } = await startMemoryServer({
+    values,
+    signIn,
+    log: (line) =>
+      process.stderr.write(`knowledge-pods memory server: ${line}\n`),
+  });
   const { done } = await serveOverStdio({
     server,
     close,

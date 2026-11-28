@@ -12,6 +12,7 @@ import {
   type RecallInput,
 } from "@knowledge-pods/memory";
 import {
+  SignInError,
   StartValuesError,
   type SignedIn,
   type StartValues,
@@ -21,6 +22,8 @@ import { createMemoryServer } from "./server.js";
 export interface StartOptions {
   values: StartValues;
   signIn: (credentials: string) => Promise<SignedIn>;
+  /** One line for standard error; never the content of a call. */
+  log?: (line: string) => void;
 }
 
 /** The Pod's root as a URL ending with a slash, or a StartValuesError. */
@@ -59,6 +62,7 @@ function podRoot(pod: string | undefined): URL {
 export async function startMemoryServer({
   values,
   signIn,
+  log,
 }: StartOptions): Promise<{
   server: Server;
   close: () => Promise<void>;
@@ -71,7 +75,7 @@ export async function startMemoryServer({
   const appFolder = new URL("knowledge-pods/", podRoot(values.pod)).href;
   const session = await signIn(values.credentials);
   try {
-    return await afterSignIn(session, values, appFolder);
+    return await afterSignIn(session, values, appFolder, log);
   } catch (error) {
     // The session keeps a timer for its token; left open, it would keep
     // a process alive that failed to start.
@@ -84,6 +88,7 @@ async function afterSignIn(
   session: SignedIn,
   values: StartValues,
   appFolder: string,
+  log: StartOptions["log"],
 ): Promise<{
   server: Server;
   close: () => Promise<void>;
@@ -113,9 +118,30 @@ async function afterSignIn(
   // The calls still running, so that a shutdown on the end of standard
   // input can wait for them.
   const running = new Set<Promise<unknown>>();
+  // A failed renewal turns every call into own-pod-unreachable; the
+  // person learns why on standard error, once per failure, by its code
+  // only, since its message names files of the machine.
+  let reported: unknown;
+  const reportRenewal = () => {
+    const failure = session.renewalError;
+    if (failure === undefined || failure === reported) {
+      reported = failure;
+      return;
+    }
+    reported = failure;
+    const code = failure instanceof SignInError ? failure.code : "failed";
+    log?.(
+      `signing in again as the agent failed (${code}); if its credentials were deleted, run kp agent add --default.`,
+    );
+  };
   const track = <T>(call: Promise<T>): Promise<T> => {
     running.add(call);
-    void call.finally(() => running.delete(call)).catch(() => {});
+    void call
+      .finally(() => {
+        running.delete(call);
+        reportRenewal();
+      })
+      .catch(() => {});
     return call;
   };
 

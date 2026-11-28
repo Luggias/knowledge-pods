@@ -5,30 +5,23 @@
 // and ADR-0045 (an item without a topic). Reading the Pods of others
 // follows with task 4.4; `others` and `unreachable` stay empty here.
 import {
+  defaultSettings,
   isTopicIdentifier,
   list,
   parseItem,
   read,
   type MemoryItem,
+  type RecallSettings,
   type Refusal,
 } from "@knowledge-pods/core";
 import { z } from "zod";
 import { search } from "./search.js";
 
-/** The user settings that bound `recall` (specification 1.4). */
-export interface RecallSettings {
-  returnAllUpTo: number;
-  defaultLimit: number;
-  maxLimit: number;
-  maxResultChars: number;
-}
-
-export const defaultRecallSettings: RecallSettings = {
-  returnAllUpTo: 30,
-  defaultLimit: 10,
-  maxLimit: 50,
-  maxResultChars: 8000,
-};
+/**
+ * The defaults of the settings that bound `recall`; core holds them and
+ * their ranges, with the preferences document (specification 1.4).
+ */
+export const defaultRecallSettings: Readonly<RecallSettings> = defaultSettings;
 
 export interface RecallInput {
   query: string;
