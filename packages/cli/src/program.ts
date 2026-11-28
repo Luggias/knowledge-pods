@@ -31,6 +31,7 @@ import {
   type AccountFailure,
 } from "@knowledge-pods/owner-tool";
 import {
+  checkAddress,
   credentialsPath,
   deleteOwner,
   KeychainError,
@@ -83,43 +84,9 @@ class CliError extends Error {
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   const value = values[key];
-  if (value !== undefined) {
-    // The profile names where the password and the secret go, and the
-    // owner's token goes to the Pod: https, or http on this machine only,
-    // as for the issuer (specification 1.3).
-    const parsed = URL.canParse(value) ? new URL(value) : null;
-    const local =
-      parsed !== null &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-    if (
-      parsed === null ||
-      !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local))
-    )
-      throw new CliError(
-        "start-value-invalid",
-        key === "webid"
-          ? "The WebID must be an https address (http only on this machine)."
-          : "The Pod must be an https address (http only on this machine).",
-      );
-    // A user and password would be shown in messages, and fetch refuses
-    // them; a Pod's root has neither query nor fragment. The value is
-    // not named, since it may hold a password.
-    if (
-      parsed.username !== "" ||
-      parsed.password !== "" ||
-      // After normalising, `?` and `#` are only delimiters; the parser
-      // reports an empty query or fragment as none but keeps the sign.
-      (key === "pod" && (value.includes("?") || value.includes("#")))
-    )
-      throw new CliError(
-        "start-value-invalid",
-        key === "webid"
-          ? "The WebID may not hold a user name or a password."
-          : "The Pod may not hold a user name, a password, a query or a fragment.",
-      );
-    // readStartValues gives it as the URL parser writes it.
-    return value;
-  }
+  // The rule of the configuration file (signin, specification 1.5); its
+  // StartValuesError is reported as start-value-invalid.
+  if (value !== undefined) return checkAddress(key, value);
   throw new CliError(
     "start-value-missing",
     key === "webid"

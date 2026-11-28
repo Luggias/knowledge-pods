@@ -210,3 +210,180 @@ export function credentialsPath(
   const { dir, join } = folder(source);
   return join(dir, "agents", `${name}.json`);
 }
+
+/** The keys of the configuration file (specification 1.5). */
+export const startValueKeys = [
+  "webid",
+  "pod",
+  "agent",
+  "classification.endpoint",
+  "classification.model",
+  "machine",
+] as const;
+export type StartValueKey = (typeof startValueKeys)[number];
+
+const variableOf: Record<StartValueKey, string | null> = {
+  webid: "KP_WEBID",
+  pod: "KP_POD",
+  agent: "KP_AGENT",
+  "classification.endpoint": "KP_CLASSIFICATION_ENDPOINT",
+  "classification.model": "KP_CLASSIFICATION_MODEL",
+  machine: null,
+};
+
+const addressName = {
+  webid: "The WebID",
+  pod: "The Pod",
+  "classification.endpoint": "The classification endpoint",
+} as const;
+
+/**
+ * Checks an address of the start values and gives it as the URL parser
+ * writes it: https, or http on this machine only, since the person's
+ * token, password or the content to classify go there (specification
+ * 1.3, 1.5); no user name or password; a Pod also no query or fragment.
+ * The message never names the value, which may hold a secret.
+ */
+export function checkAddress(
+  key: keyof typeof addressName,
+  value: string,
+): string {
+  const name = addressName[key];
+  const parsed = URL.canParse(value) ? new URL(value) : null;
+  const local =
+    parsed !== null &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  if (
+    parsed === null ||
+    !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local))
+  )
+    throw new StartValuesError(
+      `${name} must be an https address (http only on this machine).`,
+    );
+  // After normalising, `?` and `#` are only delimiters; the parser
+  // reports an empty query or fragment as none but keeps the sign.
+  if (
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    (key === "pod" && (parsed.href.includes("?") || parsed.href.includes("#")))
+  )
+    throw new StartValuesError(
+      key === "pod"
+        ? "The Pod may not hold a user name, a password, a query or a fragment."
+        : `${name} may not hold a user name or a password.`,
+    );
+  return parsed.href;
+}
+
+export interface StartValueReport {
+  /** The key in the file; null for a value that is a variable only. */
+  key: StartValueKey | null;
+  variable: string | null;
+  from: "file" | "variable" | "default" | "missing";
+  /** The value as it is used; null when missing or secret. */
+  value: string | null;
+}
+
+/**
+ * Every start value and where it comes from, for `kp config show`
+ * (specification 1.5). The key of the classification is a variable
+ * only and a secret: only whether it is set (ADR-0013). Throws
+ * StartValuesError on a broken file, as reading does.
+ */
+export function describeStartValues(source: StartValuesSource): {
+  file: string;
+  values: StartValueReport[];
+} {
+  const used = readStartValues(source);
+  const { path, file } = readFileObject(source);
+  const set = (variable: string | null) =>
+    variable !== null &&
+    source.env[variable] !== undefined &&
+    source.env[variable] !== "";
+  const usedValue: Record<StartValueKey, string | undefined> = {
+    webid: used.webid,
+    pod: used.pod,
+    agent: used.agent,
+    "classification.endpoint": used.classification.endpoint,
+    "classification.model": used.classification.model,
+    machine: used.machine,
+  };
+  const values: StartValueReport[] = startValueKeys.map((key) => {
+    const variable = variableOf[key];
+    const value = usedValue[key];
+    const from: StartValueReport["from"] = set(variable)
+      ? "variable"
+      : file[key] !== undefined
+        ? "file"
+        : key === "agent"
+          ? "default"
+          : "missing";
+    return {
+      key,
+      variable,
+      from,
+      value: from === "missing" ? null : (value ?? null),
+    };
+  });
+  values.push({
+    key: null,
+    variable: "KP_CLASSIFICATION_KEY",
+    from: set("KP_CLASSIFICATION_KEY") ? "variable" : "missing",
+    value: null,
+  });
+  return { file: path, values };
+}
+
+// A control character, including tab and line breaks.
+const control = /[\u0000-\u001f\u007f-\u009f]/;
+
+/**
+ * Writes one start value into the configuration file, keeping every
+ * other key, and gives the value as written (`kp config set`,
+ * specification 1.5). Refuses any key not in the table, and a value
+ * that the readers could not use; then nothing is written.
+ */
+export function writeStartValue(
+  target: StartValuesTarget,
+  key: string,
+  value: string,
+): string {
+  if (!(startValueKeys as readonly string[]).includes(key))
+    throw new StartValuesError(
+      `Unknown key. The keys are ${startValueKeys.join(", ")}; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).`,
+    );
+  const checked = checkValue(key as StartValueKey, value);
+  const { path, file } = readFileObject(target);
+  target.writeFile(
+    path,
+    `${JSON.stringify({ ...file, [key]: checked }, null, 2)}\n`,
+  );
+  return checked;
+}
+
+function checkValue(key: StartValueKey, value: string): string {
+  switch (key) {
+    case "webid":
+    case "pod":
+    case "classification.endpoint":
+      return checkAddress(key, value);
+    case "agent":
+      if (!localName.test(value) || reserved.test(value))
+        throw new StartValuesError(
+          "The agent's name may hold lower-case letters, digits and hyphens only.",
+        );
+      return value;
+    case "machine":
+      if (!uuid.test(value))
+        throw new StartValuesError("The machine is no UUID.");
+      return value;
+    case "classification.model": {
+      const model = value.trim();
+      if (model === "" || control.test(model))
+        throw new StartValuesError(
+          "The model's name must be one line of text, not empty.",
+        );
+      return model;
+    }
+  }
+}

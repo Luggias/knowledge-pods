@@ -3,10 +3,13 @@
 import { describe, expect, it } from "vitest";
 import {
   accountHome,
+  checkAddress,
   credentialsPath,
+  describeStartValues,
   readStartValues,
   StartValuesError,
   writeMachine,
+  writeStartValue,
 } from "./config.js";
 
 const home = "/home/julia";
@@ -280,5 +283,203 @@ describe("accountHome", () => {
         throw new Error("ENOENT: no such user");
       }),
     ).toThrow(StartValuesError);
+  });
+});
+
+describe("describeStartValues", () => {
+  it("names the source of every value: the file, a variable, a default or missing", () => {
+    const report = describeStartValues({
+      env: {
+        KP_POD: "https://pod.example/julia/",
+        KP_CLASSIFICATION_MODEL: "",
+        KP_CLASSIFICATION_KEY: "secret-key-value",
+      },
+      platform: "linux",
+      home,
+      readFile: file({
+        webid: "https://pod.example/julia/profile/card#me",
+        pod: "https://elsewhere.example/julia/",
+        "classification.model": "example-model-1",
+      }),
+    });
+
+    expect(report.file).toBe("/home/julia/.config/knowledge-pods/config.json");
+    expect(report.values).toEqual([
+      {
+        key: "webid",
+        variable: "KP_WEBID",
+        from: "file",
+        value: "https://pod.example/julia/profile/card#me",
+      },
+      {
+        key: "pod",
+        variable: "KP_POD",
+        from: "variable",
+        value: "https://pod.example/julia/",
+      },
+      { key: "agent", variable: "KP_AGENT", from: "default", value: "default" },
+      {
+        key: "classification.endpoint",
+        variable: "KP_CLASSIFICATION_ENDPOINT",
+        from: "missing",
+        value: null,
+      },
+      // A variable set to nothing counts as not set, as when reading.
+      {
+        key: "classification.model",
+        variable: "KP_CLASSIFICATION_MODEL",
+        from: "file",
+        value: "example-model-1",
+      },
+      { key: "machine", variable: null, from: "missing", value: null },
+      // The key of the classification is a secret: whether it is set,
+      // never its value (ADR-0013).
+      {
+        key: null,
+        variable: "KP_CLASSIFICATION_KEY",
+        from: "variable",
+        value: null,
+      },
+    ]);
+    expect(JSON.stringify(report)).not.toContain("secret-key-value");
+  });
+
+  it("shows the WebID and the Pod as they are used, written by the URL parser", () => {
+    const report = describeStartValues({
+      env: {},
+      platform: "linux",
+      home,
+      readFile: file({
+        webid: "HTTPS://Pod.Example:443/julia/profile/card#me",
+      }),
+    });
+    expect(report.values[0]?.value).toBe(
+      "https://pod.example/julia/profile/card#me",
+    );
+  });
+});
+
+describe("writeStartValue", () => {
+  const target = (content: object | null) => {
+    const written: { path: string; content: string }[] = [];
+    return {
+      written,
+      env: {},
+      platform: "linux",
+      home,
+      readFile: () => (content === null ? null : JSON.stringify(content)),
+      writeFile: (path: string, text: string) => {
+        written.push({ path, content: text });
+      },
+    };
+  };
+
+  it("writes one key into the file and keeps every other key", () => {
+    const t = target({
+      webid: "https://pod.example/julia/profile/card#me",
+      machine: "0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
+      somethingElse: true,
+    });
+    expect(writeStartValue(t, "pod", "https://pod.example/julia/")).toBe(
+      "https://pod.example/julia/",
+    );
+    expect(t.written).toHaveLength(1);
+    expect(t.written[0]?.path).toBe(
+      "/home/julia/.config/knowledge-pods/config.json",
+    );
+    expect(JSON.parse(t.written[0]?.content ?? "")).toEqual({
+      webid: "https://pod.example/julia/profile/card#me",
+      machine: "0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
+      somethingElse: true,
+      pod: "https://pod.example/julia/",
+    });
+  });
+
+  it("creates the file when there is none", () => {
+    const t = target(null);
+    writeStartValue(t, "agent", "work");
+    expect(JSON.parse(t.written[0]?.content ?? "")).toEqual({ agent: "work" });
+  });
+
+  it("writes the WebID and the Pod as the URL parser writes them", () => {
+    const t = target({});
+    expect(
+      writeStartValue(
+        t,
+        "webid",
+        " HTTPS://Pod.Example:443/julia/profile/card#me ",
+      ),
+    ).toBe("https://pod.example/julia/profile/card#me");
+  });
+
+  it.each([
+    ["an unknown key", "colour", "blue"],
+    [
+      "the key of the classification, which never goes into the file",
+      "KP_CLASSIFICATION_KEY",
+      "k",
+    ],
+    ["a WebID that is no https address", "webid", "ftp://pod.example/julia#me"],
+    [
+      "a WebID on http elsewhere than this machine",
+      "webid",
+      "http://pod.example/julia#me",
+    ],
+    [
+      "a WebID with a password",
+      "webid",
+      "https://julia:pw@pod.example/julia#me",
+    ],
+    ["a Pod with a query", "pod", "https://pod.example/julia/?a"],
+    ["a Pod with a bare fragment", "pod", "https://pod.example/julia/#"],
+    ["an agent name that leaves the folder", "agent", "../work"],
+    ["an agent name Windows keeps for a device", "agent", "con"],
+    ["a machine that is no UUID", "machine", "laptop"],
+    [
+      "an endpoint that is no https address",
+      "classification.endpoint",
+      "ftp://c.example/",
+    ],
+    [
+      "an endpoint with a user name",
+      "classification.endpoint",
+      "https://me@c.example/",
+    ],
+    ["an empty model", "classification.model", "  "],
+    ["a model with a line break", "classification.model", "a\nb"],
+  ])("refuses %s and writes nothing", (_, key, value) => {
+    const t = target({});
+    expect(() => writeStartValue(t, key, value)).toThrow(StartValuesError);
+    expect(t.written).toEqual([]);
+  });
+
+  it("never names the refused value, which may hold a secret", () => {
+    const t = target({});
+    let message = "";
+    try {
+      writeStartValue(t, "webid", "https://julia:hunter2@pod.example/#me");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toContain("hunter2");
+    expect(message).not.toBe("");
+  });
+
+  it("accepts http on this machine, for the local Solid server", () => {
+    const t = target({});
+    expect(writeStartValue(t, "pod", "http://localhost:3000/julia/")).toBe(
+      "http://localhost:3000/julia/",
+    );
+  });
+});
+
+describe("checkAddress", () => {
+  it("is the one rule the command line and the file share", () => {
+    expect(checkAddress("pod", "https://pod.example/julia/")).toBe(
+      "https://pod.example/julia/",
+    );
+    expect(() => checkAddress("pod", "https://pod.example/julia/?")).toThrow(
+      StartValuesError,
+    );
   });
 });
