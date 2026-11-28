@@ -47,18 +47,37 @@ export async function serveOverStdio({
   // server.close() can call back into this function. A failure while
   // closing is swallowed: it would otherwise crash the process with its
   // message on standard error.
+  // What standard output still holds is written before the end: a pipe
+  // on macOS writes later, and an exit would cut an answer off. A reader
+  // that stopped reading is waited for at most `drainMs`.
+  const flushed = () => {
+    if (stdout.writableEnded || stdout.destroyed) return Promise.resolve();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      new Promise<void>((resolve) => {
+        stdout.write("", () => resolve());
+      }),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, drainMs);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  };
   const shutdown = () => {
     ended ??= Promise.resolve().then(async () => {
       await server.close().catch(() => {});
       await close().catch(() => {});
+      await flushed();
       finish();
     });
     return ended;
   };
   // On the end of standard input, wait for running calls, but not longer
   // than `drainMs`; on a signal, close at once.
+  let draining = false;
   const drainThenShutdown = () => {
-    if (ended !== null) return;
+    // `end` and `close` of standard input both call it.
+    if (ended !== null || draining) return;
+    draining = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bound = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, drainMs);

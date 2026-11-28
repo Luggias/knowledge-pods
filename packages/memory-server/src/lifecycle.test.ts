@@ -2,7 +2,7 @@
 // (ADR-0022): the harness closes standard input, sends a signal, or the
 // transport closes itself.
 import { EventEmitter } from "node:events";
-import { PassThrough } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import { defaultRecallSettings } from "@knowledge-pods/memory";
 import { describe, expect, it } from "vitest";
 import { serveOverStdio } from "./lifecycle.js";
@@ -13,6 +13,7 @@ function setUp(
     close?: () => Promise<void>;
     idle?: () => Promise<void>;
     drainMs?: number;
+    stdout?: Writable;
   } = {},
 ) {
   const server = createMemoryServer({
@@ -22,7 +23,7 @@ function setUp(
     startWarnings: [],
   });
   const stdin = new PassThrough();
-  const stdout = new PassThrough();
+  const stdout = options.stdout ?? new PassThrough();
   const signals = new EventEmitter();
   let closed = 0;
   const served = serveOverStdio({
@@ -41,6 +42,38 @@ function setUp(
 }
 
 describe("serveOverStdio", () => {
+  it("ends only once standard output has written what it holds", async () => {
+    // A pipe on macOS writes later: the process must not exit while an
+    // answer still waits in the stream (specification 1.4, "Common
+    // rules": the answers of running calls are given).
+    // The first write waits until `flush`, as on a full pipe; later
+    // ones go through once it has.
+    let flush = () => {};
+    let held = false;
+    const stdout = new Writable({
+      write(_chunk, _encoding, callback) {
+        if (held) return callback();
+        held = true;
+        flush = () => callback();
+      },
+    });
+    const { served, signals } = setUp({ stdout });
+    const { done } = await served;
+    stdout.write("an answer still on its way\n");
+
+    let ended = false;
+    void done.then(() => {
+      ended = true;
+    });
+    signals.emit("SIGTERM");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(ended).toBe(false);
+
+    flush();
+    await done;
+    expect(ended).toBe(true);
+  });
+
   it("shuts down once when the harness closes standard input", async () => {
     const { served, stdin, closed } = setUp();
     const { done } = await served;
