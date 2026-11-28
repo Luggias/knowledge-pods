@@ -70,8 +70,9 @@ push the type check and the tests. CI runs all of them again.
 Once per machine, as the owner: put your WebID and your Pod into
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
 on Windows; `{ "webid": "...", "pod": "..." }`,
-or the variables `KP_WEBID` and `KP_POD`; `kp config set` follows with
-#164), then run `kp owner login`, `kp init` and `kp agent add --default`
+or the variables `KP_WEBID` and `KP_POD`, or `kp config set webid <WebID>`
+and `kp config set pod <URL>`; `kp config show` prints them and where
+each comes from), then run `kp owner login`, `kp init` and `kp agent add --default`
 (specification 1.5). Then build the
 packages with `npm run build` and add the memory server to a project:
 

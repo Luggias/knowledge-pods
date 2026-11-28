@@ -348,11 +348,7 @@ export function writeStartValue(
   key: string,
   value: string,
 ): string {
-  if (!(startValueKeys as readonly string[]).includes(key))
-    throw new StartValuesError(
-      `Unknown key. The keys are ${startValueKeys.join(", ")}; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).`,
-    );
-  const checked = checkValue(key as StartValueKey, value);
+  const checked = checkStartValue(key, value);
   const { path, file } = readFileObject(target);
   target.writeFile(
     path,
@@ -361,7 +357,20 @@ export function writeStartValue(
   return checked;
 }
 
-function checkValue(key: StartValueKey, value: string): string {
+/** Whether `key` is a key of the configuration file. */
+export function isStartValueKey(key: string): key is StartValueKey {
+  return (startValueKeys as readonly string[]).includes(key);
+}
+
+/**
+ * Checks a start value as `writeStartValue` would write it, without
+ * writing; gives it in the form written. Throws StartValuesError.
+ */
+export function checkStartValue(key: string, value: string): string {
+  if (!isStartValueKey(key))
+    throw new StartValuesError(
+      `Unknown key. The keys are ${startValueKeys.join(", ")}; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).`,
+    );
   switch (key) {
     case "webid":
     case "pod":

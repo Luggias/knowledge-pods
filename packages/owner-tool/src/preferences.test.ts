@@ -149,6 +149,17 @@ test.each([
   ["an endpoint that is no address", "endpoint", "not an address"],
   ["an endpoint Turtle cannot hold", "endpoint", "https://c.example/a b"],
   ["an empty model", "model", ""],
+  ["an endpoint on another scheme", "endpoint", "ftp://c.example/v1"],
+  [
+    "an endpoint with a user and password",
+    "endpoint",
+    "https://me:pw@c.example/v1",
+  ],
+  [
+    "an endpoint on http elsewhere than this machine",
+    "endpoint",
+    "http://c.example/v1",
+  ],
 ])("%s is refused before anything is sent", async (_, key, value) => {
   let sent = false;
   const spy: typeof fetch = () => {

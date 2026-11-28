@@ -26,13 +26,18 @@ import {
   issuerOrigin,
   printable,
   readIssuer,
+  setClassification,
   setUpPod,
   type Account,
   type AccountFailure,
 } from "@knowledge-pods/owner-tool";
 import {
   checkAddress,
+  checkStartValue,
   credentialsPath,
+  describeStartValues,
+  isStartValueKey,
+  writeStartValue,
   deleteOwner,
   KeychainError,
   readOwner,
@@ -594,6 +599,113 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   }
 }
 
+// kp config show (specification 1.5): every start value, its source,
+// and of the classification key only whether it is set.
+function configShow(deps: Deps): { result: object; exit: number } {
+  const report = describeStartValues(deps);
+  deps.err(`Start values, from ${report.file} and the variables:`);
+  for (const entry of report.values) {
+    const name = entry.key ?? entry.variable ?? "";
+    const value =
+      entry.key === null
+        ? entry.from === "missing"
+          ? ""
+          : "set"
+        : (entry.value ?? "");
+    deps.out(
+      `${name.padEnd(24)} ${value}${value === "" ? "" : " "}(${entry.from})`,
+    );
+  }
+  return { result: report, exit: 0 };
+}
+
+const variableOfKey: Record<string, string> = {
+  webid: "KP_WEBID",
+  pod: "KP_POD",
+  agent: "KP_AGENT",
+  "classification.endpoint": "KP_CLASSIFICATION_ENDPOINT",
+  "classification.model": "KP_CLASSIFICATION_MODEL",
+};
+
+// kp config set (specification 1.5): one key into the file; the
+// classification first into the Pod's preferences, signed in as the
+// person, so that a failed sign-in or write changes nothing here, and
+// a stop between the two leaves them differing, which holds items back
+// (ADR-0039).
+async function configSet(
+  deps: Deps,
+  key: string,
+  value: string,
+): Promise<{ result: object; exit: number }> {
+  if (!isStartValueKey(key))
+    throw new CliError(
+      "config-key-unknown",
+      "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).",
+    );
+  const checked = checkStartValue(key, value);
+  let inPod = false;
+  if (key === "classification.endpoint" || key === "classification.model") {
+    const values = readStartValues(deps);
+    const webId = startValue(values, "webid");
+    const pod = podRoot(startValue(values, "pod"));
+    const session = await signInAsOwner(deps.keychain, webId);
+    try {
+      const options = {
+        kp: `${pod}knowledge-pods/`,
+        key: key === "classification.endpoint" ? "endpoint" : "model",
+        value: checked,
+      } as const;
+      let written = await setClassification(session.fetch, options);
+      // Read and compared again once (specification 1.5, Errors).
+      if (written.status === "changed-elsewhere")
+        written = await setClassification(session.fetch, options);
+      switch (written.status) {
+        case "written":
+          break;
+        case "missing":
+          throw new CliError(
+            "preferences-missing",
+            "The Pod has no preferences document. Run kp init first.",
+          );
+        case "invalid":
+          throw new CliError(
+            "preferences-invalid",
+            "The preferences document in the Pod is no Turtle; nothing was changed. Run kp settings show.",
+          );
+        case "changed-elsewhere":
+          throw new CliError(
+            "changed-elsewhere",
+            "Changed on another device; run the command again.",
+          );
+        case "not-confirmed":
+          throw new CliError(
+            "not-confirmed",
+            "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again.",
+          );
+        default:
+          throw new CliError(
+            written.status,
+            `The preferences document could not be written (${written.status}).`,
+          );
+      }
+      inPod = true;
+    } finally {
+      await session.close();
+    }
+  }
+  writeStartValue(deps, key, checked);
+  const file = describeStartValues(deps).file;
+  deps.err(
+    `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
+  );
+  const variable = variableOfKey[key];
+  if (variable !== undefined && (deps.env[variable] ?? "") !== "")
+    deps.err(
+      `${variable} is set and overrides ${key} on this machine until it is unset.`,
+    );
+  return { result: { key, value: checked, file, pod: inPod }, exit: 0 };
+}
+
 // The code and message of a failure; never a secret (the messages of
 // the libraries name none).
 function failure(error: unknown): { code: string; message: string } {
@@ -705,6 +817,24 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+
+  const config = program
+    .command("config")
+    .description("Show and set the start values on this machine");
+  config
+    .command("show")
+    .description("Print every start value and where it comes from")
+    .option("--json", "print one JSON object")
+    .action(action(() => Promise.resolve(configShow(deps))));
+  config
+    .command("set")
+    .description("Write a start value into the configuration file")
+    .argument("<key>")
+    .argument("<value>")
+    .option("--json", "print one JSON object")
+    .action((key: string, value: string, options: Record<string, unknown>) =>
+      action(() => configSet(deps, key, value))(options),
+    );
 
   try {
     await program.parseAsync(argv, { from: "user" });

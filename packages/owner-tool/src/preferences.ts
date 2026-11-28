@@ -45,8 +45,10 @@ export async function setClassification(
   options: { kp: string; key: "endpoint" | "model"; value: string },
 ): Promise<ClassificationWrite> {
   const { kp, key, value } = options;
-  if (key === "endpoint" && (!URL.canParse(value) || notInIri.test(value)))
-    throw new TypeError("the classification endpoint must be an address");
+  if (key === "endpoint" && !isEndpoint(value))
+    throw new TypeError(
+      "the classification endpoint must be an https address (http only on this machine) with no user name or password",
+    );
   if (key === "model" && value.trim() === "")
     throw new TypeError("the classification model must not be empty");
 
@@ -89,6 +91,22 @@ export async function setClassification(
   return parsed.status === "ok" && parsed.classification[key] === object.value
     ? { status: "written" }
     : { status: "not-confirmed" };
+}
+
+// The content to classify goes to the endpoint, and every agent reads
+// the preferences: https, or http on this machine only, and no user name
+// or password, whose secret would then lie in the Pod (ADR-0013 keeps
+// the key in a variable only). The rule of the start values
+// (specification 1.5), kept here too, as this library writes the Pod.
+function isEndpoint(value: string): boolean {
+  if (!URL.canParse(value) || notInIri.test(value)) return false;
+  const parsed = new URL(value);
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  return (
+    (parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) &&
+    parsed.username === "" &&
+    parsed.password === ""
+  );
 }
 
 function serialise(quads: Quad[], base: string): Promise<string> {

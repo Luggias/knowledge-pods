@@ -1129,3 +1129,149 @@ async function revoke(credentials: Credentials): Promise<void> {
   await deleteClientCredentials(fetch, login.account, credentials.resource);
   await accountLogout(fetch, login.account);
 }
+
+// kp config show and kp config set (task #164; specification 1.5,
+// "Start values"; ADR-0039).
+const fileOf = (h: Harness) =>
+  JSON.parse(h.files.get(configPath) ?? "{}") as Record<string, unknown>;
+
+test("kp config show names every start value and where it comes from", async () => {
+  const h = harness({
+    config: { webid: member.webId, "classification.model": "example-model-1" },
+    env: {
+      KP_POD: "https://pod.example/julia/",
+      KP_CLASSIFICATION_KEY: "k-123",
+    },
+  });
+
+  expect(await run(["config", "show", "--json"], h.deps)).toBe(0);
+  const shown = JSON.parse(h.out.at(-1) ?? "") as {
+    file: string;
+    values: { key: string | null; variable: string | null; from: string }[];
+  };
+  expect(shown.file).toBe(configPath);
+  expect(shown.values.map((v) => [v.key ?? v.variable, v.from])).toEqual([
+    ["webid", "file"],
+    ["pod", "variable"],
+    ["agent", "default"],
+    ["classification.endpoint", "missing"],
+    ["classification.model", "file"],
+    ["machine", "missing"],
+    ["KP_CLASSIFICATION_KEY", "variable"],
+  ]);
+  expect(h.out.join("\n")).not.toContain("k-123");
+
+  const text = harness({ config: { webid: member.webId } });
+  expect(await run(["config", "show"], text.deps)).toBe(0);
+  expect(text.out.join("\n")).toMatch(/webid .*\(file\)/);
+  expect(text.out.join("\n")).toMatch(/pod +\(missing\)/);
+});
+
+test("kp config set writes one key and keeps the others", async () => {
+  const machine = "0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35";
+  const h = harness({ config: { webid: member.webId, machine } });
+
+  expect(
+    await run(["config", "set", "pod", "https://Pod.Example/julia/"], h.deps),
+  ).toBe(0);
+  expect(fileOf(h)).toEqual({
+    webid: member.webId,
+    machine,
+    pod: "https://pod.example/julia/",
+  });
+});
+
+test("kp config set says when a variable overrides the key on this machine", async () => {
+  const h = harness({ env: { KP_POD: "https://other.example/x/" } });
+  expect(
+    await run(["config", "set", "pod", "https://pod.example/julia/"], h.deps),
+  ).toBe(0);
+  expect(h.err.join("\n")).toContain("KP_POD");
+});
+
+test.each([
+  ["an unknown key", ["colour", "blue"], "config-key-unknown"],
+  [
+    "a value a reader could not use",
+    ["webid", "https://julia:hunter2@pod.example/#me"],
+    "start-value-invalid",
+  ],
+])("kp config set refuses %s and writes nothing", async (_, args, code) => {
+  const h = harness({ config: { webid: member.webId } });
+  expect(await run(["config", "set", ...args, "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({ error: { code } });
+  expect(fileOf(h)).toEqual({ webid: member.webId });
+  expect(h.out.join("\n")).not.toContain("hunter2");
+});
+
+test("kp config set of the classification writes the Pod's preferences, then the file", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+
+  expect(
+    await run(
+      ["config", "set", "classification.model", "example-model-2"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(fileOf(h)["classification.model"]).toBe("example-model-2");
+  const preferences = await signInWith(stored(h), "test").then(
+    async (session) => {
+      try {
+        const response = await session.fetch(
+          `${pod}knowledge-pods/settings/preferences.ttl`,
+        );
+        return await response.text();
+      } finally {
+        await session.close();
+      }
+    },
+  );
+  expect(preferences).toContain("example-model-2");
+  await revoke(stored(h));
+});
+
+test("kp config set of the classification without a login changes nothing", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  expect(
+    await run(
+      ["config", "set", "classification.model", "example-model-2", "--json"],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+    error: { code: "not-signed-in" },
+  });
+  expect(fileOf(h)["classification.model"]).toBeUndefined();
+});
+
+test("kp config set of the classification before kp init says to set up the Pod first", async () => {
+  const h = harness({
+    config: { webid: member.webId, pod: await newPod() },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+
+  expect(
+    await run(
+      [
+        "config",
+        "set",
+        "classification.endpoint",
+        "https://c.example/v1",
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+    error: { code: "preferences-missing" },
+  });
+  expect(fileOf(h)["classification.endpoint"]).toBeUndefined();
+  await revoke(stored(h));
+});
