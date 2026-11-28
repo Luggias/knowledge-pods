@@ -234,3 +234,19 @@ test("a list on an outdated version changes nothing", async () => {
     }),
   ).toEqual({ status: "changed-elsewhere" });
 });
+
+test("a grant whose fragment the owner tool would not write makes the record invalid", async () => {
+  const kp = await appFolder();
+  const put = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+      `<#g_1> a kp:Grant ; kp:topic "food" ; kp:person <${accounts.reader.webId}> ; kp:grantState kp:granted .`,
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({
+    status: "invalid",
+  });
+});

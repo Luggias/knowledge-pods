@@ -240,12 +240,11 @@ async function aclState(
   const acl = await readTopicAcl(fetchFn, folder);
   if (acl.status === "ok") {
     if (acl.etag === null) return stopped("acl", { status: "no-version" });
-    const aclUrl = `${folder}.acl`;
     return {
       access: {
         owner: target.owner,
-        agents: blockAgents(acl.turtle, aclUrl, "agents"),
-        readers: blockAgents(acl.turtle, aclUrl, "individual"),
+        agents: blockAgents(acl.turtle, acl.url, "agents"),
+        readers: blockAgents(acl.turtle, acl.url, "individual"),
       },
       basedOn: { etag: acl.etag },
     };
@@ -334,7 +333,7 @@ async function changeDirectory(
     if (written.status !== "changed-elsewhere")
       return stopped("grant-directory", written);
   }
-  return stopped("grant-directory", { status: "busy" });
+  return stopped("grant-directory", { status: "shared-list-busy" });
 }
 
 // ----------------------------------------------------------------- items
@@ -491,6 +490,28 @@ export async function keepPrivate(
   return moveToPrivate(fetchFn, at.kp, stored, "declined");
 }
 
+// Two JSON documents alike, whatever the order of their keys.
+function sameJson(a: string, b: string): boolean {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .sort(([x], [y]) => x.localeCompare(y))
+              .map(([k, v]) => [k, sorted(v)]),
+          )
+        : value;
+  try {
+    return (
+      JSON.stringify(sorted(JSON.parse(a))) ===
+      JSON.stringify(sorted(JSON.parse(b)))
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function moveToPrivate(
   fetchFn: typeof fetch,
   kp: string,
@@ -500,15 +521,19 @@ async function moveToPrivate(
   const moved: MemoryItem = { ...stored.item, confirmation };
   delete moved.releasedAt;
   const target = `${kp}memory/private/${itemFileName(stored.item.identifier)}`;
-  const written = await write(fetchFn, target, JSON.stringify(moved), {
+  const body = JSON.stringify(moved);
+  const written = await write(fetchFn, target, body, {
     contentType: jsonLd,
     ifNoneMatch: "*",
   });
-  // There already from a run that stopped after this write.
   if (written.status !== "written" && written.status !== "changed-elsewhere")
     return stopped("keep-private", written);
   const back = await read(fetchFn, target, { accept: jsonLd });
   if (back.status !== "ok") return stopped("keep-private", back);
+  // There already: from a run that stopped after this write, or something
+  // else, which is never overwritten and keeps the original where it is.
+  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+    return stopped("keep-private", { status: "target-exists" });
   const gone = await remove(
     fetchFn,
     stored.url,
@@ -547,6 +572,12 @@ async function moveArrivals(
     });
     if (written.status !== "written" && written.status !== "changed-elsewhere")
       return stopped("review", written);
+    if (written.status === "changed-elsewhere") {
+      const there = await read(fetchFn, target);
+      if (there.status !== "ok") return stopped("review", there);
+      if (there.body !== stray.body)
+        return stopped("review", { status: "target-exists" });
+    }
     const gone = await remove(
       fetchFn,
       stray.url,
@@ -562,6 +593,29 @@ async function moveArrivals(
 
 const sameGrant = (g: Grant, target: ShareTarget) =>
   g.topic === target.topic && g.person === target.contact.person;
+
+// No record while an ACL of a shared topic grants a reader: the record
+// was lost, and a count from an empty record would name fewer people
+// than read (ADR-0044, invariant 1). Nothing is granted until it is put
+// right.
+async function recordMissing(
+  fetchFn: typeof fetch,
+  target: ShareTarget,
+  before: AclState,
+): Promise<ShareStop | null> {
+  const record = await readSharingRecord(fetchFn, target.kp);
+  if (record.status !== "none") return null;
+  const lost = stopped("record", { status: "record-missing" });
+  if (before.access.readers.length > 0) return lost;
+  const listed = await readSharedTopicsList(fetchFn, target.kp);
+  if (listed.status !== "ok") return null;
+  for (const entry of listed.entries) {
+    const state = await aclState(fetchFn, { ...target, topic: entry.topic });
+    if ("status" in state) return state;
+    if (state.access.readers.length > 0) return lost;
+  }
+  return null;
+}
 
 /**
  * Shares `topic` with a contact (`kp share add --contact`). For the
@@ -581,8 +635,12 @@ export async function shareAdd(
 
   const before = await aclState(fetchFn, target);
   if ("status" in before) return before;
+  const missing = await recordMissing(fetchFn, target, before);
+  if (missing !== null) return missing;
   const granting = new Set([target.contact.person, ...target.contact.agents]);
-  const othersRead = before.access.readers.filter((r) => !granting.has(r));
+  const othersRead = before.access.readers.filter(
+    (r) => !granting.has(r) && !before.access.agents.includes(r),
+  );
   const aclGrants = [...granting].every((r) =>
     before.access.readers.includes(r),
   );
@@ -622,9 +680,11 @@ export async function shareAdd(
       (g) => g.topic === target.topic && g.state === "granted" && g !== own,
     );
 
-  if (!aclGrants) {
-    // Step 2: the entry, and for a first reader the topic with it, in one
-    // write (the review's step 1).
+  // Step 2: the entry, and for a first reader the topic with it, in one
+  // write (the review's step 1). Also when the ACL grants the contact
+  // already (a stopped run, or a hand edit): the grant is new to the
+  // count then.
+  if (!aclGrants || own?.state !== "granted") {
     const entered = await updateList(fetchFn, target.kp, "list", (entries) =>
       withEntry(
         entries,
@@ -637,7 +697,9 @@ export async function shareAdd(
       ),
     );
     if (!Array.isArray(entered)) return entered;
+  }
 
+  if (!aclGrants) {
     if (firstReader) {
       // Review steps 2 to 4: items that meet a rule and are not released.
       const found = await pendingItems(fetchFn, target.kp, target.topic);
@@ -686,23 +748,23 @@ export async function shareAdd(
       // Review step 5: the list still names the topic, and the grant is
       // still `adding`.
       const listed = await readSharedTopicsList(fetchFn, target.kp);
+      if (listed.status === "invalid" || listed.status === "none")
+        return stopped("review", { status: `list-${listed.status}` });
+      if (listed.status !== "ok") return stopped("review", listed);
       const record = await readSharingRecord(fetchFn, target.kp);
-      const entry =
-        listed.status === "ok"
-          ? listed.entries.find((e) => e.topic === target.topic)
-          : undefined;
-      const still =
-        record.status === "ok"
-          ? record.grants.find((g) => sameGrant(g, target))
-          : undefined;
+      if (record.status === "invalid")
+        return stopped("review", { status: "record-invalid" });
+      if (record.status === "none")
+        return stopped("review", { status: "record-missing" });
+      if (record.status !== "ok") return stopped("review", record);
+      const entry = listed.entries.find((e) => e.topic === target.topic);
+      const still = record.grants.find((g) => sameGrant(g, target));
       if (
         entry === undefined ||
         still?.state !== "adding" ||
         (entry.individual !== null &&
           entry.individual <
-            (record.status === "ok"
-              ? record.grants.filter((g) => g.topic === target.topic).length
-              : 0))
+            record.grants.filter((g) => g.topic === target.topic).length)
       )
         return stopped("review", { status: "review-changed" });
     }
@@ -762,13 +824,17 @@ export async function shareRemove(
   target: ShareTarget,
 ): Promise<ShareRemoveResult> {
   checkTarget(target);
-  // Step 1.
-  const grants = await updateRecord(fetchFn, target.kp, "record", (all) =>
+  // Step 1. A record that is not valid stops no removal: it goes on from
+  // the ACL, and the entry becomes "readers not known".
+  const recorded = await updateRecord(fetchFn, target.kp, "record", (all) =>
     all.map((g) =>
       sameGrant(g, target) ? { ...g, state: "removing" as const } : g,
     ),
   );
-  if (!Array.isArray(grants)) return grants;
+  const invalid =
+    !Array.isArray(recorded) && recorded.reason === "record-invalid";
+  if (!Array.isArray(recorded) && !invalid) return recorded;
+  const grants = Array.isArray(recorded) ? recorded : [];
   const own = grants.find((g) => sameGrant(g, target));
   const leaving = new Set([
     target.contact.person,
@@ -776,12 +842,22 @@ export async function shareRemove(
     ...(own?.agents ?? []),
   ]);
 
-  // Step 2.
+  // Step 2: every block that is no group block; `#owner` names the
+  // owner alone whenever it is written.
   const state = await aclState(fetchFn, target);
   if ("status" in state) return state;
   const readers = state.access.readers.filter((r) => !leaving.has(r));
-  if (readers.length !== state.access.readers.length) {
-    const acl = await writeReaders(fetchFn, target, state, readers);
+  const agents = state.access.agents.filter((a) => !leaving.has(a));
+  if (
+    readers.length !== state.access.readers.length ||
+    agents.length !== state.access.agents.length
+  ) {
+    const acl = await writeReaders(
+      fetchFn,
+      target,
+      { ...state, access: { ...state.access, agents } },
+      readers,
+    );
     if (acl !== null) return acl;
   }
 
@@ -795,6 +871,20 @@ export async function shareRemove(
       false,
     );
     if (directory !== null) return directory;
+  }
+
+  if (invalid) {
+    // Step 4 without a record to count: nobody left, the topic leaves
+    // the list; else its readers are not known.
+    const entered = await updateList(fetchFn, target.kp, "list", (entries) => {
+      const current = entries.find((e) => e.topic === target.topic);
+      if (current === undefined) return entries;
+      if (readers.length === 0 && current.groups.length === 0)
+        return entries.filter((e) => e.topic !== target.topic);
+      return withEntry(entries, { ...current, individual: null });
+    });
+    if (!Array.isArray(entered)) return entered;
+    return { status: "removed", hadGrant: false };
   }
 
   if (own === undefined) return { status: "removed", hadGrant: false };
@@ -824,39 +914,84 @@ export async function shareRemove(
   return { status: "removed", hadGrant: true };
 }
 
+export interface StoppedDone {
+  status: "done";
+  /** Grants this run completed. */
+  completed: number;
+  /**
+   * First readers whose ACL grants them while the review before the
+   * first reader is not finished (`review-unfinished`): what arrived
+   * meanwhile was moved away; `kp share add` for them completes it.
+   */
+  reviewUnfinished: { topic: string; person: string }[];
+}
+
+async function readGrants(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<Grant[] | ShareStop> {
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "none") return [];
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status !== "ok") return stopped("record", record);
+  return record.grants;
+}
+
 /**
- * What every run completes before its own change (specification 1.5,
- * "Any run"): every grant `removing` first, then every grant `adding`
- * whose ACL already grants the contact. Asks nothing.
+ * What every run completes before its own change, asking nothing
+ * (specification 1.5, "Any run"): every grant `removing` first; then
+ * every grant `adding` whose ACL grants the contact and all the agents
+ * it names, from step 4. For a topic's first reader that is only the
+ * review's step 6, and the grant stays `adding` until `kp share add`.
  */
 export async function completeStopped(
   fetchFn: typeof fetch,
   options: { kp: string; owner: string },
-): Promise<{ status: "done"; completed: number } | ShareStop> {
-  const record = await readSharingRecord(fetchFn, options.kp);
-  if (record.status === "none") return { status: "done", completed: 0 };
-  if (record.status === "invalid")
-    return stopped("record", { status: "record-invalid" });
-  if (record.status !== "ok") return stopped("record", record);
-  let completed = 0;
+): Promise<StoppedDone | ShareStop> {
+  const done: StoppedDone = {
+    status: "done",
+    completed: 0,
+    reviewUnfinished: [],
+  };
   const targetOf = (g: Grant): ShareTarget => ({
     kp: options.kp,
     owner: options.owner,
     topic: g.topic,
     contact: { person: g.person, agents: g.agents },
   });
-  for (const g of record.grants.filter((g) => g.state === "removing")) {
+  const first = await readGrants(fetchFn, options.kp);
+  if (!Array.isArray(first)) return first;
+  for (const g of first.filter((g) => g.state === "removing")) {
     const removed = await shareRemove(fetchFn, targetOf(g));
     if (removed.status !== "removed") return removed;
-    completed += 1;
+    done.completed += 1;
   }
-  for (const g of record.grants.filter((g) => g.state === "adding")) {
+  const grants = await readGrants(fetchFn, options.kp);
+  if (!Array.isArray(grants)) return grants;
+  for (const g of grants.filter((g) => g.state === "adding")) {
     const state = await aclState(fetchFn, targetOf(g));
     if ("status" in state) return state;
-    if (!state.access.readers.includes(g.person)) continue;
+    const named = [g.person, ...g.agents];
+    if (!named.every((r) => state.access.readers.includes(r))) continue;
+    const firstReader =
+      state.access.readers.every(
+        (r) => named.includes(r) || state.access.agents.includes(r),
+      ) &&
+      !grants.some(
+        (o) => o.topic === g.topic && o.state === "granted" && o !== g,
+      );
+    if (firstReader) {
+      const moved = await moveArrivals(fetchFn, options.kp, g.topic);
+      if (typeof moved !== "number") return moved;
+      done.reviewUnfinished.push({ topic: g.topic, person: g.person });
+      continue;
+    }
     const added = await shareAdd(fetchFn, targetOf(g));
-    if (added.status !== "shared") return stopped("record", added);
-    completed += 1;
+    if (added.status === "stopped") return added;
+    if (added.status !== "shared")
+      return stopped("record", { status: added.status });
+    done.completed += 1;
   }
-  return { status: "done", completed };
+  return done;
 }

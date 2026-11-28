@@ -39,7 +39,7 @@ export type TopicAclRead =
    * sends one); then no write can be based on this version, and the
    * owner tool reports it instead of writing without a condition.
    */
-  | { status: "ok"; turtle: string; etag: string | null }
+  | { status: "ok"; url: string; turtle: string; etag: string | null }
   /** The topic has no ACL of its own and inherits `memory/.acl`. */
   | { status: "none" }
   /** The server names no ACL directly in the topic container. */
@@ -234,7 +234,12 @@ export async function readTopicAcl(
   // A body in another format is no ACL this code can read or base a
   // write on.
   if (!result.contentType.includes(turtleType)) return { status: "not-turtle" };
-  return { status: "ok", turtle: result.body, etag: result.etag };
+  return {
+    status: "ok",
+    url: address.url,
+    turtle: result.body,
+    etag: result.etag,
+  };
 }
 
 /**

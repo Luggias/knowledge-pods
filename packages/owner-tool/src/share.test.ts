@@ -20,7 +20,12 @@ import {
   shareAdd,
   shareRemove,
 } from "./share.js";
-import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+import {
+  readSharedTopicsList,
+  readSharingRecord,
+  writeSharedTopicsList,
+  writeSharingRecord,
+} from "./sharing.js";
 
 const base = inject("solidServerUrl");
 const accounts = inject("solidAccounts");
@@ -505,4 +510,264 @@ test("what arrives in the topic after the ACL and is no item is moved away befor
   expect(await status(sessions.owner, `${kp}memory/private/late.txt`)).toBe(
     200,
   );
+});
+
+// ---- second part of the tests, from the first review of this branch
+
+// The owner's own session, to hand-edit an ACL as a person might.
+async function patchAcl(kp: string, body: string) {
+  const response = await sessions.owner.fetch(`${kp}memory/food/.acl`, {
+    method: "PATCH",
+    headers: { "content-type": "text/n3" },
+    body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>. @prefix acl: <http://www.w3.org/ns/auth/acl#>. ${body}`,
+  });
+  await response.body?.cancel();
+  expect(response.ok).toBe(true);
+}
+
+test("a removal takes the contact's agent out of #agents as well, where a hand edit put it", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#agents> acl:agent <${agents.reader.webId}>. }.`,
+  );
+
+  expect(await shareRemove(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "removed",
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("with a record that is not valid, a removal goes on from the ACL and an addition is refused", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  const broken = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<<< no turtle",
+  });
+  await broken.body?.cancel();
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp, bob))).toMatchObject({
+    status: "stopped",
+    reason: "record-invalid",
+  });
+  expect(await shareRemove(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "removed",
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("with no record while an ACL grants a reader, no addition grants anything", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  const gone = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp, bob))).toMatchObject({
+    status: "stopped",
+    reason: "record-missing",
+  });
+  expect(await status(sessions.member, `${kp}memory/food/`)).toBe(403);
+});
+
+test("a contact the ACL grants by hand, without a grant, gets the entry written", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${amelia.person}>, <${agents.reader.webId}>. }.`,
+  );
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "shared",
+  });
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: 2 });
+});
+
+test("any run does not add an agent a hand edit left out of the ACL", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  // A grant adding, and an ACL that names only the WebID.
+  const record = await readSharingRecord(sessions.owner.fetch, kp);
+  if (record.status !== "ok" || record.etag === null) throw new Error("record");
+  await writeSharingRecord(sessions.owner.fetch, {
+    kp,
+    grants: [
+      ...record.grants,
+      {
+        id: "g-hand",
+        topic: "food",
+        person: amelia.person,
+        agents: amelia.agents,
+        state: "adding",
+      },
+    ],
+    basedOn: { etag: record.etag },
+  });
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agent <${amelia.person}>. }.`,
+  );
+
+  await completeStopped(sessions.owner.fetch, {
+    kp,
+    owner: accounts.owner.webId,
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("any run completes a later reader stopped after the ACL write", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  expect(
+    await completeStopped(sessions.owner.fetch, {
+      kp,
+      owner: accounts.owner.webId,
+    }),
+  ).toMatchObject({ status: "done", completed: 1, reviewUnfinished: [] });
+  expect(await grantsOf(kp)).toMatchObject([
+    { state: "granted" },
+    { state: "granted" },
+  ]);
+});
+
+test("any run leaves a first reader stopped after the ACL write unfinished, after moving arrivals away", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  const late = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Late.",
+  });
+
+  expect(
+    await completeStopped(sessions.owner.fetch, {
+      kp,
+      owner: accounts.owner.webId,
+    }),
+  ).toMatchObject({
+    status: "done",
+    reviewUnfinished: [{ topic: "food", person: amelia.person }],
+  });
+  expect(await grantsOf(kp)).toMatchObject([{ state: "adding" }]);
+  expect(
+    await status(
+      sessions.readerAgent,
+      `${kp}memory/food/${itemFileName(late)}`,
+    ),
+  ).toBe(404);
+  // kp share add for the contact completes it.
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "shared",
+  });
+  expect(await grantsOf(kp)).toMatchObject([{ state: "granted" }]);
+});
+
+test("a first reader completed after the ACL write moves an item that meets a rule away as waiting", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  const late = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Late.",
+  });
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "shared",
+    movedAway: 1,
+  });
+  const moved = await sessions.owner.fetch(
+    `${kp}memory/private/${itemFileName(late)}`,
+  );
+  expect(((await moved.json()) as { confirmation?: string }).confirmation).toBe(
+    "waiting",
+  );
+});
+
+test("declined items are moved before any item is released", async () => {
+  const kp = await appFolder();
+  const released = await item(kp, "food", {
+    sensitivity: "medium",
+    content: "Noon.",
+  });
+  const kept = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Allergy.",
+  });
+  const order: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (init?.method === "PUT" && url.includes("/memory/")) order.push(url);
+    return sessions.owner.fetch(input, init);
+  };
+  await shareAdd(recording, {
+    ...target(kp),
+    decide: () =>
+      Promise.resolve({ [released]: "release", [kept]: "keep-private" }),
+  });
+  const privateAt = order.findIndex((u) => u.includes("/memory/private/"));
+  const releaseAt = order.findIndex((u) =>
+    u.endsWith(`/memory/food/${itemFileName(released)}`),
+  );
+  expect(privateAt).toBeGreaterThanOrEqual(0);
+  expect(privateAt).toBeLessThan(releaseAt);
+});
+
+test("a review whose topic left the list meanwhile grants nothing", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Allergy.",
+  });
+  const result = await shareAdd(sessions.owner.fetch, {
+    ...target(kp),
+    decide: async () => {
+      // Another device cancels the review while the owner answers.
+      const list = await readSharedTopicsList(sessions.owner.fetch, kp);
+      if (list.status !== "ok" || list.etag === null) throw new Error("list");
+      await writeSharedTopicsList(sessions.owner.fetch, {
+        kp,
+        entries: [],
+        basedOn: { etag: list.etag },
+      });
+      return { [id]: "release" };
+    },
+  });
+  expect(result).toMatchObject({ status: "stopped", at: "review" });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("an item already in private that differs is not overwritten, and the original stays", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, "food", { sensitivity: "high", content: "New." });
+  const other = await sessions.owner.fetch(
+    `${kp}memory/private/${itemFileName(id)}`,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body: JSON.stringify({ something: "else" }),
+    },
+  );
+  await other.body?.cancel();
+  expect(
+    await keepPrivate(sessions.owner.fetch, {
+      kp,
+      topic: "food",
+      identifier: id,
+    }),
+  ).toMatchObject({ status: "stopped", reason: "target-exists" });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(id)}`),
+  ).toBe(200);
 });

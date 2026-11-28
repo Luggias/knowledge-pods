@@ -81,7 +81,12 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
   }
   const grants: Grant[] = [];
   for (const [subject, own] of bySubject) {
-    if (!subject.startsWith(`${url}#`)) return null;
+    // Only a fragment the owner tool itself would write (`newGrantId`).
+    if (
+      !subject.startsWith(`${url}#`) ||
+      !/^[A-Za-z0-9-]{1,64}$/.test(subject.slice(url.length + 1))
+    )
+      return null;
     const of = (local: string) =>
       own.filter((q) => q.predicate.value === `${kpNs}${local}`);
     const type = own.filter((q) => q.predicate.value === rdfType);
