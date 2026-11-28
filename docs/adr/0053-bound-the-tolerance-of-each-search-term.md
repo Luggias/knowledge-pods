@@ -1,5 +1,5 @@
 ---
-summary: A search term matches by prefix only from 3 letters and fuzzily only from 5 letters, by 30 percent of its letters but at most 2, so that neither a flood of short terms nor a few long ones makes the search of recall slow; amends the settings of ADR-0036.
+summary: A search term matches by prefix only from 3 letters, and fuzzily only from 5 letters, then by up to 2 letters, so that no query the model sends makes the search of recall slow or memory-hungry the way short prefixes and long fuzzy terms did; amends the settings of ADR-0036.
 read_when:
   - Changing the settings of the search behind recall or the check before a write.
   - Bounding the time or memory a query from the model may cost (#137).
@@ -15,17 +15,17 @@ read_when:
 ## Context and problem statement
 
 ADR-0036 sets the search of `recall` to match every term by prefix and
-fuzzily by 30 percent of its letters. MiniSearch then lets a term
-differ by up to 6 letters (its default `maxFuzzy`). The query comes
-from the model, and the index is built anew per request (ADR-0017).
-In the review of PR #155, 500 one-letter terms took 6 s and 1.6 GB at
-5,000 items; a bound of 64 distinct terms followed (specification
-1.4, PR #171). Its review showed that the bound caps the number of
-terms, not the cost of each: a one-letter term matched by prefix
-meets a large part of the index, and a term of 20 letters matched by
-up to 6 letters meets many variants. With a large vocabulary, 47
-accepted terms of 20 letters took longer than 345 short terms the
-bound refuses.
+fuzzily with 0.3. MiniSearch lets a term differ by
+`Math.min(maxFuzzy, Math.round(length * fuzzy))` letters, with
+`maxFuzzy` 6 by default: 1 letter for terms of 2 to 4 letters, 2 for 5
+to 8, 3 for 9 to 11, up to 6 from 19 letters. The query comes from the
+model, and the index is built anew per request (ADR-0017). In the
+review of PR #155, 500 one-letter terms took 6 s and 1.6 GB at 5,000
+items. A bound of 64 distinct terms is proposed in PR #171 (open). It
+caps the number of terms, not the cost of each: a short term matched
+by prefix meets a large part of the index, and a long term matched by
+up to 6 letters meets many variants. Measured on 5,000 items from a
+large word list, 47 terms of 20 letters, within the bound, took 1.5 s.
 
 ## Decision drivers
 
@@ -39,23 +39,18 @@ bound refuses.
 
 1. As ADR-0036: prefix on every term, fuzzy 0.3, at most 6 letters
 2. At most 2 letters (`maxFuzzy` 2), the rest as ADR-0036
-3. Prefix from 3 letters, fuzzy 0.3 from 5 letters, at most 2
-4. As Option 3 with fuzzy 0.2
+3. Prefix from 3 letters; fuzzy from 5 letters, up to 2 letters
+4. As Option 3, with fuzzy 0.2 (up to 1 letter for 5 to 7 letters)
 5. Prefix from 3 letters, no fuzzy matching
+6. Prefix from 4 letters; fuzzy as Option 3
 
 ## Decision outcome
 
 Chosen option: "Option 3", because it keeps the quality of ADR-0036
-on its benchmark and bounds both causes of cost: the worst accepted
-queries fell from 228 and 124 ms to 0 and 6 ms of search time on
+on its benchmark and finds as many words with a typing error, while
+the worst query within the bound costs about an eighth of the time and
+half the memory: 180 ms and 76 MB against 1,458 ms and 159 MB, on
 5,000 items from a large word list.
-
-- A term of the query matches by prefix only when it has 3 or more
-  letters; a shorter term matches whole words only.
-- A term matches fuzzily only when it has 5 or more letters, by 30
-  percent of its letters, at most 2.
-- These replace "prefix matching on; fuzzy matching 0.3" of ADR-0036;
-  every other setting of ADR-0036 stays.
 
 Amendment of ADR-0036. This ADR replaces one rule of ADR-0036, under
 "Decision outcome":
@@ -64,23 +59,30 @@ Amendment of ADR-0036. This ADR replaces one rule of ADR-0036, under
 > matching on; fuzzy matching 0.3; terms lowercased with diacritics
 > removed.
 
-It now reads: fields `content` and `tags`; `tags` boosted by 2;
-prefix matching for terms of 3 or more letters; fuzzy matching 0.3
-for terms of 5 or more letters, at most 2 letters; terms lowercased
-with diacritics removed.
+It now reads: fields `content` and `tags`; `tags` boosted by 2; a
+term of 3 or more letters also matches words it begins, a shorter one
+only whole words; a term of 5 or more letters also matches words that
+differ from it by up to 2 letters (in MiniSearch: fuzzy 0.3 for these
+terms, `maxFuzzy` 2), a shorter one none; terms lowercased with
+diacritics removed. Every other rule of ADR-0036 stays.
 
 ### Consequences
 
-- Good: no accepted query costs more than a few milliseconds of
-  search in the measurement; the bound of 64 terms and this setting
-  together cap both the number and the cost of terms.
-- Good: the 12 benchmark queries of ADR-0036 come out as before,
-  and a word with one letter changed is found as often as before.
+- Good: the worst query within the bound of PR #171 fell from
+  1,458 ms (long terms) and 159 MB (short terms) to 180 ms and 76 MB
+  (64 common prefixes of 3 letters) in the measurement.
+- Good: the 12 benchmark queries of ADR-0036 come out as before, and
+  37 of 40 words with one letter changed are found, as before.
+- Bad: the cost is cut, not removed. Prefixes of 3 and 4 letters stay
+  the most costly queries; Option 6 would cut them further at the cost
+  of quality.
 - Bad: a term of one or two letters no longer finds longer words ("ux"
-  no longer finds "uxdesign"), and a word of 3 or 4 letters with a
-  typing error is not found.
-- Bad: a word of 10 or more letters with 3 typing errors is no longer
-  found.
+  no longer finds "uxdesign").
+- Bad: a word of 3 or 4 letters with a typing error is no longer found
+  ("nutz" no longer finds "nuts"), except a missing last letter, which
+  the prefix match still finds ("tes" finds "test").
+- Bad: a word of 9 or more letters with 3 or more typing errors is no
+  longer found ("inxerfaxx" no longer finds "interface").
 
 ### Limits
 
@@ -88,8 +90,10 @@ with diacritics removed.
   words it took about 0.6 s per request in the review of PR #171,
   whatever the tolerance. That is the latency question of #33.
 - The check before a write (ADR-0016, task 5.3) searches with an
-  item's content, up to 8000 characters; this ADR bounds the cost of
-  each term there too, not their number (#137).
+  item's content, up to 8000 characters and about 2,000 terms; this
+  ADR bounds the cost of each term there too, not their number (#137).
+- The bound of 64 terms this ADR builds on is proposed, not accepted
+  (PR #171). Without it, more terms add more cost.
 
 ### Not verified
 
@@ -99,43 +103,58 @@ with diacritics removed.
 ## Pros and cons of the options
 
 The numbers come from `spikes/search/` (`variants.mjs`, `bench.mjs`,
-`cost.mjs`, 2026-11-28): quality on the 12 queries of ADR-0036 at
-300 and 3,000 items; search time of the worst accepted queries on
-5,000 items of 80 words from `/usr/share/dict/words`; and whether a
-word of an item with one letter changed finds the item in the first
-10 (40 cases).
+`cost.mjs`, 2026-11-28, Node 26, macOS, arm64): quality on the 12
+queries of ADR-0036 at 300 and 3,000 items; search time and the heap a
+search adds, median of five runs after one to warm up, for the worst
+queries within the bound, on 5,000 items of 80 words drawn from
+`/usr/share/dict/words` (179,115 distinct words); and whether a word
+of an item with one letter changed finds the item in the first 10 (40
+cases).
 
 ### Option 1: as ADR-0036
 
 - Good: 11/12 and MRR 0.92 at 300 items, 10/12 and 0.88 at 3,000;
-  15 of 40 changed words found.
-- Bad: 64 short terms took 228 ms and 47 terms of 20 letters 124 ms;
-  with a larger index in the review of PR #171, up to 2.3 s.
+  37 of 40 changed words found.
+- Bad: 47 terms of 20 letters took 1,458 ms; 64 terms of one or two
+  letters 511 ms and 159 MB; 64 prefixes of 3 letters 215 ms.
 
 ### Option 2: at most 2 letters
 
-- Good: quality as Option 1; 47 terms of 20 letters took 7 ms.
-- Bad: 64 short terms still took 197 ms: the prefix match is the cost
-  there, not the fuzzy one.
+- Good: quality as Option 1; 47 terms of 20 letters took 23 ms.
+- Bad: 64 terms of one or two letters still took 474 ms and 158 MB:
+  the prefix match is the cost there, not the fuzzy one.
 
-### Option 3: prefix from 3, fuzzy 0.3 from 5, at most 2
+### Option 3: prefix from 3, fuzzy from 5 up to 2 letters
 
-- Good: quality as Option 1; 0 ms for 64 short terms, 6 ms for 47
-  terms of 20 letters, 9 ms for 64 words of 8 letters; 15 of 40
-  changed words found.
-- Bad: the losses named under Consequences.
+- Good: quality as Option 1; 37 of 40 changed words found; terms of
+  one or two letters cost nothing; 22 ms for 47 terms of 20 letters;
+  35 to 45 ms for 64 words of 5 to 8 letters.
+- Bad: 64 prefixes of 3 letters took 180 ms and 76 MB, of 4 letters
+  82 ms; and the losses named under Consequences.
 
 ### Option 4: as Option 3 with fuzzy 0.2
 
-- Good: the same cost as Option 3.
+- Good: 40 of 40 changed words found; 4 to 6 ms for 64 words of 5 to 7
+  letters, since these may differ by only 1 letter; otherwise the cost
+  of Option 3.
 - Bad: loses the question in a full sentence: 10/12 and MRR 0.85 at
-  300 items. ADR-0036 had chosen 0.3 over 0.2 for this reason.
+  300 items, 0.83 at 3,000. ADR-0036 had chosen 0.3 over 0.2 for this
+  reason.
 
 ### Option 5: no fuzzy matching
 
-- Good: no measurable search time.
+- Good: 1 ms or less for every query except prefixes (181 ms for 3
+  letters, as Option 3).
 - Bad: 10/12 and MRR 0.83; no word with a changed letter found (0 of
   40).
+
+### Option 6: prefix from 4 letters
+
+- Good: 64 prefixes of 3 letters cost nothing; the worst query, 64
+  prefixes of 4 letters, took 75 ms and 33 MB; 37 of 40 changed words
+  found.
+- Bad: loses the query of a short term ("rel" for "release"): 10/12
+  and MRR 0.83 at 300 items, 9/12 and 0.79 at 3,000.
 
 ## Links
 

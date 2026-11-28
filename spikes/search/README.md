@@ -79,34 +79,45 @@ Lunr last release 2020-08-19; FlexSearch last release 2025-09-06.
 
 How much a term may match decides both quality and cost: a short
 term matched by prefix meets a large part of the index, and a long
-term matched fuzzily (30 percent of its letters, at most 6 with
-MiniSearch's default `maxFuzzy`) meets many variants. `variants.mjs`
-names five settings; `VARIANT=<name> node bench.mjs . MiniSearch` runs
-the quality benchmark above with one of them, and
-`node --max-old-space-size=8000 cost.mjs` measures the worst queries
-`recall` accepts (at most 64 distinct terms, 1000 characters) on
-5,000 items of 80 words from the system's word list
-(`/usr/share/dict/words`, macOS), searching only, the index built
-before.
+term matched fuzzily meets many variants. MiniSearch lets a term
+differ by `Math.min(maxFuzzy, Math.round(length * fuzzy))` letters,
+with `maxFuzzy` 6 by default. `variants.mjs` names six settings;
+`VARIANT=<name> node bench.mjs . MiniSearch` runs the quality
+benchmark above with one of them (an unknown name stops it), and
+`node --expose-gc --max-old-space-size=8000 cost.mjs` measures the
+worst queries within the bound of 64 distinct terms and 1000
+characters (PR #171) on 5,000 items of 80 words drawn from the
+system's word list (`/usr/share/dict/words`, macOS; 179,115 distinct
+words): search time and the heap a search adds, median of five runs
+after one to warm up, the index built before.
 
-| Variant | Quality (300 / 3,000 items) | 64 one- or two-letter terms | 47 terms of 20 letters | 64 words of 8 letters | Word with one letter changed found in the first 10 |
+| Variant | Quality (300 / 3,000 items) | Worst query: time, heap | 64 prefixes of 3 | 47 terms of 20 letters | Word with one letter changed found in the first 10 |
 |---|---|---|---|---|---|
-| `now`: prefix, fuzzy 0.3 (ADR-0036) | 11/12, MRR 0.92 / 10/12, 0.88 | 228 ms | 124 ms | 9 ms | 15/40 |
-| `max2`: as `now`, at most 2 letters | same | 197 ms | 7 ms | 10 ms | 15/40 |
-| `from5at02`: prefix from 3 letters, fuzzy 0.2 from 5, at most 2 | 10/12, MRR 0.85 / 10/12, 0.83 | 0 ms | 6 ms | 9 ms | 15/40 |
-| `from5`: prefix from 3 letters, fuzzy 0.3 from 5, at most 2 | same as `now` | 0 ms | 6 ms | 9 ms | 15/40 |
-| `noFuzzy`: prefix from 3 letters, no fuzzy | 10/12, MRR 0.83 / 0.83 | 0 ms | 0 ms | 0 ms | 0/40 |
+| `now`: prefix, fuzzy 0.3 (ADR-0036) | 11/12, MRR 0.92 / 10/12, 0.88 | 1,458 ms (47 of 20 letters); 511 ms, 159 MB (64 of 1 or 2 letters) | 215 ms | 1,458 ms | 37/40 |
+| `max2`: as `now`, at most 2 letters | same | 474 ms, 158 MB (64 of 1 or 2 letters) | 186 ms | 23 ms | 37/40 |
+| `from5at02`: prefix from 3 letters, fuzzy 0.2 from 5, at most 2 | 10/12, MRR 0.85 / 10/12, 0.83 | 185 ms, 76 MB (prefixes of 3) | 185 ms | 23 ms | 40/40 |
+| `from5`: prefix from 3 letters, fuzzy 0.3 from 5, at most 2 | same as `now` | 180 ms, 76 MB (prefixes of 3) | 180 ms | 22 ms | 37/40 |
+| `prefix4`: prefix from 4 letters, fuzzy as `from5` | 10/12, MRR 0.83 / 9/12, 0.79 | 75 ms, 33 MB (prefixes of 4) | 0 ms | 22 ms | 37/40 |
+| `noFuzzy`: prefix from 3 letters, no fuzzy | 10/12, MRR 0.83 / 10/12, 0.83 | 181 ms, 76 MB (prefixes of 3) | 181 ms | 0 ms | 0/40 |
 
 Findings:
 
 - Short terms cost through the prefix match, long ones through the
-  fuzzy match; `from5` removes both and keeps the quality of `now` on
-  the 12 queries. `from5at02` and `noFuzzy` lose the question in a
-  full sentence, and `noFuzzy` finds no word with a changed letter.
+  fuzzy match. `from5` keeps the quality of `now` on the 12 queries
+  and its typo rate, with the worst query at an eighth of the time and
+  half the memory; prefixes of 3 and 4 letters remain the most costly
+  queries.
+- `prefix4` halves that cost again but loses the query of a short
+  term; `from5at02` finds every changed word but loses the question in
+  a full sentence; `noFuzzy` finds no changed word.
 - Building the index is not part of these numbers. At this size it
   took about 0.6 s per request in the review of PR #171, whatever the
   tolerance; that is the latency question of #33.
+- A first run on 2026-11-28 used a random generator that repeated
+  after about 10,000 numbers, so the items held only 13,994 distinct
+  words and the numbers were far too low; the review of the ADR found
+  it. `bench.mjs` has the same generator, which matters less there,
+  since its distractors draw from 32 words.
 
 Limits: generated items and one machine (macOS, arm64, Node 26); the
 typo test changes one letter of one word; real items are not measured.
-
