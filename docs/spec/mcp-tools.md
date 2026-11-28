@@ -21,8 +21,9 @@ ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
 task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
-item without a topic), ADR-0046 (`aboutOtherPerson`) and ADR-0052 (a
-fact never replaces a rule), all accepted.
+item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
+fact never replaces a rule) and ADR-0053 (the tolerance of a search
+term), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -571,7 +572,7 @@ above are enforced in code (`AGENTS.md`).
   elsewhere. Moving it where others can read it may ask the user
   first."
 
-## Search interface (ADR-0036)
+## Search interface (ADR-0036, ADR-0053)
 
 Inside the `memory` library:
 
@@ -582,11 +583,12 @@ search(items: SearchItem[], query: string, limit: number): string[]
 ```
 
 Implemented with MiniSearch: fields `content` and `tags`, `tags`
-boosted by 2, prefix matching, fuzzy 0.3, terms lowercased with
-diacritics removed. A `recall` query of more than 64 distinct terms
-never reaches it: `recall` refuses it as `invalid-input`, since every
-term is matched by prefix and fuzzily and the query comes from the
-model. No other code imports the library. The search before a write
+boosted by 2, terms lowercased with diacritics removed; a term of 3 or
+more letters also matches words it begins, a shorter one whole words
+only; a term of 5 or more letters also matches words up to 2 letters
+off, a shorter one none (ADR-0053). A `recall` query of more than 64
+distinct terms never reaches it: `recall` refuses it as
+`invalid-input`, since the query comes from the model. No other code imports the library. The search before a write
 (ADR-0016) uses the same function on one topic container; its query
 is an item's `content`, up to 8000 characters, which this bound does
 not cover (task 5.3, #137).
@@ -781,19 +783,23 @@ recall(query: "how do we merge", topics: ["work"])
   say the opposite order: narrow first, then fetch. Either ADR-0017 is
   amended, or the code narrows first and a replaced item can come back
   when `topics` names only its container.
-- **Open** (#137, review of PR #155): the search does more work the
-  more terms a query has and the longer they are, since every term is
-  matched by prefix and fuzzily (ADR-0036: a term may differ in up to
-  30 percent of its letters, at most 6). Repeated terms are dropped,
-  and since 2026-11-28 a `recall` query holds at most 64 distinct
-  terms (agreed in the review of PR #155, an input bound, no ADR).
-  That bounds the number of terms, not the cost of each: measured on
-  2026-11-28 with 5,000 items of 80 words each from a large word list,
-  64 short terms took 1.1 s, 345 short terms (now refused) 1.4 s, and
-  47 terms of 20 letters (accepted) 2.1 to 2.3 s; with 5,000 items of
-  25 words from a vocabulary of 5,000 words every query stayed below
-  0.25 s. The cost per term is a setting of ADR-0036 and stays with
-  #137.
+- **Confirmed** (Lukas and Amelia, 2026-11-28, ADR-0053): the search
+  did more work the more terms a query had and the longer they were. A
+  `recall` query holds at most 64 distinct terms (agreed in the review
+  of PR #155, an input bound, no ADR), and ADR-0053 bounds the cost of
+  each term: prefix from 3 letters, fuzzy from 5 by up to 2. Measured
+  on 2026-11-28 with 5,000 items of 80 words from a large word list,
+  the worst query within the bound took 196 ms and 77 MB, against
+  1,437 ms and 159 MB before (`spikes/search/`).
+- **Open point** (#33): building the index takes about 0.6 s per
+  request at that size, whatever the tolerance; and the check before a
+  write searches with an item's content, whose number of terms no
+  bound covers yet (task 5.3).
+- **Assumption:** a "letter" in the rules of ADR-0053 is a UTF-16 code
+  unit of the term after it is lowercased and its diacritics removed,
+  as MiniSearch counts it. A Hangul syllable falls into several jamo
+  and an emoji counts as two, so such terms reach the limits earlier;
+  the cost stays bounded by `maxFuzzy` 2 and the 64 terms.
 
 ## Not verified
 
@@ -805,7 +811,7 @@ recall(query: "how do we merge", topics: ["work"])
 ## Links
 
 - ADR-0012, 0013, 0014, 0015, 0016, 0017, 0024, 0029, 0030, 0032,
-  0035, 0036, 0038, 0039, 0040, 0041, 0044, 0045, 0046
+  0035, 0036, 0038, 0039, 0040, 0041, 0044, 0045, 0046, 0052, 0053
 - Specifications 1.1 (items), 1.2 (Pod layout), 1.3 (agents), 1.5
   (owner commands)
 - MCP tools and structured content:
