@@ -10,42 +10,18 @@ import {
   readFileSync,
 } from "node:fs";
 import { Session } from "@inrupt/solid-client-authn-node";
+import {
+  checkCredentials,
+  SignInError,
+  type Credentials,
+} from "./credentials.js";
+import { readOwner, type Keychain } from "./keychain.js";
 import { clean, failure } from "./failure.js";
 import {
   renewing,
   type Connection,
   type RenewingConnection,
 } from "./renewing.js";
-
-/** Why signing in failed; never carries a secret. */
-export type SignInErrorCode =
-  | "credentials-file-missing"
-  | "credentials-file-unreadable"
-  | "credentials-file-unprotected"
-  | "credentials-file-invalid"
-  | "server-unreachable"
-  | "signin-failed"
-  | "webid-mismatch"
-  | "credentials-invalid";
-
-export class SignInError extends Error {
-  constructor(
-    readonly code: SignInErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "SignInError";
-  }
-}
-
-/** The five fields of a credentials file (specification 1.3). */
-export interface Credentials {
-  webId: string;
-  issuer: string;
-  id: string;
-  secret: string;
-  resource: string;
-}
 
 /**
  * A connection signed in as one WebID. `fetch` signs in again when the
@@ -56,8 +32,6 @@ export interface Credentials {
 export interface SignedIn extends RenewingConnection {
   readonly webId: string;
 }
-
-const fields = ["webId", "issuer", "id", "secret", "resource"] as const;
 
 function readCredentials(path: string): Credentials {
   if (process.platform === "win32") {
@@ -116,40 +90,7 @@ function readCredentials(path: string): Credentials {
       `${path} is not valid JSON.`,
     );
   }
-  const record = (content ?? {}) as Record<string, unknown>;
-  const missing = fields.filter(
-    (field) => typeof record[field] !== "string" || record[field] === "",
-  );
-  if (missing.length > 0) {
-    throw new SignInError(
-      "credentials-file-invalid",
-      `${path} lacks ${missing.join(", ")}.`,
-    );
-  }
-  const credentials = record as unknown as Credentials;
-  if (!safeIssuer(credentials.issuer))
-    throw new SignInError(
-      "credentials-file-invalid",
-      `${path} names the issuer ${credentials.issuer}; the secret is sent there, so it must be an https address (http only on this machine).`,
-    );
-  return credentials;
-}
-
-// The secret goes to the issuer's token endpoint, so it must not travel
-// in clear text, except to a server on this machine (tests, `npm run
-// solid`).
-function safeIssuer(issuer: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(issuer);
-  } catch {
-    return false;
-  }
-  if (url.protocol === "https:") return true;
-  return (
-    url.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  );
+  return checkCredentials(content, path, "credentials-file-invalid");
 }
 
 function errorCode(error: unknown): unknown {
@@ -175,7 +116,7 @@ async function connect(
   const refused = () =>
     new SignInError(
       "credentials-invalid",
-      `The Solid server at ${credentials.issuer} refused the credentials in ${path}; they are no longer valid. Create new ones for ${credentials.webId}.`,
+      `The Solid server at ${clean(credentials.issuer)} refused the credentials in ${path}; they are no longer valid. Create new ones for ${clean(credentials.webId)}.`,
     );
   const session = new Session();
   try {
@@ -190,12 +131,12 @@ async function connect(
     if (how === "no-answer")
       throw new SignInError(
         "server-unreachable",
-        `The Solid server at ${credentials.issuer} did not answer; it may be down, or the address in ${path} may be wrong. Try again later.`,
+        `The Solid server at ${clean(credentials.issuer)} did not answer; it may be down, or the issuer in ${path} may be wrong. Try again later.`,
       );
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
       "signin-failed",
-      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
+      `Signing in at ${clean(credentials.issuer)} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that this is the right issuer and that this machine's clock is correct.`,
     );
   }
   // A session that is not used is logged out, which clears Inrupt's
@@ -210,7 +151,7 @@ async function connect(
     await discard();
     throw new SignInError(
       "webid-mismatch",
-      `The credentials in ${path} sign in as ${clean(webId)}, not as ${credentials.webId}.`,
+      `The credentials in ${path} sign in as ${clean(webId)}, not as ${clean(credentials.webId)}.`,
     );
   }
   const signedInFetch: typeof fetch = session.fetch.bind(session);
@@ -233,9 +174,24 @@ async function connect(
  * sign in again when the token expires.
  */
 export async function signIn(path: string): Promise<SignedIn> {
-  const credentials = readCredentials(path);
-  const first = await connect(credentials, path);
-  const connection = renewing(first, () => connect(credentials, path));
+  return signInWith(readCredentials(path), path);
+}
+
+/**
+ * Signs in with credentials already read, for example from the keychain;
+ * `source` names them in messages ("the credentials in <source>").
+ */
+export async function signInWith(
+  given: Credentials,
+  source: string,
+): Promise<SignedIn> {
+  // Checked here too, so that no caller sends a secret to an issuer it
+  // may not go to, or signs in with a field missing.
+  const credentials = checkCredentials(given, source, "credentials-invalid", {
+    resourceOptional: true,
+  });
+  const first = await connect(credentials, source);
+  const connection = renewing(first, () => connect(credentials, source));
   // No spread: it would copy `renewalError` once instead of reading it.
   return {
     webId: credentials.webId,
@@ -247,3 +203,21 @@ export async function signIn(path: string): Promise<SignedIn> {
     },
   };
 }
+
+/** Signs the person in with the credentials from the keychain. */
+export async function signInAsOwner(
+  keychain: Keychain,
+  webId: string,
+): Promise<SignedIn> {
+  const credentials = await readOwner(keychain, webId);
+  if (credentials === null)
+    throw new SignInError(
+      "not-signed-in",
+      "Not signed in as the owner. Run `kp owner login`.",
+    );
+  return signInWith(credentials, `the keychain entry for ${clean(webId)}`);
+}
+
+export * from "./config.js";
+export * from "./credentials.js";
+export * from "./keychain.js";

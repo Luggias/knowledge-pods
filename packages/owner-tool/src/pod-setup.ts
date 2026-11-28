@@ -202,6 +202,9 @@ function podRoot(value: string): string {
     parsed.password !== "" ||
     parsed.search !== "" ||
     parsed.hash !== "" ||
+    // An empty query or fragment keeps its sign in `href`.
+    value.includes("?") ||
+    value.includes("#") ||
     !parsed.pathname.endsWith("/") ||
     parsed.href !== value
   )
