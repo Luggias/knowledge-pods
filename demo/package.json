@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "seed": "node scripts/seed.ts",
+    "prepare-run": "node scripts/prepare.ts",
     "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit -p .",
     "lint": "eslint .",
     "test:e2e": "playwright test"

@@ -1,0 +1,256 @@
+// Prepares the demo's Pods for a run (task D.3; ADR-0051, "How the demo
+// runs" in the specification "Demo and interface design"). It runs only
+// against the local Solid server (`npm run solid` at the root), signed
+// in with the demo's test accounts, and can run again before every run:
+//
+// 1. the people of seed.json exist (`seed`);
+// 2. each Pod has the layout of specification 1.2, and the person's
+//    default agent is entered in its `#agents` blocks (specification
+//    1.3, step 8), as `kp init` and `kp agent add --default` do;
+// 3. the memories in the owner's Pod are removed, the items of the last
+//    run among them;
+// 4. the prepared memories are stored again through `remember`, as the
+//    owner's agent, so that their classification comes from the library.
+//
+// Not here yet, each with what it waits for: taking the readers' access
+// and the topic's entry in the list of shared topics away, as `kp share
+// remove` does (task 4.1); the film's topics Product, Investors and
+// Health (no command adds a topic yet); Jonas and Lea as Richard's
+// contacts (`kp contact add`); the readers' source lists (ADR-0055,
+// proposed). Until a model classifies (task 5.2, #67) the placeholder
+// holds every prepared memory back without a topic.
+import { Session } from "@inrupt/solid-client-authn-node";
+import { list, read, remove } from "@knowledge-pods/core";
+import {
+  placeholderClassifier,
+  remember,
+  type RememberedFact,
+} from "@knowledge-pods/memory";
+import { enterAgent, setUpPod } from "@knowledge-pods/owner-tool";
+import people from "../seed.json" with { type: "json" };
+import {
+  account,
+  answer,
+  controls,
+  failure,
+  logOut,
+  seed,
+  solidServer,
+  type Controls,
+  type Person,
+} from "./seed.ts";
+
+/** The memories that are in the owner's Pod before a run (step 3 of the story). */
+export const preparedMemories = [
+  "Jonas takes over the backend from Monday",
+  "Pilot customer Sarah finds our pricing page confusing",
+];
+
+const json = { "content-type": "application/json" };
+const pod = (person: Person) => `${solidServer}${person.pod}/`;
+const appFolder = (person: Person) => `${pod(person)}knowledge-pods/`;
+const personId = (person: Person) => `${pod(person)}profile/card#me`;
+const agentId = (person: Person) => `${appFolder(person)}agents/default#id`;
+
+// Runs `work` with a fetch signed in as `webId`, a WebID of the account:
+// with client credentials made for it and deleted again afterwards, as
+// the seed does for the agent documents.
+async function signedIn<T>(
+  token: string,
+  own: Controls,
+  webId: string,
+  work: (fetchFn: typeof fetch) => Promise<T>,
+): Promise<T> {
+  const authorization = `CSS-Account-Token ${token}`;
+  const credentials = await answer<{
+    id: string;
+    secret: string;
+    resource: string;
+  }>(
+    await fetch(own.account.clientCredentials, {
+      method: "POST",
+      headers: { authorization, ...json },
+      body: JSON.stringify({ name: "demo prepare", webId }),
+    }),
+  );
+  const session = new Session();
+  try {
+    await session.login({
+      clientId: credentials.id,
+      clientSecret: credentials.secret,
+      oidcIssuer: solidServer,
+      tokenType: "DPoP",
+    });
+    return await work(session.fetch);
+  } finally {
+    // The client credentials go in any case; a failure to delete them
+    // is reported and does not hide what came first.
+    await session.logout().catch(() => undefined);
+    const removed = await fetch(credentials.resource, {
+      method: "DELETE",
+      headers: { authorization },
+    });
+    if (!removed.ok)
+      console.error(
+        `Temporary client credentials left: ${(await failure(removed)).message}`,
+      );
+    else await removed.body?.cancel();
+  }
+}
+
+// Runs `work` signed in to the person's account, and logs out after.
+async function withAccount<T>(
+  person: Person,
+  work: (token: string, own: Controls) => Promise<T>,
+): Promise<T> {
+  const token = await account(person);
+  let own: Controls | undefined;
+  try {
+    own = await controls(token);
+    return await work(token, own);
+  } finally {
+    if (own) await logOut(token, own);
+  }
+}
+
+// The layout of specification 1.2 and the agent's rights, as the person.
+async function layout(person: Person): Promise<void> {
+  await withAccount(person, (token, own) =>
+    signedIn(token, own, personId(person), async (fetchFn) => {
+      const setUp = await setUpPod(fetchFn, {
+        pod: pod(person),
+        owner: personId(person),
+      });
+      if (setUp.status !== "set-up")
+        throw new Error(
+          `Setting up ${pod(person)} stopped at ${setUp.at} (${setUp.reason.status}).`,
+        );
+      const entered = await enterAgent(
+        fetchFn,
+        appFolder(person),
+        agentId(person),
+      );
+      if (entered.status !== "entered")
+        throw new Error(
+          `Entering the agent of ${person.pod} failed (${entered.status}).`,
+        );
+    }),
+  );
+}
+
+// The addresses of every item in the person's memory, in every
+// container, read as the person.
+async function itemAddresses(
+  fetchFn: typeof fetch,
+  person: Person,
+): Promise<string[]> {
+  const memory = `${appFolder(person)}memory/`;
+  const containers = await list(fetchFn, memory);
+  if (containers.status !== "ok")
+    throw new Error(`Listing ${memory} failed (${containers.status}).`);
+  const addresses: string[] = [];
+  for (const container of containers.members.filter((m) => m.endsWith("/"))) {
+    const items = await list(fetchFn, container);
+    if (items.status !== "ok")
+      throw new Error(`Listing ${container} failed (${items.status}).`);
+    addresses.push(...items.members.filter((m) => !m.endsWith("/")));
+  }
+  return addresses;
+}
+
+/** The content of every item in the owner's memory, sorted. */
+export async function storedContents(): Promise<string[]> {
+  const [owner] = people;
+  return withAccount(owner, (token, own) =>
+    signedIn(token, own, personId(owner), async (fetchFn) => {
+      const contents: string[] = [];
+      for (const address of await itemAddresses(fetchFn, owner)) {
+        const item = await read(fetchFn, address);
+        if (item.status !== "ok")
+          throw new Error(`Reading ${address} failed (${item.status}).`);
+        contents.push((JSON.parse(item.body) as { content: string }).content);
+      }
+      return contents.sort();
+    }),
+  );
+}
+
+// Stores each content through `remember`, as the owner's agent.
+async function rememberAll(
+  token: string,
+  own: Controls,
+  owner: Person,
+  contents: readonly string[],
+): Promise<RememberedFact[]> {
+  return signedIn(token, own, agentId(owner), async (fetchFn) => {
+    const facts: RememberedFact[] = [];
+    for (const content of contents) {
+      const result = await remember(
+        {
+          fetch: fetchFn,
+          appFolder: appFolder(owner),
+          agent: agentId(owner),
+          // Until task 5.2 no classification is configured, which the
+          // memory server reports as a mismatch (specification 1.4).
+          classifier: placeholderClassifier,
+          classifierMismatch: true,
+        },
+        content,
+      );
+      if (result.status !== "ok")
+        throw new Error(`Storing a memory failed (${result.code}).`);
+      facts.push(...result.facts);
+    }
+    return facts;
+  });
+}
+
+/** Stores a memory as the owner's agent, as step 1 of the story does. */
+export async function store(content: string): Promise<RememberedFact[]> {
+  const [owner] = people;
+  return withAccount(owner, (token, own) =>
+    rememberAll(token, own, owner, [content]),
+  );
+}
+
+/**
+ * Prepares the Pods of seed.json for a run; the first person is the
+ * owner whose memory the story starts from. Safe to run again: the
+ * layout is left as it is, the memories are removed and stored anew.
+ */
+export async function prepare(): Promise<{
+  removed: number;
+  stored: RememberedFact[];
+}> {
+  await seed();
+  for (const person of people) await layout(person);
+
+  const [owner] = people;
+  return withAccount(owner, async (token, own) => {
+    const removed = await signedIn(
+      token,
+      own,
+      personId(owner),
+      async (fetchFn) => {
+        const addresses = await itemAddresses(fetchFn, owner);
+        for (const address of addresses) {
+          const gone = await remove(fetchFn, address);
+          if (gone.status !== "deleted" && gone.status !== "not-found")
+            throw new Error(`Removing ${address} failed (${gone.status}).`);
+        }
+        return addresses.length;
+      },
+    );
+    const stored = await rememberAll(token, own, owner, preparedMemories);
+    return { removed, stored };
+  });
+}
+
+if (import.meta.main) {
+  const { removed, stored } = await prepare();
+  console.log(
+    `Prepared ${people.map((p) => p.pod).join(", ")}: ${removed} memories removed, ${stored.length} stored (${stored
+      .map((fact) => `${fact.state}${fact.topic ? ` in ${fact.topic}` : ""}`)
+      .join(", ")}).`,
+  );
+}
