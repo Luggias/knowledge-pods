@@ -123,6 +123,13 @@ with read access only in topics that have readers (ADR-0005).
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
+- **Open point:** the comparison of the classification with the
+  preferences protects what is released, not where the content goes.
+  Once a model classifies (task 5.2), an endpoint set in a project's
+  MCP configuration would receive the text of every `remember`, even
+  of items it holds back. Today the placeholder sends nothing. To be
+  settled with task 5.2, for example by not calling the endpoint on a
+  difference (#67).
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
