@@ -42,6 +42,66 @@ function setUp(
 }
 
 describe("serveOverStdio", () => {
+  it("answers a call still running when the harness closes standard input", async () => {
+    // Specification 1.4: the memory server answers the calls still
+    // running before it ends. The answer is written by the SDK after the
+    // library's promise settles, so the shutdown must not overtake it.
+    let pending: Promise<unknown> = Promise.resolve();
+    const server = createMemoryServer({
+      remember: () =>
+        (pending = new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({ status: "ok", facts: [], asked: false, warnings: [] }),
+            30,
+          ),
+        )) as ReturnType<Parameters<typeof createMemoryServer>[0]["remember"]>,
+      recall: () => Promise.reject(new Error("not expected")),
+      recallSettings: defaultRecallSettings,
+      startWarnings: [],
+    });
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const written: string[] = [];
+    stdout.on("data", (chunk) => written.push(String(chunk)));
+    const { done } = await serveOverStdio({
+      server,
+      close: () => Promise.resolve(),
+      idle: () => pending.then(() => {}),
+      drainMs: 5000,
+      stdin,
+      stdout,
+      signals: new EventEmitter(),
+    });
+    const send = (message: object) =>
+      stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+    send({
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "test", version: "0" },
+      },
+    });
+    send({ method: "notifications/initialized" });
+    send({
+      id: 2,
+      method: "tools/call",
+      params: { name: "remember", arguments: { content: "x" } },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    stdin.end();
+    await done;
+
+    const answers = written
+      .join("")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { id?: number });
+    expect(answers.map((answer) => answer.id)).toContain(2);
+  });
+
   it("ends only once standard output has written what it holds", async () => {
     // A pipe on macOS writes later: the process must not exit while an
     // answer still waits in the stream (specification 1.4, "Common

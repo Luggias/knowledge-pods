@@ -221,7 +221,6 @@ describe("startMemoryServer", () => {
   });
 
   it.each([
-    ["no WebID", { webid: undefined }],
     ["no Pod", { pod: undefined }],
     ["a Pod that is no URL", { pod: "not a url" }],
     ["a Pod on a file address", { pod: "file:///tmp/pod/" }],
@@ -239,6 +238,43 @@ describe("startMemoryServer", () => {
       startMemoryServer({
         values: values(`${base}owner/`, change as Partial<StartValues>),
         signIn: () => Promise.resolve(session),
+      }),
+    ).rejects.toThrow(StartValuesError);
+  });
+
+  it("starts for a role agent, whose WebID has a UUID and whose local name is another", async () => {
+    // Specification 1.3: a role agent is <kp>agents/<uuid>#id, and its
+    // local name never appears in the Pod's addresses.
+    const root = await pod();
+    // `close` of its own: a failed start closes the session, which must
+    // not end the session the other tests share.
+    const role: typeof session = {
+      ...session,
+      webId: `${root}knowledge-pods/agents/${crypto.randomUUID()}#id`,
+      close: () => Promise.resolve(),
+    };
+    const server = await startMemoryServer({
+      values: values(root, { agent: "work" }),
+      signIn: () => Promise.resolve(role),
+    });
+    expect(server.server).toBeDefined();
+  });
+
+  it.each([
+    ["outside agents/", "knowledge-pods/memory/default#id"],
+    ["in a folder below agents/", "knowledge-pods/agents/x/default#id"],
+    ["with another fragment", "knowledge-pods/agents/default#me"],
+  ])("refuses an agent WebID %s", async (_, path) => {
+    const root = await pod();
+    const odd: typeof session = {
+      ...session,
+      webId: `${root}${path}`,
+      close: () => Promise.resolve(),
+    };
+    await expect(
+      startMemoryServer({
+        values: values(root),
+        signIn: () => Promise.resolve(odd),
       }),
     ).rejects.toThrow(StartValuesError);
   });

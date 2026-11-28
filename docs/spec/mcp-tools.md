@@ -122,9 +122,11 @@ override (ADR-0039; keys and names in specification 1.5).
 The agent a memory server signs in as is named when it starts, by the
 variable `KP_AGENT` in the harness's MCP configuration (ADR-0023); the
 file only gives the name used when none is named. After the sign-in,
-the agent's WebID from the token must be `<kp>agents/<name>#id` in the
-Pod of the `pod` start value, since an agent lies in the Pod it acts
-for (ADR-0005); otherwise the memory server does not start. A `pod`
+the agent's WebID from the token must be `<kp>agents/<segment>#id` in
+the Pod of the `pod` start value, the segment `default` or a UUID
+(specification 1.3; the local name is no part of it), since an agent
+lies in the Pod it acts for (ADR-0005); otherwise the memory server
+does not start. A `pod`
 changed by someone else, for example by a variable in a project's MCP
 configuration, would otherwise receive every fact and give its items
 as the owner's rules.
@@ -133,8 +135,9 @@ The preferences document also names the classification endpoint and
 model (ADR-0039). When the memory server starts, it compares
 them with its start values. If they differ, or the document names
 none, `remember` and `promote` hold items back as if every topic were
-in `always_ask` (ADR-0014), and every result carries the warning
-`classifier-mismatch`, until the owner tool has made both agree.
+in `always_ask` (ADR-0014), and every result of `remember` and
+`promote` carries the warning `classifier-mismatch`, until the owner
+tool has made both agree.
 Until task 5.2 the memory server always classifies with the
 placeholder; a preferences document that names no endpoint, as `kp
 init` writes it without one, counts as a difference too, so every

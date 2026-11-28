@@ -68,10 +68,6 @@ export async function startMemoryServer({
   close: () => Promise<void>;
   idle: () => Promise<void>;
 }> {
-  if (values.webid === undefined)
-    throw new StartValuesError(
-      "No WebID is configured: set it with kp config set webid, or KP_WEBID.",
-    );
   const appFolder = new URL("knowledge-pods/", podRoot(values.pod)).href;
   const session = await signIn(values.credentials);
   try {
@@ -98,9 +94,15 @@ async function afterSignIn(
   // an agent lies in the Pod it acts for (ADR-0005). A pod start value
   // that names another Pod, set by a variable in a project's MCP
   // configuration for example, would get every fact and give its items
-  // as the owner's rules; so the server does not start. The values are
-  // not named: the start value may come from someone else.
-  if (session.webId !== `${appFolder}agents/${values.agent}#id`)
+  // as the owner's rules; so the server does not start. An agent's
+  // WebID is <kp>agents/<segment>#id, the segment `default` or a UUID
+  // (specification 1.3); the local name is no part of it. The values
+  // are not named: the start value may come from someone else.
+  const agentsFolder = `${appFolder}agents/`;
+  const segment = session.webId.startsWith(agentsFolder)
+    ? session.webId.slice(agentsFolder.length)
+    : "";
+  if (!/^[^/?#]+#id$/.test(segment))
     throw new StartValuesError(
       "The agent's credentials file signs in as an agent of another Pod than the pod start value names. Check pod (or KP_POD) and the agent.",
     );

@@ -82,10 +82,15 @@ export async function serveOverStdio({
     const bound = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, drainMs);
     });
-    void Promise.race([idle().catch(() => {}), bound]).then(() => {
-      clearTimeout(timer);
-      return shutdown();
-    });
+    void Promise.race([idle().catch(() => {}), bound])
+      // The SDK writes an answer a few steps after the library's promise
+      // settles; one turn of the event loop lets it, so that the
+      // shutdown, which aborts running handlers, never overtakes it.
+      .then(() => new Promise((resolve) => setImmediate(resolve)))
+      .then(() => {
+        clearTimeout(timer);
+        return shutdown();
+      });
   };
 
   const transport = new StdioServerTransport(stdin, stdout);
