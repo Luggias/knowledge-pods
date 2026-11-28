@@ -8,7 +8,7 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: accepted, amended by ADR-0028 and ADR-0042
+- Status: accepted, amended by ADR-0028, ADR-0042 and ADR-0054
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -90,7 +90,9 @@ Source of truth:
 
 - Group documents and ACLs are the source of truth for access. The
   group document states who is a member of a group. The ACL of a topic
-  states which groups and which people read it.
+  states which groups and which people read it. (Amended by ADR-0054:
+  the sharing record states which individual grants the owner tool
+  made or is making.)
 - Groups, members and readers are entered as structured data, in forms
   or commands, not as free text: a mistyped WebID would be an error of
   access.
@@ -116,7 +118,9 @@ A change of membership:
 - When the ACL of a topic is missing, the owner tool writes it in full
   from the group documents and the readers of the topic, and reads it
   back. A condition does not protect this write: a PUT with `If-Match`
-  on a missing ACL creates it (spike 5, #43).
+  on a missing ACL creates it (spike 5, #43). (Amended by ADR-0054: the
+  block for individual grants is not written back; its grants become
+  `adding`.)
 
 On every run the owner tool compares and corrects:
 
@@ -253,6 +257,7 @@ Two devices:
 - Amended by ADR-0028 (the owner tool's command line is permanent)
 - Amended by ADR-0042 (an unfinished change that gives access is asked
   again)
+- Amended by ADR-0054 (a sharing record for individual grants)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),
   ADR-0007 (address book, role views), ADR-0008 (credentials),
