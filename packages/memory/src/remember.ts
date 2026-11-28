@@ -3,6 +3,7 @@
 // (step 4, ADR-0016) needs the comparison of task 5.3, so every fact is
 // added; the question of step 6 is task 3.4, so nothing is asked.
 import {
+  aclAddress,
   checkItem,
   itemContext,
   itemFileName,
@@ -204,6 +205,23 @@ export async function remember(
     fact.confidence < privacy.confidenceThreshold ||
     fact.aboutOtherPerson;
 
+  // A topic on the list whose container is missing: writing into it
+  // would let the server make the container without an ACL of its own,
+  // so the item is held back instead (Amelia's review of PR #169). Any
+  // other answer is left to the write itself.
+  const folderMissing = new Map<string, boolean>();
+  const missing = async (topic: string) => {
+    let known = folderMissing.get(topic);
+    if (known === undefined) {
+      const answer = await aclAddress(fetchFn, `${kp}memory/${topic}/`);
+      known = answer.status === "not-found";
+      folderMissing.set(topic, known);
+      if (known && !warnings.includes("topic-folder-missing"))
+        warnings.push("topic-folder-missing");
+    }
+    return known;
+  };
+
   const now = new Date().toISOString();
   const written: RememberedFact[] = [];
   for (const fact of facts) {
@@ -211,7 +229,8 @@ export async function remember(
     const held =
       topic === null ||
       fact.memoryType === "procedural" ||
-      (isShared(topic) && meetsRule(fact, topic));
+      (isShared(topic) && meetsRule(fact, topic)) ||
+      (await missing(topic));
     const identifier = `urn:uuid:${crypto.randomUUID()}`;
     const item: MemoryItem = {
       "@context": itemContext,

@@ -2,13 +2,21 @@
 // file, checks its protection (ADR-0023), signs in with client
 // credentials and hands out an authenticated fetch (specification 1.3).
 // Node only; neither a library nor an entry package.
+import { randomUUID } from "node:crypto";
 import {
   closeSync,
   constants,
   fstatSync,
+  fsyncSync,
+  mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
 } from "node:fs";
+import { dirname } from "node:path";
 import { Session } from "@inrupt/solid-client-authn-node";
 import {
   checkCredentials,
@@ -202,6 +210,57 @@ export async function signInWith(
       return connection.renewalError;
     },
   };
+}
+
+/**
+ * Writes an agent's credentials file (specification 1.3, step 7;
+ * ADR-0023): readable by the user only, in folders only the user opens
+ * when they are created here, through a file of its own that then takes
+ * its name, and checked by reading it back as `signIn` reads it.
+ */
+export function writeCredentialsFile(
+  path: string,
+  credentials: Credentials,
+): void {
+  const checked = checkCredentials(
+    credentials,
+    "the new credentials",
+    "credentials-invalid",
+  );
+  const folder = dirname(path);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  // In a folder others may write to, the file could be swapped before it
+  // is read back (ADR-0023).
+  if ((statSync(folder).mode & 0o022) !== 0)
+    throw new SignInError(
+      "credentials-file-unprotected",
+      `${folder} can be written by other users of this machine. Make it yours only: chmod 700 ${folder}`,
+    );
+  // A name nobody can guess, created new (never through a link that is
+  // there already), and on disk before it takes the file's name.
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  try {
+    const fd = openSync(temporary, "wx", 0o600);
+    try {
+      writeFileSync(fd, `${JSON.stringify(checked, null, 2)}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+  readCredentials(path);
+}
+
+/**
+ * Reads and checks an agent's credentials file as `signIn` does, without
+ * signing in.
+ */
+export function readCredentialsFile(path: string): Credentials {
+  return readCredentials(path);
 }
 
 /** Signs the person in with the credentials from the keychain. */

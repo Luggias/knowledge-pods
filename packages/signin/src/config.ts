@@ -2,14 +2,15 @@
 // (specification 1.5, "Start values"; ADR-0039): a local file that
 // environment variables override. The agent is named by KP_AGENT in the
 // harness's MCP configuration, and its credentials file lies in the same
-// folder (ADR-0023). `machine` names this machine's owner credentials on
-// the server; only `kp owner login` writes it.
+// folder (ADR-0023). `machine` names this machine's owner and agent
+// credentials on the server; `kp owner login` or `kp agent add` writes
+// it.
 import { posix, win32 } from "node:path";
 
 export interface StartValues {
   webid?: string;
   pod?: string;
-  /** A random UUID naming this machine's owner credentials; file only. */
+  /** A random UUID naming this machine's credentials sets; file only. */
   machine?: string;
   /** The agent's local name; `default` when none is given. */
   agent: string;
@@ -173,4 +174,20 @@ export function writeMachine(target: StartValuesTarget, machine: string): void {
     throw new StartValuesError("The machine is no UUID.");
   const { path, file } = readFileObject(target);
   target.writeFile(path, `${JSON.stringify({ ...file, machine }, null, 2)}\n`);
+}
+
+/**
+ * The credentials file of an agent by its local name (ADR-0023), in the
+ * folder of the configuration, whatever KP_AGENT names.
+ */
+export function credentialsPath(
+  source: StartValuesSource,
+  name: string,
+): string {
+  if (!localName.test(name) || reserved.test(name))
+    throw new StartValuesError(
+      "The agent's name may hold lower-case letters, digits and hyphens only.",
+    );
+  const { dir, join } = folder(source);
+  return join(dir, "agents", `${name}.json`);
 }

@@ -152,7 +152,7 @@ its key. The memory server reads the same file (specification 1.4).
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
 | `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification (ADR-0013) | Memory server, `kp remember`, `kp promote` |
 | `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model | As above |
-| `machine` | (none) | A random UUID naming this machine's owner credentials on the server; written by the first `kp owner login`, kept after `logout` | `kp owner login`, `logout --revoke` |
+| `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 
 `kp config set` refuses any key not in this table.
@@ -369,6 +369,14 @@ content. Examples:
 | The account interface names an address on another server | `account-foreign-address` | Says that nothing was sent there | 1 |
 | `logout --revoke` for credentials entered with `--manual` | `revoke-unavailable` | "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`." | 1 |
 | `kp init` stopped at a resource (specification 1.2) | `setup-stopped` | Names the resource and why; running `kp init` again continues | 1 |
+| `kp agent add --default`: the agent document holds other triples than specification 1.3 | `agent-document-differs` | Names the agent; says to check or delete the document | 1 |
+| The server asks for a registration token to link the agent (specification 1.3, step 5) | `registration-token-required` | Says that the agent cannot be created on this server; the token is never written | 1 |
+| The account refuses to link the agent otherwise | `link-refused` | The server's message, without control characters | 1 |
+| The agent's credentials file cannot be written (step 7) | `credentials-file-unwritable` | Names the file and says that the new credentials were deleted again | 1 |
+| The agent cannot be entered in an ACL (step 8) | `agent-rights-failed` | Names the ACL; running the command again continues | 1 |
+| The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default` | 1 |
+| The new agent signs in but cannot read `memory/` (step 10) | `agent-check-failed` | Names the status; running the command again continues | 1 |
+| Another step of creating the agent failed | `agent-failed` | Names the step and why | 1 |
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
 | Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |

@@ -607,7 +607,7 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
-- A fact never replaces a rule (ADR-0052, proposed; Amelia's review
+- A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,
   2026-11-28): ADR-0029 made sure that nothing becomes a rule without
   the owner, but a semantic item naming a rule in `supersedes` could
@@ -626,6 +626,20 @@ levels, worked out in ADR-0006:
   fact and a `state` per own item in the structured result, the second
   run explained both correctly. Claude Code does not document which of
   the two it passes on.
+
+- The tolerance of each search term (ADR-0053, accepted; #33,
+  2026-11-28): the bound of 64 terms on a `recall` query (PR
+  #171) does not cap the cost, since a short term is matched by prefix
+  and a long one fuzzily by up to 6 letters. Prefix from 3 letters and
+  fuzzy from 5, up to 2 letters, keep the quality ADR-0036 measured
+  and bring the worst query within the bound from 1,437 ms and 159 MB
+  to 196 ms and 77 MB. Weighed: fewer letters only (short terms stay
+  costly), fuzzy 0.2 (loses a query), no fuzzy (finds no typing
+  error), prefix from 4 letters (loses the query of a short term, but
+  also removes most of the cost of the check before a write). A first
+  measurement with a broken random generator gave numbers far too
+  low; the review of the ADR found it, a case for reviews by a fresh
+  instance.
 
 ## Rejected alternatives worth a sentence
 
