@@ -20,19 +20,23 @@ const accounts = inject("solidAccounts");
 type Session = Awaited<ReturnType<typeof signedIn>>;
 let owner: Session;
 let reader: Session;
+let member: Session;
 
 beforeAll(async () => {
   owner = await signedIn(accounts.owner);
   reader = await signedIn(accounts.reader);
+  member = await signedIn(accounts.member);
 });
 afterAll(async () => {
   await owner.close();
   await reader.close();
+  await member.close();
 });
 
 const turtle = "text/turtle";
 const ownerId = accounts.owner.webId;
 const readerId = accounts.reader.webId;
+const memberId = accounts.member.webId;
 
 async function put(
   session: Session,
@@ -85,9 +89,9 @@ async function store(
 }
 
 // The ACL of a topic container: the owner, and the readers given.
-const topicAcl = (container: string, readers: string[]) => `
+const topicAcl = (container: string, sharer: string, readers: string[]) => `
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
-<#owner> a acl:Authorization ; acl:agent <${ownerId}> ;
+<#owner> a acl:Authorization ; acl:agent <${sharer}> ;
   acl:accessTo <${container}> ; acl:default <${container}> ;
   acl:mode acl:Read, acl:Write, acl:Control .
 ${
@@ -99,15 +103,20 @@ ${
   acl:accessTo <${container}> ; acl:default <${container}> ; acl:mode acl:Read .`
 }`;
 
-// A Pod of the owner of its own per test, and what it shares.
-async function ownerPod(): Promise<{
+// A Pod of its own per test, of the owner unless another account is
+// given, and what it shares with the reader.
+async function ownerPod(
+  session: Session = owner,
+  sharer: string = ownerId,
+  name = "owner",
+): Promise<{
   pod: string;
   kp: string;
   memory: string;
   share: (topics: string[], listed?: string[]) => Promise<void>;
   revoke: (topic: string) => Promise<void>;
 }> {
-  const pod = `${base}owner/others-${crypto.randomUUID()}/`;
+  const pod = `${base}${name}/others-${crypto.randomUUID()}/`;
   const kp = `${pod}knowledge-pods/`;
   const memory = `${kp}memory/`;
   const directory = await grantDirectoryUrl(kp, readerId);
@@ -120,23 +129,23 @@ async function ownerPod(): Promise<{
     async share(topics, listed = topics) {
       for (const topic of topics)
         await put(
-          owner,
+          session,
           `${memory}${topic}/.acl`,
-          topicAcl(`${memory}${topic}/`, [readerId]),
+          topicAcl(`${memory}${topic}/`, sharer, [readerId]),
           turtle,
         );
       await put(
-        owner,
+        session,
         directory,
         `@prefix kp: <https://knowledge-pods.example/vocab#> .
 <> kp:grantedContainer ${listed.map((t) => `<${memory}${t}/>`).join(", ")} .`,
         turtle,
       );
       await put(
-        owner,
+        session,
         `${directory}.acl`,
         `@prefix acl: <http://www.w3.org/ns/auth/acl#> .
-<#owner> a acl:Authorization ; acl:agent <${ownerId}> ;
+<#owner> a acl:Authorization ; acl:agent <${sharer}> ;
   acl:accessTo <${directory}> ; acl:mode acl:Read, acl:Write, acl:Control .
 <#reader> a acl:Authorization ; acl:agent <${readerId}> ;
   acl:accessTo <${directory}> ; acl:mode acl:Read .`,
@@ -146,9 +155,9 @@ async function ownerPod(): Promise<{
     // Takes the topic away in its ACL; the directory stays as it was.
     async revoke(topic) {
       await put(
-        owner,
+        session,
         `${memory}${topic}/.acl`,
-        topicAcl(`${memory}${topic}/`, []),
+        topicAcl(`${memory}${topic}/`, sharer, []),
         turtle,
       );
     },
@@ -301,8 +310,17 @@ test("a Pod that answers too late is unreachable", async () => {
 
 test("an entry that names the own Pod is skipped: others never holds an own item", async () => {
   const pod = `${base}reader/knowledge-pods/recall-${crypto.randomUUID()}/`;
-  const memory = `${pod}knowledge-pods/memory/`;
+  const kp = `${pod}knowledge-pods/`;
+  const memory = `${kp}memory/`;
   await store(reader, memory, "work");
+  // A grant directory for the reader in its own Pod: without the skip
+  // the own item would come back a second time, as someone else's.
+  await put(
+    reader,
+    await grantDirectoryUrl(kp, readerId),
+    `<> <https://knowledge-pods.example/vocab#grantedContainer> <${memory}work/> .`,
+    turtle,
+  );
 
   const output = await ok(memory, [{ owner: readerId, pod }]);
 
@@ -397,7 +415,7 @@ test("a directory that lists a container the session may not read gives no item 
   expect(output.unreachable).toEqual([]);
 });
 
-test("own items and items of others are counted, searched and limited together", async () => {
+test("what someone else shares never decides which own items come back", async () => {
   const memory = ownMemory();
   const theirs = await ownerPod();
   for (let i = 0; i < 3; i++)
@@ -405,32 +423,35 @@ test("own items and items of others are counted, searched and limited together",
   const match = await store(owner, theirs.memory, "project-x", {
     content: "The pipeline deploys on Fridays.",
   });
-  await store(owner, theirs.memory, "project-x", { content: "Other note." });
+  for (let i = 0; i < 3; i++)
+    await store(owner, theirs.memory, "project-x", {
+      content: `Other note ${i}.`,
+      tags: ["pipeline-x"],
+    });
   await theirs.share(["project-x"]);
 
+  // Three own items are few and all come back, although seven items
+  // were read; the four of the other Pod are many and are searched.
   const output = await ok(
     memory,
     [{ owner: ownerId, pod: theirs.pod }],
     { query: "pipeline", limit: 1 },
-    { settings: { ...defaultRecallSettings, returnAllUpTo: 4 } },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 3 } },
   );
 
-  expect(output.own.facts).toEqual([]);
+  expect(output.own.facts).toHaveLength(3);
   expect(output.others[0]?.items.map((item) => item.identifier)).toEqual([
     match,
   ]);
 });
 
-test("the budget of characters holds across Pods; what does not fit is omitted", async () => {
+test("the budget of characters goes to the own items first, whatever date an item of others claims", async () => {
   const memory = ownMemory();
   const theirs = await ownerPod();
-  await store(reader, memory, "work", {
-    content: "a".repeat(1000),
-    "prov:generatedAtTime": "2026-11-22T09:30:00Z",
-  });
+  await store(reader, memory, "work", { content: "a".repeat(1000) });
   await store(owner, theirs.memory, "project-x", {
     content: "b".repeat(500),
-    "prov:generatedAtTime": "2026-11-21T09:30:00Z",
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
   });
   await theirs.share(["project-x"]);
 
@@ -444,4 +465,192 @@ test("the budget of characters holds across Pods; what does not fit is omitted",
   expect(output.own.facts).toHaveLength(1);
   expect(output.others).toEqual([]);
   expect(output.omitted).toBe(1);
+});
+
+// A fetch that answers the requests `match` names itself, and passes
+// every other one on as the reader.
+const answering =
+  (match: (url: string) => boolean, answer: () => Response): typeof fetch =>
+  (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    return match(url) ? Promise.resolve(answer()) : reader.fetch(input, init);
+  };
+
+test("a Pod whose server fails is unreachable with its status, and nothing of it is returned, also when a part was read", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const others = [{ owner: ownerId, pod: theirs.pod }];
+
+  for (const status of [503, 401]) {
+    // The directory and the listing are read; every item fails.
+    const failing = answering(
+      (url) => url.startsWith(theirs.memory) && url.endsWith(".jsonld"),
+      () => new Response("", { status }),
+    );
+    const output = await ok(ownMemory(), others, undefined, { fetch: failing });
+    expect(output.others).toEqual([]);
+    expect(output.unreachable).toEqual([
+      { owner: ownerId, pod: theirs.pod, status },
+    ]);
+  }
+});
+
+test("an answer the session cannot use makes the Pod unreachable: no Turtle, too long, too many items", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const others = [{ owner: ownerId, pod: theirs.pod }];
+  const container = `${theirs.memory}project-x/`;
+  const turtleAnswer = (body: string) => () =>
+    new Response(body, { headers: { "content-type": turtle } });
+  const cases: [string, typeof fetch][] = [
+    [
+      "a listing that is no Turtle",
+      answering((url) => url === container, turtleAnswer("<<<")),
+    ],
+    [
+      "an item longer than any item",
+      answering(
+        (url) => url.startsWith(container) && url.endsWith(".jsonld"),
+        () => new Response("x".repeat(1_000_001)),
+      ),
+    ],
+    [
+      "a listing with more items than are read",
+      answering(
+        (url) => url === container,
+        turtleAnswer(
+          `<> <http://www.w3.org/ns/ldp#contains> ${Array.from(
+            { length: 1001 },
+            (_, i) => `<${container}${i}.jsonld>`,
+          ).join(", ")} .`,
+        ),
+      ),
+    ],
+  ];
+  for (const [name, fetchFn] of cases) {
+    const output = await ok(ownMemory(), others, undefined, { fetch: fetchFn });
+    expect(output.others, name).toEqual([]);
+    expect(output.unreachable, name).toEqual([
+      { owner: ownerId, pod: theirs.pod, status: "invalid answer" },
+    ]);
+  }
+});
+
+test("one Pod that cannot be read takes nothing from another; others keeps the order given; a Pod given twice is read once", async () => {
+  const first = await ownerPod(member, memberId, "member");
+  const second = await ownerPod();
+  const a = await store(member, first.memory, "project-x");
+  const b = await store(owner, second.memory, "project-x");
+  await first.share(["project-x"]);
+  await second.share(["project-x"]);
+  const dead = "http://127.0.0.1:1/";
+
+  const output = await ok(ownMemory(), [
+    { owner: memberId, pod: first.pod },
+    { owner: ownerId, pod: dead },
+    { owner: ownerId, pod: second.pod },
+    { owner: memberId, pod: first.pod },
+  ]);
+
+  expect(
+    output.others.map(({ owner, items }) => [
+      owner,
+      items.map((item) => item.identifier),
+    ]),
+  ).toEqual([
+    [memberId, [a]],
+    [ownerId, [b]],
+  ]);
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: dead, status: "no answer" },
+  ]);
+});
+
+test("an item of one owner never replaces an item of another owner", async () => {
+  const first = await ownerPod(member, memberId, "member");
+  const second = await ownerPod();
+  const theirs = await store(member, first.memory, "project-x");
+  const link = await store(owner, second.memory, "project-x", {
+    supersedes: theirs,
+  });
+  await first.share(["project-x"]);
+  await second.share(["project-x"]);
+
+  const output = await ok(ownMemory(), [
+    { owner: memberId, pod: first.pod },
+    { owner: ownerId, pod: second.pod },
+  ]);
+
+  expect(output.others.map(({ items }) => items[0]?.identifier)).toEqual([
+    theirs,
+    link,
+  ]);
+});
+
+test("two Pods that hold an item under one identifier both give it, also when the search selects", async () => {
+  const first = await ownerPod(member, memberId, "member");
+  const second = await ownerPod();
+  const uuid = crypto.randomUUID();
+  const same = {
+    "@context": itemContext,
+    "@id": "",
+    "@type": "MemoryItem",
+    identifier: `urn:uuid:${uuid}`,
+    memoryType: "semantic",
+    topic: "project-x",
+    content: "The pipeline deploys on Fridays.",
+    tags: [],
+    sensitivity: "low",
+    confidence: 1,
+    onwardSharing: "allowed",
+    aboutOtherPerson: false,
+    "prov:wasAttributedTo": `${base}owner/knowledge-pods/agents/default#id`,
+    "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+  };
+  await put(
+    member,
+    `${first.memory}project-x/${uuid}.jsonld`,
+    JSON.stringify(same),
+  );
+  await put(
+    owner,
+    `${second.memory}project-x/${uuid}.jsonld`,
+    JSON.stringify(same),
+  );
+  await first.share(["project-x"]);
+  await second.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: memberId, pod: first.pod },
+      { owner: ownerId, pod: second.pod },
+    ],
+    { query: "pipeline" },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 1 } },
+  );
+
+  expect(output.others.map(({ items }) => items.length)).toEqual([1, 1]);
+});
+
+test("an item whose author is longer than any WebID is left out: it would reach the result outside the budget", async () => {
+  const theirs = await ownerPod();
+  const good = await store(owner, theirs.memory, "project-x");
+  await store(owner, theirs.memory, "project-x", {
+    "prov:wasAttributedTo": `https://x.example/${"a".repeat(3000)}#id`,
+  });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(ownMemory(), [{ owner: ownerId, pod: theirs.pod }]);
+
+  expect(output.others[0]?.items.map((item) => item.identifier)).toEqual([
+    good,
+  ]);
 });
