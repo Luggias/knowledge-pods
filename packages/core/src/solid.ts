@@ -205,7 +205,8 @@ export async function remove(
       await discard(response);
       return { status: "changed-elsewhere" };
     }
-    if (!response.ok) return refusal(response);
+    // 202 Accepted: the server will delete later, or not; no deletion yet.
+    if (!response.ok || response.status === 202) return refusal(response);
     await discard(response);
     return { status: "deleted" };
   });

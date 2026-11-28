@@ -221,6 +221,15 @@ test("remove of a missing resource and of a forbidden one are refusals", async (
   expect((await read(ownerFetch, url)).status).toBe("ok");
 });
 
+test("remove answered 202 has not deleted yet, so it is no deletion", async () => {
+  const accepted: typeof fetch = () =>
+    Promise.resolve(new Response(null, { status: 202 }));
+  expect(await remove(accepted, `${unique()}note.txt`)).toEqual({
+    status: "failed",
+    httpStatus: 202,
+  });
+});
+
 test("an address that is no http(s) address is thrown, whatever the fetch", async () => {
   const options = { contentType: "text/plain" };
   for (const fetchFn of [globalThis.fetch, ownerFetch]) {

@@ -83,6 +83,8 @@ export async function readGrantDirectory(
   return { status: "ok", containers, etag: result.etag };
 }
 
+// The addresses the directory names, as stored: a hand edit may name
+// any address, so a caller checks them before writing them again.
 function containersOf(turtle: string, url: string): string[] | null {
   try {
     return new Parser({ baseIRI: url })
@@ -90,7 +92,8 @@ function containersOf(turtle: string, url: string): string[] | null {
       .filter(
         (q) =>
           q.subject.value === url &&
-          q.predicate.value === `${kpNs}grantedContainer`,
+          q.predicate.value === `${kpNs}grantedContainer` &&
+          q.object.termType === "NamedNode",
       )
       .map((q) => q.object.value);
   } catch {
@@ -119,8 +122,16 @@ export type GrantDirectoryWrite =
   | { status: "written" }
   /** No container left: the directory is gone (or never was). */
   | { status: "deleted" }
-  /** The directory changed since the version the write was based on. */
+  /**
+   * The directory, or its ACL, changed since the version the write was
+   * based on; nothing was written.
+   */
   | { status: "changed-elsewhere" }
+  /**
+   * The server names no ACL for the directory, or one at another
+   * address than `<name>.ttl.acl`; nothing was written.
+   */
+  | { status: "acl-elsewhere" }
   /**
    * Maybe written: the answer did not arrive or was a server error, or
    * what was read back differs or could not be read. Read again before
@@ -196,10 +207,13 @@ const uncertain = (result: { status: string; httpStatus?: number }) =>
  * is based on, and reads both back; with no container it deletes the
  * directory, as specification 1.2 asks. Signed in as the owner. A new
  * directory is written before its ACL: until then it inherits the
- * owner-only ACL of `grants/`. An existing one gets its ACL put right
- * first, so that an ACL changed by hand never shows new containers to
- * someone it should not. Either way it is never readable by more than
- * it should be because of this write.
+ * owner-only ACL of `grants/` (specification 1.2), so this holds only
+ * while `grants/` has no ACL of its own and no ACL of an earlier
+ * directory at that address was left behind; an owner who widened
+ * either by hand widened the new directory too, until its ACL is
+ * written. An existing one gets its ACL put right first, so that an
+ * ACL changed by hand never shows new containers to someone it should
+ * not.
  */
 export async function writeGrantDirectory(
   fetchFn: typeof fetch,
@@ -222,6 +236,15 @@ export async function writeGrantDirectory(
   const current = await read(fetchFn, url, { accept: turtleType });
   if (current.status !== "ok" && current.status !== "not-found") return current;
   if ((current.status === "ok") !== (options.basedOn !== "none"))
+    return { status: "changed-elsewhere" };
+  // An outdated version is refused before anything is written, ACL
+  // included; the conditional writes below still guard the time between.
+  if (
+    current.status === "ok" &&
+    options.basedOn !== "none" &&
+    current.etag !== null &&
+    current.etag !== options.basedOn.etag
+  )
     return { status: "changed-elsewhere" };
 
   if (containers.length === 0) {
@@ -247,36 +270,62 @@ export async function writeGrantDirectory(
     aclQuads(aclUrl, url, owner, [...new Set([agent, person])]),
     aclUrl,
   );
-  const putAcl = async (): Promise<boolean> => {
+  // Puts the ACL right: `done`, or what to answer if it is not, as
+  // though nothing else had been written.
+  const putAcl = async (): Promise<
+    | { status: "done"; wrote: boolean }
+    | Exclude<GrantDirectoryWrite, { status: "written" }>
+  > => {
     const address = await aclAddress(fetchFn, url);
-    if (address.status !== "ok" || address.url !== aclUrl) return false;
+    if (address.status === "not-found") return { status: "changed-elsewhere" };
+    if (address.status === "no-acl") return { status: "acl-elsewhere" };
+    if (address.status !== "ok")
+      return uncertain(address) ? { status: "not-confirmed" } : address;
+    if (address.url !== aclUrl) return { status: "acl-elsewhere" };
     const now = await read(fetchFn, aclUrl, { accept: turtleType });
+    if (now.status !== "ok" && now.status !== "not-found")
+      return uncertain(now) ? { status: "not-confirmed" } : now;
     if (
       now.status === "ok" &&
       canonical(now.body, aclUrl) === canonical(acl, aclUrl)
     )
-      return true;
+      return { status: "done", wrote: false };
+    // An ACL the server sends without an ETag cannot be replaced on a
+    // condition; `If-None-Match: *` then fails with 412 and the result is
+    // `changed-elsewhere`. Community Solid Server sends ETags on reads.
     const written = await write(fetchFn, aclUrl, acl, {
       contentType: turtleType,
       ...(now.status === "ok" && now.etag !== null
         ? { ifMatch: now.etag }
         : { ifNoneMatch: "*" as const }),
     });
-    return written.status === "written";
+    if (written.status === "written") return { status: "done", wrote: true };
+    return uncertain(written) ? { status: "not-confirmed" } : written;
   };
 
-  if (options.basedOn !== "none" && !(await putAcl()))
-    return { status: "not-confirmed" };
-  const written = await write(fetchFn, url, document, {
-    contentType: turtleType,
-    ...(options.basedOn === "none"
-      ? { ifNoneMatch: "*" as const }
-      : { ifMatch: options.basedOn.etag }),
-  });
-  if (written.status !== "written")
-    return uncertain(written) ? { status: "not-confirmed" } : written;
-  if (options.basedOn === "none" && !(await putAcl()))
-    return { status: "not-confirmed" };
+  if (options.basedOn === "none") {
+    const written = await write(fetchFn, url, document, {
+      contentType: turtleType,
+      ifNoneMatch: "*",
+    });
+    if (written.status !== "written")
+      return uncertain(written) ? { status: "not-confirmed" } : written;
+    // The document is written: whatever stops the ACL leaves it unsure.
+    if ((await putAcl()).status !== "done") return { status: "not-confirmed" };
+  } else {
+    const aclDone = await putAcl();
+    if (aclDone.status !== "done") return aclDone;
+    const written = await write(fetchFn, url, document, {
+      contentType: turtleType,
+      ifMatch: options.basedOn.etag,
+    });
+    // Once the ACL was written, any other answer leaves the outcome
+    // unsure; if it was right already, the answer stands for itself.
+    if (written.status !== "written")
+      return aclDone.wrote || uncertain(written)
+        ? { status: "not-confirmed" }
+        : written;
+  }
 
   const docBack = await read(fetchFn, url, { accept: turtleType });
   const aclBack = await read(fetchFn, aclUrl, { accept: turtleType });

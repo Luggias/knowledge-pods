@@ -125,21 +125,51 @@ test("a write on an outdated version changes nothing", async () => {
   );
   if (first.status !== "ok" || first.etag === null)
     throw new Error("no version");
-  await writeGrantDirectory(sessions.owner.fetch, {
-    ...options,
-    containers: [`${kp}memory/food/`, `${kp}memory/work/`],
-    basedOn: { etag: first.etag },
-  });
-
   expect(
     await writeGrantDirectory(sessions.owner.fetch, {
       ...options,
-      containers: [],
+      containers: [`${kp}memory/food/`, `${kp}memory/work/`],
       basedOn: { etag: first.etag },
     }),
-  ).toEqual({ status: "changed-elsewhere" });
+  ).toEqual({ status: "written" });
+
+  const sent: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    if (init?.method !== undefined && init.method !== "GET")
+      sent.push(`${init.method} ${target(input)}`);
+    return sessions.owner.fetch(input, init);
+  };
+  for (const containers of [[], [`${kp}memory/other/`]])
+    expect(
+      await writeGrantDirectory(recording, {
+        ...options,
+        containers,
+        basedOn: { etag: first.etag },
+      }),
+    ).toEqual({ status: "changed-elsewhere" });
+  expect(sent.filter((s) => !s.startsWith("HEAD"))).toEqual([]);
   const now = await readGrantDirectory(sessions.owner.fetch, kp, reader.agent);
   expect(now.status === "ok" && now.containers.length).toBe(2);
+});
+
+test("a new directory is written before its ACL, so it starts owner-only", async () => {
+  const kp = await appFolder();
+  const url = await grantDirectoryUrl(kp, reader.agent);
+  const puts: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    if (init?.method === "PUT") puts.push(target(input));
+    return sessions.owner.fetch(input, init);
+  };
+  expect(
+    await writeGrantDirectory(recording, {
+      kp,
+      owner: accounts.owner.webId,
+      ...reader,
+      containers: [`${kp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "written" });
+  expect(puts).toEqual([url, `${url}.acl`]);
 });
 
 test("a directory with no container left is deleted, and then answers as any other", async () => {
@@ -422,3 +452,183 @@ test.each([
     expect(seen).toEqual([]);
   },
 );
+
+const turtle = (body: string, etag?: string) =>
+  new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "text/turtle",
+      ...(etag === undefined ? {} : { etag }),
+    },
+  });
+
+test("a directory read back otherwise than written is not-confirmed", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  let written = false;
+  const fetchFn = scripted((method, address) => {
+    if (method === "PUT") {
+      if (address === url) written = true;
+      return new Response(null, { status: 201 });
+    }
+    if (method === "HEAD")
+      return new Response(null, {
+        status: 200,
+        headers: { link: `<${url}.acl>; rel="acl"` },
+      });
+    if (address === url && written)
+      return turtle(
+        `<> <https://knowledge-pods.example/vocab#grantedContainer> <${fakeKp}memory/work/> .`,
+      );
+    return new Response(null, { status: 404 });
+  });
+  expect(
+    await writeGrantDirectory(fetchFn, {
+      kp: fakeKp,
+      owner: fakeOwner,
+      ...reader,
+      containers: [`${fakeKp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "not-confirmed" });
+});
+
+// A directory that exists, for the rewrite cases: the server answers
+// its HEAD with `head`, and every PUT with `put`.
+async function rewrite(
+  head: Response,
+  put: (address: string) => Response = () =>
+    new Response(null, { status: 201 }),
+) {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const seen: string[] = [];
+  const fetchFn = scripted((method, address) => {
+    if (method === "HEAD") return head;
+    if (method === "PUT") return put(address);
+    if (address === url)
+      return turtle(
+        `<> <https://knowledge-pods.example/vocab#grantedContainer> <${fakeKp}memory/food/> .`,
+        '"v1"',
+      );
+    return new Response(null, { status: 404 });
+  }, seen);
+  const result = await writeGrantDirectory(fetchFn, {
+    kp: fakeKp,
+    owner: fakeOwner,
+    ...reader,
+    containers: [`${fakeKp}memory/food/`, `${fakeKp}memory/work/`],
+    basedOn: { etag: '"v1"' },
+  });
+  return { result, puts: seen.filter((s) => s.startsWith("PUT")), url };
+}
+
+test.each([
+  ["404, the directory gone since", 404, { status: "changed-elsewhere" }],
+  ["403", 403, { status: "forbidden" }],
+  ["401", 401, { status: "unauthorized" }],
+])(
+  "a rewrite whose ACL lookup answers %s writes nothing and says so",
+  async (_, httpStatus, expected) => {
+    const { result, puts } = await rewrite(
+      new Response(null, { status: httpStatus }),
+    );
+    expect(result).toEqual(expected);
+    expect(puts).toEqual([]);
+  },
+);
+
+test("a rewrite whose ACL the server links elsewhere writes nothing and says so", async () => {
+  const { result, puts } = await rewrite(
+    new Response(null, {
+      status: 200,
+      headers: { link: `<${fakeKp}grants/other.acl>; rel="acl"` },
+    }),
+  );
+  expect(result).toEqual({ status: "acl-elsewhere" });
+  expect(puts).toEqual([]);
+});
+
+test.each([
+  ["refuses the ACL", 403, { status: "forbidden" }],
+  ["finds the ACL changed", 412, { status: "changed-elsewhere" }],
+])(
+  "a rewrite where the server %s writes no document",
+  async (_, httpStatus, expected) => {
+    const head = async () =>
+      new Response(null, {
+        status: 200,
+        headers: {
+          link: `<${await grantDirectoryUrl(fakeKp, reader.agent)}.acl>; rel="acl"`,
+        },
+      });
+    const { result, puts, url } = await rewrite(
+      await head(),
+      () => new Response(null, { status: httpStatus }),
+    );
+    expect(result).toEqual(expected);
+    expect(puts).toEqual([`PUT ${url}.acl`]);
+  },
+);
+
+test("a rewrite whose document is refused after its ACL was written is not-confirmed", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const { result, puts } = await rewrite(
+    new Response(null, {
+      status: 200,
+      headers: { link: `<${url}.acl>; rel="acl"` },
+    }),
+    (address) => new Response(null, { status: address === url ? 403 : 201 }),
+  );
+  expect(result).toEqual({ status: "not-confirmed" });
+  expect(puts).toEqual([`PUT ${url}.acl`, `PUT ${url}`]);
+});
+
+test("a directory naming a literal or a blank node reads only its addresses", async () => {
+  const url = await grantDirectoryUrl(fakeKp, reader.agent);
+  const fetchFn = scripted(() =>
+    turtle(
+      [
+        "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+        `<> kp:grantedContainer <${fakeKp}memory/food/>, "text", [] .`,
+      ].join("\n"),
+    ),
+  );
+  const read = await readGrantDirectory(fetchFn, fakeKp, reader.agent);
+  expect(read.status === "ok" && read.containers).toEqual([
+    `${fakeKp}memory/food/`,
+  ]);
+  expect(url).toContain("/grants/");
+});
+
+test("a rewrite whose ACL was right already passes on the document's refusal", async () => {
+  const kp = await appFolder();
+  const options = { kp, owner: accounts.owner.webId, ...reader };
+  await writeGrantDirectory(sessions.owner.fetch, {
+    ...options,
+    containers: [`${kp}memory/food/`],
+    basedOn: "none",
+  });
+  const read = await readGrantDirectory(sessions.owner.fetch, kp, reader.agent);
+  if (read.status !== "ok" || read.etag === null) throw new Error("no version");
+  const url = await grantDirectoryUrl(kp, reader.agent);
+  // The document changes between the first read and its write.
+  let changed = false;
+  const racing: typeof fetch = async (input, init) => {
+    if (init?.method === "PUT" && target(input) === url && !changed) {
+      changed = true;
+      const other = await sessions.owner.fetch(url, {
+        method: "PUT",
+        headers: { "content-type": "text/turtle" },
+        body: `<> <https://knowledge-pods.example/vocab#grantedContainer> <${kp}memory/x/> .`,
+      });
+      await other.body?.cancel();
+    }
+    return sessions.owner.fetch(input, init);
+  };
+  expect(
+    await writeGrantDirectory(racing, {
+      ...options,
+      containers: [`${kp}memory/work/`],
+      basedOn: { etag: read.etag },
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+});
