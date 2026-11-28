@@ -152,6 +152,48 @@ test.describe("sign-in", () => {
     await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
+  test("the film run's reader panel refuses the person's WebID and stays the film run", async ({
+    page,
+  }) => {
+    await page.goto("/?reader=lea");
+    const opened = page.waitForEvent("popup");
+    const agent = region(page, "Lea's agent");
+    await agent.getByRole("button", { name: "Sign in" }).click();
+    const popup = await opened;
+    await popup.getByLabel("Email").fill(lea.email);
+    await popup.getByLabel("Password").fill(lea.password);
+    await popup.getByRole("button", { name: "Log in" }).click();
+    await popup.getByLabel(personId("lea"), { exact: true }).check();
+    await popup.getByRole("button", { name: "Authorize" }).click();
+    await expect(agent.getByRole("alert")).toContainText(agentId("lea"));
+    await expect(agent.getByTestId("webid")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/\?reader=lea$/);
+  });
+
+  test("the film run keeps its address through a sign-in, so a reload keeps Lea", async ({
+    page,
+  }) => {
+    await page.goto("/?reader=lea");
+    await signInAs(page, "Richard's agent", richard, agentId("richard"));
+    await expect(page).toHaveURL(/\/\?reader=lea$/);
+    await page.reload();
+    await expect(region(page, "Lea's agent")).toBeVisible();
+  });
+
+  test("the film run's reader is found in any case and with spaces", async ({
+    page,
+  }) => {
+    await page.goto("/?reader=%20Lea%20");
+    await expect(page.getByRole("region")).toHaveCount(3);
+    await expect(region(page, "Lea's agent")).toBeVisible();
+  });
+
+  test("any other reader keeps Jonas", async ({ page }) => {
+    await page.goto("/?reader=x");
+    await expect(page.getByRole("region")).toHaveCount(3);
+    await expect(region(page, "Jonas's agent")).toBeVisible();
+  });
+
   const readers = [
     { name: "Jonas", person: jonas, pod: "jonas", path: "/" },
     { name: "Lea", person: lea, pod: "lea", path: "/?reader=lea" },

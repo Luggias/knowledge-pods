@@ -44,11 +44,12 @@ const roles: Role[] = [
   readerRole(),
 ];
 
-// The reader is read from the page's own address once, when it loads;
-// anything but "lea" keeps Jonas.
+// The reader is read from the page's own address once, when it loads,
+// in any case and without spaces, so that a typed "Lea" does not quietly
+// record the film run with Jonas; anything but "lea" keeps Jonas.
 function readerRole(): Role {
-  const lea =
-    new URLSearchParams(window.location.search).get("reader") === "lea";
+  const reader = new URLSearchParams(window.location.search).get("reader");
+  const lea = reader?.trim().toLowerCase() === "lea";
   return lea
     ? { name: "Lea's agent", ...agent("lea") }
     : { name: "Jonas's agent", ...agent("jonas") };
@@ -97,6 +98,10 @@ export function passOnSignIn(): boolean {
 const closedGrace = 1000;
 
 async function signIn(role: Role, session: Session): Promise<string> {
+  // The library replaces this page's address with the answer's, cleaned,
+  // even when the sign-in fails; that would drop `?reader=lea`, and a
+  // reload would show Jonas. The address is put back at the end.
+  const address = window.location.href;
   // Opened on the click itself, so that the browser does not block it.
   const popup = window.open("", message, "popup,width=480,height=720");
   if (!popup) throw new Error("The browser blocked the sign-in window.");
@@ -152,6 +157,9 @@ async function signIn(role: Role, session: Session): Promise<string> {
     clearInterval(watch);
     waiting = undefined;
     if (!popup.closed) popup.close();
+    if (window.location.href !== address) {
+      window.history.replaceState(window.history.state, "", address);
+    }
   }
 }
 
