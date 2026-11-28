@@ -115,7 +115,7 @@ export interface RecallOutput {
     rules: RecalledItem[];
     proposedRules: RecalledItem[];
   };
-  /** Grouped by owner, in the order the Pods were given. */
+  /** One entry per Pod, in the order the Pods were given. */
   others: { owner: string; pod: string; items: OtherItem[] }[];
   omitted: number;
   /**
@@ -215,27 +215,39 @@ class OtherUnreachable extends Error {
 }
 
 // What is read from the Pod of someone else at most. Its server decides
-// what it answers, so nothing it sends may make the call long or large:
-// a grant directory names topics (the own Pod has ten by default), an
-// item holds at most 8000 characters of content (specification 1.4).
+// what it answers, so nothing it sends may make the call long or large,
+// nor what is searched afterwards: a grant directory names topics (the
+// own Pod has ten by default). `remember` takes at most 8000 characters
+// of content (specification 1.4), but nothing checks an item when it is
+// read, so a longer one of someone else is left out here.
 const otherBounds = {
   containers: 100,
   itemsPerContainer: 1000,
   bytesPerAnswer: 1_000_000,
+  /** Over all answers of one Pod in one call. */
+  bytesPerPod: 10_000_000,
+  contentChars: 8000,
   /** `author` and `date` reach the result outside the budget. */
   authorChars: 2048,
   dateChars: 40,
 } as const;
 
-// An answer whose body ends with an error once it is longer than `max`.
-function capped(response: Response, max: number): Response {
+// An answer whose body ends with an error once it is longer than
+// `max`, or once `budget`, which all answers of one Pod share, is used
+// up.
+function capped(
+  response: Response,
+  max: number,
+  budget: { left: number },
+): Response {
   if (response.body === null) return response;
   let seen = 0;
   const body = response.body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         seen += chunk.byteLength;
-        if (seen > max)
+        budget.left -= chunk.byteLength;
+        if (seen > max || budget.left < 0)
           controller.error(new OtherUnreachable("invalid answer"));
         else controller.enqueue(chunk);
       },
@@ -391,9 +403,10 @@ async function readContainers(
 // containers its grant directory for the session's agent lists
 // (ADR-0004), or why the Pod could not be read. Which item is valid is
 // settled within that Pod alone: an item never replaces one of another
-// owner. An item that fails a check, that is held back against
-// invariant 5 of specification 1.1, or whose author or date is longer
-// than any real one, is left out; it is its owner's to repair, so it is
+// owner (ADR-0016: "Only the owner's own items are replaced"). An item
+// that fails a check, that is held back against invariant 5 of
+// specification 1.1, or whose content, author or date is longer than
+// any real one, is left out; it is its owner's to repair, so it is
 // not counted. Whatever goes wrong while that Pod is read costs that
 // Pod only, never the call.
 async function readOther(
@@ -407,10 +420,12 @@ async function readOther(
   // given up when the reading ends, however it ends.
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
+  const budget = { left: otherBounds.bytesPerPod };
   const bounded: typeof fetch = async (input, init) =>
     capped(
       await fetchFn(input, { ...init, signal }),
       otherBounds.bytesPerAnswer,
+      budget,
     );
   try {
     const directory = shared(
@@ -434,6 +449,7 @@ async function readOther(
         entry !== null &&
         entry !== "invalid" &&
         entry.item.confirmation === undefined &&
+        entry.item.content.length <= otherBounds.contentChars &&
         entry.item["prov:wasAttributedTo"].length <= otherBounds.authorChars &&
         date(entry.item).length <= otherBounds.dateChars,
     );
@@ -721,7 +737,7 @@ export async function recall(
         ? output.own.episodes
         : output.own.facts,
   );
-  // Grouped by owner, in the order the Pods were given.
+  // One entry per Pod, in the order the Pods were given.
   for (const other of otherPods.values()) {
     const items = groups.get(other);
     if (items !== undefined) output.others.push({ ...other, items });

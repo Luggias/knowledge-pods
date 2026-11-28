@@ -484,19 +484,23 @@ containers it lists. A container or an item that answers 403 or 404 is
 not shared with the session and is skipped, also when the directory
 still lists it: the Solid server decides, the directory decides nothing
 (ADR-0004). Which item is valid is settled within one Pod: a
-`supersedes` link never reaches an item of another owner. An item of
-someone else that fails a check of specification 1.1, that carries
-`confirmation` against its invariant 5, or whose author is longer than
-2048 characters or whose date is longer than 40, is left out and not
-counted: it is its owner's to repair, and author and date reach the
-result outside `recall.maxResultChars`. An entry that names the
+`supersedes` link never reaches an item of another owner (ADR-0016:
+"Only the owner's own items are replaced"). An item of someone else
+that fails a check of specification 1.1, that carries `confirmation`
+against its invariant 5, whose `content` is longer than the 8000
+characters `remember` takes, or whose author is longer than 2048
+characters or whose date is longer than 40, is left out and not
+counted: it is its owner's to repair. No check of specification 1.1
+bounds the length of `content`, and author and date reach the result
+outside `recall.maxResultChars`. An entry that names the
 caller's own Pod is skipped (invariant 4 below).
 
 The server of someone else decides what it answers, so what `recall`
 reads there is bounded: reading one Pod takes at most 10 seconds as a
 whole, a grant directory names at most 100 containers, a container
-holds at most 1000 items, and an answer is at most 1,000,000 bytes
-long. A Pod beyond one of these is `unreachable` (below), and whatever
+holds at most 1000 items, an answer is at most 1,000,000 bytes long,
+and all answers of one Pod together at most 10,000,000 bytes, so that
+what is searched afterwards is bounded too. A Pod beyond one of these is `unreachable` (below), and whatever
 fails while it is read costs that Pod only: the own items and the
 other Pods still come back.
 
@@ -519,7 +523,9 @@ Selection:
   them, ordered by relevance, then date (ADR-0012).
 - The items of others are selected the same way, among themselves and
   after the own ones: all of them when they number at most
-  `recall.returnAllUpTo`, else at most `limit` by the search. What the
+  `recall.returnAllUpTo`, else at most `limit` by the search. So
+  `limit` holds for the own items and for the items of others each: a
+  result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
   never decide which own items come back.
 - Items are then added in that order (the own rules, the other own
@@ -576,8 +582,9 @@ Result (`structuredContent`):
   "waiting for confirmation" or "declined, kept private" to the line
   of a waiting or declined fact or episode, so that the model does not
   take a held-back item for a confirmed one.
-- `others`: grouped by owner; procedural items of others are among the
-  items, never in `rules` (ADR-0029). Every item carries
+- `others`: one entry per Pod, with its owner, in the order the Pods
+  were given; procedural items of others are among the items, never in
+  `rules` (ADR-0029). Every item carries
   `onwardSharing` (ADR-0012).
 - `date` of a non-episodic item is `prov:generatedAtTime`.
 - `topic` is a string, or null for an own item without a topic that
@@ -884,27 +891,22 @@ recall(query: "how do we merge", topics: ["work"])
   candidates; the cut item with its marker stays within
   `recall.maxResultChars`; a declined item that is not procedural is
   returned; an unknown parameter gets a message of its own.
-- **Open, to decide by both** (task 4.4, #97; #182): where the memory
-  server learns the Pods of others and their owners' WebIDs. ADR-0004
-  says they are entered by hand and specification 1.2 repeats it; no
-  document or start value holds them. The library takes them as an
-  input; until this is decided the memory server passes none, so
-  `others` stays empty in a harness. Amelia's proposal: a document in
-  `settings/` of the own Pod that the owner tool writes with `kp
-  contact add` and the owner's agents read (alternative: a start value
-  on the machine, which a variable in a project's MCP configuration
-  could point at a foreign Pod and which changes the start values of
-  ADR-0039).
-- **Derived, to confirm** (task 4.4, #97; an agent's reading of
-  ADR-0016, chosen by Amelia on 2026-11-28): which item is valid is
-  settled within one Pod, so an item of someone else never replaces an
-  own item or an item of a third owner (alternative: across Pods, as
-  the words "a valid item that the reader can read" could be read,
-  which would let a shared item hide an own fact or rule).
+- **Decided by both** (2026-11-28, #182), not built yet: the memory
+  server learns the Pods of others and their owners' WebIDs from a
+  document in `settings/` of the own Pod, which the owner tool writes
+  with `kp contact add` and removes an entry from when a contact is
+  removed, and which the owner's agents read (alternatives: a start
+  value on the machine, which a variable in a project's MCP
+  configuration could point at a foreign Pod; the Pod taken from the
+  contact's profile at every start). ADR-0004 says "entered by hand";
+  the ADR that amends it and the format in specification 1.2 follow.
+  Until then the library takes the list as an input and the memory
+  server passes none, so `others` stays empty in a harness.
 - **Assumption** (task 4.4, #97, to confirm in the review of its pull
   request): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,
-  1,000,000 bytes per answer, 2048 characters of author, 40 of date);
+  1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
+  of content, 2048 of author, 40 of date);
   the shape of an `unreachable` entry (`owner`, `pod`, `status`), its
   three kinds of status and its sentence; an item of someone else that
   is invalid or held back is left out without a warning; the items of

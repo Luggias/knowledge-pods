@@ -654,3 +654,138 @@ test("an item whose author is longer than any WebID is left out: it would reach 
     good,
   ]);
 });
+
+test("a grant directory that names more containers than are read, or is longer than any directory, makes the Pod unreachable", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const others = [{ owner: ownerId, pod: theirs.pod }];
+  const directory = await grantDirectoryUrl(theirs.kp, readerId);
+  const granted = "<https://knowledge-pods.example/vocab#grantedContainer>";
+  const cases: [string, string][] = [
+    [
+      "101 containers",
+      `<> ${granted} ${Array.from(
+        { length: 101 },
+        (_, i) => `<${theirs.memory}topic-${i}/>`,
+      ).join(", ")} .`,
+    ],
+    [
+      "a directory above the bytes of one answer",
+      `<> ${granted} <${theirs.memory}project-x/> .\n# ${"x".repeat(1_000_001)}`,
+    ],
+  ];
+  for (const [name, body] of cases) {
+    const output = await ok(ownMemory(), others, undefined, {
+      fetch: answering(
+        (url) => url === directory,
+        () => new Response(body, { headers: { "content-type": turtle } }),
+      ),
+    });
+    expect(output.others, name).toEqual([]);
+    expect(output.unreachable, name).toEqual([
+      { owner: ownerId, pod: theirs.pod, status: "invalid answer" },
+    ]);
+  }
+});
+
+test("a redirect from the Pod of someone else to the own Pod is not followed: unreachable with its status, and no request to the target", async () => {
+  const theirs = await ownerPod();
+  await theirs.share(["project-x"]);
+  const memory = ownMemory();
+  await store(reader, memory, "work");
+  // A resource of the reader's own, private to it: the target the
+  // foreign server names.
+  const target = `${memory}private/`;
+  const directory = await grantDirectoryUrl(theirs.kp, readerId);
+  const requested: string[] = [];
+  const redirecting = answering(
+    (url) => {
+      requested.push(url);
+      return url === directory;
+    },
+    () => new Response(null, { status: 302, headers: { location: target } }),
+  );
+
+  const output = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }],
+    undefined,
+    {
+      fetch: redirecting,
+    },
+  );
+
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: theirs.pod, status: 302 },
+  ]);
+  expect(output.others).toEqual([]);
+  expect(requested).not.toContain(target);
+  expect(output.own.facts).toHaveLength(1);
+});
+
+test("all answers of one Pod together stay within a budget of bytes", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const container = `${theirs.memory}project-x/`;
+  // Twelve items of 900,000 bytes each: every one within the bound of
+  // an answer, together above the 10,000,000 of a Pod.
+  const big = "x".repeat(900_000);
+  const many = (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    if (url === container)
+      return Promise.resolve(
+        new Response(
+          `<> <http://www.w3.org/ns/ldp#contains> ${Array.from(
+            { length: 12 },
+            (_, i) => `<${container}${i}.jsonld>`,
+          ).join(", ")} .`,
+          { headers: { "content-type": turtle } },
+        ),
+      );
+    if (url.startsWith(container)) return Promise.resolve(new Response(big));
+    return reader.fetch(input, init);
+  };
+
+  const output = await ok(
+    ownMemory(),
+    [{ owner: ownerId, pod: theirs.pod }],
+    undefined,
+    {
+      fetch: many,
+    },
+  );
+
+  expect(output.others).toEqual([]);
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: theirs.pod, status: "invalid answer" },
+  ]);
+});
+
+test("an item of someone else with more content than remember takes is left out", async () => {
+  const theirs = await ownerPod();
+  const good = await store(owner, theirs.memory, "project-x", {
+    content: "a".repeat(8000),
+  });
+  await store(owner, theirs.memory, "project-x", {
+    content: "a".repeat(8001),
+  });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [{ owner: ownerId, pod: theirs.pod }],
+    undefined,
+    { settings: { ...defaultRecallSettings, maxResultChars: 100000 } },
+  );
+
+  expect(output.others[0]?.items.map((item) => item.identifier)).toEqual([
+    good,
+  ]);
+});
