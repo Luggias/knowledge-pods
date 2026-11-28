@@ -86,6 +86,12 @@ specification 1.3.
     start values differs from the preferences document, or the
     document names none, so every topic counted as in `always_ask`
     (below).
+- Every successful result also has `notes`, an array of strings: the
+  sentences the text rendering gives for the warnings and, in
+  `recall`, for omitted items, in the same order. A client may hand
+  the model the structured result alone, as Claude Code did in the
+  first run (2026-11-28), so what the model must understand stands in
+  the structured result too.
 
 ## User settings
 
@@ -226,11 +232,13 @@ Result (`structuredContent`):
       "outcome": "added",
       "state": "waiting",
       "replaces": null,
-      "proposedTopic": null
+      "proposedTopic": null,
+      "note": "Stored (work, procedural) - waiting for your confirmation in the owner tool."
     }
   ],
   "asked": true,
-  "warnings": []
+  "warnings": [],
+  "notes": []
 }
 ```
 
@@ -244,8 +252,10 @@ Result (`structuredContent`):
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
+| `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
+| `notes` | array of strings | Common rules |
 
 Text rendering: one line per fact, with the fact in full, then one
 sentence per warning. The reasons of "The classification" never appear
@@ -489,7 +499,7 @@ Result (`structuredContent`):
 ```json
 {
   "own": {
-    "facts": [{ "identifier": "urn:uuid:...", "content": "...", "topic": "work", "memoryType": "semantic", "author": "https://.../agents/default#id", "date": "2026-11-20T09:30:00Z" }],
+    "facts": [{ "identifier": "urn:uuid:...", "content": "...", "topic": "work", "memoryType": "semantic", "author": "https://.../agents/default#id", "date": "2026-11-20T09:30:00Z", "state": "stored" }],
     "episodes": [],
     "rules": [],
     "proposedRules": []
@@ -503,7 +513,8 @@ Result (`structuredContent`):
   ],
   "omitted": 0,
   "unreachable": [],
-  "warnings": []
+  "warnings": [],
+  "notes": []
 }
 ```
 
@@ -511,6 +522,13 @@ Result (`structuredContent`):
   is `occurredAt`; `own.rules`: confirmed procedural items from topic
   containers; `own.proposedRules`: waiting procedural items, not in
   effect (ADR-0029).
+- Every own item carries `state`, as in `remember`: `stored` (in its
+  topic container), `released` (confirmed for its readers), `waiting`
+  (held back in `/memory/private/` until the owner confirms it) or
+  `declined` (kept private by the owner). The text rendering adds
+  "waiting for confirmation" or "declined, kept private" to the line
+  of a waiting or declined fact or episode, so that the model does not
+  take a held-back item for a confirmed one.
 - `others`: grouped by owner; procedural items of others are among the
   items, never in `rules` (ADR-0029). Every item carries
   `onwardSharing` (ADR-0012).
