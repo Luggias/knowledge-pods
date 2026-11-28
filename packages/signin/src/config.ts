@@ -127,6 +127,14 @@ export function readStartValues(source: StartValuesSource): StartValues {
     const value = fromEnv === undefined || fromEnv === "" ? fromFile : fromEnv;
     if (value !== undefined) values[key] = value;
   }
+  // The WebID and the Pod as the URL parser writes them, the form the
+  // profile, the token and the keychain use; a value that is no URL is
+  // left for the reader to report.
+  for (const key of ["webid", "pod"] as const) {
+    const value = values[key];
+    if (value !== undefined && URL.canParse(value))
+      values[key] = new URL(value).href;
+  }
 
   const machine = file.machine;
   if (

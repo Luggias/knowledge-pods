@@ -124,7 +124,7 @@ async function connect(
   const refused = () =>
     new SignInError(
       "credentials-invalid",
-      `The Solid server at ${credentials.issuer} refused the credentials in ${path}; they are no longer valid. Create new ones for ${credentials.webId}.`,
+      `The Solid server at ${clean(credentials.issuer)} refused the credentials in ${path}; they are no longer valid. Create new ones for ${clean(credentials.webId)}.`,
     );
   const session = new Session();
   try {
@@ -139,12 +139,12 @@ async function connect(
     if (how === "no-answer")
       throw new SignInError(
         "server-unreachable",
-        `The Solid server at ${credentials.issuer} did not answer; it may be down, or the address in ${path} may be wrong. Try again later.`,
+        `The Solid server at ${clean(credentials.issuer)} did not answer; it may be down, or the issuer in ${path} may be wrong. Try again later.`,
       );
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
       "signin-failed",
-      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that ${path} names the right issuer and that this machine's clock is correct.`,
+      `Signing in at ${clean(credentials.issuer)} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that this is the right issuer and that this machine's clock is correct.`,
     );
   }
   // A session that is not used is logged out, which clears Inrupt's
@@ -159,7 +159,7 @@ async function connect(
     await discard();
     throw new SignInError(
       "webid-mismatch",
-      `The credentials in ${path} sign in as ${clean(webId)}, not as ${credentials.webId}.`,
+      `The credentials in ${path} sign in as ${clean(webId)}, not as ${clean(credentials.webId)}.`,
     );
   }
   const signedInFetch: typeof fetch = session.fetch.bind(session);
@@ -274,7 +274,7 @@ export async function signInAsOwner(
       "not-signed-in",
       "Not signed in as the owner. Run `kp owner login`.",
     );
-  return signInWith(credentials, `the keychain entry for ${webId}`);
+  return signInWith(credentials, `the keychain entry for ${clean(webId)}`);
 }
 
 export * from "./config.js";

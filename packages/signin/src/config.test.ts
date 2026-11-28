@@ -42,6 +42,20 @@ describe("readStartValues", () => {
     });
   });
 
+  it("gives the WebID and the Pod as the URL parser writes them", () => {
+    // Both readers, the command line and the memory server, then compare
+    // and store the same form (specification 1.5).
+    const values = readStartValues({
+      env: { KP_POD: "HTTPS://Pod.Example:443/julia/" },
+      platform: "linux",
+      home,
+      readFile: file({ webid: "https://POD.example/julia/profile/card#me" }),
+    });
+
+    expect(values.webid).toBe("https://pod.example/julia/profile/card#me");
+    expect(values.pod).toBe("https://pod.example/julia/");
+  });
+
   it("lets every variable override its key", () => {
     const values = readStartValues({
       env: {

@@ -3,8 +3,10 @@
 // 2.0c). Everything it touches comes in
 // as `Deps`, so that tests replace the keychain, the files and the
 // person's answers. Prompts and progress go to standard error; with
-// --json, standard output holds one JSON object and nothing else.
+// --json, standard output holds one JSON object and nothing else,
+// except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
+import { podRootVerdict } from "./pod-check.js";
 import {
   accountLogin,
   accountLogout,
@@ -99,6 +101,23 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
           ? "The WebID must be an https address (http only on this machine)."
           : "The Pod must be an https address (http only on this machine).",
       );
+    // A user and password would be shown in messages, and fetch refuses
+    // them; a Pod's root has neither query nor fragment. The value is
+    // not named, since it may hold a password.
+    if (
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      // After normalising, `?` and `#` are only delimiters; the parser
+      // reports an empty query or fragment as none but keeps the sign.
+      (key === "pod" && (value.includes("?") || value.includes("#")))
+    )
+      throw new CliError(
+        "start-value-invalid",
+        key === "webid"
+          ? "The WebID may not hold a user name or a password."
+          : "The Pod may not hold a user name, a password, a query or a fragment.",
+      );
+    // readStartValues gives it as the URL parser writes it.
     return value;
   }
   throw new CliError(
@@ -190,23 +209,30 @@ async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
 async function login(deps: Deps, manual: boolean): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
-  // A Pod that cannot be used stops the login before anything is asked.
-  if (values.pod !== undefined) startValue(values, "pod");
+  // The login checks the Pod (step 6), so it needs the Pod start value;
+  // one that is missing or cannot be used stops it before anything is
+  // asked.
+  startValue(values, "pod");
   const issuer = await issuerOf(deps, webId);
 
   if (manual) {
-    const id = await deps.ask("Id of the client credentials: ", false);
+    // The server the secret goes to is named before it is asked.
+    const id = await deps.ask(
+      `Id of the client credentials at ${issuerOrigin(issuer)}: `,
+      false,
+    );
     const secret = await deps.ask("Secret of the client credentials: ", true);
-    // Entered by hand, the address to delete them is not known. They are
-    // checked before they replace an entry that may work.
+    // Entered by hand, the address to delete them is not known. A sign-in
+    // checks them before they replace an entry that may work; then they
+    // are stored, as in the default way, before the Pod is checked.
     const credentials = { webId, issuer, id, secret, resource: "" };
-    const session = await signInWith(credentials, "the credentials entered");
+    const session = await signInWith(credentials, "your input");
     try {
+      await storeOwner(deps.keychain, credentials);
       await check(session, values);
     } finally {
       await session.close();
     }
-    await storeOwner(deps.keychain, credentials);
     deps.err(`Signed in as ${webId}.`);
     return { webId };
   }
@@ -265,45 +291,49 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
 }
 
 // Checks, as the person, that the Pod start value names a Pod the
-// person owns (step 6): its root answers 200, says it is a storage
-// (`Link: <pim:Storage>; rel="type"`, Solid Protocol) and grants the
-// person control (`WAC-Allow`, Web Access Control). A server that sends
-// no WAC-Allow is judged by the first two alone.
+// person owns (step 6; pod-check.ts). The sign-in is stored before, so
+// a failure says so: after the start value is fixed, `kp init` works
+// without a new login.
 async function check(session: SignedIn, values: StartValues): Promise<void> {
-  if (values.pod === undefined) return;
   const pod = podRoot(startValue(values, "pod"));
-  const response = await session.fetch(pod, {
-    method: "HEAD",
-    redirect: "manual",
-  });
+  const kept =
+    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
+  let response: Response;
+  try {
+    response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
+  } catch {
+    throw new CliError(
+      "server-unreachable",
+      `The server of ${pod} did not answer. ${kept}`,
+    );
+  }
   await response.body?.cancel();
-  if (response.status === 404)
-    throw new CliError(
-      "pod-not-found",
-      `Signed in, but there is no Pod at ${pod}; check the pod start value.`,
-    );
-  if (response.status !== 200)
-    throw new CliError(
-      "login-check-failed",
-      `Signed in, but the Pod answered ${response.status} to the owner; check the WebID and the Pod in the start values.`,
-    );
-  const types = [
-    ...(response.headers.get("link") ?? "").matchAll(
-      /<([^>]*)>\s*;\s*rel="?type"?/g,
-    ),
-  ].map((match) => match[1]);
-  if (!types.includes("http://www.w3.org/ns/pim/space#Storage"))
-    throw new CliError(
-      "pod-not-root",
-      `Signed in, but ${pod} is no Pod's root, only a folder; set the pod start value to the root of your Pod.`,
-    );
-  const allow = response.headers.get("wac-allow");
-  const user = allow === null ? null : /user="([^"]*)"/.exec(allow)?.[1];
-  if (user !== null && !(user ?? "").split(/\s+/).includes("control"))
-    throw new CliError(
-      "pod-not-yours",
-      `Signed in, but ${pod} is not your Pod: you may not control it. Check the WebID and the Pod in the start values.`,
-    );
+  const verdict = podRootVerdict(
+    response.status,
+    response.headers.get("link"),
+    response.headers.get("wac-allow"),
+  );
+  switch (verdict.status) {
+    case "ok":
+      return;
+    case "pod-not-found":
+      throw new CliError("pod-not-found", `There is no Pod at ${pod}. ${kept}`);
+    case "pod-not-root":
+      throw new CliError(
+        "pod-not-root",
+        `${pod} is a folder inside a Pod, not its root. ${kept}`,
+      );
+    case "pod-not-yours":
+      throw new CliError(
+        "pod-not-yours",
+        `${pod} is not your Pod: you may not control it. ${kept}`,
+      );
+    case "login-check-failed":
+      throw new CliError(
+        "login-check-failed",
+        `The Pod answered ${verdict.httpStatus} to the owner. ${kept}`,
+      );
+  }
 }
 
 // `kp owner logout [--revoke]`.
@@ -612,6 +642,22 @@ function failure(error: unknown): { code: string; message: string } {
   };
 }
 
+// A usage error as the person can act on it, by the kind Commander
+// gives; never with anything that was typed.
+function usage(code: string): string {
+  const help = "Run the command with --help to see what it takes.";
+  switch (code) {
+    case "commander.unknownOption":
+      return `Unknown option. ${help}`;
+    case "commander.excessArguments":
+      return `Too many arguments. ${help}`;
+    case "commander.unknownCommand":
+      return "Unknown command. Run kp --help to see the commands.";
+    default:
+      return `The command line is not valid. ${help}`;
+  }
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -640,9 +686,15 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       }
     };
 
+  // Commander's own error messages repeat what was typed (an unknown
+  // option with its value, extra arguments, an unknown command), and a
+  // secret typed there by mistake must not reach the output, a CI log
+  // for example. So they are not printed; `usage` below says what kind
+  // of mistake it was and nothing of the input.
   const program = new Command("kp").exitOverride().configureOutput({
     writeOut: (text) => deps.out(text.trimEnd()),
     writeErr: (text) => deps.err(text.trimEnd()),
+    outputError: () => {},
   });
   const owner = program
     .command("owner")
@@ -694,10 +746,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       // Help and version end with 0, every other parse error is a usage
       // error (exit 2), printed as JSON with --json.
       if (error.exitCode === 0) return 0;
+      const message = usage(error.code);
       if (argv.includes("--json"))
-        deps.out(
-          JSON.stringify({ error: { code: "usage", message: error.message } }),
-        );
+        deps.out(JSON.stringify({ error: { code: "usage", message } }));
+      else deps.err(message);
       return 2;
     }
     throw error;
