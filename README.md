@@ -68,7 +68,8 @@ push the type check and the tests. CI runs all of them again.
 ### Memory server in Claude Code
 
 Once per machine, as the owner: put your WebID and your Pod into
-`~/.config/knowledge-pods/config.json` (`{ "webid": "...", "pod": "..." }`,
+`~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
+on Windows; `{ "webid": "...", "pod": "..." }`,
 or the variables `KP_WEBID` and `KP_POD`; `kp config set` follows with
 #164), then run `kp owner login`, `kp init` and `kp agent add --default`
 (specification 1.5). Then build the

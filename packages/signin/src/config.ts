@@ -5,6 +5,7 @@
 // folder (ADR-0023). `machine` names this machine's owner and agent
 // credentials on the server; `kp owner login` or `kp agent add` writes
 // it.
+import { userInfo } from "node:os";
 import { posix, win32 } from "node:path";
 
 export interface StartValues {
@@ -22,6 +23,24 @@ export interface StartValues {
 /** A configuration the memory server cannot start with. */
 export class StartValuesError extends Error {
   override name = "StartValuesError";
+}
+
+/**
+ * The home folder of the user account, not the HOME variable, for the
+ * command line and the memory server alike: a variable in a project's
+ * MCP configuration must not point them at another configuration and
+ * credentials file, and both must read the same one.
+ */
+export function accountHome(
+  info: () => { homedir: string } = userInfo,
+): string {
+  try {
+    return info().homedir;
+  } catch {
+    throw new StartValuesError(
+      "The home folder of this user account cannot be found, so the configuration cannot be read.",
+    );
+  }
 }
 
 // The keys of the file and the variables that override them; `machine`

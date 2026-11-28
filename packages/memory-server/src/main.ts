@@ -2,8 +2,8 @@
 // The memory server as a harness starts it, over MCP stdio (ADR-0022).
 // Messages go to standard error: standard output carries the protocol.
 import { readFileSync } from "node:fs";
-import { userInfo } from "node:os";
 import {
+  accountHome,
   readStartValues,
   signIn,
   SignInError,
@@ -25,10 +25,7 @@ try {
   const values = readStartValues({
     env: process.env,
     platform: process.platform,
-    // The home folder of the user account, not $HOME: a variable in a
-    // project's MCP configuration must not point the server at another
-    // configuration and credentials file.
-    home: userInfo().homedir,
+    home: accountHome(),
     readFile,
   });
   const { server, close, idle } = await startMemoryServer({
@@ -59,10 +56,11 @@ try {
     : typeof code === "string"
       ? `could not start (${code}).`
       : "could not start.";
-  // Exit once the message is written (a pipe on macOS writes later), and
-  // not later: a timer left by a failed start must not keep the process
-  // alive.
+  // Exit once the message is written (a pipe on macOS writes later), or
+  // after a second if nobody reads standard error: a timer left by a
+  // failed start must not keep the process alive.
   process.stderr.write(`knowledge-pods memory server: ${message}\n`, () =>
     process.exit(1),
   );
+  setTimeout(() => process.exit(1), 1000);
 }

@@ -96,15 +96,23 @@ async function afterSignIn(
   // configuration for example, would get every fact and give its items
   // as the owner's rules; so the server does not start. An agent's
   // WebID is <kp>agents/<segment>#id, the segment `default` or a UUID
-  // (specification 1.3); the local name is no part of it. The values
-  // are not named: the start value may come from someone else.
+  // (specification 1.3); the local name is no part of it. It is checked
+  // as the URL parser writes it, so that `..`, an encoded `..` or a
+  // backslash cannot point outside agents/. The values are not named:
+  // the start value may come from someone else.
   const agentsFolder = `${appFolder}agents/`;
-  const segment = session.webId.startsWith(agentsFolder)
-    ? session.webId.slice(agentsFolder.length)
-    : "";
-  if (!/^[^/?#]+#id$/.test(segment))
+  const parsed = URL.canParse(session.webId) ? new URL(session.webId).href : "";
+  const segment =
+    parsed === session.webId && parsed.startsWith(agentsFolder)
+      ? parsed.slice(agentsFolder.length)
+      : "";
+  if (
+    !/^(default|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})#id$/.test(
+      segment,
+    )
+  )
     throw new StartValuesError(
-      "The agent's credentials file signs in as an agent of another Pod than the pod start value names. Check pod (or KP_POD) and the agent.",
+      "The agent's credentials file signs in as no agent in agents/ of the Pod the pod start value names. Check pod (or KP_POD) and the agent.",
     );
   // A classification the Pod does not name the same way counts as a
   // difference, a missing one included (specification 1.2).

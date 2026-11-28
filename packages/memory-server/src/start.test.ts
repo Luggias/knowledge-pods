@@ -264,6 +264,15 @@ describe("startMemoryServer", () => {
     ["outside agents/", "knowledge-pods/memory/default#id"],
     ["in a folder below agents/", "knowledge-pods/agents/x/default#id"],
     ["with another fragment", "knowledge-pods/agents/default#me"],
+    // The pattern of the raw string would take these; parsed, they lie
+    // outside agents/ (the fresh review of PR B, round 3).
+    ["with a dot-dot segment", "knowledge-pods/agents/..#id"],
+    ["with an encoded dot-dot segment", "knowledge-pods/agents/%2e%2e#id"],
+    ["with a backslash", "knowledge-pods/agents/a\\b#id"],
+    [
+      "with a segment that is neither default nor a UUID",
+      "knowledge-pods/agents/work#id",
+    ],
   ])("refuses an agent WebID %s", async (_, path) => {
     const root = await pod();
     const odd: typeof session = {

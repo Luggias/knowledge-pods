@@ -167,7 +167,11 @@ its key. The memory server reads the same file (specification 1.4).
 - The folder of the file and of the credentials files must be an
   absolute path (the home folder, or `APPDATA` on Windows); otherwise
   nothing is read, so that a harness started in another folder, such as
-  a cloned repository, never reads a file from there.
+  a cloned repository, never reads a file from there. The home folder
+  is that of the user account, not the `HOME` variable, for the
+  commands and the memory server alike, so that both read the same file
+  and a variable in a project's MCP configuration cannot point them at
+  another.
 
 These three rules: Lukas, 2026-11-27, from the review of the memory
 server.

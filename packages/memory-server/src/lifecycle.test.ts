@@ -44,8 +44,9 @@ function setUp(
 describe("serveOverStdio", () => {
   it("answers a call still running when the harness closes standard input", async () => {
     // Specification 1.4: the memory server answers the calls still
-    // running before it ends. The answer is written by the SDK after the
-    // library's promise settles, so the shutdown must not overtake it.
+    // running before it ends, end to end with the real SDK. With SDK
+    // 1.32.2 the turn of the event loop before the shutdown is a
+    // precaution: this test passes without it.
     let pending: Promise<unknown> = Promise.resolve();
     const server = createMemoryServer({
       remember: () =>
