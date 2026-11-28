@@ -3,9 +3,10 @@ import { EVENTS, Session } from "@inrupt/solid-client-authn-browser";
 
 // The local Solid server (ADR-0021) and the three sign-ins of the core
 // flow (ADR-0038): A's agent stores, A as the person shares, B's agent
-// reads; and a fourth reader's agent, Lea's, for the film (specification
-// "Demo and interface design", step 8). The agents' WebIDs are chosen at
-// the server's consent page.
+// reads. B is Jonas, or Lea for the film run with `?reader=lea`
+// (specification "Demo and interface design"), so the page never holds
+// more than three sign-ins. The agents' WebIDs are chosen at the
+// server's consent page.
 const solidServer = "http://localhost:3000/";
 
 interface Role {
@@ -40,9 +41,18 @@ const roles: Role[] = [
     webId: `${solidServer}richard/profile/card#me`,
     reads: [folder("richard")],
   },
-  { name: "Jonas's agent", ...agent("jonas") },
-  { name: "Lea's agent", ...agent("lea") },
+  readerRole(),
 ];
+
+// The reader is read from the page's own address once, when it loads;
+// anything but "lea" keeps Jonas.
+function readerRole(): Role {
+  const lea =
+    new URLSearchParams(window.location.search).get("reader") === "lea";
+  return lea
+    ? { name: "Lea's agent", ...agent("lea") }
+    : { name: "Jonas's agent", ...agent("jonas") };
+}
 
 const sessionId = (role: Role) => `demo ${role.name}`;
 

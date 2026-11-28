@@ -1,8 +1,8 @@
 // The browser sign-in of the demo against the local Solid server (task
 // D.1, ADR-0038, ADR-0049): a person signs in and reads their Pod; an
 // agent is chosen at the consent page; one page holds the three
-// sign-ins of the core flow and the fourth that the film needs, Lea's
-// agent (specification "Demo and interface design", step 8).
+// sign-ins of the core flow, with Jonas's agent as the reader or, for
+// the film run, Lea's (specification "Demo and interface design").
 import { expect, test, type Page } from "@playwright/test";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
@@ -99,7 +99,7 @@ test.describe("sign-in", () => {
       .getByRole("button", { name: "Sign in" })
       .click();
     const popup = await opened;
-    for (const role of ["Richard", "Jonas's agent", "Lea's agent"]) {
+    for (const role of ["Richard", "Jonas's agent"]) {
       await expect(
         region(page, role).getByRole("button", { name: "Sign in" }),
       ).toBeDisabled();
@@ -152,51 +152,57 @@ test.describe("sign-in", () => {
     await expect(agent.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
-  test("one page holds the four sign-ins of the core flow and the film", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await signInAs(page, "Richard's agent", richard, agentId("richard"));
-    await signInAs(page, "Richard", richard, personId("richard"));
-    await signInAs(page, "Jonas's agent", jonas, agentId("jonas"));
-    await signInAs(page, "Lea's agent", lea, agentId("lea"));
+  const readers = [
+    { name: "Jonas", person: jonas, pod: "jonas", path: "/" },
+    { name: "Lea", person: lea, pod: "lea", path: "/?reader=lea" },
+  ];
+  for (const reader of readers) {
+    test(`one page holds the three sign-ins of the core flow, with ${reader.name}'s agent as the reader`, async ({
+      page,
+    }) => {
+      await page.goto(reader.path);
+      // Never more than three sign-ins on the page (ADR-0038).
+      await expect(page.getByRole("region")).toHaveCount(3);
+      const readerRole = `${reader.name}'s agent`;
+      await signInAs(page, "Richard's agent", richard, agentId("richard"));
+      await signInAs(page, "Richard", richard, personId("richard"));
+      await signInAs(page, readerRole, reader.person, agentId(reader.pod));
 
-    // Each region still holds its own sign-in. The server tells them
-    // apart: only the person may read the app folder; an agent has no
-    // rights there until the owner grants them (specification 1.3,
-    // steps 7 to 10, not part of the seed). A shared sign-in would get
-    // the same answers in every region.
-    const expected: [string, string, string[]][] = [
-      [
-        "Richard's agent",
-        agentId("richard"),
+      // Each region still holds its own sign-in. The server tells them
+      // apart: only the person may read the app folder; an agent has no
+      // rights there until the owner grants them (specification 1.3,
+      // steps 7 to 10, not part of the seed). A shared sign-in would get
+      // the same answers in every region.
+      const expected: [string, string, string[]][] = [
         [
-          `GET ${agentDocument("richard")}: 200`,
-          `GET ${folder("richard")}: 403`,
+          "Richard's agent",
+          agentId("richard"),
+          [
+            `GET ${agentDocument("richard")}: 200`,
+            `GET ${folder("richard")}: 403`,
+          ],
         ],
-      ],
-      ["Richard", personId("richard"), [`GET ${folder("richard")}: 200`]],
-      [
-        "Jonas's agent",
-        agentId("jonas"),
-        [`GET ${agentDocument("jonas")}: 200`, `GET ${folder("jonas")}: 403`],
-      ],
-      [
-        "Lea's agent",
-        agentId("lea"),
-        [`GET ${agentDocument("lea")}: 200`, `GET ${folder("lea")}: 403`],
-      ],
-    ];
-    for (const [role, webId] of expected) {
-      await expect(region(page, role).getByTestId("webid")).toHaveText(webId);
-    }
-    for (const [role, , statuses] of expected) {
-      await region(page, role)
-        .getByRole("button", { name: "Read Pod" })
-        .click();
-      await expect(region(page, role).getByTestId("status")).toHaveText(
-        statuses,
-      );
-    }
-  });
+        ["Richard", personId("richard"), [`GET ${folder("richard")}: 200`]],
+        [
+          readerRole,
+          agentId(reader.pod),
+          [
+            `GET ${agentDocument(reader.pod)}: 200`,
+            `GET ${folder(reader.pod)}: 403`,
+          ],
+        ],
+      ];
+      for (const [role, webId] of expected) {
+        await expect(region(page, role).getByTestId("webid")).toHaveText(webId);
+      }
+      for (const [role, , statuses] of expected) {
+        await region(page, role)
+          .getByRole("button", { name: "Read Pod" })
+          .click();
+        await expect(region(page, role).getByTestId("status")).toHaveText(
+          statuses,
+        );
+      }
+    });
+  }
 });
