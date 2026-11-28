@@ -515,11 +515,13 @@ search(items: SearchItem[], query: string, limit: number): string[]
 
 Implemented with MiniSearch: fields `content` and `tags`, `tags`
 boosted by 2, prefix matching, fuzzy 0.3, terms lowercased with
-diacritics removed. A query of more than 64 distinct terms never
-reaches it: `recall` refuses it as `invalid-input`, since every term
-is matched by prefix and fuzzily and the query comes from the model. No other code imports the library. The search
-before a write (ADR-0016) uses the same function on one topic
-container.
+diacritics removed. A `recall` query of more than 64 distinct terms
+never reaches it: `recall` refuses it as `invalid-input`, since every
+term is matched by prefix and fuzzily and the query comes from the
+model. No other code imports the library. The search before a write
+(ADR-0016) uses the same function on one topic container; its query
+is an item's `content`, up to 8000 characters, which this bound does
+not cover (task 5.3, #137).
 
 ## Errors
 
@@ -693,16 +695,19 @@ recall(query: "how do we merge", topics: ["work"])
   say the opposite order: narrow first, then fetch. Either ADR-0017 is
   amended, or the code narrows first and a replaced item can come back
   when `topics` names only its container.
-- **Open** (#137, review of PR #155): the search did unbounded work
-  on a query of many short terms, since every term is matched by
-  prefix and fuzzily (ADR-0036); 500 one-letter terms took 6 s and
-  1.6 GB at 5,000 items. Repeated terms are dropped, and since
-  2026-11-28 a query holds at most 64 distinct terms (agreed in the
-  review of PR #155, an input bound, no ADR). A lower bound on the
-  length of a term matched by prefix would change a setting of
-  ADR-0036 and stays with #137. Not measured: what the bound saves on
-  real items; with generated items neither 64 nor 500 terms took more
-  than 60 ms.
+- **Open** (#137, review of PR #155): the search does more work the
+  more terms a query has and the longer they are, since every term is
+  matched by prefix and fuzzily (ADR-0036: a term may differ in up to
+  30 percent of its letters, at most 6). Repeated terms are dropped,
+  and since 2026-11-28 a `recall` query holds at most 64 distinct
+  terms (agreed in the review of PR #155, an input bound, no ADR).
+  That bounds the number of terms, not the cost of each: measured on
+  2026-11-28 with 5,000 items of 80 words each from a large word list,
+  64 short terms took 1.1 s, 345 short terms (now refused) 1.4 s, and
+  47 terms of 20 letters (accepted) 2.1 to 2.3 s; with 5,000 items of
+  25 words from a vocabulary of 5,000 words every query stayed below
+  0.25 s. The cost per term is a setting of ADR-0036 and stays with
+  #137.
 
 ## Not verified
 

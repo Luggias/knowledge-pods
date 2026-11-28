@@ -3,9 +3,11 @@
 import { itemContext } from "@knowledge-pods/core";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
+import { z } from "zod";
 import {
   defaultRecallSettings,
   recall,
+  recallInputSchema,
   type RecallContext,
   type RecallInput,
   type RecallOutput,
@@ -405,6 +407,32 @@ test("a query of at most 64 distinct terms is taken, repeated terms counted once
     message:
       "query must be a string of 1 to 1000 characters, with at most 64 distinct terms",
   });
+});
+
+test("a query too long is refused before its terms are counted", () => {
+  // Counting splits the whole text; a query of any length from the
+  // model must not cost that before the length bound refuses it.
+  const parsed = recallInputSchema(defaultRecallSettings).safeParse({
+    // Too long, and with more distinct terms than allowed: only the
+    // length is reported, so the terms were never counted.
+    query: `${terms(65)} `.repeat(5),
+  });
+  expect(parsed.success).toBe(false);
+  expect(parsed.error?.issues.map((issue) => issue.code)).toEqual(["too_big"]);
+});
+
+test("case and diacritics do not make a term count twice", async () => {
+  const memory = memoryFolder();
+  const query = `${"Café CAFE cafe ".repeat(30)}${terms(63)}`;
+  const result = await recall({ query }, context(memory));
+  expect(result.status).toBe("ok");
+});
+
+test("the input schema tells the model the bound on terms", () => {
+  const json = JSON.stringify(
+    z.toJSONSchema(recallInputSchema(defaultRecallSettings)),
+  );
+  expect(json).toContain("at most 64 distinct terms");
 });
 
 test("input outside its bounds is invalid-input, naming the parameter and never the value", async () => {

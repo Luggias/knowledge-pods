@@ -97,11 +97,17 @@ const topicIdentifier = z.string().refine(isTopicIdentifier);
 /** The input of `recall`, bounded by the settings. */
 export const recallInputSchema = (settings: RecallSettings) =>
   z.strictObject({
+    // `abort`: a query too long is refused before its terms are
+    // counted, which would split all of it. The description carries
+    // the bound on terms into the JSON Schema the model sees.
     query: z
       .string()
       .min(1)
-      .max(1000)
-      .refine((query) => queryTerms(query).length <= maxQueryTerms),
+      .max(1000, { abort: true })
+      .refine((query) => queryTerms(query).length <= maxQueryTerms)
+      .describe(
+        `What to look for: at most ${maxQueryTerms} distinct terms; a repeated term counts once.`,
+      ),
     topics: z.array(topicIdentifier).min(1).max(20).optional(),
     limit: z.number().int().min(1).max(settings.maxLimit).optional(),
   });
