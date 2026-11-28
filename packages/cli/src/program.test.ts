@@ -1306,3 +1306,34 @@ test("kp config set says so when the Pod took the classification but the file di
   expect(failed.error.message).toMatch(/Pod/);
   await revoke(stored(h));
 });
+
+test("kp init with an endpoint the rule refuses says so before signing in", async () => {
+  const h = harness({
+    config: {
+      webid: member.webId,
+      pod: "https://pod.example/julia/",
+      "classification.endpoint": "http://classifier.example/v1",
+    },
+  });
+  expect(await run(["init", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+});
+
+test("kp config set reports success when it wrote, though another value in the file is broken", async () => {
+  const h = harness({ config: { webid: member.webId, agent: "Not Valid" } });
+  expect(
+    await run(
+      ["config", "set", "pod", "https://pod.example/julia/", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(fileOf(h).pod).toBe("https://pod.example/julia/");
+});
+
+test("kp config show prints no control character of a value", async () => {
+  const h = harness({ config: { "classification.model": "m\u001b[31m1" } });
+  expect(await run(["config", "show"], h.deps)).toBe(0);
+  expect(h.out.join("\n")).not.toContain("\u001b");
+});

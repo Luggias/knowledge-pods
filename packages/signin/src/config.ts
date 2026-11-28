@@ -146,10 +146,10 @@ export function readStartValues(source: StartValuesSource): StartValues {
     const value = fromEnv === undefined || fromEnv === "" ? fromFile : fromEnv;
     if (value !== undefined) values[key] = value;
   }
-  // The WebID and the Pod as the URL parser writes them, the form the
-  // profile, the token and the keychain use; a value that is no URL is
-  // left for the reader to report.
-  for (const key of ["webid", "pod"] as const) {
+  // The WebID, the Pod and the endpoint as the URL parser writes them,
+  // the form the profile, the token, the keychain and the preferences in
+  // the Pod use; a value that is no URL is left for the reader to report.
+  for (const key of ["webid", "pod", "classification.endpoint"] as const) {
     const value = values[key];
     if (value !== undefined && URL.canParse(value))
       values[key] = new URL(value).href;
@@ -231,6 +231,11 @@ const variableOf: Record<StartValueKey, string | null> = {
   machine: null,
 };
 
+// Characters Turtle does not allow in an IRI (IRIREF), and that the URL
+// parser lets through: the endpoint is written as one into the Pod. The
+// rule of owner-tool's iri.ts.
+const notInIri = /[\u0000-\u0020<>"{}|^`\\]/;
+
 const addressName = {
   webid: "The WebID",
   pod: "The Pod",
@@ -269,12 +274,13 @@ export function checkAddress(
     // hold a key, and the endpoint lies in the Pod's preferences, which
     // every agent reads (ADR-0039). The same rule as in owner-tool.
     (key !== "webid" &&
-      (parsed.href.includes("?") || parsed.href.includes("#")))
+      (parsed.href.includes("?") || parsed.href.includes("#"))) ||
+    (key === "classification.endpoint" && notInIri.test(parsed.href))
   )
     throw new StartValuesError(
       key === "webid"
         ? "The WebID may not hold a user name or a password."
-        : `${name} may not hold a user name, a password, a query or a fragment.`,
+        : `${name} may not hold a user name, a password, a query, a fragment${key === "classification.endpoint" ? " or a character an IRI cannot hold" : ""}.`,
     );
   return parsed.href;
 }
@@ -283,8 +289,9 @@ export interface StartValueReport {
   /** The key in the file; null for a value that is a variable only. */
   key: StartValueKey | null;
   variable: string | null;
-  /** `invalid`: a reader could not use it; it is then not shown. */
-  from: "file" | "variable" | "default" | "missing" | "invalid";
+  from: "file" | "variable" | "default" | "missing";
+  /** A reader could not use the value; it is then not shown. */
+  invalid?: true;
   /** The value as it is used; null when missing, invalid or secret. */
   value: string | null;
 }
@@ -333,7 +340,7 @@ export function describeStartValues(source: StartValuesSource): {
       try {
         checkAddress(key, value);
       } catch {
-        return { key, variable, from: "invalid", value: null };
+        return { key, variable, from, invalid: true, value: null };
       }
     }
     return {
@@ -373,6 +380,17 @@ export function writeStartValue(
     `${JSON.stringify({ ...file, [key]: checked }, null, 2)}\n`,
   );
   return checked;
+}
+
+/** The path of the configuration file (specification 1.5). */
+export function configFilePath(source: StartValuesSource): string {
+  const { dir, join } = folder(source);
+  return join(dir, "config.json");
+}
+
+/** The variable that overrides a key, or null (`machine`). */
+export function startValueVariable(key: StartValueKey): string | null {
+  return variableOf[key];
 }
 
 /** Whether `key` is a key of the configuration file. */

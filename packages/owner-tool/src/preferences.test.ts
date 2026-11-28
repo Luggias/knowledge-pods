@@ -240,7 +240,11 @@ test("a document the server sends without a version is not written", async () =>
 
 test.each([
   ["an endpoint that is no address", "endpoint", "not an address"],
-  ["an endpoint Turtle cannot hold", "endpoint", "https://c.example/a b"],
+  [
+    "an endpoint with a character Turtle cannot hold",
+    "endpoint",
+    "https://c.example/a|b",
+  ],
   ["an empty model", "model", ""],
   ["an endpoint on another scheme", "endpoint", "ftp://c.example/v1"],
   [
@@ -273,4 +277,58 @@ test.each([
     }),
   ).rejects.toThrow(TypeError);
   expect(sent).toBe(false);
+});
+
+test.each([
+  ["the server fails", () => new Response(null, { status: 500 })],
+  [
+    "the connection breaks",
+    () => Object.assign(new TypeError("fetch failed"), { cause: new Error() }),
+  ],
+])(
+  "a write whose outcome is unknown because %s is not-confirmed",
+  async (_, failure) => {
+    const fetchFn: typeof fetch = (_input, init) => {
+      if (init?.method === "PUT") {
+        const result = failure();
+        return result instanceof Error
+          ? Promise.reject(result)
+          : Promise.resolve(result);
+      }
+      return Promise.resolve(preferencesBody('"v1"'));
+    };
+    expect(
+      await setClassification(fetchFn, {
+        kp: "https://pod.example/julia/knowledge-pods/",
+        key: "model",
+        value: "example-model-2",
+      }),
+    ).toEqual({ status: "not-confirmed" });
+  },
+);
+
+test("a write read back with another value is not-confirmed", async () => {
+  const fetchFn = scripted((method) =>
+    method === "PUT"
+      ? new Response(null, { status: 205 })
+      : preferencesBody('"v1"'),
+  );
+  expect(
+    await setClassification(fetchFn, {
+      kp: "https://pod.example/julia/knowledge-pods/",
+      key: "model",
+      value: "example-model-2",
+    }),
+  ).toEqual({ status: "not-confirmed" });
+});
+
+test("an endpoint is accepted as signin accepts it, with spaces at either end", async () => {
+  const kp = await appFolder();
+  expect(
+    await setClassification(owner.fetch, {
+      kp,
+      key: "endpoint",
+      value: " https://classifier.example/v1 ",
+    }),
+  ).toEqual({ status: "written" });
 });

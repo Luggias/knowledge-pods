@@ -34,9 +34,11 @@ import {
 import {
   checkAddress,
   checkStartValue,
+  configFilePath,
   credentialsPath,
   describeStartValues,
   isStartValueKey,
+  startValueVariable,
   writeStartValue,
   deleteOwner,
   KeychainError,
@@ -568,6 +570,10 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const pod = podRoot(startValue(values, "pod"));
+  // The endpoint goes into the Pod: the rule of the start values, before
+  // the sign-in, so that a refused one is start-value-invalid.
+  if (values.classification.endpoint !== undefined)
+    checkAddress("classification.endpoint", values.classification.endpoint);
   const session = await signInAsOwner(deps.keychain, webId);
   try {
     // The owner is the WebID of this sign-in, never the start value
@@ -616,10 +622,9 @@ function configShow(
         ? entry.from === "missing"
           ? ""
           : "set"
-        : (entry.value ?? "");
-    deps.out(
-      `${name.padEnd(24)} ${value}${value === "" ? "" : " "}(${entry.from})`,
-    );
+        : printable(entry.value ?? "");
+    const from = entry.invalid === true ? `${entry.from}, invalid` : entry.from;
+    deps.out(`${name.padEnd(24)} ${value}${value === "" ? "" : " "}(${from})`);
   }
   return { result: report, exit: 0 };
 }
@@ -707,13 +712,14 @@ async function configSet(
       "The Pod's preferences hold the new value, but the configuration file on this machine could not be written; until it is, the memory server here holds items back. Run the command again.",
     );
   }
-  const report = describeStartValues(deps);
-  const file = report.file;
+  // Not read again: another value in the file that a reader could not
+  // use must not turn a write that happened into a failure.
+  const file = configFilePath(deps);
   deps.err(
     `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
   );
-  const variable = report.values.find((v) => v.key === key)?.variable;
-  if (typeof variable === "string" && (deps.env[variable] ?? "") !== "")
+  const variable = startValueVariable(key);
+  if (variable !== null && (deps.env[variable] ?? "") !== "")
     deps.err(
       `${variable} is set and overrides ${key} on this machine until it is unset.`,
     );

@@ -36,9 +36,11 @@ export function classificationEndpoint(value: string): string {
   const local =
     parsed !== null &&
     ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  // Checked on the form written, as signin's checkAddress does, so that
+  // both accept the same values (spaces at either end are removed).
   if (
-    notInIri.test(value) ||
     parsed === null ||
+    notInIri.test(parsed.href) ||
     !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) ||
     parsed.username !== "" ||
     parsed.password !== "" ||

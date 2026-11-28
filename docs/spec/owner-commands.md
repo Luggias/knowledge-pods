@@ -177,7 +177,9 @@ These three rules: Lukas, 2026-11-27, from the review of the memory
 server.
 
 Every reader of these values, the commands and the memory server,
-uses `webid` and `pod` as the URL parser writes them (WHATWG URL),
+uses `webid`, `pod` and `classification.endpoint` as the URL parser
+writes them (WHATWG URL), the form `kp init` and `kp config set` write
+into the Pod's preferences,
 before the value is compared, stored or shown: a host in capitals or a
 default port names the same address; spaces and control characters at
 either end, and a tab or a line break anywhere, are removed; another
@@ -366,7 +368,7 @@ content. Examples:
 | Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
-| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine, or one that holds a user name or a password) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
+| A start value that cannot be used (a broken file, a machine that is no UUID, an agent name that is no local name, an empty model, a WebID, Pod or classification endpoint that is no https address, http only on this machine, or one that holds a user name or a password; a Pod or endpoint with a query or fragment) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
 | `kp config set` with a key not in the table of start values | `config-key-unknown` | "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY)." Names neither the key nor the value typed | 1 |
 | `kp config set classification.*` on a Pod without the preferences document | `preferences-missing` | "The Pod has no preferences document. Run kp init first." Nothing is written, neither in the Pod nor in the file | 1 |
 | `kp config set classification.*` on a preferences document that is no Turtle | `preferences-invalid` | "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init." | 1 |
@@ -458,6 +460,11 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   every agent reads (ADR-0039); that `kp config show` shows a
   value a reader could not use as `invalid`, without the value; and
   that it warns when a variable overrides the key it set.
+- **Open point** (task 5.2, #67): the memory server takes the
+  endpoint of the start values as it is and only compares it with the
+  preferences; a value the rule refuses cannot stand in the Pod, so it
+  holds items back. Once a model classifies, the server checks the
+  endpoint with the same rule before it sends anything there.
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or
   reader.

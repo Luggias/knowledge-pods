@@ -46,6 +46,16 @@ describe("readStartValues", () => {
     });
   });
 
+  it("gives the classification endpoint as the URL parser writes it", () => {
+    const values = readStartValues({
+      env: {},
+      platform: "linux",
+      home,
+      readFile: file({ "classification.endpoint": "HTTPS://C.Example:443" }),
+    });
+    expect(values.classification.endpoint).toBe("https://c.example/");
+  });
+
   it("gives the WebID and the Pod as the URL parser writes them", () => {
     // Both readers, the command line and the memory server, then compare
     // and store the same form (specification 1.5).
@@ -367,13 +377,19 @@ describe("describeStartValues with a value that cannot be used", () => {
       home,
       readFile: file({ webid: "https://julia:hunter2@pod.example/#me" }),
     });
+    // The source stays named; the value does not.
     expect(report.values[0]).toEqual({
       key: "webid",
       variable: "KP_WEBID",
-      from: "invalid",
+      from: "file",
+      invalid: true,
       value: null,
     });
-    expect(report.values[3]).toMatchObject({ from: "invalid", value: null });
+    expect(report.values[3]).toMatchObject({
+      from: "variable",
+      invalid: true,
+      value: null,
+    });
     const printed = JSON.stringify(report);
     expect(printed).not.toContain("hunter2");
     expect(printed).not.toContain("sk-9");
@@ -480,6 +496,11 @@ describe("writeStartValue", () => {
       "an endpoint with a fragment",
       "classification.endpoint",
       "https://c.example/v1#x",
+    ],
+    [
+      "an endpoint with a character Turtle cannot hold",
+      "classification.endpoint",
+      "https://c.example/a|b",
     ],
     ["an empty model", "classification.model", "  "],
     ["a model with a line break", "classification.model", "a\nb"],
