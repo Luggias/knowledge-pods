@@ -8,7 +8,7 @@ read_when:
 
 # 0029. Memory types in scope
 
-- Status: accepted, amended by ADR-0044
+- Status: accepted, amended by ADR-0044 and ADR-0052
 - Date: 2026-11-19
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #7
@@ -142,7 +142,8 @@ Amendment of ADR-0016. This ADR replaces one rule of ADR-0016, under
 > replace: an existing item says the same thing differently or is out
 > of date; the new item is written with `supersedes`;
 
-It now holds for semantic and procedural items. For an episodic item
+It now holds for semantic and procedural items (amended by ADR-0052:
+a semantic item never replaces a procedural one). For an episodic item
 the check chooses only between add and nothing. Every other rule of
 ADR-0016 stays as decided.
 

@@ -21,8 +21,8 @@ ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
 task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
-item without a topic) and ADR-0046 (`aboutOtherPerson`), all
-accepted.
+item without a topic), ADR-0046 (`aboutOtherPerson`) and ADR-0052 (a
+fact never replaces a rule), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -78,6 +78,8 @@ specification 1.3.
     (below);
   - `topic-list-unreadable`: `remember` could not read the topic list
     and held the content back as one item (step 2);
+  - `topic-folder-missing`: `remember` held back an item whose topic is
+    on the list but has no container (step 5);
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
     document names none, so every topic counted as in `always_ask`
@@ -124,7 +126,7 @@ Input:
 
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
-| `content` | string, 1 to 8000 characters | yes | What to remember, in natural language; may hold several facts (ADR-0013) |
+| `content` | string, 1 to 8000 characters, at least one of them not a space | yes | What to remember, in natural language; may hold several facts (ADR-0013) |
 
 In the prototype there is no `target`; it comes with the Project Pod
 (stage 2 of ADR-0001, ADR-0013).
@@ -139,7 +141,8 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    timestamp in milliseconds (about one in ten passes the Luhn check)
    and words like `risk-based`. The tests assemble their secret-like
    examples at run time from a prefix and a made-up rest, so that none
-   lies in the repository (review of PR #81, points 5 and 11).
+   lies in the repository (review of PR #81, points 5 and 11). The
+   patterns are in "The secret check" below.
 2. Read the topic list and the list of shared topics
    (specification 1.2). A topic that carries `kp:renamedTo` (a
    pending rename, ADR-0041) is not offered to the
@@ -150,7 +153,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    read, every topic counts as shared. Read `privacy.md` (ADR-0024);
    if it is missing, cannot be read or is invalid, every topic counts
    as in `always_ask` and the result carries the warning
-   `privacy-unusable`.
+   `privacy-unusable`. When the topic list cannot be read, `privacy.md`
+   is not read: everything is held back anyway, and its `always_ask`
+   could not be checked against the list.
 3. Split and classify in one call of the classification endpoint. For
    every fact the classification also says whether it is about a
    person other than the owner (`aboutOtherPerson`), which rule 4 of
@@ -173,11 +178,27 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    It has no `topic` (ADR-0045), `aboutOtherPerson`
    `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040).
+   Then every text the classification returned is checked for secrets
+   once more: the `content` of every fact, each tag and the tags
+   together with and without spaces, and a proposed topic, since a model may join what step 1
+   saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
+   the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
-   only add or nothing (ADR-0029). An item without a topic is only
-   added: the check has no topic container to compare it with.
+   only add or nothing (ADR-0029), and an item that is not procedural
+   never replaces a procedural one (ADR-0052). An item without a topic is only
+   added: the check has no topic container to compare it with. Until
+   that check exists (task 5.3), facts of one call with the same
+   `content` are written once, the first.
 5. Per fact: choose the container by the rules of ADR-0014 and
-   ADR-0029; write the item. An item written into a topic on the list
+   ADR-0029; write the item. A topic on the list whose container does
+   not exist (a `HEAD` answers 404, asked once per topic and call) is
+   not written into: the server would make the container on the way,
+   without an ACL of its own, so that the layout of specification 1.2
+   no longer held. The item is held back in `/memory/private/` with its
+   topic, waiting, and the result carries `topic-folder-missing`. A
+   removal of a topic that stopped half-way leaves this state
+   (ADR-0024); `kp init` reports it, and completing the removal is
+   task 5.1 (Amelia's review of PR #169). An item written into a topic on the list
    of shared topics carries no `prov:wasDerivedFrom` (ADR-0030;
    invariant 9 of specification 1.1).
 6. If items are held back and the client declared elicitation, ask
@@ -274,7 +295,7 @@ Output, as the classifier returns it:
 | `facts` | An array of 1 to 20 facts |
 | `content` | The fact, at most 8000 characters, with at least one character that is not a space |
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
-| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not in `topics`; read only when `topic` is null (ADR-0040) |
+| `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not on the topic list, offered or not: a topic with a pending rename is not offered but exists; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
 | `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content` |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
@@ -316,6 +337,53 @@ classifier's output, which may repeat the content.
 The placeholder classifier never answers, so every call of
 `remember` holds back its whole content as one fact (task 3.2,
 ADR-0014, ADR-0038).
+
+## The secret check (ADR-0032)
+
+`remember` runs the check on the whole `content` before step 2, and
+again on every text the classification returned after step 3 (the
+`content` of every fact, each tag, its tags together with and without
+spaces, and a proposed topic). One match anywhere
+refuses the call with `secret-found`: nothing of it is written, and the
+message names the kind of secret, never the value.
+
+| Kind (in the message) | Matches |
+|---|---|
+| `password` | One of the words `password`, `passwort`, `passphrase`, `kennwort`, `pw`, `pwd`, `pin`: in any case and not preceded by a letter or a digit (`_` may stand before it, as in `DB_PASSWORD`); capitalised after a lower-case letter (`dbPassword`, `adminPwd`, `userPin`); or, except `PW` and `PIN`, in capitals after a capital (`PGPASSWORD`). Then an optional `"` or `'`, optional spaces, `:` or `=`, optional spaces or a line break and an indentation (a YAML value on the next line), and a value of at least 4 characters that are not spaces. Or `PIN` in capitals, then optional spaces or `:`, and 4 to 8 digits |
+| `key or token` | `sk-` and at least 20 of `A-Z a-z 0-9 _ -`; `AKIA` and exactly 16 of `A-Z 0-9`; `ghp_` and exactly 36 of `A-Z a-z 0-9`; `github_pat_` and at least 22 of `A-Z a-z 0-9 _`; `xoxb-` or `xoxp-` and at least 10 of `A-Z a-z 0-9 -`; `glpat-` and at least 20 of `A-Z a-z 0-9 _ -`; a JSON Web Token: `eyJ` and at least 10 of `A-Z a-z 0-9 _ -`, a dot, at least 10 of them, a dot, at least 10 of them |
+| `private key` | `-----BEGIN `, upper-case letters and spaces, `PRIVATE KEY-----` or `PRIVATE KEY BLOCK-----` |
+| `card number` | 13 to 19 digits, the first of them 2 to 6, in groups of at least 3 digits with a single space or dash between groups, of which only the last may be shorter, that pass the Luhn check |
+| `IBAN` | Two upper-case letters, two digits and 11 to 30 upper-case letters or digits, with single spaces allowed between them, starting at any group that begins with two letters and two digits, whose check digits are valid (ISO 13616: the number read as described there, modulo 97, is 1) |
+
+Every pattern matches only as a whole: a match is not preceded by a
+letter, a digit or `_` (a password also after `_`; a private key
+block anywhere, since its dashes mark it and in a JSON string a `\n`
+may stand right before it), and the characters a pattern counts end where
+the next character is no longer one of them. A card number and an
+IBAN must also not be followed by a digit. The first digit of a card
+number keeps 13-digit timestamps in milliseconds out, which begin
+with 1, while ADR-0032's 13 to 19 digits stay; the networks whose
+numbers begin with another digit are not recognised. A password needs
+`:` or `=`, so that "the password is reset monthly" is not refused;
+"my password is hunter2" is not found either. A group of fewer than 3
+digits may only end a card number, since cards are written in groups
+of 4 (with a shorter last group for 13, 14, 17 or 18 digits), or 4, 6
+and 5, while two dates or a list of scores would otherwise often form
+a number that passes the Luhn check. Digits alone count as a PIN only
+after `PIN` in capitals, so that "we pin 2024 versions" is not
+refused. The windows of a card number
+and an IBAN are bounded by their longest length, so that the work
+grows with the length of `content`, not faster.
+
+The tests hold a fixed set of examples: every kind above, and
+look-alikes that must not match (order numbers, phone numbers, ISBNs,
+UUIDs, dates, two dates in a row, a list of scores, timestamps in
+milliseconds, `risk-based`, a sentence
+about a password without a value). Every secret-like value is
+assembled at run time from a prefix and a made-up rest, and every card
+number and IBAN is computed so that its check passes. On this set the
+check finds every secret and refuses no look-alike; the numbers go into
+the evaluation (#14).
 
 ## The confirmation question (ADR-0015)
 
@@ -654,16 +722,36 @@ recall(query: "how do we merge", topics: ["work"])
 - **Open, for task 5.2** (#115): the time limit of a call to the
   classification endpoint, after which it counts as no answer, and a
   bound on the size of its response, read before the check.
-- **Open, for task 3.1** (#88): the `inputSchema` of `remember` lets
-  through a `content` of spaces only, which the placeholder then holds
-  back as a blank item; proposal: `content` needs a character that is
-  not a space.
+- **Confirmed by Lukas** (2026-11-26, task 3.1):
+  - a `content` of spaces only is `invalid-input` (alternative: hold
+    it back as a blank item);
+  - the secret check runs again on every fact and a match refuses the
+    whole call (alternatives: drop only that fact; check only once,
+    as ADR-0032 says in words);
+  - the proposal check knows every topic of the list, also one with a
+    pending rename (alternative: accept that a proposal can name such
+    a topic);
+  - the patterns of "The secret check": a password only with `:` or
+    `=` (alternative: also "is" and "ist"); a card number whose first
+    digit is 2 to 6 (alternative: 15 to 19 digits only, which would
+    need an ADR amending ADR-0032's 13 to 19);
+  - after the review of the first part of task 3.1: a password also
+    after `_` and before a quote, a PGP private key block, card numbers
+    only from groups of at least 3 digits (alternative: any group,
+    which refuses two dates in a row or a list of scores), an IBAN
+    from any group that begins like one, and a list of shared topics
+    that names a topic in another form counts as unreadable;
+  - after the second review: a password key in camelCase or with a
+    prefix in capitals, and a YAML value on the next line; digits
+    alone as a PIN only after `PIN` in capitals (alternative: any
+    case, which refuses "we pin 2024"); a short last group of a card
+    number (alternative: only groups of at least 3 digits, which
+    misses 13, 14, 17 and 18 digits in fours); a list of shared topics
+    with any statement outside its form counts as unreadable.
 - **Open, for task 3.1** (#88): which text rendering of `remember`
   each reason of the check gives; `no-topic` without a proposed topic
-  and `topic-not-in-list` have no line of their own yet.
-- **Open, for task 3.1** (#88): a topic with a pending rename is not
-  offered (step 2), so the classification may propose its name as a
-  new topic; the proposal check sees only the offered topics.
+  and `topic-not-in-list` have no line of their own yet. It comes with
+  the tool in the memory server, the second part of task 3.1.
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back
@@ -672,14 +760,12 @@ recall(query: "how do we merge", topics: ["work"])
   counts as found (word for word, or close to a part of `content`) is
   decided with 5.2. The placeholder makes no fact, so 3.2 has no case
   for it.
-- **Open, for task 3.1** (#88; Amelia's review of PR #153, point 2):
-  the same fact twice in one split gives two items. Until the check
-  before a write of task 5.3, `remember` drops exact duplicates of one
-  call.
-- **Open, for tasks 3.1 and 5.2** (#88, #115): a model may leave a
-  sentence out, which nothing reports, or join the parts of a secret
-  that the check of step 1 (ADR-0032) did not see. Proposal: run the
-  secret check again on each fact's `content` before it is written.
+- **Confirmed by Lukas** (2026-11-26, from Amelia's review of PR #153,
+  point 2): until the check before a write of task
+  5.3, the same `content` twice in one split is written once, the first
+  (alternative: write both and leave it to 5.3).
+- **Open, for task 5.2** (#115): nothing ties the facts to `content`;
+  a model may leave a sentence out, and nothing reports it.
 - **Confirmed** (Lukas and Amelia, 2026-11-27, PR #155), for
   `recall`: with `topics`, an own item in `/memory/private/` counts by
   its own `topic`; proposed rules are counted, searched and limited

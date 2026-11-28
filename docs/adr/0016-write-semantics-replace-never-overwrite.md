@@ -8,7 +8,7 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029 and ADR-0041
+- Status: accepted, amended by ADR-0029, ADR-0041 and ADR-0052
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -87,7 +87,8 @@ Replacing:
 - Which item is valid follows from the links and is not stored a
   second time. An item is replaced when a valid item that the reader
   can read names it in `supersedes`. An item is valid when it is
-  neither replaced nor withdrawn.
+  neither replaced nor withdrawn. (Amended by ADR-0052: an item that
+  is not procedural never replaces a procedural one.)
 - The rule is the same in the user's own Pod and in the Project Pod,
   where an old item cannot be marked at all.
 - The rule holds per reader. A reader who can read the old version and

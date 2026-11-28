@@ -2,6 +2,7 @@
 // and output, the check of what it returns, and the placeholder that
 // holds every item back. Specification 1.4, "The classification";
 // ADR-0013, ADR-0014, ADR-0045 and ADR-0046.
+import { isTopicIdentifier } from "@knowledge-pods/core";
 import { z } from "zod";
 
 /** A topic the classification may choose (specification 1.2). */
@@ -47,13 +48,6 @@ export interface ClassifiedFact {
   uncertain: Uncertainty | null;
 }
 
-// A topic identifier (specification 1.2, "Names"); `private` is reserved.
-const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
-const isTopicIdentifier = (value: unknown): value is string =>
-  typeof value === "string" &&
-  topicIdentifier.test(value) &&
-  value !== "private";
-
 // Not empty and not only spaces, so that no blank fact comes out of a
 // split; the input of `remember` is its own to check (task 3.1).
 const factContent = z.string().max(8000).regex(/\S/);
@@ -89,7 +83,7 @@ const factValues = z
   );
 
 /** The values of a fact nobody could judge (ADR-0045, ADR-0046). */
-const held = (
+export const cautiousFact = (
   content: string,
   uncertain: Uncertainty,
   proposedTopic: string | null = null,
@@ -122,17 +116,20 @@ const ask = async (
  * Splits and classifies `input.content` with `classifier` and checks the
  * output (specification 1.4, "The classification"). Never rejects:
  * whatever cannot be used is held back with the cautious values.
+ * `listed` names every topic of the topic list, also those not offered
+ * (a pending rename), so that no proposal names one of them.
  */
 export async function classify(
   classifier: Classifier,
   input: ClassifierInput,
+  listed: readonly string[] = [],
 ): Promise<ClassifiedFact[]> {
   let output = await ask(classifier, input);
   if (output === undefined) output = await ask(classifier, input);
-  if (output === undefined) return [held(input.content, "no-answer")];
+  if (output === undefined) return [cautiousFact(input.content, "no-answer")];
 
   const facts = split.safeParse(output);
-  if (!facts.success) return [held(input.content, "split-unusable")];
+  if (!facts.success) return [cautiousFact(input.content, "split-unusable")];
 
   const offered = new Set(input.topics.map((topic) => topic.identifier));
   // The split passed, so `output.facts` is an array of objects.
@@ -140,15 +137,18 @@ export async function classify(
 
   return facts.data.facts.map(({ content }, index) => {
     const fact = factValues.safeParse(raw[index]);
-    if (!fact.success) return held(content, "fact-invalid");
+    if (!fact.success) return cautiousFact(content, "fact-invalid");
 
     const { topic, occurredAt, ...values } = fact.data;
     if (topic === null) {
       const proposed = raw[index]?.proposedTopic;
-      const keep = isTopicIdentifier(proposed) && !offered.has(proposed);
-      return held(content, "no-topic", keep ? proposed : null);
+      const keep =
+        isTopicIdentifier(proposed) &&
+        !offered.has(proposed) &&
+        !listed.includes(proposed);
+      return cautiousFact(content, "no-topic", keep ? proposed : null);
     }
-    if (!offered.has(topic)) return held(content, "topic-not-in-list");
+    if (!offered.has(topic)) return cautiousFact(content, "topic-not-in-list");
 
     return {
       ...values,

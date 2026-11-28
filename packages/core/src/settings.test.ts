@@ -1,0 +1,140 @@
+// The documents `remember` reads in `settings/`: the topic list and the
+// list of shared topics (specification 1.2) and the front matter of
+// `privacy.md` (ADR-0024).
+import { describe, expect, it } from "vitest";
+import { parsePrivacy, parseSharedTopics, parseTopicList } from "./settings.js";
+
+const settings = "https://pod.example/julia/knowledge-pods/settings/";
+const prefixes = `@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+`;
+
+describe("parseTopicList", () => {
+  it("reads every topic with its identifier, label and a pending rename", () => {
+    const turtle = `${prefixes}
+<#work> a kp:Topic ; kp:topicIdentifier "work" ; rdfs:label "Work" .
+<#health> a kp:Topic ; kp:topicIdentifier "health" ; kp:renamedTo <#medical> .
+<#medical> a kp:Topic ; kp:topicIdentifier "medical" ; rdfs:label "Medical" .`;
+
+    const result = parseTopicList(turtle, `${settings}topics.ttl`);
+
+    expect(result).toEqual({
+      status: "ok",
+      topics: [
+        { identifier: "work", label: "Work", renamed: false },
+        { identifier: "health", label: "health", renamed: true },
+        { identifier: "medical", label: "Medical", renamed: false },
+      ],
+    });
+  });
+
+  it("leaves out an entry whose identifier breaks the rule of names", () => {
+    const turtle = `${prefixes}
+<#work> a kp:Topic ; kp:topicIdentifier "work" ; rdfs:label "Work" .
+<#private> a kp:Topic ; kp:topicIdentifier "private" .
+<#x> a kp:Topic ; kp:topicIdentifier "Not A Name" .`;
+
+    const result = parseTopicList(turtle, `${settings}topics.ttl`);
+
+    expect(result).toEqual({
+      status: "ok",
+      topics: [{ identifier: "work", label: "Work", renamed: false }],
+    });
+  });
+
+  it("calls a document that is no Turtle invalid", () => {
+    expect(parseTopicList("not turtle <<", `${settings}topics.ttl`)).toEqual({
+      status: "invalid",
+    });
+  });
+});
+
+describe("parseSharedTopics", () => {
+  it("reads the topics the document names", () => {
+    const turtle = `${prefixes}
+<> kp:sharedTopic "project-x", "food" .
+<#project-x> kp:readingGroupName "Team" ; kp:individualReaders 1 .`;
+
+    expect(parseSharedTopics(turtle, `${settings}shared-topics.ttl`)).toEqual({
+      status: "ok",
+      topics: ["project-x", "food"],
+    });
+  });
+
+  it("reads an empty list", () => {
+    expect(parseSharedTopics(prefixes, `${settings}shared-topics.ttl`)).toEqual(
+      {
+        status: "ok",
+        topics: [],
+      },
+    );
+  });
+
+  it("calls a document that is no Turtle invalid", () => {
+    expect(parseSharedTopics("<<", `${settings}shared-topics.ttl`)).toEqual({
+      status: "invalid",
+    });
+  });
+
+  // A list that can be read but not understood must not count a topic as
+  // unshared: it is invalid, so every topic counts as shared (ADR-0014).
+  it.each([
+    ["a topic named by an IRI", "<> kp:sharedTopic <#work> ."],
+    ["another subject", '<#list> kp:sharedTopic "work" .'],
+    ["a name that breaks the rule", '<> kp:sharedTopic "Not A Name" .'],
+    [
+      "readers of a topic it does not name",
+      '<#food> kp:readingGroupName "Family" .',
+    ],
+    [
+      "a term of another namespace",
+      '<> <https://knowledge-pods.example/vocab/sharedTopic> "work" .',
+    ],
+  ])("calls a list with %s invalid", (_, statement) => {
+    expect(
+      parseSharedTopics(
+        `${prefixes}${statement}`,
+        `${settings}shared-topics.ttl`,
+      ),
+    ).toEqual({ status: "invalid" });
+  });
+});
+
+describe("parsePrivacy", () => {
+  const topics = ["work", "health"];
+  const file = (front: string) =>
+    `---\n${front}\n---\n\n## My data\n\nFree text.\n`;
+
+  it("reads the threshold and the topics that always ask", () => {
+    const markdown = file("confidence_threshold: 0.7\nalways_ask:\n  - health");
+
+    expect(parsePrivacy(markdown, topics)).toEqual({
+      status: "ok",
+      confidenceThreshold: 0.7,
+      alwaysAsk: ["health"],
+    });
+  });
+
+  it.each([
+    ["no front matter", "## My data\n\nFree text.\n"],
+    ["a front matter that is not closed", "---\nconfidence_threshold: 0.7\n"],
+    ["a front matter that is no YAML", file("confidence_threshold: [0.7")],
+    ["a missing threshold", file("always_ask: []")],
+    ["a threshold of 1", file("confidence_threshold: 1\nalways_ask: []")],
+    [
+      "a threshold as text",
+      file('confidence_threshold: "0.7"\nalways_ask: []'),
+    ],
+    ["a missing always_ask", file("confidence_threshold: 0.7")],
+    [
+      "a topic not in the list",
+      file("confidence_threshold: 0.7\nalways_ask:\n  - travel"),
+    ],
+    [
+      "a third value",
+      file("confidence_threshold: 0.7\nalways_ask: []\nmood: calm"),
+    ],
+  ])("calls %s invalid", (_, markdown) => {
+    expect(parsePrivacy(markdown, topics)).toEqual({ status: "invalid" });
+  });
+});
