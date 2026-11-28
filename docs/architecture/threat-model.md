@@ -79,7 +79,7 @@ These are accepted limits. Each is stated in the ADR named.
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
 | A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
-| A session or a variable that changes the start values on the machine | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every item is held back. `pod` and `webid` are not compared: a changed value points the memory server at another Pod, readable only if that Pod grants the agent access | ADR-0039 |
+| A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4). The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005 |
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
@@ -123,6 +123,13 @@ with read access only in topics that have readers (ADR-0005).
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
   elicitation by itself (#26).
+- **Open point:** the comparison of the classification with the
+  preferences protects what is released, not where the content goes.
+  Once a model classifies (task 5.2), an endpoint set in a project's
+  MCP configuration would receive the text of every `remember`, even
+  of items it holds back. Today the placeholder sends nothing. To be
+  settled with task 5.2, for example by not calling the endpoint on a
+  difference (#67).
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's

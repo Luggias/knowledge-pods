@@ -2,7 +2,7 @@
 // (specification 1.3, steps 3, 8 and 9; ADR-0005): the agent document,
 // the agent in the #agents blocks, and the default agent in the profile.
 import { Parser } from "n3";
-import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
   agentWebId,
@@ -11,6 +11,12 @@ import {
   writeAgentDocument,
 } from "./agent.js";
 import { setUpPod } from "./pod-setup.js";
+
+// Each test takes a few seconds alone, but every test file shares one
+// local Solid server, and in a full run after #177 and #164 joined, the
+// test of the #agents blocks crossed the default of 5 s (as pod-setup
+// did in #175).
+vi.setConfig({ testTimeout: 20_000 });
 
 const base = inject("solidServerUrl");
 const accounts = inject("solidAccounts");
@@ -284,4 +290,13 @@ test("an #agents block that governs another container is not used", async () => 
   expect(await enterAgent(member.fetch, kp, agentWebId(kp, "default"))).toEqual(
     { status: "agents-block-differs", at: url },
   );
+});
+
+test.each([
+  ["a bare question mark", "https://pod.example/julia/knowledge-pods/?"],
+  ["a bare hash", "https://pod.example/julia/knowledge-pods/#"],
+  ["a query", "https://pod.example/julia/knowledge-pods/?a=b"],
+  ["another last segment", "https://pod.example/julia/other/"],
+])("an app folder with %s is refused", (_, kp) => {
+  expect(() => agentWebId(kp, "default")).toThrow(TypeError);
 });

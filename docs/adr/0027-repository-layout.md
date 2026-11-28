@@ -52,7 +52,7 @@ The packages:
 | `core` | Items and their validation (ADR-0011), Solid access on a given `fetch` (ADR-0026), topic list, `privacy.md` parser (ADR-0024) | Library |
 | `memory` | `remember`, `recall`, `promote`, classification, the hold-back rule (ADR-0013, ADR-0014, ADR-0016, ADR-0017) | Library |
 | `memory-server` | The MCP server around `memory` (ADR-0012, ADR-0022) | Entry |
-| `owner-tool` | Topics, sharing, the review before the first reader, confirmations, ACLs, groups, grant directories, agents and their credentials (ADR-0003, ADR-0004, ADR-0009, ADR-0014, ADR-0015, ADR-0023) | Library |
+| `owner-tool` | Topics, sharing, the review before the first reader, confirmations, ACLs, groups, grant directories (written here, read through `core`), agents and their credentials (ADR-0003, ADR-0004, ADR-0009, ADR-0014, ADR-0015, ADR-0023) | Library |
 | `cli` | One command over `memory` and `owner-tool` (ADR-0028) | Entry |
 
 After the prototype, new packages next to these: `web` (the owner tool

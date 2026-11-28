@@ -3,9 +3,15 @@
 // ADR-0005 (the owner's agents read and write, never control) and
 // ADR-0006 (a reader is a person's WebID and the agent of the chosen
 // way of sharing). Group blocks follow with groups (task 5.6, M4).
-import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
+import {
+  aclAddress,
+  notInIri,
+  read,
+  webId,
+  write,
+  type Refusal,
+} from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type NamedNode, type Quad } from "n3";
-import { notInIri, webId } from "./iri.js";
 
 // Every term of an ACL here is a named node.
 const namedNode = (iri: string): NamedNode => DataFactory.namedNode(iri);

@@ -125,6 +125,7 @@ test("returns the items of the own topics and of private, shaped as specified", 
           memoryType: "semantic",
           author: agent,
           date: "2026-11-20T09:30:00Z",
+          state: "stored",
         },
         {
           identifier: waiting,
@@ -133,6 +134,7 @@ test("returns the items of the own topics and of private, shaped as specified", 
           memoryType: "semantic",
           author: agent,
           date: "2026-11-20T09:30:00Z",
+          state: "waiting",
         },
       ].sort((a, b) => a.identifier.localeCompare(b.identifier)),
       episodes: [
@@ -143,6 +145,7 @@ test("returns the items of the own topics and of private, shaped as specified", 
           memoryType: "episodic",
           author: agent,
           date: "2026-11-18T10:00:00Z",
+          state: "stored",
         },
       ],
       rules: [],
@@ -152,6 +155,35 @@ test("returns the items of the own topics and of private, shaped as specified", 
     omitted: 0,
     unreachable: [],
     warnings: [],
+  });
+});
+
+test("every own item says whether it is stored, released, waiting or declined", async () => {
+  // A client may give the model the structured result alone, so the
+  // state stands in it (specification 1.4).
+  const memory = memoryFolder();
+  await store(memory, "work", { content: "stored one" });
+  await store(memory, "work", {
+    content: "released one",
+    releasedAt: "2026-11-21T08:00:00Z",
+  });
+  await store(memory, "private", {
+    content: "waiting one",
+    confirmation: "waiting",
+  });
+  await store(memory, "private", {
+    content: "declined one",
+    confirmation: "declined",
+  });
+  const output = await ok(memory, { query: "one" });
+  const states = Object.fromEntries(
+    output.own.facts.map((item) => [item.content, item.state]),
+  );
+  expect(states).toEqual({
+    "stored one": "stored",
+    "released one": "released",
+    "waiting one": "waiting",
+    "declined one": "declined",
   });
 });
 

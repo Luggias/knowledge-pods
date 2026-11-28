@@ -6,13 +6,15 @@
 // the entry package.
 import {
   aclAddress,
+  appFolder,
+  webId as checkedWebId,
   list,
+  notInIri,
   read,
   write,
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type NamedNode, type Quad } from "n3";
-import { notInIri, webId as checkedWebId } from "./iri.js";
 
 const ns = {
   acl: "http://www.w3.org/ns/auth/acl#",
@@ -28,25 +30,6 @@ const turtleType = "text/turtle";
 
 // The topic rule of specification 1.2; `private` is never a topic.
 const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
-
-// The app folder as given: an http or https address ending with
-// `knowledge-pods/`, written as the URL parser writes it.
-function appFolder(kp: string): string {
-  const parsed = URL.canParse(kp) ? new URL(kp) : null;
-  if (
-    notInIri.test(kp) ||
-    parsed === null ||
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-    parsed.href !== kp ||
-    parsed.search !== "" ||
-    parsed.hash !== "" ||
-    !parsed.pathname.endsWith("/knowledge-pods/")
-  )
-    throw new TypeError(
-      "the app folder must be an address ending in knowledge-pods/",
-    );
-  return kp;
-}
 
 /** The WebID of an agent by the last segment of its address (spec 1.3). */
 export function agentWebId(kp: string, segment: string): string {

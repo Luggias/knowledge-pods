@@ -163,15 +163,35 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
+- A variable set to nothing counts as not set, so the key of the file
+  applies, as MCP configurations often leave a variable empty.
+- `pod` is an `https` address, or `http` only on this machine
+  (`localhost`, `127.0.0.1`, `[::1]`), as for the issuer of a
+  credentials file (specification 1.3): memory and tokens travel to
+  it. It holds no user, password, query or fragment, not even an empty
+  one (a bare `?` or `#`).
+- The folder of the file and of the credentials files must be an
+  absolute path (the home folder, or `APPDATA` on Windows); otherwise
+  nothing is read, so that a harness started in another folder, such as
+  a cloned repository, never reads a file from there. The home folder
+  is that of the user account, not the `HOME` variable, for the
+  commands and the memory server alike, so that both read the same file
+  and a variable in a project's MCP configuration cannot point them at
+  another.
+
+These three rules: Lukas, 2026-11-27, from the review of the memory
+server.
+
 Every reader of these values, the commands and the memory server,
-uses `webid` and `pod` as the URL parser writes them (WHATWG URL),
+uses `webid`, `pod` and `classification.endpoint` as the URL parser
+writes them (WHATWG URL), the form `kp init` and `kp config set` write
+into the Pod's preferences,
 before the value is compared, stored or shown: a host in capitals or a
 default port names the same address; spaces and control characters at
 either end, and a tab or a line break anywhere, are removed; another
 control or direction character is percent-encoded in the path and the
-fragment, and makes the value unusable in the host. A `webid` or `pod`
-with a user name or a password, and a `pod` with a query or a fragment,
-even an empty one (a bare `?` or `#`), cannot be used.
+fragment, and makes the value unusable in the host. A `webid` with a
+user name or a password cannot be used either.
 
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
@@ -566,7 +586,13 @@ content. Examples:
 | Unfinished addition, no terminal; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
-| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine, or one that holds a user name or a password) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
+| A start value that cannot be used (a broken file, a machine that is no UUID, an agent name that is no local name, an empty model, a WebID, Pod or classification endpoint that is no https address, http only on this machine, or one that holds a user name or a password; a Pod or endpoint with a query or fragment) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
+| `kp config set` with a key not in the table of start values | `config-key-unknown` | "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY)." Names neither the key nor the value typed | 1 |
+| `kp config set classification.*` on a Pod without the preferences document | `preferences-missing` | "The Pod has no preferences document. Run kp init first." Nothing is written, neither in the Pod nor in the file | 1 |
+| `kp config set classification.*` on a preferences document that is no Turtle | `preferences-invalid` | "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init." | 1 |
+| `kp config set classification.*` refused by the Pod (401, 403, 404, another status), or the document sent without a version | `preferences-unwritable` | Names the status; nothing was changed | 1 |
+| `kp config set classification.*` whose write may have happened but could not be read back | `not-confirmed` | "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again." | 1 |
+| `kp config set classification.*` that wrote the Pod but not the file on this machine | `config-file-unwritten` | Says that the Pod holds the new value, that the memory server here holds items back until the file agrees, and to run the command again | 1 |
 | The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
 | The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
@@ -663,6 +689,23 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   `role-agents-later` and their messages; the flag `--remove-old-agent`
   of `kp contact add`; `If-None-Match: *` for a new
   address book or record.
+- **Assumption** (an agent's choice, to confirm in the review of the
+  pull request, #164): the codes `config-key-unknown`,
+  `preferences-missing`, `preferences-invalid`, `preferences-unwritable`,
+  `not-confirmed` and `config-file-unwritten` and their messages;
+  that `kp config set` of the classification writes the Pod before the
+  file, so that a failed sign-in changes nothing (Lukas, 2026-11-28);
+  that it refuses an endpoint that is not https (http only on this
+  machine) or holds a user name, a password, a query or a fragment,
+  the one rule that `kp init` and `kp config set` apply, since a query could hold a key and the preferences lie where
+  every agent reads (ADR-0039); that `kp config show` shows a
+  value a reader could not use as `invalid`, without the value; and
+  that it warns when a variable overrides the key it set.
+- **Open point** (task 5.2, #67): the memory server takes the
+  endpoint of the start values as it is and only compares it with the
+  preferences; a value the rule refuses cannot stand in the Pod, so it
+  holds items back. Once a model classifies, the server checks the
+  endpoint with the same rule before it sends anything there.
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or
   reader.

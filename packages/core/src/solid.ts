@@ -39,6 +39,12 @@ export type WriteResult =
   | { status: "changed-elsewhere" }
   | Refusal;
 
+export type RemoveResult =
+  | { status: "deleted" }
+  /** The ETag is outdated: nothing was deleted. */
+  | { status: "changed-elsewhere" }
+  | Refusal;
+
 export type ListResult =
   { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
 
@@ -173,6 +179,36 @@ export async function write(
     await discard(response);
     if (response.status === 412) return { status: "changed-elsewhere" };
     return { status: "written", etag: response.headers.get("etag") };
+  });
+}
+
+/**
+ * Deletes a resource. With `ifMatch`, only if it still has that ETag;
+ * otherwise nothing is deleted and the result says it changed elsewhere
+ * (412). A missing resource is the refusal `not-found`.
+ */
+export async function remove(
+  fetchFn: typeof fetch,
+  url: string,
+  options: { ifMatch?: string } = {},
+): Promise<RemoveResult> {
+  const target = address(url).href;
+  return answer(async (): Promise<RemoveResult> => {
+    const response = await fetchFn(target, {
+      ...noRedirect,
+      method: "DELETE",
+      ...(options.ifMatch === undefined
+        ? {}
+        : { headers: { "if-match": options.ifMatch } }),
+    });
+    if (response.status === 412) {
+      await discard(response);
+      return { status: "changed-elsewhere" };
+    }
+    // 202 Accepted: the server will delete later, or not; no deletion yet.
+    if (!response.ok || response.status === 202) return refusal(response);
+    await discard(response);
+    return { status: "deleted" };
   });
 }
 

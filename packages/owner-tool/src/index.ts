@@ -4,3 +4,5 @@ export * from "./topic-acl.js";
 export * from "./pod-setup.js";
 export * from "./account.js";
 export * from "./agent.js";
+export * from "./grants.js";
+export * from "./preferences.js";

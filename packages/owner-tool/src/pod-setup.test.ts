@@ -3,10 +3,16 @@
 // container and ACL exists and reads back, and a second run changes
 // nothing.
 import { Parser } from "n3";
-import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
 import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { setUpPod } from "./pod-setup.js";
+
+// A setup makes some thirty requests. Alone a test takes under a second,
+// but every test file shares one local Solid server, and in a full run
+// the setup tests took three to eight times as long and crossed the
+// default of 5 s.
+vi.setConfig({ testTimeout: 20_000 });
 
 const base = inject("solidServerUrl");
 const accounts = inject("solidAccounts");
@@ -691,6 +697,14 @@ test.each([
   [
     "an endpoint with a fragment",
     { classification: { endpoint: "https://classifier.example/#secret-key" } },
+  ],
+  [
+    "an endpoint on http elsewhere than this machine",
+    { classification: { endpoint: "http://classifier.example/v1" } },
+  ],
+  [
+    "an endpoint with a bare query",
+    { classification: { endpoint: "https://classifier.example/v1?" } },
   ],
   [
     "an endpoint that is no address",

@@ -26,12 +26,20 @@ import {
   issuerOrigin,
   printable,
   readIssuer,
+  setClassification,
   setUpPod,
   type Account,
   type AccountFailure,
 } from "@knowledge-pods/owner-tool";
 import {
+  checkAddress,
+  checkStartValue,
+  configFilePath,
   credentialsPath,
+  describeStartValues,
+  isStartValueKey,
+  startValueVariable,
+  writeStartValue,
   deleteOwner,
   KeychainError,
   readOwner,
@@ -83,43 +91,9 @@ class CliError extends Error {
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   const value = values[key];
-  if (value !== undefined) {
-    // The profile names where the password and the secret go, and the
-    // owner's token goes to the Pod: https, or http on this machine only,
-    // as for the issuer (specification 1.3).
-    const parsed = URL.canParse(value) ? new URL(value) : null;
-    const local =
-      parsed !== null &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-    if (
-      parsed === null ||
-      !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local))
-    )
-      throw new CliError(
-        "start-value-invalid",
-        key === "webid"
-          ? "The WebID must be an https address (http only on this machine)."
-          : "The Pod must be an https address (http only on this machine).",
-      );
-    // A user and password would be shown in messages, and fetch refuses
-    // them; a Pod's root has neither query nor fragment. The value is
-    // not named, since it may hold a password.
-    if (
-      parsed.username !== "" ||
-      parsed.password !== "" ||
-      // After normalising, `?` and `#` are only delimiters; the parser
-      // reports an empty query or fragment as none but keeps the sign.
-      (key === "pod" && (value.includes("?") || value.includes("#")))
-    )
-      throw new CliError(
-        "start-value-invalid",
-        key === "webid"
-          ? "The WebID may not hold a user name or a password."
-          : "The Pod may not hold a user name, a password, a query or a fragment.",
-      );
-    // readStartValues gives it as the URL parser writes it.
-    return value;
-  }
+  // The rule of the configuration file (signin, specification 1.5); its
+  // StartValuesError is reported as start-value-invalid.
+  if (value !== undefined) return checkAddress(key, value);
   throw new CliError(
     "start-value-missing",
     key === "webid"
@@ -131,8 +105,7 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
 // The Pod's root as a container address; a start value without the
 // final slash names the same root (as for the memory server).
 function podRoot(pod: string): string {
-  if (!URL.canParse(pod))
-    throw new CliError("start-value-invalid", "The Pod is no URL.");
+  // startValue has checked it with checkAddress.
   const root = new URL(pod);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return root.href;
@@ -596,6 +569,12 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const pod = podRoot(startValue(values, "pod"));
+  // The endpoint goes into the Pod: the rule of the start values, before
+  // the sign-in, so that a refused one is start-value-invalid.
+  if (values.classification.endpoint !== undefined)
+    checkAddress("classification.endpoint", values.classification.endpoint);
+  if (values.classification.model !== undefined)
+    checkStartValue("classification.model", values.classification.model);
   const session = await signInAsOwner(deps.keychain, webId);
   try {
     // The owner is the WebID of this sign-in, never the start value
@@ -625,6 +604,127 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
   } finally {
     await session.close();
   }
+}
+
+// kp config show (specification 1.5): every start value, its source,
+// and of the classification key only whether it is set.
+function configShow(
+  deps: Deps,
+  json: boolean,
+): { result: object; exit: number } {
+  const report = describeStartValues(deps);
+  // With --json, standard output holds the JSON object only.
+  if (json) return { result: report, exit: 0 };
+  deps.err(`Start values, from ${report.file} and the variables:`);
+  for (const entry of report.values) {
+    const name = entry.key ?? entry.variable ?? "";
+    const value =
+      entry.key === null
+        ? entry.from === "missing"
+          ? ""
+          : "set"
+        : printable(entry.value ?? "");
+    const from = entry.invalid === true ? `${entry.from}, invalid` : entry.from;
+    deps.out(`${name.padEnd(24)} ${value}${value === "" ? "" : " "}(${from})`);
+  }
+  return { result: report, exit: 0 };
+}
+
+// kp config set (specification 1.5): one key into the file; the
+// classification first into the Pod's preferences, signed in as the
+// person, so that a failed sign-in or write changes nothing here, and
+// a stop between the two leaves them differing, which holds items back
+// (ADR-0039).
+async function configSet(
+  deps: Deps,
+  key: string,
+  value: string,
+): Promise<{ result: object; exit: number }> {
+  if (!isStartValueKey(key))
+    throw new CliError(
+      "config-key-unknown",
+      "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).",
+    );
+  const checked = checkStartValue(key, value);
+  let inPod = false;
+  if (key === "classification.endpoint" || key === "classification.model") {
+    const values = readStartValues(deps);
+    const webId = startValue(values, "webid");
+    const pod = podRoot(startValue(values, "pod"));
+    const session = await signInAsOwner(deps.keychain, webId);
+    try {
+      const options = {
+        kp: `${pod}knowledge-pods/`,
+        key: key === "classification.endpoint" ? "endpoint" : "model",
+        value: checked,
+      } as const;
+      // setClassification reads and applies the change again once on a
+      // change elsewhere (specification 1.5, Errors).
+      const written = await setClassification(session.fetch, options);
+      switch (written.status) {
+        case "written":
+          break;
+        case "missing":
+          throw new CliError(
+            "preferences-missing",
+            "The Pod has no preferences document. Run kp init first.",
+          );
+        case "invalid":
+          throw new CliError(
+            "preferences-invalid",
+            "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init.",
+          );
+        case "changed-elsewhere":
+          throw new CliError(
+            "changed-elsewhere",
+            "Changed on another device; run the command again.",
+          );
+        case "not-confirmed":
+          throw new CliError(
+            "not-confirmed",
+            "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again.",
+          );
+        case "unreachable":
+          throw new CliError(
+            "server-unreachable",
+            "The Solid server did not answer; nothing was changed. Try again later.",
+          );
+        default:
+          // A refusal (401, 403, 404, another status) or a document sent
+          // without a version: nothing was written.
+          throw new CliError(
+            "preferences-unwritable",
+            `The preferences document could not be written (${written.status === "failed" ? `HTTP ${written.httpStatus}` : written.status}); nothing was changed.`,
+          );
+      }
+      inPod = true;
+    } finally {
+      await session.close();
+    }
+  }
+  try {
+    writeStartValue(deps, key, checked);
+  } catch (error) {
+    if (!inPod) throw error;
+    // The Pod has the new value and this machine the old one: the memory
+    // server here holds items back until both agree (ADR-0039).
+    throw new CliError(
+      "config-file-unwritten",
+      "The Pod's preferences hold the new value, but the configuration file on this machine could not be written; until it is, the memory server here holds items back. Run the command again.",
+    );
+  }
+  // Not read again: another value in the file that a reader could not
+  // use must not turn a write that happened into a failure.
+  const file = configFilePath(deps);
+  deps.err(
+    `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
+  );
+  const variable = startValueVariable(key);
+  if (variable !== null && (deps.env[variable] ?? "") !== "")
+    deps.err(
+      `${variable} is set and overrides ${key} on this machine until it is unset.`,
+    );
+  return { result: { key, value: checked, file, pod: inPod }, exit: 0 };
 }
 
 // The code and message of a failure; never a secret (the messages of
@@ -738,6 +838,28 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+
+  const config = program
+    .command("config")
+    .description("Show and set the start values on this machine");
+  config
+    .command("show")
+    .description("Print every start value and where it comes from")
+    .option("--json", "print one JSON object")
+    .action(
+      action((options) =>
+        Promise.resolve(configShow(deps, options.json === true)),
+      ),
+    );
+  config
+    .command("set")
+    .description("Write a start value into the configuration file")
+    .argument("<key>")
+    .argument("<value>")
+    .option("--json", "print one JSON object")
+    .action((key: string, value: string, options: Record<string, unknown>) =>
+      action(() => configSet(deps, key, value))(options),
+    );
 
   try {
     await program.parseAsync(argv, { from: "user" });

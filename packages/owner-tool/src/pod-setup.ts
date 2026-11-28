@@ -6,7 +6,15 @@
 // changed: every write is conditional on the resource being absent, so
 // a second run writes nothing. The agents' rights are entered when an
 // agent is created (specification 1.3, step 8), not here.
-import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
+import {
+  aclAddress,
+  classificationEndpoint,
+  notInIri,
+  read,
+  webId,
+  write,
+  type Refusal,
+} from "@knowledge-pods/core";
 import {
   DataFactory,
   Parser,
@@ -16,7 +24,6 @@ import {
   type Quad_Object,
   type Quad_Subject,
 } from "n3";
-import { notInIri, webId } from "./iri.js";
 
 export interface PodSetupOptions {
   /** The Pod's root, ending with a slash; the app folder lies in it. */
@@ -214,27 +221,6 @@ function podRoot(value: string): string {
   return value;
 }
 
-// The classification endpoint is written as an IRI (specification 1.2)
-// into a document every agent of the owner reads, where no secret may
-// lie (ADR-0039): an http or https address without a user, query or
-// fragment, which could hold a key. The message never repeats it.
-function endpoint(value: string): string {
-  const parsed = URL.canParse(value) ? new URL(value) : null;
-  if (
-    notInIri.test(value) ||
-    parsed === null ||
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-    parsed.username !== "" ||
-    parsed.password !== "" ||
-    parsed.search !== "" ||
-    parsed.hash !== ""
-  )
-    throw new TypeError(
-      "the classification endpoint must be an http or https address without a user, query or fragment",
-    );
-  return value;
-}
-
 // The topic rule of specification 1.2; `private` is never a topic.
 const topicIdentifier = /^[a-z][a-z0-9-]{0,39}$/;
 
@@ -273,7 +259,7 @@ export async function setUpPod(
     endpoint:
       options.classification?.endpoint === undefined
         ? undefined
-        : endpoint(options.classification.endpoint),
+        : classificationEndpoint(options.classification.endpoint),
     model: options.classification?.model,
   };
   const kp = `${pod}knowledge-pods/`;
