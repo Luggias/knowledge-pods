@@ -2,7 +2,8 @@
 // and the setup of the Pod (task 2.0b). Everything it touches comes in
 // as `Deps`, so that tests replace the keychain, the files and the
 // person's answers. Prompts and progress go to standard error; with
-// --json, standard output holds one JSON object and nothing else.
+// --json, standard output holds one JSON object and nothing else,
+// except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
 import { podRootVerdict } from "./pod-check.js";
 import {
@@ -82,10 +83,22 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
           ? "The WebID must be an https address (http only on this machine)."
           : "The Pod must be an https address (http only on this machine).",
       );
-    // As the URL parser writes it: the form the profile, the token and
-    // the keychain use, with control and direction characters
-    // percent-encoded, so that it can be shown as it is.
-    return parsed.href;
+    // A user and password would be shown in messages, and fetch refuses
+    // them; a Pod's root has neither query nor fragment. The value is
+    // not named, since it may hold a password.
+    if (
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      (key === "pod" && (parsed.search !== "" || parsed.hash !== ""))
+    )
+      throw new CliError(
+        "start-value-invalid",
+        key === "webid"
+          ? "The WebID may not hold a user name or a password."
+          : "The Pod may not hold a user name, a password, a query or a fragment.",
+      );
+    // readStartValues gives it as the URL parser writes it.
+    return value;
   }
   throw new CliError(
     "start-value-missing",

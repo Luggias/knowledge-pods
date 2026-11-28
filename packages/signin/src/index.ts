@@ -116,7 +116,7 @@ async function connect(
   const refused = () =>
     new SignInError(
       "credentials-invalid",
-      `The Solid server at ${credentials.issuer} refused the credentials in ${path}; they are no longer valid. Create new ones for ${clean(credentials.webId)}.`,
+      `The Solid server at ${clean(credentials.issuer)} refused the credentials in ${path}; they are no longer valid. Create new ones for ${clean(credentials.webId)}.`,
     );
   const session = new Session();
   try {
@@ -131,12 +131,12 @@ async function connect(
     if (how === "no-answer")
       throw new SignInError(
         "server-unreachable",
-        `The Solid server at ${credentials.issuer} did not answer; it may be down, or the address in ${path} may be wrong. Try again later.`,
+        `The Solid server at ${clean(credentials.issuer)} did not answer; it may be down, or the issuer may be wrong. Try again later.`,
       );
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(
       "signin-failed",
-      `Signing in at ${credentials.issuer} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that this is the right issuer and that this machine's clock is correct.`,
+      `Signing in at ${clean(credentials.issuer)} failed: ${clean(detail.replaceAll(credentials.secret, "[secret]"))}. Check that this is the right issuer and that this machine's clock is correct.`,
     );
   }
   // A session that is not used is logged out, which clears Inrupt's

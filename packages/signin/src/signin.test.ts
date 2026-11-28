@@ -143,6 +143,20 @@ test("tells a server that does not answer from refused credentials", async () =>
   expect(error.message).not.toContain(owner.secret);
 });
 
+test("names an issuer without the control characters it holds", async () => {
+  const path = credentialsFile({
+    webId: owner.webId,
+    issuer: "http://127.0.0.1:1/\u001b[31m",
+    id: owner.id,
+    secret: owner.secret,
+    resource: owner.resource,
+  });
+  const error = await errorOf(signIn(path));
+  expect(error.code).toBe("server-unreachable");
+  expect(error.message).not.toContain("\u001b");
+  expect(error.message).toContain("the issuer may be wrong");
+});
+
 // Root reads every file, so the permissions cannot make it fail.
 const asRoot = process.getuid?.() === 0;
 

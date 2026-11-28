@@ -173,6 +173,11 @@ test.each([
     { status: "no-issuer" },
   ],
   [
+    "the WebID as its subject, written otherwise than the URL parser writes it",
+    "<HTTP://127.0.0.1:PORT/profile#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://idp.example/> .",
+    { status: "ok", issuer: "https://idp.example/" },
+  ],
+  [
     "an address written otherwise than the URL parser writes it",
     "<#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <HTTPS://IDP.example> .",
     { status: "ok", issuer: "https://idp.example/" },
@@ -180,7 +185,7 @@ test.each([
 ])("the issuer of a profile with %s", async (_, turtle, expected) => {
   const server = await localServer((__, response) => {
     response.writeHead(200, { "content-type": "text/turtle" });
-    response.end(turtle);
+    response.end(turtle.replace("PORT", new URL(server.url).port));
   });
   try {
     expect(await readIssuer(fetch, `${server.url}profile#me`)).toEqual(

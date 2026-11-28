@@ -724,6 +724,34 @@ test("a WebID start value is shown without the control and direction characters 
   expect(printed).not.toContain("‮");
 });
 
+test.each([
+  [
+    "a Pod with a user and password",
+    { pod: "https://julia:hunter2@pod.example/" },
+  ],
+  [
+    "a WebID with a user and password",
+    { webid: "https://julia:hunter2@pod.example/card#me" },
+  ],
+  ["a Pod with a query", { pod: "https://pod.example/julia/?hunter2" }],
+  ["a Pod with a fragment", { pod: "https://pod.example/julia/#hunter2" }],
+])("%s cannot be used, and is not shown", async (_, values) => {
+  const h = harness({
+    config: {
+      webid: "https://pod.example/julia/profile/card#me",
+      pod: "https://pod.example/julia/",
+      ...values,
+    },
+  });
+
+  expect(await run(["owner", "login", "--json"], h.deps)).toBe(1);
+  expect(JSON.parse(h.out.join(""))).toMatchObject({
+    error: { code: "start-value-invalid" },
+  });
+  expect([...h.out, ...h.err].join("\n")).not.toContain("hunter2");
+  expect(h.asked).toEqual([]);
+});
+
 test("a WebID start value is used as the URL parser writes it", async () => {
   // A host in capitals names the same WebID; the profile and the
   // keychain know it in its usual form.

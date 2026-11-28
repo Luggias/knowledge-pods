@@ -106,6 +106,8 @@ export async function readIssuer(
     }[result.status];
     return { status: "profile-unreadable", httpStatus };
   }
+  // The profile may write the WebID otherwise than the URL parser does.
+  const subject = new URL(webId).href;
   let issuers: string[];
   try {
     issuers = new Parser({ baseIRI: document.href })
@@ -114,7 +116,8 @@ export async function readIssuer(
       // literal could carry characters that reach the terminal.
       .filter(
         (q) =>
-          q.subject.value === webId &&
+          URL.canParse(q.subject.value) &&
+          new URL(q.subject.value).href === subject &&
           q.predicate.value === solidIssuer &&
           q.object.termType === "NamedNode" &&
           URL.canParse(q.object.value),

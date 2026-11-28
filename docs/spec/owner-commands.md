@@ -52,7 +52,9 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   `promote`, with the readers of ADR-0044, goes to standard error
   only, never into `--json` output (ADR-0044, invariant 2).
 - `--json` prints one JSON object on standard output and nothing else;
-  prompts and progress go to standard error.
+  prompts and progress go to standard error. `--help` is the one
+  exception: it prints the help on standard output, also with
+  `--json`.
 - An owner command that needs a decision and runs without a terminal
   (standard input is not a TTY) prompts nothing: it exits with code 2
   and names the per-item commands that make the decision. The memory
@@ -155,10 +157,13 @@ its key. The memory server reads the same file (specification 1.4).
 
 `kp config set` refuses any key not in this table.
 
-The commands use `webid` and `pod` as the URL parser writes them
-(WHATWG URL): a host in capitals or a default port names the same
-address, and a control or direction character is percent-encoded
-before the value is compared, stored or shown.
+Every reader of these values, the commands and the memory server,
+uses `webid` and `pod` as the URL parser writes them (WHATWG URL): a
+host in capitals or a default port names the same address, a tab or a
+line break is removed, and another control or direction character is
+percent-encoded, before the value is compared, stored or shown. A
+`webid` or `pod` with a user name or a password, and a `pod` with a
+query or a fragment, cannot be used.
 
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
@@ -341,7 +346,7 @@ content. Examples:
 | Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
-| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine) | `start-value-invalid` | Names the file and the key, never a secret | 1 |
+| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine, or one that holds a user name or a password) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
 | The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
 | The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
