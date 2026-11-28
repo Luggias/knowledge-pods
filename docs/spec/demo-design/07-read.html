@@ -211,8 +211,8 @@
     const ask = makeFlow(svg, defs, `${id}-q`, `M ${N.x - N.r} ${Y} H ${pod.r}`, COOL, 4.2);
     const amberEl = q(".pod .dot.amber"), coralEl = q(".pod .dot.coral");
     const a = center(amberEl), c = center(coralEl);
-    const copyA = makeFlow(svg, defs, `${id}-a`, `M ${a.x} ${a.y} H ${N.x - N.r + 4}`, AMBER);
-    const copyC = makeFlow(svg, defs, `${id}-c`, `M ${c.x} ${c.y} H ${N.x - N.r + 4}`, CORAL);
+    const copyA = makeFlow(svg, defs, `${id}-a`, `M ${pod.r - 4} ${a.y} H ${N.x - N.r + 4}`, AMBER);
+    const copyC = makeFlow(svg, defs, `${id}-c`, `M ${pod.r - 4} ${c.y} H ${N.x - N.r + 4}`, CORAL);
 
     const orbs = [J, N].map((c0, i) => {
       const clip = el("clipPath", { id: `oc-${id}-${i}` }, defs); el("circle", { cx: c0.x, cy: c0.y, r: c0.r }, clip);

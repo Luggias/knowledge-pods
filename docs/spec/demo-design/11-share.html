@@ -59,7 +59,9 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.10), 0 16px 40px rgba(0,0,0,.5); }
   .next h4 { margin: 0; font: 600 15px -apple-system, "SF Pro Display", sans-serif; }
   .next p { margin: 2px 0 10px; font-size: 12.5px; color: var(--muted); }
-  .next .item { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--hair); font-size: 13px; }
+  .next .item { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--hair); font-size: 13px; }
+  .next .item.muted { color: var(--muted); }
+  .next .pass { font-size: 11.5px; color: var(--muted); }
 
   .controls { margin-top: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   button { font: inherit; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
@@ -77,8 +79,9 @@
   <template id="tick-icon"><svg class="tick" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#ffb347"/><path d="M5.4 9.2l2.3 2.3 4.3-4.6" fill="none" stroke="#2a1408" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
   <template id="next-tpl">
     <div class="next"><h4>Share Product with Jonas</h4><p>Two memories mention another person. Is that fine here?</p>
+      <div class="item muted"><i class="dot" style="background:var(--amber)"></i>Our nightly deploy runs at 02:00<span class="pass">no review needed</span></div>
       <div class="item"><i class="dot" style="background:var(--coral)"></i>Jonas takes over the backend from Monday</div>
-      <div class="item"><i class="dot" style="background:var(--rose)"></i>Investor Sarah thinks our pricing is too low</div></div>
+      <div class="item"><i class="dot" style="background:var(--rose)"></i>Pilot customer Sarah finds our pricing page confusing</div></div>
   </template>
 
   <section class="scene" data-mode="popover">
@@ -123,7 +126,7 @@
     sec.append(next);
     const wrap = sec.querySelector(".wrap"), pod = sec.querySelector(".pod");
     next.style.top = `${wrap.offsetTop + pod.offsetTop}px`;
-    next.style.height = `${pod.offsetHeight}px`;
+    next.style.minHeight = `${pod.offsetHeight}px`;
     const q = (s) => sec.querySelector(s);
     return { mode: sec.dataset.mode, btn: q(".share-btn"), pop: q(".popover"), inline: q(".inline"), jonas: q(".p-jonas"),
       tick: q(".tick"), go: q(".go"), next, row: q(".row") };

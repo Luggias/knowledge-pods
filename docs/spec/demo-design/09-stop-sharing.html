@@ -78,7 +78,7 @@
   <p class="lead">Richard taps Jonas in the Product row and stops sharing. His agent can no longer read Product.
   What it has already read stays in its context: the card stays, marked as read before access ended.</p>
 
-  <section class="scene"><h3>Retract</h3><p>Jonas's avatar flies home as a cool drop, through his memory server, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
+  <section class="scene"><h3>Retract</h3><p>Jonas's avatar flies home as a cool drop, and the line pulls back from his side into the Pod.</p><div class="stage"></div></section>
 
   <div class="controls">
     <button id="toggle" type="button">Pause</button>
@@ -126,7 +126,6 @@
   const ramp = (now, a, b) => clamp((now - a) / (b - a));
   const states = (label, ws) => { const spans = label.spans; const sum = ws.reduce((a, b) => a + b, 0);
     spans.forEach((sp, i) => sp.style.opacity = (i === 0 ? Math.max(0, 1 - sum) : (ws[i - 1] || 0)).toFixed(3)); };
-  const glowNode = (ms, k, rgb) => ms.style.boxShadow = `inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(${rgb},${(0.14 + 0.5 * k).toFixed(2)}), 0 0 ${(18 * k).toFixed(1)}px rgba(${rgb},${(0.35 * k).toFixed(2)}), 0 8px 24px rgba(0,0,0,.3)`;
   const bell = (t, r, h, f) => t < 0 ? 0 : t < r ? t / r : t < r + h ? 1 : Math.max(0, 1 - (t - r - h) / f);
 
   function makeFlow(svg, defs, id, d, colors) {
@@ -161,7 +160,6 @@
       piece.setAttribute("stroke-width", (2.3 - 1.4 * q).toFixed(2));
       piece.setAttribute("opacity", (Math.pow(1 - q, 1.5) * 0.9 * fade).toFixed(3));
     });
-    return moving ? p.x : null;
   }
   function orb(svg, defs, id, c, shift, label) {
     const clip = el("clipPath", { id: `oc-${id}` }, defs); el("circle", { cx: c.x, cy: c.y, r: c.r }, clip);
@@ -201,11 +199,10 @@
       ms.append(document.getElementById("ms-icon").content.cloneNode(true), "Memory server");
       stage.append(ms);
       ms.style.left = `${cx - ms.offsetWidth / 2}px`; ms.style.top = `${rowY - ms.offsetHeight / 2}px`;
-      ms.cx = cx; ms.w = ms.offsetWidth;
       return ms;
     };
     node((J.x + J.r + pod.l) / 2);
-    const msJ = node((pod.r + N.x - N.r) / 2);
+    node((pod.r + N.x - N.r) / 2);
 
     const pop = q(".popover"); pop.style.left = `${avJ.r - 236}px`; pop.style.top = `${row.b + 10}px`;
     const ctx = q(".context"); ctx.style.left = `${W - 16 - ctx.offsetWidth}px`; ctx.style.top = `${N.y + 84}px`;
@@ -218,7 +215,7 @@
     const home = makeFlow(svg, defs, `${id}-h`, `M ${(avJ.l + avJ.r) / 2} ${rowY} H ${N.x - N.r}`, COOL);
     const orbs = [orb(svg, defs, `${id}-j`, J, 0, "Richard"), orb(svg, defs, `${id}-n`, N, 150, "Jonas")];
     const lab = (n) => ({ spans: [...n.querySelectorAll(".sub span")] });
-    return { access, L, home, orbs, msJ, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
+    return { access, L, home, orbs, av: q(".pod .av.jonas"), pop, danger: q(".danger"), eyes: [...stage.querySelectorAll(".eye")],
       ended: q(".ended"), entries: [...stage.querySelectorAll(".entry")], podLabel: lab(q(".pod-label")), jLabel: lab(q(".agent-j")) };
   }
 
@@ -239,8 +236,7 @@
     s.danger.style.transform = `scale(${(1 - 0.05 * bell((t - 1900) / 350, 0.4, 0.1, 0.5)).toFixed(3)})`;
 
     const k = ramp(t, 2600, 4000);
-    const x = drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
-    glowNode(s.msJ, x === null ? 0 : clamp(1 - Math.abs(x - s.msJ.cx) / (s.msJ.w / 2 + 40)), "110,210,190");
+    drawFlow(s.home, k, t < 4000 ? 1 : Math.max(0, 1 - (t - 4000) / 700));
     const gone = ease(ramp(t, 2600, 2900));
     s.av.style.opacity = ((1 - gone) + back).toFixed(3);
     s.av.style.marginLeft = `${(-5 - 13 * gone * (1 - back)).toFixed(2)}px`;

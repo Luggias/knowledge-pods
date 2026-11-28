@@ -42,7 +42,7 @@ the demo runs), all accepted.
    faster ("a session at work makes its orb move", ADR-0038).
 2. **Colour means a person.** Each person has a colour family; what
    moves carries the colour of whoever it belongs to or comes from.
-   Richard is warm, Jonas is cool.
+   Richard is warm, Jonas is cool, Lea is violet.
 3. **A line exists only where access exists.** A hairline between an
    agent and a topic means that agent may read or write there. When
    access ends, the line goes.
@@ -82,6 +82,7 @@ the demo runs), all accepted.
 | Richard | `#ffb347` to `#ff6f61` | His drops, avatar, buttons |
 | memory tones | amber `#ffb347`, coral `#ff7a59`, rose `#ff9fb6` | One tone per memory, from its owner's family |
 | Jonas | `#5ec8c0` to `#8fe3b0` | His drops, avatar |
+| Lea | `#b9a2ff` to `#8fb8ff` | Her drops, avatar |
 | destructive | `#ff5f57` | "Stop sharing" |
 
 The agent orbs are iridescent (their hue drifts slowly); they are not
@@ -114,7 +115,7 @@ capitals for labels.
 |---|---|---|
 | Agent orb | Iridescent sphere of slowly turning colour patches, a fine light rim, only a hint of glow around it (7 %). Two states: at rest a very slow drift; working (from the start of a call until its result) faster turning and a brighter glow. In the build: the Orb of React Bits with `ogl` (ADR-0038) | all |
 | Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; small chips show what the stored item says: its topic, from the result of `remember`, and, if `aboutOtherPerson` is true, "about another person", read from the stored item by its identifier right after `remember` returns (the result of `remember` does not carry it); then the drop flows on. No rule is evaluated here (ADR-0038). Jonas has his own between the Pod and him; his request and the copies pass through it, and it glows in the colour of what passes. The node is opaque (its glass on the card colour), so lines and drops run behind it, not through it. Where both agents are on the stage, the stage is 1080 px wide so that the same pill fits on both sides | `10`, `05` |
-| Share popover | Opened from a topic row ("Share Product with…"): the contacts as avatars with names, one chosen, then "Share"; mirrors the stop-sharing popover. If it is the topic's first reader, the review sheet follows beside the Pod, flush with it | `11` |
+| Share popover | Opened from a topic row ("Share Product with…"): the contacts as avatars with names, one chosen, then "Share"; mirrors the stop-sharing popover. If it is the topic's first reader, the review sheet follows beside the Pod, flush with its top (as tall as its content needs) | `11` |
 | Pod | Glass card with one row per topic: name, the memory dots, a separator, the reader avatars | `05`, `08` |
 | Memory dot | 9 px, in the memory's tone. A thin ring while it waits for review. Badges: an eye when others can read it, a lock when it is private | `05`, `06` |
 | Reader avatar | 18 px circle with the initials of first and last name (RB, JG, LH), in the person's colour; overlapping when several | `05`, `06` |
@@ -213,28 +214,40 @@ People and content are invented (ADR-0033). They follow the project
 film of 2026-12-02 (storyboard v6, 2026-11-28), so that film and live
 demo tell one story: Richard Brandt founded the company, Jonas Gruber is
 his first hire and Lea Hofmann joins later. Richard's Pod has the topics
-Product, Investors and Health.
+Product, Investors and Health. ADR-0051 names Julia and the topic Work:
+those are the examples of its time, and its rules apply to the people
+here unchanged.
 
 | # | The viewer sees | Real event | Live or prepared | Draft |
 |---|---|---|---|---|
 | 1 | Richard writes "Remember: our nightly deploy runs at 02:00." One tick, then two; his orb starts working | The adapter takes the message and starts `remember` | Live | `01` |
 | 2 | A warm drop leaves the orb, pauses at the memory server while its label shows "Product", flows into the Product row; the dot and the row spring, the Pod glows; then the agent replies "Saved under Product." with a memory chip | `remember` classifies and returns the stored item | Live | `01`, `10` |
-| 3 | Two more memories are already in Product: "Jonas takes over the backend from Monday" and "Investor Sarah thinks our pricing is too low" | None on screen; they were stored through `remember` before the recording, so their classification comes from the library | Prepared (seeded through the library) | `05` |
+| 3 | Two more memories are already in Product: "Jonas takes over the backend from Monday" and "Pilot customer Sarah finds our pricing page confusing" | None on screen; they were stored through `remember` before the recording, so their classification comes from the library | Prepared (seeded through the library) | `05` |
 | 4 | Richard opens "Share Product with…" on the Product row and picks Jonas. The review sheet opens beside the Pod and lists the two memories the review returns, each marked "about another person"; the deploy memory is listed above them as needing no review | The owner tool's review before the first reader returns its list (task 4.1) | Live | `11`, `05` |
 | 5 | Richard includes the one about Jonas's new role and keeps the one about Sarah private; the rings close, the rose dot gets its lock | Each decision is carried out | Live | `05` |
 | 6 | Richard's warm drop draws the line to Jonas; a cool drop comes back and becomes his avatar in the row; the readable memories light up and get their eye | The ACL is written and read back. Both drops are started by this one event of Richard's; the cool one is coloured by whose access it is, not by who acts (Principle 2) | Live | `05`, `06` |
 | 7 | Jonas writes "How do we deploy?"; his cool request passes his memory server to Richard's Pod; copies of the two readable memories travel back through it to him; his context card shows them "from Richard"; the rose memory does not move | `recall` with `topics: ["product"]` returns the items of Richard's Pod (task 4.4) | Live | `07` |
-| 8 | For the film: Richard shares Product with Lea; no review sheet opens, since Product already has a reader. Lea asks "How do we deploy?" and her context card shows the deploy memory "from Richard" | The ACL is written; `recall` as in step 7 | Live, recorded for the film | `06`, `07` |
-| 9 | Optional, if time allows: Richard opens the Product row and the card of the memory about Jonas's new role | None (display only) | Live, display only | `08` |
-| 10 | Optional, if time allows: Richard stops sharing with Jonas; the line retracts; Jonas's context card stays, marked "read before access ended" | `kp share remove` takes the reader away (specification 1.5) | Live, once that command exists | `09` |
+| 8 | Optional, if time allows: Richard opens the Product row and the card of the memory about Jonas's new role | None (display only) | Live, display only | `08` |
+| 9 | Optional, if time allows: Richard stops sharing with Jonas; the line retracts; Jonas's context card stays, marked "read before access ended" | `kp share remove` takes the reader away (specification 1.5) | Live, once that command exists | `09` |
 
-The live presentation runs steps 1 to 7 and, if time allows, 9 and 10.
-The film is not this run cut short: it uses short recordings of single
-steps, which the storyboard names: steps 1 and 2 for the shot at 0:21,
-steps 4 and 5 for 0:32, step 7 for 0:37, step 8 for 1:00, and the Pod
-rows, the review sheet and the context card once more for the result
-at 1:15. The film shows the review with the deploy memory and the one
-about Sarah only.
+The live presentation runs this story with Jonas, steps 8 and 9 only
+if time allows; the recorded fallback (How the demo runs) is a full run
+of it too.
+
+**The film run.** For the film only, the story runs once more after a
+reset, with Lea in Jonas's place: she is Product's first reader, so
+steps 4 to 7 run with her as they do with Jonas (`11`, `05`, `06`,
+`07`, all drawn with Jonas). The film uses only her avatar and her
+context card with both readable memories "from Richard", never her
+review: the film shows Lea joining after Jonas, and ADR-0014 asks no
+later reader about a released item again.
+
+The film is not a run cut short either: it uses short recordings of
+single steps, which the storyboard names: steps 1 and 2 for the shot at
+0:21, steps 4 and 5 for 0:32, step 7 for 0:37, Lea's card from the film
+run for 1:00, and the Pod rows, the review sheet and the context card of
+the run with Jonas once more for the result at 1:15. How many memories
+the review shows in the film is open (Open points).
 
 The decisions in step 5 and the memories in step 3 follow ADR-0014: the
 memories were written while Product had no readers, so they lie in the
@@ -247,7 +260,7 @@ groups memories by their `topic`, not by their container.
 In step 7, ADR-0038 has a recalled item "leave A's Pod" and enter B's
 context. The demo shows this as a copy that travels: the item stays in
 Richard's Pod, and what Jonas's agent has read stays in its context even
-after access ends (step 10).
+after access ends (step 9).
 
 Step 7 returns the two memories although the one about Jonas's new role
 shares no word with "How do we deploy?", because Product holds fewer items than
@@ -303,7 +316,8 @@ As ADR-0051 decides:
 - **One continuous run, an edited video.** The demo plays the whole
   story in one run, as the live presentation on 2026-12-08 needs; the
   recordings for the film are made from such runs and cut to remove waiting
-  (classification, writes to the Pod). Before each run a reset script
+  (classification, writes to the Pod); the film run is such a run with
+  Lea as the reader. Before each run a reset script
   removes the memories, Jonas's and Lea's access to Product and its entry in the
   list of shared topics (the access and the entry through the owner
   tool, as `kp share remove` does, since only the owner tool writes
@@ -314,9 +328,10 @@ As ADR-0051 decides:
   accounts (ADR-0051).
 - **Signed in before, off camera.** The three sign-ins of the core flow
   (Richard's agent, Richard, Jonas's agent) are made before the run; the
-  page holds all three (task D.1). Step 8 needs a fourth, Lea's agent,
-  which task D.1 does not hold yet. Switching between them is never on
-  screen.
+  page holds all three (task D.1). The film run also has three:
+  Lea's agent takes the place of Jonas's, so the page never holds more
+  sign-ins than the three that task D.1 checks (ADR-0038, Open points).
+  Switching between them is never on screen.
 - **Every action on screen has its control.** Richard's sharing starts
   from the share popover, not from a key the presenter presses.
 - **Nothing secret on screen.** The classification key and the
@@ -325,7 +340,8 @@ As ADR-0051 decides:
   PR #151).
 - **Live, with the video as fallback.** On 2026-12-08 the story is run
   once in full on the presenting machine shortly before the talk; if a
-  step does not come out as above, the recording of one full run, made
+  step does not come out as above, the recording of one full run with
+  Jonas, made
   with the recordings for the film, is shown instead,
   and the presenter says so (ADR-0051).
 
@@ -339,6 +355,9 @@ As ADR-0051 decides:
   values (ADR-0051).
 - Tasks 3.1, 4.1, 4.3 and 4.4 done (the plan's D.2 row).
 - For step 9: `kp share remove` implemented.
+- The demo's test accounts are Richard, Jonas and Lea, each with an
+  agent, and Jonas and Lea are among Richard's contacts (prepared; the
+  reset keeps contacts).
 
 ## Product
 
@@ -352,16 +371,21 @@ harness (Open points).
 
 - **The review in the film.** The storyboard shows the review sheet with
   two memories (the deploy and the one about Sarah); the live run lists
-  three. Either the reset script gets an option that leaves out the
-  memory about Jonas's new role for that one recording, or the film
-  shows all three. The storyboard itself is not in the repository
+  three, and the sheet's text ("Two memories mention another person")
+  would change with it. Either the reset script gets an option that leaves out the
+  memory about Jonas's new role for that one recording (which also takes
+  it from Jonas's card in step 7 of that run and, if the film run uses
+  it as well, from Lea's card at 1:00, and adds a second kind of reset to
+  the one of ADR-0051), or the film shows all three. The storyboard itself is not in the repository
   (#128, #129).
 
 - **Confirmed** (Amelia, 2026-11-26, review of PR #151): the derived
   points, that is the type scale, the motion durations, the time budget
   (dropped after her review), the memory card as display only, the
-  orb's two states and the surnames (since 2026-11-28 Richard Brandt,
-  Jonas Gruber, Lea Hofmann, chosen by Lukas for the film).
+  orb's two states and Lena's surname (of the earlier story).
+- **The people of the film** (Lukas, 2026-11-28): Richard Brandt, Jonas
+  Gruber and Lea Hofmann, the topics and the memories of the story
+  above; to be confirmed in Amelia's review of this change.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts
@@ -381,7 +405,11 @@ All four are checked while the demo is built (#126).
   the topic Product; the deploy time as a fact (semantic, not
   procedural) with sensitivity low and a confidence at or above the
   threshold of `privacy.md`, so that it meets no rule; the memories
-  about Jonas's new role and about Sarah as about another person. A model is not deterministic, and the reset
+  about Jonas's new role and about Sarah as about another person. Two
+  of them are more at risk than the rest: "Our nightly deploy runs at
+  02:00" reads close to a convention, which ADR-0029 treats as
+  procedural, and a memory about someone outside the team could be
+  filed under another topic. A model is not deterministic, and the reset
   script classifies the prepared memories again on every run; a
   procedural type would hold a memory back even in a topic without
   readers (ADR-0029).
@@ -398,11 +426,11 @@ design in motion. Open them in Chrome.
 | File | Shows |
 |---|---|
 | [`01-chat.html`](demo-design/01-chat.html) | Chat bubbles at the orb, ticks, the drop through the memory server into Product with the full arrival, then the reply with its memory chip; the labels while something happens |
-| [`04-labels.html`](demo-design/04-labels.html) | Labels at rest and in motion, side by side, on the same step: the drop through the memory server into the Product row, the row springs, a warm glow around the Pod |
+| [`04-labels.html`](demo-design/04-labels.html) | Labels at rest and in motion, one above the other, on the same step (a memory about another person arriving, as in `10`): the drop through the memory server into the Product row, the row springs, a warm glow around the Pod |
 | [`05-review.html`](demo-design/05-review.html) | The review before sharing, with the sheet beside the Pod, then the access moment; both memory servers on a stage of 1080 px |
 | [`06-access.html`](demo-design/06-access.html) | Access is granted on one axis; Jonas joins; eyes appear |
 | [`07-read.html`](demo-design/07-read.html) | Jonas reads; copies travel; the context card |
 | [`08-memory-item.html`](demo-design/08-memory-item.html) | The memory list and card, interactive |
 | [`09-stop-sharing.html`](demo-design/09-stop-sharing.html) | Stopping sharing; the line retracts; the context card stays |
-| [`10-memory-server.html`](demo-design/10-memory-server.html) | The memory server node: the drop pauses, the classification appears, then the arrival in the Pod |
+| [`10-memory-server.html`](demo-design/10-memory-server.html) | The memory server node: the drop pauses, the classification appears, then the arrival in the Pod. Like `04`, it shows a memory about another person (as the prepared ones are); the live memory of step 2 gets only its topic chip |
 | [`11-share.html`](demo-design/11-share.html) | Sharing a topic from its row; the review sheet follows, flush with the Pod |
