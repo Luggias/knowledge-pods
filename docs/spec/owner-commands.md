@@ -203,7 +203,7 @@ there until the owner sets the same value with `kp config set`.
 
 | Command | Does |
 |---|---|
-| `kp contact add <webid> [--handle <handle>]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked. Writes the address book with a condition (`If-Match`, or `If-None-Match: *` for a new one) and reads it back; it touches no ACL and no list, so a contact reads nothing until `kp share add`. Run again for a contact whose profile names another default agent, it confirms the new one (below) |
+| `kp contact add <webid> [--handle <handle>]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked. Writes the address book with a condition (`If-Match`, or `If-None-Match: *` for a new one) and reads it back; it touches no ACL and no list, so a contact reads nothing until `kp share add`. Run again for a contact whose profile names another default agent, it confirms the new one ("How an entry is kept") |
 | `kp contact list` | Handle, name, WebID, default agent, roles shown |
 | `kp contact remove <handle>` | Removes the contact; refused while the contact is a member or reader anywhere (Open points) |
 | `kp contact show-role <handle> <agent>` | Lists the role agent `<agent>` in the role view for that contact, with what the role stands for (`--label`, asked if missing) |
@@ -240,51 +240,74 @@ last step of their removal, after the ACL without them was read back
 #139).
 
 How an entry is kept, for individual readers (ADR-0044; the part of
-#139 that task 4.1 needs, Lukas, 2026-11-28; groups, renames and
-names follow with task 5.6):
+#139 that task 4.1 needs, Lukas, 2026-11-28; groups, renames, names
+and the comparison of every run follow with tasks 5.1 and 5.6):
 
-- **Deltas, never recounted.** A run changes an entry only by its own
-  step: adding a reader raises `kp:individualReaders` by one before
-  the ACL that grants them is written; removing a reader lowers it by
-  one as the last step of the removal, after the ACL without them was
-  read back. No run counts the readers again from the ACLs: a recount
-  could drop a reader that another run is adding at that moment, so
-  that the entry named fewer readers than read. An over-count left by
-  a removal made by hand outside the owner tool stays until the owner
-  acts, which errs on the side that names too many.
+- **The people an ACL grants.** A person is granted when a topic's ACL
+  names their WebID, their confirmed default agent, or both, with
+  `acl:Read`; they count once. The owner and the owner's agents are
+  not counted and are no unknown reader. Role agents of a contact come
+  after the prototype (ADR-0006).
+- **Adding a reader.** Before the ACL that grants the person is
+  written, the entry's `kp:individualReaders` is set to the larger of
+  its current value and the number of people the new ACL will grant.
+  Run again after a stop, the same step finds the person already
+  counted or already granted and sets the same number; a stop before
+  the ACL write can leave one person too many, never too few.
+- **Removing a reader.** As the last step, after the ACL without the
+  person was read back, the entry is lowered by one only if the ACL
+  this run read had granted that person and this run removed every
+  grant of theirs; never below the number of people the ACL still
+  grants. A person the ACL did not grant changes nothing: `kp share
+  remove` then removes nothing and says so. Removing a contact removes
+  every agent of theirs the ACL grants, a replaced default agent
+  included.
+- **A comparison may raise, never lower.** Any run that reads a
+  topic's ACL may raise the entry to the number of people it grants (a
+  reader added by hand outside the owner tool); no run lowers an entry
+  from such a count, since that could drop a reader another run is
+  adding at that moment. An over-count stays until the reader's own
+  removal, or the topic's last reader is gone.
+- **Readers not known.** A topic ACL that grants read to anyone else
+  (a WebID that is neither a contact's nor a contact's confirmed
+  default agent, an `acl:agentClass`, an `acl:agentGroup` that is none
+  of the owner's groups, an `acl:origin`) makes the entry "readers not
+  known": the run removes the entry's statements, keeps the topic on
+  the list, and reports `readers-not-known` with the topic. An entry
+  without statements stays so: adding or removing a reader does not
+  give it a number again; how it leaves that state follows with task
+  5.1 (#139).
 - **Conditional writes.** The list of shared topics is read with its
   ETag and written with `If-Match`. On 412 the run reads it again and
-  applies the same delta to what it finds; after three refusals it
-  stops with `shared-list-busy`, before the ACL is written. Every
-  write is read back.
-- **Counting.** The owner and the owner's agents are not counted. A
-  person counts once, whether the ACL grants their WebID, their
-  default agent or both. A WebID in the ACL of a topic on the list
-  that is neither a contact's WebID nor a contact's default agent (in
-  the address book) makes the entry "readers not known": the run
-  removes the entry's statements, keeps the topic on the list, and
-  reports it; the memory server then shows "shared, readers not
-  known" (specification 1.4).
+  applies the same step to what it finds; after three refusals it
+  stops with `shared-list-busy`. An addition stops before its ACL is
+  written and grants nothing; a removal, whose ACL was written first,
+  is left as a stopped removal (exit 3), naming one reader too many.
+  Every write is read back.
 - **A changed default agent.** Every run that reads the address book
-  compares each contact's `kp:defaultAgent` with the contact's
-  profile. If they differ, it reports `default-agent-changed` for that
-  contact and grants the new agent nothing, until the owner confirms
-  it with `kp contact add` again; grants to the old agent stay as they
-  are until the owner changes them.
-- **Stop points** (tests of task 4.1): a run of `kp share add` stopped
-  after the list was written and before the ACL names one reader too
-  many, never too few; stopped after the ACL and before the grant
-  directory, the reader is granted and the next `kp share add` writes
-  the grant directory; a run of `kp share remove` stopped after the
-  ACL and before the list names one reader too many.
+  compares each contact's `kp:defaultAgent` with the contact's profile
+  and the agent document, both ways (specification 1.3). A new agent
+  is reported (`default-agent-changed`) and gets nothing until the
+  owner confirms it with `kp contact add`; until then no command grants
+  that contact anything new, and every other command goes on. The old
+  agent is treated as ADR-0009 treats an agent that no longer exists:
+  reported, its removal preselected. A profile that cannot be read
+  changes nothing and is reported.
+- **Stop points** (tests of task 4.1): `kp share add` stopped after the
+  list and before the ACL, then run again, names the reader once and
+  grants them; stopped after the ACL and before the grant directory,
+  the reader is granted and the next run writes the grant directory
+  (ADR-0009); `kp share remove` stopped after the ACL and before the
+  list names one reader too many, and run again lowers it.
 
-Example: the owner shares `food` with the contact `amelia`, whose
-default agent is `.../amelia/knowledge-pods/agents/default#id`. The
-entry `<#food> kp:individualReaders 0 .` becomes `1` before the ACL
-grants Amelia's WebID and her agent; it is still `1` afterwards, since
-she is one person. If the owner then removes her by hand from the ACL,
-the entry stays at `1` until `kp share remove food --contact amelia`
-lowers it.
+Example: the owner shares `food`, not yet shared, with the contact
+`amelia`. Step 1 of the review enters `<#food> kp:individualReaders 1 .`,
+since the new ACL will grant one person; then the ACL grants Amelia's
+WebID and her default agent, which is still one person. If the run
+stops before the ACL and `kp share add food --contact amelia` runs
+again, the entry stays at 1. If the owner later adds Bob, the entry
+becomes 2 before Bob's grant is written; `kp share remove food
+--contact carol`, whom the ACL does not grant, changes nothing.
 
 The review before the first reader (ADR-0014), as `kp share add` runs
 it:
@@ -390,7 +413,7 @@ content. Examples:
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
 | Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
-| Write refused because the document changed (412) | `changed-elsewhere` | Reads and compares again once; then "Changed on another device; run the command again." | 1 |
+| Write refused because the document changed (412) | `changed-elsewhere` | Reads and compares again once; then "Changed on another device; run the command again." The list of shared topics is tried three times (`shared-list-busy`) | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
 | Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
@@ -427,8 +450,9 @@ content. Examples:
 | A flag that `kp item add` needs without a terminal is missing | `flag-missing` (with `flag`) | "No --sensitivity given; without a terminal every value must be set by a flag." | 2 |
 | A group name that exists already, or is empty | `group-name-taken`, `group-name-empty` | "A group named Team exists already. Choose another name." | 1 |
 | `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
-| The list of shared topics changed three times while a run wrote it | `shared-list-busy` | "The list of shared topics kept changing; nothing was granted. Run the command again." | 1 |
-| A contact's profile names another default agent than the address book | `default-agent-changed` | "amelia's profile names another default agent; it gets nothing until you confirm it with `kp contact add`." | 1 |
+| The list of shared topics changed three times while a run wrote it | `shared-list-busy` | Addition: "The list of shared topics kept changing; nothing was granted. Run the command again." A removal is left as a stopped removal | 1, or 3 for a removal |
+| A contact's profile names another default agent than the address book | `default-agent-changed` | A report, not an error: "amelia's profile names another default agent; it gets nothing until you confirm it with `kp contact add`; removing the old one is proposed." Only a command that would grant that contact something new stops, with exit 1 | 0, or 1 for a new grant |
+| A topic's ACL grants read to someone who is no contact (or to a class, a foreign group, an origin) | `readers-not-known` | A report: names the topic, and that the question now says "shared, readers not known" | 0 |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
@@ -469,6 +493,19 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ```
 
 ## Open points
+
+- **Confirmed by Lukas** (2026-11-28, task 4.1, part of #139): how an
+  entry is kept for individual readers ("Sharing"): the count tied to
+  the people the ACL grants (alternatives: pure deltas, which a re-run
+  counts twice and a mistaken removal lowers; an owner-only record of
+  who is counted, exact but one more document to keep in step); a
+  comparison may raise, never lower; "readers not known" stays until
+  task 5.1; a changed default agent is reported, not an error, and the
+  old one is proposed for removal (ADR-0009).
+- **Assumption:** three tries of a conditional write of the list, the
+  codes `shared-list-busy`, `default-agent-changed` and
+  `readers-not-known` and their messages, and `If-None-Match: *` for a
+  new address book; settled in review.
 
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or
