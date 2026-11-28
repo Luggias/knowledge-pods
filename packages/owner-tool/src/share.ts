@@ -345,22 +345,49 @@ interface StoredItem {
   etag: string | null;
 }
 
+/** Something in a topic container that is no valid item. */
+interface Stray {
+  url: string;
+  body: string;
+  contentType: string;
+  etag: string | null;
+}
+
+// The items of a topic, and whatever else lies there: a file of another
+// kind, an item that does not pass the checks of specification 1.1, or
+// a container. The review cannot judge a stray, so it never passes one
+// unasked (fail closed).
 async function itemsOf(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
-): Promise<StoredItem[] | ShareStop> {
+): Promise<{ items: StoredItem[]; strays: Stray[] } | ShareStop> {
   const listed = await list(fetchFn, topicFolder(kp, topic));
   if (listed.status !== "ok") return stopped("review", listed);
   const items: StoredItem[] = [];
-  for (const url of listed.members.filter((m) => m.endsWith(".jsonld"))) {
-    const got = await read(fetchFn, url, { accept: jsonLd });
+  const strays: Stray[] = [];
+  for (const url of listed.members) {
+    // Asked as JSON-LD only where an item can lie: the server refuses to
+    // convert another kind (501), and the stray is read as it is.
+    const got = await read(
+      fetchFn,
+      url,
+      url.endsWith(".jsonld") ? { accept: jsonLd } : {},
+    );
     if (got.status === "not-found") continue;
     if (got.status !== "ok") return stopped("review", got);
-    const parsed = parseItem(got.body, url);
-    if (parsed.ok) items.push({ url, item: parsed.item, etag: got.etag });
+    const parsed = url.endsWith(".jsonld") ? parseItem(got.body, url) : null;
+    if (parsed?.ok === true)
+      items.push({ url, item: parsed.item, etag: got.etag });
+    else
+      strays.push({
+        url,
+        body: got.body,
+        contentType: got.contentType,
+        etag: got.etag,
+      });
   }
-  return items;
+  return { items, strays };
 }
 
 async function privacyOf(fetchFn: typeof fetch, kp: string) {
@@ -385,13 +412,17 @@ async function pendingItems(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
-): Promise<StoredItem[] | ShareStop> {
-  const items = await itemsOf(fetchFn, kp, topic);
-  if (!Array.isArray(items)) return items;
+): Promise<{ pending: StoredItem[]; strays: Stray[] } | ShareStop> {
+  const found = await itemsOf(fetchFn, kp, topic);
+  if ("status" in found) return found;
   const privacy = await privacyOf(fetchFn, kp);
-  return items.filter(
-    (s) => s.item.releasedAt === undefined && meetsRule(s.item, topic, privacy),
-  );
+  return {
+    pending: found.items.filter(
+      (s) =>
+        s.item.releasedAt === undefined && meetsRule(s.item, topic, privacy),
+    ),
+    strays: found.strays,
+  };
 }
 
 export interface ItemAddress {
@@ -489,19 +520,42 @@ async function moveToPrivate(
 }
 
 // Step 6 of the review: what arrived during it and meets a rule is moved
-// to /memory/private/ as waiting, without asking (ADR-0014).
+// to /memory/private/ as waiting, without asking (ADR-0014); so is what
+// is no valid item, as it lies, since nothing can say it may be read. A
+// stray that cannot be moved as text (a container, binary data) stops
+// the run before the grant counts as granted.
 async function moveArrivals(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
 ): Promise<number | ShareStop> {
-  const pending = await pendingItems(fetchFn, kp, topic);
-  if (!Array.isArray(pending)) return pending;
-  for (const stored of pending) {
+  const found = await pendingItems(fetchFn, kp, topic);
+  if ("status" in found) return found;
+  for (const stored of found.pending) {
     const moved = await moveToPrivate(fetchFn, kp, stored, "waiting");
     if (moved.status !== "moved") return moved;
   }
-  return pending.length;
+  for (const stray of found.strays) {
+    const name = stray.url.slice(stray.url.lastIndexOf("/") + 1);
+    const text = /^(text\/|application\/(ld\+)?json)/.test(stray.contentType);
+    if (name === "" || !text)
+      return stopped("review", { status: "not-an-item" });
+    const target = `${kp}memory/private/${name}`;
+    const written = await write(fetchFn, target, stray.body, {
+      contentType: stray.contentType.split(";")[0] ?? "text/plain",
+      ifNoneMatch: "*",
+    });
+    if (written.status !== "written" && written.status !== "changed-elsewhere")
+      return stopped("review", written);
+    const gone = await remove(
+      fetchFn,
+      stray.url,
+      stray.etag === null ? {} : { ifMatch: stray.etag },
+    );
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      return stopped("review", gone);
+  }
+  return found.pending.length + found.strays.length;
 }
 
 // ------------------------------------------------------------------- add
@@ -586,8 +640,12 @@ export async function shareAdd(
 
     if (firstReader) {
       // Review steps 2 to 4: items that meet a rule and are not released.
-      const pending = await pendingItems(fetchFn, target.kp, target.topic);
-      if (!Array.isArray(pending)) return pending;
+      const found = await pendingItems(fetchFn, target.kp, target.topic);
+      if ("status" in found) return found;
+      // Nothing that is no item passes the review unasked (fail closed).
+      if (found.strays.length > 0)
+        return stopped("review", { status: "not-an-item" });
+      const pending = found.pending;
       if (pending.length > 0) {
         if (target.decide === undefined)
           return {

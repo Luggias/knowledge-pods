@@ -449,3 +449,60 @@ test("removing a contact the record holds no grant for still takes them out of t
   expect(await status(sessions.member, `${kp}memory/food/`)).toBe(403);
   expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(200);
 });
+
+// Something in the topic container that is no valid item: the review
+// cannot judge it, so it fails closed (automated security review).
+async function stray(kp: string, name: string, body: string, type: string) {
+  const response = await sessions.owner.fetch(`${kp}memory/food/${name}`, {
+    method: "PUT",
+    headers: { "content-type": type },
+    body,
+  });
+  await response.body?.cancel();
+  expect(response.ok).toBe(true);
+}
+
+test.each([
+  ["a file that is no item", "notes.txt", "a note", "text/plain"],
+  [
+    "an item that does not pass the checks",
+    `${crypto.randomUUID()}.jsonld`,
+    "{}",
+    "application/ld+json",
+  ],
+])(
+  "the first reader is stopped by %s, and nothing is readable",
+  async (_, name, body, type) => {
+    const kp = await appFolder();
+    await stray(kp, name, body, type);
+    expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+      status: "stopped",
+      at: "review",
+      reason: "not-an-item",
+    });
+    expect(await status(sessions.readerAgent, `${kp}memory/food/${name}`)).toBe(
+      403,
+    );
+  },
+);
+
+test("what arrives in the topic after the ACL and is no item is moved away before the reader is granted", async () => {
+  const kp = await appFolder();
+  // Stopped after the ACL: the reader can already read the container.
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  await stray(kp, "late.txt", "arrived meanwhile", "text/plain");
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "shared",
+    movedAway: 1,
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/late.txt`)).toBe(
+    404,
+  );
+  expect(await status(sessions.owner, `${kp}memory/private/late.txt`)).toBe(
+    200,
+  );
+});
