@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
+  readStartValues,
   SignInError,
   StartValuesError,
   type StartValues,
@@ -190,6 +191,32 @@ describe("startMemoryServer", () => {
           model: "m1",
         },
       }),
+      signIn: () => Promise.resolve(agentOf(root)),
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(result.structuredContent).toMatchObject({ warnings: [] });
+  });
+
+  it("reports no mismatch when the file names the endpoint in another spelling than kp init wrote", async () => {
+    // kp init writes the endpoint as the URL parser writes it; the file
+    // holds it as typed. Both readers must compare the same form.
+    const root = await pod(
+      '<> kp:classificationEndpoint <https://classifier.example/> ; kp:classificationModel "m1" .',
+    );
+    const read = readStartValues({
+      env: {},
+      platform: "linux",
+      home: "/home/julia",
+      readFile: () =>
+        JSON.stringify({
+          "classification.endpoint": "HTTPS://Classifier.Example:443",
+          "classification.model": "m1",
+        }),
+    });
+    const server = await startMemoryServer({
+      values: values(root, { classification: read.classification }),
       signIn: () => Promise.resolve(agentOf(root)),
     });
 

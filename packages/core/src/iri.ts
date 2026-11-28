@@ -45,3 +45,31 @@ export function appFolder(kp: string): string {
     );
   return kp;
 }
+
+// The classification endpoint, written as an IRI (specification 1.2)
+// into the preferences, which every agent of the owner reads, where no
+// secret may lie (ADR-0039); the content to classify goes there. https,
+// or http on this machine only; no user, password, query or fragment,
+// which could hold a key. The rule of the start values in signin
+// (`checkAddress`); the message never repeats the value.
+export function classificationEndpoint(value: string): string {
+  const parsed = URL.canParse(value) ? new URL(value) : null;
+  const local =
+    parsed !== null &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  // Checked on the form written, as signin's checkAddress does, so that
+  // both accept the same values (spaces at either end are removed).
+  if (
+    parsed === null ||
+    notInIri.test(parsed.href) ||
+    !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.href.includes("?") ||
+    parsed.href.includes("#")
+  )
+    throw new TypeError(
+      "the classification endpoint must be an https address (http only on this machine) without a user, query or fragment",
+    );
+  return parsed.href;
+}
