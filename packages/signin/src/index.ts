@@ -199,7 +199,18 @@ export async function signInWith(
     resourceOptional: true,
   });
   const first = await connect(credentials, source);
-  const connection = renewing(first, () => connect(credentials, source));
+  // A 401 signs in again only when it comes from the issuer's server
+  // or from the one the WebID lies on, the Pod an agent acts for
+  // (ADR-0005). Another server chooses its answers itself.
+  // A WebID that is no address names no server; connect has refused it.
+  const own = new Set(
+    [credentials.issuer, credentials.webId]
+      .filter((address) => URL.canParse(address))
+      .map((address) => new URL(address).origin),
+  );
+  const connection = renewing(first, () => connect(credentials, source), {
+    renewsFor: (url) => URL.canParse(url) && own.has(new URL(url).origin),
+  });
   // No spread: it would copy `renewalError` once instead of reading it.
   return {
     webId: credentials.webId,

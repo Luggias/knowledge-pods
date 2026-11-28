@@ -268,10 +268,21 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   - Inrupt marks its session expired about five seconds before the
     token runs out (about 595 seconds on CSS 7.3.0); from then on the
     fetch signs in again before it sends.
-  - When a request still gets 401, from the own server or from any
-    other, it signs in once more, checks the WebID again and repeats
-    the request. A signed-in agent without access gets 403, so a 401
-    usually means the token is no longer accepted.
+  - When a request still gets 401 from the server of the `issuer` or
+    from the one the `webId` lies on, it signs in once more, checks
+    the WebID again and repeats the request. A signed-in agent without
+    access gets 403, so a 401 usually means the token is no longer
+    accepted.
+  - A 401 from any other server, the Pod of someone else for example,
+    is returned as it is and signs in nothing. That server decides
+    what it answers: it could otherwise make the agent sign in at its
+    own issuer once a minute and use up the one attempt of that
+    minute, so that a real 401 of the own Pod is not repaired (review
+    of PR #184; until then: "from the own server or from any other").
+    An expired token is renewed before any request, whatever its
+    address (above), so reading the Pod of someone else does not need
+    this. A Pod on another server than its owner's WebID is not
+    covered: there only the renewal before sending helps.
   - If signing in fails, the caller gets a 401, and a request that
     could not get a token is not sent at all.
 

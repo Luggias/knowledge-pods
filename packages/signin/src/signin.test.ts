@@ -295,3 +295,20 @@ test.each([
     expect(error.code).toBe("credentials-invalid");
   },
 );
+
+test("a 401 from another server than the issuer's or the WebID's does not sign in again", async () => {
+  const foreign = await localServer((_, response) => {
+    response.statusCode = 401;
+    response.end();
+  });
+  const session = await signIn(ownerFile());
+  try {
+    expect((await session.fetch(`${foreign.url}memory/`)).status).toBe(401);
+    // A renewal that was tried, or refused because the session is
+    // young, leaves its reason; none means that none was tried.
+    expect(session.renewalError).toBeUndefined();
+  } finally {
+    await session.close();
+    await foreign.close();
+  }
+});

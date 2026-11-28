@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import { signIn } from "./index.js";
 import { renewing, type Connection } from "./renewing.js";
 
@@ -384,4 +385,41 @@ test("close during a pending sign-in waits for it and closes the new session", a
   await closing;
   expect(newClosed).toBe(true);
   expect((await request).status).toBe(401);
+});
+
+test("a 401 from a server the connection does not renew for is returned as it is, and uses up no attempt", async () => {
+  // The server of someone else decides what it answers: its 401 must
+  // not make the user's agent sign in at its own issuer, nor take the
+  // one attempt of that minute from a real 401 of the own Pod.
+  const foreign = await localServer((_, response) => {
+    response.statusCode = 401;
+    response.end();
+  });
+  const time = clock();
+  let signIns = 0;
+  const connection = renewing(
+    rejected(),
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now, renewsFor: (url) => url.startsWith(base) },
+  );
+  time.advance(600_000);
+  try {
+    for (const input of [
+      `${foreign.url}memory/`,
+      new URL(`${foreign.url}memory/`),
+      new Request(`${foreign.url}memory/`),
+    ])
+      expect((await connection.fetch(input)).status).toBe(401);
+    expect(signIns).toBe(0);
+    expect(connection.renewalError).toBeUndefined();
+    // The attempt is still there for the own server.
+    expect((await connection.fetch(privateNote)).status).toBe(200);
+    expect(signIns).toBe(1);
+  } finally {
+    await connection.close();
+    await foreign.close();
+  }
 });
