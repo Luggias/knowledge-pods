@@ -211,9 +211,16 @@ function oncePerIdentifier(
 // does one that waits or was declined: "a new version passes the normal
 // check while the old one holds", and a declined one leaves the old one
 // in place. Otherwise a `remember` could take a confirmed rule out of
-// effect without the owner (ADR-0029).
+// effect without the owner (ADR-0029). For the same reason only a
+// procedural item replaces a procedural one (ADR-0052), whoever wrote
+// the link.
 function valid(found: Found[]): Found[] {
   const live = found.filter((entry) => entry.item.invalidatedAt === undefined);
+  const procedural = new Set(
+    live
+      .filter((entry) => entry.item.memoryType === "procedural")
+      .map((entry) => entry.item.identifier),
+  );
   // Nothing in `private` replaces: what lies there waits or was
   // declined, also when its `confirmation` is missing against
   // invariant 5 of specification 1.1.
@@ -221,7 +228,9 @@ function valid(found: Found[]): Found[] {
     live.flatMap((entry) =>
       entry.item.supersedes === undefined ||
       entry.item.confirmation !== undefined ||
-      entry.container === "private"
+      entry.container === "private" ||
+      (procedural.has(entry.item.supersedes) &&
+        entry.item.memoryType !== "procedural")
         ? []
         : [entry.item.supersedes],
     ),

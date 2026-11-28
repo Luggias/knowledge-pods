@@ -194,7 +194,9 @@ fractions of a second.
     (ADR-0047). A moved item keeps the keys it was read with.
 
 Which item is valid is not stored on the item; it follows from
-`supersedes` and `invalidatedAt` (ADR-0016).
+`supersedes` and `invalidatedAt` (ADR-0016). A `supersedes` link from
+an item that is not procedural to a procedural item has no effect
+(ADR-0052, proposed).
 
 ## Validation and errors
 

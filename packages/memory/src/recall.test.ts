@@ -469,6 +469,48 @@ test("a new version that waits or was declined replaces nothing", async () => {
   ]);
 });
 
+test.each([
+  ["a semantic", "semantic"],
+  ["an episodic", "episodic"],
+])("%s item never replaces a rule (ADR-0052)", async (_, memoryType) => {
+  const memory = memoryFolder();
+  const rule = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Format with Prettier.",
+  });
+  await store(memory, "work", {
+    memoryType,
+    content: "We stopped using Prettier.",
+    supersedes: rule,
+    ...(memoryType === "episodic"
+      ? { occurredAt: "2026-11-20T09:00:00Z" }
+      : {}),
+  });
+  const output = await ok(memory, { query: "Prettier" });
+  // The rule stays in effect; the item that named it is returned too.
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Format with Prettier.",
+  ]);
+  expect(contents(output)).toContain("We stopped using Prettier.");
+});
+
+test("a confirmed rule may replace the fact it grew out of (ADR-0052)", async () => {
+  const memory = memoryFolder();
+  const fact = await store(memory, "work", {
+    content: "Lukas prefers tabs.",
+  });
+  await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Indent with tabs.",
+    supersedes: fact,
+  });
+  const output = await ok(memory, { query: "tabs" });
+  expect(output.own.rules.map((item) => item.content)).toEqual([
+    "Indent with tabs.",
+  ]);
+  expect(contents(output)).not.toContain("Lukas prefers tabs.");
+});
+
 test("a held-back procedural item in a topic container is no rule", async () => {
   const memory = memoryFolder();
   await store(memory, "work", {
