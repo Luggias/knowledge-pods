@@ -104,11 +104,49 @@ Exit codes:
 
 | Command | Does |
 |---|---|
+| `kp setup [--json]` | The first start in one command: the person's sign-in, the setup of the Pod and the default agent, with the account's email and password asked at most once (below) |
 | `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (the secret hidden, or both from standard input), naming the server they go to, and signs in with them before it stores them. Both ways need the `pod` start value, for the check of step 6 |
 | `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
 | `kp init` | Sets up the Pod in the layout of specification 1.2: app folder, `memory/`, `settings/`, `agents/` and their ACLs, the default topics (ADR-0025), an empty list of shared topics, the `privacy.md` template, the preferences document with the defaults (ADR-0039). Running it again changes nothing that exists (task 2.0) |
+
+`kp setup` (task 2.0d, #165; ADR-0005 sets the default agent up with
+the Pod; Lukas, 2026-11-28) runs three steps, each as the command of
+the same name does it:
+
+1. The person's sign-in, as `kp owner login`, unless the keychain
+   entry for the WebID signs in and passes the check of its step 6;
+   then nothing is asked or created.
+2. The setup of the Pod, as `kp init`; what exists stays unchanged.
+3. The default agent, as `kp agent add --default`, unless its
+   credentials file signs in and reads `memory/`.
+
+The account's email and password are asked at most once: the first
+step that needs the account signs in to it, and that one account
+session serves every later step and ends with the command, also when
+it stops with an error; a process that is killed leaves the session to
+run out on the server. Step 1 signs in anew only where that can help:
+no keychain entry, a broken one, or credentials the server refuses or
+that name another WebID. A server that does not answer, a clock that
+is off, or a Pod check that fails stops the run with its error, and
+the message names `kp setup` as the command to run again (and `kp
+owner login` first, should the Solid server have moved); so does a
+setup of the Pod that stopped.
+Since every step finds what is done and leaves it, a stop in any step
+is completed by running `kp setup` again, and a second run on a set-up
+machine asks for nothing. Except where the agent does not read
+`memory/` although its credentials file signs in: its file was written
+but its rights were not entered yet (specification 1.3, steps 7 and
+8), its `#agents` block differs from specification 1.2
+(`agent-rights-failed`), or the check of step 10 failed
+(`agent-check-failed`). Then every run creates its credentials anew,
+with the account's password, and deletes the set of the old file,
+until the cause is fixed. On a second machine the same
+command signs in, finds the Pod set up and creates this machine's own
+agent set (specification 1.3, step 6). The three commands stay for
+repairs; `kp owner login --manual` is the way without the account's
+password.
 
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
@@ -593,7 +631,7 @@ content. Examples:
 | `kp config set classification.*` refused by the Pod (401, 403, 404, another status), or the document sent without a version | `preferences-unwritable` | Names the status; nothing was changed | 1 |
 | `kp config set classification.*` whose write may have happened but could not be read back | `not-confirmed` | "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again." | 1 |
 | `kp config set classification.*` that wrote the Pod but not the file on this machine | `config-file-unwritten` | Says that the Pod holds the new value, that the memory server here holds items back until the file agrees, and to run the command again | 1 |
-| The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
+| The account refused email and password (`kp owner login`, `kp setup`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
 | The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
 | The account interface names an address on another server | `account-foreign-address` | Says that nothing was sent there | 1 |
@@ -610,7 +648,7 @@ content. Examples:
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
 | Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |
-| No Pod at the `pod` start value (`kp owner login`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| No Pod at the `pod` start value (`kp owner login`, `kp setup`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
@@ -646,9 +684,7 @@ The first run on a new machine, in the order that works:
 ```text
 $ kp config set webid https://server.example/lukas/profile/card#me
 $ kp config set pod https://server.example/lukas/
-$ kp owner login                  # account email and password, asked once
-$ kp init                         # app folder, topics, privacy.md, preferences
-$ kp agent add --default          # the default agent, account password once more
+$ kp setup                        # sign-in, Pod and default agent; email and password asked once
 $ kp status
 ```
 

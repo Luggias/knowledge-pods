@@ -178,8 +178,59 @@ async function signInToAccount(deps: Deps, issuer: string): Promise<Account> {
   return login.account;
 }
 
+// One sign-in to the account per command, made only when a step needs
+// it: `kp setup` asks the email and password once for the owner's and
+// the agent's credentials (specification 1.5). The command closes it,
+// also when it stops.
+interface AccountSession {
+  get(issuer: string): Promise<Account>;
+  close(): Promise<void>;
+}
+
+function accountSession(deps: Deps): AccountSession {
+  let open: { issuer: string; account: Account } | null = null;
+  return {
+    async get(issuer) {
+      if (open !== null) {
+        // Owner and agent belong to one person, so one issuer; another
+        // one would be a bug, not a second account to sign in to.
+        if (open.issuer !== issuer)
+          throw new Error("one account session serves one issuer");
+        return open.account;
+      }
+      const account = await signInToAccount(deps, issuer);
+      open = { issuer, account };
+      return account;
+    },
+    async close() {
+      if (open === null) return;
+      const { account } = open;
+      open = null;
+      await accountLogout(deps.fetch, account);
+    },
+  };
+}
+
+// Runs a command with its own account session, closed at the end.
+async function withAccount<T>(
+  deps: Deps,
+  body: (accounts: AccountSession) => Promise<T>,
+): Promise<T> {
+  const accounts = accountSession(deps);
+  try {
+    return await body(accounts);
+  } finally {
+    await accounts.close();
+  }
+}
+
 // `kp owner login` (specification 1.5, steps 1 to 6).
-async function login(deps: Deps, manual: boolean): Promise<object> {
+async function login(
+  deps: Deps,
+  manual: boolean,
+  accounts: AccountSession,
+  next: "kp init" | "kp setup" = "kp init",
+): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   // The login checks the Pod (step 6), so it needs the Pod start value;
@@ -202,7 +253,7 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
     const session = await signInWith(credentials, "your input");
     try {
       await storeOwner(deps.keychain, credentials);
-      await check(session, values);
+      await check(session, values, next);
     } finally {
       await session.close();
     }
@@ -216,46 +267,40 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
     machine = deps.randomUUID();
     writeMachine(deps, machine);
   }
-  const account = await signInToAccount(deps, issuer);
-  try {
-    const listed = await listClientCredentials(deps.fetch, account);
-    if (listed.status !== "ok") throw accountError(listed);
-    for (const set of listed.sets.filter((set) =>
-      isOfMachine(set.id, machine),
-    )) {
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        set.resource,
-      );
-      if (deleted.status !== "ok") throw accountError(deleted);
-    }
-    const created = await createClientCredentials(
+  const account = await accounts.get(issuer);
+  const listed = await listClientCredentials(deps.fetch, account);
+  if (listed.status !== "ok") throw accountError(listed);
+  for (const set of listed.sets.filter((set) => isOfMachine(set.id, machine))) {
+    const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
-      ownerCredentialsName(machine),
-      webId,
+      set.resource,
     );
-    if (created.status !== "ok") throw accountError(created);
-    try {
-      await storeOwner(deps.keychain, created.credentials);
-    } catch (error) {
-      // No set may remain whose secret is lost (step 5).
-      await deleteClientCredentials(
-        deps.fetch,
-        account,
-        created.credentials.resource,
-      );
-      throw error;
-    }
-  } finally {
-    await accountLogout(deps.fetch, account);
+    if (deleted.status !== "ok") throw accountError(deleted);
+  }
+  const created = await createClientCredentials(
+    deps.fetch,
+    account,
+    ownerCredentialsName(machine),
+    webId,
+  );
+  if (created.status !== "ok") throw accountError(created);
+  try {
+    await storeOwner(deps.keychain, created.credentials);
+  } catch (error) {
+    // No set may remain whose secret is lost (step 5).
+    await deleteClientCredentials(
+      deps.fetch,
+      account,
+      created.credentials.resource,
+    );
+    throw error;
   }
 
   // Step 6: sign in once from the keychain and check.
   const session = await signInAsOwner(deps.keychain, webId);
   try {
-    await check(session, values);
+    await check(session, values, next);
   } finally {
     await session.close();
   }
@@ -265,12 +310,16 @@ async function login(deps: Deps, manual: boolean): Promise<object> {
 
 // Checks, as the person, that the Pod start value names a Pod the
 // person owns (step 6; pod-check.ts). The sign-in is stored before, so
-// a failure says so: after the start value is fixed, `kp init` works
-// without a new login.
-async function check(session: SignedIn, values: StartValues): Promise<void> {
+// a failure says so: after the start value is fixed, the next command
+// (`kp init`, or `kp setup` when it ran the check) works without a new
+// login.
+async function check(
+  session: SignedIn,
+  values: StartValues,
+  next: "kp init" | "kp setup",
+): Promise<void> {
   const pod = podRoot(startValue(values, "pod"));
-  const kept =
-    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
+  const kept = `Your sign-in is stored; check the WebID and the pod start values, then run ${next}.`;
   let response: Response;
   try {
     response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
@@ -357,7 +406,10 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
 // task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
 // signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
 // run, so that a run after a stop goes on where it stopped.
-async function addDefaultAgent(deps: Deps): Promise<object> {
+async function addDefaultAgent(
+  deps: Deps,
+  accounts: AccountSession,
+): Promise<{ webId: string; created: boolean }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
@@ -413,7 +465,16 @@ async function addDefaultAgent(deps: Deps): Promise<object> {
       );
 
     if (!working)
-      await createDefaultAgent(deps, values, person, kp, agent, path, existing);
+      await createDefaultAgent(
+        deps,
+        values,
+        person,
+        kp,
+        agent,
+        path,
+        existing,
+        accounts,
+      );
 
     // Step 8.
     const entered = await enterAgent(person.fetch, kp, agent);
@@ -470,6 +531,7 @@ async function createDefaultAgent(
   agent: string,
   path: string,
   existing: Credentials | null,
+  accounts: AccountSession,
 ): Promise<void> {
   const webId = person.webId;
   const issuer = await issuerOf(deps, webId);
@@ -496,76 +558,135 @@ async function createDefaultAgent(
     );
 
   // Steps 4 to 7, signed in to the account.
-  const account = await signInToAccount(deps, issuer);
-  try {
-    const linked = await linkWebId(deps.fetch, account, agent);
-    if (linked.status === "registration-token-required")
-      throw new CliError(
-        "registration-token-required",
-        "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
-      );
-    if (linked.status === "link-refused")
-      throw new CliError(
-        "link-refused",
-        `The account refused to link ${agent}: ${linked.message}`,
-      );
-    if (linked.status !== "linked") throw accountError(linked);
-    const listed = await listClientCredentials(deps.fetch, account);
-    if (listed.status !== "ok") throw accountError(listed);
-    for (const set of listed.sets) {
-      if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
-      if (existing !== null && set.id === existing.id) continue;
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        set.resource,
-      );
-      if (deleted.status !== "ok") throw accountError(deleted);
-    }
-    const created = await createClientCredentials(
+  const account = await accounts.get(issuer);
+  const linked = await linkWebId(deps.fetch, account, agent);
+  if (linked.status === "registration-token-required")
+    throw new CliError(
+      "registration-token-required",
+      "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
+    );
+  if (linked.status === "link-refused")
+    throw new CliError(
+      "link-refused",
+      `The account refused to link ${agent}: ${linked.message}`,
+    );
+  if (linked.status !== "linked") throw accountError(linked);
+  const listed = await listClientCredentials(deps.fetch, account);
+  if (listed.status !== "ok") throw accountError(listed);
+  for (const set of listed.sets) {
+    if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
+    if (existing !== null && set.id === existing.id) continue;
+    const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
-      agentCredentialsName("default", machine),
-      agent,
+      set.resource,
     );
-    if (created.status !== "ok") throw accountError(created);
-    try {
-      deps.writeCredentials(path, created.credentials);
-    } catch (error) {
-      // No set may remain whose secret is lost (step 7).
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        created.credentials.resource,
+    if (deleted.status !== "ok") throw accountError(deleted);
+  }
+  const created = await createClientCredentials(
+    deps.fetch,
+    account,
+    agentCredentialsName("default", machine),
+    agent,
+  );
+  if (created.status !== "ok") throw accountError(created);
+  try {
+    deps.writeCredentials(path, created.credentials);
+  } catch (error) {
+    // No set may remain whose secret is lost (step 7).
+    const deleted = await deleteClientCredentials(
+      deps.fetch,
+      account,
+      created.credentials.resource,
+    );
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new CliError(
+      "credentials-file-unwritable",
+      deleted.status === "ok"
+        ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
+        : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
+    );
+  }
+  // The set of a file that no longer signs in goes with it; if it cannot
+  // be deleted, the person is told, since no later run knows its id.
+  if (existing !== null && existing.resource !== "") {
+    const gone = await deleteClientCredentials(
+      deps.fetch,
+      account,
+      existing.resource,
+    );
+    if (gone.status !== "ok")
+      deps.err(
+        `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new CliError(
-        "credentials-file-unwritable",
-        deleted.status === "ok"
-          ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
-          : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
-      );
-    }
-    // The set of a file that no longer signs in goes with it; if it cannot
-    // be deleted, the person is told, since no later run knows its id.
-    if (existing !== null && existing.resource !== "") {
-      const gone = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        existing.resource,
-      );
-      if (gone.status !== "ok")
-        deps.err(
-          `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
-        );
-    }
-  } finally {
-    await accountLogout(deps.fetch, account);
   }
 }
 
+// `kp setup` (task 2.0d; specification 1.5): the sign-in, the setup of
+// the Pod and the default agent, each as its own command does it, with
+// one account session for both sets of credentials.
+async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
+  return withAccount(deps, async (accounts) => {
+    const values = readStartValues(deps);
+    const webId = startValue(values, "webid");
+    startValue(values, "pod");
+    // Step 1: skipped while the keychain entry signs in and the Pod
+    // check passes. A new login runs only where it can help: no entry,
+    // one that cannot be read, or credentials the server refuses or
+    // that name another WebID. A server that does not answer or a clock
+    // that is off would refuse the new credentials as well, and a Pod
+    // check that fails is the owner's to fix; those stop the run.
+    const renew = new Set([
+      "not-signed-in",
+      "credentials-invalid",
+      "webid-mismatch",
+    ]);
+    let alreadySignedIn = false;
+    let session: SignedIn | null = null;
+    try {
+      if ((await readOwner(deps.keychain, webId)) !== null)
+        session = await signInAsOwner(deps.keychain, webId);
+    } catch (error) {
+      if (!(error instanceof SignInError)) throw error;
+      // Said with how to go on from kp setup; a moved server or port of
+      // the issuer is fixed by a new sign-in.
+      if (!renew.has(error.code))
+        throw new SignInError(
+          error.code,
+          `${error.message} Then run kp setup again; if the Solid server moved, run kp owner login first.`,
+        );
+    }
+    if (session !== null) {
+      try {
+        await check(session, values, "kp setup");
+        alreadySignedIn = true;
+      } finally {
+        await session.close();
+      }
+    }
+    if (!alreadySignedIn) await login(deps, false, accounts, "kp setup");
+    // Step 2.
+    const pod = await init(deps, "kp setup");
+    // Step 3.
+    const agent = await addDefaultAgent(deps, accounts);
+    return {
+      result: {
+        webId,
+        signInAsked: !alreadySignedIn,
+        pod: pod.result,
+        agent: agent.webId,
+        agentCreated: agent.created,
+      },
+      exit: pod.exit,
+    };
+  });
+}
+
 // `kp init`: the setup of task 2.0, signed in as the person.
-async function init(deps: Deps): Promise<{ result: object; exit: number }> {
+async function init(
+  deps: Deps,
+  next: "kp init" | "kp setup" = "kp init",
+): Promise<{ result: object; exit: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const pod = podRoot(startValue(values, "pod"));
@@ -587,7 +708,7 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
     if (result.status === "stopped")
       throw new CliError(
         "setup-stopped",
-        `Stopped at ${result.at} (${result.reason.status}); run kp init again once that is resolved.`,
+        `Stopped at ${result.at} (${result.reason.status}); run ${next} again once that is resolved.`,
       );
     deps.err(
       `Set up ${pod}knowledge-pods/: ${result.created.length} created, ${result.existed.length} existed.`,
@@ -808,7 +929,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--json", "print one JSON object")
     .action(
       action(async (options) => ({
-        result: await login(deps, options.manual === true),
+        result: await withAccount(deps, (accounts) =>
+          login(deps, options.manual === true, accounts),
+        ),
         exit: 0,
       })),
     );
@@ -831,13 +954,25 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .requiredOption("--default", "the default agent (role agents come later)")
     .option("--json", "print one JSON object")
     .action(
-      action(async () => ({ result: await addDefaultAgent(deps), exit: 0 })),
+      action(async () => ({
+        result: await withAccount(deps, (accounts) =>
+          addDefaultAgent(deps, accounts),
+        ),
+        exit: 0,
+      })),
     );
   program
     .command("init")
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+  program
+    .command("setup")
+    .description(
+      "Sign in, set up the Pod and create the default agent, asking the account's password once",
+    )
+    .option("--json", "print one JSON object")
+    .action(action(() => setup(deps)));
 
   const config = program
     .command("config")
