@@ -9,8 +9,11 @@ import {
   readPreferences,
   remember,
 } from "@knowledge-pods/memory";
-import type { SignedIn } from "@knowledge-pods/signin";
-import { StartValuesError, type StartValues } from "./config.js";
+import {
+  StartValuesError,
+  type SignedIn,
+  type StartValues,
+} from "@knowledge-pods/signin";
 import { createMemoryServer } from "./server.js";
 
 export interface StartOptions {
@@ -35,12 +38,14 @@ function podRoot(pod: string | undefined): URL {
     );
   // A user and password in the address would travel with every request
   // or be refused by fetch only after the sign-in; a query or fragment
-  // names no folder.
+  // names no folder. readStartValues gives the parser's form, in which
+  // `?` and `#` are only delimiters; an empty query or fragment keeps
+  // its sign although `search` and `hash` are empty.
   if (
     root.username !== "" ||
     root.password !== "" ||
-    root.search !== "" ||
-    root.hash !== ""
+    pod.includes("?") ||
+    pod.includes("#")
   )
     throw new StartValuesError(
       "The Pod's address may hold no user, password, query or fragment.",

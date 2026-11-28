@@ -3,8 +3,12 @@
 // Messages go to standard error: standard output carries the protocol.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { signIn, SignInError } from "@knowledge-pods/signin";
-import { readStartValues, StartValuesError } from "./config.js";
+import {
+  readStartValues,
+  signIn,
+  SignInError,
+  StartValuesError,
+} from "@knowledge-pods/signin";
 import { serveOverStdio } from "./lifecycle.js";
 import { startMemoryServer } from "./start.js";
 

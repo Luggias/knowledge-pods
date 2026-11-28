@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
-import { StartValuesError, type StartValues } from "./config.js";
+import { StartValuesError, type StartValues } from "@knowledge-pods/signin";
 import { startMemoryServer } from "./start.js";
 
 const base = inject("solidServerUrl");
@@ -178,6 +178,8 @@ describe("startMemoryServer", () => {
     ],
     ["a Pod with a query", { pod: "https://pod.example/julia/?x=1" }],
     ["a Pod with a fragment", { pod: "https://pod.example/julia/#me" }],
+    ["a Pod that ends in a bare ?", { pod: "https://pod.example/julia/?" }],
+    ["a Pod that ends in a bare #", { pod: "https://pod.example/julia/#" }],
   ])("refuses to start with %s", async (_, change) => {
     await expect(
       startMemoryServer({
