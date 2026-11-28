@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { localServer } from "../../../test/local-server.js";
 import { signIn } from "./index.js";
-import { renewing, type Connection } from "./renewing.js";
+import { ownServers, renewing, type Connection } from "./renewing.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -422,4 +422,33 @@ test("a 401 from a server the connection does not renew for is returned as it is
     await connection.close();
     await foreign.close();
   }
+});
+
+test("the own servers are the origins of the issuer and of the WebID, and nothing that only looks like them", () => {
+  const own = ownServers(
+    "https://id.example/",
+    "https://pod.example:8443/lukas/knowledge-pods/agents/default#id",
+  );
+  for (const url of [
+    "https://id.example/.oidc/token",
+    "https://pod.example:8443/lukas/knowledge-pods/memory/",
+    "HTTPS://ID.EXAMPLE:443/x",
+  ])
+    expect(own(url), url).toBe(true);
+  for (const url of [
+    "https://pod.example/lukas/",
+    "http://id.example/",
+    "https://id.example.evil.test/",
+    "https://id.example@evil.test/",
+    "https://evil.test/https://id.example/",
+    "//id.example/",
+    "/memory/",
+    "",
+  ])
+    expect(own(url), url).toBe(false);
+  // An address that names no server is on none, also when the
+  // credentials hold one like it.
+  expect(ownServers("data:text/plain,x", "blob:x")("data:text/plain,y")).toBe(
+    false,
+  );
 });

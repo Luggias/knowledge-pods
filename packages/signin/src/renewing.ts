@@ -69,11 +69,28 @@ export interface RenewingOptions {
 
 // The address of a request, however it was given.
 const addressOf = (input: Parameters<typeof fetch>[0]): string =>
-  typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.href
-      : input.url;
+  input instanceof Request ? input.url : String(input);
+
+/**
+ * Whether an address lies on one of the servers the credentials name:
+ * the origin (scheme, host and port) of the issuer or of the WebID,
+ * the Pod an agent acts for (ADR-0005). Only http and https addresses
+ * name a server; anything else, or an address that cannot be read, is
+ * on none.
+ */
+export function ownServers(
+  issuer: string,
+  webId: string,
+): (url: string) => boolean {
+  const origin = (address: string) => {
+    if (!URL.canParse(address)) return null;
+    const { protocol, origin } = new URL(address);
+    return protocol === "https:" || protocol === "http:" ? origin : null;
+  };
+  const own = new Set([origin(issuer), origin(webId)]);
+  own.delete(null);
+  return (url) => own.has(origin(url));
+}
 
 /**
  * Wraps a connection so that a 401 signs in again once, shared by all

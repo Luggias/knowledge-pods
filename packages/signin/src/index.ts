@@ -26,6 +26,7 @@ import {
 import { readOwner, type Keychain } from "./keychain.js";
 import { clean, failure } from "./failure.js";
 import {
+  ownServers,
   renewing,
   type Connection,
   type RenewingConnection,
@@ -200,16 +201,10 @@ export async function signInWith(
   });
   const first = await connect(credentials, source);
   // A 401 signs in again only when it comes from the issuer's server
-  // or from the one the WebID lies on, the Pod an agent acts for
-  // (ADR-0005). Another server chooses its answers itself.
-  // A WebID that is no address names no server; connect has refused it.
-  const own = new Set(
-    [credentials.issuer, credentials.webId]
-      .filter((address) => URL.canParse(address))
-      .map((address) => new URL(address).origin),
-  );
+  // or from the one the WebID lies on. Another server chooses its
+  // answers itself.
   const connection = renewing(first, () => connect(credentials, source), {
-    renewsFor: (url) => URL.canParse(url) && own.has(new URL(url).origin),
+    renewsFor: ownServers(credentials.issuer, credentials.webId),
   });
   // No spread: it would copy `renewalError` once instead of reading it.
   return {

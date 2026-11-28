@@ -355,8 +355,9 @@ Its ACL, `<name>.ttl.acl`:
   the same to anyone who may not read it, so the answer does not show
   whether a document for a WebID exists.
 - The reader's memory server reads 403 and 404 as "no grants in that
-  Pod"; 401 means its own sign-in failed and counts as unreachable
-  (specification 1.4).
+  Pod"; 401 counts as unreachable (specification 1.4). It is that
+  server's answer and need not mean that the reader's sign-in failed:
+  the reader does not sign in again for it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
 
@@ -443,7 +444,7 @@ owner's Pod (ADR-0007).
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
-| Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
+| Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
 
 ## Open points
