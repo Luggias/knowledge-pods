@@ -1,10 +1,12 @@
 // Search library benchmark for recall (ADR-0017): index built per request, then one query.
 // Run: npm install --ignore-scripts && node bench.mjs . [library]
 // Settings as tuned for the ADR: MiniSearch fuzzy 0.3 (FUZ), Orama tolerance 2 (TOL), Fuse.js extended (FUSE_EXT=1).
+// VARIANT picks a MiniSearch tolerance from ./variants.mjs instead of FUZ (#137).
 import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 const require = createRequire(new URL('./package.json', import.meta.url));
 const MiniSearch = require('minisearch');
+const { variants } = await import('./variants.mjs');
 const FlexSearch = require('flexsearch');
 const { create, insertMultiple, search: oramaSearch } = require('@orama/orama');
 const Fuse = require('fuse.js');
@@ -78,7 +80,7 @@ const adapters = {
   },
   MiniSearch: async (items, q, k) => {
     const ms = new MiniSearch({ fields: ['content', 'tags'], extractField: (d, f) => (f === 'tags' ? d.tags.join(' ') : d[f]),
-      processTerm: (t) => fold(t), searchOptions: { boost: { tags: 2 }, prefix: true, fuzzy: Number(process.env.FUZ || 0.3) } });
+      processTerm: (t) => fold(t), searchOptions: { boost: { tags: 2 }, ...(process.env.VARIANT ? variants[process.env.VARIANT] : { prefix: true, fuzzy: Number(process.env.FUZ || 0.3) }) } });
     ms.addAll(items);
     return ms.search(q).slice(0, k).map((r) => r.id);
   },

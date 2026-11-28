@@ -74,3 +74,39 @@ Maintenance on 2026-11-22 (npm registry, GitHub): MiniSearch last
 release 2025-09-16, no commit since; Orama last release 2025-12-19,
 repository active until 2026-10; Fuse.js 16 releases in 12 months;
 Lunr last release 2020-08-19; FlexSearch last release 2025-09-06.
+
+## Tolerance of MiniSearch (2026-11-28, #137)
+
+How much a term may match decides both quality and cost: a short
+term matched by prefix meets a large part of the index, and a long
+term matched fuzzily (30 percent of its letters, at most 6 with
+MiniSearch's default `maxFuzzy`) meets many variants. `variants.mjs`
+names five settings; `VARIANT=<name> node bench.mjs . MiniSearch` runs
+the quality benchmark above with one of them, and
+`node --max-old-space-size=8000 cost.mjs` measures the worst queries
+`recall` accepts (at most 64 distinct terms, 1000 characters) on
+5,000 items of 80 words from the system's word list
+(`/usr/share/dict/words`, macOS), searching only, the index built
+before.
+
+| Variant | Quality (300 / 3,000 items) | 64 one- or two-letter terms | 47 terms of 20 letters | 64 words of 8 letters | Word with one letter changed found in the first 10 |
+|---|---|---|---|---|---|
+| `now`: prefix, fuzzy 0.3 (ADR-0036) | 11/12, MRR 0.92 / 10/12, 0.88 | 228 ms | 124 ms | 9 ms | 15/40 |
+| `max2`: as `now`, at most 2 letters | same | 197 ms | 7 ms | 10 ms | 15/40 |
+| `from5at02`: prefix from 3 letters, fuzzy 0.2 from 5, at most 2 | 10/12, MRR 0.85 / 10/12, 0.83 | 0 ms | 6 ms | 9 ms | 15/40 |
+| `from5`: prefix from 3 letters, fuzzy 0.3 from 5, at most 2 | same as `now` | 0 ms | 6 ms | 9 ms | 15/40 |
+| `noFuzzy`: prefix from 3 letters, no fuzzy | 10/12, MRR 0.83 / 0.83 | 0 ms | 0 ms | 0 ms | 0/40 |
+
+Findings:
+
+- Short terms cost through the prefix match, long ones through the
+  fuzzy match; `from5` removes both and keeps the quality of `now` on
+  the 12 queries. `from5at02` and `noFuzzy` lose the question in a
+  full sentence, and `noFuzzy` finds no word with a changed letter.
+- Building the index is not part of these numbers. At this size it
+  took about 0.6 s per request in the review of PR #171, whatever the
+  tolerance; that is the latency question of #33.
+
+Limits: generated items and one machine (macOS, arm64, Node 26); the
+typo test changes one letter of one word; real items are not measured.
+

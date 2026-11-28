@@ -607,6 +607,15 @@ levels, worked out in ADR-0006:
   boundary because its meaning was already defined and a fresh review
   checks it.
 
+- The tolerance of each search term (ADR-0053, proposed; #137,
+  2026-11-28): the bound of 64 terms on a `recall` query (PR #171) did
+  not cap the cost, since a short term is matched by prefix and a long
+  one fuzzily by up to 6 letters. Prefix from 3 letters and fuzzy from
+  5, at most 2, keep the quality ADR-0036 measured and bring the worst
+  accepted queries from 228 ms to a few. Weighed: fewer letters only
+  (short terms stay costly), fuzzy 0.2 (loses a query), no fuzzy
+  (finds no typing error).
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
