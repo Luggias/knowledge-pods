@@ -40,8 +40,8 @@ most decisions behind it are accepted; each ADR in
 ## Getting started
 
 The repository is an npm workspace with the packages `core`, `memory`,
-`memory-server`, `owner-tool` and `cli` under `packages/` (ADR-0027).
-They are empty so far; this section grows with the code.
+`memory-server`, `owner-tool`, `signin` and `cli` under `packages/`
+(ADR-0027, ADR-0034). This section grows with the code.
 
 You need Node.js 26 LTS (the version in `.nvmrc`) and gitleaks
 (`brew install gitleaks`). Then, once per clone:
@@ -64,6 +64,28 @@ still used `.githooks/` is switched over by the same command.
 Before a commit the hooks run gitleaks, the checks for `shared-data/`
 and the em dash, and lint and format of the staged files; before a
 push the type check and the tests. CI runs all of them again.
+
+### Memory server in Claude Code
+
+Once per machine, as the owner: `kp owner login`, `kp init` and
+`kp agent add --default` (specification 1.5). Then build the
+packages with `npm run build` and add the memory server to a project:
+
+```sh
+claude mcp add knowledge-pods -- node <this repository>/packages/memory-server/dist/main.js
+```
+
+Claude Code has a memory of its own and uses it for "remember this"
+unless told otherwise. In each project that uses knowledge-pods, turn
+it off in `.claude/settings.local.json`:
+
+```json
+{ "autoMemoryEnabled": false }
+```
+
+and add to the project's `CLAUDE.md`: "Use the knowledge-pods tools
+`remember` and `recall` as your memory." Both are soft: the
+instruction guides the model and enforces nothing.
 
 ### Solid server
 
