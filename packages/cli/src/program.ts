@@ -229,6 +229,7 @@ async function login(
   deps: Deps,
   manual: boolean,
   accounts: AccountSession,
+  next: "kp init" | "kp setup" = "kp init",
 ): Promise<object> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
@@ -252,7 +253,7 @@ async function login(
     const session = await signInWith(credentials, "your input");
     try {
       await storeOwner(deps.keychain, credentials);
-      await check(session, values);
+      await check(session, values, next);
     } finally {
       await session.close();
     }
@@ -267,43 +268,39 @@ async function login(
     writeMachine(deps, machine);
   }
   const account = await accounts.get(issuer);
-  {
-    const listed = await listClientCredentials(deps.fetch, account);
-    if (listed.status !== "ok") throw accountError(listed);
-    for (const set of listed.sets.filter((set) =>
-      isOfMachine(set.id, machine),
-    )) {
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        set.resource,
-      );
-      if (deleted.status !== "ok") throw accountError(deleted);
-    }
-    const created = await createClientCredentials(
+  const listed = await listClientCredentials(deps.fetch, account);
+  if (listed.status !== "ok") throw accountError(listed);
+  for (const set of listed.sets.filter((set) => isOfMachine(set.id, machine))) {
+    const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
-      ownerCredentialsName(machine),
-      webId,
+      set.resource,
     );
-    if (created.status !== "ok") throw accountError(created);
-    try {
-      await storeOwner(deps.keychain, created.credentials);
-    } catch (error) {
-      // No set may remain whose secret is lost (step 5).
-      await deleteClientCredentials(
-        deps.fetch,
-        account,
-        created.credentials.resource,
-      );
-      throw error;
-    }
+    if (deleted.status !== "ok") throw accountError(deleted);
+  }
+  const created = await createClientCredentials(
+    deps.fetch,
+    account,
+    ownerCredentialsName(machine),
+    webId,
+  );
+  if (created.status !== "ok") throw accountError(created);
+  try {
+    await storeOwner(deps.keychain, created.credentials);
+  } catch (error) {
+    // No set may remain whose secret is lost (step 5).
+    await deleteClientCredentials(
+      deps.fetch,
+      account,
+      created.credentials.resource,
+    );
+    throw error;
   }
 
   // Step 6: sign in once from the keychain and check.
   const session = await signInAsOwner(deps.keychain, webId);
   try {
-    await check(session, values);
+    await check(session, values, next);
   } finally {
     await session.close();
   }
@@ -313,12 +310,16 @@ async function login(
 
 // Checks, as the person, that the Pod start value names a Pod the
 // person owns (step 6; pod-check.ts). The sign-in is stored before, so
-// a failure says so: after the start value is fixed, `kp init` works
-// without a new login.
-async function check(session: SignedIn, values: StartValues): Promise<void> {
+// a failure says so: after the start value is fixed, the next command
+// (`kp init`, or `kp setup` when it ran the check) works without a new
+// login.
+async function check(
+  session: SignedIn,
+  values: StartValues,
+  next: "kp init" | "kp setup",
+): Promise<void> {
   const pod = podRoot(startValue(values, "pod"));
-  const kept =
-    "Your sign-in is stored; check the WebID and the pod start values, then run kp init.";
+  const kept = `Your sign-in is stored; check the WebID and the pod start values, then run ${next}.`;
   let response: Response;
   try {
     response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
@@ -558,68 +559,66 @@ async function createDefaultAgent(
 
   // Steps 4 to 7, signed in to the account.
   const account = await accounts.get(issuer);
-  {
-    const linked = await linkWebId(deps.fetch, account, agent);
-    if (linked.status === "registration-token-required")
-      throw new CliError(
-        "registration-token-required",
-        "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
-      );
-    if (linked.status === "link-refused")
-      throw new CliError(
-        "link-refused",
-        `The account refused to link ${agent}: ${linked.message}`,
-      );
-    if (linked.status !== "linked") throw accountError(linked);
-    const listed = await listClientCredentials(deps.fetch, account);
-    if (listed.status !== "ok") throw accountError(listed);
-    for (const set of listed.sets) {
-      if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
-      if (existing !== null && set.id === existing.id) continue;
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        set.resource,
-      );
-      if (deleted.status !== "ok") throw accountError(deleted);
-    }
-    const created = await createClientCredentials(
+  const linked = await linkWebId(deps.fetch, account, agent);
+  if (linked.status === "registration-token-required")
+    throw new CliError(
+      "registration-token-required",
+      "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
+    );
+  if (linked.status === "link-refused")
+    throw new CliError(
+      "link-refused",
+      `The account refused to link ${agent}: ${linked.message}`,
+    );
+  if (linked.status !== "linked") throw accountError(linked);
+  const listed = await listClientCredentials(deps.fetch, account);
+  if (listed.status !== "ok") throw accountError(listed);
+  for (const set of listed.sets) {
+    if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
+    if (existing !== null && set.id === existing.id) continue;
+    const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
-      agentCredentialsName("default", machine),
-      agent,
+      set.resource,
     );
-    if (created.status !== "ok") throw accountError(created);
-    try {
-      deps.writeCredentials(path, created.credentials);
-    } catch (error) {
-      // No set may remain whose secret is lost (step 7).
-      const deleted = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        created.credentials.resource,
+    if (deleted.status !== "ok") throw accountError(deleted);
+  }
+  const created = await createClientCredentials(
+    deps.fetch,
+    account,
+    agentCredentialsName("default", machine),
+    agent,
+  );
+  if (created.status !== "ok") throw accountError(created);
+  try {
+    deps.writeCredentials(path, created.credentials);
+  } catch (error) {
+    // No set may remain whose secret is lost (step 7).
+    const deleted = await deleteClientCredentials(
+      deps.fetch,
+      account,
+      created.credentials.resource,
+    );
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new CliError(
+      "credentials-file-unwritable",
+      deleted.status === "ok"
+        ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
+        : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
+    );
+  }
+  // The set of a file that no longer signs in goes with it; if it cannot
+  // be deleted, the person is told, since no later run knows its id.
+  if (existing !== null && existing.resource !== "") {
+    const gone = await deleteClientCredentials(
+      deps.fetch,
+      account,
+      existing.resource,
+    );
+    if (gone.status !== "ok")
+      deps.err(
+        `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new CliError(
-        "credentials-file-unwritable",
-        deleted.status === "ok"
-          ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
-          : `The credentials file ${path} could not be written (${reason}), and the new credentials could not be deleted; the next run deletes them.`,
-      );
-    }
-    // The set of a file that no longer signs in goes with it; if it cannot
-    // be deleted, the person is told, since no later run knows its id.
-    if (existing !== null && existing.resource !== "") {
-      const gone = await deleteClientCredentials(
-        deps.fetch,
-        account,
-        existing.resource,
-      );
-      if (gone.status !== "ok")
-        deps.err(
-          `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
-        );
-    }
   }
 }
 
@@ -632,26 +631,34 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
     const webId = startValue(values, "webid");
     startValue(values, "pod");
     // Step 1: skipped while the keychain entry signs in and the Pod
-    // check passes; a check that fails is the owner's to fix, and
-    // signing in anew would not change it.
-    let signedIn = false;
-    if ((await readOwner(deps.keychain, webId)) !== null) {
-      let session: SignedIn | null = null;
-      try {
+    // check passes. A new login runs only where it can help: no entry,
+    // one that cannot be read, or credentials the server refuses or
+    // that name another WebID. A server that does not answer or a clock
+    // that is off would refuse the new credentials as well, and a Pod
+    // check that fails is the owner's to fix; those stop the run.
+    const renew = new Set([
+      "not-signed-in",
+      "credentials-invalid",
+      "webid-mismatch",
+    ]);
+    let alreadySignedIn = false;
+    let session: SignedIn | null = null;
+    try {
+      if ((await readOwner(deps.keychain, webId)) !== null)
         session = await signInAsOwner(deps.keychain, webId);
-      } catch (error) {
-        if (!(error instanceof SignInError)) throw error;
-      }
-      if (session !== null) {
-        try {
-          await check(session, values);
-          signedIn = true;
-        } finally {
-          await session.close();
-        }
+    } catch (error) {
+      if (!(error instanceof SignInError) || !renew.has(error.code))
+        throw error;
+    }
+    if (session !== null) {
+      try {
+        await check(session, values, "kp setup");
+        alreadySignedIn = true;
+      } finally {
+        await session.close();
       }
     }
-    if (!signedIn) await login(deps, false, accounts);
+    if (!alreadySignedIn) await login(deps, false, accounts, "kp setup");
     // Step 2.
     const pod = await init(deps);
     // Step 3.
@@ -659,7 +666,7 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
     return {
       result: {
         webId,
-        signedIn: !signedIn,
+        signInAsked: !alreadySignedIn,
         pod: pod.result,
         agent: agent.webId,
         agentCreated: agent.created,

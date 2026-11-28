@@ -119,9 +119,19 @@ the same name does it:
 The account's email and password are asked at most once: the first
 step that needs the account signs in to it, and that one account
 session serves every later step and ends with the command, also when
-it stops. Since every step finds what is done and leaves it, a stop in
-any step is completed by running `kp setup` again, and a second run on
-a set-up machine asks for nothing. On a second machine the same
+it stops with an error; a process that is killed leaves the session to
+run out on the server. Step 1 signs in anew only where that can help:
+no keychain entry, one that cannot be read, or credentials the server
+refuses or that name another WebID. A server that does not answer, a
+clock that is off, or a Pod check that fails stops the run with its
+error, and the message names `kp setup` as the command to run again.
+Since every step finds what is done and leaves it, a stop in any step
+is completed by running `kp setup` again, and a second run on a set-up
+machine asks for nothing. One stop asks again: an agent whose
+credentials file was written but whose rights were not entered yet
+(specification 1.3, steps 7 and 8) does not read `memory/`, so the
+next run creates its credentials anew, with the account's password,
+and deletes the set of the old file. On a second machine the same
 command signs in, finds the Pod set up and creates this machine's own
 agent set (specification 1.3, step 6). The three commands stay for
 repairs; `kp owner login --manual` is the way without the account's
