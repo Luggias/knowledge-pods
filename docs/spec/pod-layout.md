@@ -413,7 +413,8 @@ ADR-0054; specification 1.5, "Sharing"; part of #139):
   topic's ACL grants or is about to grant, a replaced default agent
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
-- Only the owner tool writes it, with `If-Match`; no agent reads it. It
+- Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
+  when it does not exist yet; no agent reads it. It
   names readers, which the list of shared topics never does
   (ADR-0044), and so lies in `owner/`, not in `settings/`.
 
@@ -522,7 +523,7 @@ Built as one Pod in this layout on CSS 7.3.0 in memory
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035, 0039, 0040
+  0030, 0035, 0039, 0040, 0054 (proposed)
 - Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
   (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)

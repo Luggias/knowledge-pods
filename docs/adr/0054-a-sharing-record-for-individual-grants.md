@@ -11,7 +11,7 @@ read_when:
 - Status: proposed
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: #139
+- Issue: #176 (decision), #139
 
 ## Context and problem statement
 
@@ -81,12 +81,18 @@ review on cases the specification must handle. Lukas chose it on
   on every run, as an addition not in effect. Once the ACL grants the
   contact, any run completes the grant (grant directories, then
   `granted`) without asking, since that adds no reader to any ACL. For
-  a topic's first reader, who may already read, completing it first
-  runs the last step of the review before the first reader, which
-  moves away what arrived in between, and then the review again from
-  its step 1 (ADR-0014), which asks only about items not released yet,
-  before the grant becomes `granted`. "Any run" is the comparison of ADR-0009 that every command changing
-  access runs first, and `kp sync`.
+  a topic's first reader (one whose ACL granted nobody but the owner
+  and the owner's agents before this grant), who may already read,
+  completing it first runs the last step of the review before the
+  first reader, which moves away what arrived in between without
+  asking; then the review again from its step 1 (ADR-0014), which asks
+  only about items not released yet, before the grant becomes
+  `granted`. Where it cannot ask, it stops after that last step and
+  reports the grant as an addition not finished. "Any run" is the
+  comparison of ADR-0009 that every command changing access runs
+  first, and `kp sync`. It completes every removal before anything
+  else, never completes a grant the command itself removes, and no
+  question in it ever stops a removal.
 - A grant in state `removing` is completed by any run, without asking
   (ADR-0009). The record tells such a removal apart from a review not
   finished, whose grant is `adding`.
@@ -94,21 +100,24 @@ review on cases the specification must handle. Lukas chose it on
   was entered in the list, removes the topic's grants in state
   `adding` from the record, and completes those in state `removing`,
   before it takes the topic off the list.
-- A removal removes from the topic's block for individual grants the
-  contact's WebID and every agent of theirs: those of the grant, the
+- A removal removes from every block of the topic's ACL that is not a
+  group block the contact's WebID and every agent of theirs: those of the grant, the
   default agent of the address book, and any agent the check of
   specification 1.3 ties to the contact. It does so also when the
-  record holds no grant for the contact. An agent in that block whose
-  agent document cannot be read, and that no other grant of the topic
+  record holds no grant for the contact. An agent in the block for
+  individual grants whose agent document cannot be read, and that no other grant of the topic
   names, is removed too: a removal errs on the side of removing
   (ADR-0003). Once the ACL without the contact was read back, the
   removal sets the entry to the record's count less this grant, or
   takes the topic off the list when no grant is left and its ACL grants
   nobody but the owner and the owner's agents, and only then the grant
-  leaves the record. So a removal stopped at any step still has its
-  grant `removing`, and any run finishes it; no run lowers an entry for
-  a reader it did not itself just take out of the ACL (ADR-0044,
-  invariant 1).
+  leaves the record. The entry is thus the last write of the list in
+  a removal, as ADR-0044's invariant 1 asks; the record is not the
+  list, and clearing the grant from it after that changes no entry. So
+  a removal stopped at any step still has its grant `removing`, and any
+  run finishes it; no run lowers an entry for a reader it did not
+  itself just take out of the ACL (ADR-0044, invariant 1). Removing a
+  topic removes its grants this way before its entry leaves the list.
 - A grant names every agent of the contact that the ACL grants or is
   about to grant. When a contact's default agent changes, the owner
   confirms removing the old agent or replacing it (ADR-0009; removing
@@ -120,8 +129,8 @@ review on cases the specification must handle. Lukas chose it on
   that grant is completed; a grant `removing` gets nothing. A grant that names an agent the address book no longer
   names for the contact is a removal of that agent under way, and any
   run completes it without asking. A grant `granted` that lacks the
-  default agent the address book names, or names an agent its ACL does
-  not grant, is a replacement not finished: shown on
+  default agent the address book names, or names that agent while its
+  ACL does not grant it, is a replacement not finished: shown on
   every run, and completed only by the owner confirming the agent
   again.
 - When the ACL of a topic is missing, nobody but the owner and the
@@ -131,7 +140,10 @@ review on cases the specification must handle. Lukas chose it on
   `granted` of that topic to `adding`. Each is then an addition not
   finished, completed only as above, by `kp share add`, with the
   review before the first reader when the ACL grants nobody yet
-  (ADR-0009). A grant `removing` is not written back.
+  (ADR-0009). A grant `removing` is not written back. The grant
+  directories are rewritten with the ACL. A topic's ACL counts as
+  missing when it is absent while the topic is on the list of shared
+  topics or the record holds any grant for it.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
 - Groups keep their group document as the record (ADR-0009); this

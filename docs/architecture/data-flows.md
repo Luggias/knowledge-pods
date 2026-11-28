@@ -99,8 +99,8 @@ Decided in ADR-0003, ADR-0004, ADR-0006, ADR-0009, ADR-0014.
 A stop at any step is completed on the next run, starting again at step
 2 (ADR-0009). For an individual reader (ADR-0054, proposed), a stop
 before step 6 is completed only when the owner names the reader again
-(`kp share add`); a stop after it is completed by any run, which still
-starts again at step 2.
+(`kp share add`); a stop after it is completed by any run, which first
+runs step 7 and then starts again at step 2.
 
 ## Changing a group
 
@@ -110,8 +110,9 @@ Decided in ADR-0003, ADR-0009.
 2. Owner tool: rewrites every ACL that has a block for the group, each
    conditional on the version read, and reads each back. A removal
    whose write fails is retried at once. A group without members keeps
-   an empty block, so its topics stay assigned. A missing ACL is
-   written in full.
+   an empty block, so its topics stay assigned. A missing ACL gets its
+   group blocks in full; its block for individual grants follows
+   specification 1.5 (ADR-0054, proposed).
 3. Owner tool: rewrites the grant directories concerned.
 4. Until every ACL was read back, the change is shown as not in effect.
    A new member who makes a topic readable for the first time passes the
