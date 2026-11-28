@@ -5,13 +5,13 @@
 // two differ (specification 1.5). Signed in as the person. Every other
 // statement of the document is kept as it is.
 import {
+  classificationEndpoint,
   parsePreferences,
   read,
   write,
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
-import { classificationEndpoint } from "./iri.js";
 
 const kpNs = "https://knowledge-pods.example/vocab#";
 const turtleType = "text/turtle";

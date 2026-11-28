@@ -21,9 +21,10 @@ const tokenize = MiniSearch.getDefault("tokenize") as (
 ) => string[];
 
 /**
- * How many distinct terms a query may hold (specification 1.4). Every
- * term is matched by prefix and fuzzily, so the work grows with the
- * terms; the query comes from the model.
+ * How many distinct terms a query may hold (specification 1.4). The
+ * work grows with the number of terms (a term of 3 or more letters
+ * matches by prefix, one of 5 or more fuzzily, ADR-0053); the query
+ * comes from the model.
  */
 export const maxQueryTerms = 64;
 
@@ -51,10 +52,16 @@ export function search(
     extractField: (item, field) =>
       field === "tags" ? item.tags.join(" ") : item[field as "content"],
     processTerm: term,
+    // ADR-0053: a term of 3 or more letters also matches words it
+    // begins; one of 5 or more also matches words up to 2 letters off
+    // (MiniSearch allows round(length * 0.3), at most maxFuzzy).
+    // Shorter terms match whole words only, so that neither many short
+    // terms nor long ones make the search slow.
     searchOptions: {
       boost: { tags: 2 },
-      prefix: true,
-      fuzzy: 0.3,
+      prefix: (value) => value.length >= 3,
+      fuzzy: (value) => (value.length >= 5 ? 0.3 : false),
+      maxFuzzy: 2,
       processTerm: term,
     },
   });

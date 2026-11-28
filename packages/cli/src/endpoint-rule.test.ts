@@ -1,5 +1,5 @@
 // The endpoint rule stands twice: in signin for the start values and in
-// owner-tool for the Pod, since owner-tool is a library and may not
+// core for the Pod (used by owner-tool), since the libraries may not
 // depend on signin (ADR-0027, ADR-0034). The command line uses both, so
 // this test holds them to one table: an edit to one copy alone fails.
 import { setClassification } from "@knowledge-pods/owner-tool";

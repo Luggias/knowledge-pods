@@ -233,7 +233,7 @@ const variableOf: Record<StartValueKey, string | null> = {
 
 // Characters Turtle does not allow in an IRI (IRIREF), and that the URL
 // parser lets through: the endpoint is written as one into the Pod. The
-// rule of owner-tool's iri.ts.
+// rule of core's iri.ts, which owner-tool uses.
 const notInIri = /[\u0000-\u0020<>"{}|^`\\]/;
 
 const addressName = {
@@ -272,7 +272,7 @@ export function checkAddress(
     parsed.password !== "" ||
     // A Pod's root has neither; an endpoint's query or fragment could
     // hold a key, and the endpoint lies in the Pod's preferences, which
-    // every agent reads (ADR-0039). The same rule as in owner-tool.
+    // every agent reads (ADR-0039). The same rule as in core's iri.ts.
     (key !== "webid" &&
       (parsed.href.includes("?") || parsed.href.includes("#"))) ||
     (key === "classification.endpoint" && notInIri.test(parsed.href))
