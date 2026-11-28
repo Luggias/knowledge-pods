@@ -11,7 +11,7 @@ import {
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
-import { notInIri } from "./iri.js";
+import { classificationEndpoint } from "./iri.js";
 
 const kpNs = "https://knowledge-pods.example/vocab#";
 const turtleType = "text/turtle";
@@ -27,9 +27,20 @@ export type ClassificationWrite =
   | { status: "missing" }
   /** The document is no Turtle; it is left as it is. */
   | { status: "invalid" }
-  /** The document changed since it was read; nothing was written. */
+  /**
+   * The document changed between read and write twice; it was read and
+   * the change applied again once (specification 1.5). Nothing written.
+   */
   | { status: "changed-elsewhere" }
-  /** Written, but what was read back differs or could not be read. */
+  /**
+   * The server sends the document without a version, so it cannot be
+   * written on the version read; nothing was written.
+   */
+  | { status: "no-version" }
+  /**
+   * Maybe written: no answer, a server error, or what was read back
+   * differs or could not be read.
+   */
   | { status: "not-confirmed" }
   | Refusal;
 
@@ -45,68 +56,68 @@ export async function setClassification(
   options: { kp: string; key: "endpoint" | "model"; value: string },
 ): Promise<ClassificationWrite> {
   const { kp, key, value } = options;
-  if (key === "endpoint" && !isEndpoint(value))
-    throw new TypeError(
-      "the classification endpoint must be an https address (http only on this machine) with no user name or password",
-    );
+  if (key === "endpoint") classificationEndpoint(value);
   if (key === "model" && value.trim() === "")
     throw new TypeError("the classification model must not be empty");
 
   const url = `${kp}settings/preferences.ttl`;
-  const current = await read(fetchFn, url, { accept: turtleType });
-  if (current.status === "not-found") return { status: "missing" };
-  if (current.status !== "ok") return current;
-  let quads: Quad[];
-  try {
-    quads = new Parser({ baseIRI: url }).parse(current.body);
-  } catch {
-    return { status: "invalid" };
-  }
-  // Without a version the write could replace a document changed since.
-  if (current.etag === null) return { status: "not-confirmed" };
-
   const subject = DataFactory.namedNode(url);
   const predicate = DataFactory.namedNode(predicateOf[key]);
   const object =
     key === "endpoint"
       ? DataFactory.namedNode(new URL(value).href)
       : DataFactory.literal(value);
-  const kept = quads.filter(
-    (q) => !(q.subject.equals(subject) && q.predicate.equals(predicate)),
-  );
-  const body = await serialise(
-    [...kept, DataFactory.quad(subject, predicate, object)],
-    url,
-  );
-  const written = await write(fetchFn, url, body, {
-    contentType: turtleType,
-    ifMatch: current.etag,
-  });
-  if (written.status === "changed-elsewhere") return written;
-  if (written.status !== "written") return { status: "not-confirmed" };
 
+  // Read, replace, write on the version read; on 412 once more on what
+  // the other device wrote (specification 1.5, Errors).
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const current = await read(fetchFn, url, { accept: turtleType });
+    if (current.status === "not-found") return { status: "missing" };
+    if (current.status !== "ok") return current;
+    let quads: Quad[];
+    try {
+      quads = new Parser({ baseIRI: url }).parse(current.body);
+    } catch {
+      return { status: "invalid" };
+    }
+    // Without a version the write could replace a document changed since.
+    if (current.etag === null) return { status: "no-version" };
+    const kept = quads.filter(
+      (q) => !(q.subject.equals(subject) && q.predicate.equals(predicate)),
+    );
+    const body = await serialise(
+      [...kept, DataFactory.quad(subject, predicate, object)],
+      url,
+    );
+    const written = await write(fetchFn, url, body, {
+      contentType: turtleType,
+      ifMatch: current.etag,
+    });
+    if (written.status === "changed-elsewhere") continue;
+    if (written.status === "written")
+      return readBack(fetchFn, url, key, object.value);
+    // An answer that did not arrive, or a server error, leaves it open;
+    // a refusal (401, 403, 404) means nothing was written.
+    return written.status === "unreachable" ||
+      (written.status === "failed" && written.httpStatus >= 500)
+      ? { status: "not-confirmed" }
+      : written;
+  }
+  return { status: "changed-elsewhere" };
+}
+
+async function readBack(
+  fetchFn: typeof fetch,
+  url: string,
+  key: "endpoint" | "model",
+  expected: string,
+): Promise<ClassificationWrite> {
   const back = await read(fetchFn, url, { accept: turtleType });
   if (back.status !== "ok") return { status: "not-confirmed" };
   const parsed = parsePreferences(back.body, url);
-  return parsed.status === "ok" && parsed.classification[key] === object.value
+  return parsed.status === "ok" && parsed.classification[key] === expected
     ? { status: "written" }
     : { status: "not-confirmed" };
-}
-
-// The content to classify goes to the endpoint, and every agent reads
-// the preferences: https, or http on this machine only, and no user name
-// or password, whose secret would then lie in the Pod (ADR-0013 keeps
-// the key in a variable only). The rule of the start values
-// (specification 1.5), kept here too, as this library writes the Pod.
-function isEndpoint(value: string): boolean {
-  if (!URL.canParse(value) || notInIri.test(value)) return false;
-  const parsed = new URL(value);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-  return (
-    (parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) &&
-    parsed.username === "" &&
-    parsed.password === ""
-  );
 }
 
 function serialise(quads: Quad[], base: string): Promise<string> {

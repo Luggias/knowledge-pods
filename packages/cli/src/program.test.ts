@@ -36,6 +36,8 @@ const configPath = "/home/julia/.config/knowledge-pods/config.json";
 
 interface Harness {
   deps: Deps;
+  /** Set to make every later write of a file fail, as on a full disk. */
+  failWrites: { now: boolean };
   files: Map<string, string>;
   keychain: Map<string, string>;
   /** The agents' credentials files, by path. */
@@ -65,6 +67,7 @@ function harness(
   const out: string[] = [];
   const err: string[] = [];
   const asked: string[] = [];
+  const failWrites = { now: false };
   const answers = [...(options.answers ?? [])];
   const check = () => {
     if (options.keychain === "none")
@@ -88,6 +91,7 @@ function harness(
     },
   };
   return {
+    failWrites,
     files,
     keychain: entries,
     agentFiles,
@@ -100,6 +104,7 @@ function harness(
       home: "/home/julia",
       readFile: (path) => files.get(path) ?? null,
       writeFile: (path, content) => {
+        if (failWrites.now) throw new Error("no space left on the device");
         files.set(path, content);
       },
       keychain,
@@ -1145,6 +1150,8 @@ test("kp config show names every start value and where it comes from", async () 
   });
 
   expect(await run(["config", "show", "--json"], h.deps)).toBe(0);
+  // With --json, standard output holds one JSON object and nothing else.
+  expect(h.out).toHaveLength(1);
   const shown = JSON.parse(h.out.at(-1) ?? "") as {
     file: string;
     values: { key: string | null; variable: string | null; from: string }[];
@@ -1273,5 +1280,29 @@ test("kp config set of the classification before kp init says to set up the Pod 
     error: { code: "preferences-missing" },
   });
   expect(fileOf(h)["classification.endpoint"]).toBeUndefined();
+  await revoke(stored(h));
+});
+
+test("kp config set says so when the Pod took the classification but the file did not", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  h.failWrites.now = true;
+
+  expect(
+    await run(
+      ["config", "set", "classification.model", "example-model-3", "--json"],
+      h.deps,
+    ),
+  ).toBe(1);
+  const failed = JSON.parse(h.out.at(-1) ?? "") as {
+    error: { code: string; message: string };
+  };
+  expect(failed.error.code).toBe("config-file-unwritten");
+  expect(failed.error.message).toMatch(/Pod/);
   await revoke(stored(h));
 });

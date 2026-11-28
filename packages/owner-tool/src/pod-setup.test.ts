@@ -699,6 +699,14 @@ test.each([
     { classification: { endpoint: "https://classifier.example/#secret-key" } },
   ],
   [
+    "an endpoint on http elsewhere than this machine",
+    { classification: { endpoint: "http://classifier.example/v1" } },
+  ],
+  [
+    "an endpoint with a bare query",
+    { classification: { endpoint: "https://classifier.example/v1?" } },
+  ],
+  [
     "an endpoint that is no address",
     { classification: { endpoint: "secret-key" } },
   ],

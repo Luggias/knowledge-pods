@@ -12,6 +12,7 @@ import {
   type RecallInput,
 } from "@knowledge-pods/memory";
 import {
+  checkAddress,
   SignInError,
   StartValuesError,
   type SignedIn,
@@ -32,29 +33,9 @@ function podRoot(pod: string | undefined): URL {
     throw new StartValuesError(
       "No Pod is configured: set it with kp config set pod, or KP_POD.",
     );
-  if (!URL.canParse(pod)) throw new StartValuesError("The Pod is no URL.");
-  const root = new URL(pod);
-  // Memory and tokens travel to the Pod: https, or http on this machine
-  // only, as for the issuer of a credentials file (specification 1.3).
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(root.hostname);
-  if (root.protocol !== "https:" && !(root.protocol === "http:" && local))
-    throw new StartValuesError(
-      "The Pod must be an https address (http only on this machine).",
-    );
-  // A user and password in the address would travel with every request
-  // or be refused by fetch only after the sign-in; a query or fragment
-  // names no folder. readStartValues gives the parser's form, in which
-  // `?` and `#` are only delimiters; an empty query or fragment keeps
-  // its sign although `search` and `hash` are empty.
-  if (
-    root.username !== "" ||
-    root.password !== "" ||
-    pod.includes("?") ||
-    pod.includes("#")
-  )
-    throw new StartValuesError(
-      "The Pod's address may hold no user, password, query or fragment.",
-    );
+  // Memory and tokens travel to the Pod: the rule of the start values
+  // (signin, specification 1.5), the same the command line applies.
+  const root = new URL(checkAddress("pod", pod));
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   return root;
 }

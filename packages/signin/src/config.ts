@@ -265,12 +265,16 @@ export function checkAddress(
   if (
     parsed.username !== "" ||
     parsed.password !== "" ||
-    (key === "pod" && (parsed.href.includes("?") || parsed.href.includes("#")))
+    // A Pod's root has neither; an endpoint's query or fragment could
+    // hold a key, and the endpoint lies in the Pod's preferences, which
+    // every agent reads (ADR-0039). The same rule as in owner-tool.
+    (key !== "webid" &&
+      (parsed.href.includes("?") || parsed.href.includes("#")))
   )
     throw new StartValuesError(
-      key === "pod"
-        ? "The Pod may not hold a user name, a password, a query or a fragment."
-        : `${name} may not hold a user name or a password.`,
+      key === "webid"
+        ? "The WebID may not hold a user name or a password."
+        : `${name} may not hold a user name, a password, a query or a fragment.`,
     );
   return parsed.href;
 }
@@ -279,8 +283,9 @@ export interface StartValueReport {
   /** The key in the file; null for a value that is a variable only. */
   key: StartValueKey | null;
   variable: string | null;
-  from: "file" | "variable" | "default" | "missing";
-  /** The value as it is used; null when missing or secret. */
+  /** `invalid`: a reader could not use it; it is then not shown. */
+  from: "file" | "variable" | "default" | "missing" | "invalid";
+  /** The value as it is used; null when missing, invalid or secret. */
   value: string | null;
 }
 
@@ -318,6 +323,19 @@ export function describeStartValues(source: StartValuesSource): {
         : key === "agent"
           ? "default"
           : "missing";
+    // An address that a reader could not use may hold a user name and
+    // a password, and is never shown (specification 1.5).
+    if (
+      from !== "missing" &&
+      value !== undefined &&
+      (key === "webid" || key === "pod" || key === "classification.endpoint")
+    ) {
+      try {
+        checkAddress(key, value);
+      } catch {
+        return { key, variable, from: "invalid", value: null };
+      }
+    }
     return {
       key,
       variable,

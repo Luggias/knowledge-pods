@@ -115,25 +115,46 @@ test("a document that is no Turtle is not overwritten", async () => {
   expect(after.status === "ok" && after.body).toBe("<<< no turtle");
 });
 
-test("a document changed between the read and the write changes nothing", async () => {
-  const kp = await appFolder({ model: "example-model-1" });
+// A fetch that, before each of its first `times` writes, lets another
+// device change the document.
+function racing(kp: string, times: number): typeof fetch {
   const url = `${kp}settings/preferences.ttl`;
-  let changed = false;
-  const racing: typeof fetch = async (input, init) => {
-    if (init?.method === "PUT" && !changed) {
-      changed = true;
+  let left = times;
+  return async (input, init) => {
+    if (init?.method === "PUT" && left > 0) {
+      left -= 1;
       const other = await owner.fetch(url, {
         method: "PUT",
         headers: { "content-type": "text/turtle" },
-        body: `<> <https://knowledge-pods.example/vocab#classificationModel> "from-elsewhere" .`,
+        body: `<> <https://knowledge-pods.example/vocab#classificationModel> "from-elsewhere-${left}" ; <https://example.test/other> "kept" .`,
       });
       await other.body?.cancel();
     }
     return owner.fetch(input, init);
   };
+}
 
+test("a document changed once between read and write is read again, and the change applied to it", async () => {
+  const kp = await appFolder({ model: "example-model-1" });
   expect(
-    await setClassification(racing, {
+    await setClassification(racing(kp, 1), {
+      kp,
+      key: "model",
+      value: "example-model-2",
+    }),
+  ).toEqual({ status: "written" });
+  const after = await preferencesOf(kp);
+  expect(after.parsed.status === "ok" && after.parsed.classification).toEqual({
+    model: "example-model-2",
+  });
+  // The other device's statement is kept.
+  expect(after.body).toContain("https://example.test/other");
+});
+
+test("a document that keeps changing is left as the other device wrote it", async () => {
+  const kp = await appFolder({ model: "example-model-1" });
+  expect(
+    await setClassification(racing(kp, 2), {
       kp,
       key: "model",
       value: "example-model-2",
@@ -141,8 +162,80 @@ test("a document changed between the read and the write changes nothing", async 
   ).toEqual({ status: "changed-elsewhere" });
   const after = await preferencesOf(kp);
   expect(after.parsed.status === "ok" && after.parsed.classification).toEqual({
-    model: "from-elsewhere",
+    model: "from-elsewhere-0",
   });
+});
+
+test("a statement the owner tool does not know is kept", async () => {
+  const kp = await appFolder();
+  const url = `${kp}settings/preferences.ttl`;
+  const current = await preferencesOf(kp);
+  const put = await owner.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `${current.body}\n<> <https://example.test/other> "kept" .\n`,
+  });
+  await put.body?.cancel();
+  await setClassification(owner.fetch, {
+    kp,
+    key: "model",
+    value: "example-model-2",
+  });
+  expect((await preferencesOf(kp)).body).toContain(
+    "https://example.test/other",
+  );
+});
+
+// A fetch that answers from a table, for answers a Solid server does not
+// give on demand.
+function scripted(
+  answer: (method: string) => Response,
+  seen: string[] = [],
+): typeof fetch {
+  return (_, init) => {
+    const method = init?.method ?? "GET";
+    seen.push(method);
+    return Promise.resolve(answer(method));
+  };
+}
+const preferencesBody = (etag: string | null) =>
+  new Response(
+    `<> <https://knowledge-pods.example/vocab#classificationModel> "m" .`,
+    {
+      status: 200,
+      headers: {
+        "content-type": "text/turtle",
+        ...(etag === null ? {} : { etag }),
+      },
+    },
+  );
+
+test("a write the server refuses is that refusal, since nothing was written", async () => {
+  const fetchFn = scripted((method) =>
+    method === "PUT"
+      ? new Response(null, { status: 403 })
+      : preferencesBody('"v1"'),
+  );
+  expect(
+    await setClassification(fetchFn, {
+      kp: "https://pod.example/julia/knowledge-pods/",
+      key: "model",
+      value: "example-model-2",
+    }),
+  ).toEqual({ status: "forbidden" });
+});
+
+test("a document the server sends without a version is not written", async () => {
+  const seen: string[] = [];
+  const fetchFn = scripted(() => preferencesBody(null), seen);
+  expect(
+    await setClassification(fetchFn, {
+      kp: "https://pod.example/julia/knowledge-pods/",
+      key: "model",
+      value: "example-model-2",
+    }),
+  ).toEqual({ status: "no-version" });
+  expect(seen).toEqual(["GET"]);
 });
 
 test.each([
@@ -160,6 +253,12 @@ test.each([
     "endpoint",
     "http://c.example/v1",
   ],
+  [
+    "an endpoint with a query, which could hold a key",
+    "endpoint",
+    "https://c.example/v1?key=sk-1",
+  ],
+  ["an endpoint with a bare fragment", "endpoint", "https://c.example/v1#"],
 ])("%s is refused before anything is sent", async (_, key, value) => {
   let sent = false;
   const spy: typeof fetch = () => {

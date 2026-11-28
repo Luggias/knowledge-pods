@@ -368,7 +368,11 @@ content. Examples:
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine, or one that holds a user name or a password) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
 | `kp config set` with a key not in the table of start values | `config-key-unknown` | "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY)." Names neither the key nor the value typed | 1 |
-| `kp config set classification.*` on a Pod without the preferences document, or with one that is no Turtle | `preferences-missing`, `preferences-invalid` | "The Pod has no preferences document. Run kp init first." Nothing is written, neither in the Pod nor in the file | 1 |
+| `kp config set classification.*` on a Pod without the preferences document | `preferences-missing` | "The Pod has no preferences document. Run kp init first." Nothing is written, neither in the Pod nor in the file | 1 |
+| `kp config set classification.*` on a preferences document that is no Turtle | `preferences-invalid` | "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init." | 1 |
+| `kp config set classification.*` refused by the Pod (401, 403, 404, another status), or the document sent without a version | `preferences-unwritable` | Names the status; nothing was changed | 1 |
+| `kp config set classification.*` whose write may have happened but could not be read back | `not-confirmed` | "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again." | 1 |
+| `kp config set classification.*` that wrote the Pod but not the file on this machine | `config-file-unwritten` | Says that the Pod holds the new value, that the memory server here holds items back until the file agrees, and to run the command again | 1 |
 | The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
 | The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
 | The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
@@ -443,11 +447,16 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 - **Assumption** (an agent's choice, to confirm in the review of the
   pull request, #164): the codes `config-key-unknown`,
-  `preferences-missing` and `preferences-invalid` and their messages;
+  `preferences-missing`, `preferences-invalid`, `preferences-unwritable`,
+  `not-confirmed` and `config-file-unwritten` and their messages;
   that `kp config set` of the classification writes the Pod before the
   file, so that a failed sign-in changes nothing (Lukas, 2026-11-28);
   that it refuses an endpoint that is not https (http only on this
-  machine) or holds a user name or a password, as for the WebID; and
+  machine) or holds a user name, a password, a query or a fragment,
+  the one rule that `kp init`, `kp config set` and the memory server
+  apply, since a query could hold a key and the preferences lie where
+  every agent reads (ADR-0039); that `kp config show` shows a
+  value a reader could not use as `invalid`, without the value; and
   that it warns when a variable overrides the key it set.
 - **Open point:** what removing a contact does to grants and role
   views (#42); the prototype refuses while the contact is a member or

@@ -601,8 +601,13 @@ async function init(deps: Deps): Promise<{ result: object; exit: number }> {
 
 // kp config show (specification 1.5): every start value, its source,
 // and of the classification key only whether it is set.
-function configShow(deps: Deps): { result: object; exit: number } {
+function configShow(
+  deps: Deps,
+  json: boolean,
+): { result: object; exit: number } {
   const report = describeStartValues(deps);
+  // With --json, standard output holds the JSON object only.
+  if (json) return { result: report, exit: 0 };
   deps.err(`Start values, from ${report.file} and the variables:`);
   for (const entry of report.values) {
     const name = entry.key ?? entry.variable ?? "";
@@ -618,14 +623,6 @@ function configShow(deps: Deps): { result: object; exit: number } {
   }
   return { result: report, exit: 0 };
 }
-
-const variableOfKey: Record<string, string> = {
-  webid: "KP_WEBID",
-  pod: "KP_POD",
-  agent: "KP_AGENT",
-  "classification.endpoint": "KP_CLASSIFICATION_ENDPOINT",
-  "classification.model": "KP_CLASSIFICATION_MODEL",
-};
 
 // kp config set (specification 1.5): one key into the file; the
 // classification first into the Pod's preferences, signed in as the
@@ -655,10 +652,9 @@ async function configSet(
         key: key === "classification.endpoint" ? "endpoint" : "model",
         value: checked,
       } as const;
-      let written = await setClassification(session.fetch, options);
-      // Read and compared again once (specification 1.5, Errors).
-      if (written.status === "changed-elsewhere")
-        written = await setClassification(session.fetch, options);
+      // setClassification reads and applies the change again once on a
+      // change elsewhere (specification 1.5, Errors).
+      const written = await setClassification(session.fetch, options);
       switch (written.status) {
         case "written":
           break;
@@ -670,7 +666,7 @@ async function configSet(
         case "invalid":
           throw new CliError(
             "preferences-invalid",
-            "The preferences document in the Pod is no Turtle; nothing was changed. Run kp settings show.",
+            "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init.",
           );
         case "changed-elsewhere":
           throw new CliError(
@@ -682,10 +678,17 @@ async function configSet(
             "not-confirmed",
             "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again.",
           );
-        default:
+        case "unreachable":
           throw new CliError(
-            written.status,
-            `The preferences document could not be written (${written.status}).`,
+            "server-unreachable",
+            "The Solid server did not answer; nothing was changed. Try again later.",
+          );
+        default:
+          // A refusal (401, 403, 404, another status) or a document sent
+          // without a version: nothing was written.
+          throw new CliError(
+            "preferences-unwritable",
+            `The preferences document could not be written (${written.status === "failed" ? `HTTP ${written.httpStatus}` : written.status}); nothing was changed.`,
           );
       }
       inPod = true;
@@ -693,13 +696,24 @@ async function configSet(
       await session.close();
     }
   }
-  writeStartValue(deps, key, checked);
-  const file = describeStartValues(deps).file;
+  try {
+    writeStartValue(deps, key, checked);
+  } catch (error) {
+    if (!inPod) throw error;
+    // The Pod has the new value and this machine the old one: the memory
+    // server here holds items back until both agree (ADR-0039).
+    throw new CliError(
+      "config-file-unwritten",
+      "The Pod's preferences hold the new value, but the configuration file on this machine could not be written; until it is, the memory server here holds items back. Run the command again.",
+    );
+  }
+  const report = describeStartValues(deps);
+  const file = report.file;
   deps.err(
     `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
   );
-  const variable = variableOfKey[key];
-  if (variable !== undefined && (deps.env[variable] ?? "") !== "")
+  const variable = report.values.find((v) => v.key === key)?.variable;
+  if (typeof variable === "string" && (deps.env[variable] ?? "") !== "")
     deps.err(
       `${variable} is set and overrides ${key} on this machine until it is unset.`,
     );
@@ -825,7 +839,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .command("show")
     .description("Print every start value and where it comes from")
     .option("--json", "print one JSON object")
-    .action(action(() => Promise.resolve(configShow(deps))));
+    .action(
+      action((options) =>
+        Promise.resolve(configShow(deps, options.json === true)),
+      ),
+    );
   config
     .command("set")
     .description("Write a start value into the configuration file")

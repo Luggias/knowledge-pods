@@ -359,6 +359,27 @@ describe("describeStartValues", () => {
   });
 });
 
+describe("describeStartValues with a value that cannot be used", () => {
+  it("names the value invalid and never shows it, which may hold a password", () => {
+    const report = describeStartValues({
+      env: { KP_CLASSIFICATION_ENDPOINT: "https://c.example/v1?key=sk-9" },
+      platform: "linux",
+      home,
+      readFile: file({ webid: "https://julia:hunter2@pod.example/#me" }),
+    });
+    expect(report.values[0]).toEqual({
+      key: "webid",
+      variable: "KP_WEBID",
+      from: "invalid",
+      value: null,
+    });
+    expect(report.values[3]).toMatchObject({ from: "invalid", value: null });
+    const printed = JSON.stringify(report);
+    expect(printed).not.toContain("hunter2");
+    expect(printed).not.toContain("sk-9");
+  });
+});
+
 describe("writeStartValue", () => {
   const target = (content: object | null) => {
     const written: { path: string; content: string }[] = [];
@@ -444,6 +465,21 @@ describe("writeStartValue", () => {
       "an endpoint with a user name",
       "classification.endpoint",
       "https://me@c.example/",
+    ],
+    [
+      "an endpoint with a query, which could hold a key",
+      "classification.endpoint",
+      "https://c.example/v1?key=sk-1",
+    ],
+    [
+      "an endpoint with a bare query",
+      "classification.endpoint",
+      "https://c.example/v1?",
+    ],
+    [
+      "an endpoint with a fragment",
+      "classification.endpoint",
+      "https://c.example/v1#x",
     ],
     ["an empty model", "classification.model", "  "],
     ["a model with a line break", "classification.model", "a\nb"],
