@@ -2,5 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "references": [{ "path": "../memory" }, { "path": "../owner-tool" }]
+  "exclude": ["src/**/*.test.ts"],
+  "references": [
+    { "path": "../memory" },
+    { "path": "../owner-tool" },
+    { "path": "../signin" }
+  ]
 }

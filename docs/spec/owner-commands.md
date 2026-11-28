@@ -52,7 +52,9 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   `promote`, with the readers of ADR-0044, goes to standard error
   only, never into `--json` output (ADR-0044, invariant 2).
 - `--json` prints one JSON object on standard output and nothing else;
-  prompts and progress go to standard error.
+  prompts and progress go to standard error. `--help` is the one
+  exception: it prints the help on standard output, also with
+  `--json`.
 - An owner command that needs a decision and runs without a terminal
   (standard input is not a TTY) prompts nothing: it exits with code 2
   and names the per-item commands that make the decision. The memory
@@ -96,7 +98,7 @@ Exit codes:
 
 | Command | Does |
 |---|---|
-| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (hidden prompt or standard input) |
+| `kp owner login [--manual]` | Signs the person in and stores the credentials in the keychain (ADR-0031). By default it creates them with the account's email and password, asked once (below); with `--manual` it asks for the id and secret of credentials the person created on the account page (the secret hidden, or both from standard input), naming the server they go to, and signs in with them before it stores them. Both ways need the `pod` start value, for the check of step 6 |
 | `kp owner logout [--revoke]` | Deletes the keychain entry. With `--revoke` it first deletes the credentials on the Solid server (`DELETE` on `resource`, signed in to the account with its email and password, asked once), so that a copy taken from the keychain stops working (ADR-0031, Option β) |
 | `kp config show` | Prints every start value and where it comes from: the file, a variable, or missing (ADR-0039) |
 | `kp config set <key> <value>` | Writes a start value into the local configuration file |
@@ -105,8 +107,9 @@ Exit codes:
 The default way of `kp owner login` (ADR-0031, Option iii), with the
 account steps of specification 1.3:
 
-1. Ask for the account's email and password with a hidden prompt; keep
-   them in memory for this procedure only, never store or log them.
+1. Ask for the account's email, shown as it is typed, and its password
+   with a hidden prompt (or read both from standard input); keep them in
+   memory for this procedure only, never store or log them.
 2. Sign in to the account (step 4 of "Creating an agent" in
    specification 1.3). The account interface lies at `<issuer>.account/`,
    with the issuer read from `solid:oidcIssuer` in the person's profile
@@ -124,7 +127,18 @@ account steps of specification 1.3:
 5. Store `webId`, `issuer`, `id`, `secret` and `resource` in the
    keychain entry for the WebID. If this fails, delete the set of step
    4 before stopping.
-6. Sign in once with them and read the app folder as a check.
+6. Sign in once with them and check, as the person, that the `pod`
+   start value names the person's own Pod: a `HEAD` on it answers 200,
+   names it a storage (`Link: <http://www.w3.org/ns/pim/space#Storage>;
+   rel="type"`, Solid Protocol) and grants the person `control` in
+   `WAC-Allow` (Web Access Control). So a wrong Pod shows at once, not
+   at `kp init`: `pod-not-found`, `pod-not-root` (a folder inside a
+   Pod), `pod-not-yours`. A server that sends no `WAC-Allow` is judged
+   by the first two. The headers are read as their grammars allow (RFC
+   8288 for `Link`). The sign-in of step 5 stays stored when the check
+   fails, and the message says so. The server sets all three signals,
+   so the check catches mistakes on an honest server, not a server that
+   lies.
 
 Start values (ADR-0039). The file is
 `~/.config/knowledge-pods/config.json` (`%APPDATA%\knowledge-pods\config.json`
@@ -148,14 +162,24 @@ its key. The memory server reads the same file (specification 1.4).
 - `pod` is an `https` address, or `http` only on this machine
   (`localhost`, `127.0.0.1`, `[::1]`), as for the issuer of a
   credentials file (specification 1.3): memory and tokens travel to
-  it. It holds no user, password, query or fragment.
+  it. It holds no user, password, query or fragment, not even an empty
+  one (a bare `?` or `#`).
 - The folder of the file and of the credentials files must be an
   absolute path (the home folder, or `APPDATA` on Windows); otherwise
   nothing is read, so that a harness started in another folder, such as
   a cloned repository, never reads a file from there.
 
 These three rules: Lukas, 2026-11-27, from the review of the memory
-server; to confirm: Amelia.
+server.
+
+Every reader of these values, the commands and the memory server,
+uses `webid` and `pod` as the URL parser writes them (WHATWG URL),
+before the value is compared, stored or shown: a host in capitals or a
+default port names the same address; spaces and control characters at
+either end, and a tab or a line break anywhere, are removed; another
+control or direction character is percent-encoded in the path and the
+fragment, and makes the value unusable in the host. A `webid` with a
+user name or a password cannot be used either.
 
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
@@ -338,6 +362,25 @@ content. Examples:
 | Unfinished addition, no terminal | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." | 2 |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
+| A start value that cannot be used (a broken file, a machine that is no UUID, a WebID or Pod that is no https address, http only on this machine, or one that holds a user name or a password) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
+| The account refused email and password (`kp owner login`, `logout --revoke`) | `login-refused` | "The account refused the email and password. Check them and run the command again." | 1 |
+| The profile names no single `solid:oidcIssuer` | `no-issuer` | Names the WebID | 1 |
+| The profile of the WebID cannot be read (an error or a redirect) | `profile-unreadable` | Names the WebID and the status, and says to check the WebID in the start values | 1 |
+| The account interface names an address on another server | `account-foreign-address` | Says that nothing was sent there | 1 |
+| `logout --revoke` for credentials entered with `--manual` | `revoke-unavailable` | "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`." | 1 |
+| `kp init` stopped at a resource (specification 1.2) | `setup-stopped` | Names the resource and why; running `kp init` again continues | 1 |
+| The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
+| The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
+| Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |
+| No Pod at the `pod` start value (`kp owner login`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
+| The server of the `pod` start value did not answer (`kp owner login`, step 6) | `server-unreachable` | Names the address; says that the sign-in is stored and to check the start values | 1 |
+| The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
+| Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |
+| Unknown command or option, or an argument the command does not take | `usage` | Names the kind of mistake and points to `--help`; repeats nothing that was typed, since it may hold a secret | 2 |
+| Any other failure | `failed` | The cause, never a secret | 1 |
 | An item fails a check of specification 1.1 | `item-invalid` | "urn:uuid:… fails the check item-occurred-at. Show it with `kp item show`, or delete it." | 1 |
 | A secret in `kp remember` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
 | A flag that `kp item add` needs without a terminal is missing | `flag-missing` (with `flag`) | "No --sensitivity given; without a terminal every value must be set by a flag." | 2 |
