@@ -782,3 +782,12 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   start values name, and serves `remember` and `recall`; `remember`
   wrote a held-back item into `memory/private/`, and `recall` returned
   it with the agent as its author.
+- Which Pods a reader asks (ADR-0055, proposed, 2026-11-28): ADR-0004
+  left them "entered by hand". They are now named in a source list in
+  the reader's own Pod, written by the owner tool when a contact is
+  added and the owner confirmed the contact's Pod. Weighed and not
+  taken: a start value on the machine (a variable in a project's MCP
+  configuration could point the agent at a foreign Pod) and the Pod
+  from the contact's profile at every start (a profile someone else
+  writes would decide where the agent's requests go). The price: the
+  owner's agents learn the contacts that have an entry.

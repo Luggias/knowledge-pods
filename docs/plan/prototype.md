@@ -172,7 +172,7 @@ errors, examples.
 | 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044 | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the list's entry at the first step, so a stop never shows fewer readers | Tests pass |
 | 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
 | 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
-| 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing` | ADR-0012, ADR-0017 | A revoked topic is no longer returned on the next call | Tests pass |
+| 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing`; the Pods of others from the source list | ADR-0004, ADR-0012, ADR-0017, ADR-0055 (proposed); 1.2 ("The source list") | A revoked topic is no longer returned on the next call | Tests pass |
 | 4.5 End-to-end run with two users on two Pods | all above | Scripted run: share, recall by the reader, private item stays unreadable, revoke | Run passes locally and on the hosted server |
 
 ### Phase 5: Hardening and evaluation (2026-11-27 to 2026-12-03, M4)

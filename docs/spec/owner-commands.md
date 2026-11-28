@@ -23,7 +23,9 @@ on an item entered by hand), ADR-0035 (paths), ADR-0039 (settings and start valu
 give access), ADR-0044 (the reading groups in the list of shared
 topics, required and unique group names), ADR-0045 (an item without a
 topic), ADR-0046 (`aboutOtherPerson`, an optional `subject`), all
-accepted.
+accepted; and ADR-0055 (the Pods of others in a source list),
+**proposed**: what `kp contact add` and `kp contact remove` do with the
+source list rests on it and is not built before it is accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -261,9 +263,9 @@ there until the owner sets the same value with `kp config set`.
 
 | Command | Does |
 |---|---|
-| `kp contact add <webid> [--handle <handle>]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked |
+| `kp contact add <webid> [--handle <handle>] [--pod <url>]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked. It also enters the contact's Pod in the source list (specification 1.2; ADR-0055, proposed): it proposes the Pod root the profile names (`pim:storage`), checks that the address is a Pod root (the `Link` header of "Sign-in and setup") and asks the owner to confirm it or give another; without a terminal `--pod <url>` is that confirmation, and without it no Pod is entered, which is reported. The address book is written first, then the source list, each on a condition and read back; a run that stops between the two leaves a contact without an entry, which the next `kp contact add` for that contact completes |
 | `kp contact list` | Handle, name, WebID, default agent, roles shown |
-| `kp contact remove <handle>` | Removes the contact; refused while the contact is a member or reader anywhere (Open points) |
+| `kp contact remove <handle>` | Removes the contact; refused while the contact is a member or reader anywhere (Open points). The contact's entry leaves the source list first, read back, then the contact leaves the address book, in the same run (ADR-0055, proposed), so that a stop never leaves a Pod that is read for a contact that is gone |
 | `kp contact show-role <handle> <agent>` | Lists the role agent `<agent>` in the role view for that contact, with what the role stands for (`--label`, asked if missing) |
 | `kp contact hide-role <handle> <agent>` | Takes it out of the role view |
 
@@ -482,6 +484,13 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ```
 
 ## Open points
+
+- **Assumption** (the proposed ADR-0055, to confirm in the review of
+  its pull request): the flag `--pod` of `kp contact add`; that a
+  profile naming several storages, or none, proposes nothing and the
+  owner gives the Pod; the order of the two writes in `kp contact add`
+  and `kp contact remove`; that `kp contact list` shows the Pod of
+  each contact, or that none is entered.
 
 - **Assumption** (an agent's choice, to confirm in the review of the
   pull request, #164): the codes `config-key-unknown`,

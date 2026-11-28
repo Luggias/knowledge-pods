@@ -61,7 +61,8 @@ Decided in ADR-0012, ADR-0017, ADR-0029.
 2. Memory server (default agent and role agent): works out the
    containers: its own topic containers and `/memory/private/`, and the
    containers listed in the grant directories of its agents in the Pods
-   it was given.
+   it was given (ADR-0004: by hand; the proposed ADR-0055: named in the
+   source list of its own Pod, which the owner tool writes).
 3. Memory server: keeps only the containers of the named topics, if any.
 4. Memory server: lists the containers and fetches every item.
 5. Memory server: drops replaced and withdrawn items; a `supersedes`

@@ -20,13 +20,15 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 (grant directories), ADR-0039 (the preferences document), ADR-0040
 (topic proposals kept nowhere), ADR-0041 (removing and renaming a
 topic), ADR-0044 (the reading groups in the list of shared topics),
-all accepted.
+all accepted; and ADR-0055 (the Pods of others in a source list),
+**proposed**: "The source list" rests on it and is not built before it
+is accepted.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
 individual grants, group documents, the topic list, the list of shared
-topics, `privacy.md`, the preferences document, grant directories and
-the address book. Role views belong to role agents, which the plan
+topics, `privacy.md`, the preferences document, grant directories, the
+address book and the source list (proposed ADR-0055). Role views belong to role agents, which the plan
 puts after the prototype; they are specified here so that the layout
 does not change later.
 
@@ -60,6 +62,7 @@ except `privacy.md` is Turtle.
     topics.ttl
     shared-topics.ttl
     preferences.ttl
+    sources.ttl
   owner/                          owner only (inherited from <kp>)
     contacts.ttl
     groups/<group>.ttl
@@ -347,7 +350,8 @@ Its ACL, `<name>.ttl.acl`:
 - It names containers only, no groups and no other readers
   (ADR-0004).
 - A reader's memory server finds it from the owner's Pod and its own
-  agent WebID; the owner's Pod is entered by hand (ADR-0004).
+  agent WebID; the owner's Pod is entered by hand (ADR-0004), or, once ADR-0055 is
+  accepted, named in the reader's source list (below).
 - A directory with no container left is deleted, not left empty. An
   agent without grants then gets 403 when signed in and 401 when not,
   since the missing document falls under the owner-only ACL of `<kp>`
@@ -415,6 +419,42 @@ owner's Pod (ADR-0007).
   person and is checked both ways (specification 1.3). The overview
   shows people this way (ADR-0006).
 
+## The source list
+
+`<kp>settings/sources.ttl`, readable by the owner and the owner's
+agents, as the other documents of `settings/` (the **proposed**
+ADR-0055; it amends ADR-0004). It names the Pods of others that the
+owner's agents read from:
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<> kp:source
+  [ kp:sourceOwner <https://server.example/lukas/profile/card#me> ;
+    kp:sourcePod <https://server.example/lukas/> ] ,
+  [ kp:sourceOwner <https://other.example/amelia/profile/card#me> ;
+    kp:sourcePod <https://other.example/amelia/> ] .
+```
+
+- One entry per contact whose Pod the owner confirmed: `kp:sourceOwner`
+  is the contact's WebID as in the address book, in the normal form of
+  "Grant directories"; `kp:sourcePod` is the root of the contact's Pod,
+  ending with a slash. The app folder of that Pod is
+  `<kp:sourcePod>knowledge-pods/` (ADR-0035).
+- A Pod root is an `https:` address, `http:` only for a server on this
+  machine, without a user name, a password, a query or a fragment: the
+  rule of the `pod` start value (specification 1.5). The agent's
+  signed-in requests go there.
+- At most one entry per WebID, and one per Pod root; the owner's own
+  Pod is never an entry.
+- An entry carries no handle and no name: those stay in the address
+  book, which the agents do not read (ADR-0007).
+- Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
+  when it does not exist yet, and reads it back. `kp init` does not
+  create it: a Pod without contacts has none.
+- It decides nothing about access: what the agent may read in a Pod it
+  names is decided by that Pod's grant directory and ACLs.
+
 ## Invariants
 
 1. Every document of the framework lies in `<kp>` (ADR-0035).
@@ -442,11 +482,23 @@ owner's Pod (ADR-0007).
 | `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
+| `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (a second Pod for a WebID, a Pod root that is no address as above, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed; specification 1.4) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
 
 ## Open points
+
+- **Assumption** (the proposed ADR-0055, to confirm in the review of
+  its pull request): the name `sources.ttl` and the terms `kp:source`,
+  `kp:sourceOwner` and `kp:sourcePod`; entries as blank nodes, so that
+  no handle reaches the agents; an entry for every contact whose Pod
+  was confirmed (alternative: only for a contact the owner chose to
+  read from, ADR-0055, Open points); a missing list is no warning, an
+  unusable one is `sources-unusable` and reads no Pod of others
+  (alternative: skip only the entry that is wrong); `kp init` does not
+  create the list.
 
 - Proposals of a new topic are kept nowhere in the Pod in the
   prototype; they stand only in the result of `remember` (ADR-0040; specification 1.4).
