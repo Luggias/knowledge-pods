@@ -196,8 +196,8 @@ there until the owner sets the same value with `kp config set`.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. How the grants of the sharing record follow a rename is task 5.6 (ADR-0054, Open points). When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
-| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back; before that entry, every grant of the topic in the sharing record leaves it as a removal does ("How an entry is kept"; ADR-0054, proposed). A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
+| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. Until task 5.6 specifies how the grants of the sharing record follow a rename (ADR-0054, Open points), a topic with a grant in the record is refused with `rename-has-grants`; the owner removes its readers first. When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. Before the container is removed, every grant of the topic leaves the sharing record as a removal does, steps 1 to 5 ("How an entry is kept"; ADR-0054, proposed), and the topic's entry then names no individual reader. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md` |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
@@ -279,7 +279,9 @@ can finish what a stopped one began and the entry can be counted.
 - **A first reader.** A grant is a topic's first reader when the
   topic's ACL grants nobody but the owner and the owner's agents at
   the run that writes it; for that grant the review before the first
-  reader runs (ADR-0014).
+  reader runs (ADR-0014). A later run tells it by the record: no other
+  grant of the topic is `granted`, and the ACL grants nobody but this
+  contact, the owner and the owner's agents.
 - **Adding a reader** (`kp share add --contact`): (1) the grant enters
   the record as `adding`; (2) the entry is set to the record's count,
   unless it is "readers not known";
@@ -298,7 +300,8 @@ can finish what a stopped one began and the entry can be counted.
   (ADR-0014), which asks only about items not released yet. Where it
   cannot ask (no terminal, or a command that is not `kp share add` for
   that grant or `kp sync`), it stops after step 6, reports the grant
-  as `addition-unfinished`, and the command goes on. One whose ACL
+  as `review-unfinished` (the reader reads; the review before the first
+  reader is not finished), and the command goes on. One whose ACL
   does not grant the contact yet is completed only by `kp share add`
   for the same contact and topic: for the topic's first reader the
   review starts again at its step 1 (ADR-0014), otherwise the run goes
@@ -350,7 +353,7 @@ can finish what a stopped one began and the entry can be counted.
   `kp contact add <webid> --confirm-default-agent <webid>` replaces,
   `kp contact add <webid> --remove-old-agent` removes. Replacing: (1)
   the address book names the new agent; (2) the new agent enters each
-  of the contact's grants; (3) each ACL that grants the contact's
+  of the contact's grants that is not `removing`; (3) each ACL that grants the contact's
   WebID, for a grant `granted` or `adding`, grants it too, read back;
   a grant whose ACL does not grant the contact's WebID only names it,
   until `kp share add` completes the grant; a grant `removing` gets
@@ -369,7 +372,7 @@ can finish what a stopped one began and the entry can be counted.
   address book names no default agent for the contact, and
   `kp share add` for that contact is refused with `no-default-agent`
   until one is confirmed. A profile that cannot be read is reported
-  (`profile-unreadable`), and the contact gets nothing new until it can
+  (`contact-profile-unreadable`), and the contact gets nothing new until it can
   be read.
 - **The owner's agents** are those whose agent document passes the
   check of specification 1.3 for the owner's WebID, whatever block of
@@ -389,8 +392,11 @@ can finish what a stopped one began and the entry can be counted.
   with the group documents (ADR-0009); task 5.6 restates this rule for
   them.
 - **A missing ACL.** A topic's ACL is missing when it is absent while
-  the topic is on the list of shared topics or the record holds any
-  grant for it; a topic never shared has none (specification 1.2).
+  the record holds a grant `granted` or `removing` for the topic, and
+  the topic is in the topic list and not being removed; a topic never
+  shared, or in a review not finished, has none yet (specification
+  1.2). The run writes a missing ACL before it completes any grant,
+  and a removal's step 2 writes nothing on an absent ACL.
   Then the topic inherits
   the ACL of `memory/`, so only the owner and the owner's agents read
   it. Before the run writes the ACL again, without its block for
@@ -598,8 +604,10 @@ content. Examples:
 | A topic's ACL grants a mode to someone the sharing record holds no grant for, the owner and the owner's agents aside (or to a class, a foreign group, an origin) | `readers-not-known` | A report: names the topic, and that the question now says "shared, readers not known" | 0 |
 | A grant `granted` that lacks the default agent the address book names, or names that agent while its ACL does not grant it | `replacement-unfinished` | A report: "amelia's new default agent is not in effect in 2 topics; run `kp contact add` with `--confirm-default-agent`." | 0 |
 | `kp share add --contact` for a contact whose default agent was removed and none confirmed since | `no-default-agent` | "amelia has no confirmed default agent; confirm one with `kp contact add --confirm-default-agent`." | 1 |
-| A contact's profile cannot be read | `profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
+| A contact's profile cannot be read | `contact-profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
 | An agent the removal of a contact cannot check, since its agent document cannot be read | `agent-not-checked` | A report: names the topic and whether the agent was removed or kept | 0 |
+| `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |
+| A first reader's grant `adding` whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
@@ -650,7 +658,8 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   pull request): three tries of a conditional write; the codes
   `shared-list-busy`, `default-agent-changed`, `readers-not-known`,
   `replacement-unfinished`, `agent-not-checked`, `no-default-agent`,
-  `profile-unreadable` and
+  `contact-profile-unreadable`, `review-unfinished`, `rename-has-grants`, the message of
+  `addition-unfinished` for an individual reader and its exit 0, and
   `role-agents-later` and their messages; the flag `--remove-old-agent`
   of `kp contact add`; `If-None-Match: *` for a new
   address book or record.

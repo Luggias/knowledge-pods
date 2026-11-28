@@ -9,7 +9,8 @@ read_when:
 
 > **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0017 are
 > accepted.
-> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
+> ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed,
+> as is ADR-0054 (the sharing record), named where it applies;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -100,7 +101,8 @@ A stop at any step is completed on the next run, starting again at step
 2 (ADR-0009). For an individual reader (ADR-0054, proposed), a stop
 before step 6 is completed only when the owner names the reader again
 (`kp share add`); a stop after it is completed by any run, which first
-runs step 7 and then starts again at step 2.
+runs step 7 and then starts again at step 2, or, where it cannot ask,
+stops after step 7 and reports the review as not finished.
 
 ## Changing a group
 
@@ -147,11 +149,14 @@ Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
 
 ## Each run of the owner tool
 
-Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042.
+Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042 and by
+ADR-0054 (proposed).
 
 1. Complete removals that stopped half-way; ask the owner again
    before completing a change that stopped half-way and would add a
-   reader.
+   reader. An individual grant that stopped before its ACL write is
+   not asked: only the owner naming the reader again completes it
+   (ADR-0054, proposed).
 2. Compare group blocks with group documents.
 3. Compare grant directories and the list of shared topics with the
    ACLs; report a shared topic missing from the list.

@@ -88,7 +88,7 @@ review on cases the specification must handle. Lukas chose it on
   asking; then the review again from its step 1 (ADR-0014), which asks
   only about items not released yet, before the grant becomes
   `granted`. Where it cannot ask, it stops after that last step and
-  reports the grant as an addition not finished. "Any run" is the
+  reports it as a review not finished. "Any run" is the
   comparison of ADR-0009 that every command changing access runs
   first, and `kp sync`. It completes every removal before anything
   else, never completes a grant the command itself removes, and no
@@ -117,7 +117,7 @@ review on cases the specification must handle. Lukas chose it on
   a removal stopped at any step still has its grant `removing`, and any
   run finishes it; no run lowers an entry for a reader it did not
   itself just take out of the ACL (ADR-0044, invariant 1). Removing a
-  topic removes its grants this way before its entry leaves the list.
+  topic removes its grants this way before its container is removed.
 - A grant names every agent of the contact that the ACL grants or is
   about to grant. When a contact's default agent changes, the owner
   confirms removing the old agent or replacing it (ADR-0009; removing
@@ -142,8 +142,9 @@ review on cases the specification must handle. Lukas chose it on
   review before the first reader when the ACL grants nobody yet
   (ADR-0009). A grant `removing` is not written back. The grant
   directories are rewritten with the ACL. A topic's ACL counts as
-  missing when it is absent while the topic is on the list of shared
-  topics or the record holds any grant for it.
+  missing when it is absent while the record holds a grant `granted`
+  or `removing` for it, and the topic is not being removed; a run
+  writes a missing ACL before it completes any grant.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
 - Groups keep their group document as the record (ADR-0009); this
