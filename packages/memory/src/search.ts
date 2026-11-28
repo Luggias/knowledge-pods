@@ -21,6 +21,21 @@ const tokenize = MiniSearch.getDefault("tokenize") as (
 ) => string[];
 
 /**
+ * How many distinct terms a query may hold (specification 1.4). Every
+ * term is matched by prefix and fuzzily, so the work grows with the
+ * terms; the query comes from the model.
+ */
+export const maxQueryTerms = 64;
+
+/**
+ * The distinct terms of a query, as the search matches them: split as
+ * the items are, lower case, diacritics removed, each once.
+ */
+export function queryTerms(query: string): string[] {
+  return [...new Set(tokenize(query).map(term).filter(Boolean))];
+}
+
+/**
  * The identifiers of the items that match `query`, best first, at most
  * `limit`; of two that match equally well, the one given first.
  */
@@ -49,9 +64,8 @@ export function search(
   const position = new Map(items.map((item, at) => [item.identifier, at]));
   // Each term once: a query that repeats a term costs its matching
   // again for nothing, and the query comes from the model.
-  const terms = new Set(tokenize(query).map(term).filter(Boolean));
   return index
-    .search([...terms].join(" "))
+    .search(queryTerms(query).join(" "))
     .map((hit) => ({ id: String(hit.id), score: hit.score }))
     .sort(
       (a, b) => b.score - a.score || position.get(a.id)! - position.get(b.id)!,
