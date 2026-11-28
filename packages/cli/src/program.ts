@@ -89,7 +89,9 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
     if (
       parsed.username !== "" ||
       parsed.password !== "" ||
-      (key === "pod" && (parsed.search !== "" || parsed.hash !== ""))
+      // After normalising, `?` and `#` are only delimiters; the parser
+      // reports an empty query or fragment as none but keeps the sign.
+      (key === "pod" && (value.includes("?") || value.includes("#")))
     )
       throw new CliError(
         "start-value-invalid",

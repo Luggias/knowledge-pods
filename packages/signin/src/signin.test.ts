@@ -154,7 +154,8 @@ test("names an issuer without the control characters it holds", async () => {
   const error = await errorOf(signIn(path));
   expect(error.code).toBe("server-unreachable");
   expect(error.message).not.toContain("\u001b");
-  expect(error.message).toContain("the issuer may be wrong");
+  // It names where the issuer came from.
+  expect(error.message).toContain(`the issuer in ${path} may be wrong`);
 });
 
 // Root reads every file, so the permissions cannot make it fail.

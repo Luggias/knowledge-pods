@@ -131,7 +131,7 @@ async function connect(
     if (how === "no-answer")
       throw new SignInError(
         "server-unreachable",
-        `The Solid server at ${clean(credentials.issuer)} did not answer; it may be down, or the issuer may be wrong. Try again later.`,
+        `The Solid server at ${clean(credentials.issuer)} did not answer; it may be down, or the issuer in ${path} may be wrong. Try again later.`,
       );
     const detail = error instanceof Error ? error.message : String(error);
     throw new SignInError(

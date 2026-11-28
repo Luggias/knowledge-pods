@@ -173,6 +173,16 @@ test.each([
     { status: "no-issuer" },
   ],
   [
+    "an issuer named for another subject only",
+    "<#friend> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://other.example/> .",
+    { status: "no-issuer" },
+  ],
+  [
+    "one issuer named under two spellings of the WebID",
+    "<#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://idp.example/> .\n<HTTP://127.0.0.1:PORT/profile#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://IDP.example/> .",
+    { status: "ok", issuer: "https://idp.example/" },
+  ],
+  [
     "the WebID as its subject, written otherwise than the URL parser writes it",
     "<HTTP://127.0.0.1:PORT/profile#me> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://idp.example/> .",
     { status: "ok", issuer: "https://idp.example/" },

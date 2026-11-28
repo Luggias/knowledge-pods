@@ -721,3 +721,23 @@ test.each([
   expect((error as TypeError).message).not.toContain("secret-key");
   expect(sent).toBe(false);
 });
+
+test.each([["?"], ["#"]])(
+  "a Pod root that ends in a bare %s is refused before anything is sent",
+  async (end) => {
+    // The URL parser reports an empty query or fragment, but keeps the
+    // sign, so the app folder would land in it.
+    let sent = false;
+    const spy: typeof fetch = () => {
+      sent = true;
+      return Promise.reject(new Error("not expected"));
+    };
+    await expect(
+      setUpPod(spy, {
+        pod: `https://pod.example/julia/${end}`,
+        owner: "https://pod.example/julia/profile/card#me",
+      }),
+    ).rejects.toThrow(TypeError);
+    expect(sent).toBe(false);
+  },
+);

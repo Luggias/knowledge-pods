@@ -735,6 +735,8 @@ test.each([
   ],
   ["a Pod with a query", { pod: "https://pod.example/julia/?hunter2" }],
   ["a Pod with a fragment", { pod: "https://pod.example/julia/#hunter2" }],
+  ["a Pod that ends in a bare ?", { pod: "https://pod.example/hunter2/?" }],
+  ["a Pod that ends in a bare #", { pod: "https://pod.example/hunter2/#" }],
 ])("%s cannot be used, and is not shown", async (_, values) => {
   const h = harness({
     config: {

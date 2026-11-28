@@ -158,12 +158,14 @@ its key. The memory server reads the same file (specification 1.4).
 `kp config set` refuses any key not in this table.
 
 Every reader of these values, the commands and the memory server,
-uses `webid` and `pod` as the URL parser writes them (WHATWG URL): a
-host in capitals or a default port names the same address, a tab or a
-line break is removed, and another control or direction character is
-percent-encoded, before the value is compared, stored or shown. A
-`webid` or `pod` with a user name or a password, and a `pod` with a
-query or a fragment, cannot be used.
+uses `webid` and `pod` as the URL parser writes them (WHATWG URL),
+before the value is compared, stored or shown: a host in capitals or a
+default port names the same address; spaces and control characters at
+either end, and a tab or a line break anywhere, are removed; another
+control or direction character is percent-encoded in the path and the
+fragment, and makes the value unusable in the host. A `webid` or `pod`
+with a user name or a password, and a `pod` with a query or a fragment,
+even an empty one (a bare `?` or `#`), cannot be used.
 
 `kp config set classification.endpoint` and `classification.model`
 write the value both into the local file and into the preferences
