@@ -282,6 +282,7 @@ in the text; they decide which line is used:
 | Warning | Sentence |
 |---|---|
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
+| `topic-folder-missing` | `A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.` |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |

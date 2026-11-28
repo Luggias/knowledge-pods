@@ -199,6 +199,24 @@ describe("remember as a tool", () => {
     ]);
   });
 
+  it("says in a sentence that an item was held back because its topic has no container", async () => {
+    const client = await connect({
+      remember: answering(
+        ok([{ ...fact, state: "waiting" }], ["topic-folder-missing"]),
+      ),
+    });
+
+    const result = await client.callTool({
+      name: "remember",
+      arguments: { content: fact.content },
+    });
+
+    const sentence =
+      "A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.";
+    expect(result.structuredContent).toMatchObject({ notes: [sentence] });
+    expect(text(result).split("\n").at(-1)).toBe(sentence);
+  });
+
   it("returns an error of remember as code and message, without structured content", async () => {
     const client = await connect({
       remember: answering({
