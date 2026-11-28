@@ -20,5 +20,13 @@ export default defineConfig({
     include: ["packages/*/src/**/*.test.ts", "test/**/*.test.ts"],
     // One fresh Solid server per test run (ADR-0021).
     globalSetup: ["./test/solid-server.ts"],
+    // Every test file shares that one server. A test that sets up a Pod
+    // makes some thirty requests and takes a second or two alone, but in
+    // a full run it took three to eight times as long and crossed
+    // Vitest's default of 5 s, in one file after another (pod-setup in
+    // #175, the agents in #179, the command line in #180, grant
+    // directories and preferences after them). One bound for all files,
+    // instead of one per file.
+    testTimeout: 20_000,
   },
 });
