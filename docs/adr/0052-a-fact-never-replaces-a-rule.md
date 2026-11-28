@@ -8,7 +8,7 @@ read_when:
 
 # 0052. A fact never replaces a rule
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none (Amelia's review note on PR #155)

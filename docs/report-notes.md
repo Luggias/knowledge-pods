@@ -606,7 +606,7 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
-- A fact never replaces a rule (ADR-0052, proposed; Amelia's review
+- A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,
   2026-11-28): ADR-0029 made sure that nothing becomes a rule without
   the owner, but a semantic item naming a rule in `supersedes` could

@@ -21,8 +21,8 @@ ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
 task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
-item without a topic) and ADR-0046 (`aboutOtherPerson`), all
-accepted; and ADR-0052 (a fact never replaces a rule), proposed.
+item without a topic), ADR-0046 (`aboutOtherPerson`) and ADR-0052 (a
+fact never replaces a rule), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -185,7 +185,7 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
-   never replaces a procedural one (ADR-0052, proposed). An item without a topic is only
+   never replaces a procedural one (ADR-0052). An item without a topic is only
    added: the check has no topic container to compare it with. Until
    that check exists (task 5.3), facts of one call with the same
    `content` are written once, the first.

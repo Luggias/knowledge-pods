@@ -27,7 +27,8 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    For every fact:
 3. Memory server: looks for similar valid items in the topic container
    (ADR-0017) and lets the LLM decide: add, replace, or nothing. An
-   episodic item is never replaced, only added (ADR-0029).
+   episodic item is never replaced, only added (ADR-0029), and an item
+   that is not procedural never replaces a procedural one (ADR-0052).
 4. Memory server (default or role agent): reads the list of shared
    topics. If it cannot, every topic counts as shared.
 5. Memory server: chooses the container.
@@ -63,7 +64,9 @@ Decided in ADR-0012, ADR-0017, ADR-0029.
    it was given.
 3. Memory server: keeps only the containers of the named topics, if any.
 4. Memory server: lists the containers and fetches every item.
-5. Memory server: drops replaced and withdrawn items.
+5. Memory server: drops replaced and withdrawn items; a `supersedes`
+   link from an item that is not procedural to a procedural one has
+   no effect (ADR-0052).
 6. Memory server: returns all items if they are few, or the best matches
    of a full-text search; own items and items of others apart, items of
    others marked as data with author, Pod and `onwardSharing`. Own
@@ -120,7 +123,7 @@ Decided in ADR-0015.
 
 ## Replacing, withdrawing, deleting
 
-Decided in ADR-0016.
+Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
 
 - Replace: a new item with `supersedes`, written by `remember` (above).
   The old one stays; it is no longer valid for a reader who can read the
