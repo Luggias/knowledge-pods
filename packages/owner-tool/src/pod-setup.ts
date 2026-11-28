@@ -6,7 +6,14 @@
 // changed: every write is conditional on the resource being absent, so
 // a second run writes nothing. The agents' rights are entered when an
 // agent is created (specification 1.3, step 8), not here.
-import { aclAddress, read, write, type Refusal } from "@knowledge-pods/core";
+import {
+  aclAddress,
+  notInIri,
+  read,
+  webId,
+  write,
+  type Refusal,
+} from "@knowledge-pods/core";
 import {
   DataFactory,
   Parser,
@@ -16,7 +23,6 @@ import {
   type Quad_Object,
   type Quad_Subject,
 } from "n3";
-import { notInIri, webId } from "./iri.js";
 
 export interface PodSetupOptions {
   /** The Pod's root, ending with a slash; the app folder lies in it. */

@@ -285,3 +285,12 @@ test("an #agents block that governs another container is not used", async () => 
     { status: "agents-block-differs", at: url },
   );
 });
+
+test.each([
+  ["a bare question mark", "https://pod.example/julia/knowledge-pods/?"],
+  ["a bare hash", "https://pod.example/julia/knowledge-pods/#"],
+  ["a query", "https://pod.example/julia/knowledge-pods/?a=b"],
+  ["another last segment", "https://pod.example/julia/other/"],
+])("an app folder with %s is refused", (_, kp) => {
+  expect(() => agentWebId(kp, "default")).toThrow(TypeError);
+});
