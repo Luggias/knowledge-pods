@@ -235,7 +235,7 @@ written, not added afterwards.
 | Part | Blocked by | Issue |
 |---|---|---|
 | Classification by a model (5.2) | ADR-0056 accepted | #67 |
-| Evaluation (5.4a to 5.4f) | ADR-0056 accepted for the classifier; the other models it calls (scenario writing, the reader's agent, the judge) and their cost | #EVAL |
+| Evaluation (5.4a to 5.4f) | ADR-0056 accepted for the classifier; the other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
 | Recording of the video (D.4) | Task 5.2, after ADR-0056 is accepted | #67 |
 
