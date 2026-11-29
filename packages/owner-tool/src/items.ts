@@ -1,0 +1,259 @@
+// The owner's decision on one item, found by its identifier alone
+// (`kp item release <id>`, `kp item keep-private <id>`; specification
+// 1.5, "Items"; ADR-0014, ADR-0015, ADR-0045). An item in a topic is one
+// the review before the first reader lists: released where it lies, or
+// moved to /memory/private/ as declined (share.ts). An item waiting in
+// /memory/private/ is moved into its topic on release, marked released
+// only if the topic is shared, or stays there marked declined.
+import {
+  isTopicIdentifier,
+  itemFileName,
+  list,
+  parseItem,
+  parseTopicList,
+  read,
+  remove,
+  write,
+  type MemoryItem,
+} from "@knowledge-pods/core";
+import { keepPrivate, releaseItem, type ShareStop } from "./share.js";
+import { readSharedTopicsList } from "./sharing.js";
+
+const jsonLd = "application/ld+json";
+const turtleType = "text/turtle";
+
+export type FoundItem =
+  | {
+      status: "ok";
+      place: "topic";
+      topic: string;
+      url: string;
+      item: MemoryItem;
+      etag: string | null;
+    }
+  | {
+      status: "ok";
+      place: "private";
+      url: string;
+      item: MemoryItem;
+      etag: string | null;
+    };
+
+export type FindItemResult =
+  | FoundItem
+  | { status: "not-found" }
+  /** The document fails a check of specification 1.1. */
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+export type ReleaseByIdResult =
+  | {
+      status: "released";
+      topic: string;
+      /** Marked released: the topic has readers, or a review lists it. */
+      marked: boolean;
+    }
+  | { status: "not-found" }
+  | { status: "item-without-topic" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+export type KeepPrivateByIdResult =
+  | { status: "kept-private" }
+  | { status: "not-found" }
+  | { status: "item-without-topic" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+const stopped = (
+  at: string,
+  answer: { status: string; httpStatus?: number },
+): ShareStop => ({
+  status: "stopped",
+  at,
+  reason:
+    answer.httpStatus === undefined
+      ? answer.status
+      : `${answer.status} ${answer.httpStatus.toString()}`,
+});
+
+// Two JSON documents alike, whatever the order of their keys.
+function sameJson(a: string, b: string): boolean {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .sort(([x], [y]) => x.localeCompare(y))
+              .map(([k, v]) => [k, sorted(v)]),
+          )
+        : value;
+  try {
+    return (
+      JSON.stringify(sorted(JSON.parse(a))) ===
+      JSON.stringify(sorted(JSON.parse(b)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function readAt(
+  fetchFn: typeof fetch,
+  url: string,
+): Promise<
+  | { status: "ok"; item: MemoryItem; etag: string | null }
+  | { status: "not-found" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop
+> {
+  const got = await read(fetchFn, url, { accept: jsonLd });
+  if (got.status === "not-found") return { status: "not-found" };
+  if (got.status !== "ok") return stopped("item", got);
+  const parsed = parseItem(got.body, url);
+  if (!parsed.ok) return { status: "item-invalid", error: parsed.error };
+  return { status: "ok", item: parsed.item, etag: got.etag };
+}
+
+/**
+ * Finds an item by its identifier: waiting in /memory/private/ first,
+ * then in each topic container. The identifier must be a lowercase
+ * urn:uuid (specification 1.1); anything else is thrown before anything
+ * is read.
+ */
+export async function findItem(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+): Promise<FindItemResult> {
+  const file = itemFileName(identifier);
+  const memory = `${kp}memory/`;
+  const inPrivate = await readAt(fetchFn, `${memory}private/${file}`);
+  if (inPrivate.status === "ok")
+    return { ...inPrivate, place: "private", url: `${memory}private/${file}` };
+  if (inPrivate.status !== "not-found") return inPrivate;
+  const listed = await list(fetchFn, memory);
+  if (listed.status !== "ok") return stopped("item", listed);
+  for (const member of listed.members) {
+    const topic = member.slice(memory.length, -1);
+    if (!member.endsWith("/") || !isTopicIdentifier(topic)) continue;
+    const url = `${member}${file}`;
+    const found = await readAt(fetchFn, url);
+    if (found.status === "ok") return { ...found, place: "topic", topic, url };
+    if (found.status !== "not-found") return found;
+  }
+  return { status: "not-found" };
+}
+
+async function topicOnList(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<boolean | ShareStop> {
+  const url = `${kp}settings/topics.ttl`;
+  const got = await read(fetchFn, url, { accept: turtleType });
+  if (got.status !== "ok") return stopped("topics", got);
+  const parsed = parseTopicList(got.body, url);
+  if (parsed.status !== "ok")
+    return stopped("topics", { status: "topics-invalid" });
+  return parsed.topics.some((t) => t.identifier === topic);
+}
+
+/**
+ * Releases an item (`kp item release <id>`, ADR-0015). One in a topic is
+ * marked released where it lies; one waiting in /memory/private/ moves
+ * into its topic, written there first and deleted here after, marked
+ * released only if the topic is on the list of shared topics (a release
+ * covers a topic's readers, ADR-0014).
+ */
+export async function releaseById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+): Promise<ReleaseByIdResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  if (found.place === "topic") {
+    const done = await releaseItem(fetchFn, {
+      kp,
+      topic: found.topic,
+      identifier,
+    });
+    return done.status === "released"
+      ? { status: "released", topic: found.topic, marked: true }
+      : done;
+  }
+  const topic = found.item.topic;
+  if (topic === undefined) return { status: "item-without-topic" };
+  const known = await topicOnList(fetchFn, kp, topic);
+  if (typeof known !== "boolean") return known;
+  if (!known) return stopped("release", { status: "topic-unknown" });
+  const shared = await readSharedTopicsList(fetchFn, kp);
+  // A list that cannot be read marks nothing released: the review asks
+  // again rather than once too seldom.
+  const marked =
+    shared.status === "ok" && shared.entries.some((e) => e.topic === topic);
+  const moved: MemoryItem = { ...found.item };
+  delete moved.confirmation;
+  delete moved.releasedAt;
+  if (marked) moved.releasedAt = new Date().toISOString();
+  const body = JSON.stringify(moved);
+  const target = `${kp}memory/${topic}/${itemFileName(identifier)}`;
+  const written = await write(fetchFn, target, body, {
+    contentType: jsonLd,
+    ifNoneMatch: "*",
+  });
+  if (written.status !== "written" && written.status !== "changed-elsewhere")
+    return stopped("release", written);
+  const back = await read(fetchFn, target, { accept: jsonLd });
+  if (back.status !== "ok") return stopped("release", back);
+  // There already: from a run that stopped after this write, or
+  // something else, which is never overwritten.
+  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+    return stopped("release", { status: "target-exists" });
+  const gone = await remove(
+    fetchFn,
+    found.url,
+    found.etag === null ? {} : { ifMatch: found.etag },
+  );
+  if (gone.status !== "deleted" && gone.status !== "not-found")
+    return stopped("release", gone);
+  return { status: "released", topic, marked };
+}
+
+/**
+ * Declines an item (`kp item keep-private <id>`, ADR-0014): one in a
+ * topic moves to /memory/private/ as declined; one waiting there stays,
+ * marked declined, on the version read.
+ */
+export async function keepPrivateById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+): Promise<KeepPrivateByIdResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  if (found.place === "topic") {
+    const done = await keepPrivate(fetchFn, {
+      kp,
+      topic: found.topic,
+      identifier,
+    });
+    return done.status === "moved" ? { status: "kept-private" } : done;
+  }
+  // A declined item must have a topic (ADR-0045).
+  if (found.item.topic === undefined) return { status: "item-without-topic" };
+  if (found.item.confirmation === "declined") return { status: "kept-private" };
+  if (found.etag === null)
+    return stopped("keep-private", { status: "no-version" });
+  const written = await write(
+    fetchFn,
+    found.url,
+    JSON.stringify({ ...found.item, confirmation: "declined" }),
+    { contentType: jsonLd, ifMatch: found.etag },
+  );
+  return written.status === "written"
+    ? { status: "kept-private" }
+    : stopped("keep-private", written);
+}
