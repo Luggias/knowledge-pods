@@ -1060,6 +1060,7 @@ const sharingCodes = new Set([
   "removal-not-finished",
   "grant-invalid",
   "topic-unknown",
+  "topic-folder-missing",
 ]);
 
 // The messages of the Errors table (specification 1.5) for the stops of
@@ -1082,7 +1083,10 @@ const stopMessages: Record<string, string> = {
     "The topic's ACL grants more than reading where the contact would go; nothing is granted.",
   "removal-not-finished":
     "A removal of this contact from the topic is not finished; run kp share remove first.",
-  "topic-unknown": "The item's topic is not on your topic list.",
+  "topic-unknown":
+    "The item's topic is not on your topic list, or is being renamed.",
+  "topic-folder-missing":
+    "The item's topic has no container. Run kp init to set the Pod up again.",
   "shared-list-busy":
     "The sharing record or the list of shared topics kept changing; run the command again.",
   "changed-elsewhere": "Changed on another device; run the command again.",

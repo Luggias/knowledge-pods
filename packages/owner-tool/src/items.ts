@@ -121,13 +121,25 @@ export async function isOwnersTopic(
   kp: string,
   topic: string,
 ): Promise<boolean | ShareStop> {
+  const listed = await listedTopic(fetchFn, kp, topic);
+  return typeof listed === "object" && "status" in listed
+    ? listed
+    : listed !== undefined;
+}
+
+// The topic as the owner's topic list names it, if it does.
+async function listedTopic(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<{ renamed: boolean } | undefined | ShareStop> {
   const url = `${kp}settings/topics.ttl`;
   const got = await read(fetchFn, url, { accept: turtleType });
   if (got.status !== "ok") return stopped("topics", got);
   const parsed = parseTopicList(got.body, url);
   if (parsed.status !== "ok")
     return stopped("topics", { status: "topics-invalid" });
-  return parsed.topics.some((t) => t.identifier === topic);
+  return parsed.topics.find((t) => t.identifier === topic);
 }
 
 /**
@@ -165,9 +177,19 @@ export async function releaseById(
   }
   const topic = found.item.topic;
   if (topic === undefined) return { status: "item-without-topic" };
-  const known = await isOwnersTopic(fetchFn, kp, topic);
-  if (typeof known !== "boolean") return known;
-  if (!known) return stopped("release", { status: "topic-unknown" });
+  // As remember and promote: never into a topic whose rename is pending
+  // (ADR-0041), nor into one whose container is missing, which the
+  // server would make without an ACL of its own (specification 1.2).
+  const listed = await listedTopic(fetchFn, kp, topic);
+  if (listed !== undefined && "status" in listed) return listed;
+  if (listed === undefined || listed.renamed)
+    return stopped("release", { status: "topic-unknown" });
+  const folder = await read(fetchFn, `${kp}memory/${topic}/`, {
+    accept: turtleType,
+  });
+  if (folder.status === "not-found")
+    return stopped("release", { status: "topic-folder-missing" });
+  if (folder.status !== "ok") return stopped("release", folder);
   const shared = await readSharedTopicsList(fetchFn, kp);
   // A list that cannot be read marks nothing released: the review asks
   // again rather than once too seldom.

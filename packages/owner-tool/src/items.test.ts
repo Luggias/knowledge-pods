@@ -391,3 +391,48 @@ test("a private item a hand edit marked released is kept private as a valid item
   expect(after?.confirmation).toBe("declined");
   expect(after?.releasedAt).toBeUndefined();
 });
+
+// ---- from Amelia's review of #197
+
+test("a waiting item is not released into a topic whose rename is pending", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+  });
+  const patch = await owner.fetch(`${kp}settings/topics.ttl`, {
+    method: "PATCH",
+    headers: { "content-type": "text/n3" },
+    body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>. @prefix kp: <https://knowledge-pods.example/vocab#>. _:p a solid:InsertDeletePatch; solid:inserts { <#work> kp:renamedTo <#job>. }.`,
+  });
+  await patch.body?.cancel();
+  expect(patch.ok).toBe(true);
+
+  expect(await releaseById(owner.fetch, kp, id)).toMatchObject({
+    status: "stopped",
+    reason: "topic-unknown",
+  });
+  expect((await stored(kp, "private", id))?.confirmation).toBe("waiting");
+});
+
+test("a waiting item is not released into a topic whose container is missing", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+  });
+  const gone = await owner.fetch(`${kp}memory/work/`, { method: "DELETE" });
+  await gone.body?.cancel();
+  expect(gone.ok).toBe(true);
+
+  expect(await releaseById(owner.fetch, kp, id)).toMatchObject({
+    status: "stopped",
+    reason: "topic-folder-missing",
+  });
+  expect((await stored(kp, "private", id))?.confirmation).toBe("waiting");
+  const folder = await owner.fetch(`${kp}memory/work/`);
+  await folder.body?.cancel();
+  expect(folder.status).toBe(404);
+});

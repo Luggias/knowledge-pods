@@ -697,6 +697,7 @@ content. Examples:
 | Step 6 could not move what arrived, and the contact could not be taken out of the ACL again | `withdraw-failed` | "The reader may read what arrived during the review; run the command again." | 1 |
 | `kp share add` for a contact whose removal from the topic is not finished | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
 | A grant in the sharing record names the owner as contact (a hand edit) | `grant-invalid` | A report: names the topic; the run goes on with the other grants | 0 |
+| `kp item release` of a waiting item whose topic has no container (specification 1.2); a topic whose rename is pending is `topic-unknown` (ADR-0041) | `topic-folder-missing` | "The item's topic has no container. Run `kp init` to set the Pod up again." Nothing is moved | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
 | A topic not on the owner's list | `topic-unknown` | "No topic project-y. See `kp topic list`." | 1 |
