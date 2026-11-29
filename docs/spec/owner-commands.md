@@ -191,8 +191,8 @@ its key. The memory server reads the same file (specification 1.4).
 | `webid` | `KP_WEBID` | The owner's WebID | Every command |
 | `pod` | `KP_POD` | The Pod's root, whose app folder is used | Every command |
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
-| `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification (ADR-0013) | Memory server, `kp remember`, `kp promote` |
-| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model | As above |
+| `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | URL of the classification, an OpenAI-compatible API (ADR-0013, ADR-0056); the documented setup is Ollama on this machine, `http://localhost:11434/v1` | Memory server, `kp remember`, `kp promote` |
+| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen2.5:14b` (ADR-0056) | As above |
 | `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 
@@ -234,6 +234,9 @@ document in the Pod, signed in as the person, since the memory server
 holds every item back while the two differ (ADR-0039). A
 variable that overrides one of them on a machine has the same effect
 there until the owner sets the same value with `kp config set`.
+`kp config set classification.endpoint` with an address not on this
+machine says that the content of every `remember` will be sent there,
+to the provider of that address (ADR-0056).
 
 ## Agents (specification 1.3)
 

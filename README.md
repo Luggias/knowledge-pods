@@ -96,6 +96,11 @@ instruction guides the model and enforces nothing.
 The memory server reads your preferences (the limits of `recall`, the
 classification) and your start values (`config.json`, the `KP_*`
 variables) once, when the harness starts it (specification 1.4).
+The classification runs on a model you choose; the documented one is
+local, through Ollama (`ollama pull qwen2.5:14b`, ADR-0056), so your
+memory never leaves your machine. A hosted model works too, with its
+key in `KP_CLASSIFICATION_KEY`; it then sees everything you
+remember.
 After you change either, restart the server, for example by starting
 a new Claude Code session.
 

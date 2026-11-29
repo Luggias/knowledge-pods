@@ -656,6 +656,18 @@ levels, worked out in ADR-0006:
   writing it back would give access without a current yes (ADR-0042).
   A case where a specification turned out to need an architecture
   decision, found by reviews.
+- A local model classifies by default (ADR-0056, proposed; #67,
+  2026-11-29): the classification runs on any OpenAI-compatible
+  endpoint the user configures, as ADR-0013 allows, and the project
+  documents, tests and uses a local `qwen2.5:14b` through Ollama, at
+  no cost and without memory content leaving the machine. Amelia
+  measured two local models on 18 invented sentences, three runs each
+  (#67): the 14B model got every topic right, 89% of "about another
+  person", gave no unusable answer and the same answer in every run,
+  with one unsafe error. Lukas asked that users can choose a hosted
+  model with their own key as well; the key stays a variable. Limits to
+  state: a small measurement on one machine; only the documented model
+  is tested; a hosted provider sees every `remember`.
 
 ## Rejected alternatives worth a sentence
 
@@ -690,7 +702,7 @@ Current list:
   is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67); reading a `privacy.md`
+  the classification provider (ADR-0013, #67, proposed as ADR-0056); reading a `privacy.md`
   back into the web form (ADR-0024, #65); what differs between the web
   app and the local app (ADR-0009, ADR-0028, #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
