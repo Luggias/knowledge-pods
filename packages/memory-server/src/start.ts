@@ -168,7 +168,15 @@ async function afterSignIn(
       ),
     promote: (args) =>
       track(
-        promote({ fetch: session.fetch, appFolder, classifierMismatch }, args),
+        promote(
+          {
+            fetch: session.fetch,
+            appFolder,
+            classifierMismatch,
+            owner: values.webid,
+          },
+          args,
+        ),
       ),
     recallSettings: preferences.settings,
     startWarnings: preferences.warnings,

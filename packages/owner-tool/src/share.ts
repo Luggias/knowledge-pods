@@ -610,6 +610,7 @@ async function pendingItems(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
+  owner: string,
 ): Promise<{ pending: StoredItem[]; strays: Stray[] } | ShareStop> {
   const found = await itemsOf(fetchFn, kp, topic);
   if ("status" in found) return found;
@@ -617,7 +618,8 @@ async function pendingItems(
   return {
     pending: found.items.filter(
       (s) =>
-        s.item.releasedAt === undefined && meetsRule(s.item, topic, privacy),
+        s.item.releasedAt === undefined &&
+        meetsRule(s.item, topic, privacy, owner),
     ),
     strays: found.strays,
   };
@@ -776,8 +778,9 @@ async function moveArrivals(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
+  owner: string,
 ): Promise<number | ShareStop> {
-  const found = await pendingItems(fetchFn, kp, topic);
+  const found = await pendingItems(fetchFn, kp, topic, owner);
   if ("status" in found) return found;
   for (const stored of found.pending) {
     const moved = await moveToPrivate(fetchFn, kp, stored, "waiting");
@@ -917,8 +920,9 @@ async function sweep(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
+  owner: string,
 ): Promise<ShareStop | null> {
-  const moved = await moveArrivals(fetchFn, kp, topic);
+  const moved = await moveArrivals(fetchFn, kp, topic, owner);
   if (typeof moved !== "number") return moved;
   return withoutSources(fetchFn, kp, topic);
 }
@@ -935,7 +939,12 @@ async function review(
   result: { released: number; keptPrivate: number },
 ): Promise<ShareAddResult | null> {
   // Review steps 2 to 4: items that meet a rule and are not released.
-  const found = await pendingItems(fetchFn, target.kp, target.topic);
+  const found = await pendingItems(
+    fetchFn,
+    target.kp,
+    target.topic,
+    target.owner,
+  );
   if ("status" in found) return found;
   // Nothing that is no item passes the review unasked (fail closed).
   if (found.strays.length > 0)
@@ -1128,7 +1137,12 @@ export async function shareAdd(
       // the ACL write, then a hand edit or a changed agent): what arrived
       // is moved away before anything is asked.
       if ([...granting].some((r) => before.readers.includes(r))) {
-        const moved = await moveArrivals(fetchFn, target.kp, target.topic);
+        const moved = await moveArrivals(
+          fetchFn,
+          target.kp,
+          target.topic,
+          target.owner,
+        );
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
       }
@@ -1150,7 +1164,12 @@ export async function shareAdd(
   // arrived meanwhile and meets a rule is moved away first, before any
   // grant directory names the topic.
   if (firstReader) {
-    const moved = await moveArrivals(fetchFn, target.kp, target.topic);
+    const moved = await moveArrivals(
+      fetchFn,
+      target.kp,
+      target.topic,
+      target.owner,
+    );
     if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
     result.movedAway += moved;
     // What arrived and stays, from a writer that kept its source, loses
@@ -1563,7 +1582,7 @@ export async function completeStopped(
         named.some((r) => state.readers.includes(r)) &&
         isFirstReader(grants, targetOf(g), state, onList)
       ) {
-        const swept = await sweep(fetchFn, options.kp, g.topic);
+        const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
         if (swept !== null) {
           done.stops.push({
             ...nameOf(g),
@@ -1592,7 +1611,7 @@ export async function completeStopped(
       continue;
     }
     if (isFirstReader(grants, targetOf(g), state, onList)) {
-      const swept = await sweep(fetchFn, options.kp, g.topic);
+      const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
       if (swept !== null)
         done.stops.push({
           ...nameOf(g),

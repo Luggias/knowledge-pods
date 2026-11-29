@@ -346,6 +346,23 @@ describe("promote, where an item goes", () => {
     expect(await whereIs(kp, id)).toEqual(["private"]);
   });
 
+  it("an item about the owner is not held for its subject, when the owner's WebID is known (#203)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const owner = "https://pod.example/richard/profile/card#me";
+    const id = await store(kp, "work", {
+      subject: owner,
+      aboutOtherPerson: false,
+    });
+
+    const result = await promote(context(kp, { owner }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
   it("a held item keeps its provenance link until the owner decides", async () => {
     const kp = await setUp({ sharedTopics: shared("product") });
     const id = await store(kp, "private", {

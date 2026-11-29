@@ -52,3 +52,38 @@ test("a confidence at the threshold meets no rule", () => {
 test("without a usable privacy.md every item meets a rule", () => {
   expect(meetsRule(plain, "work", { status: "invalid" })).toBe(true);
 });
+
+// A `subject` other than the owner makes an item about another person
+// (specification 1.1, invariant 11; Lukas, review of #194, #203), also
+// where `aboutOtherPerson` says otherwise.
+const owner = "https://pod.example/richard/profile/card#me";
+
+test("an item whose subject is someone else meets a rule, whatever aboutOtherPerson says", () => {
+  expect(
+    meetsRule(
+      { ...plain, subject: "https://pod.example/jonas/profile/card#me" },
+      "work",
+      privacy,
+      owner,
+    ),
+  ).toBe(true);
+});
+
+test("an item whose subject is the owner meets no rule for that", () => {
+  expect(meetsRule({ ...plain, subject: owner }, "work", privacy, owner)).toBe(
+    false,
+  );
+  // The same WebID written otherwise is still the owner.
+  expect(
+    meetsRule(
+      { ...plain, subject: "HTTPS://POD.EXAMPLE/richard/profile/card#me" },
+      "work",
+      privacy,
+      owner,
+    ),
+  ).toBe(false);
+});
+
+test("without the owner's WebID every subject counts as someone else", () => {
+  expect(meetsRule({ ...plain, subject: owner }, "work", privacy)).toBe(true);
+});

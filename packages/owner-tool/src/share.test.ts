@@ -107,6 +107,7 @@ async function item(
     sensitivity: "low" | "medium" | "high";
     content: string;
     derivedFrom?: string;
+    subject?: string;
   },
 ): Promise<string> {
   const identifier = `urn:uuid:${crypto.randomUUID()}`;
@@ -124,6 +125,7 @@ async function item(
     confidence: 0.9,
     onwardSharing: "allowed",
     aboutOtherPerson: false,
+    ...(values.subject === undefined ? {} : { subject: values.subject }),
     "prov:wasAttributedTo": agents.owner.webId,
     "prov:generatedAtTime": "2026-11-28T10:00:00Z",
     ...(values.derivedFrom === undefined
@@ -240,6 +242,27 @@ test("an item that meets a rule stops the first reader until the owner decides, 
       `${kp}memory/food/${itemFileName(secret)}`,
     ),
   ).toBe(404);
+});
+
+// A subject other than the owner is about another person (#203); the
+// owner's own WebID as subject is not.
+test("the review asks about an item whose subject is someone else, not about one whose subject is the owner", async () => {
+  const kp = await appFolder();
+  await item(kp, "food", {
+    sensitivity: "low",
+    content: "I cook on Sundays.",
+    subject: accounts.owner.webId,
+  });
+  const other = await item(kp, "food", {
+    sensitivity: "low",
+    content: "Jonas cooks on Mondays.",
+    subject: "https://pod.example/jonas/profile/card#me",
+  });
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toEqual({
+    status: "decision-needed",
+    items: [other],
+  });
 });
 
 test("the owner's answers in the review release one item and keep another private", async () => {
