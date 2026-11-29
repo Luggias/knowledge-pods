@@ -480,7 +480,7 @@ owner's agents read from. The memory server reads it on every
 - Of a Pod it names, only containers inside that Pod are read: the
   topic containers of its app folder that its grant directory lists
   ("Grant directories"). The memory server takes from each container
-  the grant directory names only the last path segment, reads it only
+  the grant directory names only the last non-empty path segment, reads it only
   when it is a topic identifier, and builds the address it reads
   itself, as `<kp:sourcePod>knowledge-pods/memory/<topic>/`; a
   container in another form is skipped. Whatever else a grant
@@ -491,6 +491,10 @@ owner's agents read from. The memory server reads it on every
   signed-in requests go there. Its path holds no dot segment (`.` or
   `..`, also encoded, as `%2e`), no encoded slash or backslash (`%2F`,
   `%5C`, in either case), no backslash and no empty segment (`//`).
+  Its host ends with no dot and is no IP address, except a server on
+  this machine, so that one server is not compared under two names.
+  Other aliases of a host (a second name for the same server) are not
+  caught: that is a limit of the comparison.
 - At most one entry per WebID. No Pod root of an entry lies inside
   another's or contains it, and none lies inside the owner's own Pod
   or contains it: compared in the normal form, by path prefix, not

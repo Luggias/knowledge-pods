@@ -482,7 +482,8 @@ their owners' WebIDs, from the source list in the own Pod
 on every `recall`, so that a contact removed from the list is not read
 on the next call. For each Pod in it, `recall` reads the grant directory
 of the session's agent in that Pod (specification 1.2) and then the
-containers it lists. A container or an item that answers 403 or 404 is
+containers it lists, each at the address built from its topic
+identifier as specification 1.2, "The source list", says. A container or an item that answers 403 or 404 is
 not shared with the session and is skipped, also when the directory
 still lists it: the Solid server decides, the directory decides nothing
 (ADR-0004). Which item is valid is settled within one Pod: a
@@ -494,8 +495,10 @@ characters `remember` takes, or whose author is longer than 2048
 characters or whose date is longer than 40, is left out and not
 counted: it is its owner's to repair. No check of specification 1.1
 bounds the length of `content`, and author and date reach the result
-outside `recall.maxResultChars`. An entry that names the
-caller's own Pod is skipped (invariant 4 below).
+outside `recall.maxResultChars`. A source list with an entry inside
+or around the caller's own Pod, or one that names the owner, is
+unusable as a whole (specification 1.2), so no own item comes back
+as someone else's (invariant 4 below).
 
 The server of someone else decides what it answers, so what `recall`
 reads there is bounded: reading one Pod takes at most 10 seconds as a
@@ -907,6 +910,12 @@ recall(query: "how do we merge", topics: ["work"])
   the memory server's side is built (#97), the library takes the list
   as an input and the memory server passes none, so `others` stays
   empty in a harness.
+- **Assumption** (task 4.4, #97, to confirm in the review of its
+  pull request): the `owner` and `pod` of an `unreachable` entry come
+  from the source list, so they get the bound of an author (2048
+  characters) and only the characters of an IRI, and an entry beyond
+  them makes the list unusable (`sources-unusable`), so that no text
+  of a list written by hand reaches the model.
 - **Assumption** (task 4.4, #97, to confirm in the review of its pull
   request): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,

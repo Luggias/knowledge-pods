@@ -94,6 +94,12 @@ the agents.
   owner's Pod: `kp contact add` refuses it, and a list that holds one
   is unusable. Otherwise items of a foreign Pod would come back as the
   owner's own.
+- Of a Pod in the list, only the topic containers of that Pod's own
+  app folder are read, at an address the memory server builds from a
+  topic identifier, never at an address taken as written from the
+  grant directory; a Pod root or a listed container that could lead
+  elsewhere (a dot segment, an encoded slash) is refused
+  (specification 1.2).
 - Removing a contact removes its entry from the source list in the
   same run, so that the address book and the source list stay in step.
 - The memory server reads the source list on every `recall`, so that a
@@ -146,7 +152,7 @@ demo only, the owner by hand, as stated above). Every other rule of
 ADR-0004 stays as decided; its open point on how a reader learns which
 Pods concern it beyond that (#152) stays open.
 
-Amendment of ADR-0044. This ADR replaces, in its summary, the clause:
+Amendment of ADR-0044. This ADR replaces the clause of its summary:
 
 > the owner's agents learn group names, never members or contacts
 
@@ -185,11 +191,12 @@ time (Option 5).
 On acceptance of this ADR, the status of ADR-0004, ADR-0035, ADR-0039
 and ADR-0044 becomes `accepted, amended by ADR-0055`, and each replaced
 rule there gets a one-line note pointing here
-(`docs/agents/adr-workflow.md`, rule 7); for the summary of ADR-0044,
-which takes no note, the note stands at the replaced Consequence.
-Rule 7 lets nothing else change there, so the summary of ADR-0004 and
-the open point of ADR-0017 that names "entering them by hand" keep
-their words; the status and the notes say where the rule now stands.
+(`docs/agents/adr-workflow.md`, rule 7). A summary takes no note: the
+summaries of ADR-0004 and ADR-0044 keep their words, and the note for
+ADR-0044's clause stands at the replaced Consequence. Rule 7 lets
+nothing else change there, so the open point of ADR-0017 that names
+"entering them by hand" keeps its words too; the status and the notes
+say where the rule now stands.
 
 ### Consequences
 
