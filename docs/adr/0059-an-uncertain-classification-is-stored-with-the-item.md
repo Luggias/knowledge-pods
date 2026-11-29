@@ -1,5 +1,5 @@
 ---
-summary: Whether remember saw the classification of an item as uncertain (it did not pass validation, it was a close call between topics, or the classifier and the Pod disagreed) is stored with the item, in a topic with or without readers, and rule 3 of ADR-0014 reads the stored value, so that the review before a topic's first reader and its last step see what remember saw; an item without the value counts as not uncertain, and earlier items are not migrated; amends ADR-0014 and ADR-0011.
+summary: Whether remember saw the classification of an item as uncertain (it did not pass validation, a close call between topics among such results, or the classifier and the Pod disagreed) is stored with the item, in a topic with or without readers, and rule 3 of ADR-0014 reads the stored value, so that the review before a topic's first reader and its last step see what remember saw; an item without the value counts as not uncertain, and earlier items are not migrated; amends ADR-0014 and ADR-0011.
 read_when:
   - Writing an item with remember, or moving one with promote, into a topic with or without readers.
   - Changing rule 3 of ADR-0014 or what the review before the first reader selects.
@@ -25,7 +25,8 @@ endpoint or model differs from the one the Pod names
 is stored with the item; that the validation failed, and that the
 classifier and the Pod disagreed, are not.
 
-In a topic without readers, `remember` holds nothing back (ADR-0014).
+In a topic without readers, `remember` holds back no item on account
+of the four rules (ADR-0014).
 The review before the topic's first reader then judges the rules on
 the stored values only, and so does its last step. An item whose
 classification `remember` saw as uncertain and that kept its topic (a
@@ -80,9 +81,9 @@ written.
   uncertain, it stores that with the item: in a topic with or without
   readers, held back or not. The stored value marks an uncertain
   classification that `remember` saw: the result did not pass
-  validation (ADR-0013; no answer, specification 1.4, step 3), it was
-  a close call between topics, or the classifier and the Pod disagreed
-  (ADR-0039). A confidence below the threshold needs no value: the
+  validation, a close call between topics among such results (ADR-0013;
+  no answer, specification 1.4, step 3), or the classifier and the Pod
+  disagreed (ADR-0039). A confidence below the threshold needs no value: the
   confidence is stored already, and rule 3 reads it.
 - Rule 3 of ADR-0014 reads the stored value (amendment below). Every
   place that asks whether an item meets a rule therefore judges it as
@@ -115,9 +116,10 @@ rule 3 of the four rules:
 >    (ADR-0013);
 
 It now reads: its classification is uncertain: the confidence is below
-the threshold in `privacy.md`, or `remember` stored the classification
-as uncertain with the item (it did not pass validation, ADR-0013, it
-was a close call, or the classifier and the Pod disagreed, ADR-0039).
+the threshold in `privacy.md`, or the item carries the mark that
+`remember` sets for an uncertain classification (a result that did not
+pass validation, a close call among them, ADR-0013; or a
+classification the Pod does not agree with, ADR-0039).
 With this reading, step 2 of the review ("The values it needs were
 stored with each item") holds for rule 3 too, and steps 2 and 6, which
 select by "meets a rule", stay as they are.
@@ -130,9 +132,10 @@ On acceptance of this ADR, the status of ADR-0014 becomes `accepted,
 amended by ADR-0029, ADR-0044 and ADR-0059` (with ADR-0057 in the list
 once it is accepted), and rule 3 there gets a one-line note pointing
 here; the status of ADR-0011 becomes `accepted, amended by ADR-0030,
-ADR-0037, ADR-0045, ADR-0046 and ADR-0059`, and its table "What the
-policy reads" gets a one-line note pointing here
-(`docs/agents/adr-workflow.md`, rule 7).
+ADR-0037, ADR-0045, ADR-0046 and ADR-0059` (with ADR-0058 in the list
+once it is accepted), and its table "What the policy reads" gets a
+one-line note pointing here. Both get the line "Amended by ADR-0059"
+under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
 
@@ -153,11 +156,12 @@ policy reads" gets a one-line note pointing here
   uncertain, since access is all or nothing per item (ADR-0011,
   Limits). A reason as the value tells the reader more than a yes or
   no.
-- Bad: until the owner tool writes matching classification values into
-  the Pod, every result carries `classifier-mismatch`, so every item
-  would carry the value, and a topic filled in that time is listed in
-  full when it gets its first reader. The demo's prepare script runs
-  with `classifierMismatch` true.
+- Bad: until the Pod names the endpoint and model the memory server
+  classifies with, every result carries `classifier-mismatch`, so
+  every item carries the value, and a topic filled in that time is
+  listed in full when it gets its first reader. The demo's prepare
+  script (`demo/scripts/prepare.ts`) passes `classifierMismatch` as
+  true, a hard-coded value, so every demo item would carry it.
 - Bad: an item without the value counts as not uncertain, so rule 3
   fails open where the value is missing (Limits); the other stored
   values have the same weakness.
@@ -200,18 +204,24 @@ Condition for each: this ADR accepted.
   listed by the review and moved by its last step; an item without
   the value is not listed on its account; `promote` into a topic with
   readers holds such an item back.
-- The demo reset (ADR-0051) writes matching classification values
-  into the Pod, so that the demo's items do not all carry the value.
-- ADR-0057 (proposed) names this gap in its Limits ("The rules reach
-  only what the items store"); that Limit points here, on whichever
-  of the two branches is merged second.
+- The demo reset (ADR-0051) writes the endpoint and model of task 5.2
+  into the Pod, and its `remember` calls take `classifierMismatch`
+  from the same comparison as the memory server's start
+  (`packages/memory-server/src/start.ts`), not a hard-coded value
+  (`demo/scripts/prepare.ts`). Condition: this ADR accepted and task
+  5.2 (#115) done.
+- ADR-0057 (proposed) names this gap in its Limits. Its Limit "The
+  rules reach only what the items store" stays; its example "(an
+  uncertain classification)" points to this ADR. Best done in ADR-0057
+  while it is proposed.
 
 ### Open points
 
-- Lukas extends #115 (task 5.2): the classifier reports a close call
-  between topics (ADR-0013), which sets the value. Until task 5.2
-  every item from `remember` is held back without a topic (the
-  placeholder never answers), so the gap appears only with 5.2.
+- How the classifier reports a close call between topics (ADR-0013),
+  so that the check sets the value, with a test: tracked in #115 (task
+  5.2). Until task 5.2 every item from `remember` is held back without
+  a topic (the placeholder never answers), so the gap appears only
+  with 5.2.
 
 ## Pros and cons of the options
 
