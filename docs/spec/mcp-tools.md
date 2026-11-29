@@ -476,9 +476,11 @@ session's agents list, ADR-0004); keep those named in `topics`; fetch
 every item; drop items that are not valid (ADR-0016); select; build
 the result; keep nothing.
 
-The Pods of others (task 4.4): for each Pod the session was given, with
-its owner's WebID (ADR-0004: entered by hand; where the memory server
-learns them is an open point below), `recall` reads the grant directory
+The Pods of others (task 4.4): the memory server reads them, with
+their owners' WebIDs, from the source list in the own Pod
+(`<kp>settings/sources.ttl`, specification 1.2; the proposed ADR-0055)
+on every `recall`, so that a contact removed from the list is not read
+on the next call. For each Pod in it, `recall` reads the grant directory
 of the session's agent in that Pod (specification 1.2) and then the
 containers it lists. A container or an item that answers 403 or 404 is
 not shared with the session and is skipped, also when the directory
@@ -898,10 +900,13 @@ recall(query: "how do we merge", topics: ["work"])
   removed, and which the owner's agents read (alternatives: a start
   value on the machine, which a variable in a project's MCP
   configuration could point at a foreign Pod; the Pod taken from the
-  contact's profile at every start). ADR-0004 says "entered by hand";
-  the ADR that amends it and the format in specification 1.2 follow.
-  Until then the library takes the list as an input and the memory
-  server passes none, so `others` stays empty in a harness.
+  contact's profile at every start). The proposed ADR-0055 amends
+  ADR-0004, which said "entered by hand"; the format is specification
+  1.2, "The source list", and the list is read on every `recall`
+  (Lukas, 2026-11-29, review of the pull request of ADR-0055). Until
+  the memory server's side is built (#97), the library takes the list
+  as an input and the memory server passes none, so `others` stays
+  empty in a harness.
 - **Assumption** (task 4.4, #97, to confirm in the review of its pull
   request): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,

@@ -267,9 +267,9 @@ there until the owner sets the same value with `kp config set`.
 
 | Command | Does |
 |---|---|
-| `kp contact add <webid> [--handle <handle>] [--confirm-default-agent <webid> \| --remove-old-agent] [--pod <url> \| --no-pod]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked. Writes the address book with a condition (`If-Match`, or `If-None-Match: *` for a new one) and reads it back; adding a contact touches no ACL and no list, so a contact reads nothing until `kp share add`. Run again for a contact whose profile names another default agent, it asks whether to remove the old agent (preselected) or replace it with the new one; without a terminal `--confirm-default-agent` replaces and `--remove-old-agent` removes ("How an entry is kept"). Once ADR-0055 (proposed) is accepted, it then asks whether the owner's agents shall read what the contact shares (specification 1.2, "The source list"). On a yes it shows the Pod root the profile names (`pim:storage`), if it names exactly one, and the owner confirms it or gives another; after the owner saw the address, it checks without signing in that the address is a Pod root (the `Link` header of "Sign-in and setup"; `contact-pod-invalid`), which catches mistakes on an honest server only. Without a terminal `--pod <url>` is the yes and the confirmation, `--no-pod` the no, and with neither no Pod is entered, which is reported. The address book is written first, then the source list, each on a condition and read back. Run again for a contact that exists, it asks the same question again and so enters, changes or (on a no) removes the contact's entry; that also completes a run that stopped between the two writes |
+| `kp contact add <webid> [--handle <handle>] [--confirm-default-agent <webid> \| --remove-old-agent] [--pod <url> \| --no-pod]` | Loads the profile, shows the name and default agent, and adds the contact after the owner confirms. Without a terminal it needs `--confirm-default-agent <webid>` naming the agent the owner checked. Writes the address book with a condition (`If-Match`, or `If-None-Match: *` for a new one) and reads it back; adding a contact touches no ACL and no list, so a contact reads nothing until `kp share add`. Run again for a contact whose profile names another default agent, it asks whether to remove the old agent (preselected) or replace it with the new one; without a terminal `--confirm-default-agent` replaces and `--remove-old-agent` removes ("How an entry is kept"). Once ADR-0055 (proposed) is accepted, it then asks whether the owner's agents shall read what the contact shares (specification 1.2, "The source list"). On a yes it shows the Pod root the profile names (`pim:storage`), if it names exactly one and that address follows the rule for a default agent's address (Open points: `https`, or `http` on this machine when the profile lies on this machine too, only characters no shell reads), and the owner confirms it or gives another; otherwise it proposes none and the owner gives the Pod. After the owner saw the address, it checks without signing in that the address is a Pod root (the `Link` header of "Sign-in and setup"; `contact-pod-invalid`), which catches mistakes on an honest server only. A root that answers 401 or 403 cannot be checked that way: the owner is told that the Pod was not checked, and it is entered on the owner's confirmation (without a terminal, `--pod` is that confirmation, and the report says it was not checked). An entry whose WebID is the owner's, or an address inside the owner's Pod, is refused (`contact-pod-invalid`). Without a terminal `--pod <url>` is the yes and the confirmation, `--no-pod` the no, and for a new contact with neither no Pod is entered, which is reported. The address book is written first, then the source list, each on a condition and read back. Run again for a contact that exists, it asks the same question again, with the current answer preselected, and so enters, changes or (on a no) removes the contact's entry; that also completes a run that stopped between the two writes. Without a terminal, only `--no-pod` removes an entry: a run with neither flag, for example to confirm a new default agent with `--confirm-default-agent`, leaves the entry as it is and reports it |
 | `kp contact list` | Handle, name, WebID, default agent, roles shown, and the Pod the owner's agents read from, or that none is entered (ADR-0055, proposed) |
-| `kp contact remove <handle>` | Removes the contact; refused while the contact is a member or reader anywhere (Open points). The contact's entry leaves the source list first, read back, then the contact leaves the address book, in the same run (ADR-0055, proposed), so that a stop never leaves an entry for a contact that is gone. A memory server that is running may read that Pod once more, depending on when it reads the list (ADR-0055, Open points) |
+| `kp contact remove <handle>` | Removes the contact; refused while the contact is a member or reader anywhere (Open points). The contact's entry leaves the source list first, read back, then the contact leaves the address book, in the same run (ADR-0055, proposed), so that a stop never leaves an entry for a contact that is gone. The memory server reads the list on every `recall`, so the next call does not read that Pod (specification 1.4) |
 | `kp contact show-role <handle> <agent>` | Lists the role agent `<agent>` in the role view for that contact, with what the role stands for (`--label`, asked if missing) |
 | `kp contact hide-role <handle> <agent>` | Takes it out of the role view |
 
@@ -648,7 +648,7 @@ content. Examples:
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
 | Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |
-| The Pod given for a contact in `kp contact add` is no Pod root, does not answer, or breaks the rules of the source list (specification 1.2) | `contact-pod-invalid` | Names the address and what is wrong; the contact is added without an entry, and running `kp contact add` again enters one | 1 |
+| The Pod given for a contact in `kp contact add` is no Pod root, does not answer, or breaks the rules of the source list (specification 1.2: among them a dot segment, an encoded slash or backslash, a backslash or an empty segment in its path, and an entry that names the owner) | `contact-pod-invalid` | Names the address and what is wrong; the contact is added without an entry, and running `kp contact add` again enters one | 1 |
 | No Pod at the `pod` start value (`kp owner login`, `kp setup`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
@@ -733,17 +733,22 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   specification 1.2 (removals, the comparison of every run); it
   follows with the commands that read it (task 4.1, part 2; task 5.1).
 
-- **Assumption** (the proposed ADR-0055, to confirm by Lukas in the
-  review of its pull request): the flags `--pod` and `--no-pod` of `kp
+- **Confirmed** (Lukas, 2026-11-29, review of the pull request of
+  the proposed ADR-0055): the flags `--pod` and `--no-pod` of `kp
   contact add`; that the profile is read for `pim:storage`
   (`http://www.w3.org/ns/pim/space#storage`) on the contact's WebID,
   which specification 1.3 does not name yet; that a profile naming
   several storages, or none, proposes nothing and the owner gives the
   Pod; that the Pod check is sent without signing in and only after
   the owner saw the address, with the code `contact-pod-invalid`; that `kp contact add` for
-  a contact that exists changes or removes its entry; the order of the
+  a contact that exists enters, changes or removes its entry; the order of the
   two writes in `kp contact add` and `kp contact remove`; that `kp
-  contact list` shows the Pod.
+  contact list` shows the Pod. Asked by him in the same review and
+  added: a re-run without `--pod` or `--no-pod` keeps the entry and
+  reports it, and a terminal preselects the current answer; a root
+  that answers 401 or 403 is "not checked" and entered on
+  confirmation; an entry that names the owner is refused; a proposed
+  Pod root follows the rule for a default agent's address.
 
 - **Decided** (ADR-0054, accepted by both students on 2026-11-28,
   #176): how an entry is kept for individual readers ("Sharing"): a
