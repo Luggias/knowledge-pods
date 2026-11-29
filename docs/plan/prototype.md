@@ -236,6 +236,7 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
+| The core flow live and its animation (D.2, D.2b) | Task 4.1 is not on main: its specification (#192), the library (#193) and the commands (#197) are under review; everything else D.2 rests on is accepted and specified (readiness, 2026-11-29) | #94 |
 | Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
 
 ## From plan to work
