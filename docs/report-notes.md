@@ -668,6 +668,12 @@ levels, worked out in ADR-0006:
   its own first step had put the topic on the list. Lukas chose to
   complete such a grant after the last step without asking and to make
   the fail-closed rule the ADR's; Amelia decides in her review. The
+  agent review of the ADR found that the review again had done two
+  things on the side, putting a topic that fell off the list back on it
+  and removing source addresses (ADR-0030); Lukas chose to keep both as
+  explicit steps of the completion, and confirmed the rules the author
+  had derived. Until then, #192 carried the fail-closed rule as a
+  deviation both students accepted. The
   completion rests on two rules that were implicit before (the ACL only
   after every decision; the last step catches every item that meets a
   rule), now stated and to be tested. Limits to state: a review out of
