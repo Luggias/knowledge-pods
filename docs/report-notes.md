@@ -656,6 +656,28 @@ levels, worked out in ADR-0006:
   writing it back would give access without a current yes (ADR-0042).
   A case where a specification turned out to need an architecture
   decision, found by reviews.
+- The hosted models of the evaluation (ADR-0060, proposed; #198;
+  Lukas, 2026-11-29, Amelia's agreement on the cost still needed): B's
+  agent answers on Claude Sonnet 5.5, the same model in every
+  condition, so that the differences between conditions stay fair;
+  the judge, through the Message Batches API at half the price, and
+  the writing of the scenarios run on Claude Opus 5.5; the classifier
+  stays the local model of ADR-0056. The evaluation is the students'
+  own experiment, so its models say nothing about the model a user
+  configures. Cost: about 30 USD once at the list prices of
+  2026-11-03 (B's agent about 21 USD, the judge about 10 USD, the
+  scenarios under 1 USD), a cap of 50 USD once to cover a repeated
+  run, both students agreeing before any spend. Weighed: all local
+  (no cost, but a 14B judge may not agree with the hand scores, and
+  hours per run), a local agent with a hosted judge, all on Opus 5.5
+  (about 60 to 70 USD, while a stronger agent lifts every condition
+  alike), all on Sonnet 5.5 (about 25 USD, a weaker judge), and
+  choosing the judge after the 30 hand scores (Lukas fixed it now).
+  Limits to state: the results hold for hosted models the provider
+  can change or retire; the utility result is that of a strong hosted
+  agent; the judge is fixed before its agreement is known; everything
+  the agent and the judge are given leaves the machine, acceptable
+  only because it is invented.
 
 ## Rejected alternatives worth a sentence
 
@@ -685,7 +707,8 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  ADR-0019, #42); the hosted models of the evaluation (ADR-0060,
+  #198). Discovery through the grant directory (ADR-0004) is
   accepted for the prototype; whether it is the fitting way in Solid
   is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
