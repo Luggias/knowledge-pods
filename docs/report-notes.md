@@ -675,7 +675,8 @@ levels, worked out in ADR-0006:
   and may keep it.
 - How the model's answer is checked (task 5.2, proposed by Amelia on
   2026-11-30, specification 1.4): ten contents of one to ten facts,
-  three runs each, with `qwen3:14b` told to copy the words exactly.
+  seven runs with three prompts, with `qwen3:14b` told to copy the
+  words exactly.
   Every fact stood word for word in the content, so a fact must be
   one or more whole sentences of it (after case and white space are
   evened out), and every other sentence is held back in its own
