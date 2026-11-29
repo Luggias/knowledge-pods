@@ -6,12 +6,17 @@
   "scripts": {
     "dev": "vite",
     "seed": "node scripts/seed.ts",
+    "prepare-run": "node scripts/prepare.ts",
+    "test:prepare": "playwright test -c playwright.prepare.config.ts",
     "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit -p .",
     "lint": "eslint .",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@inrupt/solid-client-authn-browser": "5.0.3",
+    "@knowledge-pods/core": "file:../packages/core",
+    "@knowledge-pods/memory": "file:../packages/memory",
+    "@knowledge-pods/owner-tool": "file:../packages/owner-tool",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

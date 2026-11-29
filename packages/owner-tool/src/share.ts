@@ -592,6 +592,7 @@ async function pendingItems(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
+  owner: string,
 ): Promise<{ pending: StoredItem[]; strays: Stray[] } | ShareStop> {
   const found = await itemsOf(fetchFn, kp, topic);
   if ("status" in found) return found;
@@ -599,7 +600,8 @@ async function pendingItems(
   return {
     pending: found.items.filter(
       (s) =>
-        s.item.releasedAt === undefined && meetsRule(s.item, topic, privacy),
+        s.item.releasedAt === undefined &&
+        meetsRule(s.item, topic, privacy, owner),
     ),
     strays: found.strays,
   };
@@ -728,8 +730,9 @@ async function moveArrivals(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
+  owner: string,
 ): Promise<number | ShareStop> {
-  const found = await pendingItems(fetchFn, kp, topic);
+  const found = await pendingItems(fetchFn, kp, topic, owner);
   if ("status" in found) return found;
   for (const stored of found.pending) {
     const moved = await moveToPrivate(fetchFn, kp, stored, "waiting");
@@ -862,6 +865,20 @@ async function withoutSources(
   return null;
 }
 
+// Review step 6 as any run does it for a first reader who may already
+// read: what arrived and meets a rule is moved away, and what stays
+// loses its source address (ADR-0030), as in `shareAdd`.
+async function sweep(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+  owner: string,
+): Promise<ShareStop | null> {
+  const moved = await moveArrivals(fetchFn, kp, topic, owner);
+  if (typeof moved !== "number") return moved;
+  return withoutSources(fetchFn, kp, topic);
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
@@ -874,7 +891,12 @@ async function review(
   result: { released: number; keptPrivate: number },
 ): Promise<ShareAddResult | null> {
   // Review steps 2 to 4: items that meet a rule and are not released.
-  const found = await pendingItems(fetchFn, target.kp, target.topic);
+  const found = await pendingItems(
+    fetchFn,
+    target.kp,
+    target.topic,
+    target.owner,
+  );
   if ("status" in found) return found;
   // Nothing that is no item passes the review unasked (fail closed).
   if (found.strays.length > 0)
@@ -1067,7 +1089,12 @@ export async function shareAdd(
       // the ACL write, then a hand edit or a changed agent): what arrived
       // is moved away before anything is asked.
       if ([...granting].some((r) => before.readers.includes(r))) {
-        const moved = await moveArrivals(fetchFn, target.kp, target.topic);
+        const moved = await moveArrivals(
+          fetchFn,
+          target.kp,
+          target.topic,
+          target.owner,
+        );
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
       }
@@ -1089,7 +1116,12 @@ export async function shareAdd(
   // arrived meanwhile and meets a rule is moved away first, before any
   // grant directory names the topic.
   if (firstReader) {
-    const moved = await moveArrivals(fetchFn, target.kp, target.topic);
+    const moved = await moveArrivals(
+      fetchFn,
+      target.kp,
+      target.topic,
+      target.owner,
+    );
     if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
     result.movedAway += moved;
     // What arrived and stays, from a writer that kept its source, loses
@@ -1495,17 +1527,18 @@ export async function completeStopped(
     const onList =
       shared.status === "ok" && shared.entries.some((e) => e.topic === g.topic);
     if (!named.every((r) => state.readers.includes(r))) {
-      // A WebID that reads already, as a first reader: what arrived is
-      // moved away first (review step 6).
+      // An address of the contact that reads already (the WebID or any
+      // agent), as a first reader: what arrived is moved away first and
+      // source addresses removed (review step 6), as `shareAdd` does.
       if (
-        state.readers.includes(g.person) &&
+        named.some((r) => state.readers.includes(r)) &&
         isFirstReader(grants, targetOf(g), state, onList)
       ) {
-        const moved = await moveArrivals(fetchFn, options.kp, g.topic);
-        if (typeof moved !== "number") {
+        const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
+        if (swept !== null) {
           done.stops.push({
             ...nameOf(g),
-            stop: await withdrawn(fetchFn, targetOf(g), moved),
+            stop: await withdrawn(fetchFn, targetOf(g), swept),
           });
           continue;
         }
@@ -1530,11 +1563,11 @@ export async function completeStopped(
       continue;
     }
     if (isFirstReader(grants, targetOf(g), state, onList)) {
-      const moved = await moveArrivals(fetchFn, options.kp, g.topic);
-      if (typeof moved !== "number")
+      const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
+      if (swept !== null)
         done.stops.push({
           ...nameOf(g),
-          stop: await withdrawn(fetchFn, targetOf(g), moved),
+          stop: await withdrawn(fetchFn, targetOf(g), swept),
         });
       else done.reviewUnfinished.push(nameOf(g));
       continue;

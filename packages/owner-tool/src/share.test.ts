@@ -107,6 +107,7 @@ async function item(
     sensitivity: "low" | "medium" | "high";
     content: string;
     derivedFrom?: string;
+    subject?: string;
   },
 ): Promise<string> {
   const identifier = `urn:uuid:${crypto.randomUUID()}`;
@@ -124,6 +125,7 @@ async function item(
     confidence: 0.9,
     onwardSharing: "allowed",
     aboutOtherPerson: false,
+    ...(values.subject === undefined ? {} : { subject: values.subject }),
     "prov:wasAttributedTo": agents.owner.webId,
     "prov:generatedAtTime": "2026-11-28T10:00:00Z",
     ...(values.derivedFrom === undefined
@@ -240,6 +242,27 @@ test("an item that meets a rule stops the first reader until the owner decides, 
       `${kp}memory/food/${itemFileName(secret)}`,
     ),
   ).toBe(404);
+});
+
+// A subject other than the owner is about another person (#203); the
+// owner's own WebID as subject is not.
+test("the review asks about an item whose subject is someone else, not about one whose subject is the owner", async () => {
+  const kp = await appFolder();
+  await item(kp, "food", {
+    sensitivity: "low",
+    content: "I cook on Sundays.",
+    subject: accounts.owner.webId,
+  });
+  const other = await item(kp, "food", {
+    sensitivity: "low",
+    content: "Jonas cooks on Mondays.",
+    subject: "https://pod.example/jonas/profile/card#me",
+  });
+
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toEqual({
+    status: "decision-needed",
+    items: [other],
+  });
 });
 
 test("the owner's answers in the review release one item and keep another private", async () => {
@@ -2094,4 +2117,59 @@ test("an item whose source cannot be removed stops the review before the ACL", a
     at: "review",
   });
   expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+// ---- from Amelia's second review of #193
+
+test("any run moves arrivals away for a first reader whose agent reads, though the WebID does not", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:deletes { <#individual> acl:agent <${amelia.person}>. }.`,
+  );
+  const late = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Late.",
+  });
+
+  await completeStopped(sessions.owner.fetch, {
+    kp,
+    owner: accounts.owner.webId,
+  });
+  expect(
+    await status(sessions.owner, `${kp}memory/private/${itemFileName(late)}`),
+  ).toBe(200);
+  expect(
+    await status(
+      sessions.readerAgent,
+      `${kp}memory/food/${itemFileName(late)}`,
+    ),
+  ).toBe(404);
+});
+
+test("any run removes source addresses for a first reader stopped after the ACL write", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  const late = await item(kp, "food", {
+    sensitivity: "low",
+    content: "Arrived with its source.",
+    derivedFrom: "https://pod.example/lukas/notes/late.md",
+  });
+
+  await completeStopped(sessions.owner.fetch, {
+    kp,
+    owner: accounts.owner.webId,
+  });
+  const read = await sessions.readerAgent.fetch(
+    `${kp}memory/food/${itemFileName(late)}`,
+  );
+  const body = (await read.json()) as Record<string, unknown>;
+  expect(body["prov:wasDerivedFrom"]).toBeUndefined();
 });

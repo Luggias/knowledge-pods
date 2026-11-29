@@ -63,6 +63,7 @@ read_when:
 | A model that saw the question writes group names into an item that others read, so that readers learn the owner's groups | The hold-back rules of ADR-0014; nothing beyond them | Model; not enforceable | ADR-0044 (Limits), ADR-0014 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 | An expired or ended session sends the agent's requests without a token, unnoticed: it reads only what is public and takes a peer for empty, or writes anonymously where anyone may write | The signed-in fetch renews before it sends and sends nothing when it cannot | Our code (`signin`) | ADR-0008; specification 1.3 |
+| A foreign server (a peer Pod) answers 401 to make the agent sign in at the user's issuer whenever it likes, and to use up the one sign-in a minute, so that a real 401 of the own Pod is not repaired | The signed-in fetch signs in again only for a 401 from the origin of its issuer or of its WebID; any other 401 is returned as it is | Our code (`signin`) | Specification 1.3 (review of PR #184) |
 | A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: ADR-0048 (#136); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
 
 ## Who the design does not protect against
@@ -75,6 +76,7 @@ These are accepted limits. Each is stated in the ADR named.
 | A reader who passes an item on | `onwardSharing` is a soft guardrail | ADR-0012 |
 | What a reader already read, after a revocation | It stays in their model's context and memory | ADR-0017 |
 | The model provider of the reader | What a reader recalls is sent to the provider of the reader's harness | ADR-0012 |
+| A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local (proposed) | ADR-0056 |
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
@@ -126,10 +128,13 @@ with read access only in topics that have readers (ADR-0005).
 - **Open point:** the comparison of the classification with the
   preferences protects what is released, not where the content goes.
   Once a model classifies (task 5.2), an endpoint set in a project's
-  MCP configuration would receive the text of every `remember`, even
-  of items it holds back. Today the placeholder sends nothing. To be
-  settled with task 5.2, for example by not calling the endpoint on a
-  difference (#67).
+  MCP configuration would receive what the classification is given
+  (the text of every `remember`, even of items it holds back) and,
+  with a hosted provider, the user's key from the user's environment.
+  Today the placeholder sends nothing. To be settled with task 5.2,
+  for example by not calling the endpoint on a difference or sending
+  the key only to the endpoint the Pod names (ADR-0056;
+  #115).
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's

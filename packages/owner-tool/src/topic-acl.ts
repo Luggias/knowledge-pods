@@ -78,11 +78,13 @@ export type TopicAclWrite =
    * would get more than reading (`editTopicAcl`; invariants 2 and 3).
    */
   | { status: "individual-block-differs" }
+  /** The edit would take the owner out; nothing is written. */
+  | { status: "removes-owner" }
   | Refusal;
 
 /** A change of an ACL that exists, everything else in it kept. */
 export interface TopicAclEdit {
-  /** The owner's WebID, which no edit takes out (thrown otherwise). */
+  /** The owner's WebID, which no edit takes out (`removes-owner`). */
   owner: string;
   /** Agents that leave every block. */
   remove: string[];
@@ -401,9 +403,12 @@ export async function editTopicAcl(
   const topic = container(topicUrl);
   const adding = [...new Set(edit.add.map(webId))];
   const leaving = new Set(edit.remove);
-  // Without the owner in #owner, nobody could change the ACL again.
-  if (leaving.has(webId(edit.owner)))
-    throw new TypeError("an edit of a topic ACL never removes the owner");
+  // Without the owner in #owner, nobody could change the ACL again. A
+  // refusal, not a throw, so that a run goes on with its other grants;
+  // compared in the normal form of a WebID.
+  const owner = new URL(webId(edit.owner)).href;
+  if (edit.remove.some((a) => URL.canParse(a) && new URL(a).href === owner))
+    return { status: "removes-owner" };
   const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
   if (!inside(topic, address.url)) return { status: "no-acl" };

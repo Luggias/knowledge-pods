@@ -45,6 +45,42 @@ the agent's WebID to the account so that the server's consent page
 offers it. Their passwords are local test values,
 never real ones. Running it again changes nothing.
 
+## Before each run
+
+```bash
+npm ci && npm run build    # at the root, after every pull: the libraries
+cd demo
+npm ci                     # links core, memory and owner-tool (ADR-0038)
+npm run prepare-run
+```
+
+`npm run prepare-run` brings the Pods into the state a run of the story
+starts from (ADR-0051; specification "Demo and interface design", "How
+the demo runs"), and can run again before every run: it seeds the
+people if they are missing, gives each Pod the layout of specification
+1.2 with the person's default agent entered in the ACLs and named in
+the profile (as `kp init` and steps 8 and 9 of `kp agent add --default`
+do), removes every item from the topic containers and `private/` of
+Richard's Pod, the ones of the last run among them, and stores the two
+prepared memories again through `remember`, as Richard's agent. Last it
+prints what each stored memory was given (where it lies, its topic, its
+type, whether it is about another person): the check after a reset
+(ADR-0051). The demo calls `core`, `memory` and `owner-tool` through
+`file:` dependencies, so a stale build of the libraries runs stale code:
+build them after every pull.
+
+Not in it yet: taking Jonas's and Lea's access to the topic away (task
+4.1), the film's topics Product, Investors and Health, Jonas and Lea as
+Richard's contacts, and the readers' source lists (ADR-0055, proposed).
+Until a model classifies (task 5.2) the placeholder holds both prepared
+memories back without a topic, so the story on the placeholder is what
+a run shows; the script then has to pass the model's classifier and
+the comparison of the classification with the preferences, which it
+fixes to the placeholder now. An item the owner cannot delete (an ACL
+of its own without the owner) stops the script before it stores
+anything; a run that is stopped leaves the two temporary client
+credentials "demo prepare" in the account.
+
 ## Signing in
 
 Each role has a "Sign in" button. The server's login and consent pages
@@ -86,8 +122,12 @@ film run keeps `?reader=lea` through a sign-in and a reload, finds the
 reader in any case and with spaces, and that any other value keeps
 Jonas; that each agent's panel, Lea's included, refuses the person's
 WebID; and that a sign-in refused, closed by hand or started while
-another runs is handled. They are not part of the root `npm test` and
-do not run in CI.
+another runs is handled; and that `npm run prepare-run` leaves exactly
+the prepared memories on every run, also after a run added one, gives
+every Pod its layout and its named default agent, and reads back what
+the classification gave (`e2e/prepare.spec.ts`, run with `npm run
+test:prepare`, no browser and no Vite). They are not part of the root `npm test` and do not run in
+CI.
 
 ```bash
 npm run typecheck

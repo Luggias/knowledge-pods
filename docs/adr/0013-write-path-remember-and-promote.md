@@ -179,7 +179,8 @@ In stage 2 of ADR-0001 the Project Pod is one more place to write to.
 - The provider and the model for classification. They follow the stack
   decision. A provider with a free tier is tried first; a paid
   provider is a recurring cost and needs the students' explicit
-  approval before it is introduced (#67).
+  approval before it is introduced (#67). Decided by ADR-0056
+  (a note on acceptance; this ADR's rules are unchanged).
 - How Mem0 is used beyond its approach to writing (#24).
 
 ## Pros and cons of the options
