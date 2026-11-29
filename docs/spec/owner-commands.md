@@ -499,7 +499,8 @@ can finish what a stopped one began and the entry can be counted.
   the ACL write gets the review's step 6 from any run and is
   completed, after step 6 and the review again from its step 1, by a
   run that can ask (`kp share add` for that grant or `kp sync`, in a
-  terminal); any other run reports it as `review-unfinished`; `kp share remove` stopped after step 1, 2, 3 or
+  terminal); any other run reports it as `review-unfinished`;
+  `kp share remove` stopped after step 1, 2, 3 or
   4, then any run, lowers the entry by one (unless it is "readers not
   known"), takes the topic off the
   list if it was the last reader, and leaves the contact no grant and
