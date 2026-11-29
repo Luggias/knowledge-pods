@@ -1,8 +1,9 @@
 ---
-summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; estimated at about 30 USD once, capped at 50 USD once, with both students agreeing before any spend, a key of the evaluation's own in a variable only, a spend limit at the provider and a cap on the turns per answer; called through the official Anthropic TypeScript SDK in the evaluation's scripts only; the evaluation's models are the students' own and say nothing about the model a user configures; amends ADR-0043.
+summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; estimated at about 30 USD once before B's agent's thinking, which a pilot under 1 USD measures before both students agree to the full spend, capped at 50 USD once; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
 read_when:
   - Building or running the evaluation (plan task 5.4), its scenarios, the answers of B's agent or the judge.
   - Spending money on a model for the evaluation, or checking its cost.
+  - Adding the evaluation's scripts or the Anthropic SDK, or changing the lint rules of the packages.
   - Writing the evaluation chapter of the report.
 ---
 
@@ -23,9 +24,9 @@ labelled facts. ADR-0043 leaves the models to #67 and requires both
 students' agreement on the cost of each. ADR-0056 (#67, PR #199)
 decides the classifier only: a local `qwen3:14b` through Ollama,
 thinking switched off. The other three roles have no model. B's agent
-alone makes about 1,100 calls (50 questions in four conditions and 10
-in two, five runs), many with the full history as context, and runs
-tool calls over several turns.
+alone gives about 1,100 answers (50 questions in four conditions and
+10 in two, five runs), each over several calls, since it runs tool
+calls over several turns, and many with the full history as context.
 
 In the product, each user configures the classification (ADR-0013,
 ADR-0056). The evaluation is the students' own experiment, so its
@@ -39,13 +40,14 @@ which model a user should run.
   is the same in every condition.
 - The judge has to agree with the 30 answers both students score by
   hand (ADR-0043); its errors are the measurement's errors.
-- No recurring cost and no spend without both students' agreement
-  (`AGENTS.md`, "Costs").
+- No recurring cost and no spend without both students' agreement;
+  free tiers first (`AGENTS.md`, "Costs").
 - Phase 5 leaves about three days for the evaluation (ADR-0043); five
   runs of every model-dependent measurement must fit.
 - The content sent is invented throughout (ADR-0033), so it may leave
   the machine.
 - Results that can be repeated (ADR-0043).
+- The product stays free of a provider SDK (ADR-0026).
 
 ## Considered options
 
@@ -62,6 +64,12 @@ Within option 3, which hosted models:
   scenarios on Claude Opus 5.5
 - B: all on Claude Opus 5.5
 - C: all on Claude Sonnet 5.5
+- D: B's agent as in A, the judge on a model of another provider
+
+Thinking of B's agent:
+
+- With thinking, as Claude Sonnet 5.5 runs by default
+- Without thinking
 
 When the judge is chosen:
 
@@ -69,30 +77,46 @@ When the judge is chosen:
 - Measured first: chosen after the 30 hand scores, by its agreement
   with them
 
+How the spend is agreed:
+
+- A pilot measures the token counts, both students re-estimate and
+  agree within the cap
+- A pilot, a re-estimate, and the cap raised to fit it
+
 What bounds the spend:
 
 - The students' agreement only
 - A cap on the turns per answer only
-- A key of its own with a spend limit at the provider, and a cap on
-  the turns per answer
+- A key of its own with a spend limit at the provider, a cost counter
+  in code, and a cap on the turns per answer
 
 How the evaluation calls the hosted models:
 
-- The official Anthropic TypeScript SDK, in the evaluation's scripts
-  only
+- The official Anthropic TypeScript SDK
 - The provider's native API over `fetch`
+
+Where the evaluation's scripts and the SDK live:
+
+- A folder of its own outside the npm workspace, with its own
+  `package.json`, like `demo/`
+- Under `test/`, with the SDK as a development dependency of the root
+- A package `packages/evaluation` in the workspace
 
 ## Decision outcome
 
 Chosen options: "All hosted, besides the classifier" with "B's agent
 on Claude Sonnet 5.5, the judge and the writing of the scenarios on
-Claude Opus 5.5", the judge fixed now, a key of its own with a spend
-limit and a cap on the turns, and the official Anthropic TypeScript
-SDK, because it gives answers and scores strong enough for the
-comparison to mean something, fits the five runs into phase 5, keeps
-B's agent the same in every condition, and costs a small sum once,
-which both students agree to before any spend and which a bug cannot
-exceed unnoticed.
+Claude Opus 5.5", B's agent with thinking, the judge fixed now, a pilot
+before the agreement within the cap, a key of its own with a spend
+limit, a cost counter and a turn cap, the official Anthropic TypeScript
+SDK, in a folder of its own outside the npm workspace, because it gives
+answers and scores strong enough for the comparison to mean something,
+fits the five runs into phase 5, keeps B's agent the same in every
+condition, costs a small sum once that both students agree to on
+measured numbers and that a bug cannot exceed, and keeps the provider
+SDK out of the product.
+
+Models:
 
 - B's agent answers the utility questions through `recall` on Claude
   Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition
@@ -106,40 +130,78 @@ exceed unnoticed.
   (`claude-opus-5-5`).
 - The classifier is the model of ADR-0056, unchanged: a local
   `qwen3:14b` through Ollama, thinking switched off.
+- The effort and thinking settings of each role are fixed before run 1,
+  B's agent with thinking on; they are stored with the results.
 - The judge is still checked against the 30 answers scored by hand,
   as ADR-0043 says.
-- Cost: estimated at about 30 USD once, at the list prices of
-  2026-11-03 (Claude Opus 5.5 4 USD per million input tokens and 20 USD
-  per million output tokens, Claude Sonnet 5.5 2 and 10, the Message
-  Batches API half of that): B's agent about 21 USD at full price
-  (about 1,100 answers of about 8,000 input and 300 output tokens each,
-  over several turns), the judge about 10 USD through the Message
-  Batches API (about 1,500 input and 200 output tokens per call, plus
-  its thinking tokens), the writing of the scenarios under 1 USD.
-  Prompt caching of the prefix the calls share (instructions, tool
-  definitions, A's full history) can lower it.
-- The cap is 50 USD once. Its margin above the estimate covers
-  repeating some runs and the error of the estimate, not a full second
-  evaluation, which would cost about 31 USD more and exceed it. Both
-  students agree before any spend, and the prices are checked again
-  before spending.
+- The utility runs use the local Solid server (ADR-0021), so no hosted
+  Pod address and no WebID of a test account reaches the provider.
+
+Answers:
+
+- B's agent takes at most a fixed number of turns per answer (for
+  example 8). The number is fixed before run 1, the same in every
+  condition, and stored with the results.
+- An answer cut off by the turn cap, or refused by the model, counts as
+  incorrect.
+
+Cost:
+
+- Estimated at about 30 USD once, at the list prices of 2026-11-03
+  (Claude Opus 5.5 4 USD per million input tokens and 20 USD per
+  million output tokens, Claude Sonnet 5.5 2 and 10, the Message
+  Batches API half of that):
+  - B's agent about 21 USD at full price: about 1,100 answers of about
+    8,000 input and 300 output tokens each, over several calls. Its
+    thinking tokens, billed as output, are not in this figure: they
+    are unknown until the pilot, and so is the size of the condition
+    with the full history.
+  - The judge about 10 USD through the Message Batches API: about
+    1,100 calls of about 1,500 input and 200 output tokens each, and
+    about 400 thinking tokens each assumed.
+  - The writing of the scenarios under 1 USD.
+  - Prompt caching of the prefix the calls share (instructions, tool
+    definitions, A's full history) can lower it.
+- A pilot comes first: a few answers per condition, under 1 USD, that
+  measure the real token counts, the thinking tokens of B's agent and
+  the size of the condition with the full history among them. Both
+  students then estimate again and agree to the full spend before it
+  starts, and the prices are checked again before spending.
+- The cap is 50 USD once, the pilot included. Its margin above the
+  estimate covers repeating some runs and the error of the estimate,
+  not a full second evaluation, which would cost about 31 USD more and
+  exceed it.
+
+What bounds the spend:
+
 - The evaluation uses a key of its own, used for nothing else, with a
   spend limit of 50 USD at the provider where the account offers one.
-- The evaluation code allows B's agent at most a fixed number of turns
-  per answer (for example 8; the exact number is set in the evaluation
-  code).
-- The key is a variable only, `KP_EVALUATION_KEY`, never in a file of
-  the repository, in the results or in a log.
-- The model identifier and the effort and thinking settings of each
-  role are stored with the run's results, next to the answers and the
-  judge's scores of ADR-0043; never a credential.
+- A cost counter in the evaluation code sums the `usage` of every
+  response at the list prices and stops the evaluation at 50 USD, so
+  the cap holds where the account offers no spend limit.
+- The scripts read the key from the variable `KP_EVALUATION_KEY` only,
+  and stop before any call if it is unset or empty. They pass the key
+  (`apiKey`) and the provider's address (`baseURL`) to the SDK
+  explicitly, since it otherwise falls back to `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_AUTH_TOKEN`, a login profile and `ANTHROPIC_BASE_URL`.
+- The key is set only for the evaluation's command, for example from a
+  git-ignored env file, never in the shell profile. It is never in a
+  file of the repository, in the results or in a log.
+- What is stored with the results is the model identifier and the
+  effort, thinking and turn settings of each role, never a credential.
+
+Code:
+
 - The evaluation calls the hosted models through the official
-  Anthropic TypeScript SDK (`@anthropic-ai/sdk`), in the evaluation's
-  scripts only, a dependency of the evaluation recorded here
-  (`AGENTS.md`, section 5). The product stays on ADR-0026: the
-  classification calls an OpenAI-compatible API over `fetch`, with no
-  provider SDK, and no package of the product imports this one. Where
-  the evaluation's scripts live is left to the plan.
+  Anthropic TypeScript SDK (`@anthropic-ai/sdk`, Apache-2.0 according
+  to the npm registry on 2026-11-30), a dependency of the evaluation
+  recorded here (`AGENTS.md`, section 5).
+- The evaluation's scripts and the SDK live in a folder of their own,
+  `evaluation/`, outside the npm workspace, with their own
+  `package.json`, as `demo/` does (ADR-0038, ADR-0049).
+- A lint rule (`no-restricted-imports`) forbids `@anthropic-ai/sdk` in
+  `packages/*`. The product stays on ADR-0026: the classification
+  calls an OpenAI-compatible API over `fetch`, with no provider SDK.
 - These are the evaluation's models. They say nothing about the model
   a user configures for the classification (ADR-0013, ADR-0056) or the
   model of a reader's harness (ADR-0012).
@@ -157,11 +219,12 @@ It now reads: the classifier is the model of ADR-0056; B's agent runs
 on Claude Sonnet 5.5, the judge (through the Message Batches API) and
 the writing of the scenarios on Claude Opus 5.5 (ADR-0060). Every
 model the evaluation calls still needs both students' agreement on its
-cost (`AGENTS.md`); ADR-0060 states the estimate and the cap. B's
-agent alone still makes about 1,100 calls, many with the full history
-as context. The passages "written from templates with help of a model"
-and "An LLM judge scores each answer correct or not" keep their
-wording; the models they mean follow from this reading.
+cost (`AGENTS.md`); ADR-0060 states the estimate, the pilot and the
+cap. B's agent alone gives about 1,100 answers, each over several
+calls, many with the full history as context. The passages "written
+from templates with help of a model" and "An LLM judge scores each
+answer correct or not" keep their wording; the models they mean follow
+from this reading.
 
 The second, a consequence under "Consequences":
 
@@ -189,25 +252,31 @@ else in ADR-0043 changes.
   model on long histories.
 - Good: the classification is measured on the setup the project
   documents (ADR-0056).
-- Bad: about 30 USD once, up to 50 USD, which needs both students'
-  agreement before any spend.
+- Good: both students agree to the full spend on measured token
+  counts, not on a guess.
+- Good: a loop of tool calls or a bug that repeats calls cannot spend
+  more than the turn cap, the cost counter and the spend limit allow,
+  and a key used for nothing else shows the evaluation's spend alone.
+- Good: the SDK never enters the workspace's lock file, and the lint
+  rule keeps it out of the product.
+- Bad: about 30 USD once before B's agent's thinking, up to 50 USD,
+  which needs both students' agreement before any spend; the pilot
+  adds a step before run 1.
 - Bad: everything B's agent and the judge are given leaves the
   machine: the scenarios, the questions, what `recall` returns, A's full
   history, the answers and the labelled facts; the provider may keep
   it. This is acceptable only because all of it is invented
   (ADR-0033).
-- Good: a loop of tool calls or a bug that repeats calls cannot spend
-  more than the turn cap and the spend limit allow, and a key used for
-  nothing else shows the evaluation's spend alone.
-- Bad: an answer that needs more turns than the cap is cut off; where
-  the account offers no spend limit, only the agreement and the turn
-  cap bound the spend.
+- Bad: an answer that needs more turns than the cap is cut off and
+  counts as incorrect, as does a refused one; both lower the score of
+  the condition they fall in.
 - Bad: a key for the hosted provider is needed to run the evaluation,
-  one more secret to keep out of the repository, the results and the
-  logs.
+  one more secret to keep out of the repository, the results, the logs
+  and the shell profile.
 - Bad: one more dependency, `@anthropic-ai/sdk`, for the evaluation
-  only, and two ways of calling a model in one repository: the SDK in
-  the evaluation, an OpenAI-compatible API over `fetch` in the product
+  only, a second folder with its own install next to `demo/`, and two
+  ways of calling a model in one repository: the SDK in the
+  evaluation, an OpenAI-compatible API over `fetch` in the product
   (ADR-0026).
 - Bad: B's agent and the judge come from one provider and one family
   of models; a judge that prefers answers of its own family would
@@ -226,9 +295,9 @@ else in ADR-0043 changes.
   known. The agreement is reported as ADR-0043 says. If the judge
   agrees poorly with the 30 hand scores, both students decide again
   what follows; no threshold is set in advance.
-- The cost is an estimate from list prices and the token counts per
-  call stated above; the turns of B's agent and the judge's thinking
-  tokens vary. The cap bounds it.
+- The estimate leaves out the thinking tokens of B's agent until the
+  pilot; the pilot measures a few answers, so the full run can still
+  differ. The cost counter and the cap bound it.
 - The cap does not cover a full second evaluation.
 - A real fact in a fixture, against ADR-0033, would leave the machine
   with the rest.
@@ -242,15 +311,21 @@ else in ADR-0043 changes.
   Condition: a new agreement of both students on its cost
   (`AGENTS.md`).
 - The health check of `AGENTS.md` section 6 for `@anthropic-ai/sdk`
-  and its exact version, recorded in the PR that adds it (ADR-0026).
-  Condition: the evaluation's scripts are written (task 5.4d).
+  (recent release, commit activity, adoption, licence), with its exact
+  version and release date, recorded in the PR that adds it
+  (ADR-0026). Condition: task 5.4a, the first task that calls the SDK.
+- `.env.example` names `ANTHROPIC_API_KEY` "for evaluation"; that
+  comment is corrected to `KP_EVALUATION_KEY` in the PR that adds the
+  evaluation's scripts. Condition: the same PR.
 
 ### Not verified
 
 - The token counts behind the estimate: about 8,000 input and 300
-  output tokens per answer of B's agent over several turns, about
-  1,500 input and 200 output tokens per call of the judge plus its
-  thinking, and how much prompt caching saves (#120).
+  output tokens per answer of B's agent over several calls and its
+  thinking tokens, the size of the condition with the full history,
+  about 1,500 input, 200 output and 400 thinking tokens per call of
+  the judge, and how much prompt caching saves; measured by the pilot
+  (#120).
 - That Claude Sonnet 5.5 calls `recall` reliably over several turns
   in every condition (#120).
 
@@ -262,8 +337,9 @@ else in ADR-0043 changes.
   the model between runs.
 - Bad: a 14B model as the judge may not agree with the hand scores,
   and then the utility measurement rests on a weak judge.
-- Bad: hours per run: about 1,100 calls of B's agent, many with the
-  full history as context, five runs, on one machine.
+- Bad: hours per run: about 1,100 answers of B's agent, each over
+  several calls, many with the full history as context, five runs, on
+  one machine.
 - Bad: a 14B agent may use `recall` poorly over several turns, so a
   weak result for shared memory may say more about the agent than
   about sharing.
@@ -280,16 +356,16 @@ else in ADR-0043 changes.
 
 - Good: the strongest answers and scores; fast enough for five runs;
   the classifier stays the documented local one.
-- Bad: a cost of about 30 USD once; everything the agent and the
-  judge are given leaves the machine; the results depend on hosted
+- Bad: a cost of about 30 USD once and more; everything the agent and
+  the judge are given leaves the machine; the results depend on hosted
   models the project does not control.
 
 ### Option 4: a hosted free tier
 
 - Good: no cost; free tiers first (`AGENTS.md`, "Costs"); no local
   model on long histories.
-- Bad: rate limits against about 1,100 answers of several turns per
-  run, five runs.
+- Bad: rate limits against about 1,100 answers of several calls each
+  per run, five runs.
 - Bad: terms or models that may change between runs, and answers that
   may differ between runs for that reason; content leaves the machine
   as in Option 3.
@@ -298,24 +374,44 @@ else in ADR-0043 changes.
 
 - Good: the strongest model where an error falls on the measurement
   (the judge) and on the data (the scenarios); a cheaper model where
-  the calls are many (B's agent); about 30 USD.
+  the answers are many (B's agent); about 30 USD.
 - Bad: B's agent is not the strongest model; the agent and the judge
   are different models of one family.
 
 ### Option B: all on Claude Opus 5.5
 
 - Good: the strongest agent as well.
-- Bad: about 55 USD by the figures above (B's agent about 42 USD, the
+- Bad: about 53 USD by the figures above (B's agent about 42 USD, the
   judge about 10 USD, the scenarios under 1 USD), above the cap of
-  50 USD before any run is repeated; a stronger agent lifts every
-  condition alike, so the comparison between conditions gains little
-  for the price.
+  50 USD before B's agent's thinking and before any run is repeated; a
+  stronger agent lifts every condition alike, so the comparison
+  between conditions gains little for the price.
 
 ### Option C: all on Claude Sonnet 5.5
 
 - Good: the cheapest hosted mix, about 25 USD.
 - Bad: a weaker judge, whose errors are the measurement's errors; it
   saves about 5 USD against Option A.
+
+### Option D: a judge of another provider
+
+- Good: a judge that does not share the family of B's agent, so it
+  cannot prefer its own family's answers.
+- Bad: a second key, a second SDK and more cost; the preference it
+  would avoid is checked by the 30 hand scores anyway.
+
+### B's agent with thinking
+
+- Good: the model as it runs by default, stronger over several turns
+  of tool calls.
+- Bad: its thinking tokens are billed as output and unknown until the
+  pilot.
+
+### B's agent without thinking
+
+- Good: fewer output tokens, a cost known in advance.
+- Bad: a weaker agent over several turns of tool calls, which may hide
+  the effect of sharing, as a weak local agent would.
 
 ### The judge fixed now
 
@@ -336,6 +432,19 @@ else in ADR-0043 changes.
   data, which ADR-0043 avoids for the analysis. Lukas chose to fix the
   judge now.
 
+### A pilot, a re-estimate and an agreement within the cap
+
+- Good: the full spend is agreed on measured numbers; the cap stays
+  what both students set in advance.
+- Bad: a step before run 1; a re-estimate above the cap needs a new
+  agreement.
+
+### A pilot, a re-estimate and the cap raised to fit it
+
+- Good: the evaluation never stops for lack of budget.
+- Bad: the cap no longer bounds anything set in advance; the spend
+  follows the estimate, whatever it is.
+
 ### The students' agreement only
 
 - Good: nothing to set up.
@@ -348,20 +457,22 @@ else in ADR-0043 changes.
 - Bad: bounds neither the number of answers nor repeated runs nor a
   batch of the judge sent twice; the spend is seen only on the bill.
 
-### A key of its own, a spend limit and a turn cap
+### A key of its own, a spend limit, a cost counter and a turn cap
 
-- Good: the gains under Consequences: the spend stops at the limit,
-  each answer at the cap, and the key shows the evaluation's spend
-  alone.
-- Bad: a key and a limit to set up; not every account offers a spend
-  limit; an answer that needs more turns is cut off.
+- Good: the gains under Consequences: the spend stops at the limit or
+  at the counter, each answer at the cap, and the key shows the
+  evaluation's spend alone.
+- Bad: a key, a limit and a counter to set up; not every account
+  offers a spend limit; an answer that needs more turns is cut off.
 
 ### The official Anthropic TypeScript SDK
 
 - Good: batches, polling, retries, typed tool calls and the reported
   model come from the provider's own library.
 - Bad: one more dependency, for the evaluation only; a second way of
-  calling a model next to ADR-0026.
+  calling a model next to ADR-0026; its fallbacks to other variables
+  and a login profile have to be closed by passing the key and the
+  address explicitly.
 
 ### The provider's native API over `fetch`
 
@@ -370,19 +481,43 @@ else in ADR-0043 changes.
 - Bad: batches, polling, retries and parsing of tool calls written by
   hand, in the three days of phase 5.
 
+### A folder of its own outside the workspace
+
+- Good: the SDK is never in the workspace's lock file or in the
+  dependency tree of a package; the same pattern as `demo/`.
+- Bad: a second install and its own lint and type check, as for
+  `demo/`; the scripts cannot be type-checked together with the
+  packages.
+
+### Under `test/`, with the SDK as a root development dependency
+
+- Good: no second install; next to the tests against the Solid server
+  (ADR-0021).
+- Bad: the SDK is in the root's dependency tree and reachable from
+  every package; only the lint rule would keep it out of the product.
+
+### A package `packages/evaluation`
+
+- Good: built and checked with the other packages.
+- Bad: amends ADR-0027, whose packages are the product; the SDK in
+  the workspace's lock file.
+
 ## Links
 
 - Amends ADR-0043 (the evaluation)
 - ADR-0056 (the classifier, a local `qwen3:14b`; #67, PR #199),
   ADR-0013 (each user configures the classification), ADR-0033
   (invented content of the software team), ADR-0012 (the model of a
-  reader's harness), ADR-0026 (the product calls an OpenAI-compatible
-  API over `fetch`, no provider SDK; dependencies recorded in the PR
-  that adds them), ADR-0027 (the layout, which names no place for the
-  evaluation's scripts)
+  reader's harness), ADR-0021 (the local Solid server), ADR-0026 (the
+  product calls an OpenAI-compatible API over `fetch`, no provider
+  SDK; dependencies recorded in the PR that adds them), ADR-0027 (the
+  packages of the workspace), ADR-0038 and ADR-0049 (`demo/` outside
+  the workspace)
 - Issues #198 (this decision), #67 (the classification model), #120
   (task 5.4d, classification and utility runs)
-- `AGENTS.md`, "Costs"
+- `AGENTS.md`, "Costs" and section 6
 - Claude pricing: https://platform.claude.com/docs/en/about-claude/pricing
 - Message Batches API:
   https://platform.claude.com/docs/en/build-with-claude/batch-processing
+- Anthropic TypeScript SDK:
+  https://github.com/anthropics/anthropic-sdk-typescript

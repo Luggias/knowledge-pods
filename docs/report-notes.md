@@ -657,38 +657,44 @@ levels, worked out in ADR-0006:
   A case where a specification turned out to need an architecture
   decision, found by reviews.
 - The hosted models of the evaluation (ADR-0060, proposed; #198;
-  Lukas, 2026-11-29, Amelia's agreement on the cost still needed): B's
-  agent answers on Claude Sonnet 5.5, the same model in every
-  condition, so that the differences between conditions stay fair;
-  the judge, through the Message Batches API at half the price, and
-  the writing of the scenarios run on Claude Opus 5.5; the classifier
-  stays the local model of ADR-0056. The evaluation is the students'
-  own experiment, so its models say nothing about the model a user
-  configures. Cost: about 30 USD once at the list prices of
-  2026-11-03 (B's agent about 21 USD, the judge about 10 USD, the
-  scenarios under 1 USD), a cap of 50 USD once whose margin covers
-  repeating some runs and the error of the estimate, not a full second
-  evaluation, both students agreeing before any spend. Spend is also
-  bounded by a key of the evaluation's own with a spend limit at the
-  provider, and a cap on the turns per answer in code; the models are
-  called through the official Anthropic TypeScript SDK in the
-  evaluation's scripts only, while the product stays on ADR-0026.
-  Weighed: all local (no cost, but a 14B judge may not agree with the
-  hand scores, and hours per run), a local agent with a hosted judge
-  (slow on long histories; a weak agent may hide the effect of
-  sharing), a hosted free tier (rate limits, terms and models that may
-  change between runs), all on Opus 5.5 (about 55 USD, above the cap,
-  while a stronger agent lifts every condition alike), all on Sonnet
-  5.5 (about 25 USD, a weaker judge), choosing the judge after the 30
-  hand scores (Lukas fixed it now), the agreement or a turn cap alone
-  as the bound on spend, and the native API over `fetch`. Limits to
-  state: the results hold for hosted models the provider can change or
-  retire; the utility result is that of a strong hosted agent; the
-  judge is fixed before its agreement is known, and if it agrees
-  poorly with the 30 hand scores, both students decide again what
-  follows, with no threshold set in advance; everything the agent and
-  the judge are given leaves the machine, acceptable only because it
-  is invented.
+  Lukas, 2026-11-29 and 2026-11-30, Amelia's agreement on the cost
+  still needed): B's agent answers on Claude Sonnet 5.5, the same
+  model in every condition with no fallback, so that the differences
+  between conditions stay fair; the judge, through the Message Batches
+  API at half the price, and the writing of the scenarios run on
+  Claude Opus 5.5; the classifier stays the local model of ADR-0056.
+  The evaluation is the students' own experiment, so its models say
+  nothing about the model a user configures. Cost: about 30 USD once
+  at the list prices of 2026-11-03 (B's agent about 21 USD before its
+  thinking tokens, the judge about 10 USD, the scenarios under 1 USD);
+  a pilot under 1 USD measures the real token counts before both
+  students agree to the full spend; a cap of 50 USD once whose margin
+  covers repeating some runs and the error of the estimate, not a full
+  second evaluation. Spend is also bounded by a key of the
+  evaluation's own with a spend limit at the provider, a cost counter
+  in code that stops at 50 USD, and a cap on the turns per answer; an
+  answer cut off by the cap or refused counts as incorrect. The models
+  are called through the official Anthropic TypeScript SDK, in a
+  folder of its own outside the npm workspace, while the product stays
+  on ADR-0026. Weighed: all local (no cost, but a 14B judge may not
+  agree with the hand scores, and hours per run), a local agent with a
+  hosted judge (slow on long histories; a weak agent may hide the
+  effect of sharing), a hosted free tier (rate limits, terms and
+  models that may change between runs), all on Opus 5.5 (about 53 USD,
+  above the cap, while a stronger agent lifts every condition alike),
+  all on Sonnet 5.5 (about 25 USD, a weaker judge), a judge of another
+  provider (a second key, a second SDK, more cost), B's agent without
+  thinking (a weaker agent), choosing the judge after the 30 hand
+  scores (Lukas fixed it now), raising the cap after the pilot, the
+  agreement or a turn cap alone as the bound on spend, the native API
+  over `fetch`, and the scripts under `test/` or as a package of the
+  workspace. Limits to state: the results hold for hosted models the
+  provider can change or retire; the utility result is that of a
+  strong hosted agent; the judge is fixed before its agreement is
+  known, and if it agrees poorly with the 30 hand scores, both
+  students decide again what follows, with no threshold set in
+  advance; everything the agent and the judge are given leaves the
+  machine, acceptable only because it is invented.
 
 ## Rejected alternatives worth a sentence
 
