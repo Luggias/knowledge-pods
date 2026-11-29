@@ -341,7 +341,10 @@ export function printable(text: string): string {
         code === 0x200e ||
         code === 0x200f ||
         (code >= 0x2028 && code <= 0x202e) ||
-        (code >= 0x2066 && code <= 0x2069)
+        (code >= 0x2066 && code <= 0x2069) ||
+        // Characters that format and show nothing (zero-width, tags),
+        // with which one name can look like another.
+        /\p{Cf}/u.test(char)
       );
     })
     .join("");

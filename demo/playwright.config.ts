@@ -7,6 +7,8 @@ import { defineConfig } from "@playwright/test";
 // code of another checkout (Amelia's review of PR #148).
 export default defineConfig({
   testDir: "e2e",
+  // The prepare test needs no browser; it has its own configuration.
+  testIgnore: "prepare.spec.ts",
   globalSetup: "./e2e/global-setup.ts",
   // The sign-ins share one account session on the Solid server.
   workers: 1,

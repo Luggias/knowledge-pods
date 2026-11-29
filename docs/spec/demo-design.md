@@ -246,8 +246,13 @@ The film is not a run cut short either: it uses short recordings of
 single steps, which the storyboard names: steps 1 and 2 for the shot at
 0:21, steps 4 and 5 for 0:32, step 7 for 0:37, Lea's card from the film
 run for 1:00, and the Pod rows, the review sheet and the context card of
-the run with Jonas once more for the result at 1:15. How many memories
-the review shows in the film is open (Open points).
+the run with Jonas once more for the result at 1:15. The review sheet
+in the film shows all three memories, as the live run does: the deploy
+as needing no review, the one about Jonas's new role included and the
+one about Sarah kept private, so that one reset (ADR-0051) serves film
+and presentation alike and the sheet shows both decisions (Lukas,
+2026-11-29, review of PR #189). The shot at 0:32 of the storyboard
+gets the third row.
 
 The decisions in step 5 and the memories in step 3 follow ADR-0014: the
 memories were written while Product had no readers, so they lie in the
@@ -369,23 +374,22 @@ harness (Open points).
 
 ## Open points
 
-- **The review in the film.** The storyboard shows the review sheet with
-  two memories (the deploy and the one about Sarah); the live run lists
-  three, and the sheet's text ("Two memories mention another person")
-  would change with it. Either the reset script gets an option that leaves out the
-  memory about Jonas's new role for that one recording (which also takes
-  it from Jonas's card in step 7 of that run and, if the film run uses
-  it as well, from Lea's card at 1:00, and adds a second kind of reset to
-  the one of ADR-0051), or the film shows all three. The storyboard itself is not in the repository
-  (#128, #129).
+- **Decided** (Lukas, 2026-11-29, review of PR #189): the review in the
+  film shows all three memories, as the live run does (The demo story).
+  Not taken: a reset option that leaves out the memory about Jonas's new
+  role for that one recording, which would keep the storyboard's sheet
+  with two memories but also take that memory from Jonas's card in step
+  7 of that run and, if the film run used it as well, from Lea's card at
+  1:00, and would add a second kind of reset to the one of ADR-0051. The
+  storyboard itself is not in the repository (#128, #129).
 
 - **Confirmed** (Amelia, 2026-11-26, review of PR #151): the derived
   points, that is the type scale, the motion durations, the time budget
   (dropped after her review), the memory card as display only, the
   orb's two states and Lena's surname (of the earlier story).
-- **The people of the film** (Lukas, 2026-11-28): Richard Brandt, Jonas
-  Gruber and Lea Hofmann, the topics and the memories of the story
-  above; to be confirmed in Amelia's review of this change.
+- **Confirmed** (Lukas, 2026-11-28; Amelia's approval of PR #185): the
+  people of the film, Richard Brandt, Jonas Gruber and Lea Hofmann, and
+  the topics and the memories of the story above.
 - **A chat of the product's own,** with read receipts, and the harness
   it builds on: needs an ADR (#149).
 - **Web app or local app** for the owner tool (#65): decides which parts

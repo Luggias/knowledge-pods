@@ -6,8 +6,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { localServer } from "../../../test/local-server.js";
 import { signIn } from "./index.js";
-import { renewing, type Connection } from "./renewing.js";
+import { ownServers, renewing, type Connection } from "./renewing.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -384,4 +385,75 @@ test("close during a pending sign-in waits for it and closes the new session", a
   await closing;
   expect(newClosed).toBe(true);
   expect((await request).status).toBe(401);
+});
+
+test("a 401 from a server the connection does not renew for is returned as it is, and uses up no attempt", async () => {
+  // The server of someone else decides what it answers: its 401 must
+  // not make the user's agent sign in at its own issuer, nor take the
+  // one attempt of that minute from a real 401 of the own Pod.
+  const foreign = await localServer((_, response) => {
+    response.statusCode = 401;
+    response.end();
+  });
+  const time = clock();
+  let signIns = 0;
+  const connection = renewing(
+    rejected(),
+    async () => {
+      signIns += 1;
+      return signedInConnection();
+    },
+    { now: time.now, renewsFor: (url) => url.startsWith(base) },
+  );
+  time.advance(600_000);
+  try {
+    for (const input of [
+      `${foreign.url}memory/`,
+      new URL(`${foreign.url}memory/`),
+      new Request(`${foreign.url}memory/`),
+    ])
+      expect((await connection.fetch(input)).status).toBe(401);
+    expect(signIns).toBe(0);
+    expect(connection.renewalError).toBeUndefined();
+    // The attempt is still there for the own server.
+    expect((await connection.fetch(privateNote)).status).toBe(200);
+    expect(signIns).toBe(1);
+  } finally {
+    await connection.close();
+    await foreign.close();
+  }
+});
+
+test("the own servers are the origins of the issuer and of the WebID, and nothing that only looks like them", () => {
+  const own = ownServers(
+    "https://id.example/",
+    "https://pod.example:8443/lukas/knowledge-pods/agents/default#id",
+  );
+  for (const url of [
+    "https://id.example/.oidc/token",
+    "https://pod.example:8443/lukas/knowledge-pods/memory/",
+    "HTTPS://ID.EXAMPLE:443/x",
+  ])
+    expect(own(url), url).toBe(true);
+  for (const url of [
+    "https://pod.example/lukas/",
+    "http://id.example/",
+    "https://id.example.evil.test/",
+    "https://id.example@evil.test/",
+    "https://evil.test/https://id.example/",
+    "//id.example/",
+    "/memory/",
+    "",
+  ])
+    expect(own(url), url).toBe(false);
+  // An IPv6 address and a trailing dot are origins of their own.
+  const v6 = ownServers("http://[::1]:3000/", "http://[::1]:3000/a/card#me");
+  expect(v6("http://[0:0:0:0:0:0:0:1]:3000/a/")).toBe(true);
+  expect(v6("http://127.0.0.1:3000/a/")).toBe(false);
+  expect(own("https://id.example./x")).toBe(false);
+  // An address that names no server is on none, also when the
+  // credentials hold one like it.
+  expect(ownServers("data:text/plain,x", "blob:x")("data:text/plain,y")).toBe(
+    false,
+  );
 });
