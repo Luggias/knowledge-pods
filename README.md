@@ -101,9 +101,9 @@ local, through Ollama, so the classification sends nothing off your
 machine (ADR-0056, proposed):
 
 ```sh
-ollama pull qwen2.5:14b
+ollama pull qwen3:14b
 kp config set classification.endpoint http://localhost:11434/v1
-kp config set classification.model qwen2.5:14b
+kp config set classification.model qwen3:14b
 ```
 
 A hosted model works too, with its key in `KP_CLASSIFICATION_KEY`;

@@ -192,7 +192,7 @@ its key. The memory server reads the same file (specification 1.4).
 | `pod` | `KP_POD` | The Pod's root, whose app folder is used | Every command |
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
 | `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | Base URL of the classification, an OpenAI-compatible API (ADR-0013, ADR-0026); the documented setup is Ollama on this machine, `http://localhost:11434/v1` (ADR-0056, proposed) | Memory server, `kp remember`, `kp promote` |
-| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen2.5:14b` (ADR-0056, proposed) | As above |
+| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen3:14b` (ADR-0056, proposed) | As above |
 | `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 

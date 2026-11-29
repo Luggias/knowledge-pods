@@ -659,17 +659,19 @@ levels, worked out in ADR-0006:
 - The documented classification is a local model (ADR-0056,
   proposed; #67, 2026-11-29): the classification runs on any
   OpenAI-compatible endpoint the user configures, as ADR-0013 allows,
-  and the project documents, tests and uses a local `qwen2.5:14b`
-  through Ollama, at no cost and without memory content leaving the
-  machine. Amelia measured two local models on 18 invented sentences,
-  three runs each (#67): the 14B model got every topic right, 89% of "about another
-  person", gave no unusable answer and the same answer in every run,
-  with one unsafe error. Lukas asked that users can choose a hosted
-  model with their own key as well; the key stays a variable. Limits to
-  state: a small measurement on one machine; only the documented model
-  is tested; a hosted provider receives what the classification is
-  given and may keep it. Lukas asked for a current model (Qwen3) to be
-  measured on the same sentences before the ADR is accepted.
+  and the project documents, tests and uses a local `qwen3:14b`
+  through Ollama, thinking switched off, at no cost and without memory
+  content leaving the machine. Amelia measured three local models on
+  18 invented sentences, three runs each (#67); `qwen3:14b` got every
+  topic right, 89% of "about another person", 89% of the sensitivity
+  and 83% of the type, gave no unusable answer and the same answer in
+  every run, with one unsafe error. Lukas asked that users can choose
+  a hosted model with their own key as well, the key a variable only,
+  and for a current model to be measured before acceptance, which
+  replaced `qwen2.5:14b` as the documented one. Limits to state: a
+  small measurement on one machine; only the documented model is
+  tested; a hosted provider receives what the classification is given
+  and may keep it.
 
 ## Rejected alternatives worth a sentence
 
