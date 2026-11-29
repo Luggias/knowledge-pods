@@ -295,7 +295,8 @@ in the text; they decide which line is used:
 
 Step 3 of `remember` hands the content to a classifier and checks
 what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 (ADR-0056) replaces it; both are checked by the
+3.2 until the model of task 5.2 (ADR-0056, proposed) replaces it;
+both are checked by the
 same code, so one set of tests holds for both.
 
 Input:
