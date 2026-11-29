@@ -589,3 +589,226 @@ describe("promote, what it refuses", () => {
     });
   });
 });
+
+describe("promote, a move that stops half way", () => {
+  // A fetch that changes one kind of request and passes the rest on as
+  // the owner: `hook` may act before the request, `answer` replaces it.
+  const intercept =
+    (
+      match: (url: string, method: string) => boolean,
+      handle: {
+        before?: () => Promise<void>;
+        answer?: () => Response;
+      },
+    ): typeof fetch =>
+    async (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      const method = init?.method ?? "GET";
+      if (match(url, method)) {
+        await handle.before?.();
+        if (handle.answer) return handle.answer();
+      }
+      return session.fetch(input, init);
+    };
+
+  const fileOf = (id: string) => `${id.slice("urn:uuid:".length)}.jsonld`;
+
+  it("a copy that cannot be read back leaves the old one and says so", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+    // Only the read after the write fails; the search before it does not.
+    let written = false;
+    const fetchFn: typeof fetch = async (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      const method = init?.method ?? "GET";
+      if (url.endsWith(`product/${fileOf(id)}`)) {
+        if (method === "PUT") written = true;
+        else if (method === "GET" && written)
+          return new Response("", { status: 500 });
+      }
+      return session.fetch(input, init);
+    };
+    const result = await promote(context(kp, { fetch: fetchFn }), {
+      item: id,
+      target: "product",
+    });
+    expect(result).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect(await whereIs(kp, id)).toEqual(["product", "work"]);
+  });
+
+  it.each([
+    ["is refused", () => new Response("", { status: 403 })],
+    ["finds the old copy gone", () => new Response("", { status: 404 })],
+  ])(
+    "a delete that %s leaves the new copy and says so, never stored",
+    async (_, answer) => {
+      const kp = await setUp();
+      const id = await store(kp, "work");
+      const result = await promote(
+        context(kp, {
+          fetch: intercept(
+            (url, method) =>
+              url.endsWith(`work/${fileOf(id)}`) && method === "DELETE",
+            { answer },
+          ),
+        }),
+        { item: id, target: "product" },
+      );
+      expect(result).toMatchObject({
+        status: "error",
+        code: "write-incomplete",
+      });
+      expect(await whereIs(kp, id)).toEqual(["product", "work"]);
+    },
+  );
+
+  it("a copy that appears at the target meanwhile is not overwritten", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+    const other = JSON.stringify({ written: "by someone else" });
+    const result = await promote(
+      context(kp, {
+        fetch: intercept(
+          (url, method) =>
+            url.endsWith(`product/${fileOf(id)}`) && method === "PUT",
+          {
+            before: async () => {
+              await write(
+                session.fetch,
+                `${kp}memory/product/${fileOf(id)}`,
+                other,
+                {
+                  contentType: "application/ld+json",
+                },
+              );
+            },
+          },
+        ),
+      }),
+      { item: id, target: "product" },
+    );
+    expect(result).toMatchObject({ status: "error", code: "write-incomplete" });
+    const kept = await read(session.fetch, `${kp}memory/product/${fileOf(id)}`);
+    expect(kept.status === "ok" && kept.body).toBe(other);
+    expect(await whereIs(kp, id)).toEqual(["product", "work"]);
+  });
+
+  it("an old copy that changed meanwhile is not deleted", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+    const result = await promote(
+      context(kp, {
+        fetch: intercept(
+          (url, method) =>
+            url.endsWith(`work/${fileOf(id)}`) && method === "DELETE",
+          {
+            before: async () => {
+              const now = await itemAt(kp, "work", id);
+              now.invalidatedAt = "2026-11-29T10:00:00Z";
+              await write(
+                session.fetch,
+                `${kp}memory/work/${fileOf(id)}`,
+                JSON.stringify(now),
+                {
+                  contentType: "application/ld+json",
+                },
+              );
+            },
+          },
+        ),
+      }),
+      { item: id, target: "product" },
+    );
+    expect(result).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect((await itemAt(kp, "work", id)).invalidatedAt).toBe(
+      "2026-11-29T10:00:00Z",
+    );
+  });
+
+  it("an item in private that changed meanwhile is not rewritten", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", { confirmation: "waiting" });
+    const result = await promote(
+      context(kp, {
+        fetch: intercept(
+          (url, method) =>
+            url.endsWith(`private/${fileOf(id)}`) && method === "PUT",
+          {
+            before: async () => {
+              const now = await itemAt(kp, "private", id);
+              now.confirmation = "declined";
+              await write(
+                session.fetch,
+                `${kp}memory/private/${fileOf(id)}`,
+                JSON.stringify(now),
+                {
+                  contentType: "application/ld+json",
+                },
+              );
+            },
+          },
+        ),
+      }),
+      { item: id, target: "product" },
+    );
+    expect(result).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect((await itemAt(kp, "private", id)).confirmation).toBe("declined");
+  });
+
+  it("a topic list the server refuses is own-pod-unreachable", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+    const result = await promote(
+      context(kp, {
+        fetch: intercept((url) => url.endsWith("settings/topics.ttl"), {
+          answer: () => new Response("", { status: 503 }),
+        }),
+      }),
+      { item: id, target: "product" },
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it("an item under the old name of a pending rename is the rename's to move", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "family");
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect(await whereIs(kp, id)).toEqual(["family"]);
+  });
+
+  it("a secret on the line after its key, in a key the specification does not name, is found", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      note: `db:\n  ${"pass"}word:\n    ${"hunter2-"}x9`,
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+
+  it("a secret in an IRI is found", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      subject: `https://x.example/?t=sk-${"c".repeat(24)}`,
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+});

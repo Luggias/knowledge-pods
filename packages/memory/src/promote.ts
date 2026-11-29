@@ -85,8 +85,10 @@ class Unreachable extends Error {}
 
 // Every copy of the item: the containers that hold its file, `private`
 // and the topic containers. Two copies are left by a rename or a move
-// that stopped half way; only the owner tool resolves them (ADR-0016,
-// ADR-0041), so `promote` touches neither.
+// that stopped half way. ADR-0016 resolves them on the next run of the
+// owner tool or the memory server, which the memory server does not do
+// yet, and only the owner tool resolves those of a pending rename
+// (ADR-0041); so `promote` touches neither.
 async function find(
   fetchFn: typeof fetch,
   memory: string,
@@ -97,7 +99,8 @@ async function find(
   if (folder.status !== "ok") throw new Unreachable();
   const containers = folder.members
     .filter((member) => member.endsWith("/"))
-    .map((member) => member.slice(memory.length, -1))
+    // The last segment, as `recall` takes it.
+    .map((member) => member.slice(0, -1).split("/").pop() ?? "")
     .filter((name) => name === "private" || isTopicIdentifier(name));
   const file = itemFileName(identifier);
   const copies: { container: string; body: string; etag: string | null }[] = [];
@@ -110,43 +113,21 @@ async function find(
   return copies;
 }
 
-// Every text of an item that could carry a secret: the content, each
-// tag and the tags together, as `remember` checks them, and every
-// string of a key the specification does not name (ADR-0047 keeps it).
-const named = new Set([
-  "@context",
-  "@id",
-  "@type",
-  "identifier",
-  "memoryType",
-  "topic",
-  "content",
-  "subject",
-  "tags",
-  "occurredAt",
-  "sensitivity",
-  "confidence",
-  "onwardSharing",
-  "aboutOtherPerson",
-  "confirmation",
-  "releasedAt",
-  "supersedes",
-  "invalidatedAt",
-  "prov:wasAttributedTo",
-  "prov:generatedAtTime",
-  "prov:wasDerivedFrom",
-]);
+// Every text of an item that could carry a secret: each string the
+// item holds, at any depth, unknown keys and IRIs among them, as it is
+// (not JSON-encoded, which would hide a value on the next line), and
+// the tags together, as `remember` checks what it writes (ADR-0032).
 function textsOf(item: MemoryItem): string[] {
-  const others = Object.entries(item)
-    .filter(([key]) => !named.has(key))
-    .flatMap(([, value]) => JSON.stringify(value) ?? "");
-  return [
-    item.content,
-    ...item.tags,
-    item.tags.join(" "),
-    item.tags.join(""),
-    ...others,
-  ];
+  const texts: string[] = [item.tags.join(" "), item.tags.join("")];
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") texts.push(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (typeof value === "object" && value !== null)
+      Object.values(value).forEach(walk);
+  };
+  for (const [key, value] of Object.entries(item))
+    if (key !== "@context") walk(value);
+  return texts;
 }
 
 /** Files the item `input.item` of the own Pod under `input.target`. */
@@ -195,6 +176,9 @@ export async function promote(
       `The item lies in ${copies.map((c) => c.container).join(" and ")}, left by a rename or a move that stopped; the owner tool resolves it, so nothing was moved: ${identifier}.`,
     );
   const source = `${memory}${found.container}/${itemFileName(identifier)}`;
+  // Every write below is conditional on the version read; without one
+  // nothing is moved (Community Solid Server sends an ETag).
+  const etag = found.etag;
   const checked = parseItem(found.body, source);
   if (!checked.ok)
     return error(
@@ -256,6 +240,17 @@ export async function promote(
     );
 
   if (context.classifierMismatch) warnings.push("classifier-mismatch");
+  // An item under the old name of a pending rename is the rename's to
+  // move (ADR-0041).
+  if (
+    listed.some(
+      (topic) => topic.identifier === found.container && topic.renamed,
+    )
+  )
+    return error(
+      "write-incomplete",
+      `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
+    );
   // Already there: nothing to move, and the state stays as it is.
   if (found.container === target)
     return {
@@ -333,12 +328,17 @@ export async function promote(
     output: { identifier, topic: target, state, asked: false, warnings },
   });
   const body = JSON.stringify(moved);
+  if (etag === null)
+    return error(
+      "write-incomplete",
+      "The server sent the item without a version, so it cannot be moved safely; nothing was moved.",
+    );
 
   // Within `private` the item is rewritten in place, on the version read.
   if (destination === source) {
     const rewritten = await write(fetchFn, destination, body, {
       contentType: "application/ld+json",
-      ...(found.etag === null ? {} : { ifMatch: found.etag }),
+      ifMatch: etag,
     });
     if (rewritten.status === "written") return done();
     if (unreachable(rewritten.status)) return ownPodUnreachable();
@@ -367,11 +367,11 @@ export async function promote(
       "write-incomplete",
       `The item was written to ${container} but could not be read back there, so its copy in ${found.container} stays: ${identifier}.`,
     );
-  const removed = await remove(fetchFn, source, {
-    ...(found.etag === null ? {} : { ifMatch: found.etag }),
-  });
-  if (removed.status === "deleted" || removed.status === "not-found")
-    return done();
+  // The old copy goes only on the version read. Gone or changed since
+  // (someone else moved or decided it meanwhile), both copies stay for
+  // the owner tool, and the call says so.
+  const removed = await remove(fetchFn, source, { ifMatch: etag });
+  if (removed.status === "deleted") return done();
   return error(
     "write-incomplete",
     `The item was written to ${container} but its old copy in ${found.container} could not be deleted: ${identifier}.`,

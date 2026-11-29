@@ -84,7 +84,8 @@ specification 1.3.
   - `topic-list-unreadable`: `remember` could not read the topic list
     and held the content back as one item (step 2);
   - `topic-folder-missing`: `remember` held back an item whose topic is
-    on the list but has no container (step 5);
+    on the list but has no container (step 5), or `promote` one whose
+    target has none;
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
     document names none, so every topic counted as in `always_ask`
@@ -614,10 +615,11 @@ Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "releas
 Until the confirmation question exists (task 3.4), `promote` asks
 nothing: where it would ask, the item waits in `/memory/private/` with
 the target as its `topic` and `confirmation` `waiting`, as `remember`
-holds back; `asked` is `false`. Like `remember`, it checks the item for
-secrets (its `content`, each tag, the tags together, and every string
-of a key this specification does not name; an item entered by hand was
-never checked, ADR-0032), holds back an item whose target has no
+holds back; `asked` is `false`. The check before a write (step 4 of
+`remember`, ADR-0016) waits for task 5.3, as in `remember`. Like
+`remember`, it checks the item for secrets (every string it holds, at
+any depth and as it is, unknown keys and IRIs among them, and the tags
+together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
 container (`topic-folder-missing`), and reads the rules of ADR-0014
 from the values the item holds; it classifies nothing. An item with a
 `subject` counts as about another person, whatever `aboutOtherPerson`
@@ -625,10 +627,16 @@ says, since without the owner's WebID invariant 11 of specification 1.1
 cannot be checked. A confirmed rule (a procedural item in a topic
 container) is refused with `item-is-rule`: holding it back would take
 it out of effect without the owner (ADR-0029, ADR-0052). An item that
-lies at two addresses (a rename or a move that stopped) is refused with
-`write-incomplete` and left as it is: only the owner tool resolves the
-copies (ADR-0016, ADR-0041). A move writes the item at the target,
-reads it back, and only then deletes the old copy (ADR-0016). An item
+lies at two addresses (a rename or a move that stopped), or under the
+old name of a pending rename, is refused with `write-incomplete` and
+left as it is: ADR-0016 resolves two copies on the next run of the
+owner tool or the memory server, which the memory server does not do
+yet, and the copies of a pending rename are the owner tool's only
+(ADR-0041). A move writes the item at the target, reads it back, and
+only then deletes the old copy on the version read (ADR-0016); every
+write is conditional on that version, and an old copy that is gone or
+changed by then is not deleted and the call reports
+`write-incomplete`, never `stored`. An item
 that already lies in the target's container is left as it is, with its
 state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
 only an item that lands in a topic on the list of shared topics loses it.
@@ -884,7 +892,20 @@ recall(query: "how do we merge", topics: ["work"])
   returns); a confirmed rule is refused with the new code
   `item-is-rule` (alternative: hold it back, which takes it out of
   effect); a `subject` counts as another person; the secret check runs
-  on the content, the tags and unknown keys; the text rendering above.
+  on every string of the item; the text rendering above. Also: a held
+  item keeps `prov:wasDerivedFrom`, so `kp item release` into a topic
+  on the list of shared topics has to drop it (invariant 9 of
+  specification 1.1; 1.5 does not say so yet); a target without its
+  container holds the item back; the refusals run in the order two
+  copies or a pending rename, `item-invalid`, `item-declined`,
+  `item-without-topic`, `item-is-rule`, `secret-found`,
+  `topic-unknown`; an item in `/memory/private/` without
+  `confirmation` (one the owner parked) is rewritten as `waiting` when
+  held, and moved without asking into a topic without readers, where a
+  later review before the first reader decides from its values alone
+  (alternative: refuse such an item); an old copy gone before the
+  delete is `write-incomplete`; an item the server sends without an
+  ETag is not moved.
 - **Open, to decide by both** (review of PR #155): `recall` fetches
   every own container also when `topics` is given, and narrows after
   it has dropped the items that are not valid, because the item that
