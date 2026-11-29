@@ -1059,11 +1059,41 @@ const sharingCodes = new Set([
   "withdraw-failed",
   "removal-not-finished",
   "grant-invalid",
-  "already-private",
   "topic-unknown",
 ]);
 
-function stopError(stop: ShareStop): CliError {
+// The messages of the Errors table (specification 1.5) for the stops of
+// sharing and items.
+const stopMessages: Record<string, string> = {
+  "record-invalid":
+    "The sharing record is not in the form of specification 1.2; nothing is granted.",
+  "record-missing":
+    "The sharing record is missing while topics have readers; nothing is granted until it is put right.",
+  "list-invalid":
+    "The list of shared topics is not in the form of specification 1.2.",
+  "acl-invalid": "A topic's ACL cannot be read; nothing is written.",
+  "not-an-item":
+    "The topic holds something that is no item; nothing is granted until it is moved or deleted.",
+  "target-exists":
+    "Something else lies where the item would go; nothing is overwritten.",
+  "review-changed":
+    "The topic or the grant changed while the review asked; run kp share add again.",
+  "individual-block-differs":
+    "The topic's ACL grants more than reading where the contact would go; nothing is granted.",
+  "removal-not-finished":
+    "A removal of this contact from the topic is not finished; run kp share remove first.",
+  "topic-unknown": "The item's topic is not on your topic list.",
+  "shared-list-busy":
+    "The sharing record or the list of shared topics kept changing; run the command again.",
+  "changed-elsewhere": "Changed on another device; run the command again.",
+  "not-confirmed":
+    "It may have been written but could not be read back; run the command again.",
+  "replacement-unfinished":
+    "The contact's new default agent is not in effect; run kp contact add with --confirm-default-agent.",
+  "grant-invalid": "A grant in the sharing record names you as its contact.",
+};
+
+function stopError(stop: ShareStop, retry?: string): CliError {
   const reason = stop.reason.split(" ")[0] ?? stop.reason;
   if (reason === "list-none")
     return new CliError(
@@ -1073,7 +1103,7 @@ function stopError(stop: ShareStop): CliError {
   if (reason === "review-unfinished")
     return new CliError(
       reason,
-      "The reader reads already; the review before the first reader is not finished. Run the command again in a terminal.",
+      `The reader reads already; the review before the first reader is not finished. Run ${retry ?? "the command"} in a terminal.`,
       2,
     );
   if (reason === "withdraw-failed")
@@ -1088,13 +1118,23 @@ function stopError(stop: ShareStop): CliError {
       : "failed";
   return new CliError(
     code,
-    `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
+    stopMessages[code] ??
+      `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
   );
 }
 
 // What the run completed or found before the command's own change
 // (specification 1.5, "Any run"), as reports on standard error.
-function reportAnyRun(deps: Deps, done: StoppedDone | ShareStop): void {
+function reportAnyRun(
+  deps: Deps,
+  done: StoppedDone | ShareStop,
+  handles: Map<string, string>,
+): void {
+  const who = (person: string) => handles.get(person) ?? printable(person);
+  const again = (topic: string, person: string) =>
+    handles.has(person)
+      ? `kp share add ${topic} --contact ${who(person)} --every-role`
+      : "kp share add";
   if (done.status === "stopped") {
     deps.err(
       `Unfinished changes could not be checked (${printable(done.reason)}).`,
@@ -1109,15 +1149,15 @@ function reportAnyRun(deps: Deps, done: StoppedDone | ShareStop): void {
     deps.err(`Completed ${done.completed.toString()} unfinished changes.`);
   for (const g of done.reviewUnfinished)
     deps.err(
-      `${printable(g.person)} reads ${g.topic}; its review before the first reader is not finished. Run kp share add ${g.topic} in a terminal.`,
+      `${who(g.person)} reads ${g.topic}; its review before the first reader is not finished. Run ${again(g.topic, g.person)} in a terminal.`,
     );
   for (const g of done.additionUnfinished)
     deps.err(
-      `Sharing ${g.topic} with ${printable(g.person)} is not in effect; run kp share add, or kp share remove.`,
+      `Sharing ${g.topic} with ${who(g.person)} is not in effect; run ${again(g.topic, g.person)}, or kp share remove.`,
     );
   for (const g of done.stops)
     deps.err(
-      `Could not complete the change of ${g.topic} for ${printable(g.person)} (${printable(g.stop.reason)}).`,
+      `Could not complete the change of ${g.topic} for ${who(g.person)} (${printable(g.stop.reason)}).`,
     );
   for (const agent of done.agentNotChecked)
     deps.err(`The agent ${printable(agent)} could not be checked.`);
@@ -1129,42 +1169,58 @@ function reportAnyRun(deps: Deps, done: StoppedDone | ShareStop): void {
 async function askDecisions(
   deps: Deps,
   items: ReviewItem[],
+  reader: string,
 ): Promise<Record<string, Decision>> {
+  const short = (i: ReviewItem) => printable(i.content).slice(0, 80);
   deps.err(
     [
-      `${items.length.toString()} items need your decision before the first reader:`,
-      ...items.map(
-        (i) =>
-          `  ${i.identifier}  [${i.sensitivity}]  ${printable(i.content).slice(0, 80)}`,
-      ),
+      `${items.length.toString()} items need your decision before ${reader} reads:`,
+      ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
     ].join("\n"),
   );
   const decisions: Record<string, Decision> = {};
   const all = (
-    await deps.ask(`Release all ${items.length.toString()}? [y/N] `, false)
+    await deps.ask(
+      `Release all ${items.length.toString()} to ${reader}? [y/N] `,
+      false,
+    )
   ).trim();
   if (/^y(es)?$/i.test(all)) {
     for (const i of items) decisions[i.identifier] = "release";
     return decisions;
   }
   for (const [n, i] of items.entries()) {
-    const answer = (
-      await deps.ask(
-        `${i.identifier}: [r]elease, [k]eep private, release [a]ll the rest? `,
-        false,
+    // An answer that is none of the three is asked again; nothing is
+    // released that was not answered.
+    let answer = "";
+    while (!["r", "k", "a"].includes(answer))
+      answer = (
+        await deps.ask(
+          `${i.identifier} (${short(i)}): [r]elease, [k]eep private, release [a]ll the rest? `,
+          false,
+        )
       )
-    )
-      .trim()
-      .toLowerCase();
+        .trim()
+        .toLowerCase();
     if (answer === "a") {
       for (const rest of items.slice(n)) decisions[rest.identifier] = "release";
       break;
     }
-    // Anything else leaves the item open: the run stops and asks again.
-    if (answer === "r") decisions[i.identifier] = "release";
-    if (answer === "k") decisions[i.identifier] = "keep-private";
+    decisions[i.identifier] = answer === "r" ? "release" : "keep-private";
   }
   return decisions;
+}
+
+// The handles of the address book by WebID, for the reports; empty when
+// it cannot be read.
+async function handlesOf(
+  session: SignedIn,
+  kp: string,
+): Promise<Map<string, string>> {
+  const book = await readAddressBook(session.fetch, kp);
+  return new Map(
+    book.status === "ok" ? book.contacts.map((c) => [c.person, c.handle]) : [],
+  );
 }
 
 // The topic and the contact a sharing command names, signed in as the
@@ -1174,19 +1230,24 @@ async function shareTarget(
   kp: string,
   topic: string,
   handle: string,
+  forRemoval: boolean,
 ): Promise<{ person: string; agents: string[] }> {
+  // Checked before anything is printed: neither is repeated unchecked.
   if (!isHandle(topic))
-    throw new CliError(
-      "topic-unknown",
-      `No topic ${topic}. See kp topic list.`,
-    );
-  const known = await isOwnersTopic(session.fetch, kp, topic);
-  if (typeof known !== "boolean") throw stopError(known);
-  if (!known)
-    throw new CliError(
-      "topic-unknown",
-      `No topic ${topic}. See kp topic list.`,
-    );
+    throw new CliError("usage", "A topic has the characters of a topic.", 2);
+  if (!isHandle(handle))
+    throw new CliError("usage", "A handle has the characters of a topic.", 2);
+  // A removal needs no topic list: no question ever stops a removal
+  // (specification 1.5, "Any run").
+  if (!forRemoval) {
+    const known = await isOwnersTopic(session.fetch, kp, topic);
+    if (typeof known !== "boolean") throw stopError(known);
+    if (!known)
+      throw new CliError(
+        "topic-unknown",
+        `No topic ${topic}. See kp topic list.`,
+      );
+  }
   const found = await contactOf(session.fetch, kp, handle);
   if (found.status === "invalid")
     throw new CliError(
@@ -1234,7 +1295,13 @@ async function shareAddCommand(
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
   const session = await signInAsOwner(deps.keychain, owner);
   try {
-    const contact = await shareTarget(session, kp, topic, options.contact);
+    const contact = await shareTarget(
+      session,
+      kp,
+      topic,
+      options.contact,
+      false,
+    );
     if (contact.agents.length === 0)
       throw new CliError(
         "no-default-agent",
@@ -1247,6 +1314,7 @@ async function shareAddCommand(
         owner: session.webId,
         except: [{ topic, person: contact.person }],
       }),
+      await handlesOf(session, kp),
     );
     const added = await shareAdd(session.fetch, {
       kp,
@@ -1254,7 +1322,10 @@ async function shareAddCommand(
       topic,
       contact,
       ...(deps.interactive
-        ? { decide: (items: ReviewItem[]) => askDecisions(deps, items) }
+        ? {
+            decide: (items: ReviewItem[]) =>
+              askDecisions(deps, items, options.contact),
+          }
         : {}),
     });
     if (added.status === "decision-needed")
@@ -1264,7 +1335,11 @@ async function shareAddCommand(
         2,
         { items: added.items },
       );
-    if (added.status === "stopped") throw stopError(added);
+    if (added.status === "stopped")
+      throw stopError(
+        added,
+        `kp share add ${topic} --contact ${options.contact} --every-role`,
+      );
     deps.err(`Shared ${topic} with ${options.contact}.`);
     return {
       result: {
@@ -1295,7 +1370,7 @@ async function shareRemoveCommand(
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
   const session = await signInAsOwner(deps.keychain, owner);
   try {
-    const contact = await shareTarget(session, kp, topic, handle);
+    const contact = await shareTarget(session, kp, topic, handle, true);
     reportAnyRun(
       deps,
       await completeStopped(session.fetch, {
@@ -1303,6 +1378,7 @@ async function shareRemoveCommand(
         owner: session.webId,
         except: [{ topic, person: contact.person }],
       }),
+      await handlesOf(session, kp),
     );
     const removed = await shareRemove(session.fetch, {
       kp,
@@ -1373,11 +1449,20 @@ async function itemDecision(
         `${identifier} fails a check of specification 1.1 (${done.error}).`,
       );
     if (done.status === "stopped") throw stopError(done);
+    if (done.status === "not-shared") {
+      deps.err(
+        `${done.topic} has no readers, so nothing is marked; the review before its first reader asks about it then.`,
+      );
+      return {
+        result: { status: "not-shared", identifier, topic: done.topic },
+        exit: 0,
+      };
+    }
     if (done.status === "released") {
       deps.err(
         done.marked
           ? `Released ${identifier} in ${done.topic}.`
-          : `Moved ${identifier} into ${done.topic}; it is marked released once the topic has readers.`,
+          : `Moved ${identifier} into ${done.topic}, not marked released: the topic is not shared, so the review before its first reader asks about it.`,
       );
       return {
         result: {

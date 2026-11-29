@@ -2180,13 +2180,16 @@ test("kp share add in a terminal releases every item listed with one answer", as
     ),
   ).toBe(0);
   expect(lastJson(h)).toMatchObject({ status: "shared", released: 2 });
-  expect(h.asked.at(-1)).toBe("plain: Release all 2? [y/N] ");
+  expect(h.asked.at(-1)).toBe("plain: Release all 2 to amelia? [y/N] ");
   await revoke(stored(h));
 });
 
 test.each([
   [["n", "r", "k"], { released: 1, keptPrivate: 1 }],
   [["n", "a"], { released: 2, keptPrivate: 0 }],
+  // No answer releases nothing; an answer that is none is asked again.
+  [["", "k", "k"], { released: 0, keptPrivate: 2 }],
+  [["n", "release", "r", "k"], { released: 1, keptPrivate: 1 }],
 ])(
   "kp share add in a terminal, answered %j, decides item by item",
   async (answers, counts) => {
@@ -2269,5 +2272,70 @@ test("kp item keep-private, release of an unknown item and an identifier that is
   expect(lastJson(h)).toMatchObject({ error: { code: "item-not-found" } });
   expect(await run(["item", "release", "nonsense", "--json"], h.deps)).toBe(2);
   expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  await revoke(stored(h));
+});
+
+// ---- from the first review of this branch
+
+test("kp share remove goes on when the topic list does not name the topic", async () => {
+  const { h, amelia } = await ownerWithContact();
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const session = await signInWith(stored(h), "the test");
+  const emptied = await session.fetch(`${kpOf(h)}settings/topics.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "",
+  });
+  await emptied.body?.cancel();
+  await session.close();
+  expect(emptied.ok).toBe(true);
+
+  expect(
+    await run(
+      ["share", "remove", "food", "--contact", "amelia", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await aclOf(h, "food")).not.toContain(amelia.webId);
+  await revoke(stored(h));
+});
+
+test("kp item release of an item in a topic nobody reads marks nothing and says so", async () => {
+  const { h } = await ownerWithContact();
+  const id = await itemIn(h, "food");
+
+  expect(await run(["item", "release", id, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "not-shared",
+    identifier: id,
+    topic: "food",
+  });
+  expect(h.err.at(-1)).toContain("asks about it");
+  await revoke(stored(h));
+});
+
+test("kp share add with a handle that is none is a usage error that does not repeat it", async () => {
+  const { h } = await ownerWithContact();
+  expect(
+    await run(
+      [
+        "share",
+        "add",
+        "food",
+        "--contact",
+        "Bad\u001b[8m",
+        "--every-role",
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  expect(h.out.at(-1)).not.toContain("Bad");
   await revoke(stored(h));
 });

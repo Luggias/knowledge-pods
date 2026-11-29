@@ -16,7 +16,8 @@ import {
   write,
   type MemoryItem,
 } from "@knowledge-pods/core";
-import { keepPrivate, releaseItem, type ShareStop } from "./share.js";
+import { keepPrivate, releaseItem } from "./share.js";
+import { sameJson, stopped, type ShareStop } from "./stops.js";
 import { readSharedTopicsList } from "./sharing.js";
 
 const jsonLd = "application/ld+json";
@@ -53,6 +54,8 @@ export type ReleaseByIdResult =
       /** Marked released: the topic has readers, or a review lists it. */
       marked: boolean;
     }
+  /** In a topic nobody reads and no review lists: nothing is marked. */
+  | { status: "not-shared"; topic: string }
   | { status: "not-found" }
   | { status: "item-without-topic" }
   | { status: "item-invalid"; error: string }
@@ -64,40 +67,6 @@ export type KeepPrivateByIdResult =
   | { status: "item-without-topic" }
   | { status: "item-invalid"; error: string }
   | ShareStop;
-
-const stopped = (
-  at: string,
-  answer: { status: string; httpStatus?: number },
-): ShareStop => ({
-  status: "stopped",
-  at,
-  reason:
-    answer.httpStatus === undefined
-      ? answer.status
-      : `${answer.status} ${answer.httpStatus.toString()}`,
-});
-
-// Two JSON documents alike, whatever the order of their keys.
-function sameJson(a: string, b: string): boolean {
-  const sorted = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(sorted)
-      : value !== null && typeof value === "object"
-        ? Object.fromEntries(
-            Object.entries(value)
-              .sort(([x], [y]) => x.localeCompare(y))
-              .map(([k, v]) => [k, sorted(v)]),
-          )
-        : value;
-  try {
-    return (
-      JSON.stringify(sorted(JSON.parse(a))) ===
-      JSON.stringify(sorted(JSON.parse(b)))
-    );
-  } catch {
-    return false;
-  }
-}
 
 async function readAt(
   fetchFn: typeof fetch,
@@ -176,6 +145,15 @@ export async function releaseById(
   const found = await findItem(fetchFn, kp, identifier);
   if (found.status !== "ok") return found;
   if (found.place === "topic") {
+    // A release covers a topic's readers (ADR-0014): in a topic nobody
+    // reads and no review lists, nothing is marked, and the review
+    // before its first reader asks about the item then.
+    const shared = await readSharedTopicsList(fetchFn, kp);
+    if (
+      shared.status !== "ok" ||
+      !shared.entries.some((e) => e.topic === found.topic)
+    )
+      return { status: "not-shared", topic: found.topic };
     const done = await releaseItem(fetchFn, {
       kp,
       topic: found.topic,
@@ -199,6 +177,9 @@ export async function releaseById(
   delete moved.confirmation;
   delete moved.releasedAt;
   if (marked) moved.releasedAt = new Date().toISOString();
+  // The source address never goes into a topic with readers (ADR-0030);
+  // nor where the list could not be read, since it may have some.
+  if (marked || shared.status !== "ok") delete moved["prov:wasDerivedFrom"];
   const body = JSON.stringify(moved);
   const target = `${kp}memory/${topic}/${itemFileName(identifier)}`;
   const written = await write(fetchFn, target, body, {
@@ -211,7 +192,10 @@ export async function releaseById(
   if (back.status !== "ok") return stopped("release", back);
   // There already: from a run that stopped after this write, or
   // something else, which is never overwritten.
-  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+  if (
+    written.status === "changed-elsewhere" &&
+    !sameJson(back.body, body, ["releasedAt"])
+  )
     return stopped("release", { status: "target-exists" });
   const gone = await remove(
     fetchFn,
@@ -245,16 +229,34 @@ export async function keepPrivateById(
   }
   // A declined item must have a topic (ADR-0045).
   if (found.item.topic === undefined) return { status: "item-without-topic" };
-  if (found.item.confirmation === "declined") return { status: "kept-private" };
   if (found.etag === null)
     return stopped("keep-private", { status: "no-version" });
-  const written = await write(
-    fetchFn,
-    found.url,
-    JSON.stringify({ ...found.item, confirmation: "declined" }),
-    { contentType: jsonLd, ifMatch: found.etag },
-  );
-  return written.status === "written"
-    ? { status: "kept-private" }
-    : stopped("keep-private", written);
+  if (
+    found.item.confirmation !== "declined" ||
+    found.item.releasedAt !== undefined
+  ) {
+    // At most one of confirmation and releasedAt (specification 1.1).
+    const declined: MemoryItem = { ...found.item, confirmation: "declined" };
+    delete declined.releasedAt;
+    const written = await write(fetchFn, found.url, JSON.stringify(declined), {
+      contentType: jsonLd,
+      ifMatch: found.etag,
+    });
+    if (written.status !== "written") return stopped("keep-private", written);
+  }
+  // A release that stopped after its write left a copy in the topic: it
+  // goes too, or the item would be readable while it says private.
+  const copy = `${kp}memory/${found.item.topic}/${itemFileName(identifier)}`;
+  const there = await read(fetchFn, copy, { accept: jsonLd });
+  if (there.status === "ok") {
+    const gone = await remove(
+      fetchFn,
+      copy,
+      there.etag === null ? {} : { ifMatch: there.etag },
+    );
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      return stopped("keep-private", gone);
+  } else if (there.status !== "not-found")
+    return stopped("keep-private", there);
+  return { status: "kept-private" };
 }

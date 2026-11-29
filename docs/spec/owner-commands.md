@@ -519,8 +519,9 @@ it:
 2. Lists the items that meet a rule and are not released, earlier
    versions included, and asks first whether to release them all; if
    not, it asks for each: release, keep private, or release this one
-   and all the rest (decided by Lukas and Amelia, 2026-11-29; the demo
-   app asks the same).
+   and all the rest (decided by Lukas and Amelia, 2026-11-29). The
+   question names who will read; an answer that is none of these is
+   asked again.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
@@ -578,7 +579,7 @@ declines one.
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies; one in a topic nobody reads and no review lists is not marked (exit 0, said so), since a release covers the topic's readers, and the review before its first reader asks about it then. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) are asked one by one, unless a flag gives them: `--sensitivity <low\|medium\|high>`, `--onward-sharing <allowed\|ask\|forbidden>`, `--tag <tag>` (repeatable) or `--no-tags`, and one of `--about-me` (`aboutOtherPerson` `false`, `subject` the owner's WebID), `--about-others` (`aboutOtherPerson` `true`, no `subject`) or `--about-no-one` (`aboutOtherPerson` `false`, no `subject`, for things such as a project, ADR-0046). Without a terminal every one of the four must be given by a flag; a missing one exits 2 with `flag-missing`, naming it. `confidence` is 1, since the owner states it. The secret check does not run: the owner chose to store it (ADR-0032, Limits). Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
@@ -696,7 +697,6 @@ content. Examples:
 | Step 6 could not move what arrived, and the contact could not be taken out of the ACL again | `withdraw-failed` | "The reader may read what arrived during the review; run the command again." | 1 |
 | `kp share add` for a contact whose removal from the topic is not finished | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
 | A grant in the sharing record names the owner as contact (a hand edit) | `grant-invalid` | A report: names the topic; the run goes on with the other grants | 0 |
-| `kp item keep-private` on an item already in `/memory/private/` at the place it would move to | `already-private` | "The item is in /memory/private/ already." | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
 | A topic not on the owner's list | `topic-unknown` | "No topic project-y. See `kp topic list`." | 1 |

@@ -72,6 +72,8 @@ async function appFolder(): Promise<string> {
 async function item(
   kp: string,
   where: {
+    derivedFrom?: string;
+    releasedAt?: string;
     topic: string;
     folder?: "private";
     confirmation?: "waiting" | "declined";
@@ -97,6 +99,9 @@ async function item(
     "prov:generatedAtTime": "2026-11-29T10:00:00Z",
   };
   if (where.confirmation !== undefined) body.confirmation = where.confirmation;
+  if (where.derivedFrom !== undefined)
+    body["prov:wasDerivedFrom"] = where.derivedFrom;
+  if (where.releasedAt !== undefined) body.releasedAt = where.releasedAt;
   if (where.noTopic === true) delete body.topic;
   const response = await owner.fetch(
     `${kp}memory/${folder}/${itemFileName(identifier)}`,
@@ -161,6 +166,8 @@ test("an identifier that is no urn:uuid is refused before anything is read", asy
 
 test("an item the review lists is released where it lies", async () => {
   const kp = await appFolder();
+  // The review's step 1 entered the topic in the list of shared topics.
+  await share(kp, "food");
   const id = await item(kp, { topic: "food" });
   expect(await releaseById(owner.fetch, kp, id)).toEqual({
     status: "released",
@@ -276,4 +283,111 @@ test("an item that fails the checks of specification 1.1 is refused with item-in
   expect(await releaseById(owner.fetch, kp, id)).toMatchObject({
     status: "item-invalid",
   });
+});
+
+// ---- from the first review of this branch
+
+test("an item in a topic nobody reads is not marked released, and that is said", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, { topic: "food" });
+  expect(await releaseById(owner.fetch, kp, id)).toEqual({
+    status: "not-shared",
+    topic: "food",
+  });
+  expect((await stored(kp, "food", id))?.releasedAt).toBeUndefined();
+});
+
+test("a waiting item released into a shared topic leaves its source address behind", async () => {
+  const kp = await appFolder();
+  await share(kp, "work");
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+    derivedFrom: "https://pod.example/lukas/notes/therapy.md",
+  });
+  await releaseById(owner.fetch, kp, id);
+  expect(
+    (await stored(kp, "work", id))?.["prov:wasDerivedFrom"],
+  ).toBeUndefined();
+});
+
+test("a release stopped between its write and its delete is completed by running it again", async () => {
+  const kp = await appFolder();
+  await share(kp, "work");
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+  });
+  let stoppedOnce = false;
+  const stopping: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (
+      !stoppedOnce &&
+      init?.method === "DELETE" &&
+      url.includes("/private/")
+    ) {
+      stoppedOnce = true;
+      return Promise.reject(
+        Object.assign(new TypeError("fetch failed"), {
+          cause: new Error("stop"),
+        }),
+      );
+    }
+    return owner.fetch(input, init);
+  };
+  expect((await releaseById(stopping, kp, id)).status).toBe("stopped");
+  expect(await releaseById(owner.fetch, kp, id)).toMatchObject({
+    status: "released",
+  });
+  expect(await stored(kp, "private", id)).toBeNull();
+});
+
+test("keeping private an item whose release stopped half way takes the released copy away too", async () => {
+  const kp = await appFolder();
+  await share(kp, "work");
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+  });
+  let stoppedOnce = false;
+  const stopping: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (
+      !stoppedOnce &&
+      init?.method === "DELETE" &&
+      url.includes("/private/")
+    ) {
+      stoppedOnce = true;
+      return Promise.reject(
+        Object.assign(new TypeError("fetch failed"), {
+          cause: new Error("stop"),
+        }),
+      );
+    }
+    return owner.fetch(input, init);
+  };
+  await releaseById(stopping, kp, id);
+  expect(await keepPrivateById(owner.fetch, kp, id)).toEqual({
+    status: "kept-private",
+  });
+  expect(await stored(kp, "work", id)).toBeNull();
+  expect((await stored(kp, "private", id))?.confirmation).toBe("declined");
+});
+
+test("a private item a hand edit marked released is kept private as a valid item", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, {
+    topic: "work",
+    folder: "private",
+    releasedAt: "2026-11-29T10:00:00Z",
+  });
+  expect(await keepPrivateById(owner.fetch, kp, id)).toEqual({
+    status: "kept-private",
+  });
+  const after = await stored(kp, "private", id);
+  expect(after?.confirmation).toBe("declined");
+  expect(after?.releasedAt).toBeUndefined();
 });
