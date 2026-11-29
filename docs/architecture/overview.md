@@ -66,7 +66,7 @@ principle is called context boundaries (`docs/glossary.md`).
 | Harness | The agent application the user works in; calls tools | The conversation and the model's context | (none towards Solid) | Reach a Pod except through the memory server |
 | Memory server | Our MCP server. Classifies, checks, writes and reads memory for one user, once per session | Nothing persistent; holds credentials of the default agent and at most one role agent while it runs | Default agent, role agent of the session | Change access; keep anything between requests; take a confirmation from the model |
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
-| Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056, proposed) | Nothing | (configured by the user) | Decide where an item goes by itself |
+| Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056) | Nothing | (configured by the user) | Decide where an item goes by itself |
 
 Our components are written in TypeScript on Node.js (ADR-0026), in one
 npm workspace: the libraries `core`, `memory` and `owner-tool`, which

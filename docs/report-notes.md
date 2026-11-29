@@ -657,7 +657,8 @@ levels, worked out in ADR-0006:
   A case where a specification turned out to need an architecture
   decision, found by reviews.
 - The documented classification is a local model (ADR-0056,
-  proposed; #67, 2026-11-29): the classification runs on any
+  accepted by both students on 2026-11-29, Amelia's review of PR #199;
+  #67): the classification runs on any
   OpenAI-compatible endpoint the user configures, as ADR-0013 allows,
   and the project documents, tests and uses a local `qwen3:14b`
   through Ollama, thinking switched off, at no cost and without memory

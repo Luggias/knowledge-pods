@@ -295,7 +295,7 @@ in the text; they decide which line is used:
 
 Step 3 of `remember` hands the content to a classifier and checks
 what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 (ADR-0056, proposed) replaces it;
+3.2 until the model of task 5.2 (ADR-0056) replaces it;
 both are checked by the
 same code, so one set of tests holds for both.
 
@@ -838,6 +838,12 @@ recall(query: "how do we merge", topics: ["work"])
   (alternative: write both and leave it to 5.3).
 - **Open, for task 5.2** (#115): nothing ties the facts to `content`;
   a model may leave a sentence out, and nothing reports it.
+- **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
+  thinking of `qwen3:14b` (ADR-0056) is switched off with `/no_think`
+  in the system prompt and `reasoning_effort: "none"` in the request,
+  and a `<think>` block that comes all the same is removed before the
+  answer is checked. The classifier of task 5.2 does the same, so that
+  such a block never reaches the check of the answer.
 - **Confirmed** (Lukas and Amelia, 2026-11-27, PR #155), for
   `recall`: with `topics`, an own item in `/memory/private/` counts by
   its own `topic`; proposed rules are counted, searched and limited

@@ -87,7 +87,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Limits of `recall` and the search library | #14, #33 | Limits: user settings with conservative defaults (specification 1.4), measured in the evaluation; library: MiniSearch behind `search()`, Orama as the fallback | ADR-0036, accepted (library); specification 1.4 (limits) | Specification 1.4, task 2.2 |
 | Interfaces: a full command line, MCP for memory only, npm; Claude Code as the first harness | #25, #26 | ADR-0028 for #25; the harness check of #26 is open | ADR-0028, accepted 2026-11-19; result on #26 | Task 2.3, phase 3 |
 | Rules of a memory item: an item without a topic, `subject` and "about another person", unknown keys | #79, #78, #80 | `topic` absent on a waiting item; `subject` an optional WebID with a yes or no `aboutOtherPerson` that rule 4 reads; unknown keys refused on writing, ignored on reading | ADR-0045, ADR-0046, ADR-0047, accepted | Specification 1.1, task 2.2 (validation), task 3.1 (rule 4) |
-| Classification model and provider | #67 | Any OpenAI-compatible endpoint the user configures; the setup the project documents, tests and uses is a local `qwen3:14b` through Ollama, at no cost; a hosted provider is the user's choice | ADR-0056, proposed | Phase 5 |
+| Classification model and provider | #67 | Any OpenAI-compatible endpoint the user configures; the setup the project documents, tests and uses is a local `qwen3:14b` through Ollama, at no cost; a hosted provider is the user's choice | ADR-0056, accepted | Phase 5 |
 | Where settings live | #102 | Preferences in the Pod's `settings/`, start values in a local file that environment variables override | ADR-0039, accepted | Specifications 1.4 and 1.5; memory server start-up |
 | What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
 | Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, accepted | Nothing in M3 |
@@ -202,7 +202,7 @@ Lukas, who also takes the evaluation (ADR-0038, "Who").
 | D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038, ADR-0051 (the adapter); tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
 | D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
 | D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038, ADR-0051 (the reset script, prepared memories stored through `remember`); specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model, after ADR-0056 is accepted), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
+| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
 
 5.4a can start in phase 3; labelling needs both students. The
 measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
@@ -234,10 +234,9 @@ written, not added afterwards.
 
 | Part | Blocked by | Issue |
 |---|---|---|
-| Classification by a model (5.2) | ADR-0056 accepted | #67 |
-| Evaluation (5.4a to 5.4f) | ADR-0056 accepted for the classifier; the other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
+| Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
-| Recording of the video (D.4) | Task 5.2, after ADR-0056 is accepted | #67 |
+| Recording of the video (D.4) | Task 5.2 | #115 |
 
 ## From plan to work
 

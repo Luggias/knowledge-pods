@@ -8,7 +8,7 @@ read_when:
 
 # 0056. The documented classification is a local model
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #67
@@ -92,8 +92,8 @@ free tier first, and keeps the content on the machine as well.
 - The setup the project documents in `.env.example` and the README,
   tests, and uses for the demo and for the classification in the
   evaluation (ADR-0043) is a local model through Ollama: `qwen3:14b`,
-  with its thinking switched off, as in the measurement. It costs the
-  project nothing.
+  with its thinking switched off, as in the measurement (specification
+  1.4 says how). It costs the project nothing.
 - A hosted provider is the user's choice and the user's cost; a paid
   provider used by the project itself still needs both students'
   explicit agreement (`AGENTS.md`).
@@ -182,9 +182,8 @@ free tier first, and keeps the content on the machine as well.
   ADR-0043, run five times (#120).
 - How it splits content of several facts, how it compares a fact with
   similar items (ADR-0016), whether a fact it returns can always be
-  found in the content given (the condition of task 5.2), how its
-  thinking is switched off through the OpenAI-compatible API, and how
-  long a `remember` takes on a machine weaker than an M4 Pro (#115).
+  found in the content given (the condition of task 5.2), and how long
+  a `remember` takes on a machine weaker than an M4 Pro (#115).
 - Whether the demo page can call the local server from its origin
   (ADR-0038) (#125).
 

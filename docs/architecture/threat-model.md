@@ -132,7 +132,7 @@ with read access only in topics that have readers (ADR-0005).
   with a hosted provider, the user's key from the user's environment.
   Today the placeholder sends nothing. To be settled with task 5.2,
   for example by not calling the endpoint on a difference or sending
-  the key only to the endpoint the Pod names (ADR-0056, proposed;
+  the key only to the endpoint the Pod names (ADR-0056;
   #115).
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the

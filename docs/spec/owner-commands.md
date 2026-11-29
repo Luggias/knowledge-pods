@@ -191,8 +191,8 @@ its key. The memory server reads the same file (specification 1.4).
 | `webid` | `KP_WEBID` | The owner's WebID | Every command |
 | `pod` | `KP_POD` | The Pod's root, whose app folder is used | Every command |
 | `agent` | `KP_AGENT` | Local name of the agent; default `default`. A memory server gets it from the harness's MCP configuration (ADR-0023) | Memory server, memory commands |
-| `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | Base URL of the classification, an OpenAI-compatible API (ADR-0013, ADR-0026); the documented setup is Ollama on this machine, `http://localhost:11434/v1` (ADR-0056, proposed) | Memory server, `kp remember`, `kp promote` |
-| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen3:14b` (ADR-0056, proposed) | As above |
+| `classification.endpoint` | `KP_CLASSIFICATION_ENDPOINT` | Base URL of the classification, an OpenAI-compatible API (ADR-0013, ADR-0026); the documented setup is Ollama on this machine, `http://localhost:11434/v1` (ADR-0056) | Memory server, `kp remember`, `kp promote` |
+| `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen3:14b` (ADR-0056) | As above |
 | `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
 
@@ -236,7 +236,7 @@ variable that overrides one of them on a machine has the same effect
 there until the owner sets the same value with `kp config set`.
 `kp config set classification.endpoint` with an address not on this
 machine says that what the classification is given will be sent there
-(ADR-0056, proposed). **Assumption** (agent, to confirm): it says so on
+(ADR-0056). **Assumption** (agent, to confirm): it says so on
 standard error, also with `--json`, and the write goes on.
 
 ## Agents (specification 1.3)
@@ -762,7 +762,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 - **Confirmed** (Lukas, 2026-11-29): `kp config set
   classification.endpoint` says when the endpoint is not on this
   machine that what the classification is given will be sent there
-  (ADR-0056, proposed).
+  (ADR-0056).
 - **Open point** (task 5.2, #115): the memory server takes the
   endpoint of the start values as it is and only compares it with the
   preferences; a value the rule refuses cannot stand in the Pod, so it

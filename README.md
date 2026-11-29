@@ -98,7 +98,7 @@ classification) and your start values (`config.json`, the `KP_*`
 variables) once, when the harness starts it (specification 1.4).
 The classification runs on a model you choose. The documented one is
 local, through Ollama, so the classification sends nothing off your
-machine (ADR-0056, proposed):
+machine (ADR-0056):
 
 ```sh
 ollama pull qwen3:14b
