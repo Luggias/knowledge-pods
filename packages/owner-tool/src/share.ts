@@ -403,7 +403,7 @@ async function writeAcl(
   const written = await editTopicAcl(
     fetchFn,
     folder,
-    { add: change.add, remove: [...change.remove] },
+    { owner: target.owner, add: change.add, remove: [...change.remove] },
     { basedOn: { etag: state.own.etag } },
   );
   return written.status === "written" ? null : stopped("acl", written);
@@ -691,8 +691,9 @@ export async function keepPrivate(
   return moveToPrivate(fetchFn, at.kp, stored, "declined");
 }
 
-// Two JSON documents alike, whatever the order of their keys.
-function sameJson(a: string, b: string): boolean {
+// Two JSON documents alike, whatever the order of their keys, leaving
+// out the top-level keys `ignore` names.
+function sameJson(a: string, b: string, ignore: string[] = []): boolean {
   const sorted = (value: unknown): unknown =>
     Array.isArray(value)
       ? value.map(sorted)
@@ -703,10 +704,17 @@ function sameJson(a: string, b: string): boolean {
               .map(([k, v]) => [k, sorted(v)]),
           )
         : value;
+  const without = (text: string): unknown => {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+      return parsed;
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([k]) => !ignore.includes(k)),
+    );
+  };
   try {
     return (
-      JSON.stringify(sorted(JSON.parse(a))) ===
-      JSON.stringify(sorted(JSON.parse(b)))
+      JSON.stringify(sorted(without(a))) === JSON.stringify(sorted(without(b)))
     );
   } catch {
     return false;
@@ -725,6 +733,9 @@ async function moveToPrivate(
   // Moved onto itself, the delete below would remove the only copy.
   if (stored.url === target)
     return stopped("keep-private", { status: "already-private" });
+  // Without a version, the delete below could remove a newer one.
+  if (stored.etag === null)
+    return stopped("keep-private", { status: "no-version" });
   const body = JSON.stringify(moved);
   const written = await write(fetchFn, target, body, {
     contentType: jsonLd,
@@ -736,13 +747,21 @@ async function moveToPrivate(
   if (back.status !== "ok") return stopped("keep-private", back);
   // There already: from a run that stopped after this write, or something
   // else, which is never overwritten and keeps the original where it is.
-  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
-    return stopped("keep-private", { status: "target-exists" });
-  const gone = await remove(
-    fetchFn,
-    stored.url,
-    stored.etag === null ? {} : { ifMatch: stored.etag },
-  );
+  // A copy that differs only in how it is confirmed is this item from a
+  // move that stopped (step 6 wrote it as waiting): it gets this move's.
+  if (written.status === "changed-elsewhere" && !sameJson(back.body, body)) {
+    if (!sameJson(back.body, body, ["confirmation", "releasedAt"]))
+      return stopped("keep-private", { status: "target-exists" });
+    if (back.etag === null)
+      return stopped("keep-private", { status: "no-version" });
+    const confirmed = await write(fetchFn, target, body, {
+      contentType: jsonLd,
+      ifMatch: back.etag,
+    });
+    if (confirmed.status !== "written")
+      return stopped("keep-private", confirmed);
+  }
+  const gone = await remove(fetchFn, stored.url, { ifMatch: stored.etag });
   if (gone.status !== "deleted" && gone.status !== "not-found")
     return stopped("keep-private", gone);
   return { status: "moved" };
@@ -769,6 +788,8 @@ async function moveArrivals(
     const text = /^(text\/|application\/(ld\+)?json)/.test(stray.contentType);
     if (name === "" || !text)
       return stopped("review", { status: "not-an-item" });
+    // Without a version, the delete below could remove a newer one.
+    if (stray.etag === null) return stopped("review", { status: "no-version" });
     const target = `${kp}memory/private/${name}`;
     const written = await write(fetchFn, target, stray.body, {
       contentType: stray.contentType.split(";")[0] ?? "text/plain",
@@ -782,11 +803,7 @@ async function moveArrivals(
       if (there.body !== stray.body)
         return stopped("review", { status: "target-exists" });
     }
-    const gone = await remove(
-      fetchFn,
-      stray.url,
-      stray.etag === null ? {} : { ifMatch: stray.etag },
-    );
+    const gone = await remove(fetchFn, stray.url, { ifMatch: stray.etag });
     if (gone.status !== "deleted" && gone.status !== "not-found")
       return stopped("review", gone);
   }
@@ -1010,9 +1027,24 @@ export async function shareAdd(
   // every agent is a replacement not finished, which only
   // `kp contact add --confirm-default-agent` completes.
   let replacement = false;
+  // Already `adding` when this run began: an earlier run entered it and
+  // stopped, possibly in a review whose own step 1 put the topic on the
+  // list (specification 1.5, "A first reader").
+  let stoppedBefore = false;
+  // An agent another grant of the topic names would be taken from both
+  // people by a removal of either: such a contact is refused.
+  let claimed = false;
   const grants = await updateRecord(fetchFn, target.kp, "record", (all) => {
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
+    stoppedBefore = own?.state === "adding";
+    claimed = all.some(
+      (g) =>
+        g.topic === target.topic &&
+        !sameGrant(g, target) &&
+        g.agents.some((a) => target.contact.agents.includes(a)),
+    );
+    if (claimed) return all;
     if (own === undefined)
       return [
         ...all,
@@ -1045,6 +1077,7 @@ export async function shareAdd(
     return all.map((g) => (g === own ? { ...g, agents } : g));
   });
   if (!Array.isArray(grants)) return grants;
+  if (claimed) return stopped("record", { status: "agent-of-another-grant" });
   if (replacement)
     return stopped("record", { status: "replacement-unfinished" });
   const own = grants.find((g) => sameGrant(g, target));
@@ -1052,7 +1085,12 @@ export async function shareAdd(
     return stopped("record", { status: "removal-not-finished" });
   if (own?.state === "granted")
     return { status: "shared", firstReader: false, ...result };
-  const firstReader = isFirstReader(grants, target, before, onList);
+  // A stopped grant the ACL does not grant yet is reviewed again,
+  // whatever the list says now: the list no longer tells whether its
+  // review finished.
+  const firstReader =
+    isFirstReader(grants, target, before, onList) ||
+    (stoppedBefore && !before.readers.includes(target.contact.person));
 
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
@@ -1073,10 +1111,10 @@ export async function shareAdd(
 
   if (!aclGrants) {
     if (firstReader) {
-      // The WebID may read already (a stop after the ACL write, then an
-      // agent changed): what arrived is moved away before anything is
-      // asked.
-      if (before.readers.includes(target.contact.person)) {
+      // The WebID or one of the agents may read already (a stop after
+      // the ACL write, then a hand edit or a changed agent): what arrived
+      // is moved away before anything is asked.
+      if ([...granting].some((r) => before.readers.includes(r))) {
         const moved = await moveArrivals(fetchFn, target.kp, target.topic);
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
@@ -1102,6 +1140,10 @@ export async function shareAdd(
     const moved = await moveArrivals(fetchFn, target.kp, target.topic);
     if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
     result.movedAway += moved;
+    // What arrived and stays, from a writer that kept its source, loses
+    // it as well (ADR-0030).
+    const sources = await withoutSources(fetchFn, target.kp, target.topic);
+    if (sources !== null) return withdrawn(fetchFn, target, sources);
     // A first reader the ACL granted before this run: then the review
     // again from its step 1, where it can ask; without a terminal the
     // run stops here, the reader reading (ADR-0054).
@@ -1127,23 +1169,36 @@ export async function shareAdd(
 
   // Step 5: the grant becomes `granted`, only from `adding`. A grant a
   // removal on another device set `removing` or took away meanwhile
-  // gets nothing from this run: its ACL write is taken back, since that
-  // removal may be past its own ACL step.
+  // gets nothing from this run: its ACL write and its grant directories
+  // are taken back, since that removal may be past its own steps. One
+  // another run completed meanwhile is shared.
   let changed = false;
+  let completedElsewhere = false;
   const done = await updateRecord(fetchFn, target.kp, "record", (all) => {
-    changed = !all.some((g) => sameGrant(g, target) && g.state === "adding");
-    if (changed) return all;
+    const now = all.find((g) => sameGrant(g, target));
+    completedElsewhere = now?.state === "granted";
+    changed = now?.state !== "adding" && !completedElsewhere;
+    if (changed || completedElsewhere) return all;
     return all.map((g) =>
       sameGrant(g, target) ? { ...g, state: "granted" as const } : g,
     );
   });
   if (!Array.isArray(done)) return done;
-  if (changed)
-    return withdrawn(
-      fetchFn,
-      target,
-      stopped("record", { status: "review-changed" }),
-    );
+  if (completedElsewhere) return { status: "shared", firstReader, ...result };
+  if (changed) {
+    const taken = stopped("record", { status: "review-changed" });
+    for (const agent of target.contact.agents) {
+      const directory = await changeDirectory(
+        fetchFn,
+        target,
+        agent,
+        target.contact.person,
+        false,
+      );
+      if (directory !== null) return withdrawn(fetchFn, target, directory);
+    }
+    return withdrawn(fetchFn, target, taken);
+  }
   return { status: "shared", firstReader, ...result };
 }
 

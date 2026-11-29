@@ -82,6 +82,8 @@ export type TopicAclWrite =
 
 /** A change of an ACL that exists, everything else in it kept. */
 export interface TopicAclEdit {
+  /** The owner's WebID, which no edit takes out (thrown otherwise). */
+  owner: string;
   /** Agents that leave every block. */
   remove: string[];
   /** Agents the block for individual grants names in addition. */
@@ -399,6 +401,9 @@ export async function editTopicAcl(
   const topic = container(topicUrl);
   const adding = [...new Set(edit.add.map(webId))];
   const leaving = new Set(edit.remove);
+  // Without the owner in #owner, nobody could change the ACL again.
+  if (leaving.has(webId(edit.owner)))
+    throw new TypeError("an edit of a topic ACL never removes the owner");
   const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;
   if (!inside(topic, address.url)) return { status: "no-acl" };
