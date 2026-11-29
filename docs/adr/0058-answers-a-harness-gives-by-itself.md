@@ -159,9 +159,10 @@ The rules that hold instead:
   tested in task 2.3 (terminal, `claude -p`, desktop app).
   **Assumption:** this rests on the variants not tested, or tested
   once, not answering `accept` by themselves either: the VS Code
-  extension (not tested) and the desktop app (one call). To be
-  confirmed by #26; if one of them does, the rule switches the first
-  way off for Claude Code.
+  extension (not tested), the desktop app (one call) and the terminal
+  in another permission mode, such as auto mode or bypassing
+  permissions (not tested). To be confirmed by #26; if one of them
+  does, the rule switches the first way off for Claude Code.
 - **Agents do not write Claude Code's settings files.** The project's
   permission rules (`.claude/settings.json`) forbid agents to write
   `.claude/settings*.json`, so that an agent working in this
@@ -183,8 +184,9 @@ amended by ADR-0058`, that of ADR-0011 `accepted, amended by ADR-0030,
 ADR-0037, ADR-0045, ADR-0046 and ADR-0058`, and each passage quoted
 above gets a one-line note pointing here (`docs/agents/adr-workflow.md`,
 rule 7), and an "Amended by ADR-0058" line is added under "Links" of
-ADR-0011 and of ADR-0015. The notes: the `accept` answer (an accept for a topic in `always_ask`
-only marks the item ready), the `decline` answer (the item keeps
+ADR-0011 and of ADR-0015. The notes: the `accept` answer (an accept
+for a topic in `always_ask` only marks the item ready), the `decline`
+answer (the item keeps
 waiting; only the owner tool declines), the rule that switches the
 first way off (only for a harness that may answer `accept` by itself),
 the open sentence under "Not verified" (settled by ADR-0058), and the
@@ -198,8 +200,9 @@ mark).
 - Good: the terminal keeps the question in the conversation, where a
   person answers it.
 - Good: no answer from the form, whoever gave it, can decline an item
-  for good; a decline nobody gave cannot keep an item from its readers
-  for ever.
+  for good; a decline nobody gave cannot, through the form, keep an
+  item from its readers for ever (an agent with a shell still can,
+  Limits).
 - Good: an item of a topic the owner marked in `privacy.md` is never
   released by an answer that passes through the client while it stays
   in that topic; a hook in the user's settings that accepts everything,
@@ -255,12 +258,13 @@ mark).
   there an `accept` from a hook releases it. This ADR adds no rule to
   `promote` for it (Lukas, 2026-11-29); as before, `promote` out of
   `/memory/private/` into a topic with readers always asks (ADR-0013).
-- The release in the owner tool is a person's only as far as ADR-0031
-  holds: a harness with a shell can run owner commands, `kp item
-  release` among them, with the person's credentials from the keychain
-  (ADR-0031, Limits). The ready rule moves the release of an
-  `always_ask` item off the hook path, not out of reach of an agent
-  with a shell on a machine where the person is signed in.
+- The release and the decline in the owner tool are a person's only as
+  far as ADR-0031 holds: a harness with a shell can run owner
+  commands, `kp item release` and `kp item keep-private` among them,
+  with the person's credentials from the keychain (ADR-0031, Limits),
+  so it can also decline an item for good. The ready rule moves the
+  release of an `always_ask` item off the hook path, not out of reach
+  of an agent with a shell on a machine where the person is signed in.
 - The memory server still cannot tell the three variants of Claude
   Code apart; the rules above make that unnecessary, not possible.
 
@@ -284,9 +288,10 @@ Each on the condition that this ADR is accepted:
   "keep private" leave the item waiting; an accept for a topic in
   `always_ask` leaves it waiting and marks it ready), the wording of
   the question and of its choices for such an item, the lines and
-  `facts[].state` of `remember` and the result of `promote` (no
-  `declined` from the question any more; how a ready item is shown is
-  for the specification), the example, the open point of task 3.4
+  `facts[].state` of `remember`, the result of `promote` and the
+  `state` of own items in `recall` (no `declined` from the question
+  any more; how a ready item is shown is for the specification), the
+  example, the open point of task 3.4
   (#91) and the point under "Not verified".
 - Specification 1.1 (`docs/spec/memory-item.md`) follows: the ready
   mark, its form and name, the JSON-LD context, and its checks (only
@@ -317,8 +322,9 @@ Each on the condition that this ADR is accepted:
   or of a subagent, a command, the hooks of a plugin (#26). Not read in
   Claude Code's documentation and not tested.
 - That Claude Code answers `accept` by itself in no other variant. The
-  VS Code extension was not tested, and the desktop app only once
-  (task 2.3, #26); a `decline` or `cancel` there would do no harm
+  VS Code extension and the terminal in another permission mode (auto
+  mode, bypassing permissions) were not tested, and the desktop app
+  only once (task 2.3, #26); a `decline` or `cancel` there would do no harm
   under the rules above. The switch-off rule rests on it (Assumption
   under "When the first way is switched off").
 - What Codex and Gemini CLI answer by themselves stays as ADR-0015

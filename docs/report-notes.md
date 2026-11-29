@@ -676,8 +676,9 @@ levels, worked out in ADR-0006:
   the agent starts; outside `always_ask` a hook's accept still
   releases without a person, and `always_ask` protects the topic, not
   the content, which a model can `promote` or store again elsewhere;
-  an agent with a shell can run `kp item release` itself (ADR-0031). A case where a manual test of a harness
-  changed an accepted decision.
+  an agent with a shell can run `kp item release` itself (ADR-0031).
+  A case where a manual test of a harness changed an accepted
+  decision.
 
 ## Rejected alternatives worth a sentence
 

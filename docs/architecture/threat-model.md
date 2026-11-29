@@ -35,7 +35,7 @@ read_when:
 4. **Model and harness.** Outside our control. Their output is never
    taken as the owner's decision (ADR-0012, ADR-0015), except an
    accept through elicitation, which the memory server cannot tell
-   from a person's (Limit, ADR-0058).
+   from a person's (Limit, ADR-0058, proposed).
 5. **Reader's side.** Software and machine of another person. The owner
    controls nothing there (ADR-0002, ADR-0012).
 
@@ -86,7 +86,7 @@ These are accepted limits. Each is stated in the ADR named.
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
-| A hook that answers the question by itself (`Elicitation`) or rewrites a person's real answer before it reaches the server (`ElicitationResult`), in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Outside `always_ask` its `accept` releases an item without a person, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. `always_ask` protects the topic, not the content: a model can `promote` a waiting item into a topic outside `always_ask`, or store its content again with `remember`, where a hook's `accept` releases it. An agent with a shell can also run `kp item release` with the person's credentials (ADR-0031) | ADR-0058 (proposed) |
+| A hook that answers the question by itself (`Elicitation`) or rewrites a person's real answer before it reaches the server (`ElicitationResult`), in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Outside `always_ask` its `accept` releases an item without a person, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. `always_ask` protects the topic, not the content: a model can `promote` a waiting item into a topic outside `always_ask`, or store its content again with `remember`, where a hook's `accept` releases it. An agent with a shell can also run `kp item release` or `kp item keep-private` with the person's credentials (ADR-0031), so it can release an item or decline it for good | ADR-0058 (proposed) |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
