@@ -1061,6 +1061,8 @@ const sharingCodes = new Set([
   "grant-invalid",
   "topic-unknown",
   "topic-folder-missing",
+  "agent-of-another-grant",
+  "no-version",
 ]);
 
 // The messages of the Errors table (specification 1.5) for the stops of
@@ -1095,6 +1097,10 @@ const stopMessages: Record<string, string> = {
   "replacement-unfinished":
     "The contact's new default agent is not in effect; run kp contact add with --confirm-default-agent.",
   "grant-invalid": "A grant in the sharing record names you as its contact.",
+  "agent-of-another-grant":
+    "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both.",
+  "no-version":
+    "A document came without a version, so nothing was changed on it; run the command again.",
 };
 
 function stopError(stop: ShareStop, retry?: string): CliError {
