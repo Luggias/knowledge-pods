@@ -324,9 +324,9 @@ Each on the condition that this ADR is accepted:
 - That Claude Code answers `accept` by itself in no other variant. The
   VS Code extension and the terminal in another permission mode (auto
   mode, bypassing permissions) were not tested, and the desktop app
-  only once (task 2.3, #26); a `decline` or `cancel` there would do no harm
-  under the rules above. The switch-off rule rests on it (Assumption
-  under "When the first way is switched off").
+  only once (task 2.3, #26); a `decline` or `cancel` there would do no
+  harm under the rules above. The switch-off rule rests on it
+  (Assumption under "When the first way is switched off").
 - What Codex and Gemini CLI answer by themselves stays as ADR-0015
   lists it (#26); the rule above on when the first way is switched off
   applies to them once tested.
