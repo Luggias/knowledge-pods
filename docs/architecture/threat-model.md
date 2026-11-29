@@ -47,7 +47,7 @@ read_when:
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
 | A harness answers a question to the user by itself | The question in the conversation is switched off for such a harness | Our code, per harness after #26 | ADR-0015 |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
-| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers | Our code (owner tool) | ADR-0014 |
+| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers; it also lists an item whose classification `remember` found unreliable, stored with the item (proposed ADR-0059) | Our code (owner tool) | ADR-0014, ADR-0059 (proposed) |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |
 | Text from another person's memory steers the reader's agent (memory poisoning) | Items of others returned apart and marked as data; procedural memory only after adoption | Our code (marking), model (respecting it) | ADR-0012 |
 | A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |

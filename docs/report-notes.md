@@ -657,6 +657,24 @@ levels, worked out in ADR-0006:
   A case where a specification turned out to need an architecture
   decision, found by reviews.
 
+- An unreliable classification is stored with the item (ADR-0059,
+  proposed; #195, 2026-11-29): `remember` holds an item back in a
+  shared topic also when its classification did not pass validation or
+  the classifier and the Pod disagree, but stored neither. In a topic
+  without readers, such an item became readable to the first reader
+  without a question, since the review judges stored values only.
+  Amelia found it in her review of the sharing code (#193). Weighed: a
+  Limit of ADR-0014 (an item the memory server would hold back becomes
+  readable unasked) and listing every item written while the topic had
+  no readers (asks about nearly everything). Lukas chose to store the
+  value and let the review and its last step select it; Amelia decides
+  in her review. Earlier items are not migrated (no live users; the
+  demo data is reset), and an item without the value counts as
+  reliable. Limits to state: the value records only what `remember`
+  saw, a classifier that errs without failing the validation leaves
+  none, and a reader of a released item sees that its classification
+  was unreliable.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
