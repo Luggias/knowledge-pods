@@ -1,5 +1,5 @@
 ---
-summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; estimated at about 30 USD once before B's agent's thinking, which a pilot under 1 USD measures before both students agree to the full spend, capped at 50 USD once; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
+summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; estimated at about 30 USD once before B's agent's thinking, which a pilot measures before both students agree to the full spend (the pilot and the writing of the scenarios together under 2 USD), capped at 50 USD once; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
 read_when:
   - Building or running the evaluation (plan task 5.4), its scenarios, the answers of B's agent or the judge.
   - Spending money on a model for the evaluation, or checking its cost.
@@ -173,10 +173,9 @@ Cost:
   students then estimate again and agree to the full spend before it
   starts, and the prices are checked again before spending.
 - The cap is 50 USD once, the writing of the scenarios and the pilot
-  included. Its margin above the
-  estimate covers repeating some runs and the error of the estimate,
-  not a full second evaluation, which would cost about 31 USD more and
-  exceed it.
+  included. Its margin above the estimate covers repeating some runs
+  and the error of the estimate, not a full second evaluation, which
+  would cost about 31 USD more and exceed it.
 
 What bounds the spend:
 
@@ -288,9 +287,11 @@ else in ADR-0043 changes.
   history, the answers and the labelled facts; the provider may keep
   it. This is acceptable only because all of it is invented
   (ADR-0033).
-- Bad: an answer that needs more turns than the cap is cut off and
-  counts as incorrect, as does a refused one; both lower the score of
-  the condition they fall in.
+- Bad: an answer that needs more turns than the cap, or more output
+  than `max_tokens`, is cut off and counts as incorrect, as does a
+  refused one; all three lower the score of the condition they fall
+  in. A call that fails at the provider is run again instead, which
+  costs again.
 - Bad: a key for the hosted provider is needed to run the evaluation,
   one more secret to keep out of the repository, the results, the logs
   and the shell profile.

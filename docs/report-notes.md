@@ -684,13 +684,16 @@ levels, worked out in ADR-0006:
   nothing about the model a user configures. Cost: about 30 USD once
   at the list prices of 2026-11-03 (B's agent about 21 USD before its
   thinking tokens, the judge about 10 USD, the scenarios under 1 USD);
-  a pilot under 1 USD measures the real token counts before both
-  students agree to the full spend; a cap of 50 USD once whose margin
+  a pilot measures the real token counts before both students agree
+  to the full spend (the pilot and the scenarios together under
+  2 USD); a cap of 50 USD once whose margin
   covers repeating some runs and the error of the estimate, not a full
   second evaluation. Spend is also bounded by a key of the
   evaluation's own with a spend limit at the provider, a cost counter
   in code that stops at 50 USD, and a cap on the turns per answer; an
-  answer cut off by the cap or refused counts as incorrect. The models
+  answer cut off by the turn cap or the output limit, or refused,
+  counts as incorrect, while a call that fails at the provider is run
+  again and never scored. The models
   are called through the official Anthropic TypeScript SDK, in a
   folder of its own outside the npm workspace, while the product stays
   on ADR-0026. Weighed: all local (no cost, but a 14B judge may not
