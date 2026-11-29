@@ -337,11 +337,11 @@ can finish what a stopped one began and the entry can be counted.
   reader runs (ADR-0014). Since a hand edit (a class, an origin, an
   agent that is none of the owner's) can make an ACL name others while
   nobody of the record reads, every run, the one that writes the ACL
-  and any later one, runs the review for a grant unless the topic is
-  on the list of shared topics and the record holds another grant of
-  the topic that is `granted` and whose WebID the ACL grants: the
-  review then runs once too often rather than once too seldom (fail
-  closed).
+  and any later one, handles a grant as a first reader unless the
+  topic is on the list of shared topics and the record holds another
+  grant of the topic that is `granted` and whose WebID the ACL's block
+  for individual grants names: the review then runs once too often
+  rather than once too seldom (fail closed).
 - **Adding a reader** (`kp share add --contact`): (1) the grant enters
   the record as `adding`; (2) the entry is set to the record's count,
   unless it is "readers not known";
@@ -349,8 +349,9 @@ can finish what a stopped one began and the entry can be counted.
   read back; (4) the grant directories are written (task 4.3); (5) the
   grant becomes `granted`. For the topic's first reader, the review
   before the first reader (below) runs with them: its step 1 is step 2
-  here, its step 5 is steps 3 and 4, and its step 6 follows them, before
-  step 5; and
+  here, its step 5 is step 3, and its step 6 follows step 3, before
+  steps 4 and 5, so that no grant directory names the topic before what
+  arrived in between was moved away; and
   that one step is one write of the list of shared topics, which enters the topic and its entry together (ADR-0044). A
   grant `adding` whose ACL already grants the contact is completed by
   any run, from step 4, without asking: that adds no reader. For the
