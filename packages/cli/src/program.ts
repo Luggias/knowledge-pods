@@ -28,6 +28,17 @@ import {
   readIssuer,
   addContact,
   addressBookPlace,
+  completeStopped,
+  contactOf,
+  isOwnersTopic,
+  keepPrivateById,
+  releaseById,
+  shareAdd,
+  shareRemove,
+  type Decision,
+  type ReviewItem,
+  type ShareStop,
+  type StoppedDone,
   isHandle,
   proposeHandle,
   readAddressBook,
@@ -97,6 +108,8 @@ class CliError extends Error {
     message: string,
     /** 1, or 2 for a usage error or a decision needed without a terminal. */
     readonly exit: 1 | 2 = 1,
+    /** Further fields of the error object, such as `items`. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -685,7 +698,7 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
     return {
       result: {
         webId,
-        signInAsked: !alreadySignedIn,
+        signedInAnew: !alreadySignedIn,
         pod: pod.result,
         agent: agent.webId,
         agentCreated: agent.created,
@@ -1024,6 +1037,365 @@ async function contactList(
   }
 }
 
+// ------------------------------------------------- sharing (task 4.1)
+
+// The stop reasons of the owner tool's sharing as codes of the Errors
+// table (specification 1.5); a refusal of the Pod is a server that did
+// not answer, or any other failure.
+const sharingCodes = new Set([
+  "shared-list-busy",
+  "changed-elsewhere",
+  "not-confirmed",
+  "review-unfinished",
+  "replacement-unfinished",
+  "record-invalid",
+  "record-missing",
+  "list-invalid",
+  "acl-invalid",
+  "not-an-item",
+  "target-exists",
+  "review-changed",
+  "individual-block-differs",
+  "withdraw-failed",
+  "removal-not-finished",
+  "grant-invalid",
+  "already-private",
+  "topic-unknown",
+]);
+
+function stopError(stop: ShareStop): CliError {
+  const reason = stop.reason.split(" ")[0] ?? stop.reason;
+  if (reason === "list-none")
+    return new CliError(
+      "pod-not-set-up",
+      "No /knowledge-pods/ in this Pod. Run `kp init`.",
+    );
+  if (reason === "review-unfinished")
+    return new CliError(
+      reason,
+      "The reader reads already; the review before the first reader is not finished. Run the command again in a terminal.",
+      2,
+    );
+  if (reason === "withdraw-failed")
+    return new CliError(
+      reason,
+      "What arrived during the review could not be moved away, and the reader could not be taken out of the ACL again: the reader may read it. Run the command again.",
+    );
+  const code = sharingCodes.has(reason)
+    ? reason
+    : reason === "unreachable"
+      ? "server-unreachable"
+      : "failed";
+  return new CliError(
+    code,
+    `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
+  );
+}
+
+// What the run completed or found before the command's own change
+// (specification 1.5, "Any run"), as reports on standard error.
+function reportAnyRun(deps: Deps, done: StoppedDone | ShareStop): void {
+  if (done.status === "stopped") {
+    deps.err(
+      `Unfinished changes could not be checked (${printable(done.reason)}).`,
+    );
+    return;
+  }
+  if (done.recordUnusable)
+    deps.err(
+      "The sharing record cannot be used; removals go on from the ACLs, and readers are not known.",
+    );
+  if (done.completed > 0)
+    deps.err(`Completed ${done.completed.toString()} unfinished changes.`);
+  for (const g of done.reviewUnfinished)
+    deps.err(
+      `${printable(g.person)} reads ${g.topic}; its review before the first reader is not finished. Run kp share add ${g.topic} in a terminal.`,
+    );
+  for (const g of done.additionUnfinished)
+    deps.err(
+      `Sharing ${g.topic} with ${printable(g.person)} is not in effect; run kp share add, or kp share remove.`,
+    );
+  for (const g of done.stops)
+    deps.err(
+      `Could not complete the change of ${g.topic} for ${printable(g.person)} (${printable(g.stop.reason)}).`,
+    );
+  for (const agent of done.agentNotChecked)
+    deps.err(`The agent ${printable(agent)} could not be checked.`);
+}
+
+// The review before the first reader in a terminal (ADR-0014): the
+// items listed, then one answer for all of them, and else item by item,
+// with "release all the rest" (decided by Lukas and Amelia, 2026-11-29).
+async function askDecisions(
+  deps: Deps,
+  items: ReviewItem[],
+): Promise<Record<string, Decision>> {
+  deps.err(
+    [
+      `${items.length.toString()} items need your decision before the first reader:`,
+      ...items.map(
+        (i) =>
+          `  ${i.identifier}  [${i.sensitivity}]  ${printable(i.content).slice(0, 80)}`,
+      ),
+    ].join("\n"),
+  );
+  const decisions: Record<string, Decision> = {};
+  const all = (
+    await deps.ask(`Release all ${items.length.toString()}? [y/N] `, false)
+  ).trim();
+  if (/^y(es)?$/i.test(all)) {
+    for (const i of items) decisions[i.identifier] = "release";
+    return decisions;
+  }
+  for (const [n, i] of items.entries()) {
+    const answer = (
+      await deps.ask(
+        `${i.identifier}: [r]elease, [k]eep private, release [a]ll the rest? `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    if (answer === "a") {
+      for (const rest of items.slice(n)) decisions[rest.identifier] = "release";
+      break;
+    }
+    // Anything else leaves the item open: the run stops and asks again.
+    if (answer === "r") decisions[i.identifier] = "release";
+    if (answer === "k") decisions[i.identifier] = "keep-private";
+  }
+  return decisions;
+}
+
+// The topic and the contact a sharing command names, signed in as the
+// owner; refused before anything is changed.
+async function shareTarget(
+  session: SignedIn,
+  kp: string,
+  topic: string,
+  handle: string,
+): Promise<{ person: string; agents: string[] }> {
+  if (!isHandle(topic))
+    throw new CliError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  const known = await isOwnersTopic(session.fetch, kp, topic);
+  if (typeof known !== "boolean") throw stopError(known);
+  if (!known)
+    throw new CliError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  const found = await contactOf(session.fetch, kp, handle);
+  if (found.status === "invalid")
+    throw new CliError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2.",
+    );
+  if (found.status === "not-found" || found.status === "none")
+    throw new CliError(
+      "contact-unknown",
+      `No contact ${handle}. Enter them with kp contact add <webid>.`,
+    );
+  if (!("contact" in found))
+    throw new CliError(
+      refusalCode(found.status),
+      "The address book cannot be read.",
+    );
+  return {
+    person: found.contact.person,
+    agents:
+      found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent],
+  };
+}
+
+// `kp share add <topic> --contact <handle> --every-role` (specification
+// 1.5, "Sharing"): any run first, then the addition, with the review
+// before the first reader asked in a terminal.
+async function shareAddCommand(
+  deps: Deps,
+  topic: string,
+  options: { contact: string; everyRole: boolean; role?: string },
+): Promise<{ result: object; exit: number }> {
+  if (options.role !== undefined)
+    throw new CliError(
+      "role-agents-later",
+      "Role agents come after the prototype; share with --every-role.",
+    );
+  if (!options.everyRole)
+    throw new CliError(
+      "usage",
+      "Give --every-role: the contact's WebID and confirmed default agent (role agents come after the prototype).",
+      2,
+    );
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  const session = await signInAsOwner(deps.keychain, owner);
+  try {
+    const contact = await shareTarget(session, kp, topic, options.contact);
+    if (contact.agents.length === 0)
+      throw new CliError(
+        "no-default-agent",
+        `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+      );
+    reportAnyRun(
+      deps,
+      await completeStopped(session.fetch, {
+        kp,
+        owner: session.webId,
+        except: [{ topic, person: contact.person }],
+      }),
+    );
+    const added = await shareAdd(session.fetch, {
+      kp,
+      owner: session.webId,
+      topic,
+      contact,
+      ...(deps.interactive
+        ? { decide: (items: ReviewItem[]) => askDecisions(deps, items) }
+        : {}),
+    });
+    if (added.status === "decision-needed")
+      throw new CliError(
+        "decision-needed",
+        `${added.items.length.toString()} items need your decision: ${added.items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp share add again.`,
+        2,
+        { items: added.items },
+      );
+    if (added.status === "stopped") throw stopError(added);
+    deps.err(`Shared ${topic} with ${options.contact}.`);
+    return {
+      result: {
+        status: "shared",
+        topic,
+        handle: options.contact,
+        firstReader: added.firstReader,
+        released: added.released,
+        keptPrivate: added.keptPrivate,
+        movedAway: added.movedAway,
+      },
+      exit: 0,
+    };
+  } finally {
+    await session.close();
+  }
+}
+
+// `kp share remove <topic> --contact <handle>`: any run first, then the
+// removal, which no question stops.
+async function shareRemoveCommand(
+  deps: Deps,
+  topic: string,
+  handle: string,
+): Promise<{ result: object; exit: number }> {
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  const session = await signInAsOwner(deps.keychain, owner);
+  try {
+    const contact = await shareTarget(session, kp, topic, handle);
+    reportAnyRun(
+      deps,
+      await completeStopped(session.fetch, {
+        kp,
+        owner: session.webId,
+        except: [{ topic, person: contact.person }],
+      }),
+    );
+    const removed = await shareRemove(session.fetch, {
+      kp,
+      owner: session.webId,
+      topic,
+      contact,
+    });
+    if (removed.status === "stopped") throw stopError(removed);
+    deps.err(
+      removed.hadGrant === false
+        ? `${handle} had no grant for ${topic}; the ACL was put right.`
+        : `Took ${topic} away from ${handle}.`,
+    );
+    for (const agent of removed.agentNotChecked)
+      deps.err(`The agent ${printable(agent)} could not be checked.`);
+    if (removed.stillReads)
+      deps.err(
+        `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
+      );
+    return {
+      result: {
+        status: "removed",
+        topic,
+        handle,
+        hadGrant: removed.hadGrant,
+        agentNotChecked: removed.agentNotChecked,
+        stillReads: removed.stillReads,
+      },
+      exit: 0,
+    };
+  } finally {
+    await session.close();
+  }
+}
+
+// `kp item release <id>` and `kp item keep-private <id>` (specification
+// 1.5, "Items"): exactly one identifier.
+async function itemDecision(
+  deps: Deps,
+  identifier: string,
+  decision: Decision,
+): Promise<{ result: object; exit: number }> {
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  if (!/^urn:uuid:[0-9a-f-]{36}$/.test(identifier))
+    throw new CliError(
+      "usage",
+      "An item's identifier is a lowercase urn:uuid.",
+      2,
+    );
+  const session = await signInAsOwner(deps.keychain, owner);
+  try {
+    const done =
+      decision === "release"
+        ? await releaseById(session.fetch, kp, identifier)
+        : await keepPrivateById(session.fetch, kp, identifier);
+    if (done.status === "not-found")
+      throw new CliError("item-not-found", `No item ${identifier}.`);
+    if (done.status === "item-without-topic")
+      throw new CliError(
+        "item-without-topic",
+        `${identifier} has no topic. Run kp item assign-topic ${identifier} <topic> first.`,
+      );
+    if (done.status === "item-invalid")
+      throw new CliError(
+        "item-invalid",
+        `${identifier} fails a check of specification 1.1 (${done.error}).`,
+      );
+    if (done.status === "stopped") throw stopError(done);
+    if (done.status === "released") {
+      deps.err(
+        done.marked
+          ? `Released ${identifier} in ${done.topic}.`
+          : `Moved ${identifier} into ${done.topic}; it is marked released once the topic has readers.`,
+      );
+      return {
+        result: {
+          status: "released",
+          identifier,
+          topic: done.topic,
+          marked: done.marked,
+        },
+        exit: 0,
+      };
+    }
+    deps.err(`Kept ${identifier} private.`);
+    return { result: { status: "kept-private", identifier }, exit: 0 };
+  } finally {
+    await session.close();
+  }
+}
+
 // kp config show (specification 1.5): every start value, its source,
 // and of the classification key only whether it is set.
 function configShow(
@@ -1198,7 +1570,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         exit = done.exit;
       } catch (error) {
         const { code, message } = failure(error);
-        if (json) deps.out(JSON.stringify({ error: { code, message } }));
+        const extra = error instanceof CliError ? error.extra : {};
+        if (json)
+          deps.out(JSON.stringify({ error: { code, message, ...extra } }));
         else deps.err(message);
         exit = error instanceof CliError ? error.exit : 1;
       }
@@ -1303,6 +1677,59 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Handle, name, WebID and default agent of every contact")
     .option("--json", "print one JSON object")
     .action(action((options) => contactList(deps, options.json === true)));
+
+  const share = program
+    .command("share")
+    .description("Who reads a topic (specification 1.5, Sharing)");
+  share
+    .command("add")
+    .description(
+      "Give a topic a reader; for its first reader, the review before the first reader runs first",
+    )
+    .argument("<topic>")
+    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--every-role", "the contact's WebID and confirmed default agent")
+    .option("--role <agent>", "one role agent (after the prototype)")
+    .option("--json", "print one JSON object")
+    .action((topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        shareAddCommand(deps, topic, {
+          contact: String(options.contact),
+          everyRole: options.everyRole === true,
+          ...(typeof options.role === "string" ? { role: options.role } : {}),
+        }),
+      )(options),
+    );
+  share
+    .command("remove")
+    .description("Take a topic away from a contact")
+    .argument("<topic>")
+    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--json", "print one JSON object")
+    .action((topic: string, options: Record<string, unknown>) =>
+      action(() => shareRemoveCommand(deps, topic, String(options.contact)))(
+        options,
+      ),
+    );
+  const item = program
+    .command("item")
+    .description("The owner's decisions on items (specification 1.5, Items)");
+  for (const [name, decision, about] of [
+    [
+      "release",
+      "release",
+      "Release one item: where it lies, or out of private into its topic",
+    ],
+    ["keep-private", "keep-private", "Keep one item private, marked declined"],
+  ] as const)
+    item
+      .command(name)
+      .description(about)
+      .argument("<id>")
+      .option("--json", "print one JSON object")
+      .action((id: string, options: Record<string, unknown>) =>
+        action(() => itemDecision(deps, id, decision))(options),
+      );
 
   const config = program
     .command("config")

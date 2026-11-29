@@ -1397,6 +1397,7 @@ test("kp setup on a new Pod asks once, and leaves the owner signed in, the Pod s
     expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
       webId: member.webId,
       agent,
+      signedInAnew: true,
     });
     const printed = [...h.out, ...h.err].join("\n");
     expect(printed).not.toContain(password);
@@ -2006,4 +2007,267 @@ test("kp contact add with an http WebID on another machine says https is needed"
     .error;
   expect(error.code).toBe("usage");
   expect(error.message).toContain("http only on this machine");
+});
+
+// ---- kp share add, kp share remove, kp item release and keep-private
+// (task 4.1, part 3)
+
+const podOf = (h: Harness) =>
+  (JSON.parse(h.files.get(configPath) ?? "{}") as { pod: string }).pod;
+const kpOf = (h: Harness) => `${podOf(h).replace(/\/?$/, "/")}knowledge-pods/`;
+
+// The owner with a Pod and the contact amelia entered, and the answers
+// the person gives after the login's two.
+async function ownerWithContact(
+  options: { answers?: string[]; interactive?: false } = {},
+): Promise<{ h: Harness; amelia: { webId: string; agent: string } }> {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod(options);
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--handle",
+        "amelia",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  return { h, amelia };
+}
+
+// The context and file name of an item as specification 1.1 writes them;
+// the command line does not depend on core (ADR-0027).
+const itemContext = {
+  "@vocab": "https://knowledge-pods.example/vocab#",
+  prov: "http://www.w3.org/ns/prov#",
+  xsd: "http://www.w3.org/2001/XMLSchema#",
+  identifier: { "@type": "@id" },
+  subject: { "@type": "@id" },
+  supersedes: { "@type": "@id" },
+  "prov:wasAttributedTo": { "@type": "@id" },
+  "prov:wasDerivedFrom": { "@type": "@id" },
+  "prov:generatedAtTime": { "@type": "xsd:dateTime" },
+  occurredAt: { "@type": "xsd:dateTime" },
+  releasedAt: { "@type": "xsd:dateTime" },
+  invalidatedAt: { "@type": "xsd:dateTime" },
+};
+const itemFileName = (identifier: string) =>
+  `${identifier.slice("urn:uuid:".length)}.jsonld`;
+
+// An item in a topic of the owner's Pod, as remember writes it.
+async function itemIn(
+  h: Harness,
+  folder: string,
+  values: { sensitivity: "low" | "high"; confirmation?: "waiting" } = {
+    sensitivity: "high",
+  },
+): Promise<string> {
+  const identifier = `urn:uuid:${crypto.randomUUID()}`;
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(
+      `${kpOf(h)}memory/${folder}/${itemFileName(identifier)}`,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/ld+json" },
+        body: JSON.stringify({
+          "@context": itemContext,
+          "@id": "",
+          "@type": "MemoryItem",
+          identifier,
+          memoryType: "semantic",
+          topic: "food",
+          content: "An allergy.",
+          tags: [],
+          sensitivity: values.sensitivity,
+          confidence: 0.9,
+          onwardSharing: "allowed",
+          aboutOtherPerson: false,
+          ...(values.confirmation === undefined
+            ? {}
+            : { confirmation: values.confirmation }),
+          "prov:wasAttributedTo": member.webId,
+          "prov:generatedAtTime": "2026-11-29T10:00:00Z",
+        }),
+      },
+    );
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+  return identifier;
+}
+
+async function aclOf(h: Harness, topic: string): Promise<string> {
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(`${kpOf(h)}memory/${topic}/.acl`, {
+      headers: { accept: "text/turtle" },
+    });
+    return response.ok ? await response.text() : `(${response.status})`;
+  } finally {
+    await session.close();
+  }
+}
+
+test("kp share add for a first reader with nothing to decide grants the contact's WebID and default agent", async () => {
+  const { h, amelia } = await ownerWithContact();
+
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    status: "shared",
+    topic: "food",
+    handle: "amelia",
+    firstReader: true,
+  });
+  const acl = await aclOf(h, "food");
+  expect(acl).toContain(amelia.webId);
+  expect(acl).toContain(amelia.agent);
+  await revoke(stored(h));
+});
+
+test("kp share add without a terminal names the items to decide, and kp item release decides one", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const id = await itemIn(h, "food");
+  const share = [
+    "share",
+    "add",
+    "food",
+    "--contact",
+    "amelia",
+    "--every-role",
+    "--json",
+  ];
+
+  expect(await run(share, h.deps)).toBe(2);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "decision-needed", items: [id] },
+  });
+  expect(await aclOf(h, "food")).toBe("(404)");
+
+  expect(await run(["item", "release", id, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "released",
+    identifier: id,
+    topic: "food",
+    marked: true,
+  });
+  expect(await run(share, h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "shared" });
+  await revoke(stored(h));
+});
+
+test("kp share add in a terminal releases every item listed with one answer", async () => {
+  const { h } = await ownerWithContact({ answers: ["y"] });
+  await itemIn(h, "food");
+  await itemIn(h, "food");
+
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "shared", released: 2 });
+  expect(h.asked.at(-1)).toBe("plain: Release all 2? [y/N] ");
+  await revoke(stored(h));
+});
+
+test.each([
+  [["n", "r", "k"], { released: 1, keptPrivate: 1 }],
+  [["n", "a"], { released: 2, keptPrivate: 0 }],
+])(
+  "kp share add in a terminal, answered %j, decides item by item",
+  async (answers, counts) => {
+    const { h } = await ownerWithContact({ answers });
+    await itemIn(h, "food");
+    await itemIn(h, "food");
+
+    expect(
+      await run(
+        [
+          "share",
+          "add",
+          "food",
+          "--contact",
+          "amelia",
+          "--every-role",
+          "--json",
+        ],
+        h.deps,
+      ),
+    ).toBe(0);
+    expect(lastJson(h)).toMatchObject({ status: "shared", ...counts });
+    await revoke(stored(h));
+  },
+);
+
+test("kp share add refuses role agents, a missing choice, an unknown contact and an unknown topic", async () => {
+  const { h } = await ownerWithContact();
+  const add = (...rest: string[]) =>
+    run(["share", "add", ...rest, "--json"], h.deps);
+
+  expect(await add("food", "--contact", "amelia", "--role", "x")).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "role-agents-later" } });
+  expect(await add("food", "--contact", "amelia")).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  expect(await add("food", "--contact", "bob", "--every-role")).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "contact-unknown" } });
+  expect(await add("nothere", "--contact", "amelia", "--every-role")).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+  await revoke(stored(h));
+});
+
+test("kp share remove takes the contact out of the ACL", async () => {
+  const { h, amelia } = await ownerWithContact();
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+
+  expect(
+    await run(
+      ["share", "remove", "food", "--contact", "amelia", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "removed", hadGrant: true });
+  expect(await aclOf(h, "food")).not.toContain(amelia.webId);
+  await revoke(stored(h));
+});
+
+test("kp item keep-private, release of an unknown item and an identifier that is none", async () => {
+  const { h } = await ownerWithContact();
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+  });
+
+  expect(await run(["item", "keep-private", waiting, "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toEqual({ status: "kept-private", identifier: waiting });
+  expect(
+    await run(
+      ["item", "release", `urn:uuid:${crypto.randomUUID()}`, "--json"],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "item-not-found" } });
+  expect(await run(["item", "release", "nonsense", "--json"], h.deps)).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  await revoke(stored(h));
 });

@@ -146,7 +146,8 @@ export async function findItem(
   return { status: "not-found" };
 }
 
-async function topicOnList(
+/** Whether `topic` is on the owner's topic list (specification 1.2). */
+export async function isOwnersTopic(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
@@ -186,7 +187,7 @@ export async function releaseById(
   }
   const topic = found.item.topic;
   if (topic === undefined) return { status: "item-without-topic" };
-  const known = await topicOnList(fetchFn, kp, topic);
+  const known = await isOwnersTopic(fetchFn, kp, topic);
   if (typeof known !== "boolean") return known;
   if (!known) return stopped("release", { status: "topic-unknown" });
   const shared = await readSharedTopicsList(fetchFn, kp);

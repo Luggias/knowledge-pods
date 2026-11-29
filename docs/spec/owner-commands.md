@@ -1,5 +1,5 @@
 ---
-summary: The command line kp (alias knowledge-pods) - every owner action as a noun-verb command signed in as the person, the memory commands signed in as an agent, interactive decisions with explicit per-item commands for scripts and no blanket yes, text output with --json in the form of the MCP results, exit codes and errors.
+summary: The command line kp (alias knowledge-pods) - every owner action as a noun-verb command signed in as the person, the memory commands signed in as an agent, interactive decisions with explicit per-item commands for scripts and no blanket option (one answer may release all items the review lists), text output with --json in the form of the MCP results, exit codes and errors.
 read_when:
   - Implementing the cli package or an owner-tool function (tasks 2.0, 3.4, 4.1 to 4.3).
   - Adding, renaming or changing a command, a flag or an exit code.
@@ -517,7 +517,10 @@ it:
    reader being granted in its entry (ADR-0044), so that a question
    asked during the review already names them.
 2. Lists the items that meet a rule and are not released, earlier
-   versions included, and asks for each: release, or keep private.
+   versions included, and asks first whether to release them all; if
+   not, it asks for each: release, keep private, or release this one
+   and all the rest (decided by Lukas and Amelia, 2026-11-29; the demo
+   app asks the same).
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
@@ -587,7 +590,9 @@ declines one.
 an invalid item with `item-invalid`; only `show` and `delete` handle
 it. `kp item release` and `kp item keep-private` take exactly one
 identifier. There is no form that decides several items at once, and
-no option that confirms everything (choice of 2026-11-22).
+no option that confirms everything (choice of 2026-11-22); the one
+answer that releases them all is the question of the review before
+the first reader in a terminal, step 2 above (2026-11-29).
 
 ## Memory (ADR-0028)
 
@@ -678,6 +683,20 @@ content. Examples:
 | `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |
 | A first reader's grant `adding` whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
+| `kp share add` or `kp share remove` naming a contact the address book does not hold | `contact-unknown` | "No contact amelia. Enter them with `kp contact add <webid>`." | 1 |
+| `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
+| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
+| No sharing record while a topic's ACL grants a reader | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
+| The list of shared topics is not in the form of specification 1.2 | `list-invalid` | "The list of shared topics is not in the form of specification 1.2." | 1 |
+| A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "The ACL of food cannot be read; nothing is written." | 1 |
+| The review before the first reader finds something in the topic that is no item, or a member the listing cannot name | `not-an-item` | "food holds something that is no item; nothing is granted until it is moved or deleted." | 1 |
+| An item, or what the review moves, would go where something else lies | `target-exists` | "Something else lies where the item would go; nothing is overwritten." | 1 |
+| The review before the first reader finds the list or the grant changed while it asked | `review-changed` | "The topic or the grant changed while the review asked; run `kp share add` again." | 1 |
+| An addition to an ACL whose block for individual grants grants more than reading, where a block besides `#owner` grants Control, or another block names the contact already ("Adding a reader", Assumption) | `individual-block-differs` | "The ACL of food grants more than reading where the contact would go; nothing is granted." | 1 |
+| Step 6 could not move what arrived, and the contact could not be taken out of the ACL again | `withdraw-failed` | "The reader may read what arrived during the review; run the command again." | 1 |
+| `kp share add` for a contact whose removal from the topic is not finished | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
+| A grant in the sharing record names the owner as contact (a hand edit) | `grant-invalid` | A report: names the topic; the run goes on with the other grants | 0 |
+| `kp item keep-private` on an item already in `/memory/private/` at the place it would move to | `already-private` | "The item is in /memory/private/ already." | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
 | A topic not on the owner's list | `topic-unknown` | "No topic project-y. See `kp topic list`." | 1 |
