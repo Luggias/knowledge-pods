@@ -60,6 +60,8 @@ function harness(
     env?: Record<string, string>;
     /** Writing a credentials file fails, as on a full disk. */
     failCredentialsFile?: true;
+    /** Standard input is no terminal, as in a script. */
+    interactive?: false;
   } = {},
 ): Harness {
   const files = new Map<string, string>();
@@ -113,6 +115,7 @@ function harness(
         files.set(path, content);
       },
       keychain,
+      interactive: options.interactive !== false,
       ask: (question, hidden) => {
         asked.push(`${hidden ? "hidden" : "plain"}: ${question}`);
         const answer = answers.shift();
@@ -1670,4 +1673,190 @@ test("kp setup with a keychain entry that signs in as someone else signs in anew
   } finally {
     await cleanUp(h, agent);
   }
+});
+
+// ---- kp contact add and kp contact list (task 4.1, part 2)
+
+// A contact's profile and agent document on a server of their own, as
+// another person's would be; read without sign-in.
+const contactDocuments = new Map<string, string>();
+let contactServer: Awaited<ReturnType<typeof localServer>> | null = null;
+
+async function contactPerson(
+  name: string,
+  actsForThem = true,
+): Promise<{ webId: string; agent: string }> {
+  contactServer ??= await localServer((request, response) => {
+    const body = contactDocuments.get(request.url ?? "");
+    response.writeHead(body === undefined ? 404 : 200, {
+      "content-type": "text/turtle",
+    });
+    response.end(body ?? "");
+  });
+  const id = crypto.randomUUID().slice(0, 8);
+  const root = contactServer.url.slice(0, -1);
+  const webId = `${root}/${id}/profile/card#me`;
+  const agent = `${root}/${id}/knowledge-pods/agents/default#id`;
+  contactDocuments.set(
+    `/${id}/profile/card`,
+    `<#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(name)} ; <https://knowledge-pods.example/vocab#defaultAgent> <${agent}> .`,
+  );
+  contactDocuments.set(
+    `/${id}/knowledge-pods/agents/default`,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${actsForThem ? webId : "https://elsewhere.example/#me"}> .`,
+  );
+  return { webId, agent };
+}
+
+// The owner signed in and the Pod set up, with the answers the person
+// gives after the login's two.
+async function ownerWithPod(
+  options: { answers?: string[]; interactive?: false } = {},
+): Promise<Harness> {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, ...(options.answers ?? [])],
+    ...(options.interactive === false ? { interactive: false } : {}),
+  });
+  expect(await run(["owner", "login"], h.deps)).toBe(0);
+  expect(await run(["init"], h.deps)).toBe(0);
+  return h;
+}
+
+const lastJson = (h: Harness) => JSON.parse(h.out.at(-1) ?? "null") as unknown;
+
+test("kp contact add shows the name and the checked default agent, proposes a handle, and adds the contact once confirmed", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["", "y"] });
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "added",
+    handle: "amelia",
+    name: "Amelia Example",
+    person: amelia.webId,
+    defaultAgent: amelia.agent,
+  });
+  expect(h.asked.slice(-2)).toEqual([
+    "plain: Handle [amelia]: ",
+    "plain: Add amelia as a contact? [y/N] ",
+  ]);
+  expect(h.err.join("\n")).toContain(amelia.agent);
+  expect(h.err.join("\n")).toContain("Amelia Example");
+
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    contacts: [
+      {
+        handle: "amelia",
+        name: "Amelia Example",
+        person: amelia.webId,
+        defaultAgent: amelia.agent,
+      },
+    ],
+  });
+  expect(await run(["contact", "list"], h.deps)).toBe(0);
+  expect(h.out.at(-1)).toBe(
+    `amelia  Amelia Example  ${amelia.webId}  ${amelia.agent}`,
+  );
+  await revoke(stored(h));
+});
+
+test("kp contact add that the owner does not confirm adds nothing", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["mia", "n"] });
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "not-added" });
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ contacts: [] });
+  await revoke(stored(h));
+});
+
+test("kp contact add without a terminal needs the default agent the owner checked", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+
+  // No decision without a terminal: exit 2, and the command that makes it.
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "decision-needed" } });
+  expect(JSON.stringify(lastJson(h))).toContain(
+    `--confirm-default-agent ${amelia.agent}`,
+  );
+
+  // Another agent than the profile's is refused.
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        "https://elsewhere.example/agents/default#id",
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "default-agent-mismatch" },
+  });
+
+  // A handle that is none is a usage error.
+  expect(
+    await run(
+      ["contact", "add", amelia.webId, "--handle", "Amelia", "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "handle-invalid" } });
+
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ contacts: [] });
+
+  // The agent the owner checked, with a handle of the owner's.
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--handle",
+        "mia",
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "added", handle: "mia" });
+
+  // Entered again: nothing changes.
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "exists", handle: "mia" });
+  await revoke(stored(h));
+});
+
+test("kp contact add for a profile whose agent does not name the person adds nothing and asks nothing", async () => {
+  const other = await contactPerson("Other Example", false);
+  const h = await ownerWithPod();
+
+  expect(await run(["contact", "add", other.webId, "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "agent-check-failed" } });
+  expect(h.asked).toHaveLength(2);
+  await revoke(stored(h));
 });

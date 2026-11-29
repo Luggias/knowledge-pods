@@ -43,6 +43,7 @@ process.exitCode = await run(process.argv.slice(2), {
   writeFile: writeFileAtomic,
   keychain: systemKeychain(),
   ask,
+  interactive: process.stdin.isTTY === true,
   out: (text) => process.stdout.write(`${text}\n`),
   err: (text) => process.stderr.write(`${text}\n`),
   fetch,

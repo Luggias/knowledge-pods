@@ -26,6 +26,11 @@ import {
   issuerOrigin,
   printable,
   readIssuer,
+  addContact,
+  isHandle,
+  proposeHandle,
+  readAddressBook,
+  readContactProfile,
   setClassification,
   setUpPod,
   type Account,
@@ -65,6 +70,11 @@ export interface Deps {
   keychain: Keychain;
   /** Asks the person one line; `hidden` for a password or a secret. */
   ask: (question: string, hidden: boolean) => Promise<string>;
+  /**
+   * Standard input is a terminal. Without one, an owner command that
+   * needs a decision asks nothing and exits 2 (specification 1.5).
+   */
+  interactive: boolean;
   /** Standard output and standard error, one line each. */
   out: (text: string) => void;
   err: (text: string) => void;
@@ -84,6 +94,8 @@ class CliError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** 1, or 2 for a usage error or a decision needed without a terminal. */
+    readonly exit: 1 | 2 = 1,
   ) {
     super(message);
   }
@@ -727,6 +739,196 @@ async function init(
   }
 }
 
+// `kp contact add <webid>` (specification 1.5, "Contacts"; task 4.1):
+// the profile and the default agent read without sign-in and checked
+// both ways (specification 1.3), shown, and entered after the owner
+// confirms; without a terminal, `--confirm-default-agent` names the
+// agent the owner checked. Grants nothing.
+async function contactAdd(
+  deps: Deps,
+  person: string,
+  options: { handle?: string; confirmDefaultAgent?: string },
+): Promise<{ result: object; exit: number }> {
+  if (options.handle !== undefined && !isHandle(options.handle))
+    throw new CliError(
+      "handle-invalid",
+      "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.",
+      2,
+    );
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  let id: string;
+  try {
+    id = checkAddress("webid", person);
+  } catch {
+    throw new CliError("webid-invalid", "That is no http or https WebID.", 2);
+  }
+  const profile = await readContactProfile(deps.fetch, id);
+  if (profile.status === "contact-profile-unreadable")
+    throw new CliError(
+      profile.status,
+      "The profile cannot be read as Turtle at that address.",
+    );
+  if (profile.status === "no-default-agent")
+    throw new CliError(
+      profile.status,
+      "The profile names no default agent; the person creates one with kp agent add --default.",
+    );
+  if (profile.status === "default-agent-unclear")
+    throw new CliError(
+      profile.status,
+      "The profile names more than one default agent, or one that is no WebID; nothing is guessed.",
+    );
+  if (profile.status === "agent-check-failed")
+    throw new CliError(
+      profile.status,
+      `The agent ${profile.agent} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
+    );
+  if (
+    options.confirmDefaultAgent !== undefined &&
+    options.confirmDefaultAgent !== profile.defaultAgent
+  )
+    throw new CliError(
+      "default-agent-mismatch",
+      `The profile names ${profile.defaultAgent} as the default agent, not the one given.`,
+    );
+
+  const session = await signInAsOwner(deps.keychain, owner);
+  try {
+    const book = await readAddressBook(session.fetch, kp);
+    if (book.status === "invalid")
+      throw new CliError(
+        "address-book-invalid",
+        "The address book is not in the form of specification 1.2; nothing is written.",
+      );
+    if (book.status !== "ok" && book.status !== "none")
+      throw new CliError(book.status, "The address book cannot be read.");
+    const contacts = book.status === "ok" ? book.contacts : [];
+    const known = contacts.find((c) => c.person === profile.person);
+    if (known !== undefined && known.defaultAgent === profile.defaultAgent)
+      return { result: { status: "exists", handle: known.handle }, exit: 0 };
+    if (known !== undefined)
+      throw new CliError(
+        "default-agent-changed",
+        `${known.handle}'s profile names another default agent; it gets nothing new. Replacing or removing the old one comes with a later version of kp contact add.`,
+      );
+
+    deps.err(
+      [
+        profile.name ?? "(no name in the profile)",
+        `WebID: ${profile.person}`,
+        `Default agent: ${profile.defaultAgent} (its agent document names this WebID)`,
+      ].join("\n"),
+    );
+    const proposed =
+      options.handle ??
+      proposeHandle(
+        profile.name,
+        contacts.map((c) => c.handle),
+      );
+    let handle = proposed;
+    if (options.confirmDefaultAgent === undefined) {
+      if (!deps.interactive)
+        throw new CliError(
+          "decision-needed",
+          `Check the default agent, then run kp contact add ${profile.person} --confirm-default-agent ${profile.defaultAgent}${options.handle === undefined ? "" : ` --handle ${options.handle}`}.`,
+          2,
+        );
+      if (options.handle === undefined) {
+        const typed = (
+          await deps.ask(
+            proposed === null ? "Handle: " : `Handle [${proposed}]: `,
+            false,
+          )
+        ).trim();
+        handle = typed === "" ? proposed : typed;
+        if (handle !== null && !isHandle(handle))
+          throw new CliError(
+            "handle-invalid",
+            "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.",
+            2,
+          );
+      }
+      if (handle === null)
+        throw new CliError(
+          "handle-needed",
+          "No handle could be made from the name; give one with --handle.",
+          2,
+        );
+      const yes = (
+        await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
+      ).trim();
+      if (!/^y(es)?$/i.test(yes))
+        return { result: { status: "not-added" }, exit: 0 };
+    }
+    if (handle === null)
+      throw new CliError(
+        "handle-needed",
+        "No handle could be made from the name; give one with --handle.",
+        2,
+      );
+    const entry = {
+      handle,
+      name: profile.name,
+      person: profile.person,
+      defaultAgent: profile.defaultAgent,
+    };
+    const added = await addContact(session.fetch, { kp, contact: entry });
+    if (added.status === "added")
+      return { result: { status: "added", ...entry }, exit: 0 };
+    if (added.status === "exists")
+      return { result: { status: "exists", handle: added.handle }, exit: 0 };
+    if (added.status === "handle-taken")
+      throw new CliError(
+        "handle-taken",
+        `Another contact has the handle ${added.handle}; give another with --handle.`,
+      );
+    if (added.status === "default-agent-changed")
+      throw new CliError(
+        "default-agent-changed",
+        `${added.handle}'s profile names another default agent; it gets nothing new.`,
+      );
+    throw new CliError(
+      added.reason,
+      `Nothing was added (${added.reason}); run kp contact add again.`,
+    );
+  } finally {
+    await session.close();
+  }
+}
+
+// `kp contact list`: handle, name, WebID and default agent of every
+// contact (roles come after the prototype).
+async function contactList(
+  deps: Deps,
+  json: boolean,
+): Promise<{ result: object; exit: number }> {
+  const values = readStartValues(deps);
+  const webId = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  const session = await signInAsOwner(deps.keychain, webId);
+  try {
+    const book = await readAddressBook(session.fetch, kp);
+    if (book.status === "invalid")
+      throw new CliError(
+        "address-book-invalid",
+        "The address book is not in the form of specification 1.2.",
+      );
+    if (book.status !== "ok" && book.status !== "none")
+      throw new CliError(book.status, "The address book cannot be read.");
+    const contacts = book.status === "ok" ? book.contacts : [];
+    if (!json)
+      for (const c of contacts)
+        deps.out(
+          [c.handle, c.name ?? "-", c.person, c.defaultAgent ?? "-"].join("  "),
+        );
+    return { result: { contacts }, exit: 0 };
+  } finally {
+    await session.close();
+  }
+}
+
 // kp config show (specification 1.5): every start value, its source,
 // and of the classification key only whether it is set.
 function configShow(
@@ -903,7 +1105,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         const { code, message } = failure(error);
         if (json) deps.out(JSON.stringify({ error: { code, message } }));
         else deps.err(message);
-        exit = 1;
+        exit = error instanceof CliError ? error.exit : 1;
       }
     };
 
@@ -973,6 +1175,39 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     )
     .option("--json", "print one JSON object")
     .action(action(() => setup(deps)));
+
+  const contact = program
+    .command("contact")
+    .description("The address book: the people the owner shares with");
+  contact
+    .command("add")
+    .description(
+      "Enter a person by WebID after checking their default agent; grants nothing",
+    )
+    .argument("<webid>")
+    .option("--handle <handle>", "the handle to name the contact by")
+    .option(
+      "--confirm-default-agent <webid>",
+      "the default agent the owner checked (needed without a terminal)",
+    )
+    .option("--json", "print one JSON object")
+    .action((person: string, options: Record<string, unknown>) =>
+      action(() =>
+        contactAdd(deps, person, {
+          ...(typeof options.handle === "string"
+            ? { handle: options.handle }
+            : {}),
+          ...(typeof options.confirmDefaultAgent === "string"
+            ? { confirmDefaultAgent: options.confirmDefaultAgent }
+            : {}),
+        }),
+      )(options),
+    );
+  contact
+    .command("list")
+    .description("Handle, name, WebID and default agent of every contact")
+    .option("--json", "print one JSON object")
+    .action(action((options) => contactList(deps, options.json === true)));
 
   const config = program
     .command("config")
