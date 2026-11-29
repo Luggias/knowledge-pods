@@ -8,3 +8,4 @@ export * from "./grants.js";
 export * from "./preferences.js";
 export * from "./sharing.js";
 export * from "./share.js";
+export * from "./contacts.js";
