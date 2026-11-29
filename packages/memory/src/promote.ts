@@ -1,0 +1,389 @@
+// `promote` (task 3.5; specification 1.4, "promote"; ADR-0013,
+// ADR-0014, ADR-0016, ADR-0029, ADR-0030, ADR-0045): files an item of
+// the caller's own Pod under another topic, under the checks of
+// `remember`. It classifies nothing: the rules read the values the item
+// already holds. The question of ADR-0015 is task 3.4, so nothing is
+// asked: where `promote` would ask, the item waits in `private`, as
+// `remember` holds back.
+import {
+  aclAddress,
+  isTopicIdentifier,
+  itemFileName,
+  list,
+  parseItem,
+  parsePrivacy,
+  parseSharedTopics,
+  parseTopicList,
+  read,
+  remove,
+  write,
+  checkItem,
+  type MemoryItem,
+} from "@knowledge-pods/core";
+import { z } from "zod";
+import { findSecret } from "./secrets.js";
+
+export interface PromoteContext {
+  /** A fetch signed in as the agent (ADR-0027). */
+  fetch: typeof fetch;
+  /** The app folder `<kp>` of the owner's Pod, ending with a slash. */
+  appFolder: string;
+  /**
+   * The classification of the start values differs from the preferences
+   * document: every topic counts as in `always_ask` (specification 1.4,
+   * "User settings"; ADR-0039), as for `remember`.
+   */
+  classifierMismatch: boolean;
+}
+
+export interface PromoteOutput {
+  identifier: string;
+  topic: string;
+  state: "stored" | "released" | "waiting" | "declined";
+  asked: boolean;
+  warnings: string[];
+}
+
+export type PromoteResult =
+  | { status: "ok"; output: PromoteOutput }
+  | { status: "error"; code: string; message: string };
+
+const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** The input of `promote` (specification 1.4). */
+export const promoteInputSchema = z.strictObject({
+  item: z.string().regex(new RegExp(`^urn:uuid:${uuid}$`)),
+  target: z.string().refine(isTopicIdentifier),
+});
+
+const bounds: Record<string, string> = {
+  item: "an item's identifier, urn:uuid: and a lowercase UUID",
+  target: "a topic identifier",
+};
+
+const error = (code: string, message: string): PromoteResult => ({
+  status: "error",
+  code,
+  message,
+});
+
+// No answer, 401, 403 or another failure of the server, a redirect
+// among them (specification 1.4, `own-pod-unreachable`).
+const unreachable = (status: string) =>
+  status === "unreachable" ||
+  status === "unauthorized" ||
+  status === "forbidden" ||
+  status === "failed";
+
+const ownPodUnreachable = () =>
+  error(
+    "own-pod-unreachable",
+    "The own Pod did not answer or refused access. Nothing was moved.",
+  );
+
+class Unreachable extends Error {}
+
+// Every copy of the item: the containers that hold its file, `private`
+// and the topic containers. Two copies are left by a rename or a move
+// that stopped half way. ADR-0016 resolves them on the next run of the
+// owner tool or the memory server, which the memory server does not do
+// yet, and only the owner tool resolves those of a pending rename
+// (ADR-0041); so `promote` touches neither.
+async function find(
+  fetchFn: typeof fetch,
+  memory: string,
+  identifier: string,
+): Promise<{ container: string; body: string; etag: string | null }[]> {
+  const folder = await list(fetchFn, memory);
+  if (folder.status === "not-found") return [];
+  if (folder.status !== "ok") throw new Unreachable();
+  const containers = folder.members
+    .filter((member) => member.endsWith("/"))
+    // The last segment, as `recall` takes it.
+    .map((member) => member.slice(0, -1).split("/").pop() ?? "")
+    .filter((name) => name === "private" || isTopicIdentifier(name));
+  const file = itemFileName(identifier);
+  const copies: { container: string; body: string; etag: string | null }[] = [];
+  for (const container of containers) {
+    const found = await read(fetchFn, `${memory}${container}/${file}`);
+    if (found.status === "ok")
+      copies.push({ container, body: found.body, etag: found.etag });
+    else if (found.status !== "not-found") throw new Unreachable();
+  }
+  return copies;
+}
+
+// Every text of an item that could carry a secret: each string the
+// item holds, at any depth, unknown keys and IRIs among them, as it is
+// (not JSON-encoded, which would hide a value on the next line), and
+// the tags together, as `remember` checks what it writes (ADR-0032).
+function textsOf(item: MemoryItem): string[] {
+  const texts: string[] = [item.tags.join(" "), item.tags.join("")];
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") texts.push(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (typeof value === "object" && value !== null)
+      Object.values(value).forEach(walk);
+  };
+  for (const [key, value] of Object.entries(item))
+    if (key !== "@context") walk(value);
+  return texts;
+}
+
+/** Files the item `input.item` of the own Pod under `input.target`. */
+export async function promote(
+  context: PromoteContext,
+  input: unknown,
+): Promise<PromoteResult> {
+  const parsed = promoteInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const { issues } = parsed.error;
+    if (issues.some((issue) => issue.code === "unrecognized_keys"))
+      return error(
+        "invalid-input",
+        "unknown parameter; the parameters are item, target",
+      );
+    // The message names the parameter and its bound, never the value.
+    const parameter = String(issues[0]?.path[0] ?? "item");
+    return error(
+      "invalid-input",
+      `${parameter} must be ${bounds[parameter] ?? "as the input schema says"}`,
+    );
+  }
+  const { item: identifier, target } = parsed.data;
+  const { fetch: fetchFn, appFolder: kp } = context;
+  const memory = `${kp}memory/`;
+  const settings = `${kp}settings/`;
+  const warnings: string[] = [];
+
+  // The item, and the refusals in the order of specification 1.4.
+  let copies: Awaited<ReturnType<typeof find>>;
+  try {
+    copies = await find(fetchFn, memory, identifier);
+  } catch (caught) {
+    if (caught instanceof Unreachable) return ownPodUnreachable();
+    throw caught;
+  }
+  const [found] = copies;
+  if (found === undefined)
+    return error(
+      "item-not-found",
+      "No item with that identifier lies in the own Pod.",
+    );
+  if (copies.length > 1)
+    return error(
+      "write-incomplete",
+      `The item lies in ${copies.map((c) => c.container).join(" and ")}, left by a rename or a move that stopped; the owner tool resolves it, so nothing was moved: ${identifier}.`,
+    );
+  const source = `${memory}${found.container}/${itemFileName(identifier)}`;
+  // Every write below is conditional on the version read; without one
+  // nothing is moved (Community Solid Server sends an ETag).
+  const etag = found.etag;
+  const checked = parseItem(found.body, source);
+  if (!checked.ok)
+    return error(
+      "item-invalid",
+      `The item fails the check ${checked.error}; the owner tool lists it.`,
+    );
+  const item = checked.item;
+  if (item.confirmation === "declined")
+    return error(
+      "item-declined",
+      "The owner kept this item private; only the owner can release it.",
+    );
+  // An item the owner put into `private` without a decision stays
+  // there: moved into a topic without readers, a later review before
+  // the first reader would see only items that meet a rule, so a "keep
+  // it private" would be lost (ADR-0013: an estimate must not overrule
+  // the owner). A waiting item carries `confirmation` and moves.
+  if (found.container === "private" && item.confirmation === undefined)
+    return error(
+      "item-parked",
+      "The owner put this item in private; only the owner moves it, with kp item move.",
+    );
+  if (item.topic === undefined)
+    return error(
+      "item-without-topic",
+      "The item has no topic; the owner gives it one with kp item assign-topic.",
+    );
+  // A confirmed rule stays where the owner put it: holding it back would
+  // take it out of effect without the owner (ADR-0029, ADR-0052).
+  if (
+    item.memoryType === "procedural" &&
+    found.container !== "private" &&
+    item.confirmation === undefined
+  )
+    return error(
+      "item-is-rule",
+      "The item is a confirmed rule; only the owner moves it, with kp item move.",
+    );
+  // The checks of `remember`: the item is checked for secrets again,
+  // since an item entered by hand never was (ADR-0032).
+  for (const text of textsOf(item)) {
+    const secret = findSecret(text);
+    if (secret !== null)
+      return error(
+        "secret-found",
+        `The item holds ${/^[AEIOU]/i.test(secret) ? "an" : "a"} ${secret}. Nothing was moved.`,
+      );
+  }
+
+  // The settings, as `remember` reads them.
+  const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
+    accept: "text/turtle",
+  });
+  if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
+    return ownPodUnreachable();
+  const topicList =
+    topicsRead.status === "ok"
+      ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
+      : ({ status: "invalid" } as const);
+  // Without a list no target can be checked; the old name of a pending
+  // rename is no target either (ADR-0041).
+  const listed = topicList.status === "ok" ? topicList.topics : [];
+  if (!listed.some((topic) => topic.identifier === target && !topic.renamed))
+    return error(
+      "topic-unknown",
+      topicList.status === "ok"
+        ? "The target is not a topic of the owner's list."
+        : "The topic list could not be read, so no target can be checked.",
+    );
+
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
+  // An item under the old name of a pending rename is the rename's to
+  // move (ADR-0041).
+  if (
+    listed.some(
+      (topic) => topic.identifier === found.container && topic.renamed,
+    )
+  )
+    return error(
+      "write-incomplete",
+      `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
+    );
+  // Already there: nothing to move, and the state stays as it is.
+  if (found.container === target)
+    return {
+      status: "ok",
+      output: {
+        identifier,
+        topic: target,
+        state: item.releasedAt !== undefined ? "released" : "stored",
+        asked: false,
+        warnings,
+      },
+    };
+
+  const sharedRead = await read(fetchFn, `${settings}shared-topics.ttl`, {
+    accept: "text/turtle",
+  });
+  const sharedList =
+    sharedRead.status === "ok"
+      ? parseSharedTopics(sharedRead.body, `${settings}shared-topics.ttl`)
+      : ({ status: "invalid" } as const);
+  // A list that cannot be read: every topic counts as shared (ADR-0014).
+  const shared =
+    sharedList.status !== "ok" || sharedList.topics.includes(target);
+  const privacyRead = await read(fetchFn, `${settings}privacy.md`);
+  const privacy =
+    privacyRead.status === "ok"
+      ? parsePrivacy(
+          privacyRead.body,
+          listed.map((topic) => topic.identifier),
+        )
+      : ({ status: "invalid" } as const);
+  if (privacy.status !== "ok") warnings.push("privacy-unusable");
+
+  // The rules of ADR-0014 on the values the item holds.
+  const meetsRule =
+    context.classifierMismatch ||
+    privacy.status !== "ok" ||
+    privacy.alwaysAsk.includes(target) ||
+    item.sensitivity !== "low" ||
+    item.confidence < privacy.confidenceThreshold ||
+    item.aboutOtherPerson ||
+    // Invariant 11 of specification 1.1: a `subject` that is not the
+    // owner makes the item about another person. Without the owner's
+    // WebID it cannot be told apart, so a `subject` counts as one.
+    item.subject !== undefined;
+  // A topic on the list without its container: the server would make
+  // it without an ACL of its own (as in `remember`).
+  const folder = await aclAddress(fetchFn, `${memory}${target}/`);
+  const folderMissing = folder.status === "not-found";
+  if (folderMissing) warnings.push("topic-folder-missing");
+  const held =
+    item.memoryType === "procedural" ||
+    (shared && (found.container === "private" || meetsRule)) ||
+    folderMissing;
+
+  // The moved item: the target as its topic, without the release and
+  // the confirmation of before (a release covers one topic, ADR-0014),
+  // waiting if held, and without its provenance link once it lies where
+  // others read it (ADR-0030); a held item keeps it until the owner
+  // decides. Every other key stays (ADR-0047).
+  const moved: Record<string, unknown> = { ...item, topic: target };
+  delete moved.releasedAt;
+  delete moved.confirmation;
+  if (held) moved.confirmation = "waiting";
+  if (shared && !held) delete moved["prov:wasDerivedFrom"];
+  const container = held ? "private" : target;
+  const destination = `${memory}${container}/${itemFileName(identifier)}`;
+  const check = checkItem(moved, { address: destination });
+  if (!check.ok)
+    throw new Error(`promote built an invalid item: ${check.error}`);
+
+  const state: PromoteOutput["state"] = held ? "waiting" : "stored";
+  const done = (): PromoteResult => ({
+    status: "ok",
+    output: { identifier, topic: target, state, asked: false, warnings },
+  });
+  const body = JSON.stringify(moved);
+  if (etag === null)
+    return error(
+      "write-incomplete",
+      "The server sent the item without a version, so it cannot be moved safely; nothing was moved.",
+    );
+
+  // Within `private` the item is rewritten in place, on the version read.
+  if (destination === source) {
+    const rewritten = await write(fetchFn, destination, body, {
+      contentType: "application/ld+json",
+      ifMatch: etag,
+    });
+    if (rewritten.status === "written") return done();
+    if (unreachable(rewritten.status)) return ownPodUnreachable();
+    return error(
+      "write-incomplete",
+      "The item changed meanwhile; nothing was moved.",
+    );
+  }
+
+  // A move writes first, reads the copy back, and deletes after
+  // (ADR-0016): two copies at worst, never none.
+  const written = await write(fetchFn, destination, body, {
+    contentType: "application/ld+json",
+    ifNoneMatch: "*",
+  });
+  if (written.status !== "written") {
+    if (unreachable(written.status)) return ownPodUnreachable();
+    return error(
+      "write-incomplete",
+      "A copy of the item already lies at the target; nothing was moved.",
+    );
+  }
+  const back = await read(fetchFn, destination);
+  if (back.status !== "ok" || back.body !== body)
+    return error(
+      "write-incomplete",
+      `The item was written to ${container} but could not be read back there, so its copy in ${found.container} stays: ${identifier}.`,
+    );
+  // The old copy goes only on the version read. Gone or changed since
+  // (someone else moved or decided it meanwhile), both copies stay for
+  // the owner tool, and the call says so.
+  const removed = await remove(fetchFn, source, { ifMatch: etag });
+  if (removed.status === "deleted") return done();
+  return error(
+    "write-incomplete",
+    `The item was written to ${container} but its old copy in ${found.container} could not be deleted: ${identifier}.`,
+  );
+}

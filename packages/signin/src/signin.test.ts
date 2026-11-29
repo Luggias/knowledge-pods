@@ -246,6 +246,22 @@ test("a real session past its expiry sends nothing anonymously", async () => {
   }
 });
 
+test("a 401 of the own server still asks for a new sign-in", async () => {
+  // CSS answers a signed-in session with 401 on a path it encodes
+  // differently. The session is young, so the renewal is refused and
+  // leaves its reason: had the own server's 401 not asked for one,
+  // there would be none. Guards against a rule that turns off renewal.
+  const session = await signIn(ownerFile());
+  try {
+    expect((await session.fetch(`${base}owner/`)).status).toBe(200);
+    expect(session.renewalError).toBeUndefined();
+    expect((await session.fetch(`${base}owner/a;b`)).status).toBe(401);
+    expect(String(session.renewalError)).toContain("less than 60 seconds");
+  } finally {
+    await session.close();
+  }
+});
+
 test("the signed-in fetch follows no redirect", async () => {
   const session = await signIn(ownerFile());
   const foreign = await localServer((request, response) => {
@@ -295,3 +311,20 @@ test.each([
     expect(error.code).toBe("credentials-invalid");
   },
 );
+
+test("a 401 from another server than the issuer's or the WebID's does not sign in again", async () => {
+  const foreign = await localServer((_, response) => {
+    response.statusCode = 401;
+    response.end();
+  });
+  const session = await signIn(ownerFile());
+  try {
+    expect((await session.fetch(`${foreign.url}memory/`)).status).toBe(401);
+    // A renewal that was tried, or refused because the session is
+    // young, leaves its reason; none means that none was tried.
+    expect(session.renewalError).toBeUndefined();
+  } finally {
+    await session.close();
+    await foreign.close();
+  }
+});

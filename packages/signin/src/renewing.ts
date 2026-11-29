@@ -7,6 +7,13 @@
 // an agent without access gets 403. So on a 401 the connection signs in
 // once more and repeats the request.
 //
+// That holds for the servers the caller names (`renewsFor`): the
+// issuer's and the one the WebID lies on. Any other server, the Pod of
+// someone else for example, decides itself what it answers; its 401
+// would make the agent sign in at its own issuer whenever that server
+// likes and use up the one attempt of that time, so it is returned as
+// it is (review of PR #184).
+//
 // A 401 can also have other causes that a new token does not cure (an
 // agent document without solid:oidcIssuer, a server that does not
 // accept our issuer, credentials deleted). So no sign-in is tried
@@ -52,11 +59,43 @@ export interface RenewingOptions {
   now?: () => number;
   /** A connection younger than this is not renewed (milliseconds). */
   minimumAge?: number;
+  /**
+   * Whether a 401 from this address signs in again; every address when
+   * left out. An expired session is renewed before any request,
+   * whatever its address.
+   */
+  renewsFor?: (url: string) => boolean;
+}
+
+// The address of a request, however it was given.
+const addressOf = (input: Parameters<typeof fetch>[0]): string =>
+  input instanceof Request ? input.url : String(input);
+
+/**
+ * Whether an address lies on one of the servers the credentials name:
+ * the origin (scheme, host and port) of the issuer or of the WebID,
+ * the Pod an agent acts for (ADR-0005). Only http and https addresses
+ * name a server; anything else, or an address that cannot be read, is
+ * on none.
+ */
+export function ownServers(
+  issuer: string,
+  webId: string,
+): (url: string) => boolean {
+  const origin = (address: string) => {
+    if (!URL.canParse(address)) return null;
+    const { protocol, origin } = new URL(address);
+    return protocol === "https:" || protocol === "http:" ? origin : null;
+  };
+  const own = new Set([origin(issuer), origin(webId)]);
+  own.delete(null);
+  return (url) => own.has(origin(url));
 }
 
 /**
  * Wraps a connection so that a 401 signs in again once, shared by all
- * requests waiting at that moment, and repeats the request. Requests
+ * requests waiting at that moment, and repeats the request; only for a
+ * 401 from an address `renewsFor` accepts. Requests
  * are repeated as given, so a body must be a string, not a stream.
  * If signing in again fails, or the last attempt was less than
  * `minimumAge` ago, the caller gets the 401. After `close`, nothing
@@ -69,6 +108,7 @@ export function renewing(
 ): RenewingConnection {
   const now = options.now ?? (() => performance.now());
   const minimumAge = options.minimumAge ?? 60_000;
+  const renewsFor = options.renewsFor ?? (() => true);
   let current = first;
   let lastAttempt = now();
   let renewal: Promise<Connection> | undefined;
@@ -140,6 +180,7 @@ export function renewing(
     const first = await send(input, init);
     if (first === undefined) return notSent();
     if (first.response.status !== 401 || closed) return first.response;
+    if (!renewsFor(addressOf(input))) return first.response;
     if (!(await renew(first.connection))) return first.response;
     await first.response.body?.cancel();
     const again = await send(input, init);

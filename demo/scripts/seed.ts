@@ -10,13 +10,13 @@ import people from "../seed.json" with { type: "json" };
 
 export const solidServer = "http://localhost:3000/";
 
-interface Person {
+export interface Person {
   email: string;
   password: string;
   pod: string;
 }
 
-interface Controls {
+export interface Controls {
   account: {
     create?: string;
     logout: string;
@@ -31,7 +31,7 @@ const json = { "content-type": "application/json" };
 const turtle = { "content-type": "text/turtle" };
 
 // The error of a failed request, with the server's explanation.
-async function failure(response: Response): Promise<Error> {
+export async function failure(response: Response): Promise<Error> {
   const text = (await response.text()).slice(0, 300);
   return new Error(
     `Solid server: ${response.status} for ${response.url}${text ? `: ${text}` : ""}`,
@@ -39,7 +39,7 @@ async function failure(response: Response): Promise<Error> {
 }
 
 // Reads a JSON answer and reports the status if the request failed.
-async function answer<T>(response: Response): Promise<T> {
+export async function answer<T>(response: Response): Promise<T> {
   if (!response.ok) throw await failure(response);
   return (await response.json()) as T;
 }
@@ -49,14 +49,29 @@ async function written(response: Response): Promise<void> {
   await response.body?.cancel();
 }
 
-async function controls(token?: string): Promise<Controls> {
+export async function controls(token?: string): Promise<Controls> {
   const headers: Record<string, string> = token
     ? { authorization: `CSS-Account-Token ${token}` }
     : {};
   const index = await answer<{ controls: Controls }>(
     await fetch(`${solidServer}.account/`, { headers }),
   );
+  // Passwords, the account token and client secrets go to the addresses
+  // the server names: only to the local server, whatever answers on its
+  // port.
+  for (const group of Object.values(index.controls))
+    for (const address of Object.values(group as Record<string, unknown>))
+      if (typeof address === "string") onLocalServer(address);
   return index.controls;
+}
+
+/** The address, if it lies on the local Solid server; throws otherwise. */
+export function onLocalServer(address: string): string {
+  if (new URL(address).origin !== new URL(solidServer).origin)
+    throw new Error(
+      `The server on ${solidServer} names an address on another server; nothing was sent there.`,
+    );
+  return address;
 }
 
 // Signs in to the account, or creates it. The server answers an unknown
@@ -65,7 +80,7 @@ async function controls(token?: string): Promise<Controls> {
 // email turns out to be taken, the script stops rather than going on
 // with the wrong account. The empty account it created then stays; the
 // server offers no way to delete it.
-async function account(person: Person): Promise<string> {
+export async function account(person: Person): Promise<string> {
   const anonymous = await controls();
   const login = await fetch(anonymous.password.login, {
     method: "POST",
@@ -122,7 +137,7 @@ async function ensurePod(
 
 // Logs out of the account. It runs after other steps, often after one
 // failed, so its own failure is reported and never replaces theirs.
-async function logOut(token: string, own: Controls): Promise<void> {
+export async function logOut(token: string, own: Controls): Promise<void> {
   try {
     await written(
       await fetch(own.account.logout, {
