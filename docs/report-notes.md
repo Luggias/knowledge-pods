@@ -666,11 +666,15 @@ levels, worked out in ADR-0006:
   Amelia found it in her review of the sharing code (#193). Weighed: a
   Limit of ADR-0014 (an item the memory server would hold back becomes
   readable unasked) and listing every item written while the topic had
-  no readers (asks about nearly everything). Lukas chose to store the
-  value and let the review and its last step select it; Amelia decides
-  in her review. Earlier items are not migrated (no live users; the
-  demo data is reset), and an item without the value counts as
-  reliable. Limits to state: the value records only what `remember`
+  no readers (asks about nearly everything), and confidence 0 on such
+  an item (hides a fact in another value, which the evaluation and
+  the memory card read as the classifier's estimate). Lukas chose to
+  store the value and let the review and its last step select it;
+  Amelia decides in her review. Earlier items are not migrated (no
+  live users; the demo data is reset), and an item without the value
+  counts as reliable. Lukas also confirmed the rules the author had
+  derived: the value is stored in topics without readers too, stays
+  with a moved item, and is counted by `promote`. Limits to state: the value records only what `remember`
   saw, a classifier that errs without failing the validation leaves
   none, and a reader of a released item sees that its classification
   was unreliable.

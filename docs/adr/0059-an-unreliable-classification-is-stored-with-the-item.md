@@ -56,6 +56,9 @@ For the gap:
 2. State it as a Limit of ADR-0014, in an ADR amending it
 3. Let the review list every item whose topic had no readers when it
    was written
+4. Encode unreliability in the stored confidence (for example
+   confidence 0 on a close call or a mismatch), so that rule 3 holds
+   the item back without a new key
 
 For an item that carries no value (option 1 only):
 
@@ -240,6 +243,18 @@ Condition for each: this ADR accepted.
 - Bad: before a first reader, nearly every item of the topic was
   written while it had no readers, so this lists in effect every item
   that is not released.
+
+### Option 4: Encode unreliability in the stored confidence
+
+- Good: no new key and no change to the item format; rule 3 already
+  reads the confidence.
+- Bad: it distorts the stored values: the confidence no longer says
+  what the classifier estimated, which the evaluation's measurements
+  and the memory card read.
+- Bad: it cannot tell the cause (a close call, a mismatch).
+- Bad: a later classification or a replacement may overwrite it.
+
+Rejected because it hides a fact in another value.
 
 ### Option a: an item without the value counts as reliable
 
