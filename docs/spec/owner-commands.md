@@ -703,6 +703,14 @@ content. Examples:
 | A grant `granted` that lacks the default agent the address book names, or names that agent while its ACL does not grant it | `replacement-unfinished` | A report: "amelia's new default agent is not in effect in 2 topics; run `kp contact add` with `--confirm-default-agent`." | 0 |
 | `kp share add --contact` for a contact whose default agent was removed and none confirmed since | `no-default-agent` | "amelia has no confirmed default agent; confirm one with `kp contact add --confirm-default-agent`." | 1 |
 | A contact's profile cannot be read | `contact-profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
+| `kp contact add`: the contact's profile cannot be read as Turtle, or answers with a redirect, too slowly or too much | `contact-profile-unreadable` | "The profile cannot be read as Turtle at that address." Nothing is entered | 1 |
+| `kp contact add`: the profile names no default agent | `no-default-agent` | "The profile names no default agent; the person creates one with `kp agent add --default`." | 1 |
+| `kp contact add`: the profile names more than one default agent, or one whose address is not accepted (Open points) | `default-agent-unclear` | "The profile names more than one default agent, or one whose address is not accepted; nothing is guessed." | 1 |
+| `kp contact add`: the default agent's document does not name the person in `prov:actedOnBehalfOf`, or cannot be read (specification 1.3) | `agent-not-theirs` | "The agent ... does not name this WebID as the person it acts for, so it is not theirs." | 1 |
+| `kp contact add --confirm-default-agent` naming another agent than the profile's | `default-agent-mismatch` | "The profile names ... as the default agent, not the one given." | 1 |
+| `kp contact add` with a handle another contact has | `handle-taken` | "Another contact has the handle amelia; give another with `--handle`." | 1 |
+| `kp contact add` or `kp contact list` on an address book not in the form of specification 1.2; how other commands treat it is an Open point | `address-book-invalid` | "The address book is not in the form of specification 1.2; nothing is written." Nothing is guessed from it | 1 |
+| `kp contact add` whose write may have happened but could not be read back | `not-confirmed` | "The address book may have been written but could not be read back; run `kp contact list` to see." | 1 |
 | An agent the removal of a contact cannot check, since its agent document cannot be read | `agent-not-checked` | A report: names the topic and whether the agent was removed or kept | 0 |
 | `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |
 | A grant `adding` handled as a first reader ("A first reader") whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
@@ -755,6 +763,18 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   for a block for individual grants that grants more or less than
   reading, for Control outside `#owner`, and for a contact another
   block names already with `acl:agent`.
+- **Assumption** (agent, to confirm): `kp contact add` accepts a
+  default agent only at an https address, or at an http address on
+  this machine when the profile lies on this machine too, and only
+  with characters no shell reads, since the address is printed in a
+  command the owner may run (`default-agent-unclear` otherwise). It
+  proposes a handle from the letters and digits the profile's name
+  begins with, and keeps the name on one line, without control
+  characters, at most 200 characters.
+- **Open point**: how a command other than `kp contact add` and
+  `kp contact list` treats an address book not in the form of
+  specification 1.2 (removals, the comparison of every run); it
+  follows with the commands that read it (task 4.1, part 2; task 5.1).
 
 - **Decided** (ADR-0054, accepted by both students on 2026-11-28,
   #176): how an entry is kept for individual readers ("Sharing"): a
