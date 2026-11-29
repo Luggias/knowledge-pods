@@ -427,6 +427,10 @@ the evaluation (#14).
 
 ## The confirmation question (ADR-0015)
 
+The proposed ADR-0058 changes the answers below: no answer declines,
+and an accept for a topic in `always_ask` only marks the item ready.
+This section follows once it is accepted.
+
 Sent only if the client declared the elicitation capability, in form
 mode, after the items are written to `/memory/private/`, inside the
 `remember` or `promote` call that wrote them.

@@ -45,7 +45,7 @@ read_when:
 | A session in one role reads what was shared for another role | Grant to the agent of that role; the session holds no credentials for it | Solid server | ADR-0005, ADR-0006 |
 | A misled model changes who reads what | Agents hold no `acl:Control`; access is changed only by the owner tool | Solid server | ADR-0005, ADR-0009 |
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
-| A harness answers a question to the user by itself | The question in the conversation is switched off for such a harness | Our code, per harness after #26 | ADR-0015 |
+| A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good; an accept for a topic in `always_ask` only marks the item ready, and the owner tool releases it; agents may not write the project's Claude Code settings files, so they cannot add a hook there (proposed ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 (proposed) |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
 | An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers | Our code (owner tool) | ADR-0014 |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |
@@ -84,6 +84,7 @@ These are accepted limits. Each is stated in the ADR named.
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
+| A hook that answers the question by itself, in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Outside `always_ask` its `accept` releases an item without a person, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. An agent with a shell can also run `kp item release` with the person's credentials (ADR-0031) | ADR-0058 (proposed) |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
@@ -123,7 +124,9 @@ with read access only in topics that have readers (ADR-0005).
   separation between a user's roles is enforced by our code, not by
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
-  elicitation by itself (#26).
+  elicitation by itself (#26). For Claude Code, the proposed ADR-0058
+  makes its own `decline` and `cancel` harmless and leaves a hook's
+  `accept` as a limit; Codex and Gemini CLI are not tested.
 - **Open point:** the comparison of the classification with the
   preferences protects what is released, not where the content goes.
   Once a model classifies (task 5.2), an endpoint set in a project's

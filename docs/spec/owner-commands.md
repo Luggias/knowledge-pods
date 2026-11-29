@@ -571,6 +571,11 @@ declines one.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
+The proposed ADR-0058 adds ready items (waiting, accepted in the
+conversation, released only here) and makes the owner tool the only
+place that declines for good; this section and the terminal question of
+`kp remember` and `kp promote` follow once it is accepted.
+
 | Command | Does |
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |

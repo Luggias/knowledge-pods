@@ -656,6 +656,27 @@ levels, worked out in ADR-0006:
   writing it back would give access without a current yes (ADR-0042).
   A case where a specification turned out to need an architecture
   decision, found by reviews.
+- Answers a harness gives by itself (ADR-0058, proposed; #145,
+  2026-11-29): task 2.3 (PR #144) found that Claude Code shows the
+  elicitation form in the terminal, but `claude -p` answers `cancel`
+  and the desktop app `decline` by itself, and an `Elicitation` hook
+  answers `accept` without a person; the memory server cannot tell
+  these apart. Under ADR-0015 as written, the desktop app's decline
+  would have kept an item private for good, and the question in the
+  conversation would have been switched off for Claude Code as a
+  whole. Lukas chose that no answer from the form declines (only the
+  owner tool does) and that agents may not write the project's Claude
+  Code settings files; Amelia agreed and proposed that an accept for a
+  topic in `always_ask` counts only as ready, with the release in the
+  owner tool, which Lukas took. It amends ADR-0015 and ADR-0011 (a
+  ready mark). Weighed: switching the question off for Claude Code, a
+  setting per harness, and a limit only for hooks and for `always_ask`.
+  Limits to state: the permission rule covers the project's settings
+  only, not `~/.claude/settings.json`, another harness or a process
+  the agent starts; outside `always_ask` a hook's accept still
+  releases without a person; an agent with a shell can run `kp item
+  release` itself (ADR-0031). A case where a manual test of a harness
+  changed an accepted decision.
 
 ## Rejected alternatives worth a sentence
 
