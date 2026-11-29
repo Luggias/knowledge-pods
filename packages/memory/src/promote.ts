@@ -11,6 +11,7 @@ import {
   itemFileName,
   list,
   meetsRule as meetsAnyRule,
+  ownerOfAgent,
   parseItem,
   parsePrivacy,
   parseSharedTopics,
@@ -36,11 +37,14 @@ export interface PromoteContext {
    */
   classifierMismatch: boolean;
   /**
-   * The owner's WebID (the `webid` start value), so that an item whose
-   * `subject` is the owner is not taken as about someone else; without
-   * it every `subject` counts as someone else (#203).
+   * The agent's WebID, from its token. The owner is the person its
+   * document names (`ownerOfAgent`), never a start value, which a
+   * project's MCP configuration may set; so an item whose `subject` is
+   * the owner is not taken as about someone else. Without it, or with
+   * no owner in the document, every `subject` counts as someone else
+   * (#203).
    */
-  owner?: string | undefined;
+  agent?: string | undefined;
 }
 
 export interface PromoteOutput {
@@ -304,9 +308,12 @@ export async function promote(
   // The rules of ADR-0014 on the values the item holds (core, as for
   // `remember` and the review), and a classification that differs from
   // the Pod's, as for `remember`.
+  const owner =
+    item.subject !== undefined && context.agent !== undefined
+      ? await ownerOfAgent(fetchFn, context.agent)
+      : undefined;
   const meetsRule =
-    context.classifierMismatch ||
-    meetsAnyRule(item, target, privacy, context.owner);
+    context.classifierMismatch || meetsAnyRule(item, target, privacy, owner);
   // A topic on the list without its container: the server would make
   // it without an ACL of its own (as in `remember`).
   const folder = await aclAddress(fetchFn, `${memory}${target}/`);

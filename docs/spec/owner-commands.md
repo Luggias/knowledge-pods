@@ -521,7 +521,9 @@ it:
    reader being granted in its entry (ADR-0044), so that a question
    asked during the review already names them.
 2. Lists the items that meet a rule and are not released, earlier
-   versions included, and asks for each: release, or keep private.
+   versions included (a `subject` other than the owner's WebID meets
+   the rule "about another person", invariant 11 of specification
+   1.1), and asks for each: release, or keep private.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left

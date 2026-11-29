@@ -8,6 +8,7 @@ import { promote, type PromoteContext } from "./promote.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
+const agents = inject("solidAgents");
 type Session = Awaited<ReturnType<typeof signedIn>>;
 let session: Session;
 
@@ -346,21 +347,40 @@ describe("promote, where an item goes", () => {
     expect(await whereIs(kp, id)).toEqual(["private"]);
   });
 
-  it("an item about the owner is not held for its subject, when the owner's WebID is known (#203)", async () => {
+  // The owner is the person the agent's own document names (#203), not
+  // a start value: the default agents of the test server name their
+  // person in prov:actedOnBehalfOf.
+  it("an item about the owner is not held for its subject, the owner read from the agent's document (#203)", async () => {
     const kp = await setUp({ sharedTopics: shared("product") });
-    const owner = "https://pod.example/richard/profile/card#me";
     const id = await store(kp, "work", {
-      subject: owner,
+      subject: owner.webId,
       aboutOtherPerson: false,
     });
 
-    const result = await promote(context(kp, { owner }), {
+    const result = await promote(context(kp, { agent: agents.owner.webId }), {
       item: id,
       target: "product",
     });
 
     expect(result).toMatchObject({ output: { state: "stored" } });
     expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("an item is held for its subject when the agent's document names another person (#203)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      subject: owner.webId,
+      aboutOtherPerson: false,
+    });
+
+    // The reader's agent acts for the reader, so the owner's WebID as
+    // subject is someone else for it.
+    const result = await promote(context(kp, { agent: agents.reader.webId }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
   });
 
   it("a held item keeps its provenance link until the owner decides", async () => {

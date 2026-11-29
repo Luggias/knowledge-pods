@@ -173,7 +173,7 @@ async function afterSignIn(
             fetch: session.fetch,
             appFolder,
             classifierMismatch,
-            owner: values.webid,
+            agent: session.webId,
           },
           args,
         ),
