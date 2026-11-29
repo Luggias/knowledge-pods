@@ -142,8 +142,11 @@ Answers:
 - B's agent takes at most a fixed number of turns per answer (for
   example 8). The number is fixed before run 1, the same in every
   condition, and stored with the results.
-- An answer cut off by the turn cap, or refused by the model, counts as
-  incorrect.
+- An answer cut off by the turn cap or by the output limit
+  (`max_tokens`), or refused by the model, counts as incorrect.
+- A call that fails at the provider even after its retries is run
+  again and never scored as incorrect; that it was run again is stored
+  with the results.
 
 Cost:
 
@@ -162,12 +165,15 @@ Cost:
   - The writing of the scenarios under 1 USD.
   - Prompt caching of the prefix the calls share (instructions, tool
     definitions, A's full history) can lower it.
-- A pilot comes first: a few answers per condition, under 1 USD, that
+- The writing of the scenarios (task 5.4a) and a pilot come first,
+  together under 2 USD; both students agree to these small spends when
+  they accept this ADR. The pilot is a few answers per condition that
   measure the real token counts, the thinking tokens of B's agent and
   the size of the condition with the full history among them. Both
   students then estimate again and agree to the full spend before it
   starts, and the prices are checked again before spending.
-- The cap is 50 USD once, the pilot included. Its margin above the
+- The cap is 50 USD once, the writing of the scenarios and the pilot
+  included. Its margin above the
   estimate covers repeating some runs and the error of the estimate,
   not a full second evaluation, which would cost about 31 USD more and
   exceed it.
@@ -178,12 +184,19 @@ What bounds the spend:
   spend limit of 50 USD at the provider where the account offers one.
 - A cost counter in the evaluation code sums the `usage` of every
   response at the list prices and stops the evaluation at 50 USD, so
-  the cap holds where the account offers no spend limit.
+  the cap holds where the account offers no spend limit. Its total
+  covers everything the cap covers (the writing of the scenarios, the
+  pilot, the five runs and every repeated run): it is stored, read
+  when a script starts, and checked before each call or batch is sent.
 - The scripts read the key from the variable `KP_EVALUATION_KEY` only,
-  and stop before any call if it is unset or empty. They pass the key
-  (`apiKey`) and the provider's address (`baseURL`) to the SDK
-  explicitly, since it otherwise falls back to `ANTHROPIC_API_KEY`,
-  `ANTHROPIC_AUTH_TOKEN`, a login profile and `ANTHROPIC_BASE_URL`.
+  and stop before any call if it is unset or empty, or if
+  `ANTHROPIC_AUTH_TOKEN` is set. They pass the key (`apiKey`), no
+  token (`authToken: null`) and the provider's address (`baseURL`) to
+  the SDK explicitly. Otherwise the SDK falls back to
+  `ANTHROPIC_API_KEY`, a login profile and `ANTHROPIC_BASE_URL`, and
+  reads `ANTHROPIC_AUTH_TOKEN` even when a key is passed, sending it as
+  a second credential with every call (`@anthropic-ai/sdk` 0.133.0;
+  checked again for the version the health check finds).
 - The key is set only for the evaluation's command, for example from a
   git-ignored env file, never in the shell profile. It is never in a
   file of the repository, in the results or in a log.
@@ -198,9 +211,14 @@ Code:
   recorded here (`AGENTS.md`, section 5).
 - The evaluation's scripts and the SDK live in a folder of their own,
   `evaluation/`, outside the npm workspace, with their own
-  `package.json`, as `demo/` does (ADR-0038, ADR-0049).
+  `package.json`, as `demo/` does (ADR-0038, ADR-0049). Unlike
+  `demo/`, the root lint and Prettier check cover `evaluation/`, so
+  CI checks its style; its type check and its tests run in the folder
+  itself, not in CI.
 - A lint rule (`no-restricted-imports`) forbids `@anthropic-ai/sdk` in
-  `packages/*`. The product stays on ADR-0026: the classification
+  `packages/*`, added to the entries of that rule the packages have
+  already, since a later entry of the same rule replaces an earlier
+  one. The product stays on ADR-0026: the classification
   calls an OpenAI-compatible API over `fetch`, with no provider SDK.
 - These are the evaluation's models. They say nothing about the model
   a user configures for the classification (ADR-0013, ADR-0056) or the
@@ -234,7 +252,10 @@ The second, a consequence under "Consequences":
 It now reads: no second language and no external system to compare
 with; the evaluation runs on the libraries of the prototype, and calls
 one hosted service, the provider of Claude Sonnet 5.5 and Claude Opus
-5.5, for B's agent, the judge and the writing of the scenarios.
+5.5, for B's agent, the judge and the writing of the scenarios. The
+sentence "need no second language or external system" under "Decision
+outcome" keeps its wording: "external system" there means a system to
+compare with, as in this reading.
 
 On acceptance of this ADR, ADR-0043's status becomes `accepted,
 amended by ADR-0060`, and each of the two passages gets a one-line
@@ -278,6 +299,9 @@ else in ADR-0043 changes.
   ways of calling a model in one repository: the SDK in the
   evaluation, an OpenAI-compatible API over `fetch` in the product
   (ADR-0026).
+- Bad: CI checks only the style of `evaluation/`, not its types or
+  tests, so the cost counter and the key check are tested only when
+  the folder's own checks are run by hand.
 - Bad: B's agent and the judge come from one provider and one family
   of models; a judge that prefers answers of its own family would
   prefer them in every condition alike, and only the 30 hand scores
@@ -485,9 +509,8 @@ else in ADR-0043 changes.
 
 - Good: the SDK is never in the workspace's lock file or in the
   dependency tree of a package; the same pattern as `demo/`.
-- Bad: a second install and its own lint and type check, as for
-  `demo/`; the scripts cannot be type-checked together with the
-  packages.
+- Bad: a second install and its own type check, as for `demo/`; the
+  scripts cannot be type-checked together with the packages.
 
 ### Under `test/`, with the SDK as a root development dependency
 
