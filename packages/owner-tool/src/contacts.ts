@@ -1,0 +1,424 @@
+// The address book (task 4.1; ADR-0007; specification 1.2, "The address
+// book"): the people the owner shares with, by handle, each with their
+// WebID and the default agent the owner confirmed. A contact's profile
+// and agent document are public and read without sign-in; the agent
+// counts only when both sides name each other (specification 1.3,
+// "Checking that an agent belongs to a person"). Adding a contact grants
+// nothing: no ACL, no list (specification 1.5, `kp contact add`).
+import {
+  isTopicIdentifier,
+  read,
+  webId,
+  write,
+  type Refusal,
+} from "@knowledge-pods/core";
+import { DataFactory, Parser, Writer, type Quad } from "n3";
+
+const ns = {
+  foaf: "http://xmlns.com/foaf/0.1/",
+  kp: "https://knowledge-pods.example/vocab#",
+  prov: "http://www.w3.org/ns/prov#",
+  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  vcard: "http://www.w3.org/2006/vcard/ns#",
+};
+const turtleType = "text/turtle";
+const namedNode = (iri: string) => DataFactory.namedNode(iri);
+// Three tries of a conditional write, as for the sharing record
+// (specification 1.5, "Conditional writes").
+const tries = 3;
+
+/** One contact of the address book. */
+export interface AddressBookEntry {
+  /** The contact's handle: the characters of a topic identifier. */
+  handle: string;
+  /** The name the profile gave when the contact was entered, if any. */
+  name: string | null;
+  /** The person's WebID (ADR-0007). */
+  person: string;
+  /** The default agent the owner confirmed; null when none is. */
+  defaultAgent: string | null;
+}
+
+export type ContactProfile =
+  | { status: "ok"; person: string; name: string | null; defaultAgent: string }
+  /** The profile could not be read as Turtle, or redirected elsewhere. */
+  | { status: "contact-profile-unreadable" }
+  /** The profile names no default agent (specification 1.3). */
+  | { status: "no-default-agent" }
+  /** The profile names more than one default agent, or one that is no WebID. */
+  | { status: "default-agent-unclear" }
+  /** The agent's document does not name the person, or cannot be read. */
+  | { status: "agent-check-failed"; agent: string };
+
+export type AddressBookRead =
+  | { status: "ok"; contacts: AddressBookEntry[]; etag: string | null }
+  /** No address book: no contact was ever entered. */
+  | { status: "none" }
+  /** An address book not in the form of specification 1.2. */
+  | { status: "invalid" }
+  | Refusal;
+
+export type AddContactResult =
+  | { status: "added" }
+  /** The person is in the address book already, with this agent. */
+  | { status: "exists"; handle: string }
+  /**
+   * The person is in the address book with another default agent: a
+   * replacement or removal (specification 1.5, "A changed default
+   * agent"), which this run does not make.
+   */
+  | {
+      status: "default-agent-changed";
+      handle: string;
+      confirmed: string | null;
+    }
+  /** Another person has this handle. */
+  | { status: "handle-taken"; handle: string }
+  | { status: "stopped"; reason: string };
+
+const bookUrl = (kp: string) => `${kp}owner/contacts.ttl`;
+const documentOf = (iri: string) => {
+  const url = new URL(iri);
+  url.hash = "";
+  return url.href;
+};
+
+function parse(turtle: string, base: string): Quad[] | null {
+  try {
+    return new Parser({ baseIRI: base }).parse(turtle);
+  } catch {
+    return null;
+  }
+}
+
+function isWebId(value: string): boolean {
+  try {
+    webId(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// A public document as Turtle, read without sign-in and without
+// following a redirect (core `read`); null when it cannot be.
+async function publicTurtle(
+  fetchFn: typeof fetch,
+  iri: string,
+): Promise<Quad[] | null> {
+  const url = documentOf(iri);
+  const got = await read(fetchFn, url, { accept: turtleType });
+  if (got.status !== "ok" || !got.contentType.includes(turtleType)) return null;
+  return parse(got.body, url);
+}
+
+/**
+ * Reads a contact's public profile: the name to show and the one default
+ * agent it names, checked both ways (specification 1.3). Signed in as
+ * nobody: `fetchFn` is a fetch without sign-in.
+ */
+export async function readContactProfile(
+  fetchFn: typeof fetch,
+  person: string,
+): Promise<ContactProfile> {
+  const id = webId(person);
+  const profile = await publicTurtle(fetchFn, id);
+  if (profile === null) return { status: "contact-profile-unreadable" };
+  const of = (predicate: string) =>
+    profile.filter(
+      (q) => q.subject.value === id && q.predicate.value === predicate,
+    );
+  const agents = [...new Set(of(`${ns.kp}defaultAgent`).map((q) => q.object))];
+  if (agents.length === 0) return { status: "no-default-agent" };
+  const [agent] = agents;
+  if (
+    agents.length > 1 ||
+    agent === undefined ||
+    agent.termType !== "NamedNode" ||
+    !isWebId(agent.value)
+  )
+    return { status: "default-agent-unclear" };
+  const names = [...of(`${ns.foaf}name`), ...of(`${ns.vcard}fn`)]
+    .filter((q) => q.object.termType === "Literal")
+    .map((q) => q.object.value);
+  // The other side: the agent's document names the person.
+  const document = await publicTurtle(fetchFn, agent.value);
+  const actsFor =
+    document?.some(
+      (q) =>
+        q.subject.value === agent.value &&
+        q.predicate.value === `${ns.prov}actedOnBehalfOf` &&
+        q.object.value === id,
+    ) ?? false;
+  if (!actsFor) return { status: "agent-check-failed", agent: agent.value };
+  return {
+    status: "ok",
+    person: id,
+    name: names[0] ?? null,
+    defaultAgent: agent.value,
+  };
+}
+
+/** A handle has the characters of a topic identifier (specification 1.2). */
+export function isHandle(value: string): boolean {
+  return isTopicIdentifier(value);
+}
+
+/**
+ * A handle for a new contact from the first word of their name, in the
+ * characters of a topic identifier, and numbered when taken; null when
+ * the name gives none. **Assumption** (to confirm): specification 1.5
+ * leaves the handle to `--handle`.
+ */
+export function proposeHandle(
+  name: string | null,
+  taken: string[],
+): string | null {
+  const word = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  const handle = word
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .slice(0, 37);
+  if (!isTopicIdentifier(handle)) return null;
+  if (!taken.includes(handle)) return handle;
+  for (let n = 2; n < 1000; n += 1) {
+    const numbered = `${handle}-${n.toString()}`;
+    if (!taken.includes(numbered)) return numbered;
+  }
+  return null;
+}
+
+// The address book in the form of specification 1.2, strictly: every
+// contact a vcard:Individual whose fragment is its handle, and the
+// default agents on the persons' WebIDs; anything else makes it invalid.
+function parseBook(turtle: string, url: string): AddressBookEntry[] | null {
+  const quads = parse(turtle, url);
+  if (quads === null) return null;
+  const bySubject = new Map<string, Quad[]>();
+  for (const q of quads)
+    bySubject.set(q.subject.value, [
+      ...(bySubject.get(q.subject.value) ?? []),
+      q,
+    ]);
+  const contacts: AddressBookEntry[] = [];
+  const agentOf = new Map<string, string>();
+  for (const [subject, own] of bySubject) {
+    const of = (predicate: string) =>
+      own.filter((q) => q.predicate.value === predicate);
+    if (subject.startsWith(`${url}#`)) {
+      const handle = subject.slice(url.length + 1);
+      const [type] = of(`${ns.rdf}type`);
+      const [nickname] = of(`${ns.vcard}nickname`);
+      const [person] = of(`${ns.vcard}url`);
+      const fn = of(`${ns.vcard}fn`);
+      if (
+        own.length !== 3 + fn.length ||
+        of(`${ns.rdf}type`).length !== 1 ||
+        type?.object.value !== `${ns.vcard}Individual` ||
+        of(`${ns.vcard}nickname`).length !== 1 ||
+        nickname?.object.termType !== "Literal" ||
+        nickname.object.value !== handle ||
+        !isTopicIdentifier(handle) ||
+        of(`${ns.vcard}url`).length !== 1 ||
+        person?.object.termType !== "NamedNode" ||
+        !isWebId(person.object.value) ||
+        fn.length > 1 ||
+        fn.some((q) => q.object.termType !== "Literal")
+      )
+        return null;
+      contacts.push({
+        handle,
+        name: fn[0]?.object.value ?? null,
+        person: person.object.value,
+        defaultAgent: null,
+      });
+    } else {
+      const agents = of(`${ns.kp}defaultAgent`);
+      const [agent] = agents;
+      if (
+        own.length !== 1 ||
+        agent === undefined ||
+        agent.object.termType !== "NamedNode" ||
+        !isWebId(agent.object.value)
+      )
+        return null;
+      agentOf.set(subject, agent.object.value);
+    }
+  }
+  const persons = contacts.map((c) => c.person);
+  if (new Set(persons).size !== persons.length) return null;
+  // A default agent hangs on the WebID of a contact, never on another.
+  if ([...agentOf.keys()].some((p) => !persons.includes(p))) return null;
+  return contacts
+    .map((c) => ({ ...c, defaultAgent: agentOf.get(c.person) ?? null }))
+    .sort((a, b) => a.handle.localeCompare(b.handle));
+}
+
+/** Reads the address book, owner only, with the version to write on. */
+export async function readAddressBook(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<AddressBookRead> {
+  const url = bookUrl(kp);
+  const got = await read(fetchFn, url, { accept: turtleType });
+  if (got.status === "not-found") return { status: "none" };
+  if (got.status !== "ok") return got;
+  const contacts = parseBook(got.body, url);
+  return contacts === null
+    ? { status: "invalid" }
+    : { status: "ok", contacts, etag: got.etag };
+}
+
+/** The contact with `handle`, for the commands that name one. */
+export async function contactOf(
+  fetchFn: typeof fetch,
+  kp: string,
+  handle: string,
+): Promise<
+  | { status: "ok"; contact: AddressBookEntry }
+  | { status: "not-found" }
+  | AddressBookRead
+> {
+  const book = await readAddressBook(fetchFn, kp);
+  if (book.status === "none") return { status: "not-found" };
+  if (book.status !== "ok") return book;
+  const contact = book.contacts.find((c) => c.handle === handle);
+  return contact === undefined
+    ? { status: "not-found" }
+    : { status: "ok", contact };
+}
+
+function serialise(contacts: AddressBookEntry[], url: string): Promise<string> {
+  const quads: Quad[] = [];
+  for (const c of contacts) {
+    const subject = namedNode(`${url}#${c.handle}`);
+    quads.push(
+      DataFactory.quad(
+        subject,
+        namedNode(`${ns.rdf}type`),
+        namedNode(`${ns.vcard}Individual`),
+      ),
+    );
+    if (c.name !== null)
+      quads.push(
+        DataFactory.quad(
+          subject,
+          namedNode(`${ns.vcard}fn`),
+          DataFactory.literal(c.name),
+        ),
+      );
+    quads.push(
+      DataFactory.quad(
+        subject,
+        namedNode(`${ns.vcard}nickname`),
+        DataFactory.literal(c.handle),
+      ),
+      DataFactory.quad(
+        subject,
+        namedNode(`${ns.vcard}url`),
+        namedNode(c.person),
+      ),
+    );
+    if (c.defaultAgent !== null)
+      quads.push(
+        DataFactory.quad(
+          namedNode(c.person),
+          namedNode(`${ns.kp}defaultAgent`),
+          namedNode(c.defaultAgent),
+        ),
+      );
+  }
+  const writer = new Writer({
+    baseIRI: url,
+    prefixes: { vcard: ns.vcard, kp: ns.kp },
+  });
+  writer.addQuads(quads);
+  return new Promise((resolve, reject) => {
+    writer.end((error, result: string) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+}
+
+/**
+ * Enters a contact (`kp contact add`, after the owner confirmed name and
+ * default agent): on the version read, `If-None-Match: *` for a new
+ * address book and `If-Match` otherwise, read back. A person already
+ * entered is not entered twice; one whose default agent changed is
+ * reported and nothing is written.
+ */
+export async function addContact(
+  fetchFn: typeof fetch,
+  options: { kp: string; contact: AddressBookEntry },
+): Promise<AddContactResult> {
+  const { kp, contact } = options;
+  if (!isHandle(contact.handle))
+    throw new TypeError(`${contact.handle} is no handle`);
+  const entry: AddressBookEntry = {
+    ...contact,
+    person: webId(contact.person),
+    defaultAgent:
+      contact.defaultAgent === null ? null : webId(contact.defaultAgent),
+  };
+  const url = bookUrl(kp);
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const book = await readAddressBook(fetchFn, kp);
+    if (book.status === "invalid")
+      return { status: "stopped", reason: "address-book-invalid" };
+    if (book.status !== "ok" && book.status !== "none")
+      return { status: "stopped", reason: book.status };
+    const contacts = book.status === "ok" ? book.contacts : [];
+    const known = contacts.find((c) => c.person === entry.person);
+    if (known !== undefined)
+      return known.defaultAgent === entry.defaultAgent
+        ? { status: "exists", handle: known.handle }
+        : {
+            status: "default-agent-changed",
+            handle: known.handle,
+            confirmed: known.defaultAgent,
+          };
+    if (contacts.some((c) => c.handle === entry.handle))
+      return { status: "handle-taken", handle: entry.handle };
+    if (book.status === "ok" && book.etag === null)
+      return { status: "stopped", reason: "no-version" };
+    const basedOn = book.status === "ok" ? book.etag : null;
+    if (basedOn !== null) {
+      // CSS 7.3.0 creates a missing resource whatever If-Match says, so an
+      // address book deleted since it was read is checked for first.
+      const current = await read(fetchFn, url, { accept: turtleType });
+      if (current.status === "not-found") continue;
+      if (current.status !== "ok")
+        return { status: "stopped", reason: current.status };
+    }
+    const body = await serialise(
+      [...contacts, entry].sort((a, b) => a.handle.localeCompare(b.handle)),
+      url,
+    );
+    const written = await write(fetchFn, url, body, {
+      contentType: turtleType,
+      ...(basedOn === null
+        ? { ifNoneMatch: "*" as const }
+        : { ifMatch: basedOn }),
+    });
+    if (written.status === "changed-elsewhere") continue;
+    if (written.status !== "written")
+      return { status: "stopped", reason: written.status };
+    const back = await readAddressBook(fetchFn, kp);
+    const there =
+      back.status === "ok" &&
+      back.contacts.some(
+        (c) =>
+          c.handle === entry.handle &&
+          c.person === entry.person &&
+          c.defaultAgent === entry.defaultAgent &&
+          c.name === entry.name,
+      );
+    return there
+      ? { status: "added" }
+      : { status: "stopped", reason: "not-confirmed" };
+  }
+  return { status: "stopped", reason: "address-book-busy" };
+}
