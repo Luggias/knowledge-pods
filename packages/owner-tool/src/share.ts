@@ -910,6 +910,19 @@ async function withoutSources(
   return null;
 }
 
+// Review step 6 as any run does it for a first reader who may already
+// read: what arrived and meets a rule is moved away, and what stays
+// loses its source address (ADR-0030), as in `shareAdd`.
+async function sweep(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<ShareStop | null> {
+  const moved = await moveArrivals(fetchFn, kp, topic);
+  if (typeof moved !== "number") return moved;
+  return withoutSources(fetchFn, kp, topic);
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
@@ -1543,17 +1556,18 @@ export async function completeStopped(
     const onList =
       shared.status === "ok" && shared.entries.some((e) => e.topic === g.topic);
     if (!named.every((r) => state.readers.includes(r))) {
-      // A WebID that reads already, as a first reader: what arrived is
-      // moved away first (review step 6).
+      // An address of the contact that reads already (the WebID or any
+      // agent), as a first reader: what arrived is moved away first and
+      // source addresses removed (review step 6), as `shareAdd` does.
       if (
-        state.readers.includes(g.person) &&
+        named.some((r) => state.readers.includes(r)) &&
         isFirstReader(grants, targetOf(g), state, onList)
       ) {
-        const moved = await moveArrivals(fetchFn, options.kp, g.topic);
-        if (typeof moved !== "number") {
+        const swept = await sweep(fetchFn, options.kp, g.topic);
+        if (swept !== null) {
           done.stops.push({
             ...nameOf(g),
-            stop: await withdrawn(fetchFn, targetOf(g), moved),
+            stop: await withdrawn(fetchFn, targetOf(g), swept),
           });
           continue;
         }
@@ -1578,11 +1592,11 @@ export async function completeStopped(
       continue;
     }
     if (isFirstReader(grants, targetOf(g), state, onList)) {
-      const moved = await moveArrivals(fetchFn, options.kp, g.topic);
-      if (typeof moved !== "number")
+      const swept = await sweep(fetchFn, options.kp, g.topic);
+      if (swept !== null)
         done.stops.push({
           ...nameOf(g),
-          stop: await withdrawn(fetchFn, targetOf(g), moved),
+          stop: await withdrawn(fetchFn, targetOf(g), swept),
         });
       else done.reviewUnfinished.push(nameOf(g));
       continue;

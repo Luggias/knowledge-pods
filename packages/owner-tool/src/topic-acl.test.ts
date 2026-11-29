@@ -526,14 +526,24 @@ test("an edit never takes the owner out of the ACL, and writes nothing then", as
   const current = await readTopicAcl(sessions.owner.fetch, url);
   if (current.status !== "ok" || current.etag === null)
     throw new Error(`no version: ${JSON.stringify(current)}`);
-  await expect(
-    editTopicAcl(
+  // Refused as a stop, not thrown, so that a run of the owner tool goes
+  // on with its other grants; compared in the normal form of a WebID.
+  expect(
+    await editTopicAcl(
       sessions.owner.fetch,
       url,
-      { owner: accounts.owner.webId, add: [], remove: [accounts.owner.webId] },
+      {
+        owner: accounts.owner.webId,
+        add: [],
+        remove: [
+          accounts.owner.webId.replace(/^https?:\/\/[^/]+/, (o) =>
+            o.toUpperCase(),
+          ),
+        ],
+      },
       { basedOn: { etag: current.etag } },
     ),
-  ).rejects.toThrow(TypeError);
+  ).toEqual({ status: "removes-owner" });
   expect(await status(sessions.owner, `${url}.acl`)).toBe(200);
   expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
 });
