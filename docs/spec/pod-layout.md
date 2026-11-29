@@ -364,7 +364,8 @@ Its ACL, `<name>.ttl.acl`:
 - The reader's memory server reads 403 and 404 as "no grants in that
   Pod"; 401 counts as unreachable (specification 1.4). It is that
   server's answer and need not mean that the reader's sign-in failed:
-  the reader does not sign in again for it (specification 1.3).
+  for a Pod on another server the reader does not sign in again for
+  it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
 

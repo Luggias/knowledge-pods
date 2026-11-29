@@ -120,7 +120,7 @@ memory server. It would need:
   since the server sends no refresh token; from about 595 seconds, when
   its timer marks the session expired, its fetch sends no token at
   all. The sign-in module therefore signs in again before sending,
-  and when a request gets 401 (specification 1.3, "Signing in as an
+  and when a request gets 401 from its own servers (specification 1.3, "Signing in as an
   agent"). Sessions longer than 660 seconds, with several renewals in
   a row, were not measured.
 

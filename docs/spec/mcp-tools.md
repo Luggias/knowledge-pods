@@ -918,13 +918,12 @@ recall(query: "how do we merge", topics: ["work"])
   so `topics` does not lessen what a foreign Pod makes the session
   read.
 - **Open, before the memory server passes a Pod of someone else**
-  (found by the agent review of task 4.4): the signed-in fetch signs
-  in again on any 401, whatever server sent it
-  (`packages/signin/src/renewing.ts`), at most once a minute. A foreign
-  Pod that answers 401 would make the session sign in at the user's
-  issuer and use up that minute's attempt, so that a real 401 of the
-  own Pod is not repaired. No new sign-in for a request to another
-  server than the own Pod. Also then: one entry of the list that is no
+  (found by the agent review of task 4.4): closed for the sign-in
+  (review of PR #186): the signed-in fetch signs in again only for a
+  401 from the origin of the `issuer` or of the `webId`
+  (`ownServers`, `packages/signin/src/renewing.ts`; specification 1.3),
+  so a foreign Pod that answers 401 no longer uses up the minute's
+  attempt. Still open: one entry of the list that is no
   Pod root or WebID in normal form throws and fails the whole call, so
   whoever reads the list checks its entries; and nothing ties an
   entry's `owner` to its `pod`, a line for the threat model.

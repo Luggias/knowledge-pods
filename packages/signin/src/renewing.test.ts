@@ -446,6 +446,11 @@ test("the own servers are the origins of the issuer and of the WebID, and nothin
     "",
   ])
     expect(own(url), url).toBe(false);
+  // An IPv6 address and a trailing dot are origins of their own.
+  const v6 = ownServers("http://[::1]:3000/", "http://[::1]:3000/a/card#me");
+  expect(v6("http://[0:0:0:0:0:0:0:1]:3000/a/")).toBe(true);
+  expect(v6("http://127.0.0.1:3000/a/")).toBe(false);
+  expect(own("https://id.example./x")).toBe(false);
   // An address that names no server is on none, also when the
   // credentials hold one like it.
   expect(ownServers("data:text/plain,x", "blob:x")("data:text/plain,y")).toBe(
