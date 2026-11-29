@@ -39,6 +39,7 @@ Terms are in alphabetical order.
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
 | Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
 | Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent | ADR-0005 |
+| Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing. The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
 | Source list | A document in a user's own Pod that names the Pods of the contacts the user chose to read from, each with its owner's WebID. Written by the owner tool; decides nothing about access. Proposed | ADR-0055 (proposed) |

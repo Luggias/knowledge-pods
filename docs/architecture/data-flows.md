@@ -10,6 +10,7 @@ read_when:
 > **Status:** describes ADR-0001 to ADR-0019. ADR-0001 to ADR-0017 are
 > accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
+> ADR-0054 (the sharing record) is named where it applies;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -82,7 +83,9 @@ Decided in ADR-0003, ADR-0004, ADR-0006, ADR-0009, ADR-0014.
 
 1. Owner tool (person): the owner names a person or group and, per
    person, every role or one role.
-2. Owner tool: enters the topic in the list of shared topics.
+2. Owner tool: enters the topic in the list of shared topics. For an
+   individual reader, the reader's grant enters the sharing record
+   before (ADR-0054).
 3. Owner tool: lists the items in the topic that meet a rule and are not
    released, including earlier versions; offers to delete earlier
    versions.
@@ -96,7 +99,11 @@ Decided in ADR-0003, ADR-0004, ADR-0006, ADR-0009, ADR-0014.
 8. Owner tool: rewrites the grant directories of the agents concerned.
 
 A stop at any step is completed on the next run, starting again at step
-2 (ADR-0009).
+2 (ADR-0009). For an individual reader (ADR-0054), a stop
+before step 6 is completed only when the owner names the reader again
+(`kp share add`); a stop after it is completed by any run, which first
+runs step 7 and then starts again at step 2, or, where it cannot ask,
+stops after step 7 and reports the review as not finished.
 
 ## Changing a group
 
@@ -106,8 +113,9 @@ Decided in ADR-0003, ADR-0009.
 2. Owner tool: rewrites every ACL that has a block for the group, each
    conditional on the version read, and reads each back. A removal
    whose write fails is retried at once. A group without members keeps
-   an empty block, so its topics stay assigned. A missing ACL is
-   written in full.
+   an empty block, so its topics stay assigned. A missing ACL gets its
+   group blocks in full; its block for individual grants follows
+   specification 1.5 (ADR-0054).
 3. Owner tool: rewrites the grant directories concerned.
 4. Until every ACL was read back, the change is shown as not in effect.
    A new member who makes a topic readable for the first time passes the
@@ -142,11 +150,14 @@ Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
 
 ## Each run of the owner tool
 
-Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042.
+Decided in ADR-0009, ADR-0014; step 1 as amended by ADR-0042 and by
+ADR-0054.
 
 1. Complete removals that stopped half-way; ask the owner again
    before completing a change that stopped half-way and would add a
-   reader.
+   reader. An individual grant that stopped before its ACL write is
+   not asked: only the owner naming the reader again completes it
+   (ADR-0054).
 2. Compare group blocks with group documents.
 3. Compare grant directories and the list of shared topics with the
    ACLs; report a shared topic missing from the list.

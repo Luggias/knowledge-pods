@@ -1,12 +1,17 @@
 [
   {
-    "email": "julia@example.test",
+    "email": "richard@example.test",
     "password": "local-demo-only",
-    "pod": "julia"
+    "pod": "richard"
   },
   {
     "email": "jonas@example.test",
     "password": "local-demo-only",
     "pod": "jonas"
+  },
+  {
+    "email": "lea@example.test",
+    "password": "local-demo-only",
+    "pod": "lea"
   }
 ]
