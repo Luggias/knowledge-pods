@@ -869,6 +869,30 @@ async function withdrawn(
   return acl === null ? stop : stillReads;
 }
 
+// Every item of the topic written again without `prov:wasDerivedFrom`,
+// on the version read (ADR-0030).
+async function withoutSources(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<ShareStop | null> {
+  const found = await itemsOf(fetchFn, kp, topic);
+  if ("status" in found) return found;
+  for (const stored of found.items) {
+    if (stored.item["prov:wasDerivedFrom"] === undefined) continue;
+    if (stored.etag === null)
+      return stopped("review", { status: "no-version" });
+    const next: MemoryItem = { ...stored.item };
+    delete next["prov:wasDerivedFrom"];
+    const written = await write(fetchFn, stored.url, JSON.stringify(next), {
+      contentType: jsonLd,
+      ifMatch: stored.etag,
+    });
+    if (written.status !== "written") return stopped("review", written);
+  }
+  return null;
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
@@ -923,6 +947,11 @@ async function review(
         items: open.map((p) => p.item.identifier).sort(),
       };
   }
+  // No item a reader may read names its source (ADR-0030): the field is
+  // removed from every item of the topic, earlier versions included,
+  // before the ACL is written; `content` stays as written (ADR-0016).
+  const sources = await withoutSources(fetchFn, target.kp, target.topic);
+  if (sources !== null) return sources;
   // Review step 5: the list still names the topic, and the grant is
   // still `adding`.
   const listed = await readSharedTopicsList(fetchFn, target.kp);

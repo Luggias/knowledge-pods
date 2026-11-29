@@ -103,7 +103,11 @@ async function appFolder(): Promise<string> {
 async function item(
   kp: string,
   topic: string,
-  values: { sensitivity: "low" | "medium" | "high"; content: string },
+  values: {
+    sensitivity: "low" | "medium" | "high";
+    content: string;
+    derivedFrom?: string;
+  },
 ): Promise<string> {
   const identifier = `urn:uuid:${crypto.randomUUID()}`;
   const url = `${kp}memory/${topic}/${itemFileName(identifier)}`;
@@ -122,6 +126,9 @@ async function item(
     aboutOtherPerson: false,
     "prov:wasAttributedTo": agents.owner.webId,
     "prov:generatedAtTime": "2026-11-28T10:00:00Z",
+    ...(values.derivedFrom === undefined
+      ? {}
+      : { "prov:wasDerivedFrom": values.derivedFrom }),
   };
   const response = await sessions.owner.fetch(url, {
     method: "PUT",
@@ -1793,4 +1800,35 @@ test("a step 6 that fails, and a withdrawal that fails too, says the contact sti
     await shareAdd(refusing, { ...target(kp), decide: noQuestions }),
   ).toMatchObject({ status: "stopped", reason: "withdraw-failed" });
   expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(200);
+});
+
+// ---- ADR-0030: no item a reader may read names its source
+
+test("before a topic gets its first reader, no item in it names its source any more", async () => {
+  const kp = await appFolder();
+  const plain = await item(kp, "food", {
+    sensitivity: "low",
+    content: "We cook on Sundays.",
+    derivedFrom: "https://pod.example/lukas/notes/therapy.md",
+  });
+  const decided = await item(kp, "food", {
+    sensitivity: "high",
+    content: "An allergy.",
+    derivedFrom: "https://pod.example/lukas/notes/doctor.md",
+  });
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp),
+      decide: () => Promise.resolve({ [decided]: "release" }),
+    }),
+  ).toMatchObject({ status: "shared" });
+  for (const id of [plain, decided]) {
+    const read = await sessions.readerAgent.fetch(
+      `${kp}memory/food/${itemFileName(id)}`,
+    );
+    const body = (await read.json()) as Record<string, unknown>;
+    expect(body["prov:wasDerivedFrom"]).toBeUndefined();
+    expect(body.content).toBeDefined();
+  }
 });
