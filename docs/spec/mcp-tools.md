@@ -295,7 +295,8 @@ in the text; they decide which line is used:
 
 Step 3 of `remember` hands the content to a classifier and checks
 what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 replaces it; both are checked by the
+3.2 until the model of task 5.2 (ADR-0056) replaces it;
+both are checked by the
 same code, so one set of tests holds for both.
 
 Input:
@@ -884,6 +885,12 @@ recall(query: "how do we merge", topics: ["work"])
   (alternative: write both and leave it to 5.3).
 - **Open, for task 5.2** (#115): nothing ties the facts to `content`;
   a model may leave a sentence out, and nothing reports it.
+- **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
+  thinking of `qwen3:14b` (ADR-0056) is switched off with `/no_think`
+  in the system prompt and `reasoning_effort: "none"` in the request,
+  and a `<think>` block that comes all the same is removed before the
+  answer is checked. The classifier of task 5.2 does the same, so that
+  such a block never reaches the check of the answer.
 - **Confirmed** (Lukas and Amelia, 2026-11-27, PR #155), for
   `recall`: with `topics`, an own item in `/memory/private/` counts by
   its own `topic`; proposed rules are counted, searched and limited
@@ -918,13 +925,12 @@ recall(query: "how do we merge", topics: ["work"])
   so `topics` does not lessen what a foreign Pod makes the session
   read.
 - **Open, before the memory server passes a Pod of someone else**
-  (found by the agent review of task 4.4): the signed-in fetch signs
-  in again on any 401, whatever server sent it
-  (`packages/signin/src/renewing.ts`), at most once a minute. A foreign
-  Pod that answers 401 would make the session sign in at the user's
-  issuer and use up that minute's attempt, so that a real 401 of the
-  own Pod is not repaired. No new sign-in for a request to another
-  server than the own Pod. Also then: one entry of the list that is no
+  (found by the agent review of task 4.4): closed for the sign-in
+  (review of PR #186): the signed-in fetch signs in again only for a
+  401 from the origin of the `issuer` or of the `webId`
+  (`ownServers`, `packages/signin/src/renewing.ts`; specification 1.3),
+  so a foreign Pod that answers 401 no longer uses up the minute's
+  attempt. Still open: one entry of the list that is no
   Pod root or WebID in normal form throws and fails the whole call, so
   whoever reads the list checks its entries; and nothing ties an
   entry's `owner` to its `pod`, a line for the threat model.
