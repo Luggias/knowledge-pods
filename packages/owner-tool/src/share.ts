@@ -100,6 +100,11 @@ export type ShareRemoveResult =
        * removed unless another grant of the topic names them.
        */
       agentNotChecked: string[];
+      /**
+       * The contact reads on through what the owner tool does not write
+       * (memory/.acl, a class of readers): `readers-not-known`.
+       */
+      stillReads: boolean;
     }
   | ShareStop;
 
@@ -117,13 +122,16 @@ const stopped = (
 
 const topicFolder = (kp: string, topic: string) => `${kp}memory/${topic}/`;
 
+/** A contact no command may share with: the owner. */
+class NotAContact extends TypeError {}
+
 function checkTarget(target: ShareTarget): void {
   const owner = webId(target.owner);
   const named = [target.contact.person, ...target.contact.agents].map(webId);
   // The owner holds control of every topic; as a contact they would be
   // a reader of their own Pod (specification 1.2, invariant 2).
   if (named.includes(owner))
-    throw new TypeError("the owner is no contact of their own");
+    throw new NotAContact("the owner is no contact of their own");
 }
 
 // ---------------------------------------------------------------- record
@@ -834,6 +842,26 @@ async function recordMissing(
   return null;
 }
 
+// A step 6 that cannot move what arrived would leave it readable: the
+// contact is taken back out of the ACL, the grant stays `adding`, and
+// the stop is reported (fail closed, ADR-0014).
+async function withdrawn(
+  fetchFn: typeof fetch,
+  target: ShareTarget,
+  stop: ShareStop,
+): Promise<ShareStop> {
+  const state = await aclState(fetchFn, target);
+  if ("status" in state) return stop;
+  const leaving = new Set(
+    [target.contact.person, ...target.contact.agents].filter((a) =>
+      state.others.includes(a),
+    ),
+  );
+  if (leaving.size > 0)
+    await writeAcl(fetchFn, target, state, { add: [], remove: leaving });
+  return stop;
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
@@ -1009,6 +1037,14 @@ export async function shareAdd(
 
   if (!aclGrants) {
     if (firstReader) {
+      // The WebID may read already (a stop after the ACL write, then an
+      // agent changed): what arrived is moved away before anything is
+      // asked.
+      if (before.readers.includes(target.contact.person)) {
+        const moved = await moveArrivals(fetchFn, target.kp, target.topic);
+        if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
+        result.movedAway = moved;
+      }
       const reviewed = await review(fetchFn, target, result);
       if (reviewed !== null) return reviewed;
     }
@@ -1028,8 +1064,8 @@ export async function shareAdd(
   // grant directory names the topic.
   if (firstReader) {
     const moved = await moveArrivals(fetchFn, target.kp, target.topic);
-    if (typeof moved !== "number") return moved;
-    result.movedAway = moved;
+    if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
+    result.movedAway += moved;
     // A first reader the ACL granted before this run: then the review
     // again from its step 1, where it can ask; without a terminal the
     // run stops here, the reader reading (ADR-0054).
@@ -1053,13 +1089,18 @@ export async function shareAdd(
     if (directory !== null) return directory;
   }
 
-  // Step 5: the grant becomes `granted`.
-  const done = await updateRecord(fetchFn, target.kp, "record", (all) =>
-    all.map((g) =>
+  // Step 5: the grant becomes `granted`, only from `adding`: a removal
+  // that set it `removing` meanwhile goes on.
+  let changed = false;
+  const done = await updateRecord(fetchFn, target.kp, "record", (all) => {
+    changed = all.some((g) => sameGrant(g, target) && g.state !== "adding");
+    if (changed) return all;
+    return all.map((g) =>
       sameGrant(g, target) ? { ...g, state: "granted" as const } : g,
-    ),
-  );
+    );
+  });
   if (!Array.isArray(done)) return done;
+  if (changed) return stopped("record", { status: "review-changed" });
   return { status: "shared", firstReader, ...result };
 }
 
@@ -1081,16 +1122,23 @@ export async function shareRemove(
 ): Promise<ShareRemoveResult> {
   checkTarget(target);
   const person = target.contact.person;
-  // Step 1.
-  const recorded = await updateRecord(fetchFn, target.kp, "record", (all) =>
-    all.map((g) =>
-      sameGrant(g, target) ? { ...g, state: "removing" as const } : g,
-    ),
-  );
-  const lost =
-    !Array.isArray(recorded) && recorded.reason !== "shared-list-busy";
-  if (!Array.isArray(recorded) && !lost) return recorded;
-  const grants = Array.isArray(recorded) ? recorded : [];
+  // Step 1. A record that cannot be read is lost; one whose write fails
+  // still tells the grant's agents, and the removal goes on with them
+  // and reports the stop once the contact is out of the ACL.
+  const before = await readSharingRecord(fetchFn, target.kp);
+  const lost = before.status !== "ok" && before.status !== "none";
+  let grants = before.status === "ok" ? before.grants : [];
+  let recordStop: ShareStop | null = null;
+  if (!lost) {
+    const recorded = await updateRecord(fetchFn, target.kp, "record", (all) =>
+      all.map((g) =>
+        sameGrant(g, target) ? { ...g, state: "removing" as const } : g,
+      ),
+    );
+    if (Array.isArray(recorded)) grants = recorded;
+    else if (recorded.reason === "shared-list-busy") return recorded;
+    else recordStop = recorded;
+  }
   const own = grants.find((g) => sameGrant(g, target));
 
   // Step 2, first for the agents known to be the contact's: the grant's
@@ -1180,6 +1228,13 @@ export async function shareRemove(
     if (directory !== null) return directory;
   }
 
+  if (recordStop !== null) return recordStop;
+  // Whether the contact reads on, through what the owner tool does not
+  // write (memory/.acl, a class): reported, never hidden by "removed".
+  const stillReads =
+    after.foreign ||
+    [person, ...target.contact.agents].some((a) => after.others.includes(a));
+
   if (lost) {
     // Step 4 without a record to count: nobody left, the topic leaves
     // the list; else its readers are not known.
@@ -1191,11 +1246,11 @@ export async function shareRemove(
       return withEntry(entries, { ...current, individual: null });
     });
     if (!Array.isArray(entered)) return entered;
-    return { status: "removed", hadGrant: null, agentNotChecked };
+    return { status: "removed", hadGrant: null, agentNotChecked, stillReads };
   }
 
   if (own === undefined)
-    return { status: "removed", hadGrant: false, agentNotChecked };
+    return { status: "removed", hadGrant: false, agentNotChecked, stillReads };
 
   // Step 4: the entry from the record less this grant; with no grant
   // left and nobody else reading, the topic leaves the list.
@@ -1215,7 +1270,7 @@ export async function shareRemove(
     all.filter((g) => !sameGrant(g, target)),
   );
   if (!Array.isArray(done)) return done;
-  return { status: "removed", hadGrant: true, agentNotChecked };
+  return { status: "removed", hadGrant: true, agentNotChecked, stillReads };
 }
 
 // --------------------------------------------------------------- any run
@@ -1259,7 +1314,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T | ShareStop> {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof TypeError)
+    if (error instanceof NotAContact)
       return stopped("record", { status: "grant-invalid" });
     throw error;
   }
@@ -1372,7 +1427,9 @@ export async function completeStopped(
           : g,
       ),
     );
-    if (!Array.isArray(set)) return set;
+    if (!Array.isArray(set))
+      for (const g of second.filter((o) => notInEffect.has(o.id)))
+        done.stops.push({ ...nameOf(g), stop: set });
   }
 
   const grants = await readGrants(fetchFn, options.kp);
@@ -1396,13 +1453,19 @@ export async function completeStopped(
       ) {
         const moved = await moveArrivals(fetchFn, options.kp, g.topic);
         if (typeof moved !== "number") {
-          done.stops.push({ ...nameOf(g), stop: moved });
+          done.stops.push({
+            ...nameOf(g),
+            stop: await withdrawn(fetchFn, targetOf(g), moved),
+          });
           continue;
         }
       }
-      // Not in effect: no grant directory names the topic for it.
+      // Not in effect: no grant directory names the topic for an agent
+      // the ACL does not grant.
       let stop: ShareStop | null = null;
-      for (const agent of g.agents.filter(isWebId)) {
+      for (const agent of g.agents.filter(
+        (a) => isWebId(a) && !state.readers.includes(a),
+      )) {
         stop = await changeDirectory(
           fetchFn,
           targetOf(g),
@@ -1419,7 +1482,10 @@ export async function completeStopped(
     if (isFirstReader(grants, targetOf(g), state, onList)) {
       const moved = await moveArrivals(fetchFn, options.kp, g.topic);
       if (typeof moved !== "number")
-        done.stops.push({ ...nameOf(g), stop: moved });
+        done.stops.push({
+          ...nameOf(g),
+          stop: await withdrawn(fetchFn, targetOf(g), moved),
+        });
       else done.reviewUnfinished.push(nameOf(g));
       continue;
     }
