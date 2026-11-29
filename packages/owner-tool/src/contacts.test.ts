@@ -32,12 +32,18 @@ const documents = new Map<
   { status: number; body: string; type?: string }
 >();
 let contactServer: Awaited<ReturnType<typeof localServer>>;
+// Answers held open by a document with status 0, ended after the tests.
+const held: { destroy: () => void }[] = [];
 
 beforeAll(async () => {
   owner = await signedIn(accounts.owner);
   ownerAgent = await signedIn(agents.owner);
   contactServer = await localServer((request, response) => {
     const found = documents.get(request.url ?? "");
+    if (found?.status === 0) {
+      held.push(response);
+      return;
+    }
     if (found === undefined) {
       response.writeHead(404);
       response.end();
@@ -53,6 +59,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await owner.close();
   await ownerAgent.close();
+  for (const response of held) response.destroy();
   await contactServer.close();
 });
 
@@ -132,7 +139,9 @@ function person(
       "@prefix prov: <http://www.w3.org/ns/prov#> .",
       actsFor === null
         ? "<#id> a prov:SoftwareAgent ."
-        : `<#id> a prov:SoftwareAgent ; prov:actedOnBehalfOf <${actsFor}> .`,
+        : actsFor === "LITERAL"
+          ? `<#id> a prov:SoftwareAgent ; prov:actedOnBehalfOf "${webId}" .`
+          : `<#id> a prov:SoftwareAgent ; prov:actedOnBehalfOf <${actsFor}> .`,
     ].join("\n"),
   });
   return { webId, agent, name };
@@ -157,10 +166,14 @@ test.each([
   ],
   ["an agent document that names nobody", { agentActsFor: null }],
   ["an agent document that cannot be read", { agentStatus: 404 }],
+  [
+    "an agent document that names the person as a literal",
+    { agentActsFor: "LITERAL" },
+  ],
 ])("%s fails the check of the default agent", async (_, with_) => {
   const amelia = person("Amelia Example", with_);
   expect(await readContactProfile(fetch, amelia.webId)).toEqual({
-    status: "agent-check-failed",
+    status: "agent-not-theirs",
     agent: amelia.agent,
   });
 });
@@ -522,4 +535,108 @@ test("contactOf finds a contact by handle, and says when there is none", async (
   expect(await contactOf(owner.fetch, kp, "bob")).toEqual({
     status: "not-found",
   });
+});
+
+// ---- from the first review of this branch
+
+test.each([
+  [
+    "holds characters a shell would read",
+    "https://evil.example/a;reboot;$(id)#id",
+  ],
+  [
+    "is plain http on another machine",
+    "http://elsewhere.example/agents/default#id",
+  ],
+])("a default agent whose address %s is not accepted", async (_, agent) => {
+  const amelia = person("Amelia Example", {
+    profile: (lines) => [
+      lines[0] ?? "",
+      lines[1] ?? "",
+      `<#me> <http://xmlns.com/foaf/0.1/name> "Amelia" ; kp:defaultAgent <${agent}> .`,
+    ],
+  });
+  expect(await readContactProfile(fetch, amelia.webId)).toEqual({
+    status: "default-agent-unclear",
+  });
+});
+
+test("a name with control characters is read without them, on one line, and not too long", async () => {
+  const amelia = person(`Amelia\n\u001b[8mExample${"x".repeat(300)}`);
+  const read = await readContactProfile(fetch, amelia.webId);
+  const name = read.status === "ok" ? read.name : "";
+  expect(name).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+  expect(name?.startsWith("Amelia [8mExample")).toBe(true);
+  expect(name?.length).toBeLessThanOrEqual(200);
+});
+
+test("a profile that never answers is unreadable after a while, not a wait without end", async () => {
+  const amelia = person("Amelia Example");
+  documents.set(new URL(amelia.webId).pathname, { status: 0, body: "" });
+  const started = Date.now();
+  expect(await readContactProfile(fetch, amelia.webId)).toEqual({
+    status: "contact-profile-unreadable",
+  });
+  expect(Date.now() - started).toBeLessThan(15_000);
+});
+
+test("a profile larger than a profile is unreadable", async () => {
+  const amelia = person("Amelia Example");
+  const path = new URL(amelia.webId).pathname;
+  const profile = documents.get(path);
+  documents.set(path, {
+    status: 200,
+    body: `${profile?.body ?? ""}\n# ${"x".repeat(200 * 1024)}`,
+  });
+  expect(await readContactProfile(fetch, amelia.webId)).toEqual({
+    status: "contact-profile-unreadable",
+  });
+});
+
+test("an address book whose handle is a tagged literal is invalid", async () => {
+  const kp = await appFolder();
+  const put = await owner.fetch(`${kp}owner/contacts.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .",
+      `<#amelia> a vcard:Individual ; vcard:nickname "amelia"@en ; vcard:url <https://pod.example/amelia/profile/card#me> .`,
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+  expect(await readAddressBook(owner.fetch, kp)).toEqual({ status: "invalid" });
+});
+
+test("a Pod that is not set up gets no address book, whatever its root's ACL grants", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const amelia = person("Amelia Example");
+  expect(
+    await addContact(owner.fetch, {
+      kp,
+      contact: {
+        handle: "amelia",
+        name: amelia.name,
+        person: amelia.webId,
+        defaultAgent: amelia.agent,
+      },
+    }),
+  ).toEqual({ status: "stopped", reason: "pod-not-set-up" });
+  const there = await owner.fetch(kp);
+  await there.body?.cancel();
+  expect(there.status).toBe(404);
+});
+
+test("a proposed handle is valid however many contacts share the name", () => {
+  const base = "a".repeat(37);
+  const taken = [
+    base,
+    ...Array.from({ length: 120 }, (_, i) => `${base}-${(i + 2).toString()}`),
+  ];
+  const proposed = proposeHandle(base, taken);
+  expect(proposed === null || /^[a-z][a-z0-9-]{0,39}$/.test(proposed)).toBe(
+    true,
+  );
+  expect(taken).not.toContain(proposed);
 });

@@ -13,6 +13,7 @@ import {
   type Refusal,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
+import { printable } from "./account.js";
 
 const ns = {
   foaf: "http://xmlns.com/foaf/0.1/",
@@ -45,10 +46,14 @@ export type ContactProfile =
   | { status: "contact-profile-unreadable" }
   /** The profile names no default agent (specification 1.3). */
   | { status: "no-default-agent" }
-  /** The profile names more than one default agent, or one that is no WebID. */
+  /**
+   * The profile names more than one default agent, or one whose address
+   * is not accepted (no WebID, plain http on another machine, or a
+   * character a shell would read).
+   */
   | { status: "default-agent-unclear" }
   /** The agent's document does not name the person, or cannot be read. */
-  | { status: "agent-check-failed"; agent: string };
+  | { status: "agent-not-theirs"; agent: string };
 
 export type AddressBookRead =
   | { status: "ok"; contacts: AddressBookEntry[]; etag: string | null }
@@ -100,16 +105,73 @@ function isWebId(value: string): boolean {
   }
 }
 
+// A public document is read for at most this long, and this much of it:
+// a profile or an agent document is small, and a server that answers
+// slowly or without end holds nothing up.
+const documentTimeout = 5_000;
+const documentBytes = 64 * 1024;
+
 // A public document as Turtle, read without sign-in and without
-// following a redirect (core `read`); null when it cannot be.
+// following a redirect; null when it cannot be.
 async function publicTurtle(
   fetchFn: typeof fetch,
   iri: string,
 ): Promise<Quad[] | null> {
   const url = documentOf(iri);
-  const got = await read(fetchFn, url, { accept: turtleType });
-  if (got.status !== "ok" || !got.contentType.includes(turtleType)) return null;
-  return parse(got.body, url);
+  try {
+    const response = await fetchFn(url, {
+      headers: { accept: turtleType },
+      redirect: "manual",
+      signal: AbortSignal.timeout(documentTimeout),
+    });
+    const type = response.headers.get("content-type") ?? "";
+    if (!response.ok || response.body === null || !type.includes(turtleType)) {
+      await response.body?.cancel();
+      return null;
+    }
+    const reader = response.body.getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > documentBytes) {
+        await reader.cancel();
+        return null;
+      }
+      parts.push(value);
+    }
+    const body = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) {
+      body.set(part, at);
+      at += part.byteLength;
+    }
+    return parse(new TextDecoder().decode(body), url);
+  } catch {
+    return null;
+  }
+}
+
+// An agent's address the owner tool accepts from a profile: https, or
+// http on this machine (as the start values, specification 1.5), and
+// only characters no shell reads, since the address is printed in a
+// command the owner may run.
+function acceptableAgent(iri: string): boolean {
+  if (!isWebId(iri) || !/^[A-Za-z0-9._~:/?#@%+=,-]+$/.test(iri)) return false;
+  const url = new URL(iri);
+  return (
+    url.protocol === "https:" ||
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  );
+}
+
+// A name to show and keep: on one line, without control or direction
+// characters, and not longer than a name.
+function cleanName(name: string): string | null {
+  const clean = printable(name.replace(/\s+/g, " ")).trim().slice(0, 200);
+  return clean === "" ? null : clean;
 }
 
 /**
@@ -135,7 +197,7 @@ export async function readContactProfile(
     agents.length > 1 ||
     agent === undefined ||
     agent.termType !== "NamedNode" ||
-    !isWebId(agent.value)
+    !acceptableAgent(agent.value)
   )
     return { status: "default-agent-unclear" };
   const names = [...of(`${ns.foaf}name`), ...of(`${ns.vcard}fn`)]
@@ -148,13 +210,14 @@ export async function readContactProfile(
       (q) =>
         q.subject.value === agent.value &&
         q.predicate.value === `${ns.prov}actedOnBehalfOf` &&
+        q.object.termType === "NamedNode" &&
         q.object.value === id,
     ) ?? false;
-  if (!actsFor) return { status: "agent-check-failed", agent: agent.value };
+  if (!actsFor) return { status: "agent-not-theirs", agent: agent.value };
   return {
     status: "ok",
     person: id,
-    name: names[0] ?? null,
+    name: names[0] === undefined ? null : cleanName(names[0]),
     defaultAgent: agent.value,
   };
 }
@@ -174,18 +237,21 @@ export function proposeHandle(
   name: string | null,
   taken: string[],
 ): string | null {
-  const word = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  // The letters and digits the name begins with.
+  const word = /^[\p{L}\p{N}]+/u.exec((name ?? "").trim())?.[0] ?? "";
   const handle = word
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9-]/g, "")
-    .slice(0, 37);
+    .slice(0, 40);
   if (!isTopicIdentifier(handle)) return null;
   if (!taken.includes(handle)) return handle;
   for (let n = 2; n < 1000; n += 1) {
-    const numbered = `${handle}-${n.toString()}`;
-    if (!taken.includes(numbered)) return numbered;
+    const suffix = `-${n.toString()}`;
+    const numbered = `${handle.slice(0, 40 - suffix.length)}${suffix}`;
+    if (isTopicIdentifier(numbered) && !taken.includes(numbered))
+      return numbered;
   }
   return null;
 }
@@ -219,6 +285,9 @@ function parseBook(turtle: string, url: string): AddressBookEntry[] | null {
         type?.object.value !== `${ns.vcard}Individual` ||
         of(`${ns.vcard}nickname`).length !== 1 ||
         nickname?.object.termType !== "Literal" ||
+        nickname.object.language !== "" ||
+        nickname.object.datatype.value !==
+          "http://www.w3.org/2001/XMLSchema#string" ||
         nickname.object.value !== handle ||
         !isTopicIdentifier(handle) ||
         of(`${ns.vcard}url`).length !== 1 ||
@@ -364,6 +433,13 @@ export async function addContact(
       contact.defaultAgent === null ? null : webId(contact.defaultAgent),
   };
   const url = bookUrl(kp);
+  // Only in a Pod set up as specification 1.2 lays it out: elsewhere the
+  // server would create <kp>owner/ with whatever ACL the root has, not
+  // the owner-only one.
+  const app = await read(fetchFn, kp, { accept: turtleType });
+  if (app.status === "not-found")
+    return { status: "stopped", reason: "pod-not-set-up" };
+  if (app.status !== "ok") return { status: "stopped", reason: app.status };
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const book = await readAddressBook(fetchFn, kp);
     if (book.status === "invalid")
@@ -420,5 +496,5 @@ export async function addContact(
       ? { status: "added" }
       : { status: "stopped", reason: "not-confirmed" };
   }
-  return { status: "stopped", reason: "address-book-busy" };
+  return { status: "stopped", reason: "changed-elsewhere" };
 }

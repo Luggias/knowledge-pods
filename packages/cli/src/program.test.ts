@@ -1701,6 +1701,11 @@ async function contactPerson(
     `/${id}/profile/card`,
     `<#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(name)} ; <https://knowledge-pods.example/vocab#defaultAgent> <${agent}> .`,
   );
+  // A second agent, named in the profile by `switchAgent`.
+  contactDocuments.set(
+    `/${id}/knowledge-pods/agents/second`,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${webId}> .`,
+  );
   contactDocuments.set(
     `/${id}/knowledge-pods/agents/default`,
     `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${actsForThem ? webId : "https://elsewhere.example/#me"}> .`,
@@ -1711,7 +1716,7 @@ async function contactPerson(
 // The owner signed in and the Pod set up, with the answers the person
 // gives after the login's two.
 async function ownerWithPod(
-  options: { answers?: string[]; interactive?: false } = {},
+  options: { answers?: string[]; interactive?: false; init?: false } = {},
 ): Promise<Harness> {
   const pod = await newPod();
   const h = harness({
@@ -1720,7 +1725,7 @@ async function ownerWithPod(
     ...(options.interactive === false ? { interactive: false } : {}),
   });
   expect(await run(["owner", "login"], h.deps)).toBe(0);
-  expect(await run(["init"], h.deps)).toBe(0);
+  if (options.init !== false) expect(await run(["init"], h.deps)).toBe(0);
   return h;
 }
 
@@ -1781,8 +1786,9 @@ test("kp contact add without a terminal needs the default agent the owner checke
   // No decision without a terminal: exit 2, and the command that makes it.
   expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(2);
   expect(lastJson(h)).toMatchObject({ error: { code: "decision-needed" } });
+  // Quoted, so that what a profile names cannot be read by a shell.
   expect(JSON.stringify(lastJson(h))).toContain(
-    `--confirm-default-agent ${amelia.agent}`,
+    `kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}'`,
   );
 
   // Another agent than the profile's is refused.
@@ -1810,7 +1816,7 @@ test("kp contact add without a terminal needs the default agent the owner checke
       h.deps,
     ),
   ).toBe(2);
-  expect(lastJson(h)).toMatchObject({ error: { code: "handle-invalid" } });
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
 
   expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toEqual({ contacts: [] });
@@ -1856,7 +1862,85 @@ test("kp contact add for a profile whose agent does not name the person adds not
   const h = await ownerWithPod();
 
   expect(await run(["contact", "add", other.webId, "--json"], h.deps)).toBe(1);
-  expect(lastJson(h)).toMatchObject({ error: { code: "agent-check-failed" } });
+  expect(lastJson(h)).toMatchObject({ error: { code: "agent-not-theirs" } });
   expect(h.asked).toHaveLength(2);
+  await revoke(stored(h));
+});
+
+// ---- from the first review of this branch
+
+// The profile of a person made by contactPerson names their second agent.
+function switchAgent(person: { webId: string }, name: string): string {
+  const path = new URL(person.webId).pathname;
+  const second = person.webId.replace(
+    "/profile/card#me",
+    "/knowledge-pods/agents/second#id",
+  );
+  contactDocuments.set(
+    path,
+    `<#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(name)} ; <https://knowledge-pods.example/vocab#defaultAgent> <${second}> .`,
+  );
+  return second;
+}
+
+test("kp contact add prints no control character of a profile's name, and says what it did", async () => {
+  const amelia = await contactPerson("Amelia\u001b[8m Example");
+  const h = await ownerWithPod({ answers: ["", "y"] });
+
+  expect(await run(["contact", "add", amelia.webId], h.deps)).toBe(0);
+  expect(h.err.join("\n")).not.toMatch(/\u001b/);
+  expect(h.err.at(-1)).toBe("Added amelia.");
+  expect(await run(["contact", "list"], h.deps)).toBe(0);
+  expect(h.out.join("\n")).not.toMatch(/\u001b/);
+  await revoke(stored(h));
+});
+
+test("kp contact add on a Pod that is not set up writes nothing", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["", "y"], init: false });
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "pod-not-set-up" } });
+  await revoke(stored(h));
+});
+
+test("kp contact add without a terminal names --handle when the name gives none", async () => {
+  const nameless = await contactPerson("42");
+  const h = await ownerWithPod({ interactive: false });
+
+  expect(await run(["contact", "add", nameless.webId, "--json"], h.deps)).toBe(
+    2,
+  );
+  expect(JSON.stringify(lastJson(h))).toContain("--handle <handle>");
+  await revoke(stored(h));
+});
+
+test("kp contact add with a WebID no IRI may hold is a usage error", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+
+  expect(
+    await run(
+      ["contact", "add", "https://pod.example/a|b/profile/card#me", "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+});
+
+test("kp contact add for a contact whose profile names another default agent reports it and changes nothing", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["", "y"] });
+  expect(await run(["contact", "add", amelia.webId], h.deps)).toBe(0);
+  switchAgent(amelia, "Amelia Example");
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "default-agent-changed",
+    handle: "amelia",
+  });
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ defaultAgent: amelia.agent }],
+  });
   await revoke(stored(h));
 });

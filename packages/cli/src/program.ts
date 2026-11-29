@@ -744,27 +744,44 @@ async function init(
 // both ways (specification 1.3), shown, and entered after the owner
 // confirms; without a terminal, `--confirm-default-agent` names the
 // agent the owner checked. Grants nothing.
+
+const handleRule =
+  "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.";
+
+// A value in a command the owner may paste into a shell, quoted so that
+// the shell reads it as one word.
+const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+// What a refusal of the Pod is called in the error table (specification
+// 1.5): a server that did not answer, or any other failure.
+const refusalCode = (status: string) =>
+  status === "unreachable" ? "server-unreachable" : "failed";
+
 async function contactAdd(
   deps: Deps,
   person: string,
   options: { handle?: string; confirmDefaultAgent?: string },
 ): Promise<{ result: object; exit: number }> {
   if (options.handle !== undefined && !isHandle(options.handle))
-    throw new CliError(
-      "handle-invalid",
-      "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.",
-      2,
-    );
+    throw new CliError("usage", handleRule, 2);
   const values = readStartValues(deps);
   const owner = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
-  let id: string;
+  let profile: Awaited<ReturnType<typeof readContactProfile>>;
   try {
-    id = checkAddress("webid", person);
-  } catch {
-    throw new CliError("webid-invalid", "That is no http or https WebID.", 2);
+    profile = await readContactProfile(
+      deps.fetch,
+      checkAddress("webid", person),
+    );
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof StartValuesError)
+      throw new CliError(
+        "usage",
+        "That is no http or https WebID an IRI may hold.",
+        2,
+      );
+    throw error;
   }
-  const profile = await readContactProfile(deps.fetch, id);
   if (profile.status === "contact-profile-unreadable")
     throw new CliError(
       profile.status,
@@ -778,12 +795,12 @@ async function contactAdd(
   if (profile.status === "default-agent-unclear")
     throw new CliError(
       profile.status,
-      "The profile names more than one default agent, or one that is no WebID; nothing is guessed.",
+      "The profile names more than one default agent, or one whose address is not accepted (https, or http on this machine, and no character a shell would read); nothing is guessed.",
     );
-  if (profile.status === "agent-check-failed")
+  if (profile.status === "agent-not-theirs")
     throw new CliError(
       profile.status,
-      `The agent ${profile.agent} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
+      `The agent ${printable(profile.agent)} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
     );
   if (
     options.confirmDefaultAgent !== undefined &&
@@ -791,7 +808,7 @@ async function contactAdd(
   )
     throw new CliError(
       "default-agent-mismatch",
-      `The profile names ${profile.defaultAgent} as the default agent, not the one given.`,
+      `The profile names ${printable(profile.defaultAgent)} as the default agent, not the one given.`,
     );
 
   const session = await signInAsOwner(deps.keychain, owner);
@@ -803,22 +820,33 @@ async function contactAdd(
         "The address book is not in the form of specification 1.2; nothing is written.",
       );
     if (book.status !== "ok" && book.status !== "none")
-      throw new CliError(book.status, "The address book cannot be read.");
+      throw new CliError(
+        refusalCode(book.status),
+        "The address book cannot be read.",
+      );
     const contacts = book.status === "ok" ? book.contacts : [];
     const known = contacts.find((c) => c.person === profile.person);
-    if (known !== undefined && known.defaultAgent === profile.defaultAgent)
+    if (known !== undefined && known.defaultAgent === profile.defaultAgent) {
+      deps.err(`${known.handle} is a contact already.`);
       return { result: { status: "exists", handle: known.handle }, exit: 0 };
-    if (known !== undefined)
-      throw new CliError(
-        "default-agent-changed",
-        `${known.handle}'s profile names another default agent; it gets nothing new. Replacing or removing the old one comes with a later version of kp contact add.`,
+    }
+    if (known !== undefined) {
+      // A report, not an error (specification 1.5); replacing or removing
+      // the old agent comes with part 2 of task 4.1.
+      deps.err(
+        `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it, which comes with a later version of kp contact add.`,
       );
+      return {
+        result: { status: "default-agent-changed", handle: known.handle },
+        exit: 0,
+      };
+    }
 
     deps.err(
       [
         profile.name ?? "(no name in the profile)",
-        `WebID: ${profile.person}`,
-        `Default agent: ${profile.defaultAgent} (its agent document names this WebID)`,
+        `WebID: ${printable(profile.person)}`,
+        `Default agent: ${printable(profile.defaultAgent)} (its agent document names this WebID)`,
       ].join("\n"),
     );
     const proposed =
@@ -832,7 +860,13 @@ async function contactAdd(
       if (!deps.interactive)
         throw new CliError(
           "decision-needed",
-          `Check the default agent, then run kp contact add ${profile.person} --confirm-default-agent ${profile.defaultAgent}${options.handle === undefined ? "" : ` --handle ${options.handle}`}.`,
+          `Check the default agent, then run kp contact add ${shellWord(profile.person)} --confirm-default-agent ${shellWord(profile.defaultAgent)}${
+            options.handle !== undefined
+              ? ` --handle ${options.handle}`
+              : proposed === null
+                ? " --handle <handle>"
+                : ""
+          }.`,
           2,
         );
       if (options.handle === undefined) {
@@ -844,27 +878,21 @@ async function contactAdd(
         ).trim();
         handle = typed === "" ? proposed : typed;
         if (handle !== null && !isHandle(handle))
-          throw new CliError(
-            "handle-invalid",
-            "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.",
-            2,
-          );
+          throw new CliError("usage", handleRule, 2);
       }
-      if (handle === null)
-        throw new CliError(
-          "handle-needed",
-          "No handle could be made from the name; give one with --handle.",
-          2,
-        );
-      const yes = (
-        await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
-      ).trim();
-      if (!/^y(es)?$/i.test(yes))
-        return { result: { status: "not-added" }, exit: 0 };
+      if (handle !== null) {
+        const yes = (
+          await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
+        ).trim();
+        if (!/^y(es)?$/i.test(yes)) {
+          deps.err("Nothing was added.");
+          return { result: { status: "not-added" }, exit: 0 };
+        }
+      }
     }
     if (handle === null)
       throw new CliError(
-        "handle-needed",
+        "usage",
         "No handle could be made from the name; give one with --handle.",
         2,
       );
@@ -875,22 +903,50 @@ async function contactAdd(
       defaultAgent: profile.defaultAgent,
     };
     const added = await addContact(session.fetch, { kp, contact: entry });
-    if (added.status === "added")
+    if (added.status === "added") {
+      deps.err(`Added ${handle}.`);
       return { result: { status: "added", ...entry }, exit: 0 };
-    if (added.status === "exists")
+    }
+    if (added.status === "exists") {
+      deps.err(`${added.handle} is a contact already.`);
       return { result: { status: "exists", handle: added.handle }, exit: 0 };
+    }
     if (added.status === "handle-taken")
       throw new CliError(
         "handle-taken",
         `Another contact has the handle ${added.handle}; give another with --handle.`,
       );
-    if (added.status === "default-agent-changed")
-      throw new CliError(
-        "default-agent-changed",
+    if (added.status === "default-agent-changed") {
+      deps.err(
         `${added.handle}'s profile names another default agent; it gets nothing new.`,
       );
+      return {
+        result: { status: "default-agent-changed", handle: added.handle },
+        exit: 0,
+      };
+    }
+    if (added.reason === "pod-not-set-up")
+      throw new CliError(
+        "pod-not-set-up",
+        "The Pod is not set up for knowledge-pods. Run kp init first.",
+      );
+    if (added.reason === "address-book-invalid")
+      throw new CliError(
+        "address-book-invalid",
+        "The address book is not in the form of specification 1.2; nothing is written.",
+      );
+    if (added.reason === "changed-elsewhere")
+      throw new CliError(
+        "changed-elsewhere",
+        "Changed on another device; run the command again.",
+      );
+    if (added.reason === "not-confirmed")
+      throw new CliError(
+        "not-confirmed",
+        "The address book may have been written but could not be read back; run kp contact list to see.",
+      );
     throw new CliError(
-      added.reason,
+      refusalCode(added.reason),
       `Nothing was added (${added.reason}); run kp contact add again.`,
     );
   } finally {
@@ -916,12 +972,17 @@ async function contactList(
         "The address book is not in the form of specification 1.2.",
       );
     if (book.status !== "ok" && book.status !== "none")
-      throw new CliError(book.status, "The address book cannot be read.");
+      throw new CliError(
+        refusalCode(book.status),
+        "The address book cannot be read.",
+      );
     const contacts = book.status === "ok" ? book.contacts : [];
     if (!json)
       for (const c of contacts)
         deps.out(
-          [c.handle, c.name ?? "-", c.person, c.defaultAgent ?? "-"].join("  "),
+          [c.handle, c.name ?? "-", c.person, c.defaultAgent ?? "-"]
+            .map(printable)
+            .join("  "),
         );
     return { result: { contacts }, exit: 0 };
   } finally {
