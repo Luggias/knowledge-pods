@@ -29,7 +29,7 @@
   .sep { width: 1px; height: 14px; background: rgba(255,255,255,.14); }
   .avatars { display: flex; align-items: center; }
   .av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 600 9.5px -apple-system, sans-serif; color: #1b0e06; box-shadow: 0 0 0 2px #1d1d20; flex: none; }
-  .av.julia { background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .av.richard { background: linear-gradient(135deg, var(--amber), var(--coral)); }
   .av.jonas { background: linear-gradient(135deg, var(--cool), var(--mint)); }
   .avatars .av + .av { margin-left: -5px; }
   .items { display: grid; gap: 2px; }
@@ -88,11 +88,11 @@
     <div class="layout">
       <div class="pod">
         <div class="row open">
-          <div class="top"><div class="topic">Work</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av julia">JS</span><span class="av jonas">JG</span></div></div>
-          <div class="items" role="listbox" aria-label="Memories in Work" id="list"></div>
+          <div class="top"><div class="topic">Product</div><span class="count">3 memories</span><span class="sep"></span><div class="avatars"><span class="av richard">RB</span><span class="av jonas">JG</span></div></div>
+          <div class="items" role="listbox" aria-label="Memories in Product" id="list"></div>
         </div>
-        <div class="row"><div class="topic">Project</div><div class="avatars"><span class="av julia">JS</span></div></div>
-        <div class="row"><div class="topic">Personal</div><div class="avatars"><span class="av julia">JS</span></div></div>
+        <div class="row"><div class="topic">Investors</div><div class="avatars"><span class="av richard">RB</span></div></div>
+        <div class="row"><div class="topic">Health</div><div class="avatars"><span class="av richard">RB</span></div></div>
       </div>
       <article class="sheet" id="card" aria-live="polite"></article>
     </div>
@@ -102,19 +102,19 @@
 <script>
 (() => {
   const memories = [
-    { color: "var(--amber)", text: "The release is planned for 3 March", type: "Fact", readers: ["julia", "jonas"], private: false,
+    { color: "var(--amber)", text: "Our nightly deploy runs at 02:00", type: "Fact", readers: ["richard", "jonas"], private: false,
       review: null, decision: "No review needed", decided: false, onward: "Readers may pass it on",
-      written: "Julia's agent, 25 Nov, 13:58", sensitivity: "Low", confidence: "97 %", source: "Not kept, because others can read it" },
-    { color: "var(--coral)", text: "Lena takes over the frontend from Monday", type: "Fact", readers: ["julia", "jonas"], private: false,
+      written: "Richard's agent, 25 Nov, 14:04", sensitivity: "Low", confidence: "97 %", source: "Not kept, because others can read it" },
+    { color: "var(--coral)", text: "Jonas takes over the backend from Monday", type: "Fact", readers: ["richard", "jonas"], private: false,
       review: ["about another person", "sensitivity low"], decision: "Shared on 25 Nov, 14:06", onward: "Readers should ask you first", chip: "shared after review",
-      written: "Julia's agent, 25 Nov, 14:02", sensitivity: "Low", confidence: "92 %", source: "Not kept, because others can read it" },
-    { color: "var(--rose)", text: "Jonas's code reviews take too long for me", type: "Fact", readers: ["julia"], private: true,
+      written: "Richard's agent, 25 Nov, 14:02", sensitivity: "Low", confidence: "92 %", source: "Not kept, because others can read it" },
+    { color: "var(--rose)", text: "Pilot customer Sarah finds our pricing page confusing", type: "Fact", readers: ["richard"], private: true,
       review: ["about another person", "sensitivity medium"], decision: "Kept private", onward: "Nobody else can read it",
-      written: "Julia's agent, 25 Nov, 14:03", sensitivity: "Medium", confidence: "88 %", source: "The conversation of 25 Nov" },
+      written: "Richard's agent, 25 Nov, 14:03", sensitivity: "Medium", confidence: "88 %", source: "The conversation of 25 Nov" },
   ];
   const icon = (id) => document.getElementById(id).content.cloneNode(true);
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const names = { julia: "Julia", jonas: "Jonas" };
+  const names = { richard: "Richard", jonas: "Jonas" };
   const list = document.getElementById("list"), card = document.getElementById("card");
   let selected = 1;
 
@@ -137,10 +137,10 @@
   });
 
   function render(m) {
-    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "JG" : "JS"}</span>`).join("");
+    const avatars = m.readers.map((r) => `<span class="av ${r}">${r === "jonas" ? "JG" : "RB"}</span>`).join("");
     const readerNames = m.readers.map((r) => names[r]).join(", ");
     card.innerHTML = `
-      <div class="chips"><span class="chip">Work</span><span class="chip">${m.type}</span></div>
+      <div class="chips"><span class="chip">Product</span><span class="chip">${m.type}</span></div>
       <div class="title"><i class="dot" style="background:${m.color}"></i><h2>${esc(m.text)}</h2></div>
       <div class="sect"><span class="k">Who can read it</span><span class="v"><span class="avatars">${avatars}</span>${m.private ? "Only you" : readerNames}</span></div>
       <div class="sect"><span class="k">In the review</span><span class="v">${m.review ? `Listed<span class="chip warm">${m.review[0]}</span><span class="muted">${m.review[1]}</span>` : '<span class="muted">Not listed</span>'}</span></div>

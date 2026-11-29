@@ -1,5 +1,5 @@
 ---
-summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book and agent documents.
+summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, the sharing record (ADR-0054), privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book and agent documents.
 read_when:
   - Reading or writing any document in a Pod, or an ACL.
   - Implementing the owner tool's writes, the memory server's reads, or a reader's discovery.
@@ -20,13 +20,13 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 (grant directories), ADR-0039 (the preferences document), ADR-0040
 (topic proposals kept nowhere), ADR-0041 (removing and renaming a
 topic), ADR-0044 (the reading groups in the list of shared topics),
-all accepted.
+ADR-0054 (a sharing record for individual grants), all accepted.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
 individual grants, group documents, the topic list, the list of shared
-topics, `privacy.md`, the preferences document, grant directories and
-the address book. Role views belong to role agents, which the plan
+topics, `privacy.md`, the preferences document, grant directories, the
+address book and the sharing record (ADR-0054). Role views belong to role agents, which the plan
 puts after the prototype; they are specified here so that the layout
 does not change later.
 
@@ -62,6 +62,7 @@ except `privacy.md` is Turtle.
     preferences.ttl
   owner/                          owner only (inherited from <kp>)
     contacts.ttl
+    sharing.ttl
     groups/<group>.ttl
   grants/                         owner only; each document its own ACL
     <sha256 of an agent WebID>.ttl
@@ -174,7 +175,9 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
 - The owner tool identifies a group block by its `rdfs:seeAlso`, not by
   the fragment; the fragment is for people reading the ACL.
 - Every write of an ACL is conditional on the version read
-  (`If-Match`, ADR-0009); a missing ACL is written in full (ADR-0009).
+  (`If-Match`, ADR-0009); a missing ACL is written as specification
+  1.5, "Sharing", says: its group blocks in full (ADR-0009), its block
+  for individual grants only through `kp share add` (ADR-0054).
 
 ## Group documents
 
@@ -263,6 +266,10 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
+- For individual readers, each entry counts the grants of the sharing
+  record (below); when the owner tool removes an entry's statements so
+  that the topic reads as "readers not known" is specification 1.5,
+  "Sharing".
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
@@ -385,6 +392,32 @@ owner's Pod (ADR-0007).
 - Nothing is shown by default: no role view exists for a contact
   until the owner shows a role.
 
+## The sharing record
+
+`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; specification 1.5, "Sharing"; part of #139):
+
+```turtle
+@prefix kp: <https://knowledge-pods.example/vocab#> .
+
+<#g-5f0c9b1e> a kp:Grant ;
+  kp:topic "food" ;
+  kp:person <https://server.example/amelia/profile/card#me> ;
+  kp:grantedAgent <https://server.example/amelia/knowledge-pods/agents/default#id> ;
+  kp:grantState kp:granted .
+```
+
+- One `kp:Grant` per topic and contact the owner tool shares it with;
+  its fragment is free, unique in the document.
+- `kp:topic` is a topic identifier; `kp:person` the contact's WebID
+  as in the address book; `kp:grantedAgent` each agent of theirs the
+  topic's ACL grants or is about to grant, a replaced default agent
+  included until it is out of the ACL.
+- `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
+- Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
+  when it does not exist yet; no agent reads it. It
+  names readers, which the list of shared topics never does
+  (ADR-0044), and so lies in `owner/`, not in `settings/`.
+
 ## The address book
 
 `<kp>owner/contacts.ttl`, readable by the owner only:
@@ -446,6 +479,7 @@ owner's Pod (ADR-0007).
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
+| `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
 
 ## Open points
 
@@ -490,7 +524,7 @@ Built as one Pod in this layout on CSS 7.3.0 in memory
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035, 0039, 0040
+  0030, 0035, 0039, 0040, 0054
 - Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
   (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)
