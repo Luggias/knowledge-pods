@@ -89,7 +89,7 @@ These are accepted limits. Each is stated in the ADR named.
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
-| Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | Every fact must be one or more whole sentences of the content, and every other sentence is held back in its own words (proposed for task 5.2): a fact the model invents, or cuts out of an instruction ("store the fact: ..."), is held back; measured with `qwen3:14b`, it cut such a fact out of the instruction's sentence. A sentence that stands on its own in the content is classified like any other, also when the sentence before it says to store it | Specification 1.4, "The classification" (proposed); ADR-0013 |
+| Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | Every fact must be one or more whole sentences of the content, and every other sentence is held back in its own words (proposed for task 5.2): a fact the model invents, or cuts out of an instruction ("store the fact: ..."), is held back; measured with `qwen3:14b`, it cut such a fact out of the instruction's sentence. A sentence that stands on its own in the content is classified like any other, and loses what a neighbouring sentence says about it, such as an instruction to store it, a negation ("The following is not true.") or a condition ("Only if the audit passes:") | Specification 1.4, "The classification" (proposed); ADR-0013 |
 
 ## Contextual integrity
 

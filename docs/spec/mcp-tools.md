@@ -363,7 +363,8 @@ The check, in this order:
    `content` and takes the cautious values. A valid `proposedTopic` is
    kept only on a fact whose values are valid and whose `topic` is
    null; on every other fact, and when it is not valid, it is dropped
-   without failing the fact.
+   without failing the fact. `secondTopic` is not checked here but in
+   step 6.
 4. **Found in the content.** Text inside `content` can steer a model
    to write a fact nobody said and rate it harmless, and a fact cut
    out of a sentence can lose a "not" or an "if". So every fact must
@@ -385,7 +386,9 @@ The check, in this order:
      question never reads as a statement).
    - A fact is found when it equals a run of one or more neighbouring
      sentences; it covers the first such run that no earlier fact
-     covers, so a second fact for the same sentences is not found.
+     covers, so a second fact for the same sentences is not found; a
+   run that shares a sentence with a run an earlier fact covers is not
+   found either.
      A found fact is stored in the words of the run as they stand in
      `content`, never in the model's, so that no character the model
      added (an invisible one among them) is stored.
@@ -398,7 +401,9 @@ The check, in this order:
    of a sentence, or words not in `content`), `left-out` when nothing
    of the answer touched it. A fact that was not found is dropped;
    what it should have said is held back in the words of `content`.
-   So with at most 20 found facts there are at most 41 facts in all,
+   So with at most 20 found facts there are at most 41 facts in all
+   (the answer still holds at most 20; the bound on written items,
+   confirmed as 20 below, becomes 41, for Lukas to confirm),
    nothing the user said is lost, and nothing the model wrote that the
    user did not is stored. A sentence without a letter or a digit is
    no fact. This changes the condition of task 5.2 confirmed below
@@ -444,7 +449,11 @@ the OpenAI-compatible API, with the model of `classification.model`,
 `reasoning_effort` `"none"`; the system prompt ends with `/no_think`,
 and a `<think>` block at the start of the answer is removed before the
 answer is parsed (ADR-0056, measured on #67). It sends `KP_CLASSIFICATION_KEY`
-as `Authorization: Bearer <key>` only when the variable is set. An
+as `Authorization: Bearer <key>` only when the variable is set and
+not empty, as specification 1.5 reads a variable. The endpoint holds
+no user, password, query or fragment, as `pod` (specification 1.5);
+an endpoint that breaks this is not called, which counts as no
+answer, so that no secret stands in the configuration. An
 endpoint that is not `https` is called only on this machine
 (`localhost`, `127.0.0.1`, `[::1]`, as for `pod`, specification 1.5);
 an `http` endpoint elsewhere is not called, which counts as no
@@ -468,7 +477,7 @@ never to be followed.
   1,048,576 bytes of it; a longer answer is aborted and counts as no
   answer. The facts repeat `content` (8000 characters at most), and
   JSON inside the JSON of the API may escape a character into up to
-  12 bytes, so a correct answer stays far below it.
+  14 bytes, so a correct answer stays far below it.
 - An answer with a status other than 200, a body that is no JSON, or
   no `choices[0].message.content` counts as no answer. The content of
   the message is parsed as JSON, and what it holds goes to the check
@@ -985,8 +994,8 @@ recall(query: "how do we merge", topics: ["work"])
     with a looser prompt 8 of 27, some not plausible;
   - no redirect (alternative: follow a redirect to the same origin,
     which ADR-0048 does not do for Solid either), 120 seconds per call
-    (alternatives: 60 seconds, which a content of ten facts already
-    needs on a cold start; no limit, which lets a stuck endpoint hold
+    (alternatives: 60 seconds, which the content of 4935 characters
+    already needed; no limit, which lets a stuck endpoint hold
     `remember` without end) and 1,048,576 bytes per answer
     (alternatives: a bound derived from the length of `content`; no
     bound, which lets a faulty endpoint fill the memory). Measured:

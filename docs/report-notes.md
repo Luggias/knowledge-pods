@@ -689,8 +689,8 @@ levels, worked out in ADR-0006:
   classification; with a strict prompt about one fact in five did,
   all plausibly. Calls took 5 to 60 seconds, so the limit is 120
   seconds per call. Limit to state: a sentence that stands on its own
-  is stored even when the sentence before it is an instruction to
-  store it.
+  is stored without what a neighbouring sentence says about it, such
+  as an instruction to store it, a negation or a condition.
 
 ## Rejected alternatives worth a sentence
 
