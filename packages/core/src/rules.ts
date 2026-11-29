@@ -3,8 +3,8 @@
 // readers, and the owner tool lists such items in the review before a
 // topic's first reader. One function for both, on these four rules.
 // What remember holds back besides (an uncertain or mismatched
-// classification, specification 1.1) is not stored with the item, so
-// the review cannot list it; whether it should be is open.
+// classification, specification 1.4) is not stored with the item, so
+// the review cannot list it; whether it should be is open (#195).
 import type { PrivacyResult } from "./settings.js";
 
 /** The values of an item the rules look at (specification 1.1). */

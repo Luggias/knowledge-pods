@@ -381,13 +381,17 @@ const secondRecordPut: StopAt = () => {
 };
 
 test.each([
-  ["after the grant entered the record", put("settings/shared-topics.ttl")],
-  ["after the entry was written", put("memory/food/.acl")],
-  ["after the ACL was written", put("grants/")],
-  ["after the grant directory was written", secondRecordPut],
+  [
+    "after the grant entered the record",
+    put("settings/shared-topics.ttl"),
+    false,
+  ],
+  ["after the entry was written", put("memory/food/.acl"), false],
+  ["after the ACL was written", put("grants/"), true],
+  ["after the grant directory was written", secondRecordPut, true],
 ])(
   "an addition stopped %s is completed by running it again, counting the reader once",
-  async (_, at) => {
+  async (_, at, reads) => {
     const kp = await appFolder();
     const stopped = await shareAdd(
       stoppingAt(sessions.owner.fetch, at()),
@@ -395,9 +399,11 @@ test.each([
     );
     expect(stopped.status).not.toBe("shared");
     // At every stop the entry names at least the people the ACL grants.
-    const between = await entryOf(kp, "food");
-    if ((await status(sessions.readerAgent, `${kp}memory/food/`)) === 200)
-      expect(between?.individual).toBe(1);
+    expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(
+      reads ? 200 : 403,
+    );
+    if (reads)
+      expect(await entryOf(kp, "food")).toMatchObject({ individual: 1 });
 
     expect(
       await shareAdd(sessions.owner.fetch, {
@@ -412,14 +418,18 @@ test.each([
 );
 
 test.each([
-  ["after the grant became removing", put("memory/food/.acl")],
+  ["after the grant became removing", put("memory/food/.acl"), true],
   // The directory of the last container is deleted, not written.
-  ["after the ACL was written", deleting("grants/")],
-  ["after the grant directory was written", put("settings/shared-topics.ttl")],
-  ["after the entry was set", secondRecordPut],
+  ["after the ACL was written", deleting("grants/"), false],
+  [
+    "after the grant directory was written",
+    put("settings/shared-topics.ttl"),
+    false,
+  ],
+  ["after the entry was set", secondRecordPut, false],
 ])(
   "a removal stopped %s is completed by any run, and the reader reads nothing after",
-  async (_, at) => {
+  async (_, at, reads) => {
     const kp = await appFolder();
     await shareAdd(sessions.owner.fetch, target(kp, bob));
     await shareAdd(sessions.owner.fetch, target(kp));
@@ -430,9 +440,11 @@ test.each([
     );
     expect(stopped.status).not.toBe("removed");
     // The entry never names fewer people than read.
-    const between = await entryOf(kp, "food");
-    if ((await status(sessions.readerAgent, `${kp}memory/food/`)) === 200)
-      expect(between?.individual).toBe(2);
+    expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(
+      reads ? 200 : 403,
+    );
+    if (reads)
+      expect(await entryOf(kp, "food")).toMatchObject({ individual: 2 });
 
     expect(
       await completeStopped(sessions.owner.fetch, {
@@ -1831,4 +1843,255 @@ test("before a topic gets its first reader, no item in it names its source any m
     expect(body["prov:wasDerivedFrom"]).toBeUndefined();
     expect(body.content).toBeDefined();
   }
+});
+
+// ---- A first reader out of doubt, stopped and run again
+
+test("a review run out of doubt that stopped is run again, although its first step put the topic on the list", async () => {
+  const kp = await appFolder();
+  expect(await shareAdd(sessions.owner.fetch, target(kp))).toMatchObject({
+    status: "shared",
+  });
+  // The topic is off the list (a stopped run, a hand edit), so the memory
+  // server held back nothing that arrived meanwhile.
+  const list = await readSharedTopicsList(sessions.owner.fetch, kp);
+  if (list.status !== "ok" || list.etag === null) throw new Error("list");
+  await writeSharedTopicsList(sessions.owner.fetch, {
+    kp,
+    entries: [],
+    basedOn: { etag: list.etag },
+  });
+  const secret = await item(kp, "food", {
+    sensitivity: "high",
+    content: "An allergy.",
+  });
+
+  // Without a terminal: Bob is a first reader, the review enters the
+  // topic and stops for the owner's decision.
+  expect(await shareAdd(sessions.owner.fetch, target(kp, bob))).toEqual({
+    status: "decision-needed",
+    items: [secret],
+  });
+  // Run again without deciding: the list now names the topic and Amelia
+  // reads, but Bob's grant is still `adding` and the ACL grants him
+  // nothing, so the review runs again instead of granting him.
+  expect(await shareAdd(sessions.owner.fetch, target(kp, bob))).toEqual({
+    status: "decision-needed",
+    items: [secret],
+  });
+  expect(await status(sessions.member, `${kp}memory/food/`)).toBe(403);
+});
+
+// ---- from the agent review before Amelia's second review of #193
+
+test("a contact whose agent another grant of the topic names already is refused, and nothing is written", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  // Bob claims Amelia's agent: a removal of either would take it from both.
+  const claiming = { person: bob.person, agents: [agents.reader.webId] };
+
+  expect(
+    await shareAdd(sessions.owner.fetch, target(kp, claiming)),
+  ).toMatchObject({
+    status: "stopped",
+    at: "record",
+    reason: "agent-of-another-grant",
+  });
+  expect(await grantsOf(kp)).toMatchObject([{ person: amelia.person }]);
+  expect(await entryOf(kp, "food")).toMatchObject({ individual: 1 });
+  expect(await status(sessions.member, `${kp}memory/food/`)).toBe(403);
+});
+
+// Sets every grant of the record to `state` while the run writes its
+// first grant directory (step 4), as a run on another device would.
+function racingTo(kp: string, state: "removing" | "granted"): typeof fetch {
+  let taken = false;
+  return async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!taken && init?.method === "PUT" && url.includes("/grants/")) {
+      taken = true;
+      const record = await readSharingRecord(sessions.owner.fetch, kp);
+      if (record.status !== "ok" || record.etag === null)
+        throw new Error("record");
+      await writeSharingRecord(sessions.owner.fetch, {
+        kp,
+        grants: record.grants.map((g) => ({ ...g, state })),
+        basedOn: { etag: record.etag },
+      });
+    }
+    return sessions.owner.fetch(input, init);
+  };
+}
+
+test("a grant a removal took meanwhile leaves no grant directory naming the topic", async () => {
+  const kp = await appFolder();
+  expect(await shareAdd(racingTo(kp, "removing"), target(kp))).toMatchObject({
+    status: "stopped",
+    reason: "review-changed",
+  });
+  const directory = await readGrantDirectory(
+    sessions.owner.fetch,
+    kp,
+    agents.reader.webId,
+  );
+  expect(directory.status === "ok" ? directory.containers : []).not.toContain(
+    `${kp}memory/food/`,
+  );
+});
+
+test("a grant another run completed meanwhile is shared, not taken back", async () => {
+  const kp = await appFolder();
+  expect(await shareAdd(racingTo(kp, "granted"), target(kp))).toMatchObject({
+    status: "shared",
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(200);
+});
+
+// The owner's fetch, with the ETag taken off every answer from the topic.
+const withoutVersions: typeof fetch = async (input, init) => {
+  const response = await sessions.owner.fetch(input, init);
+  const url = input instanceof Request ? input.url : String(input);
+  if ((init?.method ?? "GET") !== "GET" || !url.includes("/memory/food/"))
+    return response;
+  const headers = new Headers(response.headers);
+  headers.delete("etag");
+  return new Response(response.body, { status: response.status, headers });
+};
+
+test("an item without a version is not moved to private, since its delete could remove a newer one", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, "food", { sensitivity: "high", content: "X." });
+
+  expect(
+    await keepPrivate(withoutVersions, { kp, topic: "food", identifier: id }),
+  ).toMatchObject({ status: "stopped", reason: "no-version" });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(id)}`),
+  ).toBe(200);
+  expect(
+    await status(sessions.owner, `${kp}memory/private/${itemFileName(id)}`),
+  ).toBe(404);
+});
+
+test("a move that stopped after its copy, as waiting, is completed when the owner keeps the item private", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, "food", { sensitivity: "high", content: "X." });
+  // Step 6 wrote the copy as waiting and stopped before its delete.
+  const original = await sessions.owner.fetch(
+    `${kp}memory/food/${itemFileName(id)}`,
+  );
+  const copy = {
+    ...((await original.json()) as Record<string, unknown>),
+    confirmation: "waiting",
+  };
+  const written = await sessions.owner.fetch(
+    `${kp}memory/private/${itemFileName(id)}`,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body: JSON.stringify(copy),
+    },
+  );
+  await written.body?.cancel();
+  expect(written.ok).toBe(true);
+
+  expect(
+    await keepPrivate(sessions.owner.fetch, {
+      kp,
+      topic: "food",
+      identifier: id,
+    }),
+  ).toEqual({ status: "moved" });
+  const kept = await sessions.owner.fetch(
+    `${kp}memory/private/${itemFileName(id)}`,
+  );
+  expect(((await kept.json()) as { confirmation?: string }).confirmation).toBe(
+    "declined",
+  );
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(id)}`),
+  ).toBe(404);
+});
+
+test("a first reader whose agent reads already, though the WebID does not, has arrivals moved away before it asks", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  await patchAcl(
+    kp,
+    `_:p a solid:InsertDeletePatch; solid:deletes { <#individual> acl:agent <${amelia.person}>. }.`,
+  );
+  const late = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Late.",
+  });
+  const asked: string[] = [];
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp),
+      decide: (items) => {
+        asked.push(...items.map((i) => i.identifier));
+        return Promise.resolve({});
+      },
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(asked).not.toContain(late);
+  expect(
+    await status(sessions.owner, `${kp}memory/private/${itemFileName(late)}`),
+  ).toBe(200);
+});
+
+test("an item that arrives with its source while the ACL is written is readable only without it", async () => {
+  const kp = await appFolder();
+  let late = "";
+  let written = false;
+  const arriving: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const response = await sessions.owner.fetch(input, init);
+    if (
+      !written &&
+      init?.method === "PUT" &&
+      url.endsWith("/memory/food/.acl")
+    ) {
+      written = true;
+      late = await item(kp, "food", {
+        sensitivity: "low",
+        content: "Arrived with its source.",
+        derivedFrom: "https://pod.example/lukas/notes/late.md",
+      });
+    }
+    return response;
+  };
+
+  expect(
+    await shareAdd(arriving, { ...target(kp), decide: noQuestions }),
+  ).toMatchObject({ status: "shared" });
+  const read = await sessions.readerAgent.fetch(
+    `${kp}memory/food/${itemFileName(late)}`,
+  );
+  const body = (await read.json()) as Record<string, unknown>;
+  expect(body["prov:wasDerivedFrom"]).toBeUndefined();
+});
+
+test("an item whose source cannot be removed stops the review before the ACL", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, "food", {
+    sensitivity: "low",
+    content: "We cook on Sundays.",
+    derivedFrom: "https://pod.example/lukas/notes/therapy.md",
+  });
+  const refusing = answering(
+    sessions.owner.fetch,
+    (method, url) => method === "PUT" && url.endsWith(itemFileName(id)),
+    () => new Response("", { status: 403 }),
+  );
+
+  expect(await shareAdd(refusing, target(kp))).toMatchObject({
+    status: "stopped",
+    at: "review",
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
 });
