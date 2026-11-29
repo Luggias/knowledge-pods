@@ -217,7 +217,7 @@ describe("remember as a tool", () => {
     });
 
     const sentence =
-      "A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.";
+      "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.";
     expect(result.structuredContent).toMatchObject({ notes: [sentence] });
     expect(text(result).split("\n").at(-1)).toBe(sentence);
   });

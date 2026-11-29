@@ -191,6 +191,16 @@ export async function promote(
       "item-declined",
       "The owner kept this item private; only the owner can release it.",
     );
+  // An item the owner put into `private` without a decision stays
+  // there: moved into a topic without readers, a later review before
+  // the first reader would see only items that meet a rule, so a "keep
+  // it private" would be lost (ADR-0013: an estimate must not overrule
+  // the owner). A waiting item carries `confirmation` and moves.
+  if (found.container === "private" && item.confirmation === undefined)
+    return error(
+      "item-parked",
+      "The owner put this item in private; only the owner moves it, with kp item move.",
+    );
   if (item.topic === undefined)
     return error(
       "item-without-topic",

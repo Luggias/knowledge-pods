@@ -78,7 +78,7 @@ function promoteText(
     output.state === "waiting"
       ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
       : output.state === "released"
-        ? `Already in ${output.topic}, released for its readers.`
+        ? `Already in ${output.topic}, where it was released.`
         : `Filed under ${output.topic}.`;
   return [line, ...notes].join("\n");
 }
@@ -180,7 +180,7 @@ const warningSentences: Record<string, string> = {
   "topic-list-unreadable":
     "The topic list could not be read, so the content was held back as one item.",
   "topic-folder-missing":
-    "A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.",
+    "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.",
   "classifier-mismatch":
     "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
 };

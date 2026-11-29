@@ -374,7 +374,7 @@ describe("promote, where an item goes", () => {
       "privacy-unusable",
     ],
   ] as [string, Partial<PromoteContext>, Pod, string][])(
-    "the result says so when %s, also for an item already in its target",
+    "the result says so when %s (with a mismatch also for an item already in its target)",
     async (_, values, pod, warning) => {
       const kp = await setUp(pod);
       const moving = await store(kp, "work");
@@ -421,7 +421,7 @@ describe("promote, what it refuses", () => {
     ).toMatchObject({ status: "error", code: "item-not-found" });
   });
 
-  it("refuses in the order invalid, declined, without topic, and changes nothing", async () => {
+  it("refuses in the order invalid, declined, parked, without topic, and changes nothing", async () => {
     const kp = await setUp();
     const invalid = await store(kp, "work", {
       confirmation: "declined",
@@ -432,6 +432,7 @@ describe("promote, what it refuses", () => {
     const declined = await store(kp, "private", {
       confirmation: "declined",
     });
+    const parked = await store(kp, "private", {});
     const without = await store(kp, "private", {
       confirmation: "waiting",
       topic: undefined,
@@ -440,6 +441,7 @@ describe("promote, what it refuses", () => {
     for (const [id, code] of [
       [invalid, "item-invalid"],
       [declined, "item-declined"],
+      [parked, "item-parked"],
       [without, "item-without-topic"],
     ] as const) {
       const before = await whereIs(kp, id);

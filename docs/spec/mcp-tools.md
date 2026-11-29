@@ -287,7 +287,7 @@ in the text; they decide which line is used:
 | Warning | Sentence |
 |---|---|
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
-| `topic-folder-missing` | `A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.` |
+| `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
@@ -647,7 +647,11 @@ Input:
 
 Steps (ADR-0013): find the item by its identifier in the own Pod;
 refuse, in this order, an item that fails a check of specification 1.1
-(`item-invalid`), is declined (`item-declined`), or has no topic
+(`item-invalid`), is declined (`item-declined`), lies in
+`/memory/private/` without `confirmation` because the owner put it
+there (`item-parked`: moved into a topic without readers, a later
+review before the first reader would see only items that meet a rule,
+so the owner's "keep it private" would be lost; ADR-0013), or has no topic
 (`item-without-topic`: giving it one is the owner's `kp item
 assign-topic`, ADR-0045); apply the checks of `remember`; an
 item from `/memory/private/` into a topic with readers always asks; a
@@ -689,8 +693,8 @@ state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
 only an item that lands in a topic on the list of shared topics loses it.
 The text rendering is one sentence for where the item lies now ("Filed
 under product.", "Held back for product - waiting for your
-confirmation in the owner tool.", "Already in product, released for
-its readers."), then the sentences of the warnings; the structured
+confirmation in the owner tool.", "Already in product, where it was
+released."), then the sentences of the warnings; the structured
 result also carries `notes`, as the other tools do.
 
 ## Tool descriptions
@@ -743,7 +747,7 @@ not cover (task 5.3, #137).
 
 | Code | When | State after |
 |---|---|---|
-| `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032) | Nothing written |
+| `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item); the message names the kind, never the value (ADR-0032) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
@@ -751,8 +755,9 @@ not cover (task 5.3, #137).
 | `item-without-topic` | `promote`: the item has no topic (ADR-0045) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
 | `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
+| `item-parked` | `promote`: the item lies in `/memory/private/` without `confirmation`, put there by the owner; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses; the message names the items (ADR-0016: two copies, never none) | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none) | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be
@@ -927,32 +932,40 @@ recall(query: "how do we merge", topics: ["work"])
   candidates; the cut item with its marker stays within
   `recall.maxResultChars`; a declined item that is not procedural is
   returned; an unknown parameter gets a message of its own.
-- **Derived, to confirm** (task 3.5, #92; to confirm by Lukas in the
-  review of its pull request): until task 3.4 `promote` holds back
-  instead of asking; a held-back item that lay in another topic leaves
-  it, since a release covers one topic (ADR-0014) and the item now
-  waits for the target; a topic list that cannot be read makes every
-  target `topic-unknown` (alternative: hold the item back); an item
-  already in the target is returned unchanged (alternative:
-  `topic-unknown` or an error); an item at two addresses is refused
-  with `write-incomplete` (alternative: move the copy `recall`
-  returns); a confirmed rule is refused with the new code
-  `item-is-rule` (alternative: hold it back, which takes it out of
-  effect); a `subject` counts as another person; the secret check runs
-  on every string of the item; the text rendering above. Also: a held
-  item keeps `prov:wasDerivedFrom`, so `kp item release` into a topic
-  on the list of shared topics has to drop it (invariant 9 of
-  specification 1.1; 1.5 does not say so yet); a target without its
-  container holds the item back; the refusals run in the order two
-  copies or a pending rename, `item-invalid`, `item-declined`,
+- **Confirmed** (Lukas, 2026-11-29, review of the pull request of
+  task 3.5, #92): until task 3.4 `promote` holds back instead of
+  asking; a held-back item that lay in another topic leaves it, since
+  a release covers one topic (ADR-0014) and the item now waits for the
+  target; a topic list that cannot be read makes every target
+  `topic-unknown` (alternative: hold the item back); an item already
+  in the target is returned unchanged (alternative: `topic-unknown` or
+  an error); an item at two addresses is refused with
+  `write-incomplete` (alternative: move the copy `recall` returns); a
+  confirmed rule is refused with the new code `item-is-rule`
+  (alternative: hold it back, which takes it out of effect); the
+  secret check runs on every string of the item; the text rendering
+  above; a held item keeps `prov:wasDerivedFrom`, so `kp item release`
+  into a topic on the list of shared topics has to drop it (invariant
+  9 of specification 1.1; 1.5 does not say so yet, Lukas's to fix); a
+  target without its container holds the item back; an old copy gone
+  before the delete is `write-incomplete`; an item the server sends
+  without an ETag is not moved. The refusals run in the order two
+  copies, `item-invalid`, `item-declined`, `item-parked`,
   `item-without-topic`, `item-is-rule`, `secret-found`,
-  `topic-unknown`; an item in `/memory/private/` without
-  `confirmation` (one the owner parked) is rewritten as `waiting` when
-  held, and moved without asking into a topic without readers, where a
-  later review before the first reader decides from its values alone
-  (alternative: refuse such an item); an old copy gone before the
-  delete is `write-incomplete`; an item the server sends without an
-  ETag is not moved.
+  `topic-unknown`, then the old name of a pending rename
+  (`write-incomplete`).
+- **Decided** (Lukas, 2026-11-29, same review): an item in
+  `/memory/private/` without `confirmation` (one the owner parked) is
+  refused with the new code `item-parked` instead of being moved into
+  a topic without readers (ADR-0013's reason covers it, no ADR
+  change); a waiting item moves as before. A `subject` other than the
+  owner counts as about another person everywhere: the rule moves into
+  `meetsRule` of the core library with the owner's WebID, a start value
+  of the memory server; whichever of the pull requests of task 3.5 and
+  of sharing a topic merges second makes `promote` call `meetsRule`
+  (with `classifierMismatch`, as `remember` does) and drops its copy of
+  the rules. Until then `promote` counts any `subject` as another
+  person.
 - **Decided by both** (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
