@@ -1089,18 +1089,25 @@ export async function shareAdd(
     if (directory !== null) return directory;
   }
 
-  // Step 5: the grant becomes `granted`, only from `adding`: a removal
-  // that set it `removing` meanwhile goes on.
+  // Step 5: the grant becomes `granted`, only from `adding`. A grant a
+  // removal on another device set `removing` or took away meanwhile
+  // gets nothing from this run: its ACL write is taken back, since that
+  // removal may be past its own ACL step.
   let changed = false;
   const done = await updateRecord(fetchFn, target.kp, "record", (all) => {
-    changed = all.some((g) => sameGrant(g, target) && g.state !== "adding");
+    changed = !all.some((g) => sameGrant(g, target) && g.state === "adding");
     if (changed) return all;
     return all.map((g) =>
       sameGrant(g, target) ? { ...g, state: "granted" as const } : g,
     );
   });
   if (!Array.isArray(done)) return done;
-  if (changed) return stopped("record", { status: "review-changed" });
+  if (changed)
+    return withdrawn(
+      fetchFn,
+      target,
+      stopped("record", { status: "review-changed" }),
+    );
   return { status: "shared", firstReader, ...result };
 }
 

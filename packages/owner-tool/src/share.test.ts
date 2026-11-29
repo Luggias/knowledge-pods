@@ -1681,6 +1681,36 @@ test("a grant a removal on another device took meanwhile does not become granted
     reason: "review-changed",
   });
   expect(await grantsOf(kp)).toMatchObject([{ state: "removing" }]);
+  // Its ACL write is taken back: the removal it met may be past step 2.
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("a grant a removal on another device finished meanwhile leaves the contact out of the ACL", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  let taken = false;
+  const racing: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!taken && init?.method === "PUT" && url.includes("/grants/")) {
+      taken = true;
+      const record = await readSharingRecord(sessions.owner.fetch, kp);
+      if (record.status !== "ok" || record.etag === null)
+        throw new Error("record");
+      await writeSharingRecord(sessions.owner.fetch, {
+        kp,
+        grants: record.grants.filter((g) => g.person !== amelia.person),
+        basedOn: { etag: record.etag },
+      });
+    }
+    return sessions.owner.fetch(input, init);
+  };
+
+  expect(await shareAdd(racing, target(kp))).toMatchObject({
+    status: "stopped",
+    reason: "review-changed",
+  });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+  expect(await status(sessions.member, `${kp}memory/food/`)).toBe(200);
 });
 
 test("a removal whose record cannot be written takes the contact out of the ACL and says the record is behind", async () => {
