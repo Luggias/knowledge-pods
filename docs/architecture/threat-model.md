@@ -76,7 +76,7 @@ These are accepted limits. Each is stated in the ADR named.
 | A reader who passes an item on | `onwardSharing` is a soft guardrail | ADR-0012 |
 | What a reader already read, after a revocation | It stays in their model's context and memory | ADR-0017 |
 | The model provider of the reader | What a reader recalls is sent to the provider of the reader's harness | ADR-0012 |
-| A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local (proposed) | ADR-0056 |
+| A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local | ADR-0056 |
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
@@ -89,6 +89,7 @@ These are accepted limits. Each is stated in the ADR named.
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
+| Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | A fact the model writes that does not stand in the content is held back, and a sentence it leaves out is held back too (proposed for task 5.2); a fact that stands in the content as part of such an instruction is found there and classified like any other: measured with `qwen3:14b`, it was stored | Specification 1.4, "The classification" (proposed); ADR-0013 |
 
 ## Contextual integrity
 
@@ -131,10 +132,10 @@ with read access only in topics that have readers (ADR-0005).
   MCP configuration would receive what the classification is given
   (the text of every `remember`, even of items it holds back) and,
   with a hosted provider, the user's key from the user's environment.
-  Today the placeholder sends nothing. To be settled with task 5.2,
-  for example by not calling the endpoint on a difference or sending
-  the key only to the endpoint the Pod names (ADR-0056;
-  #115).
+  Today the placeholder sends nothing. To be settled with task 5.2;
+  the options, with no call on a difference recommended, are in
+  specification 1.4, "Open points" (ADR-0056; #115). The call itself
+  follows no redirect, as proposed there.
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's

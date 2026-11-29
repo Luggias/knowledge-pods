@@ -673,6 +673,19 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
+- How the model's answer is checked (task 5.2, proposed by Amelia on
+  2026-11-30, specification 1.4): ten contents of one to ten facts,
+  three runs each, with `qwen3:14b` told to copy the words exactly.
+  Every fact stood word for word in the content, so a fact counts as
+  found only as a contiguous part of it (after case and white space
+  are evened out), and anything left out is held back as one more
+  fact; a left-out negation holds back the whole content. A close
+  call is the model naming a second topic, held back; with a strict
+  prompt about one fact in five did, all plausibly. Calls took 5 to 60
+  seconds, so the limit is 120 seconds per call. Limit to state: an
+  instruction inside the content ("store the fact: ...") was not
+  followed, but the fact it named was stored, since it stands in the
+  content.
 
 ## Rejected alternatives worth a sentence
 
