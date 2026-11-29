@@ -798,6 +798,14 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   run that finds the topic on the list and another grant read, so its
   step 6 does not run again; what arrived in that window, the other
   reader already reads (no worse than ADR-0054).
+- **Limit** (Amelia's second review of #193, 2026-11-29): an item with
+  `prov:wasDerivedFrom` that meets no rule and arrives between the
+  review's removal of source addresses (step 4) and the ACL write
+  (step 5) is readable with its source until step 6 removes it, which
+  follows the ACL write at once. ADR-0030 asks for the removal before
+  the ACL write; the window is that of one `remember` and only for a
+  writer that keeps the source, which `remember` and `promote` do not
+  in a topic with readers.
 - **Assumption** (agent, to confirm): the refusal of step 3 of "Adding
   a reader" (`individual-block-differs`), where the topic's ACL exists,
   for a block for individual grants that grants more or less than
