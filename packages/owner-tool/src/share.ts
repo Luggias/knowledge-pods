@@ -417,7 +417,8 @@ const documentBytes = 64 * 1024;
 // or null when it cannot be read in time. Agent documents are public, so
 // they are read without the owner's sign-in: an address a hand edit put
 // in an ACL gets no token, and a server that answers slowly or without
-// end holds nothing up.
+// end holds nothing up. Limit: any address in the ACL is asked, one on
+// the local network too; only the owner can write the ACL.
 async function actingFor(agent: string): Promise<string[] | null> {
   let document: URL;
   try {
@@ -844,22 +845,28 @@ async function recordMissing(
 
 // A step 6 that cannot move what arrived would leave it readable: the
 // contact is taken back out of the ACL, the grant stays `adding`, and
-// the stop is reported (fail closed, ADR-0014).
+// the stop is reported (fail closed, ADR-0014). Where that fails too,
+// the contact still reads what was not moved, and the stop says so
+// (`withdraw-failed`) instead of the step that failed first.
 async function withdrawn(
   fetchFn: typeof fetch,
   target: ShareTarget,
   stop: ShareStop,
 ): Promise<ShareStop> {
+  const stillReads = stopped(stop.at, { status: "withdraw-failed" });
   const state = await aclState(fetchFn, target);
-  if ("status" in state) return stop;
+  if ("status" in state) return stillReads;
   const leaving = new Set(
     [target.contact.person, ...target.contact.agents].filter((a) =>
       state.others.includes(a),
     ),
   );
-  if (leaving.size > 0)
-    await writeAcl(fetchFn, target, state, { add: [], remove: leaving });
-  return stop;
+  if (leaving.size === 0) return stop;
+  const acl = await writeAcl(fetchFn, target, state, {
+    add: [],
+    remove: leaving,
+  });
+  return acl === null ? stop : stillReads;
 }
 
 // The review before the first reader, steps 2 to 5 (ADR-0014): items

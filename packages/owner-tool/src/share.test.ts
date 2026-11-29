@@ -1771,3 +1771,26 @@ test("any run leaves the grant directory of an agent the ACL still grants", asyn
     `${kp}memory/food/`,
   ]);
 });
+
+// ---- from Amelia's review of #193
+
+test("a step 6 that fails, and a withdrawal that fails too, says the contact still reads", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put("grants/")()),
+    target(kp),
+  );
+  await stray(kp, "late.bin", "\u0000\u0001", "application/octet-stream");
+  const refusing = answering(
+    sessions.owner.fetch,
+    (method, url) =>
+      (method === "PUT" || method === "DELETE") &&
+      url.endsWith("/memory/food/.acl"),
+    () => new Response("", { status: 403 }),
+  );
+
+  expect(
+    await shareAdd(refusing, { ...target(kp), decide: noQuestions }),
+  ).toMatchObject({ status: "stopped", reason: "withdraw-failed" });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(200);
+});
