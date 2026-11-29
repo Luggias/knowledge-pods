@@ -84,7 +84,8 @@ specification 1.3.
   - `topic-list-unreadable`: `remember` could not read the topic list
     and held the content back as one item (step 2);
   - `topic-folder-missing`: `remember` held back an item whose topic is
-    on the list but has no container (step 5);
+    on the list but has no container (step 5), or `promote` one whose
+    target has none;
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
     document names none, so every topic counted as in `always_ask`
@@ -286,7 +287,7 @@ in the text; they decide which line is used:
 | Warning | Sentence |
 |---|---|
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
-| `topic-folder-missing` | `A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.` |
+| `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
@@ -295,7 +296,8 @@ in the text; they decide which line is used:
 
 Step 3 of `remember` hands the content to a classifier and checks
 what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 replaces it; both are checked by the
+3.2 until the model of task 5.2 (ADR-0056) replaces it;
+both are checked by the
 same code, so one set of tests holds for both.
 
 Input:
@@ -646,7 +648,11 @@ Input:
 
 Steps (ADR-0013): find the item by its identifier in the own Pod;
 refuse, in this order, an item that fails a check of specification 1.1
-(`item-invalid`), is declined (`item-declined`), or has no topic
+(`item-invalid`), is declined (`item-declined`), lies in
+`/memory/private/` without `confirmation` because the owner put it
+there (`item-parked`: moved into a topic without readers, a later
+review before the first reader would see only items that meet a rule,
+so the owner's "keep it private" would be lost; ADR-0013), or has no topic
 (`item-without-topic`: giving it one is the owner's `kp item
 assign-topic`, ADR-0045); apply the checks of `remember`; an
 item from `/memory/private/` into a topic with readers always asks; a
@@ -657,6 +663,40 @@ of the target set the state again. An item moved into a topic on the list of sha
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
+
+Until the confirmation question exists (task 3.4), `promote` asks
+nothing: where it would ask, the item waits in `/memory/private/` with
+the target as its `topic` and `confirmation` `waiting`, as `remember`
+holds back; `asked` is `false`. The check before a write (step 4 of
+`remember`, ADR-0016) waits for task 5.3, as in `remember`. Like
+`remember`, it checks the item for secrets (every string it holds, at
+any depth and as it is, unknown keys and IRIs among them, and the tags
+together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
+container (`topic-folder-missing`), and reads the rules of ADR-0014
+from the values the item holds; it classifies nothing. An item with a
+`subject` counts as about another person, whatever `aboutOtherPerson`
+says, since without the owner's WebID invariant 11 of specification 1.1
+cannot be checked. A confirmed rule (a procedural item in a topic
+container) is refused with `item-is-rule`: holding it back would take
+it out of effect without the owner (ADR-0029, ADR-0052). An item that
+lies at two addresses (a rename or a move that stopped), or under the
+old name of a pending rename, is refused with `write-incomplete` and
+left as it is: ADR-0016 resolves two copies on the next run of the
+owner tool or the memory server, which the memory server does not do
+yet, and the copies of a pending rename are the owner tool's only
+(ADR-0041). A move writes the item at the target, reads it back, and
+only then deletes the old copy on the version read (ADR-0016); every
+write is conditional on that version, and an old copy that is gone or
+changed by then is not deleted and the call reports
+`write-incomplete`, never `stored`. An item
+that already lies in the target's container is left as it is, with its
+state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
+only an item that lands in a topic on the list of shared topics loses it.
+The text rendering is one sentence for where the item lies now ("Filed
+under product.", "Held back for product - waiting for your
+confirmation in the owner tool.", "Already in product, where it was
+released."), then the sentences of the warnings; the structured
+result also carries `notes`, as the other tools do.
 
 ## Tool descriptions
 
@@ -708,15 +748,17 @@ not cover (task 5.3, #137).
 
 | Code | When | State after |
 |---|---|---|
-| `secret-found` | `content` matches a pattern for secrets; the message names the kind, never the value (ADR-0032) | Nothing written |
+| `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item); the message names the kind, never the value (ADR-0032) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |
 | `item-without-topic` | `promote`: the item has no topic (ADR-0045) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
+| `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
+| `item-parked` | `promote`: the item lies in `/memory/private/` without `confirmation`, put there by the owner; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way; the message names the items (ADR-0016: two copies, never none) | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none) | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be
@@ -884,6 +926,12 @@ recall(query: "how do we merge", topics: ["work"])
   (alternative: write both and leave it to 5.3).
 - **Open, for task 5.2** (#115): nothing ties the facts to `content`;
   a model may leave a sentence out, and nothing reports it.
+- **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
+  thinking of `qwen3:14b` (ADR-0056) is switched off with `/no_think`
+  in the system prompt and `reasoning_effort: "none"` in the request,
+  and a `<think>` block that comes all the same is removed before the
+  answer is checked. The classifier of task 5.2 does the same, so that
+  such a block never reaches the check of the answer.
 - **Confirmed** (Lukas and Amelia, 2026-11-27, PR #155), for
   `recall`: with `topics`, an own item in `/memory/private/` counts by
   its own `topic`; proposed rules are counted, searched and limited
@@ -891,6 +939,40 @@ recall(query: "how do we merge", topics: ["work"])
   candidates; the cut item with its marker stays within
   `recall.maxResultChars`; a declined item that is not procedural is
   returned; an unknown parameter gets a message of its own.
+- **Confirmed** (Lukas, 2026-11-29, review of the pull request of
+  task 3.5, #92): until task 3.4 `promote` holds back instead of
+  asking; a held-back item that lay in another topic leaves it, since
+  a release covers one topic (ADR-0014) and the item now waits for the
+  target; a topic list that cannot be read makes every target
+  `topic-unknown` (alternative: hold the item back); an item already
+  in the target is returned unchanged (alternative: `topic-unknown` or
+  an error); an item at two addresses is refused with
+  `write-incomplete` (alternative: move the copy `recall` returns); a
+  confirmed rule is refused with the new code `item-is-rule`
+  (alternative: hold it back, which takes it out of effect); the
+  secret check runs on every string of the item; the text rendering
+  above; a held item keeps `prov:wasDerivedFrom`, so `kp item release`
+  into a topic on the list of shared topics has to drop it (invariant
+  9 of specification 1.1; 1.5 does not say so yet, Lukas's to fix); a
+  target without its container holds the item back; an old copy gone
+  before the delete is `write-incomplete`; an item the server sends
+  without an ETag is not moved. The refusals run in the order two
+  copies, `item-invalid`, `item-declined`, `item-parked`,
+  `item-without-topic`, `item-is-rule`, `secret-found`,
+  `topic-unknown`, then the old name of a pending rename
+  (`write-incomplete`).
+- **Decided** (Lukas, 2026-11-29, same review): an item in
+  `/memory/private/` without `confirmation` (one the owner parked) is
+  refused with the new code `item-parked` instead of being moved into
+  a topic without readers (ADR-0013's reason covers it, no ADR
+  change); a waiting item moves as before. A `subject` other than the
+  owner counts as about another person everywhere: the rule moves into
+  `meetsRule` of the core library with the owner's WebID, a start value
+  of the memory server; whichever of the pull requests of task 3.5 and
+  of sharing a topic merges second makes `promote` call `meetsRule`
+  (with `classifierMismatch`, as `remember` does) and drops its copy of
+  the rules. Until then `promote` counts any `subject` as another
+  person.
 - **Decided by both** (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
