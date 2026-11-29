@@ -1063,6 +1063,7 @@ const sharingCodes = new Set([
   "topic-folder-missing",
   "agent-of-another-grant",
   "no-version",
+  "removes-owner",
 ]);
 
 // The messages of the Errors table (specification 1.5) for the stops of
@@ -1101,6 +1102,8 @@ const stopMessages: Record<string, string> = {
     "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both.",
   "no-version":
     "A document came without a version, so nothing was changed on it; run the command again.",
+  "removes-owner":
+    "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written.",
 };
 
 function stopError(stop: ShareStop, retry?: string): CliError {
