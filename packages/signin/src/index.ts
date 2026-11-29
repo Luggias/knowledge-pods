@@ -26,6 +26,7 @@ import {
 import { readOwner, type Keychain } from "./keychain.js";
 import { clean, failure } from "./failure.js";
 import {
+  ownServers,
   renewing,
   type Connection,
   type RenewingConnection,
@@ -199,7 +200,12 @@ export async function signInWith(
     resourceOptional: true,
   });
   const first = await connect(credentials, source);
-  const connection = renewing(first, () => connect(credentials, source));
+  // A 401 signs in again only when it comes from the issuer's server
+  // or from the one the WebID lies on. Another server chooses its
+  // answers itself.
+  const connection = renewing(first, () => connect(credentials, source), {
+    renewsFor: ownServers(credentials.issuer, credentials.webId),
+  });
   // No spread: it would copy `renewalError` once instead of reading it.
   return {
     webId: credentials.webId,
