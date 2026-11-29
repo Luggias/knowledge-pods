@@ -158,19 +158,34 @@ async function publicTurtle(
 // http on this machine (as the start values, specification 1.5), and
 // only characters no shell reads, since the address is printed in a
 // command the owner may run.
-function acceptableAgent(iri: string): boolean {
+const onThisMachine = (url: URL) =>
+  ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+
+function acceptableAgent(iri: string, profile: string): boolean {
   if (!isWebId(iri) || !/^[A-Za-z0-9._~:/?#@%+=,-]+$/.test(iri)) return false;
   const url = new URL(iri);
-  return (
-    url.protocol === "https:" ||
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  );
+  // An agent on this machine only from a profile on this machine: a
+  // profile elsewhere cannot make the owner tool ask a local service.
+  if (onThisMachine(url)) return onThisMachine(new URL(profile));
+  return url.protocol === "https:";
 }
 
 // A name to show and keep: on one line, without control or direction
 // characters, and not longer than a name.
+// A lone half of a surrogate pair becomes U+FFFD, as UTF-8 would make
+// it on the way to the server.
+const wellFormed = (text: string) =>
+  text.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "\uFFFD",
+  );
+
 function cleanName(name: string): string | null {
-  const clean = printable(name.replace(/\s+/g, " ")).trim().slice(0, 200);
+  // Cut by characters, never inside one, so that what is written is
+  // what is read back.
+  const clean = [...printable(wellFormed(name).replace(/\s+/g, " ")).trim()]
+    .slice(0, 200)
+    .join("");
   return clean === "" ? null : clean;
 }
 
@@ -190,14 +205,22 @@ export async function readContactProfile(
     profile.filter(
       (q) => q.subject.value === id && q.predicate.value === predicate,
     );
-  const agents = [...new Set(of(`${ns.kp}defaultAgent`).map((q) => q.object))];
+  // The same agent stated twice is one statement (RDF).
+  const agents = [
+    ...new Map(
+      of(`${ns.kp}defaultAgent`).map((q) => [
+        `${q.object.termType}:${q.object.value}`,
+        q.object,
+      ]),
+    ).values(),
+  ];
   if (agents.length === 0) return { status: "no-default-agent" };
   const [agent] = agents;
   if (
     agents.length > 1 ||
     agent === undefined ||
     agent.termType !== "NamedNode" ||
-    !acceptableAgent(agent.value)
+    !acceptableAgent(agent.value, id)
   )
     return { status: "default-agent-unclear" };
   const names = [...of(`${ns.foaf}name`), ...of(`${ns.vcard}fn`)]
@@ -325,6 +348,21 @@ function parseBook(turtle: string, url: string): AddressBookEntry[] | null {
     .sort((a, b) => a.handle.localeCompare(b.handle));
 }
 
+/**
+ * Whether the address book has its place: `<kp>owner/`, which `kp init`
+ * creates only after the app folder's owner-only ACL (specification
+ * 1.2). Elsewhere the server would create it under whatever ACL the
+ * Pod's root has.
+ */
+export async function addressBookPlace(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<{ status: "ok" } | { status: "pod-not-set-up" } | Refusal> {
+  const owner = await read(fetchFn, `${kp}owner/`, { accept: turtleType });
+  if (owner.status === "not-found") return { status: "pod-not-set-up" };
+  return owner.status === "ok" ? { status: "ok" } : owner;
+}
+
 /** Reads the address book, owner only, with the version to write on. */
 export async function readAddressBook(
   fetchFn: typeof fetch,
@@ -433,13 +471,8 @@ export async function addContact(
       contact.defaultAgent === null ? null : webId(contact.defaultAgent),
   };
   const url = bookUrl(kp);
-  // Only in a Pod set up as specification 1.2 lays it out: elsewhere the
-  // server would create <kp>owner/ with whatever ACL the root has, not
-  // the owner-only one.
-  const app = await read(fetchFn, kp, { accept: turtleType });
-  if (app.status === "not-found")
-    return { status: "stopped", reason: "pod-not-set-up" };
-  if (app.status !== "ok") return { status: "stopped", reason: app.status };
+  const place = await addressBookPlace(fetchFn, kp);
+  if (place.status !== "ok") return { status: "stopped", reason: place.status };
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const book = await readAddressBook(fetchFn, kp);
     if (book.status === "invalid")

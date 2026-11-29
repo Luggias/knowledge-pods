@@ -634,9 +634,84 @@ test("a proposed handle is valid however many contacts share the name", () => {
     base,
     ...Array.from({ length: 120 }, (_, i) => `${base}-${(i + 2).toString()}`),
   ];
-  const proposed = proposeHandle(base, taken);
-  expect(proposed === null || /^[a-z][a-z0-9-]{0,39}$/.test(proposed)).toBe(
-    true,
-  );
-  expect(taken).not.toContain(proposed);
+  // Numbered on, the name cut so that the number fits in 40.
+  expect(proposeHandle(base, taken)).toBe(`${"a".repeat(36)}-100`);
+});
+
+// ---- from the second review of this branch
+
+test("a name cut at its length keeps whole characters, and is written and read back", async () => {
+  const kp = await appFolder();
+  const amelia = person(`${"x".repeat(199)}\u{1F600}y`);
+  const read = await readContactProfile(fetch, amelia.webId);
+  if (read.status !== "ok" || read.name === null) throw new Error("profile");
+  expect(read.name).toBe(`${"x".repeat(199)}\u{1F600}`);
+  expect(
+    await addContact(owner.fetch, {
+      kp,
+      contact: {
+        handle: "amelia",
+        name: read.name,
+        person: amelia.webId,
+        defaultAgent: amelia.agent,
+      },
+    }),
+  ).toEqual({ status: "added" });
+});
+
+test("a default agent stated twice is one default agent", async () => {
+  const amelia = person("Amelia Example", {
+    profile: (lines) => [...lines, lines[2] ?? ""],
+  });
+  expect(await readContactProfile(fetch, amelia.webId)).toMatchObject({
+    status: "ok",
+  });
+});
+
+test("a name is read without invisible characters", async () => {
+  const amelia = person("Ame​lia﻿ Example");
+  expect(await readContactProfile(fetch, amelia.webId)).toMatchObject({
+    name: "Amelia Example",
+  });
+});
+
+test("a profile on another machine may not name an agent on this one", async () => {
+  // The profile is read as if it lay on https://contact.example/.
+  const local = contactServer.url;
+  const remote: typeof fetch = (input, init) =>
+    fetch(
+      String(input instanceof Request ? input.url : input).replace(
+        "https://contact.example/",
+        local,
+      ),
+      init,
+    );
+  const amelia = person("Amelia Example");
+  const path = new URL(amelia.webId).pathname;
+  expect(
+    await readContactProfile(remote, `https://contact.example${path}#me`),
+  ).toEqual({ status: "default-agent-unclear" });
+});
+
+test("an app folder without its owner folder, as after a kp init that stopped, gets no address book", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const made = await owner.fetch(kp, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+  });
+  await made.body?.cancel();
+  expect(made.ok).toBe(true);
+  const amelia = person("Amelia Example");
+  expect(
+    await addContact(owner.fetch, {
+      kp,
+      contact: {
+        handle: "amelia",
+        name: amelia.name,
+        person: amelia.webId,
+        defaultAgent: amelia.agent,
+      },
+    }),
+  ).toEqual({ status: "stopped", reason: "pod-not-set-up" });
 });

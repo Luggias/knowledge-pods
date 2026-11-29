@@ -1786,9 +1786,11 @@ test("kp contact add without a terminal needs the default agent the owner checke
   // No decision without a terminal: exit 2, and the command that makes it.
   expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(2);
   expect(lastJson(h)).toMatchObject({ error: { code: "decision-needed" } });
-  // Quoted, so that what a profile names cannot be read by a shell.
-  expect(JSON.stringify(lastJson(h))).toContain(
-    `kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}'`,
+  // Quoted, so that what a profile names cannot be read by a shell, and
+  // on a line of its own, so that it can be pasted as it stands.
+  const message = (lastJson(h) as { error: { message: string } }).error.message;
+  expect(message.split("\n").at(-1)).toBe(
+    `  kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}'`,
   );
 
   // Another agent than the profile's is refused.
@@ -1943,4 +1945,65 @@ test("kp contact add for a contact whose profile names another default agent rep
     contacts: [{ defaultAgent: amelia.agent }],
   });
   await revoke(stored(h));
+});
+
+// ---- from the second review of this branch
+
+test("kp contact list on a Pod that is not set up says so, and an empty list says it is empty", async () => {
+  const bare = await ownerWithPod({ init: false });
+  expect(await run(["contact", "list", "--json"], bare.deps)).toBe(1);
+  expect(lastJson(bare)).toMatchObject({ error: { code: "pod-not-set-up" } });
+  const amelia = await contactPerson("Amelia Example");
+  expect(await run(["contact", "add", amelia.webId], bare.deps)).toBe(1);
+  // Nothing was asked before the Pod was found not set up.
+  expect(bare.asked).toHaveLength(2);
+  await revoke(stored(bare));
+
+  const h = await ownerWithPod();
+  expect(await run(["contact", "list"], h.deps)).toBe(0);
+  expect(h.err.at(-1)).toBe("No contacts.");
+  await revoke(stored(h));
+});
+
+test("kp contact add with a terminal asks for a handle when the name gives none, also with --confirm-default-agent", async () => {
+  const nameless = await contactPerson("42");
+  const h = await ownerWithPod({ answers: ["mia"] });
+
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        nameless.webId,
+        "--confirm-default-agent",
+        // The same address, written otherwise.
+        nameless.agent.replace("http://", "HTTP://"),
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "added", handle: "mia" });
+  expect(h.asked.at(-1)).toBe("plain: Handle: ");
+
+  // A handle given for a person entered already is named as not used.
+  expect(
+    await run(["contact", "add", nameless.webId, "--handle", "other"], h.deps),
+  ).toBe(0);
+  expect(h.err.at(-1)).toContain("--handle other was not used");
+  await revoke(stored(h));
+});
+
+test("kp contact add with an http WebID on another machine says https is needed", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  expect(
+    await run(
+      ["contact", "add", "http://remote.example/profile/card#me", "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  const error = (lastJson(h) as { error: { code: string; message: string } })
+    .error;
+  expect(error.code).toBe("usage");
+  expect(error.message).toContain("http only on this machine");
 });

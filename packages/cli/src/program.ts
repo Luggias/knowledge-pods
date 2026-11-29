@@ -27,6 +27,7 @@ import {
   printable,
   readIssuer,
   addContact,
+  addressBookPlace,
   isHandle,
   proposeHandle,
   readAddressBook,
@@ -757,6 +758,19 @@ const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 const refusalCode = (status: string) =>
   status === "unreachable" ? "server-unreachable" : "failed";
 
+// The address book's place exists, or the command stops before it asks
+// or writes anything.
+async function placeReady(fetchFn: typeof fetch, kp: string): Promise<void> {
+  const place = await addressBookPlace(fetchFn, kp);
+  if (place.status === "pod-not-set-up")
+    throw new CliError(
+      "pod-not-set-up",
+      "No /knowledge-pods/ in this Pod. Run `kp init`.",
+    );
+  if (place.status !== "ok")
+    throw new CliError(refusalCode(place.status), "The Pod cannot be read.");
+}
+
 async function contactAdd(
   deps: Deps,
   person: string,
@@ -777,7 +791,7 @@ async function contactAdd(
     if (error instanceof TypeError || error instanceof StartValuesError)
       throw new CliError(
         "usage",
-        "That is no http or https WebID an IRI may hold.",
+        "That is not a WebID kp reads: an https address (http only on this machine), without a character no IRI may hold.",
         2,
       );
     throw error;
@@ -802,10 +816,15 @@ async function contactAdd(
       profile.status,
       `The agent ${printable(profile.agent)} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
     );
-  if (
-    options.confirmDefaultAgent !== undefined &&
-    options.confirmDefaultAgent !== profile.defaultAgent
-  )
+  // The agent given, written as the profile writes addresses (a scheme
+  // or host in capitals is the same address).
+  const confirmed =
+    options.confirmDefaultAgent === undefined
+      ? undefined
+      : URL.canParse(options.confirmDefaultAgent)
+        ? new URL(options.confirmDefaultAgent).href
+        : options.confirmDefaultAgent;
+  if (confirmed !== undefined && confirmed !== profile.defaultAgent)
     throw new CliError(
       "default-agent-mismatch",
       `The profile names ${printable(profile.defaultAgent)} as the default agent, not the one given.`,
@@ -813,6 +832,8 @@ async function contactAdd(
 
   const session = await signInAsOwner(deps.keychain, owner);
   try {
+    // Before anything is asked: a Pod not set up gets no address book.
+    await placeReady(session.fetch, kp);
     const book = await readAddressBook(session.fetch, kp);
     if (book.status === "invalid")
       throw new CliError(
@@ -827,7 +848,9 @@ async function contactAdd(
     const contacts = book.status === "ok" ? book.contacts : [];
     const known = contacts.find((c) => c.person === profile.person);
     if (known !== undefined && known.defaultAgent === profile.defaultAgent) {
-      deps.err(`${known.handle} is a contact already.`);
+      deps.err(
+        `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
+      );
       return { result: { status: "exists", handle: known.handle }, exit: 0 };
     }
     if (known !== undefined) {
@@ -856,17 +879,19 @@ async function contactAdd(
         contacts.map((c) => c.handle),
       );
     let handle = proposed;
-    if (options.confirmDefaultAgent === undefined) {
+    if (confirmed === undefined) {
+      // The command on a line of its own, nothing after it, so that it
+      // can be pasted as it stands.
       if (!deps.interactive)
         throw new CliError(
           "decision-needed",
-          `Check the default agent, then run kp contact add ${shellWord(profile.person)} --confirm-default-agent ${shellWord(profile.defaultAgent)}${
+          `Check the default agent, then run:\n  kp contact add ${shellWord(profile.person)} --confirm-default-agent ${shellWord(profile.defaultAgent)}${
             options.handle !== undefined
               ? ` --handle ${options.handle}`
               : proposed === null
                 ? " --handle <handle>"
                 : ""
-          }.`,
+          }`,
           2,
         );
       if (options.handle === undefined) {
@@ -889,6 +914,13 @@ async function contactAdd(
           return { result: { status: "not-added" }, exit: 0 };
         }
       }
+    }
+    // The agent given, and no handle from the name: asked where it can.
+    if (handle === null && deps.interactive) {
+      const typed = (await deps.ask("Handle: ", false)).trim();
+      if (typed !== "" && !isHandle(typed))
+        throw new CliError("usage", handleRule, 2);
+      handle = typed === "" ? null : typed;
     }
     if (handle === null)
       throw new CliError(
@@ -965,6 +997,7 @@ async function contactList(
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
   const session = await signInAsOwner(deps.keychain, webId);
   try {
+    await placeReady(session.fetch, kp);
     const book = await readAddressBook(session.fetch, kp);
     if (book.status === "invalid")
       throw new CliError(
@@ -977,6 +1010,7 @@ async function contactList(
         "The address book cannot be read.",
       );
     const contacts = book.status === "ok" ? book.contacts : [];
+    if (!json && contacts.length === 0) deps.err("No contacts.");
     if (!json)
       for (const c of contacts)
         deps.out(
