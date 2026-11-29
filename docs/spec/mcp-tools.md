@@ -611,6 +611,22 @@ topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`.
 
+Until the confirmation question exists (task 3.4), `promote` asks
+nothing: where it would ask, the item waits in `/memory/private/` with
+the target as its `topic` and `confirmation` `waiting`, as `remember`
+holds back; `asked` is `false`. Like `remember`, it checks the item's
+`content` for secrets (an item entered by hand was never checked,
+ADR-0032), holds back an item whose target has no container
+(`topic-folder-missing`), and reads the rules of ADR-0014 from the
+values the item holds; it classifies nothing. An item that already
+lies in the target's container is left as it is, with its state. Of
+two copies of an item, the one in `/memory/private/` is the one moved.
+The text rendering is one sentence for where the item lies now ("Filed
+under product.", "Held back for product - waiting for your
+confirmation in the owner tool.", "Already in product, released for
+its readers."), then the sentences of the warnings; the structured
+result also carries `notes`, as the other tools do.
+
 ## Tool descriptions
 
 The text the model sees, in full. They are a soft guardrail; the rules
@@ -844,6 +860,16 @@ recall(query: "how do we merge", topics: ["work"])
   candidates; the cut item with its marker stays within
   `recall.maxResultChars`; a declined item that is not procedural is
   returned; an unknown parameter gets a message of its own.
+- **Derived, to confirm** (task 3.5, #92; to confirm by Lukas in the
+  review of its pull request): until task 3.4 `promote` holds back
+  instead of asking; a held-back item that lay in another topic leaves
+  it, since a release covers one topic (ADR-0014) and the item now
+  waits for the target; a topic list that cannot be read makes every
+  target `topic-unknown` (alternative: hold the item back); an item
+  already in the target is returned unchanged (alternative:
+  `topic-unknown` or an error); the copy in `/memory/private/` is the
+  one moved, as `recall` returns it; the secret check runs on the
+  item's content; the text rendering above.
 - **Open, to decide by both** (review of PR #155): `recall` fetches
   every own container also when `topics` is given, and narrows after
   it has dropped the items that are not valid, because the item that

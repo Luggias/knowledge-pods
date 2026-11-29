@@ -1,0 +1,448 @@
+// `promote` against the local Solid server (task 3.5; specification 1.4,
+// "promote"; ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0030,
+// ADR-0045).
+import { itemContext, list, read, write } from "@knowledge-pods/core";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import { promote, type PromoteContext } from "./promote.js";
+
+const base = inject("solidServerUrl");
+const { owner } = inject("solidAccounts");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let session: Session;
+
+beforeAll(async () => {
+  session = await signedIn(owner);
+});
+afterAll(async () => {
+  await session.close();
+});
+
+const agent = "https://pod.example/julia/knowledge-pods/agents/default#id";
+const topicsTtl = `@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<#work> a kp:Topic ; kp:topicIdentifier "work" ; rdfs:label "Work" .
+<#product> a kp:Topic ; kp:topicIdentifier "product" ; rdfs:label "Product" .
+<#health> a kp:Topic ; kp:topicIdentifier "health" ; rdfs:label "Health" .
+<#family> a kp:Topic ; kp:topicIdentifier "family" ; kp:renamedTo <#relatives> .
+<#relatives> a kp:Topic ; kp:topicIdentifier "relatives" ; rdfs:label "Relatives" .
+`;
+const shared = (...topics: string[]) =>
+  `@prefix kp: <https://knowledge-pods.example/vocab#> .
+${topics.length === 0 ? "" : `<> kp:sharedTopic ${topics.map((t) => `"${t}"`).join(", ")} .`}
+`;
+const privacy = (alwaysAsk: string[] = []) =>
+  `---\nconfidence_threshold: 0.7\nalways_ask: [${alwaysAsk.join(", ")}]\n---\n\n## My data\n`;
+
+interface Pod {
+  sharedTopics?: string;
+  privacyMd?: string;
+  topics?: string | null;
+  /** The topic containers that exist; by default all of the list. */
+  folders?: string[];
+}
+
+/** A fresh app folder with the settings documents given. */
+async function setUp(pod: Pod = {}): Promise<string> {
+  const kp = `${base}owner/promote-test-${crypto.randomUUID()}/`;
+  const docs: [string, string | null | undefined, string, string][] = [
+    ["topics.ttl", pod.topics, topicsTtl, "text/turtle"],
+    ["shared-topics.ttl", pod.sharedTopics, shared(), "text/turtle"],
+    ["privacy.md", pod.privacyMd, privacy(), "text/markdown"],
+  ];
+  for (const [name, value, fallback, contentType] of docs) {
+    if (value === null) continue;
+    const done = await write(
+      session.fetch,
+      `${kp}settings/${name}`,
+      value ?? fallback,
+      { contentType },
+    );
+    expect(done.status).toBe("written");
+  }
+  for (const topic of pod.folders ?? [
+    "work",
+    "product",
+    "health",
+    "family",
+    "relatives",
+    "private",
+  ]) {
+    const made = await session.fetch(`${kp}memory/${topic}/`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: "",
+    });
+    await made.body?.cancel();
+    expect(made.ok).toBe(true);
+  }
+  return kp;
+}
+
+/** Writes an item into a container and returns its identifier. */
+async function store(
+  kp: string,
+  container: string,
+  values: Record<string, unknown> = {},
+): Promise<string> {
+  const uuid = crypto.randomUUID();
+  const item: Record<string, unknown> = {
+    "@context": itemContext,
+    "@id": "",
+    "@type": "MemoryItem",
+    identifier: `urn:uuid:${uuid}`,
+    memoryType: "semantic",
+    topic: container === "private" ? "work" : container,
+    content: "The release is planned for 3 March.",
+    tags: ["release"],
+    sensitivity: "low",
+    confidence: 0.9,
+    onwardSharing: "allowed",
+    aboutOtherPerson: false,
+    "prov:wasAttributedTo": agent,
+    "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+    ...values,
+  };
+  for (const key of Object.keys(item))
+    if (item[key] === undefined) delete item[key];
+  const done = await write(
+    session.fetch,
+    `${kp}memory/${container}/${uuid}.jsonld`,
+    JSON.stringify(item),
+    { contentType: "application/ld+json" },
+  );
+  expect(done.status).toBe("written");
+  return `urn:uuid:${uuid}`;
+}
+
+const context = (
+  kp: string,
+  values: Partial<PromoteContext> = {},
+): PromoteContext => ({
+  fetch: session.fetch,
+  appFolder: kp,
+  classifierMismatch: false,
+  ...values,
+});
+
+/** Where the item lies now: the containers that hold its file. */
+async function whereIs(kp: string, identifier: string): Promise<string[]> {
+  const file = `${identifier.slice("urn:uuid:".length)}.jsonld`;
+  const memory = `${kp}memory/`;
+  const containers = await list(session.fetch, memory);
+  if (containers.status !== "ok") throw new Error(containers.status);
+  const found: string[] = [];
+  for (const container of containers.members) {
+    const items = await list(session.fetch, container);
+    if (items.status === "ok" && items.members.includes(`${container}${file}`))
+      found.push(container.slice(memory.length, -1));
+  }
+  return found.sort();
+}
+
+async function itemAt(
+  kp: string,
+  container: string,
+  identifier: string,
+): Promise<Record<string, unknown>> {
+  const file = `${identifier.slice("urn:uuid:".length)}.jsonld`;
+  const result = await read(session.fetch, `${kp}memory/${container}/${file}`);
+  if (result.status !== "ok") throw new Error(result.status);
+  return JSON.parse(result.body) as Record<string, unknown>;
+}
+
+describe("promote, where an item goes", () => {
+  it("moves an item into a topic without readers, under the same identifier, and leaves no copy", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toEqual({
+      status: "ok",
+      output: {
+        identifier: id,
+        topic: "product",
+        state: "stored",
+        asked: false,
+        warnings: [],
+      },
+    });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+    const moved = await itemAt(kp, "product", id);
+    expect(moved.topic).toBe("product");
+    expect(moved.identifier).toBe(id);
+    expect(moved.content).toBe("The release is planned for 3 March.");
+  });
+
+  it("a move drops the release and the confirmation: a release covers one topic", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      releasedAt: "2026-11-21T10:00:00Z",
+    });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    const moved = await itemAt(kp, "product", id);
+    expect(moved.releasedAt).toBeUndefined();
+    expect(moved.confirmation).toBeUndefined();
+  });
+
+  it("an item from private into a topic with readers waits, whatever the rules say", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", {
+      topic: "work",
+      confirmation: "waiting",
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({
+      status: "ok",
+      output: { topic: "product", state: "waiting", asked: false },
+    });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+    const held = await itemAt(kp, "private", id);
+    expect(held.topic).toBe("product");
+    expect(held.confirmation).toBe("waiting");
+  });
+
+  it("an item from a topic into a topic with readers moves if it meets no rule", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work");
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it.each([
+    ["the target always asks", { privacyMd: privacy(["product"]) }, {}],
+    ["the item is sensitive", {}, { sensitivity: "medium" }],
+    ["the item is uncertain", {}, { confidence: 0.5 }],
+    ["the item is about another person", {}, { aboutOtherPerson: true }],
+    ["no classification is agreed", {}, {}, true],
+  ] as [string, Pod, Record<string, unknown>, boolean?][])(
+    "into a topic with readers, an item waits when %s",
+    async (_, pod, values, mismatch = false) => {
+      const kp = await setUp({ sharedTopics: shared("product"), ...pod });
+      const id = await store(kp, "work", values);
+
+      const result = await promote(
+        context(kp, { classifierMismatch: mismatch }),
+        { item: id, target: "product" },
+      );
+
+      expect(result).toMatchObject({ output: { state: "waiting" } });
+      expect(await whereIs(kp, id)).toEqual(["private"]);
+      expect((await itemAt(kp, "private", id)).topic).toBe("product");
+    },
+  );
+
+  it("a procedural item always waits, also in a topic without readers", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      memoryType: "procedural",
+      content: "Commits follow Conventional Commits.",
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("a list of shared topics that cannot be read makes every topic shared", async () => {
+    const kp = await setUp({ sharedTopics: "not turtle <<<" });
+    const id = await store(kp, "private", {
+      topic: "work",
+      confirmation: "waiting",
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
+  });
+
+  it("an item moved into a shared topic loses its provenance link", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      "prov:wasDerivedFrom": "https://example.org/conversation/1",
+    });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    expect(
+      (await itemAt(kp, "product", id))["prov:wasDerivedFrom"],
+    ).toBeUndefined();
+  });
+
+  it("an item moved into a topic without readers keeps its provenance link", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      "prov:wasDerivedFrom": "https://example.org/conversation/1",
+    });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    expect((await itemAt(kp, "product", id))["prov:wasDerivedFrom"]).toBe(
+      "https://example.org/conversation/1",
+    );
+  });
+
+  it("an item already in the target stays as it is", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "product", {
+      releasedAt: "2026-11-21T10:00:00Z",
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "released" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+    expect((await itemAt(kp, "product", id)).releasedAt).toBe(
+      "2026-11-21T10:00:00Z",
+    );
+  });
+
+  it("a target whose container is missing holds the item back and says so", async () => {
+    const kp = await setUp({ folders: ["work", "private"] });
+    const id = await store(kp, "work");
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({
+      output: { state: "waiting", warnings: ["topic-folder-missing"] },
+    });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("keeps a key the specification does not name (ADR-0047)", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", { note: "kept" });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    expect((await itemAt(kp, "product", id)).note).toBe("kept");
+  });
+});
+
+describe("promote, what it refuses", () => {
+  it("an identifier with no item is item-not-found", async () => {
+    const kp = await setUp();
+    expect(
+      await promote(context(kp), {
+        item: `urn:uuid:${crypto.randomUUID()}`,
+        target: "product",
+      }),
+    ).toMatchObject({ status: "error", code: "item-not-found" });
+  });
+
+  it("refuses in the order invalid, declined, without topic, and changes nothing", async () => {
+    const kp = await setUp();
+    const invalid = await store(kp, "work", {
+      confirmation: "declined",
+      releasedAt: "2026-11-21T10:00:00Z",
+    });
+    // A declined item has a topic (ADR-0045); one without would be
+    // invalid.
+    const declined = await store(kp, "private", {
+      confirmation: "declined",
+    });
+    const without = await store(kp, "private", {
+      confirmation: "waiting",
+      topic: undefined,
+    });
+
+    for (const [id, code] of [
+      [invalid, "item-invalid"],
+      [declined, "item-declined"],
+      [without, "item-without-topic"],
+    ] as const) {
+      const before = await whereIs(kp, id);
+      expect(
+        await promote(context(kp), { item: id, target: "product" }),
+      ).toMatchObject({ status: "error", code });
+      expect(await whereIs(kp, id)).toEqual(before);
+    }
+  });
+
+  it.each([
+    ["not on the list", "garden"],
+    ["the old name of a pending rename", "family"],
+  ])("a target %s is topic-unknown", async (_, target) => {
+    const kp = await setUp();
+    const id = await store(kp, "work");
+    expect(await promote(context(kp), { item: id, target })).toMatchObject({
+      status: "error",
+      code: "topic-unknown",
+    });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it("a topic list that cannot be read is topic-unknown: no target can be checked", async () => {
+    const kp = await setUp({ topics: "not turtle <<<" });
+    const id = await store(kp, "work");
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "topic-unknown" });
+  });
+
+  it("an item whose content holds a secret is secret-found, as in remember", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      content: `The staging ${"pass"}word: ${"hunter2-"}x9.`,
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it.each([
+    [{ item: "x", target: "product" }, "item"],
+    [{ item: `urn:uuid:${crypto.randomUUID()}`, target: "Product" }, "target"],
+    [{ item: `urn:uuid:${crypto.randomUUID()}`, target: "private" }, "target"],
+    [{ item: `urn:uuid:${crypto.randomUUID()}` }, "target"],
+  ] as [Record<string, unknown>, string][])(
+    "input outside its schema is invalid-input, naming the parameter",
+    async (input, parameter) => {
+      const kp = await setUp();
+      const result = await promote(context(kp), input);
+      expect(result).toMatchObject({ status: "error", code: "invalid-input" });
+      if (result.status === "error")
+        expect(result.message.startsWith(parameter)).toBe(true);
+    },
+  );
+
+  it("a parameter the schema does not name is invalid-input", async () => {
+    const kp = await setUp();
+    const result = await promote(context(kp), {
+      item: `urn:uuid:${crypto.randomUUID()}`,
+      target: "product",
+      readers: ["everyone"],
+    });
+    expect(result).toEqual({
+      status: "error",
+      code: "invalid-input",
+      message: "unknown parameter; the parameters are item, target",
+    });
+  });
+
+  it("an own Pod that does not answer is own-pod-unreachable", async () => {
+    const result = await promote(
+      {
+        fetch: () =>
+          Promise.reject(new TypeError("fetch failed", { cause: 1 })),
+        appFolder: `${base}owner/promote-test-${crypto.randomUUID()}/`,
+        classifierMismatch: false,
+      },
+      { item: `urn:uuid:${crypto.randomUUID()}`, target: "product" },
+    );
+    expect(result).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+  });
+});

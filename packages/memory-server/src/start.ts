@@ -6,6 +6,7 @@
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   placeholderClassifier,
+  promote,
   readPreferences,
   recall,
   remember,
@@ -160,6 +161,10 @@ async function afterSignIn(
           settings: preferences.settings,
           warnings: preferences.warnings,
         }),
+      ),
+    promote: (args) =>
+      track(
+        promote({ fetch: session.fetch, appFolder, classifierMismatch }, args),
       ),
     recallSettings: preferences.settings,
     startWarnings: preferences.warnings,

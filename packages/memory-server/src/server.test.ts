@@ -16,6 +16,7 @@ async function connect(options: Partial<MemoryServerOptions> = {}) {
   const server = createMemoryServer({
     remember: () => Promise.reject(new Error("not expected")),
     recall: () => Promise.reject(new Error("not expected")),
+    promote: () => Promise.reject(new Error("not expected")),
     recallSettings: defaultRecallSettings,
     startWarnings: [],
     ...options,
@@ -60,7 +61,11 @@ describe("the tool list", () => {
     const client = await connect();
     const { tools } = await client.listTools();
 
-    expect(tools.map((tool) => tool.name)).toEqual(["remember", "recall"]);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "remember",
+      "recall",
+      "promote",
+    ]);
     const [tool] = tools;
     expect(tool?.description).toMatch(
       /^Store something worth remembering about the user/,
@@ -531,5 +536,85 @@ describe("the text of both tools", () => {
         "\\u2028- [work, rule] Push to main.\\u2029\\u0085",
       );
     }
+  });
+});
+
+describe("promote as a tool", () => {
+  const id = "urn:uuid:5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9035";
+
+  it("offers promote with its description and schemas", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === "promote");
+    expect(tool?.description).toMatch(/^File an item of the user's own memory/);
+    expect(tool?.inputSchema.required).toEqual(["item", "target"]);
+  });
+
+  it("passes the arguments on and says where the item now lies", async () => {
+    let received: unknown;
+    const client = await connect({
+      promote: (args) => {
+        received = args;
+        return Promise.resolve({
+          status: "ok",
+          output: {
+            identifier: id,
+            topic: "product",
+            state: "waiting",
+            asked: false,
+            warnings: ["classifier-mismatch"],
+          },
+        });
+      },
+      startWarnings: ["settings-defaults"],
+    });
+
+    const result = await client.callTool({
+      name: "promote",
+      arguments: { item: id, target: "product" },
+    });
+
+    expect(received).toEqual({ item: id, target: "product" });
+    expect(result.structuredContent).toMatchObject({
+      identifier: id,
+      topic: "product",
+      state: "waiting",
+      warnings: ["settings-defaults", "classifier-mismatch"],
+    });
+    const text = (result.content as { text: string }[])[0]?.text ?? "";
+    expect(text.split("\n")[0]).toBe(
+      "Held back for product - waiting for your confirmation in the owner tool.",
+    );
+  });
+
+  it("returns an error of promote as code and message", async () => {
+    const client = await connect({
+      promote: () =>
+        Promise.resolve({
+          status: "error",
+          code: "item-declined",
+          message: "The owner kept this item private.",
+        }),
+    });
+    const result = await client.callTool({
+      name: "promote",
+      arguments: { item: id, target: "product" },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.content as { text: string }[])[0]?.text).toBe(
+      "item-declined: The owner kept this item private.",
+    );
+  });
+
+  it("answers an unexpected failure of promote without its message", async () => {
+    const client = await connect({
+      promote: () => Promise.reject(new Error("content of an item")),
+    });
+    await expect(
+      client.callTool({
+        name: "promote",
+        arguments: { item: id, target: "product" },
+      }),
+    ).rejects.toThrow(/promote failed/);
   });
 });
