@@ -166,9 +166,11 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
 
-- Good: no state and no command that asks nothing; a stopped first
-  reader is finished by the next `kp sync` or any command that changes
-  access.
+- Good: no state and no command that asks nothing, except for a grant
+  whose ACL grants only some of its addresses (a hand edit, or a
+  replaced agent not yet in effect), where `kp share add` runs a review
+  that the last step has already emptied; a stopped first reader is
+  finished by the next `kp sync` or any command that changes access.
 - Good: a grant directory names a topic as soon as a run completes the
   grant, so specification 1.2's invariant 6 (a grant directory names
   exactly the containers whose ACL grants its agent reading) no longer
@@ -234,7 +236,8 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 - Good: no review not finished and no command that asks nothing; the
   branch of `shareAdd` that stops without a terminal and the reporting
   of `review-unfinished` in `completeStopped` go.
-- Good: invariant 6 of specification 1.2 holds without exception.
+- Good: invariant 6 of specification 1.2 loses its exception for a
+  review not finished.
 - Bad: rests on two rules that were implicit until now (the ACL only
   after every decision; the last step selects as the second step
   does), which must be stated and tested.
