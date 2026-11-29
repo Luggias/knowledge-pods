@@ -481,8 +481,10 @@ can finish what a stopped one began and the entry can be counted.
   once and grants them, and a stop after step 3 is completed by any
   run; `kp share add` for a topic's first reader stopped during the
   review starts the review again at its step 1, and one stopped after
-  the ACL write is completed by any run only after the review's step 6
-  and then its step 1; `kp share remove` stopped after step 1, 2, 3 or
+  the ACL write gets the review's step 6 from any run, which then
+  reports it as `review-unfinished`, and is completed by `kp share add`
+  for that grant, in a terminal, after step 6 and the review again
+  from its step 1; `kp share remove` stopped after step 1, 2, 3 or
   4, then any run, lowers the entry by one (unless it is "readers not
   known"), takes the topic off the
   list if it was the last reader, and leaves the contact no grant and
@@ -537,10 +539,12 @@ it:
    record's grants (an entry "readers not known" passes), or the
    reader's grant is no longer `adding`, the review stops with exit 1,
    granting nothing. Otherwise
-   writes the ACL and the grant directories (specification 1.2) and
-   reads them back.
+   writes the ACL (specification 1.2) and reads it back.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
-   reports any item that arrived in between and meets a rule.
+   reports any item that arrived in between and meets a rule. Only
+   then are the grant directories written and read back
+   (specification 1.2), so that no reader's agent finds the topic
+   before.
 
 In the prototype the owner changes access from one device at a time
 (ADR-0044, Limits; Lukas, 2026-11-24). Two runs at once, for example a
