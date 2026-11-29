@@ -614,13 +614,24 @@ Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "releas
 Until the confirmation question exists (task 3.4), `promote` asks
 nothing: where it would ask, the item waits in `/memory/private/` with
 the target as its `topic` and `confirmation` `waiting`, as `remember`
-holds back; `asked` is `false`. Like `remember`, it checks the item's
-`content` for secrets (an item entered by hand was never checked,
-ADR-0032), holds back an item whose target has no container
-(`topic-folder-missing`), and reads the rules of ADR-0014 from the
-values the item holds; it classifies nothing. An item that already
-lies in the target's container is left as it is, with its state. Of
-two copies of an item, the one in `/memory/private/` is the one moved.
+holds back; `asked` is `false`. Like `remember`, it checks the item for
+secrets (its `content`, each tag, the tags together, and every string
+of a key this specification does not name; an item entered by hand was
+never checked, ADR-0032), holds back an item whose target has no
+container (`topic-folder-missing`), and reads the rules of ADR-0014
+from the values the item holds; it classifies nothing. An item with a
+`subject` counts as about another person, whatever `aboutOtherPerson`
+says, since without the owner's WebID invariant 11 of specification 1.1
+cannot be checked. A confirmed rule (a procedural item in a topic
+container) is refused with `item-is-rule`: holding it back would take
+it out of effect without the owner (ADR-0029, ADR-0052). An item that
+lies at two addresses (a rename or a move that stopped) is refused with
+`write-incomplete` and left as it is: only the owner tool resolves the
+copies (ADR-0016, ADR-0041). A move writes the item at the target,
+reads it back, and only then deletes the old copy (ADR-0016). An item
+that already lies in the target's container is left as it is, with its
+state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
+only an item that lands in a topic on the list of shared topics loses it.
 The text rendering is one sentence for where the item lies now ("Filed
 under product.", "Held back for product - waiting for your
 confirmation in the owner tool.", "Already in product, released for
@@ -684,8 +695,9 @@ not cover (task 5.3, #137).
 | `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |
 | `item-without-topic` | `promote`: the item has no topic (ADR-0045) | Unchanged |
 | `item-invalid` | `promote`: the item fails a check of specification 1.1 | Unchanged |
+| `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way; the message names the items (ADR-0016: two copies, never none) | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses; the message names the items (ADR-0016: two copies, never none) | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be
@@ -867,9 +879,12 @@ recall(query: "how do we merge", topics: ["work"])
   waits for the target; a topic list that cannot be read makes every
   target `topic-unknown` (alternative: hold the item back); an item
   already in the target is returned unchanged (alternative:
-  `topic-unknown` or an error); the copy in `/memory/private/` is the
-  one moved, as `recall` returns it; the secret check runs on the
-  item's content; the text rendering above.
+  `topic-unknown` or an error); an item at two addresses is refused
+  with `write-incomplete` (alternative: move the copy `recall`
+  returns); a confirmed rule is refused with the new code
+  `item-is-rule` (alternative: hold it back, which takes it out of
+  effect); a `subject` counts as another person; the secret check runs
+  on the content, the tags and unknown keys; the text rendering above.
 - **Open, to decide by both** (review of PR #155): `recall` fetches
   every own container also when `topics` is given, and narrows after
   it has dropped the items that are not valid, because the item that

@@ -18,6 +18,7 @@ import {
   remove,
   write,
   checkItem,
+  type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
 import { findSecret } from "./secrets.js";
@@ -82,33 +83,70 @@ const ownPodUnreachable = () =>
 
 class Unreachable extends Error {}
 
-// Where the item lies: the containers that hold its file, read in the
-// order private, then the topic containers by name. Of two copies (a
-// rename or a move that stopped half way, ADR-0016) the one in
-// `private` counts, as in `recall`.
+// Every copy of the item: the containers that hold its file, `private`
+// and the topic containers. Two copies are left by a rename or a move
+// that stopped half way; only the owner tool resolves them (ADR-0016,
+// ADR-0041), so `promote` touches neither.
 async function find(
   fetchFn: typeof fetch,
   memory: string,
   identifier: string,
-): Promise<{ container: string; body: string; etag: string | null } | null> {
+): Promise<{ container: string; body: string; etag: string | null }[]> {
   const folder = await list(fetchFn, memory);
-  if (folder.status === "not-found") return null;
+  if (folder.status === "not-found") return [];
   if (folder.status !== "ok") throw new Unreachable();
   const containers = folder.members
     .filter((member) => member.endsWith("/"))
     .map((member) => member.slice(memory.length, -1))
-    .filter((name) => name === "private" || isTopicIdentifier(name))
-    .sort((a, b) =>
-      a === "private" ? -1 : b === "private" ? 1 : a.localeCompare(b),
-    );
+    .filter((name) => name === "private" || isTopicIdentifier(name));
   const file = itemFileName(identifier);
+  const copies: { container: string; body: string; etag: string | null }[] = [];
   for (const container of containers) {
     const found = await read(fetchFn, `${memory}${container}/${file}`);
     if (found.status === "ok")
-      return { container, body: found.body, etag: found.etag };
-    if (found.status !== "not-found") throw new Unreachable();
+      copies.push({ container, body: found.body, etag: found.etag });
+    else if (found.status !== "not-found") throw new Unreachable();
   }
-  return null;
+  return copies;
+}
+
+// Every text of an item that could carry a secret: the content, each
+// tag and the tags together, as `remember` checks them, and every
+// string of a key the specification does not name (ADR-0047 keeps it).
+const named = new Set([
+  "@context",
+  "@id",
+  "@type",
+  "identifier",
+  "memoryType",
+  "topic",
+  "content",
+  "subject",
+  "tags",
+  "occurredAt",
+  "sensitivity",
+  "confidence",
+  "onwardSharing",
+  "aboutOtherPerson",
+  "confirmation",
+  "releasedAt",
+  "supersedes",
+  "invalidatedAt",
+  "prov:wasAttributedTo",
+  "prov:generatedAtTime",
+  "prov:wasDerivedFrom",
+]);
+function textsOf(item: MemoryItem): string[] {
+  const others = Object.entries(item)
+    .filter(([key]) => !named.has(key))
+    .flatMap(([, value]) => JSON.stringify(value) ?? "");
+  return [
+    item.content,
+    ...item.tags,
+    item.tags.join(" "),
+    item.tags.join(""),
+    ...others,
+  ];
 }
 
 /** Files the item `input.item` of the own Pod under `input.target`. */
@@ -138,17 +176,23 @@ export async function promote(
   const warnings: string[] = [];
 
   // The item, and the refusals in the order of specification 1.4.
-  let found: Awaited<ReturnType<typeof find>>;
+  let copies: Awaited<ReturnType<typeof find>>;
   try {
-    found = await find(fetchFn, memory, identifier);
+    copies = await find(fetchFn, memory, identifier);
   } catch (caught) {
     if (caught instanceof Unreachable) return ownPodUnreachable();
     throw caught;
   }
-  if (found === null)
+  const [found] = copies;
+  if (found === undefined)
     return error(
       "item-not-found",
       "No item with that identifier lies in the own Pod.",
+    );
+  if (copies.length > 1)
+    return error(
+      "write-incomplete",
+      `The item lies in ${copies.map((c) => c.container).join(" and ")}, left by a rename or a move that stopped; the owner tool resolves it, so nothing was moved: ${identifier}.`,
     );
   const source = `${memory}${found.container}/${itemFileName(identifier)}`;
   const checked = parseItem(found.body, source);
@@ -168,14 +212,27 @@ export async function promote(
       "item-without-topic",
       "The item has no topic; the owner gives it one with kp item assign-topic.",
     );
-  // The checks of `remember`: the content is checked for secrets again,
-  // since an item entered by hand never was (ADR-0032).
-  const secret = findSecret(item.content);
-  if (secret !== null)
+  // A confirmed rule stays where the owner put it: holding it back would
+  // take it out of effect without the owner (ADR-0029, ADR-0052).
+  if (
+    item.memoryType === "procedural" &&
+    found.container !== "private" &&
+    item.confirmation === undefined
+  )
     return error(
-      "secret-found",
-      `The item holds ${/^[AEIOU]/i.test(secret) ? "an" : "a"} ${secret}. Nothing was moved.`,
+      "item-is-rule",
+      "The item is a confirmed rule; only the owner moves it, with kp item move.",
     );
+  // The checks of `remember`: the item is checked for secrets again,
+  // since an item entered by hand never was (ADR-0032).
+  for (const text of textsOf(item)) {
+    const secret = findSecret(text);
+    if (secret !== null)
+      return error(
+        "secret-found",
+        `The item holds ${/^[AEIOU]/i.test(secret) ? "an" : "a"} ${secret}. Nothing was moved.`,
+      );
+  }
 
   // The settings, as `remember` reads them.
   const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
@@ -198,6 +255,7 @@ export async function promote(
         : "The topic list could not be read, so no target can be checked.",
     );
 
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
   // Already there: nothing to move, and the state stays as it is.
   if (found.container === target)
     return {
@@ -230,7 +288,6 @@ export async function promote(
         )
       : ({ status: "invalid" } as const);
   if (privacy.status !== "ok") warnings.push("privacy-unusable");
-  if (context.classifierMismatch) warnings.push("classifier-mismatch");
 
   // The rules of ADR-0014 on the values the item holds.
   const meetsRule =
@@ -239,7 +296,11 @@ export async function promote(
     privacy.alwaysAsk.includes(target) ||
     item.sensitivity !== "low" ||
     item.confidence < privacy.confidenceThreshold ||
-    item.aboutOtherPerson;
+    item.aboutOtherPerson ||
+    // Invariant 11 of specification 1.1: a `subject` that is not the
+    // owner makes the item about another person. Without the owner's
+    // WebID it cannot be told apart, so a `subject` counts as one.
+    item.subject !== undefined;
   // A topic on the list without its container: the server would make
   // it without an ACL of its own (as in `remember`).
   const folder = await aclAddress(fetchFn, `${memory}${target}/`);
@@ -252,13 +313,14 @@ export async function promote(
 
   // The moved item: the target as its topic, without the release and
   // the confirmation of before (a release covers one topic, ADR-0014),
-  // waiting if held, and without its provenance link where others read
-  // it (ADR-0030). Every other key stays (ADR-0047).
+  // waiting if held, and without its provenance link once it lies where
+  // others read it (ADR-0030); a held item keeps it until the owner
+  // decides. Every other key stays (ADR-0047).
   const moved: Record<string, unknown> = { ...item, topic: target };
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
-  if (shared) delete moved["prov:wasDerivedFrom"];
+  if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;
   const check = checkItem(moved, { address: destination });
@@ -286,8 +348,8 @@ export async function promote(
     );
   }
 
-  // A move writes first and deletes after (ADR-0016): two copies at
-  // worst, never none.
+  // A move writes first, reads the copy back, and deletes after
+  // (ADR-0016): two copies at worst, never none.
   const written = await write(fetchFn, destination, body, {
     contentType: "application/ld+json",
     ifNoneMatch: "*",
@@ -299,6 +361,12 @@ export async function promote(
       "A copy of the item already lies at the target; nothing was moved.",
     );
   }
+  const back = await read(fetchFn, destination);
+  if (back.status !== "ok" || back.body !== body)
+    return error(
+      "write-incomplete",
+      `The item was written to ${container} but could not be read back there, so its copy in ${found.container} stays: ${identifier}.`,
+    );
   const removed = await remove(fetchFn, source, {
     ...(found.etag === null ? {} : { ifMatch: found.etag }),
   });

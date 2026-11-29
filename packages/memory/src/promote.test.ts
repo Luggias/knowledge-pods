@@ -240,11 +240,12 @@ describe("promote, where an item goes", () => {
     },
   );
 
-  it("a procedural item always waits, also in a topic without readers", async () => {
+  it("a proposed rule always waits, also for a topic without readers", async () => {
     const kp = await setUp();
-    const id = await store(kp, "work", {
+    const id = await store(kp, "private", {
       memoryType: "procedural",
       content: "Commits follow Conventional Commits.",
+      confirmation: "waiting",
     });
 
     const result = await promote(context(kp), { item: id, target: "product" });
@@ -318,6 +319,87 @@ describe("promote, where an item goes", () => {
     expect(await whereIs(kp, id)).toEqual(["private"]);
   });
 
+  it("an item waiting in private moves into a topic without readers", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "private", {
+      topic: "work",
+      confirmation: "waiting",
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+    expect((await itemAt(kp, "product", id)).confirmation).toBeUndefined();
+  });
+
+  it("an item with a subject counts as about another person, also when it says otherwise", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      subject: "https://pod.example/lea/profile/card#me",
+      aboutOtherPerson: false,
+    });
+
+    const result = await promote(context(kp), { item: id, target: "product" });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("a held item keeps its provenance link until the owner decides", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", {
+      confirmation: "waiting",
+      "prov:wasDerivedFrom": "https://example.org/conversation/1",
+    });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    expect((await itemAt(kp, "private", id))["prov:wasDerivedFrom"]).toBe(
+      "https://example.org/conversation/1",
+    );
+  });
+
+  it.each([
+    [
+      "no classification is agreed",
+      { classifierMismatch: true },
+      {},
+      "classifier-mismatch",
+    ],
+    [
+      "privacy.md cannot be used",
+      {},
+      { privacyMd: "no front matter" },
+      "privacy-unusable",
+    ],
+  ] as [string, Partial<PromoteContext>, Pod, string][])(
+    "the result says so when %s, also for an item already in its target",
+    async (_, values, pod, warning) => {
+      const kp = await setUp(pod);
+      const moving = await store(kp, "work");
+      const staying = await store(kp, "product");
+
+      const moved = await promote(context(kp, values), {
+        item: moving,
+        target: "product",
+      });
+      expect(moved).toMatchObject({ status: "ok" });
+      if (moved.status === "ok")
+        expect(moved.output.warnings).toContain(warning);
+
+      if (warning === "classifier-mismatch") {
+        const stayed = await promote(context(kp, values), {
+          item: staying,
+          target: "product",
+        });
+        if (stayed.status === "ok")
+          expect(stayed.output.warnings).toContain(warning);
+        else throw new Error(stayed.code);
+      }
+    },
+  );
+
   it("keeps a key the specification does not name (ADR-0047)", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", { note: "kept" });
@@ -389,11 +471,72 @@ describe("promote, what it refuses", () => {
     ).toMatchObject({ status: "error", code: "topic-unknown" });
   });
 
+  it("a confirmed rule is not moved: holding it back would take it out of effect", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      memoryType: "procedural",
+      content: "Commits follow Conventional Commits.",
+    });
+
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "item-is-rule" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it.each([
+    ["a rename that is pending", "family", "relatives"],
+    ["a move that stopped", "work", "health"],
+    ["a confirmation that stopped", "private", "work"],
+  ])(
+    "an item at two addresses, left by %s, is not touched",
+    async (_, first, second) => {
+      const kp = await setUp({ sharedTopics: shared("work") });
+      const id = await store(kp, first, {
+        topic: first === "private" ? "work" : first,
+        ...(first === "private" ? { confirmation: "waiting" } : {}),
+      });
+      const uuid = id.slice("urn:uuid:".length);
+      const copy = await read(
+        session.fetch,
+        `${kp}memory/${first}/${uuid}.jsonld`,
+      );
+      if (copy.status !== "ok") throw new Error(copy.status);
+      const item = JSON.parse(copy.body) as Record<string, unknown>;
+      delete item.confirmation;
+      item.topic = second;
+      await write(
+        session.fetch,
+        `${kp}memory/${second}/${uuid}.jsonld`,
+        JSON.stringify(item),
+        { contentType: "application/ld+json" },
+      );
+
+      expect(
+        await promote(context(kp), { item: id, target: "product" }),
+      ).toMatchObject({ status: "error", code: "write-incomplete" });
+      expect(await whereIs(kp, id)).toEqual([first, second].sort());
+    },
+  );
+
   it("an item whose content holds a secret is secret-found, as in remember", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", {
       content: `The staging ${"pass"}word: ${"hunter2-"}x9.`,
     });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it.each([
+    ["a tag", { tags: [`sk-${"a".repeat(24)}`] }],
+    ["the tags together", { tags: ["sk-", "a".repeat(24)] }],
+    ["a key the specification does not name", { note: `sk-${"b".repeat(24)}` }],
+  ])("a secret in %s is secret-found too", async (_, values) => {
+    const kp = await setUp();
+    const id = await store(kp, "work", values);
     expect(
       await promote(context(kp), { item: id, target: "product" }),
     ).toMatchObject({ status: "error", code: "secret-found" });
