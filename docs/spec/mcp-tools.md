@@ -677,9 +677,10 @@ from the values the item holds; it classifies nothing. An item whose
 `subject` is not the owner counts as about another person, whatever
 `aboutOtherPerson` says (invariant 11 of specification 1.1,
 `meetsRule`). The owner is the person the agent's own document names
-in `prov:actedOnBehalfOf` (specification 1.3), never a start value; if
-that document cannot be read or names no single WebID, every `subject`
-counts as someone else. A confirmed rule (a procedural item in a topic
+in `prov:actedOnBehalfOf` (specification 1.3), never a start value,
+and it is read only for a shared target; if the agent lies outside
+`<kp>agents/`, or its document cannot be read or names no single
+WebID, every `subject` counts as someone else. A confirmed rule (a procedural item in a topic
 container) is refused with `item-is-rule`: holding it back would take
 it out of effect without the owner (ADR-0029, ADR-0052). An item that
 lies at two addresses (a rename or a move that stopped), or under the
@@ -970,8 +971,8 @@ recall(query: "how do we merge", topics: ["work"])
   a topic without readers (ADR-0013's reason covers it, no ADR
   change); a waiting item moves as before. A `subject` other than the
   owner counts as about another person everywhere: the rule moves into
-  `meetsRule` of the core library with the owner's WebID, a start value
-  of the memory server; whichever of the pull requests of task 3.5 and
+  `meetsRule` of the core library with the owner's WebID (first: a
+  start value of the memory server; superseded below); whichever of the pull requests of task 3.5 and
   of sharing a topic merges second makes `promote` call `meetsRule`
   (with `classifierMismatch`, as `remember` does) and drops its copy of
   the rules. Built in the pull request of sharing a topic (#203). The

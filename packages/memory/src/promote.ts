@@ -308,9 +308,18 @@ export async function promote(
   // The rules of ADR-0014 on the values the item holds (core, as for
   // `remember` and the review), and a classification that differs from
   // the Pod's, as for `remember`.
+  // The owner, only where the rules decide something (a shared target
+  // and an item with a subject), and only from an agent of this Pod: an
+  // agent elsewhere could name anyone (#203).
+  const agent = context.agent;
   const owner =
-    item.subject !== undefined && context.agent !== undefined
-      ? await ownerOfAgent(fetchFn, context.agent)
+    shared &&
+    item.subject !== undefined &&
+    agent !== undefined &&
+    URL.canParse(agent) &&
+    new URL(agent).href === agent &&
+    agent.startsWith(`${kp}agents/`)
+      ? await ownerOfAgent(fetchFn, agent)
       : undefined;
   const meetsRule =
     context.classifierMismatch || meetsAnyRule(item, target, privacy, owner);

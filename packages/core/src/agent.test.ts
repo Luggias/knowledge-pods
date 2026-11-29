@@ -76,3 +76,36 @@ test("an owner that is no WebID as the URL parser writes it is no owner", async 
   );
   expect(await ownerOfAgent(owner.fetch, id)).toBeUndefined();
 });
+
+// Answers no Solid server gives in the tests: a stub fetch.
+const answering =
+  (response: () => Response): typeof fetch =>
+  () =>
+    Promise.resolve(response());
+const agentId = "https://pod.example/kp/knowledge-pods/agents/default#id";
+const named = `${prov}\n<#id> prov:actedOnBehalfOf <https://pod.example/kp/profile/card#me> .`;
+
+test("a redirect, a network failure or Turtle under another type names no owner", async () => {
+  const redirect = answering(
+    () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://elsewhere.example/agent" },
+      }),
+  );
+  expect(await ownerOfAgent(redirect, agentId)).toBeUndefined();
+  const failing: typeof fetch = () =>
+    Promise.reject(new TypeError("fetch failed"));
+  expect(await ownerOfAgent(failing, agentId)).toBeUndefined();
+  const plain = answering(
+    () => new Response(named, { headers: { "content-type": "text/plain" } }),
+  );
+  expect(await ownerOfAgent(plain, agentId)).toBeUndefined();
+  // The same document as Turtle does name the owner.
+  const turtle = answering(
+    () => new Response(named, { headers: { "content-type": "text/turtle" } }),
+  );
+  expect(await ownerOfAgent(turtle, agentId)).toBe(
+    "https://pod.example/kp/profile/card#me",
+  );
+});
