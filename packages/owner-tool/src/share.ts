@@ -8,6 +8,7 @@
 // read back, so the entry in the list of shared topics never names fewer
 // people than read (ADR-0044, invariant 1).
 import {
+  isTopicIdentifier,
   itemFileName,
   list,
   meetsRule,
@@ -342,12 +343,15 @@ async function aclState(
 // Who reads once `leaving` is out of the ACL: with nobody left in the
 // topic's own ACL it is deleted, and what memory/.acl grants reads.
 function readersAfter(state: AclState, leaving: Set<string>): Readers {
+  // Without an ACL of its own nothing was written: memory/.acl grants
+  // what it granted.
+  if (state.own === null) return state.inherited;
   const left: Readers = {
     others: state.others.filter((a) => !leaving.has(a)),
     forced: state.forced.filter((a) => !leaving.has(a)),
     foreign: state.foreign,
   };
-  return state.own !== null && isNobody(left) ? state.inherited : left;
+  return isNobody(left) ? state.inherited : left;
 }
 
 // Writes the topic's ACL. One that exists is changed and keeps what the
@@ -620,6 +624,8 @@ async function readItem(
   fetchFn: typeof fetch,
   at: ItemAddress,
 ): Promise<StoredItem | { status: "not-found" } | ShareStop> {
+  if (!isTopicIdentifier(at.topic) || at.topic === "private")
+    throw new TypeError(`${at.topic} is no topic an item is shared from`);
   const url = `${topicFolder(at.kp, at.topic)}${itemFileName(at.identifier)}`;
   const got = await read(fetchFn, url, { accept: jsonLd });
   if (got.status === "not-found") return { status: "not-found" };
@@ -707,6 +713,9 @@ async function moveToPrivate(
   const moved: MemoryItem = { ...stored.item, confirmation };
   delete moved.releasedAt;
   const target = `${kp}memory/private/${itemFileName(stored.item.identifier)}`;
+  // Moved onto itself, the delete below would remove the only copy.
+  if (stored.url === target)
+    return stopped("keep-private", { status: "already-private" });
   const body = JSON.stringify(moved);
   const written = await write(fetchFn, target, body, {
     contentType: jsonLd,
@@ -825,6 +834,85 @@ async function recordMissing(
   return null;
 }
 
+// The review before the first reader, steps 2 to 5 (ADR-0014): items
+// that meet a rule and are not released go to `decide`, declined ones
+// first; then the list must still name the topic and the grant still be
+// `adding`. Null when it is done and the ACL may grant the contact.
+async function review(
+  fetchFn: typeof fetch,
+  target: ShareTarget & {
+    decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>;
+  },
+  result: { released: number; keptPrivate: number },
+): Promise<ShareAddResult | null> {
+  // Review steps 2 to 4: items that meet a rule and are not released.
+  const found = await pendingItems(fetchFn, target.kp, target.topic);
+  if ("status" in found) return found;
+  // Nothing that is no item passes the review unasked (fail closed).
+  if (found.strays.length > 0)
+    return stopped("review", { status: "not-an-item" });
+  const pending = found.pending;
+  if (pending.length > 0) {
+    if (target.decide === undefined)
+      return {
+        status: "decision-needed",
+        items: pending.map((p) => p.item.identifier).sort(),
+      };
+    const decisions = await target.decide(
+      pending.map((p) => ({
+        identifier: p.item.identifier,
+        content: p.item.content,
+        sensitivity: p.item.sensitivity,
+      })),
+    );
+    const decided = (p: StoredItem, decision: Decision) =>
+      decisions[p.item.identifier] === decision;
+    // Anything but an answer of the two leaves the item open.
+    const open = pending.filter(
+      (p) => !decided(p, "release") && !decided(p, "keep-private"),
+    );
+    // Declined items go first, before any release (ADR-0014 step 3).
+    for (const p of pending.filter((p) => decided(p, "keep-private"))) {
+      const moved = await moveToPrivate(fetchFn, target.kp, p, "declined");
+      if (moved.status !== "moved") return moved;
+      result.keptPrivate += 1;
+    }
+    for (const p of pending.filter((p) => decided(p, "release"))) {
+      const done = await release(fetchFn, p);
+      if (done.status !== "released") return done;
+      result.released += 1;
+    }
+    if (open.length > 0)
+      return {
+        status: "decision-needed",
+        items: open.map((p) => p.item.identifier).sort(),
+      };
+  }
+  // Review step 5: the list still names the topic, and the grant is
+  // still `adding`.
+  const listed = await readSharedTopicsList(fetchFn, target.kp);
+  if (listed.status === "invalid" || listed.status === "none")
+    return stopped("review", { status: `list-${listed.status}` });
+  if (listed.status !== "ok") return stopped("review", listed);
+  const record = await readSharingRecord(fetchFn, target.kp);
+  if (record.status === "invalid")
+    return stopped("review", { status: "record-invalid" });
+  if (record.status === "none")
+    return stopped("review", { status: "record-missing" });
+  if (record.status !== "ok") return stopped("review", record);
+  const entry = listed.entries.find((e) => e.topic === target.topic);
+  const still = record.grants.find((g) => sameGrant(g, target));
+  if (
+    entry === undefined ||
+    still?.state !== "adding" ||
+    (entry.individual !== null &&
+      entry.individual <
+        record.grants.filter((g) => g.topic === target.topic).length)
+  )
+    return stopped("review", { status: "review-changed" });
+  return null;
+}
+
 /**
  * Shares `topic` with a contact (`kp share add --contact`). For the
  * topic's first reader, the review before the first reader runs between
@@ -921,71 +1009,8 @@ export async function shareAdd(
 
   if (!aclGrants) {
     if (firstReader) {
-      // Review steps 2 to 4: items that meet a rule and are not released.
-      const found = await pendingItems(fetchFn, target.kp, target.topic);
-      if ("status" in found) return found;
-      // Nothing that is no item passes the review unasked (fail closed).
-      if (found.strays.length > 0)
-        return stopped("review", { status: "not-an-item" });
-      const pending = found.pending;
-      if (pending.length > 0) {
-        if (target.decide === undefined)
-          return {
-            status: "decision-needed",
-            items: pending.map((p) => p.item.identifier).sort(),
-          };
-        const decisions = await target.decide(
-          pending.map((p) => ({
-            identifier: p.item.identifier,
-            content: p.item.content,
-            sensitivity: p.item.sensitivity,
-          })),
-        );
-        const decided = (p: StoredItem, decision: Decision) =>
-          decisions[p.item.identifier] === decision;
-        // Anything but an answer of the two leaves the item open.
-        const open = pending.filter(
-          (p) => !decided(p, "release") && !decided(p, "keep-private"),
-        );
-        // Declined items go first, before any release (ADR-0014 step 3).
-        for (const p of pending.filter((p) => decided(p, "keep-private"))) {
-          const moved = await moveToPrivate(fetchFn, target.kp, p, "declined");
-          if (moved.status !== "moved") return moved;
-          result.keptPrivate += 1;
-        }
-        for (const p of pending.filter((p) => decided(p, "release"))) {
-          const done = await release(fetchFn, p);
-          if (done.status !== "released") return done;
-          result.released += 1;
-        }
-        if (open.length > 0)
-          return {
-            status: "decision-needed",
-            items: open.map((p) => p.item.identifier).sort(),
-          };
-      }
-      // Review step 5: the list still names the topic, and the grant is
-      // still `adding`.
-      const listed = await readSharedTopicsList(fetchFn, target.kp);
-      if (listed.status === "invalid" || listed.status === "none")
-        return stopped("review", { status: `list-${listed.status}` });
-      if (listed.status !== "ok") return stopped("review", listed);
-      const record = await readSharingRecord(fetchFn, target.kp);
-      if (record.status === "invalid")
-        return stopped("review", { status: "record-invalid" });
-      if (record.status === "none")
-        return stopped("review", { status: "record-missing" });
-      if (record.status !== "ok") return stopped("review", record);
-      const entry = listed.entries.find((e) => e.topic === target.topic);
-      const still = record.grants.find((g) => sameGrant(g, target));
-      if (
-        entry === undefined ||
-        still?.state !== "adding" ||
-        (entry.individual !== null &&
-          entry.individual <
-            record.grants.filter((g) => g.topic === target.topic).length)
-      )
-        return stopped("review", { status: "review-changed" });
+      const reviewed = await review(fetchFn, target, result);
+      if (reviewed !== null) return reviewed;
     }
 
     // Step 3: the ACL grants the contact's WebID and agents.
@@ -999,14 +1024,21 @@ export async function shareAdd(
   }
 
   // Review step 6, also when a stopped first reader is completed: what
-  // arrived meanwhile and meets a rule is moved away first. The review
-  // "again from its step 1" that specification 1.5 asks for then finds
-  // nothing to ask: what it decided is released or private, and step 6
-  // moved every other item that meets a rule.
+  // arrived meanwhile and meets a rule is moved away first, before any
+  // grant directory names the topic.
   if (firstReader) {
     const moved = await moveArrivals(fetchFn, target.kp, target.topic);
     if (typeof moved !== "number") return moved;
     result.movedAway = moved;
+    // A first reader the ACL granted before this run: then the review
+    // again from its step 1, where it can ask; without a terminal the
+    // run stops here, the reader reading (ADR-0054).
+    if (aclGrants) {
+      if (target.decide === undefined)
+        return stopped("review", { status: "review-unfinished" });
+      const reviewed = await review(fetchFn, target, result);
+      if (reviewed !== null) return reviewed;
+    }
   }
 
   // Step 4: the grant directory of each of the contact's agents.
@@ -1098,10 +1130,22 @@ export async function shareRemove(
       (g) =>
         g.topic === target.topic && (g.person === a || g.agents.includes(a)),
     );
-  const unknown = state.others.filter((a) => !known.has(a) && !namedByGrant(a));
-  const checked = await Promise.all(
-    unknown.map(async (a) => ({ agent: a, actsFor: await actingFor(a) })),
-  );
+  // Only the topic's own ACL is the owner tool's to change: what a topic
+  // without one inherits from memory/.acl stays, and keeps counting.
+  const unknown =
+    state.own === null
+      ? []
+      : state.others.filter((a) => !known.has(a) && !namedByGrant(a));
+  // At most this many documents at once.
+  const checked: { agent: string; actsFor: string[] | null }[] = [];
+  for (let i = 0; i < unknown.length; i += 8)
+    checked.push(
+      ...(await Promise.all(
+        unknown
+          .slice(i, i + 8)
+          .map(async (a) => ({ agent: a, actsFor: await actingFor(a) })),
+      )),
+    );
   const agentNotChecked = checked
     .filter((c) => c.actsFor === null)
     .map((c) => c.agent)
@@ -1119,10 +1163,11 @@ export async function shareRemove(
   }
   const after = readersAfter(state, extra);
 
-  // Step 3: the grant directories of the contact's agents only; any
-  // other agent's directory is not this contact's to write.
+  // Step 3: the grant directories of the agents the grant and the
+  // address book name for the contact; any other agent's directory names
+  // another person as its reader and is not this removal's to write.
   const directories = [
-    ...new Set([...target.contact.agents, ...(own?.agents ?? []), ...theirs]),
+    ...new Set([...target.contact.agents, ...(own?.agents ?? [])]),
   ].filter((a) => a !== person && isWebId(a));
   for (const agent of directories) {
     const directory = await changeDirectory(
@@ -1208,6 +1253,18 @@ export interface StoppedDone {
   recordUnusable: boolean;
 }
 
+// A grant a hand edit made that no command could have written (the
+// owner as its contact) is reported, and the run goes on with the next.
+async function guarded<T>(run: () => Promise<T>): Promise<T | ShareStop> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof TypeError)
+      return stopped("record", { status: "grant-invalid" });
+    throw error;
+  }
+}
+
 async function readGrants(
   fetchFn: typeof fetch,
   kp: string,
@@ -1255,7 +1312,7 @@ export async function completeStopped(
     agentNotChecked: [],
     recordUnusable: false,
   };
-  const unusable = { ...done, recordUnusable: true };
+  const unusable = (): StoppedDone => ({ ...done, recordUnusable: true });
   const skipped = (g: Grant) =>
     options.except?.some((e) => e.topic === g.topic && e.person === g.person) ??
     false;
@@ -1271,9 +1328,9 @@ export async function completeStopped(
   });
 
   const first = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(first)) return unusable;
+  if (!Array.isArray(first)) return unusable();
   for (const g of first.filter((g) => g.state === "removing" && !skipped(g))) {
-    const removed = await shareRemove(fetchFn, targetOf(g));
+    const removed = await guarded(() => shareRemove(fetchFn, targetOf(g)));
     if (removed.status === "removed") {
       done.completed += 1;
       done.agentNotChecked.push(...removed.agentNotChecked);
@@ -1286,7 +1343,7 @@ export async function completeStopped(
   // whose ACL does not grant its WebID (a hand edit): it reads nothing,
   // and only `kp share add` gives it back.
   const second = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(second)) return unusable;
+  if (!Array.isArray(second)) return unusable();
   const listed = await listedTopics(fetchFn, options.kp);
   const notInEffect = new Set<string>();
   const granted = second.filter((g) => g.state === "granted" && !skipped(g));
@@ -1319,7 +1376,7 @@ export async function completeStopped(
   }
 
   const grants = await readGrants(fetchFn, options.kp);
-  if (!Array.isArray(grants)) return unusable;
+  if (!Array.isArray(grants)) return unusable();
   const shared = await readSharedTopicsList(fetchFn, options.kp);
   for (const g of grants.filter((g) => g.state === "adding" && !skipped(g))) {
     const state = await aclState(fetchFn, targetOf(g));
@@ -1328,7 +1385,21 @@ export async function completeStopped(
       continue;
     }
     const named = [g.person, ...g.agents];
+    const onList =
+      shared.status === "ok" && shared.entries.some((e) => e.topic === g.topic);
     if (!named.every((r) => state.readers.includes(r))) {
+      // A WebID that reads already, as a first reader: what arrived is
+      // moved away first (review step 6).
+      if (
+        state.readers.includes(g.person) &&
+        isFirstReader(grants, targetOf(g), state, onList)
+      ) {
+        const moved = await moveArrivals(fetchFn, options.kp, g.topic);
+        if (typeof moved !== "number") {
+          done.stops.push({ ...nameOf(g), stop: moved });
+          continue;
+        }
+      }
       // Not in effect: no grant directory names the topic for it.
       let stop: ShareStop | null = null;
       for (const agent of g.agents.filter(isWebId)) {
@@ -1345,8 +1416,6 @@ export async function completeStopped(
       else done.additionUnfinished.push(nameOf(g));
       continue;
     }
-    const onList =
-      shared.status === "ok" && shared.entries.some((e) => e.topic === g.topic);
     if (isFirstReader(grants, targetOf(g), state, onList)) {
       const moved = await moveArrivals(fetchFn, options.kp, g.topic);
       if (typeof moved !== "number")
@@ -1354,7 +1423,7 @@ export async function completeStopped(
       else done.reviewUnfinished.push(nameOf(g));
       continue;
     }
-    const added = await shareAdd(fetchFn, targetOf(g));
+    const added = await guarded(() => shareAdd(fetchFn, targetOf(g)));
     if (added.status === "shared") done.completed += 1;
     else
       done.stops.push({

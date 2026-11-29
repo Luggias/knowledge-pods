@@ -230,7 +230,9 @@ function canonical(turtle: string, base: string): string | null {
   }
   // Blank nodes get labels of their own on every parse; they are named
   // by the order in which they first appear in the statements sorted
-  // without them, so that the same document compares equal.
+  // without them. Equal results mean the same statements; a server that
+  // reorders blank nodes alike in all else can make an equal document
+  // compare unequal, which reads as not confirmed and is safe.
   const key = (t: Quad["subject"] | Quad["object"]) =>
     t.termType === "BlankNode" ? "_" : `${t.termType}:${t.value}`;
   const labels = new Map<string, string>();
@@ -431,7 +433,18 @@ export async function editTopicAcl(
       .map((q) => q.object.value),
   );
   const fresh = adding.filter((a) => !named.has(a));
-  if (fresh.length > 0 && !readOnly(kept, individual, topic, acl))
+  // A reader another block names already would keep what that block
+  // grants besides reading.
+  const elsewhere = kept.some(
+    (q) =>
+      q.predicate.equals(agent) &&
+      !q.subject.equals(individual) &&
+      adding.includes(q.object.value),
+  );
+  if (
+    fresh.length > 0 &&
+    (elsewhere || !readOnly(kept, individual, topic, acl))
+  )
     return { status: "individual-block-differs" };
   const next =
     hasBlock || fresh.length === 0
