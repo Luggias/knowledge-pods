@@ -133,6 +133,12 @@ Decided in ADR-0015.
 3. Owner tool: moves confirmed items to their topic container and marks
    them released; marks declined items.
 
+The proposed ADR-0058 adds ready items: waiting items of a topic in
+`always_ask` that were accepted in the conversation. The owner tool
+shows them apart, as accepted in the conversation and not checked, and
+releases or declines each as any waiting item; this flow follows once
+it is accepted.
+
 ## Replacing, withdrawing, deleting
 
 Decided in ADR-0016, amended by ADR-0029 and ADR-0052.

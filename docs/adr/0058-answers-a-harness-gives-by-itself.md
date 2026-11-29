@@ -157,6 +157,11 @@ The rules that hold instead:
   the harness answering by itself; what it leaves open is under
   "Limits". Claude Code keeps the first way in all three variants
   tested in task 2.3 (terminal, `claude -p`, desktop app).
+  **Assumption:** this rests on the variants not tested, or tested
+  once, not answering `accept` by themselves either: the VS Code
+  extension (not tested) and the desktop app (one call). To be
+  confirmed by #26; if one of them does, the rule switches the first
+  way off for Claude Code.
 - **Agents do not write Claude Code's settings files.** The project's
   permission rules (`.claude/settings.json`) forbid agents to write
   `.claude/settings*.json`, so that an agent working in this
@@ -177,7 +182,8 @@ On acceptance of this ADR, the status of ADR-0015 becomes `accepted,
 amended by ADR-0058`, that of ADR-0011 `accepted, amended by ADR-0030,
 ADR-0037, ADR-0045, ADR-0046 and ADR-0058`, and each passage quoted
 above gets a one-line note pointing here (`docs/agents/adr-workflow.md`,
-rule 7): the `accept` answer (an accept for a topic in `always_ask`
+rule 7), and an "Amended by ADR-0058" line is added under "Links" of
+ADR-0011 and of ADR-0015. The notes: the `accept` answer (an accept for a topic in `always_ask`
 only marks the item ready), the `decline` answer (the item keeps
 waiting; only the owner tool declines), the rule that switches the
 first way off (only for a harness that may answer `accept` by itself),
@@ -195,9 +201,10 @@ mark).
   for good; a decline nobody gave cannot keep an item from its readers
   for ever.
 - Good: an item of a topic the owner marked in `privacy.md` is never
-  released by an answer that passes through the client; a hook in the
-  user's settings that accepts everything, set up by the user for
-  convenience or by an agent, releases nothing there.
+  released by an answer that passes through the client while it stays
+  in that topic; a hook in the user's settings that accepts everything,
+  set up by the user for convenience or by an agent, releases nothing
+  there. The protection is the topic's, not the content's (Limits).
 - Good: in this repository, an agent cannot add a hook to the
   project's settings with its file tools without the person seeing the
   change.
@@ -239,6 +246,15 @@ mark).
   "a confirmation is never given without a person" therefore holds
   against the model, not against an agent that was talked into
   changing the user's settings, and not against a hook the user set up.
+  This holds for an `Elicitation` hook, which answers in the person's
+  place, and for an `ElicitationResult` hook, which can rewrite a
+  person's real answer before it reaches the memory server.
+- `always_ask` protects the topic, not the content. A model can
+  `promote` a waiting item of an `always_ask` topic into a topic
+  outside `always_ask`, or store its content again with `remember`;
+  there an `accept` from a hook releases it. This ADR adds no rule to
+  `promote` for it (Lukas, 2026-11-29); as before, `promote` out of
+  `/memory/private/` into a topic with readers always asks (ADR-0013).
 - The release in the owner tool is a person's only as far as ADR-0031
   holds: a harness with a shell can run owner commands, `kp item
   release` among them, with the person's credentials from the keychain
@@ -259,7 +275,10 @@ Each on the condition that this ADR is accepted:
   the guardrail read), and tested as #145 asks. Whether a write
   through the shell needs a hook beside the permission rule, as `.env*`
   has (`.claude/hooks/block-env.sh`), is for that pull request, and so
-  is the wording in `AGENTS.md` and `CLAUDE.md`.
+  is the wording in `AGENTS.md` and `CLAUDE.md`. That pull request also
+  decides whether `.claude/agents/`, `.claude/skills/` and
+  `.claude/commands/` are covered too, since files there may carry
+  hooks (Not verified).
 - Specification 1.4 (`docs/spec/mcp-tools.md`) follows: the table of
   answers under "The confirmation question" (`decline`, `cancel` and
   "keep private" leave the item waiting; an accept for a topic in
@@ -277,8 +296,9 @@ Each on the condition that this ADR is accepted:
   list` and `kp status` show ready items apart from other waiting ones
   (how is for the specification); `kp item release` and `kp item
   keep-private` act on a ready item as on any waiting item, one
-  identifier each; the question of `kp remember` and `kp promote` on
-  the terminal takes the table of specification 1.4.
+  identifier each; the ready mark is shown as "accepted in the
+  conversation (not checked)"; the question of `kp remember` and `kp
+  promote` on the terminal takes the table of specification 1.4.
 - The plan (`docs/plan/prototype.md`): the "Tests first" of task 3.4
   ("decline marks declined") follows; a test for an accept in an
   `always_ask` topic is added.
@@ -292,10 +312,15 @@ Each on the condition that this ADR is accepted:
   the hook given with `--settings` did. The spike tested only
   `--settings`; the other places are taken from Claude Code's
   documentation (#26).
+- Which project files beyond the settings files can carry an
+  `Elicitation` or `ElicitationResult` hook: the frontmatter of a skill
+  or of a subagent, a command, the hooks of a plugin (#26). Not read in
+  Claude Code's documentation and not tested.
 - That Claude Code answers `accept` by itself in no other variant. The
   VS Code extension was not tested, and the desktop app only once
   (task 2.3, #26); a `decline` or `cancel` there would do no harm
-  under the rules above.
+  under the rules above. The switch-off rule rests on it (Assumption
+  under "When the first way is switched off").
 - What Codex and Gemini CLI answer by themselves stays as ADR-0015
   lists it (#26); the rule above on when the first way is switched off
   applies to them once tested.

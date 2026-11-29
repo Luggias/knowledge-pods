@@ -238,6 +238,7 @@ written, not added afterwards.
 | Evaluation (5.4a to 5.4f) | The models it calls and their cost (#67) | #67 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
 | Recording of the video (D.4) | Task 5.2 after the classification provider is decided | #67 |
+| Answers of the confirmation question (3.4), the ready mark (1.1, 3.4), ready items in `kp item` | ADR-0058 proposed | #145 |
 
 ## From plan to work
 
