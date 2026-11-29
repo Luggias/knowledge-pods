@@ -334,25 +334,40 @@ can finish what a stopped one began and the entry can be counted.
 - **A first reader.** A grant is a topic's first reader when the
   topic's ACL granted nobody but the owner and the owner's agents
   before it (ADR-0054); for that grant the review before the first
-  reader runs (ADR-0014). Since a hand edit (a class, an origin, an
-  agent that is none of the owner's) can make an ACL name others while
-  nobody of the record reads, every run, the one that writes the ACL
-  and any later one, handles a grant as a first reader unless the
+  reader runs (ADR-0014). Since a hand edit (as under "Readers not
+  known": an `acl:agentClass`, an `acl:agentGroup`, an `acl:origin`,
+  an agent that is none of the owner's) can make an ACL name others
+  while nobody of the record reads, every run, the one that writes the
+  ACL and any later one, handles a grant as a first reader unless the
   topic is on the list of shared topics and the record holds another
   grant of the topic that is `granted` and whose WebID the ACL's block
   for individual grants names: the review then runs once too often
-  rather than once too seldom (fail closed).
+  rather than once too seldom (fail closed). A block that names that
+  WebID without granting it reading is refused at step 3 of "Adding a
+  reader" (below), so it grants the new reader nothing either. A
+  review that runs only for this reason and stops before its ACL write
+  leaves a topic whose ACL grants others: it is an addition not
+  finished (`addition-unfinished`), not a review not finished, so
+  `kp share cancel` refuses it (`review-has-reader`) and
+  `kp share remove` for that contact is its no. **Open point** (#190):
+  this handles more grants as first readers than ADR-0054 defines, and
+  is stricter than the ADR until #190 decides it.
 - **Adding a reader** (`kp share add --contact`): (1) the grant enters
   the record as `adding`; (2) the entry is set to the record's count,
   unless it is "readers not known";
   (3) the ACL is written to grant the contact's WebID and agents, and
   read back; (4) the grant directories are written (task 4.3); (5) the
-  grant becomes `granted`. For the topic's first reader, the review
-  before the first reader (below) runs with them: its step 1 is step 2
-  here, its step 5 is step 3, and its step 6 follows step 3, before
-  steps 4 and 5, so that no grant directory names the topic before what
-  arrived in between was moved away; and
-  that one step is one write of the list of shared topics, which enters the topic and its entry together (ADR-0044). A
+  grant becomes `granted`. **Assumption** (agent, to confirm): step 3
+  adds the contact only to a block for individual grants that grants
+  `acl:Read` on the topic container and its items and nothing more,
+  where no block besides `#owner` grants `acl:Control` and no other
+  block names the contact's WebID or agents already; otherwise the run
+  stops with `individual-block-differs` and grants nothing. For the
+  topic's first reader, the review before the first reader (below)
+  runs with them: its step 1 is step 2 here, one write of the list of
+  shared topics, which enters the topic and its entry together
+  (ADR-0044); its step 5 is step 3; and its step 6 follows step 3,
+  before steps 4 and 5. A
   grant `adding` whose ACL already grants the contact is completed by
   any run, from step 4, without asking: that adds no reader. For the
   topic's first reader, the reader may already read, so that run first
@@ -481,10 +496,10 @@ can finish what a stopped one began and the entry can be counted.
   once and grants them, and a stop after step 3 is completed by any
   run; `kp share add` for a topic's first reader stopped during the
   review starts the review again at its step 1, and one stopped after
-  the ACL write gets the review's step 6 from any run, which then
-  reports it as `review-unfinished`, and is completed by `kp share add`
-  for that grant, in a terminal, after step 6 and the review again
-  from its step 1; `kp share remove` stopped after step 1, 2, 3 or
+  the ACL write gets the review's step 6 from any run and is
+  completed, after step 6 and the review again from its step 1, by a
+  run that can ask (`kp share add` for that grant or `kp sync`, in a
+  terminal); any other run reports it as `review-unfinished`; `kp share remove` stopped after step 1, 2, 3 or
   4, then any run, lowers the entry by one (unless it is "readers not
   known"), takes the topic off the
   list if it was the last reader, and leaves the contact no grant and
@@ -541,10 +556,12 @@ it:
    granting nothing. Otherwise
    writes the ACL (specification 1.2) and reads it back.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
-   reports any item that arrived in between and meets a rule. Only
-   then are the grant directories written and read back
-   (specification 1.2), so that no reader's agent finds the topic
-   before.
+   reports any item that arrived in between and meets a rule.
+
+The grant directories follow step 6 (step 4 of "Adding a reader"), so
+that a reader's agent does not find the topic through its grant
+directory before; the ACL grants it reading from step 5 (ADR-0014,
+Limits).
 
 In the prototype the owner changes access from one device at a time
 (ADR-0044, Limits; Lukas, 2026-11-24). Two runs at once, for example a
@@ -717,6 +734,15 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ```
 
 ## Open points
+
+- **Open point** (#190): "A first reader" in "Sharing" handles a grant
+  as a first reader in more cases than ADR-0054 defines (a hand-edited
+  ACL, a topic missing from the list), and is stricter than the ADR
+  until #190 decides whether ADR-0054 states it.
+- **Assumption** (agent, to confirm): the refusal of step 3 of "Adding
+  a reader" (`individual-block-differs`) for a block for individual
+  grants that grants more or less than reading, for Control outside
+  `#owner`, and for a contact another block names already.
 
 - **Decided** (ADR-0054, accepted by both students on 2026-11-28,
   #176): how an entry is kept for individual readers ("Sharing"): a
