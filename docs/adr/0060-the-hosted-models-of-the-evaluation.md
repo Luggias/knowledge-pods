@@ -206,15 +206,15 @@ What bounds the spend:
   and stop before any call if it is unset or empty, or if any variable
   whose name starts with `ANTHROPIC_` is set. They pass the key
   (`apiKey`), no token (`authToken: null`) and the provider's address
-  (`baseURL`) to the SDK explicitly. In `@anthropic-ai/sdk` 1.14.0,
-  the latest stable release on 2026-11-30, a credential passed in code
-  stops the SDK from reading credentials from the environment;
-  version 0.133.0, given only `apiKey`, read `ANTHROPIC_AUTH_TOKEN` as
-  well and sent it as a second credential. Both read
-  `ANTHROPIC_CUSTOM_HEADERS` and apply its headers after the key, so
-  that variable could replace or add a credential, and `ANTHROPIC_BASE_URL` would send the calls elsewhere.
-  Stopping on every `ANTHROPIC_` variable closes these and any
-  `ANTHROPIC_` variable a later version reads; checked again at the
+  (`baseURL`) to the SDK explicitly. In `@anthropic-ai/sdk` 1.14.0, the
+  latest stable release on 2026-11-30, a credential passed in code stops
+  the SDK from reading credentials from the environment; version
+  0.133.0, given only `apiKey`, read `ANTHROPIC_AUTH_TOKEN` as well and
+  sent it as a second credential. Both read `ANTHROPIC_CUSTOM_HEADERS`
+  and apply its headers after the key, so that variable could replace or
+  add a credential, and `ANTHROPIC_BASE_URL` would send the calls
+  elsewhere. Stopping on every `ANTHROPIC_` variable closes these and
+  any `ANTHROPIC_` variable a later version reads; checked again at the
   health check.
 - The key is set only for the evaluation's command, for example from a
   git-ignored env file, never in the shell profile. It is never in a
