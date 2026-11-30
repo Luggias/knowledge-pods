@@ -211,8 +211,8 @@ What bounds the spend:
   stops the SDK from reading credentials from the environment;
   version 0.133.0, given only `apiKey`, read `ANTHROPIC_AUTH_TOKEN` as
   well and sent it as a second credential. Both read
-  `ANTHROPIC_CUSTOM_HEADERS` and apply its headers after the key, so that variable could replace or add a
-  credential, and `ANTHROPIC_BASE_URL` would send the calls elsewhere.
+  `ANTHROPIC_CUSTOM_HEADERS` and apply its headers after the key, so
+  that variable could replace or add a credential, and `ANTHROPIC_BASE_URL` would send the calls elsewhere.
   Stopping on every `ANTHROPIC_` variable closes these and any
   `ANTHROPIC_` variable a later version reads; checked again at the
   health check.
