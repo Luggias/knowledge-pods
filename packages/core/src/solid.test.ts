@@ -72,10 +72,15 @@ test("list keeps only members directly inside the container", async () => {
   });
   try {
     const result = await list(globalThis.fetch, `${foreign.url}c/`);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       status: "ok",
       members: [`${foreign.url}c/a.txt`, `${foreign.url}c/sub/`],
     });
+    // What is not counted is named, so that a check can stop on it.
+    const dropped = result.status === "ok" ? result.dropped : [];
+    expect(dropped).toHaveLength(11);
+    expect(dropped).toContain("literal");
+    expect(dropped).toContain(`${foreign.url}c/a%5Cb`);
   } finally {
     await foreign.close();
   }
@@ -286,7 +291,11 @@ test("list finds the members when the address is written differently", async () 
   });
   const upperCaseHost = container.replace("//localhost", "//LOCALHOST");
   const result = await list(ownerFetch, upperCaseHost);
-  expect(result).toEqual({ status: "ok", members: [`${container}a.txt`] });
+  expect(result).toEqual({
+    status: "ok",
+    members: [`${container}a.txt`],
+    dropped: [],
+  });
 });
 
 test("list ignores a fragment in the address", async () => {
@@ -297,6 +306,7 @@ test("list ignores a fragment in the address", async () => {
   expect(await list(ownerFetch, `${container}#this`)).toEqual({
     status: "ok",
     members: [`${container}a.txt`],
+    dropped: [],
   });
 });
 
@@ -342,7 +352,11 @@ test("list on an empty container returns no members", async () => {
     method: "PUT",
     headers: { "content-type": "text/turtle" },
   });
-  expect(await list(ownerFetch, inner)).toEqual({ status: "ok", members: [] });
+  expect(await list(ownerFetch, inner)).toEqual({
+    status: "ok",
+    members: [],
+    dropped: [],
+  });
 });
 
 test("list returns the addresses a container holds", async () => {
