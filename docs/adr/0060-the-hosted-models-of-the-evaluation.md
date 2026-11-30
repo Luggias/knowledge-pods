@@ -185,17 +185,26 @@ What bounds the spend:
   response at the list prices and stops the evaluation at 50 USD, so
   the cap holds where the account offers no spend limit. Its total
   covers everything the cap covers (the writing of the scenarios, the
-  pilot, the five runs and every repeated run): it is stored, read
-  when a script starts, and checked before each call or batch is sent.
+  pilot, the five runs and every repeated run). Every paid call is
+  made from one machine, which keeps the total in the evaluation's
+  git-ignored results folder, reads it when a script starts and
+  updates it after each response. Before a call or a batch is sent,
+  the total plus its worst case (its input tokens and its `max_tokens`
+  at the list prices) is checked against 50 USD; what does not fit is
+  not sent.
 - The scripts read the key from the variable `KP_EVALUATION_KEY` only,
-  and stop before any call if it is unset or empty, or if
-  `ANTHROPIC_AUTH_TOKEN` is set. They pass the key (`apiKey`), no
-  token (`authToken: null`) and the provider's address (`baseURL`) to
-  the SDK explicitly. Otherwise the SDK falls back to
-  `ANTHROPIC_API_KEY`, a login profile and `ANTHROPIC_BASE_URL`, and
-  reads `ANTHROPIC_AUTH_TOKEN` even when a key is passed, sending it as
-  a second credential with every call (`@anthropic-ai/sdk` 0.133.0;
-  checked again for the version the health check finds).
+  and stop before any call if it is unset or empty, or if any variable
+  whose name starts with `ANTHROPIC_` is set. They pass the key
+  (`apiKey`), no token (`authToken: null`) and the provider's address
+  (`baseURL`) to the SDK explicitly. In `@anthropic-ai/sdk` 1.14.0,
+  the latest stable release on 2026-11-30, a credential passed in code
+  stops the SDK from reading credentials from the environment;
+  versions 0.x read `ANTHROPIC_AUTH_TOKEN` even then and sent it as a
+  second credential. Both read `ANTHROPIC_CUSTOM_HEADERS` and apply
+  its headers after the key, so that variable could replace or add a
+  credential, and `ANTHROPIC_BASE_URL` would send the calls elsewhere.
+  Stopping on every `ANTHROPIC_` variable closes these and any the SDK
+  reads in a later version; checked again at the health check.
 - The key is set only for the evaluation's command, for example from a
   git-ignored env file, never in the shell profile. It is never in a
   file of the repository, in the results or in a log.
@@ -205,15 +214,17 @@ What bounds the spend:
 Code:
 
 - The evaluation calls the hosted models through the official
-  Anthropic TypeScript SDK (`@anthropic-ai/sdk`, Apache-2.0 according
-  to the npm registry on 2026-11-30), a dependency of the evaluation
-  recorded here (`AGENTS.md`, section 5).
+  Anthropic TypeScript SDK (`@anthropic-ai/sdk` 1.14.0, Apache-2.0
+  according to the npm registry on 2026-11-30), a dependency of the
+  evaluation recorded here (`AGENTS.md`, section 5).
 - The evaluation's scripts and the SDK live in a folder of their own,
   `evaluation/`, outside the npm workspace, with their own
   `package.json`, as `demo/` does (ADR-0038, ADR-0049). Unlike
-  `demo/`, the root lint and Prettier check cover `evaluation/`, so
-  CI checks its style; its type check and its tests run in the folder
-  itself, not in CI.
+  `demo/`, CI checks it: `evaluation/` has a `tsconfig.json` that the
+  root lint finds, and CI installs the folder
+  (`npm ci --prefix evaluation`) and runs its lint, type check and
+  unit tests, with no call to a provider and no key. The root Prettier
+  check covers it.
 - A lint rule (`no-restricted-imports`) forbids `@anthropic-ai/sdk` in
   `packages/*`, added to the entries of that rule the packages have
   already, since a later entry of the same rule replaces an earlier
@@ -300,9 +311,9 @@ else in ADR-0043 changes.
   ways of calling a model in one repository: the SDK in the
   evaluation, an OpenAI-compatible API over `fetch` in the product
   (ADR-0026).
-- Bad: CI checks only the style of `evaluation/`, not its types or
-  tests, so the cost counter and the key check are tested only when
-  the folder's own checks are run by hand.
+- Bad: CI installs the SDK and runs the evaluation's checks, a little
+  more CI time; fixtures committed under `evaluation/` must pass the
+  Prettier check.
 - Bad: B's agent and the judge come from one provider and one family
   of models; a judge that prefers answers of its own family would
   prefer them in every condition alike, and only the 30 hand scores
@@ -323,6 +334,10 @@ else in ADR-0043 changes.
 - The estimate leaves out the thinking tokens of B's agent until the
   pilot; the pilot measures a few answers, so the full run can still
   differ. The cost counter and the cap bound it.
+- The cost counter counts at the list prices from the usage the
+  provider reports. A price that changes between the check and the
+  bill, or a paid call made from a second machine against the rule
+  above, is bounded only by the spend limit at the provider.
 - The cap does not cover a full second evaluation.
 - A real fact in a fixture, against ADR-0033, would leave the machine
   with the rest.
@@ -488,7 +503,8 @@ else in ADR-0043 changes.
   at the counter, each answer at the cap, and the key shows the
   evaluation's spend alone.
 - Bad: a key, a limit and a counter to set up; not every account
-  offers a spend limit; an answer that needs more turns is cut off.
+  offers a spend limit; an answer that needs more turns is cut off;
+  every paid call runs from one machine, so the counter sees them all.
 
 ### The official Anthropic TypeScript SDK
 
@@ -497,7 +513,8 @@ else in ADR-0043 changes.
 - Bad: one more dependency, for the evaluation only; a second way of
   calling a model next to ADR-0026; its fallbacks to other variables
   and a login profile have to be closed by passing the key and the
-  address explicitly.
+  address explicitly and by stopping on any `ANTHROPIC_` variable,
+  one of them perhaps set in the shell for something else.
 
 ### The provider's native API over `fetch`
 

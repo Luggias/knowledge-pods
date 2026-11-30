@@ -689,8 +689,11 @@ levels, worked out in ADR-0006:
   2 USD); a cap of 50 USD once whose margin
   covers repeating some runs and the error of the estimate, not a full
   second evaluation. Spend is also bounded by a key of the
-  evaluation's own with a spend limit at the provider, a cost counter
-  in code that stops at 50 USD, and a cap on the turns per answer; an
+  evaluation's own with a spend limit at the provider (the scripts
+  stop if any `ANTHROPIC_` variable is set), a cost counter in code on
+  the one machine that makes every paid call, which sends nothing
+  whose worst case would pass 50 USD, and a cap on the turns per
+  answer; an
   answer cut off by the turn cap or the output limit, or refused,
   counts as incorrect, while a call that fails at the provider is run
   again and never scored. The models
@@ -750,9 +753,8 @@ Current list:
   is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67; proposed as
-  ADR-0056); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); what differs between the web
+  reading a `privacy.md` back into the web form (ADR-0024, #65); what
+  differs between the web
   app and the local app (ADR-0009, ADR-0028, #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
