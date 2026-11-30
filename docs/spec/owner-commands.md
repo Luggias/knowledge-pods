@@ -591,8 +591,9 @@ it:
    (`review-changed`), granting nothing. Otherwise
    writes the ACL (specification 1.2) and reads it back.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
-   reports any item that arrived in between and meets a rule. If that
-   fails, the contact is taken out of the ACL again and read back, the
+   reports any item that arrived in between and meets a rule, and
+   removes `prov:wasDerivedFrom` from what stays, as in step 4
+   (ADR-0030). If that fails, the contact is taken out of the ACL again and read back, the
    grant stays `adding`, and the run stops with the reason of step 6;
    if taking the contact out fails as well, it stops with
    `withdraw-failed`: the contact may read what arrived and was not
