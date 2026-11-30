@@ -187,11 +187,21 @@ What bounds the spend:
   covers everything the cap covers (the writing of the scenarios, the
   pilot, the five runs and every repeated run). Every paid call is
   made from one machine, which keeps the total in the evaluation's
-  git-ignored results folder, reads it when a script starts and
-  updates it after each response. Before a call or a batch is sent,
-  the total plus its worst case (its input tokens and its `max_tokens`
-  at the list prices) is checked against 50 USD; what does not fit is
-  not sent.
+  git-ignored results folder, together with the worst case of every
+  call and batch sent but not yet answered. A script reads both before
+  each call or batch and writes them after each one is sent and each
+  response. Before a call or a batch is sent, the total, plus the
+  worst case of those still open, plus its own worst case, is checked
+  against 50 USD; what does not fit is not sent, and a batch that does
+  not fit may be split. A worst case is its input tokens (counted with
+  `messages.countTokens`) at the price of a cache write where caching
+  is on, and at the input price otherwise, plus its `max_tokens` at
+  the output price, which includes thinking. Each request of a batch
+  carries its own `max_tokens`. Calls through the Message Batches API
+  are priced at half, as the provider bills them. The counter's price
+  list holds the input, output, cache-write and cache-read prices of
+  each model, and the usage it sums includes the cache tokens the
+  provider reports.
 - The scripts read the key from the variable `KP_EVALUATION_KEY` only,
   and stop before any call if it is unset or empty, or if any variable
   whose name starts with `ANTHROPIC_` is set. They pass the key
@@ -199,12 +209,13 @@ What bounds the spend:
   (`baseURL`) to the SDK explicitly. In `@anthropic-ai/sdk` 1.14.0,
   the latest stable release on 2026-11-30, a credential passed in code
   stops the SDK from reading credentials from the environment;
-  versions 0.x read `ANTHROPIC_AUTH_TOKEN` even then and sent it as a
-  second credential. Both read `ANTHROPIC_CUSTOM_HEADERS` and apply
-  its headers after the key, so that variable could replace or add a
+  version 0.133.0, given only `apiKey`, read `ANTHROPIC_AUTH_TOKEN` as
+  well and sent it as a second credential. Both read
+  `ANTHROPIC_CUSTOM_HEADERS` and apply its headers after the key, so that variable could replace or add a
   credential, and `ANTHROPIC_BASE_URL` would send the calls elsewhere.
-  Stopping on every `ANTHROPIC_` variable closes these and any the SDK
-  reads in a later version; checked again at the health check.
+  Stopping on every `ANTHROPIC_` variable closes these and any
+  `ANTHROPIC_` variable a later version reads; checked again at the
+  health check.
 - The key is set only for the evaluation's command, for example from a
   git-ignored env file, never in the shell profile. It is never in a
   file of the repository, in the results or in a log.
@@ -214,17 +225,20 @@ What bounds the spend:
 Code:
 
 - The evaluation calls the hosted models through the official
-  Anthropic TypeScript SDK (`@anthropic-ai/sdk` 1.14.0, Apache-2.0
-  according to the npm registry on 2026-11-30), a dependency of the
-  evaluation recorded here (`AGENTS.md`, section 5).
+  Anthropic TypeScript SDK (`@anthropic-ai/sdk`; 1.14.0, Apache-2.0,
+  the latest stable release according to the npm registry on
+  2026-11-30), a dependency of the evaluation recorded here
+  (`AGENTS.md`, section 5). The version the health check finds is
+  recorded in the PR that adds it.
 - The evaluation's scripts and the SDK live in a folder of their own,
   `evaluation/`, outside the npm workspace, with their own
   `package.json`, as `demo/` does (ADR-0038, ADR-0049). Unlike
   `demo/`, CI checks it: `evaluation/` has a `tsconfig.json` that the
-  root lint finds, and CI installs the folder
-  (`npm ci --prefix evaluation`) and runs its lint, type check and
-  unit tests, with no call to a provider and no key. The root Prettier
-  check covers it.
+  root lint finds. CI installs the folder
+  (`npm ci --prefix evaluation`) before the root lint, which then
+  covers it, and runs its type check and unit tests, with no call to
+  a provider and no key; a local `npm run lint` needs the folder
+  installed as well. The root Prettier check covers it.
 - A lint rule (`no-restricted-imports`) forbids `@anthropic-ai/sdk` in
   `packages/*`, added to the entries of that rule the packages have
   already, since a later entry of the same rule replaces an earlier
@@ -336,8 +350,11 @@ else in ADR-0043 changes.
   differ. The cost counter and the cap bound it.
 - The cost counter counts at the list prices from the usage the
   provider reports. A price that changes between the check and the
-  bill, or a paid call made from a second machine against the rule
-  above, is bounded only by the spend limit at the provider.
+  bill, a paid call made from a second machine against the rule above,
+  a retry of the SDK after a timeout the provider still billed
+  (counted once), and a total that is deleted or reset in the
+  git-ignored folder or lost with a fresh clone (the count starts at
+  0) are bounded only by the spend limit at the provider.
 - The cap does not cover a full second evaluation.
 - A real fact in a fixture, against ADR-0033, would leave the machine
   with the rest.
@@ -504,7 +521,9 @@ else in ADR-0043 changes.
   evaluation's spend alone.
 - Bad: a key, a limit and a counter to set up; not every account
   offers a spend limit; an answer that needs more turns is cut off;
-  every paid call runs from one machine, so the counter sees them all.
+  paid calls must all run from the one machine that keeps the total,
+  never from the other student's, and one large batch may have to be
+  split to fit.
 
 ### The official Anthropic TypeScript SDK
 
@@ -514,7 +533,10 @@ else in ADR-0043 changes.
   calling a model next to ADR-0026; its fallbacks to other variables
   and a login profile have to be closed by passing the key and the
   address explicitly and by stopping on any `ANTHROPIC_` variable,
-  one of them perhaps set in the shell for something else.
+  one of them perhaps set in the shell for something else. Weighed:
+  stopping only on `ANTHROPIC_AUTH_TOKEN` (and
+  `ANTHROPIC_CUSTOM_HEADERS`), less in the way, but a variable a later
+  version reads would not be covered.
 
 ### The provider's native API over `fetch`
 
@@ -528,7 +550,11 @@ else in ADR-0043 changes.
 - Good: the SDK is never in the workspace's lock file or in the
   dependency tree of a package; the same pattern as `demo/`.
 - Bad: a second install and its own type check, as for `demo/`; the
-  scripts cannot be type-checked together with the packages.
+  scripts cannot be type-checked together with the packages. Weighed:
+  CI checking only its style, with its type check and tests run by
+  hand, which installs less in CI; rejected because the root lint is
+  type-aware and fails on a folder CI never installed, and because
+  the cost counter and the key check would go untested.
 
 ### Under `test/`, with the SDK as a root development dependency
 
