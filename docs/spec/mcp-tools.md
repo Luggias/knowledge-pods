@@ -410,16 +410,25 @@ The check, in this order:
    (the fact not found is replaced by its sentences), for Lukas to
    confirm.
 6. **A close call.** A valid fact whose `secondTopic` is not null
-   keeps its `topic` and its other values, except `confidence`, which
-   becomes 0: a close call is an uncertain classification (ADR-0013),
-   and with confidence 0 it meets rule 3 of ADR-0014 now and in every
-   later review, also before a topic's first reader, from the values
-   the item holds. It is held back where others read the topic and
-   goes into a topic without readers, as every fact that meets a rule,
-   with the reason `close-call`. A `secondTopic` that names no topic
-   of `topics`, or the same as `topic`, counts as a close call too:
-   the model was unsure. A mark of its own for an uncertain item is
-   ADR-0059's (#195).
+   keeps its `topic` and all its values, `confidence` included (see
+   the transition below), and is an uncertain classification
+   (ADR-0013). `remember` stores this with the item, as ADR-0059
+   (proposed, #195) proposes, so that rule 3 of
+   ADR-0014 holds for it now and in every later review, also before a
+   topic's first reader; the key and its values belong to
+   specification 1.1 (ADR-0059). It is held back where others read
+   the topic and goes into a topic without readers, as every fact
+   that meets a rule, with the reason `close-call`. A `secondTopic`
+   that names no topic of `topics`, or the same as `topic`, counts as
+   a close call too: the model was unsure.
+   **Transition, until ADR-0059 is accepted, its key is in
+   specification 1.1, `remember` writes it and the rule function reads
+   it:** `confidence` becomes 0 instead, so that rule 3 holds from the
+   values the item keeps. ADR-0059 rejects this as the lasting rule
+   (its option 4: it distorts the stored confidence and hides the
+   cause); it is removed in the change that brings the key. Items
+   written during the transition keep confidence 0 and so still meet
+   rule 3.
 7. **Valid facts** keep the values the classifier gave.
 
 The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
@@ -1034,10 +1043,13 @@ recall(query: "how do we merge", topics: ["work"])
     trigger);
   - an `http` endpoint only on this machine (alternatives: call it
     without the key, which still sends the content in clear text; call
-    it with the key, as before); a close call takes confidence 0, so
-    that rule 3 of ADR-0014 holds for it from the values it keeps until
-    ADR-0059 (alternatives: hold it back without a topic until then; an
-    invalid `secondTopic` as `fact-invalid` instead of a close call);
+    it with the key, as before); a close call keeps its values and is
+    stored as uncertain with the key of ADR-0059, and takes confidence
+    0 only during the transition of step 6 (until ADR-0059 is accepted,
+    its key specified, written and read), so that rule 3 of ADR-0014
+    holds for it meanwhile (alternatives: hold it back without a topic
+    during the transition; an invalid `secondTopic` as
+    `fact-invalid` instead of a close call);
   - `reasoning_effort` and `/no_think` are sent on every call, as
     measured with Ollama. **Not verified:** whether a hosted
     OpenAI-compatible provider refuses an unknown parameter; if one
