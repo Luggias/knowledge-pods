@@ -188,20 +188,26 @@ What bounds the spend:
   pilot, the five runs and every repeated run). Every paid call is
   made from one machine, which keeps the total in the evaluation's
   git-ignored results folder, together with the worst case of every
-  call and batch sent but not yet answered. A script reads both before
-  each call or batch and writes them after each one is sent and each
-  response. Before a call or a batch is sent, the total, plus the
-  worst case of those still open, plus its own worst case, is checked
-  against 50 USD; what does not fit is not sent, and a batch that does
-  not fit may be split. A worst case is its input tokens (counted with
-  `messages.countTokens`) at the price of a cache write where caching
-  is on, and at the input price otherwise, plus its `max_tokens` at
-  the output price, which includes thinking. Each request of a batch
+  call and batch sent but not yet answered. Before a call or a batch
+  is sent, the total, plus the worst case of those still open, plus
+  its own worst case, is checked against 50 USD, and its own worst
+  case is written to the file with that check, one call or batch at a
+  time across all scripts (for example under a lock file); what does
+  not fit is not sent, and a batch that does not fit may be split.
+  After the response, its worst case is replaced by the usage. A
+  worst case left by a script that stopped stays counted until it is
+  removed by hand. A worst case is its input tokens (counted with
+  `messages.countTokens`) at the price of a cache write of the longest
+  cache lifetime the call uses where caching is on (a write for one
+  hour costs more than one for five minutes), and at the input price
+  otherwise, plus its `max_tokens` at the output price, which includes
+  thinking. Each request of a batch
   carries its own `max_tokens`. Calls through the Message Batches API
   are priced at half, as the provider bills them. The counter's price
-  list holds the input, output, cache-write and cache-read prices of
-  each model, and the usage it sums includes the cache tokens the
-  provider reports.
+  list holds the input, output and cache-read prices of each model and
+  the cache-write prices of both cache lifetimes, and the usage it
+  sums includes the cache tokens the provider reports, the writes
+  split by lifetime.
 - The scripts read the key from the variable `KP_EVALUATION_KEY` only,
   and stop before any call if it is unset or empty, or if any variable
   whose name starts with `ANTHROPIC_` is set. They pass the key
@@ -352,9 +358,10 @@ else in ADR-0043 changes.
   provider reports. A price that changes between the check and the
   bill, a paid call made from a second machine against the rule above,
   a retry of the SDK after a timeout the provider still billed
-  (counted once), and a total that is deleted or reset in the
-  git-ignored folder or lost with a fresh clone (the count starts at
-  0) are bounded only by the spend limit at the provider.
+  (counted once), a total that is deleted or reset in the git-ignored
+  folder or lost with a fresh clone (the count starts at 0), and an
+  input count of `messages.countTokens`, an estimate, below the tokens
+  billed are bounded only by the spend limit at the provider.
 - The cap does not cover a full second evaluation.
 - A real fact in a fixture, against ADR-0033, would leave the machine
   with the rest.
