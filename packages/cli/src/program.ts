@@ -1087,7 +1087,7 @@ const stopMessages: Record<string, string> = {
   "removal-not-finished":
     "A removal of this contact from the topic is not finished; run kp share remove first.",
   "topic-unknown":
-    "The item's topic is not on your topic list, or is being renamed.",
+    "The item's topic is not on your topic list, or is being renamed. See kp topic list.",
   "topic-folder-missing":
     "The item's topic has no container. Run kp init to set the Pod up again.",
   "shared-list-busy":
@@ -1106,9 +1106,22 @@ const stopMessages: Record<string, string> = {
     "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written.",
 };
 
-function stopError(stop: ShareStop, retry?: string): CliError {
+// Stops the table has no code for, with their cause; running the
+// command again would not help.
+const failedMessages: Record<string, string> = {
+  "no-acl":
+    "The server names no ACL of the topic's own; nothing is written. Run kp init to set the Pod up again.",
+  "topics-invalid":
+    "Your topic list is not in the form of specification 1.2; nothing is changed.",
+};
+
+function stopError(stop: ShareStop, retry?: string, topic?: string): CliError {
   const reason = stop.reason.split(" ")[0] ?? stop.reason;
-  if (reason === "list-none")
+  // A missing topic list or list of shared topics: kp init never ran.
+  if (
+    reason === "list-none" ||
+    (stop.at === "topics" && reason === "not-found")
+  )
     return new CliError(
       "pod-not-set-up",
       "No /knowledge-pods/ in this Pod. Run `kp init`.",
@@ -1124,6 +1137,15 @@ function stopError(stop: ShareStop, retry?: string): CliError {
       reason,
       "What arrived during the review could not be moved away, and the reader could not be taken out of the ACL again: the reader may read it. Run the command again.",
     );
+  // An ACL that is no Turtle the owner tool can read (specification
+  // 1.5, Errors: "cannot be read as Turtle").
+  if (reason === "not-turtle" || reason === "acl-invalid")
+    return new CliError(
+      "acl-invalid",
+      topic === undefined
+        ? (stopMessages["acl-invalid"] ?? "")
+        : `The ACL of ${topic} cannot be read; nothing is written.`,
+    );
   const code = sharingCodes.has(reason)
     ? reason
     : reason === "unreachable"
@@ -1132,6 +1154,7 @@ function stopError(stop: ShareStop, retry?: string): CliError {
   return new CliError(
     code,
     stopMessages[code] ??
+      failedMessages[reason] ??
       `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
   );
 }
@@ -1277,11 +1300,18 @@ async function shareTarget(
       refusalCode(found.status),
       "The address book cannot be read.",
     );
-  return {
-    person: found.contact.person,
-    agents:
-      found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent],
-  };
+  const agents =
+    found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent];
+  // A hand edit can make a contact name the owner; the owner is no
+  // reader of their own Pod (specification 1.2, invariant 2).
+  const same = (a: string) =>
+    URL.canParse(a) && new URL(a).href === new URL(session.webId).href;
+  if ([found.contact.person, ...agents].some(same))
+    throw new CliError(
+      "contact-is-owner",
+      `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry with kp contact add.`,
+    );
+  return { person: found.contact.person, agents };
 }
 
 // `kp share add <topic> --contact <handle> --every-role` (specification
@@ -1352,6 +1382,7 @@ async function shareAddCommand(
       throw stopError(
         added,
         `kp share add ${topic} --contact ${options.contact} --every-role`,
+        topic,
       );
     deps.err(`Shared ${topic} with ${options.contact}.`);
     return {
@@ -1399,7 +1430,8 @@ async function shareRemoveCommand(
       topic,
       contact,
     });
-    if (removed.status === "stopped") throw stopError(removed);
+    if (removed.status === "stopped")
+      throw stopError(removed, undefined, topic);
     deps.err(
       removed.hadGrant === false
         ? `${handle} had no grant for ${topic}; the ACL was put right.`
@@ -1437,7 +1469,11 @@ async function itemDecision(
   const values = readStartValues(deps);
   const owner = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
-  if (!/^urn:uuid:[0-9a-f-]{36}$/.test(identifier))
+  if (
+    !/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      identifier,
+    )
+  )
     throw new CliError(
       "usage",
       "An item's identifier is a lowercase urn:uuid.",
@@ -1459,7 +1495,7 @@ async function itemDecision(
     if (done.status === "item-invalid")
       throw new CliError(
         "item-invalid",
-        `${identifier} fails a check of specification 1.1 (${done.error}).`,
+        `${identifier} fails a check of specification 1.1 (${done.error}). Show it with kp item show, or delete it.`,
       );
     if (done.status === "stopped") throw stopError(done);
     if (done.status === "not-shared") {

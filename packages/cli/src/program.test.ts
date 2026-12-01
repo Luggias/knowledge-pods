@@ -2319,6 +2319,45 @@ test("kp item release of an item in a topic nobody reads marks nothing and says 
   await revoke(stored(h));
 });
 
+// A hand edit can make a contact name the owner; no command shares a
+// topic with its own owner (specification 1.2, invariant 2).
+test("kp share add and remove refuse a contact the address book names with the owner's WebID", async () => {
+  const { h, amelia } = await ownerWithContact();
+  const session = await signInWith(stored(h), "the test");
+  const book = `${kpOf(h)}owner/contacts.ttl`;
+  const got = await session.fetch(book);
+  const edited = (await got.text()).replaceAll(amelia.webId, stored(h).webId);
+  const put = await session.fetch(book, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: edited,
+  });
+  await put.body?.cancel();
+  await session.close();
+
+  for (const argv of [
+    ["share", "add", "food", "--contact", "amelia", "--every-role"],
+    ["share", "remove", "food", "--contact", "amelia"],
+  ]) {
+    expect(await run([...argv, "--json"], h.deps)).toBe(1);
+    expect(lastJson(h)).toMatchObject({ error: { code: "contact-is-owner" } });
+  }
+  await revoke(stored(h));
+});
+
+test("kp item release with an identifier that is no UUID is a usage error before any sign-in", async () => {
+  const h = harness({
+    config: { webid: "https://pod.example/me#me", pod: "https://pod.example/" },
+  });
+  expect(
+    await run(
+      ["item", "release", `urn:uuid:${"-".repeat(36)}`, "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+});
+
 test("kp share add with a handle that is none is a usage error that does not repeat it", async () => {
   const { h } = await ownerWithContact();
   expect(

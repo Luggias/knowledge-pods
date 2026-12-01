@@ -297,6 +297,26 @@ test("an item in a topic nobody reads is not marked released, and that is said",
   expect((await stored(kp, "food", id))?.releasedAt).toBeUndefined();
 });
 
+// A list that cannot be read says nothing about who reads the topic,
+// so the release stops instead of saying it has no readers.
+test("an item in a topic is not released while the list of shared topics cannot be read", async () => {
+  const kp = await appFolder();
+  const id = await item(kp, { topic: "food" });
+  const put = await owner.fetch(`${kp}settings/shared-topics.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "this is no Turtle <",
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+
+  expect(await releaseById(owner.fetch, kp, id)).toMatchObject({
+    status: "stopped",
+    reason: "list-invalid",
+  });
+  expect((await stored(kp, "food", id))?.releasedAt).toBeUndefined();
+});
+
 test("a waiting item released into a shared topic leaves its source address behind", async () => {
   const kp = await appFolder();
   await share(kp, "work");

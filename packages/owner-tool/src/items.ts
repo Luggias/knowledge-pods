@@ -160,11 +160,13 @@ export async function releaseById(
     // A release covers a topic's readers (ADR-0014): in a topic nobody
     // reads and no review lists, nothing is marked, and the review
     // before its first reader asks about the item then.
+    // A list that cannot be read says nothing about who reads the
+    // topic: the release stops rather than say it has no readers.
     const shared = await readSharedTopicsList(fetchFn, kp);
-    if (
-      shared.status !== "ok" ||
-      !shared.entries.some((e) => e.topic === found.topic)
-    )
+    if (shared.status === "invalid" || shared.status === "none")
+      return stopped("list", { status: `list-${shared.status}` });
+    if (shared.status !== "ok") return stopped("list", shared);
+    if (!shared.entries.some((e) => e.topic === found.topic))
       return { status: "not-shared", topic: found.topic };
     const done = await releaseItem(fetchFn, {
       kp,
@@ -177,6 +179,8 @@ export async function releaseById(
   }
   const topic = found.item.topic;
   if (topic === undefined) return { status: "item-without-topic" };
+  // Without a version, the delete below could remove a newer one.
+  if (found.etag === null) return stopped("release", { status: "no-version" });
   // As remember and promote: never into a topic whose rename is pending
   // (ADR-0041), nor into one whose container is missing, which the
   // server would make without an ACL of its own (specification 1.2).
@@ -219,11 +223,7 @@ export async function releaseById(
     !sameJson(back.body, body, ["releasedAt"])
   )
     return stopped("release", { status: "target-exists" });
-  const gone = await remove(
-    fetchFn,
-    found.url,
-    found.etag === null ? {} : { ifMatch: found.etag },
-  );
+  const gone = await remove(fetchFn, found.url, { ifMatch: found.etag });
   if (gone.status !== "deleted" && gone.status !== "not-found")
     return stopped("release", gone);
   return { status: "released", topic, marked };
@@ -271,11 +271,9 @@ export async function keepPrivateById(
   const copy = `${kp}memory/${found.item.topic}/${itemFileName(identifier)}`;
   const there = await read(fetchFn, copy, { accept: jsonLd });
   if (there.status === "ok") {
-    const gone = await remove(
-      fetchFn,
-      copy,
-      there.etag === null ? {} : { ifMatch: there.etag },
-    );
+    if (there.etag === null)
+      return stopped("keep-private", { status: "no-version" });
+    const gone = await remove(fetchFn, copy, { ifMatch: there.etag });
     if (gone.status !== "deleted" && gone.status !== "not-found")
       return stopped("keep-private", gone);
   } else if (there.status !== "not-found")
