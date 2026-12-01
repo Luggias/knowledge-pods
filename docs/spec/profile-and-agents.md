@@ -150,6 +150,11 @@ The owner tool runs this check when an owner enters a contact
 run (ADR-0009). An agent that fails it is treated like an agent that
 no longer exists (ADR-0009): reported, removal preselected.
 
+The memory server reads only the second side, of its own agent: for
+`promote`, the owner is the person its document names in
+`prov:actedOnBehalfOf`, if the agent lies in `<kp>agents/` of the Pod
+(specification 1.4, `promote`; #203).
+
 ## Creating an agent
 
 The owner tool creates an agent signed in as the person (ADR-0031)

@@ -336,21 +336,68 @@ can finish what a stopped one began and the entry can be counted.
   itself removes; and no question in it ever stops a removal. The
   comparison of everything else is task 5.1.
 - **A first reader.** A grant is a topic's first reader when the
-  topic's ACL grants nobody but the owner and the owner's agents at
-  the run that writes it; for that grant the review before the first
-  reader runs (ADR-0014). A later run tells it by the record: no other
-  grant of the topic is `granted`, and the ACL grants nobody but this
-  contact, the owner and the owner's agents.
+  topic's ACL granted nobody but the owner and the owner's agents
+  before it (ADR-0054); for that grant the review before the first
+  reader runs (ADR-0014). Since a hand edit (as under "Readers not
+  known": an `acl:agentClass`, an `acl:agentGroup`, an `acl:origin`,
+  an agent that is none of the owner's) can make an ACL name others
+  while nobody of the record reads, every run, the one that writes the
+  ACL and any later one, handles a grant as a first reader unless the
+  topic is on the list of shared topics and the record holds another
+  grant of the topic that is `granted` and whose WebID the ACL's block
+  for individual grants names: the review then runs once too often
+  rather than once too seldom (fail closed). A grant that is already
+  `adding` when a run begins (an earlier run entered it and stopped)
+  and whose WebID the ACL does not grant yet is handled as a first
+  reader as well, whatever the list says: that run's own step 1 may
+  have entered the topic, so the list no longer tells whether its
+  review finished. A block that names that
+  WebID without granting it reading is refused at step 3 of "Adding a
+  reader" (below, the Assumption there), so it grants the new reader
+  nothing either. A
+  review that runs only for this reason and stops before its ACL write
+  leaves a topic whose ACL grants others: it is an addition not
+  finished (`addition-unfinished`), not a review not finished, so
+  `kp share cancel` refuses it (`review-has-reader`) and
+  `kp share remove` for that contact is its no. Stopped after its ACL
+  write, it is a first reader's grant whose review is not finished
+  (`review-unfinished`), as below, as long as a run still finds the
+  reason for doubt; one that finds the topic on the list and another
+  grant read completes it as an addition (Open points, the Limit
+  there). **Open point** (#190): this handles
+  more grants as first readers than ADR-0054 defines; both students
+  accept the deviation until #190 is decided (review of #192,
+  2026-11-29).
 - **Adding a reader** (`kp share add --contact`): (1) the grant enters
-  the record as `adding`; (2) the entry is set to the record's count,
-  unless it is "readers not known";
+  the record as `adding`, unless another grant of the topic names one
+  of the contact's agents: a removal of either person would take that
+  agent from both, so the run stops with `agent-of-another-grant` and
+  writes nothing (Lukas, review of #193, 2026-11-29); (2) the entry is
+  set to the record's count, unless it is "readers not known";
   (3) the ACL is written to grant the contact's WebID and agents, and
   read back; (4) the grant directories are written (task 4.3); (5) the
-  grant becomes `granted`. For the topic's first reader, the review
-  before the first reader (below) runs with them: its step 1 is step 2
-  here, its step 5 is steps 3 and 4, and its step 6 follows them, before
-  step 5; and
-  that one step is one write of the list of shared topics, which enters the topic and its entry together (ADR-0044). A
+  grant becomes `granted`, only from `adding`: a grant that a removal
+  on another device set `removing` or took away meanwhile gets nothing
+  from this run, whose ACL write and grant directories are taken back,
+  and the run stops with `review-changed`; one that another run made
+  `granted` meanwhile is shared. **Assumption** (agent, to confirm): where
+  the topic's ACL exists, step 3 adds the contact only to a block for
+  individual grants that grants `acl:Read` on the topic container and
+  its items and nothing more (or writes that block, where the ACL has
+  none), where no block besides `#owner` grants `acl:Control` and no
+  other block names the contact's WebID or agents with `acl:agent`;
+  otherwise the run stops with `individual-block-differs` and grants
+  nothing. A topic without an ACL of its own, such as one before its
+  first reader, gets a new ACL as specification 1.2 writes it. A group
+  block names each member with `acl:agent` (ADR-0003, specification
+  1.2), so a contact who is a member of a group that reads the topic is
+  refused as well, until task 5.6 decides how group and individual
+  grants meet. For the
+  topic's first reader, the review before the first reader (below)
+  runs with them: its step 1 is step 2 here, one write of the list of
+  shared topics, which enters the topic and its entry together
+  (ADR-0044); its step 5 is step 3; and its step 6 follows step 3,
+  before steps 4 and 5. A
   grant `adding` whose ACL already grants the contact is completed by
   any run, from step 4, without asking: that adds no reader. For the
   topic's first reader, the reader may already read, so that run first
@@ -358,7 +405,7 @@ can finish what a stopped one began and the entry can be counted.
   arrived in between, and then the review again from its step 1
   (ADR-0014), which asks only about items not released yet. Where it
   cannot ask (no terminal, or a command that is not `kp share add` for
-  that grant or `kp sync`), it stops after step 6, reports the grant
+  that grant), it stops after step 6, reports the grant
   as `review-unfinished` (the reader reads; the review before the first
   reader is not finished), and the command goes on. One whose ACL
   does not grant the contact yet is completed only by `kp share add`
@@ -479,8 +526,11 @@ can finish what a stopped one began and the entry can be counted.
   once and grants them, and a stop after step 3 is completed by any
   run; `kp share add` for a topic's first reader stopped during the
   review starts the review again at its step 1, and one stopped after
-  the ACL write is completed by any run only after the review's step 6
-  and then its step 1; `kp share remove` stopped after step 1, 2, 3 or
+  the ACL write gets the review's step 6 from any run and is
+  completed, after step 6 and the review again from its step 1, by a
+  run that can ask (`kp share add` for that grant, in a terminal); any
+  other run reports it as `review-unfinished`;
+  `kp share remove` stopped after step 1, 2, 3 or
   4, then any run, lowers the entry by one (unless it is "readers not
   known"), takes the topic off the
   list if it was the last reader, and leaves the contact no grant and
@@ -534,16 +584,38 @@ it:
 3. Moves every item kept private to `/memory/private/`, marks it
    declined, reads the container back.
 4. Marks every item released; offers to delete earlier versions
-   (ADR-0016).
+   (ADR-0016). Then removes `prov:wasDerivedFrom` from every item of
+   the topic that has it, earlier versions included, each written with
+   `If-Match`, so that no source address is readable once the ACL
+   grants a reader (ADR-0030; specification 1.1); `content` stays as
+   written (ADR-0016).
 5. Reads the list of shared topics and the sharing record back: if the
    topic is no longer on the list, its entry names a number below the
    record's grants (an entry "readers not known" passes), or the
-   reader's grant is no longer `adding`, the review stops with exit 1,
-   granting nothing. Otherwise
-   writes the ACL and the grant directories (specification 1.2) and
-   reads them back.
+   reader's grant is no longer `adding`, the review stops with exit 1
+   (`review-changed`), granting nothing. Otherwise
+   writes the ACL (specification 1.2) and reads it back.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
-   reports any item that arrived in between and meets a rule.
+   reports any item that arrived in between and meets a rule. If that
+   fails, the contact is taken out of the ACL again and read back, the
+   grant stays `adding`, and the run stops with the reason of step 6;
+   if taking the contact out fails as well, it stops with
+   `withdraw-failed`: the contact may read what arrived and was not
+   moved. Either way the grant is `adding`, so the next run handles it
+   as a first reader ("A first reader", above): step 6 first where the
+   ACL still grants the contact, then the review again.
+
+In steps 2 to 6, something in the topic container that is no item, or
+a member the listing cannot name, stops the review with `not-an-item`,
+granting nothing. The messages and exit codes of `review-changed`,
+`individual-block-differs`, `withdraw-failed`, `not-an-item` and
+`agent-of-another-grant` enter
+the Errors table with the commands of task 4.1 (third part).
+
+The grant directories follow step 6 (step 4 of "Adding a reader"), so
+that a reader's agent does not find the topic through its grant
+directory before; the ACL grants it reading from step 5. ADR-0054
+completes a grant the same way: grant directories, then `granted`.
 
 In the prototype the owner changes access from one device at a time
 (ADR-0044, Limits; Lukas, 2026-11-24). Two runs at once, for example a
@@ -564,7 +636,7 @@ ACL write looks the same in the ACL and the list, but its grant is
 `removing`: the record tells the two apart, and any run completes the
 removal without asking (ADR-0009). The stopped `kp share remove` exits
 3. A later `kp share add` that stops before its ACL write is not such a
-state: the topic already has a granted reader. `kp share list` and
+state: the topic's ACL already grants others. `kp share list` and
 `kp status` show a review not finished; `kp share add` again starts it
 at its step 1, `kp share cancel` ends it. A `kp share add` run again with a
 reader the entry did not name adds them to the entry and lists the
@@ -627,7 +699,7 @@ content. Examples:
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
 | Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
-| Write refused because the document changed (412) | `changed-elsewhere` | Reads and compares again once; then "Changed on another device; run the command again." The sharing record and the list of shared topics are tried three times (`shared-list-busy`) | 1 |
+| Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
 | Unfinished addition, no terminal; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
@@ -687,7 +759,7 @@ content. Examples:
 | `kp contact add` whose write may have happened but could not be read back | `not-confirmed` | "The address book may have been written but could not be read back; run `kp contact list` to see." | 1 |
 | An agent the removal of a contact cannot check, since its agent document cannot be read | `agent-not-checked` | A report: names the topic and whether the agent was removed or kept | 0 |
 | `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |
-| A first reader's grant `adding` whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
+| A grant `adding` handled as a first reader ("A first reader") whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
 | `kp share add` or `kp share remove` naming a contact the address book does not hold | `contact-unknown` | "No contact amelia. Enter them with `kp contact add <webid>`." | 1 |
 | `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
@@ -744,6 +816,30 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 ## Open points
 
+- **Open point** (#190): "A first reader" in "Sharing" handles a grant
+  as a first reader in more cases than ADR-0054 defines (a hand-edited
+  ACL, a topic missing from the list, a grant still `adding` from a
+  run that stopped before its ACL write). Both students accept this
+  stricter rule until #190 decides whether ADR-0054 states it (review
+  of #192, 2026-11-29). **Limit:** a review that runs only out of doubt
+  and stops after its ACL write is not handled as a first reader by a
+  run that finds the topic on the list and another grant read, so its
+  step 6 does not run again; what arrived in that window, the other
+  reader already reads (no worse than ADR-0054).
+- **Limit** (Amelia's second review of #193, 2026-11-29): an item with
+  `prov:wasDerivedFrom` that meets no rule and arrives between the
+  review's removal of source addresses (step 4) and the ACL write
+  (step 5) is readable with its source until step 6 removes it, which
+  follows the ACL write at once. ADR-0030 asks for the removal before
+  the ACL write; the window is that of one `remember` and only for a
+  writer that keeps the source, which `remember` and `promote` do not
+  in a topic with readers.
+- **Assumption** (agent, to confirm): the refusal of step 3 of "Adding
+  a reader" (`individual-block-differs`), where the topic's ACL exists,
+  for a block for individual grants that grants more or less than
+  reading, for Control outside `#owner`, and for a contact another
+  block names already with `acl:agent`, a member of a group that reads
+  the topic included, until task 5.6.
 - **Assumption** (agent, to confirm): `kp contact add` accepts a
   default agent only at an https address, or at an http address on
   this machine when the profile lies on this machine too, and only
