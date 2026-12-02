@@ -93,13 +93,14 @@ the agents.
 - No entry names the owner, by the owner's WebID or by one inside the
   owner's Pod: `kp contact add` refuses it, and a list that holds one
   is unusable. Otherwise items of a foreign Pod would come back as the
-  owner's own.
+  owner's own. The WebID of an entry gets the same refused forms and
+  the same one host on this machine as a Pod root (specification 1.2).
 - Of a Pod in the list, only the topic containers of that Pod's own
   app folder are read, at an address the memory server builds from a
   topic identifier, never at an address taken as written from the
-  grant directory; a Pod root or a listed container that could lead
-  elsewhere (a dot segment, a percent escape) is refused
-  (specification 1.2).
+  grant directory; a Pod root that could lead elsewhere (a dot
+  segment, a percent escape) is refused, and a listed container in
+  another form is skipped (specification 1.2).
 - Removing a contact removes its entry from the source list in the
   same run, so that the address book and the source list stay in step.
 - Each run of the owner tool (`kp sync`, ADR-0009) compares the source
