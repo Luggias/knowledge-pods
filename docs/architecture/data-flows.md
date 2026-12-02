@@ -165,6 +165,8 @@ ADR-0054.
 4. Compare entered agents with profiles and role views; report agents
    that are gone or replaced, and the agents of a role view the person
    withdrew. Removing them is preselected; the owner confirms.
+5. Compare the source list with the address book; report and remove an
+   entry without a contact (the proposed ADR-0055).
 
 A group block deleted by hand is not noticed by these comparisons; the
 members lose that topic without a report (limit of ADR-0009).
