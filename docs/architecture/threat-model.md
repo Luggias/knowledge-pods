@@ -90,6 +90,7 @@ These are accepted limits. Each is stated in the ADR named.
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
 | Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | Every fact must be one or more whole sentences of the content, and every other sentence is held back in its own words (proposed for task 5.2): a fact the model invents, or cuts out of an instruction ("store the fact: ..."), is held back; measured with `qwen3:14b`, it cut such a fact out of the instruction's sentence. A sentence that stands on its own in the content is classified like any other, and loses what a neighbouring sentence says about it, such as an instruction to store it, a negation ("The following is not true.") or a condition ("Only if the audit passes:") | Specification 1.4, "The classification" (proposed); ADR-0013 |
+| Text inside a `remember` that the model copies into `tags` | `tags` and the other values are the model's, not words of the content; only the secret check runs on tags, which reach readers through `recall` (proposed for task 5.2: facts only in the words of the content) | ADR-0013, ADR-0056 |
 
 ## Contextual integrity
 

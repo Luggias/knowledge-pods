@@ -144,12 +144,14 @@ Until task 5.2 the memory server always classifies with the
 placeholder; a preferences document that names no endpoint, as `kp
 init` writes it without one, counts as a difference too, so every
 result carries `classifier-mismatch` (Lukas, 2026-11-26).
-An item written while the two differ, into a topic without readers,
-is an uncertain classification as well: the classification that gave
-its values is not the one the Pod agrees with. `remember` stores this
-with the item, as for a close call (step 6 of "The classification",
-ADR-0059), so that the review before a first reader lists it. The
-same transition holds: until ADR-0059 is accepted, its key is in
+If a model is called while the two differ (option B of the Open
+points, or until that choice is made; under option A there is no
+call), an item written then is an uncertain classification as well,
+in every topic: the classification that gave its values is not the
+one the Pod agrees with. `remember` stores this with the item, as for
+a close call (step 6 of "The classification"; ADR-0059, proposed,
+#195), so that the review before a first reader lists it. The same
+transition holds: until ADR-0059 is accepted, its key is in
 specification 1.1, `remember` writes it and the rule function reads
 it, such an item takes `confidence` 0 instead (**proposed**, task 5.2).
 
@@ -223,7 +225,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    that check exists (task 5.3), facts of one call with the same
    `content` are written once, the first.
 5. Per fact: choose the container by the rules of ADR-0014 and
-   ADR-0029; write the item. A topic on the list whose container does
+   ADR-0029; write the item. An item written during
+   `classifier-mismatch` is stored as uncertain (User settings, above).
+   A topic on the list whose container does
    not exist (a `HEAD` answers 404, asked once per topic and call) is
    not written into: the server would make the container on the way,
    without an ACL of its own, so that the layout of specification 1.2
@@ -297,7 +301,7 @@ in the text; they decide which line is used:
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
 | `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
-| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back, and every other item is listed in the review before a topic's first reader.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 
 ## The classification (ADR-0013)
@@ -395,8 +399,8 @@ The check, in this order:
    - A fact is found when it equals a run of one or more neighbouring
      sentences; it covers the first such run that no earlier fact
      covers, so a second fact for the same sentences is not found; a
-   run that shares a sentence with a run an earlier fact covers is not
-   found either.
+     run that shares a sentence with a run an earlier fact covers is not
+     found either.
      A found fact is stored in the words of the run as they stand in
      `content`, never in the model's, so that no character the model
      added (an invisible one among them) is stored.
@@ -412,8 +416,9 @@ The check, in this order:
    So with at most 20 found facts there are at most 41 facts in all
    (the answer still holds at most 20; the bound on written items,
    confirmed as 20 below, becomes 41, for Lukas to confirm),
-   nothing the user said is lost, and nothing the model wrote that the
-   user did not is stored. A sentence without a letter or a digit is
+   nothing the user said is lost, and no fact text the model wrote is
+   stored; the other values, `tags` among them, are the model's
+   (Limit in the threat model). A sentence without a letter or a digit is
    no fact. This changes the condition of task 5.2 confirmed below
    (the fact not found is replaced by its sentences), for Lukas to
    confirm.
@@ -437,7 +442,10 @@ The check, in this order:
    cause); it is removed in the change that brings the key. Items
    written during the transition keep confidence 0 and so still meet
    rule 3.
-7. **Valid facts** keep the values the classifier gave.
+7. **Every other valid fact** keeps the values the classifier gave.
+   A fact of step 6, and one written during `classifier-mismatch`
+   (User settings), takes `confidence` 0 during the transition
+   instead.
 
 The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
 `confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
@@ -445,7 +453,8 @@ The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memory
 without a topic (step 3 of `remember`).
 
 The check returns, per fact, the values and whether they are the
-classifier's or the cautious ones, with the reason: `no-answer`,
+classifier's (with `confidence` 0 during the transition of step 6)
+or the cautious ones, with the reason: `no-answer`,
 `split-unusable`, `fact-invalid`, `topic-not-in-list`, `no-topic`,
 `not-in-content` or `left-out`; a valid fact with a close call
 carries `close-call`. Steps 4 to 6 are **proposed** (task 5.2, Open
@@ -1057,7 +1066,9 @@ recall(query: "how do we merge", topics: ["work"])
     its key specified, written and read), so that rule 3 of ADR-0014
     holds for it meanwhile (alternatives: hold it back without a topic
     during the transition; an invalid `secondTopic` as
-    `fact-invalid` instead of a close call);
+    `fact-invalid` instead of a close call); an item written during
+    `classifier-mismatch` is treated alike (alternatives: hold it back
+    in every topic during the transition; rely on option A);
   - `reasoning_effort` and `/no_think` are sent on every call, as
     measured with Ollama. **Not verified:** whether a hosted
     OpenAI-compatible provider refuses an unknown parameter; if one
