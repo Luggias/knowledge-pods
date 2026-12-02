@@ -683,7 +683,7 @@ and `promote` is asked on the terminal instead of through elicitation.
 
 | Command | Does |
 |---|---|
-| `kp sync` | The owner tool's run (ADR-0009): compares and corrects group blocks, grant directories, the list of shared topics with its reading groups and counts, entered agents against profiles and role views; reports what it did |
+| `kp sync` | The owner tool's run (ADR-0009): compares and corrects group blocks, grant directories, the list of shared topics with its reading groups and counts, entered agents against profiles and role views, and the source list against the address book: an entry without a contact is reported and removed (ADR-0055, proposed); reports what it did |
 | `kp status` | Signed in as whom, which Pod, unfinished changes, waiting items |
 
 ## Errors
@@ -726,7 +726,7 @@ content. Examples:
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
 | Signed in, but the Pod refuses the owner (`kp owner login`, step 6) | `login-check-failed` | Names the status; says that the sign-in is stored and to check the WebID and the Pod | 1 |
-| The Pod given for a contact in `kp contact add` is no Pod root, does not answer, or breaks the rules of the source list (specification 1.2: among them a dot segment, an encoded slash or backslash, a backslash or an empty segment in its path, and an entry that names the owner) | `contact-pod-invalid` | Names the address and what is wrong; the contact is added without an entry, and running `kp contact add` again enters one | 1 |
+| The Pod given for a contact in `kp contact add` is no Pod root, does not answer, or breaks the rules of the source list (specification 1.2: among them a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, and on this machine `localhost`, `127.0.0.1` and `[::1]` as one host) | `contact-pod-invalid` | Names the address and what is wrong; a new contact is added without an entry, and running `kp contact add` again enters one; on a run again for a contact that has an entry, the existing entry stays as it is | 1 |
 | No Pod at the `pod` start value (`kp owner login`, `kp setup`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
