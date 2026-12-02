@@ -326,6 +326,19 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
   Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+- Every request of Solid access in `core` (`read`, `write`, `remove`,
+  `list`, `aclAddress`) has a time limit of 30 seconds, its body
+  included; past it the result is the refusal `unreachable`. A body
+  that `read` or `list` reads may hold at most 10 MiB; one that
+  announces more, or turns out longer, is cancelled and the result is
+  the refusal `failed`, never a body in part. A caller may name
+  smaller limits; `recall` bounds the Pods of others more tightly
+  (specification 1.4). **Proposed** (#137), the values for Lukas to
+  confirm: a Pod's own documents are far smaller, and the largest
+  answer is the listing of a topic container, about 100 bytes per item
+  (alternatives: 1 MiB, as `recall` for the Pods of others, which a
+  topic of about 10,000 items would pass; no size limit for the own
+  Pod).
 - `list` returns only members directly inside the container, written
   without dot segments. Confirmed by Lukas on 2026-11-25 (alternatives:
   only the same origin; trust the server's list).

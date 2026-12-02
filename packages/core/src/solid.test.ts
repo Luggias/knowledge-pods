@@ -5,7 +5,7 @@ import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
-import { aclAddress, list, read, remove, write } from "./solid.js";
+import { aclAddress, list, read, remove, solidLimits, write } from "./solid.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -505,4 +505,136 @@ test("aclAddress keeps a link whose anchor names the resource itself", async () 
   } finally {
     await server.close();
   }
+});
+
+// #137: a server that answers too slowly or too much must not make the
+// caller hang or run out of memory. The limits are small here, so that
+// the tests stay fast; the defaults are in `solidLimits`.
+const small = { timeoutMs: 300, maxBytes: 1024 };
+
+test("a server that never answers is unreachable after the time limit", async () => {
+  const silent = await localServer(() => {
+    // Takes the request and never answers.
+  });
+  try {
+    const started = Date.now();
+    expect(await read(globalThis.fetch, `${silent.url}a.txt`, small)).toEqual({
+      status: "unreachable",
+    });
+    expect(
+      await write(globalThis.fetch, `${silent.url}a.txt`, "x", {
+        contentType: "text/plain",
+        ...small,
+      }),
+    ).toEqual({ status: "unreachable" });
+    expect(await remove(globalThis.fetch, `${silent.url}a.txt`, small)).toEqual(
+      { status: "unreachable" },
+    );
+    expect(await list(globalThis.fetch, silent.url, small)).toEqual({
+      status: "unreachable",
+    });
+    expect(await aclAddress(globalThis.fetch, silent.url, small)).toEqual({
+      status: "unreachable",
+    });
+    expect(Date.now() - started).toBeLessThan(5 * 1000);
+  } finally {
+    await silent.close();
+  }
+});
+
+test("a body that stops arriving is unreachable after the time limit", async () => {
+  const slow = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/turtle" });
+    response.write("<a> <b> <c>");
+    // Never ends the body.
+  });
+  try {
+    expect(await read(globalThis.fetch, `${slow.url}a.ttl`, small)).toEqual({
+      status: "unreachable",
+    });
+    expect(await list(globalThis.fetch, slow.url, small)).toEqual({
+      status: "unreachable",
+    });
+  } finally {
+    await slow.close();
+  }
+});
+
+test("a body longer than the size limit is failed, never read in part", async () => {
+  const endless = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/turtle" });
+    const chunk = "# filler\n".repeat(100);
+    const send = () => {
+      while (response.write(chunk));
+      if (!response.destroyed) response.once("drain", send);
+    };
+    send();
+  });
+  try {
+    expect(await read(globalThis.fetch, `${endless.url}a.ttl`, small)).toEqual({
+      status: "failed",
+      httpStatus: 200,
+    });
+    expect(await list(globalThis.fetch, endless.url, small)).toEqual({
+      status: "failed",
+      httpStatus: 200,
+    });
+  } finally {
+    await endless.close();
+  }
+});
+
+test("a body that announces more than the size limit is failed before it is read", async () => {
+  const large = await localServer((_, response) => {
+    response.writeHead(200, {
+      "content-type": "text/plain",
+      "content-length": String(small.maxBytes + 1),
+    });
+    response.end("x".repeat(small.maxBytes + 1));
+  });
+  try {
+    expect(await read(globalThis.fetch, `${large.url}a.txt`, small)).toEqual({
+      status: "failed",
+      httpStatus: 200,
+    });
+  } finally {
+    await large.close();
+  }
+});
+
+test("a body of exactly the size limit is read in full", async () => {
+  const exact = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/plain" });
+    response.end("y".repeat(small.maxBytes));
+  });
+  try {
+    const result = await read(globalThis.fetch, `${exact.url}a.txt`, small);
+    expect(result.status).toBe("ok");
+    expect(result.status === "ok" && result.body.length).toBe(small.maxBytes);
+  } finally {
+    await exact.close();
+  }
+});
+
+test("a body is measured in bytes, not in characters", async () => {
+  const wide = await localServer((_, response) => {
+    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    // 600 characters of two bytes each: 1200 bytes.
+    response.end("é".repeat(600));
+  });
+  try {
+    expect(await read(globalThis.fetch, `${wide.url}a.txt`, small)).toEqual({
+      status: "failed",
+      httpStatus: 200,
+    });
+  } finally {
+    await wide.close();
+  }
+});
+
+test("the default limits are the ones the specification names", () => {
+  expect(solidLimits).toEqual({
+    timeoutMs: 30_000,
+    maxBytes: 10 * 1024 * 1024,
+  });
 });

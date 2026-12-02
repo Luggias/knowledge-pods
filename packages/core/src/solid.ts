@@ -18,7 +18,24 @@ export type ReadResult =
   | { status: "ok"; body: string; contentType: string; etag: string | null }
   | Refusal;
 
-export interface WriteOptions {
+/**
+ * How long one request may take, its body included, and how many bytes
+ * a body read may hold (#137, specification 1.3). Past the time the
+ * result is `unreachable`, past the size `failed`; a body is never
+ * returned in part. A caller that bounds its requests more tightly, as
+ * `recall` does for the Pods of others, passes its own fetch.
+ */
+export interface Limits {
+  timeoutMs: number;
+  maxBytes: number;
+}
+
+export const solidLimits: Readonly<Limits> = Object.freeze({
+  timeoutMs: 30_000,
+  maxBytes: 10 * 1024 * 1024,
+});
+
+export interface WriteOptions extends Partial<Limits> {
   contentType: string;
   /**
    * Write only if the resource still has this ETag (ADR-0009). CSS 7.3.0
@@ -112,17 +129,78 @@ function address(url: string): URL {
   return parsed;
 }
 
-// Runs a request with the reading of its body; a network failure in
-// either becomes the refusal `unreachable`, anything else is rethrown.
+// The limits of one call: the defaults, unless the caller names its own.
+function limitsOf(options: Partial<Limits>): Limits {
+  return {
+    timeoutMs: options.timeoutMs ?? solidLimits.timeoutMs,
+    maxBytes: options.maxBytes ?? solidLimits.maxBytes,
+  };
+}
+
+// Thrown by `bodyOf` when the body is longer than the limit.
+class TooLarge extends Error {}
+
+// Runs a request with the reading of its body under one time limit; a
+// network failure or the time limit in either becomes the refusal
+// `unreachable`, a body past the size limit `failed`, anything else is
+// rethrown.
 async function answer<T>(
-  work: () => Promise<T>,
-): Promise<T | { status: "unreachable" }> {
+  limits: Limits,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<
+  T | { status: "unreachable" } | { status: "failed"; httpStatus: number }
+> {
+  const signal = AbortSignal.timeout(limits.timeoutMs);
   try {
-    return await work();
+    return await work(signal);
   } catch (error) {
-    if (isNetworkError(error)) return { status: "unreachable" };
+    if (error instanceof TooLarge)
+      return { status: "failed", httpStatus: Number(error.message) };
+    if (isNetworkError(error) || isTimeout(error, signal))
+      return { status: "unreachable" };
     throw error;
   }
+}
+
+// The time limit of this call ran out: the fetch or the body read
+// rejects with the signal's reason (a TimeoutError), or a fetch that
+// wraps the given one throws its own error after the signal fired.
+function isTimeout(error: unknown, signal: AbortSignal): boolean {
+  return (
+    signal.aborted || (error instanceof Error && error.name === "TimeoutError")
+  );
+}
+
+// Reads a body up to `max` bytes and decodes it as UTF-8. A body that
+// announces more, or turns out longer, is cancelled and throws
+// `TooLarge`, so that it is never held in memory past the limit.
+async function bodyOf(response: Response, max: number): Promise<string> {
+  const announced = Number(response.headers.get("content-length"));
+  if (Number.isFinite(announced) && announced > max) {
+    await discard(response);
+    throw new TooLarge(String(response.status));
+  }
+  if (response.body === null) return "";
+  const reader = response.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw new TooLarge(String(response.status));
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 // No redirect is followed. A signed-in fetch repeats a redirected
@@ -140,12 +218,14 @@ const noRedirect = { redirect: "manual" } as const;
 export async function read(
   fetchFn: typeof fetch,
   url: string,
-  options: { accept?: string } = {},
+  options: { accept?: string } & Partial<Limits> = {},
 ): Promise<ReadResult> {
   const target = address(url).href;
-  return answer(async (): Promise<ReadResult> => {
+  const limits = limitsOf(options);
+  return answer(limits, async (signal): Promise<ReadResult> => {
     const response = await fetchFn(target, {
       ...noRedirect,
+      signal,
       ...(options.accept === undefined
         ? {}
         : { headers: { accept: options.accept } }),
@@ -153,7 +233,7 @@ export async function read(
     if (!response.ok) return refusal(response);
     return {
       status: "ok",
-      body: await response.text(),
+      body: await bodyOf(response, limits.maxBytes),
       contentType: response.headers.get("content-type") ?? "",
       etag: response.headers.get("etag"),
     };
@@ -178,9 +258,10 @@ export async function write(
   if (options.ifMatch !== undefined) headers["if-match"] = options.ifMatch;
   if (options.ifNoneMatch !== undefined)
     headers["if-none-match"] = options.ifNoneMatch;
-  return answer(async (): Promise<WriteResult> => {
+  return answer(limitsOf(options), async (signal): Promise<WriteResult> => {
     const response = await fetchFn(target, {
       ...noRedirect,
+      signal,
       method: "PUT",
       headers,
       body,
@@ -200,12 +281,13 @@ export async function write(
 export async function remove(
   fetchFn: typeof fetch,
   url: string,
-  options: { ifMatch?: string } = {},
+  options: { ifMatch?: string } & Partial<Limits> = {},
 ): Promise<RemoveResult> {
   const target = address(url).href;
-  return answer(async (): Promise<RemoveResult> => {
+  return answer(limitsOf(options), async (signal): Promise<RemoveResult> => {
     const response = await fetchFn(target, {
       ...noRedirect,
+      signal,
       method: "DELETE",
       ...(options.ifMatch === undefined
         ? {}
@@ -234,8 +316,10 @@ export async function remove(
 export async function list(
   fetchFn: typeof fetch,
   containerUrl: string,
+  options: Partial<Limits> = {},
 ): Promise<ListResult> {
   const container = address(containerUrl);
+  const limits = limitsOf(options);
   container.hash = "";
   if (!container.pathname.endsWith("/")) return { status: "not-container" };
   // A member counts only if its address, as the URL parser reads it,
@@ -267,13 +351,14 @@ export async function list(
       !/^(\.|%2e){1,2}$/i.test(segment)
     );
   };
-  return answer(async (): Promise<ListResult> => {
+  return answer(limits, async (signal): Promise<ListResult> => {
     const response = await fetchFn(container.href, {
       ...noRedirect,
+      signal,
       headers: { accept: "text/turtle" },
     });
     if (!response.ok) return refusal(response);
-    const text = await response.text();
+    const text = await bodyOf(response, limits.maxBytes);
     let quads;
     try {
       quads = new Parser({ baseIRI: container.href }).parse(text);
@@ -381,20 +466,26 @@ function aclLinks(header: string, base: string): string[] {
 export async function aclAddress(
   fetchFn: typeof fetch,
   url: string,
+  options: Partial<Limits> = {},
 ): Promise<AclAddressResult> {
   const target = address(url);
-  return answer(async (): Promise<AclAddressResult> => {
-    const response = await fetchFn(target.href, {
-      ...noRedirect,
-      method: "HEAD",
-    });
-    if (!response.ok) return refusal(response);
-    await discard(response);
-    const acl = aclLinks(response.headers.get("link") ?? "", target.href).find(
-      (link) => new URL(link).origin === target.origin,
-    );
-    return acl === undefined
-      ? { status: "no-acl" }
-      : { status: "ok", url: acl };
-  });
+  return answer(
+    limitsOf(options),
+    async (signal): Promise<AclAddressResult> => {
+      const response = await fetchFn(target.href, {
+        ...noRedirect,
+        signal,
+        method: "HEAD",
+      });
+      if (!response.ok) return refusal(response);
+      await discard(response);
+      const acl = aclLinks(
+        response.headers.get("link") ?? "",
+        target.href,
+      ).find((link) => new URL(link).origin === target.origin);
+      return acl === undefined
+        ? { status: "no-acl" }
+        : { status: "ok", url: acl };
+    },
+  );
 }
