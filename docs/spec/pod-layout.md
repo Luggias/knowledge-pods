@@ -366,8 +366,10 @@ Its ACL, `<name>.ttl.acl`:
   the same to anyone who may not read it, so the answer does not show
   whether a document for a WebID exists.
 - The reader's memory server reads 403 and 404 as "no grants in that
-  Pod"; 401 means its own sign-in failed and counts as unreachable
-  (specification 1.4).
+  Pod"; 401 counts as unreachable (specification 1.4). It is that
+  server's answer and need not mean that the reader's sign-in failed:
+  for a Pod on another server the reader does not sign in again for
+  it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
 
@@ -544,7 +546,7 @@ owner's agents read from. The memory server reads it on every
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
 | `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root not in the normal form or no address as above, with a dot segment, an encoded slash or backslash, a backslash or an empty segment, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). The warning and its sentence enter specification 1.4 with the memory server's side; until then 1.4 does not know it |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
-| Grant directory answers 401 | The reader's own sign-in failed; the Pod is listed as unreachable (specification 1.4) |
+| Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
 | `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
 
