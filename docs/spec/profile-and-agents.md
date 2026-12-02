@@ -190,14 +190,20 @@ at sign-in (Option iii, specification 1.5).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
    the account token (`CSS-Account-Token`). Then `GET <server>/.account/`
-   again with the token, for the account's controls. If they name the
-   client credentials on another origin, the token is logged out at
-   `controls.account.logout` (only on the issuer's origin) and the step
-   fails. **Limit** (#181): CSS names the logout address only in that
-   second answer, so when it fails (no answer, a status that is not
-   200), the token cannot be logged out and stays valid until CSS lets
-   it expire, 14 days after its last use on CSS 7.3.0. Nobody else
-   holds it: it was sent only to the issuer's origin.
+   again with the token, for the account's controls. If they name no
+   client credentials on the issuer's origin, the token is logged out
+   at `controls.account.logout` (only on the issuer's origin) and the
+   step fails. **Limit, proposed** (#181, for Lukas to confirm; the
+   sign-in itself is ADR-0031): CSS names the logout address only in
+   that second answer, so when it fails (no answer, a status that is
+   not 200, a body that is no JSON), or names no logout address on the
+   issuer's origin, the token cannot be logged out. It stays valid
+   until CSS lets it expire, 14 days after the sign-in on CSS 7.3.0
+   (a later use extends it only when the account has "remember login"
+   set). The same holds for a successful sign-in whose answer names no
+   logout address: `kp owner logout` and the end of a session cannot
+   log it out either. Nobody else holds the token: it was sent only to
+   the issuer's origin.
 5. Link the WebID to the account: `POST` to `controls.account.webId`
    with `{ "webId": "<agent WebID>" }`. CSS links a WebID inside a Pod
    that the same account created without further proof, when its

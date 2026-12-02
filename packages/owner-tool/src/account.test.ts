@@ -330,13 +330,24 @@ test("a foreign logout control is never sent the token", async () => {
       },
     },
   }));
+  // Every address the fetch was asked for, also one that would fail.
+  const asked: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    asked.push(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
+    );
+    return fetch(input, init);
+  };
   try {
-    expect(await accountLogin(fetch, server.url, email, password)).toEqual({
+    expect(await accountLogin(recording, server.url, email, password)).toEqual({
       status: "foreign-address",
     });
-    // Only the two index reads and the login reached the issuer, and
-    // nothing else was sent anywhere (the fetch is the global one, so a
-    // request to elsewhere.example would have failed the call instead).
+    const issuer = new URL(server.url).origin;
+    expect(asked.every((url) => new URL(url).origin === issuer)).toBe(true);
     expect(sent).toEqual([
       "GET /.account/",
       "POST /.account/login/",
