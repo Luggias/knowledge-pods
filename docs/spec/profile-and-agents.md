@@ -331,7 +331,10 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   included; past it the result is the refusal `unreachable`. A body
   that `read` or `list` reads may hold at most 10 MiB; one that
   announces more, or turns out longer, is cancelled and the result is
-  the refusal `failed`, never a body in part. A caller may name
+  the refusal `failed`, never a body in part. The limit holds per
+  request, also while the signed-in fetch signs in again, which does
+  not watch the signal (the call ends; the sign-in goes on); a call of
+  several requests may take several times that. A caller may name
   smaller limits; `recall` bounds the Pods of others more tightly
   (specification 1.4). **Proposed** (#137), the values for Lukas to
   confirm: a Pod's own documents are far smaller, and the largest

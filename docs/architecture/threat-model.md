@@ -142,7 +142,9 @@ with read access only in topics that have readers (ADR-0005).
 - **Proposed (#137):** a server that answers very slowly or with an
   endless body costs at most 30 seconds per request and 10 MiB per
   body in `core` (specification 1.3); `recall` bounds the Pods of
-  others more tightly.
+  others more tightly. Per request only: a call of several requests,
+  such as `promote` or the own Pod's part of `recall`, may take
+  several times that.
 - **Verified locally:** Community Solid Server 7.3.0, the version
   chosen in ADR-0021, honours conditional writes on ACL documents as
   7.1.9 did (spike 5, re-run on 2026-11-17). The hosted server was not

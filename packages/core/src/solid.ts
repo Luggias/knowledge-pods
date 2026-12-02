@@ -138,12 +138,19 @@ function limitsOf(options: Partial<Limits>): Limits {
 }
 
 // Thrown by `bodyOf` when the body is longer than the limit.
-class TooLarge extends Error {}
+class TooLarge extends Error {
+  constructor(readonly httpStatus: number) {
+    super("body larger than the limit");
+  }
+}
 
 // Runs a request with the reading of its body under one time limit; a
 // network failure or the time limit in either becomes the refusal
 // `unreachable`, a body past the size limit `failed`, anything else is
-// rethrown.
+// rethrown. The work is raced against the time limit, so that a fetch
+// that does not honour the signal everywhere (a renewal of the
+// signed-in fetch ignores it) still ends the call in time; what it does
+// afterwards is left to it.
 async function answer<T>(
   limits: Limits,
   work: (signal: AbortSignal) => Promise<T>,
@@ -151,11 +158,16 @@ async function answer<T>(
   T | { status: "unreachable" } | { status: "failed"; httpStatus: number }
 > {
   const signal = AbortSignal.timeout(limits.timeoutMs);
+  const timedOut = new Promise<never>((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason as Error), {
+      once: true,
+    }),
+  );
   try {
-    return await work(signal);
+    return await Promise.race([work(signal), timedOut]);
   } catch (error) {
     if (error instanceof TooLarge)
-      return { status: "failed", httpStatus: Number(error.message) };
+      return { status: "failed", httpStatus: error.httpStatus };
     if (isNetworkError(error) || isTimeout(error, signal))
       return { status: "unreachable" };
     throw error;
@@ -163,26 +175,33 @@ async function answer<T>(
 }
 
 // The time limit of this call ran out: the fetch or the body read
-// rejects with the signal's reason (a TimeoutError), or a fetch that
-// wraps the given one throws its own error after the signal fired.
+// rejects with the signal's reason (a TimeoutError), or with an
+// AbortError for it. Any other error, also one a caller's fetch throws
+// after the limit, is not taken for it.
 function isTimeout(error: unknown, signal: AbortSignal): boolean {
   return (
-    signal.aborted || (error instanceof Error && error.name === "TimeoutError")
+    signal.aborted &&
+    error instanceof Error &&
+    (error === signal.reason ||
+      error.name === "TimeoutError" ||
+      error.name === "AbortError")
   );
 }
 
-// Reads a body up to `max` bytes and decodes it as UTF-8. A body that
-// announces more, or turns out longer, is cancelled and throws
-// `TooLarge`, so that it is never held in memory past the limit.
+// Reads a body up to `max` bytes and decodes it as UTF-8 as it
+// arrives. A body that announces more, or turns out longer, is
+// cancelled and throws `TooLarge`, so that it is never held in memory
+// past the limit.
 async function bodyOf(response: Response, max: number): Promise<string> {
   const announced = Number(response.headers.get("content-length"));
   if (Number.isFinite(announced) && announced > max) {
     await discard(response);
-    throw new TooLarge(String(response.status));
+    throw new TooLarge(response.status);
   }
   if (response.body === null) return "";
   const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -190,17 +209,12 @@ async function bodyOf(response: Response, max: number): Promise<string> {
     size += value.byteLength;
     if (size > max) {
       await reader.cancel();
-      throw new TooLarge(String(response.status));
+      throw new TooLarge(response.status);
     }
-    parts.push(value);
+    parts.push(decoder.decode(value, { stream: true }));
   }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) {
-    bytes.set(part, at);
-    at += part.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
+  parts.push(decoder.decode());
+  return parts.join("");
 }
 
 // No redirect is followed. A signed-in fetch repeats a redirected

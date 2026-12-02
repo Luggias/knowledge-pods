@@ -590,7 +590,9 @@ test("a body that announces more than the size limit is failed before it is read
       "content-type": "text/plain",
       "content-length": String(small.maxBytes + 1),
     });
-    response.end("x".repeat(small.maxBytes + 1));
+    // Sends no body: without the check of the announced length, the
+    // read would wait and end as unreachable.
+    response.flushHeaders();
   });
   try {
     expect(await read(globalThis.fetch, `${large.url}a.txt`, small)).toEqual({
@@ -637,4 +639,15 @@ test("the default limits are the ones the specification names", () => {
     timeoutMs: 30_000,
     maxBytes: 10 * 1024 * 1024,
   });
+});
+
+test("a fetch that ignores the signal still ends at the time limit", async () => {
+  // As the signed-in fetch while it signs in again: it does not look at
+  // the signal until the sign-in is done.
+  const deaf: typeof fetch = () => new Promise<Response>(() => {});
+  const started = Date.now();
+  expect(await read(deaf, "http://127.0.0.1:9/a.txt", small)).toEqual({
+    status: "unreachable",
+  });
+  expect(Date.now() - started).toBeLessThan(5 * 1000);
 });
