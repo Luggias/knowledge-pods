@@ -111,6 +111,13 @@ the prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
   and without the trailing slash, and on a Pod root without it. No
   answer was a `3xx`; an address with the wrong trailing slash answers
   `404`, although the Solid Protocol would allow a `301` there.
+  Tested on the hosted server on 2026-12-02 (spike 10 in `spikes/css`,
+  52 requests): the cases above, `PUT`, `PATCH`, `DELETE` and `POST` to
+  an inbox on the address with the wrong trailing slash, and the account
+  interface and token endpoint. No answer was a `3xx`; the wrong trailing
+  slash answers `401` anonymous and `403` or `404` signed in, and `http`
+  is refused rather than redirected. Not verified: that this holds after
+  an update of the hosted server, whose version is not visible (#70).
 
 ### Later steps
 
