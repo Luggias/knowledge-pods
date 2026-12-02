@@ -291,6 +291,7 @@ in the text; they decide which line is used:
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
+| `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
 
@@ -985,9 +986,9 @@ recall(query: "how do we merge", topics: ["work"])
   agent's own document names (Lukas, 2026-11-30, review of #193): a
   project's MCP configuration may set the start value, and a wrong one
   would let items about that person pass.
-- **Closed** (the proposed ADR-0055; specification 1.2, "The source
+- **Closed by the proposed ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
-  #204). **Decided by both** (2026-11-28, #182), not built yet: the memory
+  #204), decided by both (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
   with `kp contact add` and removes an entry from when a contact is
