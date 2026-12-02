@@ -499,7 +499,8 @@ owner's agents read from. The memory server reads it on every
   `+`, `@`).
   Its host ends with no dot and is no IP address, except a server on
   this machine, so that one server is not compared under two names.
-  On this machine `localhost`, `127.0.0.1` and `[::1]` count as one
+  A server on this machine means exactly `localhost`, `127.0.0.1` and
+  `[::1]`; any other IP address is refused. On this machine `localhost`, `127.0.0.1` and `[::1]` count as one
   host when Pod roots are compared, and the own Pod is compared in the
   spelling of the `pod` start value, so that a list naming
   `http://127.0.0.1:3000/amelia/` as someone else's Pod cannot bring
@@ -519,8 +520,10 @@ owner's agents read from. The memory server reads it on every
 - `kp:sourceOwner` is held to the same refused forms as a Pod root
   (beyond them it may carry a fragment, as a WebID does) and is
   parsed with the parser of the signed-in fetch before every
-  comparison, so that two spellings of one WebID do not pass "at most
-  one entry per WebID" and a path such as `/lukas/%2e%2e/amelia/` does
+  comparison, with `localhost`, `127.0.0.1` and `[::1]` as one host
+  and the owner's WebID in the spelling of the `webid` start value, so
+  that two spellings of one WebID do not pass "at most one entry per
+  WebID" and a path such as `/lukas/%2e%2e/amelia/` does
   not pass "names the owner".
 - An entry carries no handle and no name: those stay in the address
   book, which the agents do not read (ADR-0007). That hides little: a
@@ -560,7 +563,7 @@ owner's agents read from. The memory server reads it on every
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). The warning and its sentence enter specification 1.4 with the memory server's side; until then 1.4 does not know it |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). (specification 1.4, Warnings) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
