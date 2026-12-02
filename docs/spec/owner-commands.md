@@ -573,7 +573,14 @@ it:
 2. Lists the items that meet a rule and are not released, earlier
    versions included (a `subject` other than the owner's WebID meets
    the rule "about another person", invariant 11 of specification
-   1.1), and asks for each: release, or keep private.
+   1.1), and asks for each: release, or keep private. Each item
+   listed names the rules it met, in this order: `always-ask` (its
+   topic is in `always_ask`, or `privacy.md` cannot be used),
+   `sensitivity` (medium or high), `confidence` (below the threshold;
+   not named without a usable `privacy.md`, whose threshold is then
+   unknown), `about-other-person` (#150). Only what the stored item
+   holds can be named: why `remember` held an item back besides is not
+   stored with it (#195).
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
