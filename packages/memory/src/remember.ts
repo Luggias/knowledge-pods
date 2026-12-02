@@ -7,6 +7,7 @@ import {
   checkItem,
   itemContext,
   itemFileName,
+  ruleNames,
   rulesMet,
   parsePrivacy,
   parseSharedTopics,
@@ -14,7 +15,6 @@ import {
   read,
   write,
   type MemoryItem,
-  type Rule,
 } from "@knowledge-pods/core";
 import {
   cautiousFact,
@@ -46,13 +46,15 @@ export interface RememberContext {
  * Why a fact was held back (specification 1.4, `reasons`; #150): a rule
  * of ADR-0014, or one of this write only.
  */
-export type HeldReason =
-  | Rule
-  | "no-topic"
-  | "procedural"
-  | "uncertain-classification"
-  | "classifier-mismatch"
-  | "topic-folder-missing";
+export const heldReasons = [
+  "no-topic-chosen",
+  "procedural",
+  "classifier-mismatch",
+  "uncertain-classification",
+  ...ruleNames,
+  "topic-folder-missing",
+] as const;
+export type HeldReason = (typeof heldReasons)[number];
 
 export interface RememberedFact {
   identifier: string;
@@ -219,7 +221,7 @@ export async function remember(
   // classifier's.
   const reasonsOf = (fact: ClassifiedFact): HeldReason[] => {
     const { topic } = fact;
-    if (topic === null) return ["no-topic"];
+    if (topic === null) return ["no-topic-chosen"];
     const reasons: HeldReason[] = [];
     if (fact.memoryType === "procedural") reasons.push("procedural");
     if (isShared(topic)) {

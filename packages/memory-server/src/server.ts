@@ -12,6 +12,7 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  heldReasons,
   promoteInputSchema,
   recallInputSchema,
   type PromoteResult,
@@ -97,19 +98,7 @@ const rememberOutput = z.object({
       state: z.enum(["stored", "released", "waiting", "declined"]),
       replaces: z.string().nullable(),
       proposedTopic: z.string().nullable(),
-      reasons: z.array(
-        z.enum([
-          "always-ask",
-          "sensitivity",
-          "confidence",
-          "about-other-person",
-          "no-topic",
-          "procedural",
-          "uncertain-classification",
-          "classifier-mismatch",
-          "topic-folder-missing",
-        ]),
-      ),
+      reasons: z.array(z.enum(heldReasons)),
       note: z.string(),
     }),
   ),

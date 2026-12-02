@@ -26,8 +26,13 @@ const sameWebId = (a: string, b: string): boolean =>
  * is not low, its confidence is below the threshold, or it is about
  * another person.
  */
-export type Rule =
-  "always-ask" | "sensitivity" | "confidence" | "about-other-person";
+export const ruleNames = [
+  "always-ask",
+  "sensitivity",
+  "confidence",
+  "about-other-person",
+] as const;
+export type Rule = (typeof ruleNames)[number];
 
 /**
  * The rules of ADR-0014 an item in `topic` meets, in the order of

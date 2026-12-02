@@ -135,7 +135,7 @@ describe("remember, where an item goes", () => {
           topic: null,
           state: "waiting",
           outcome: "added",
-          reasons: ["no-topic"],
+          reasons: ["no-topic-chosen"],
           uncertain: "no-topic",
         },
       ],
@@ -387,7 +387,7 @@ describe("remember, what it reads", () => {
           content: fact.content,
           topic: null,
           state: "waiting",
-          reasons: ["no-topic"],
+          reasons: ["no-topic-chosen"],
           uncertain: "topic-list-unreadable",
         },
       ],
@@ -405,7 +405,7 @@ describe("remember, what it reads", () => {
       const result = await remember(context(kp, answering(fact)), fact.content);
 
       expect(result).toMatchObject({
-        facts: [{ state: "waiting" }],
+        facts: [{ state: "waiting", reasons: ["always-ask"] }],
         warnings: ["privacy-unusable"],
       });
     },
@@ -631,6 +631,27 @@ describe("remember, what it refuses", () => {
     expect(await items(kp, "private")).toHaveLength(1);
     const folder = await session.fetch(`${kp}memory/work/`, { method: "HEAD" });
     expect(folder.status).toBe(404);
+  });
+
+  it("asks for no container and names no missing folder when another reason holds the fact back", async () => {
+    const kp = await setUp({ folders: ["health"] });
+    const rule = { ...fact, memoryType: "procedural" };
+    const heads: string[] = [];
+    const watching: typeof fetch = (input, init) => {
+      if (init?.method === "HEAD")
+        heads.push(input instanceof Request ? input.url : input.toString());
+      return session.fetch(input, init);
+    };
+    const result = await remember(
+      { ...context(kp, answering(rule)), fetch: watching },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ state: "waiting", reasons: ["procedural"] }],
+      warnings: [],
+    });
+    expect(heads).toEqual([]);
   });
 
   it("reports an unreachable Pod and writes nothing", async () => {

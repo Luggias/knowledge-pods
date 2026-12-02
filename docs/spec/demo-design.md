@@ -114,7 +114,7 @@ capitals for labels.
 | Block | Look | Draft |
 |---|---|---|
 | Agent orb | Iridescent sphere of slowly turning colour patches, a fine light rim, only a hint of glow around it (7 %). Two states: at rest a very slow drift; working (from the start of a call until its result) faster turning and a brighter glow. In the build: the Orb of React Bits with `ogl` (ADR-0038) | all |
-| Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; small chips show its topic and, for a held-back memory, why it was held back, both from the result of `remember` (`reasons`, specification 1.4; for example "about another person", "sensitive"); then the drop flows on. The demo evaluates no rule itself (ADR-0038). Jonas has his own between the Pod and him; his request and the copies pass through it, and it glows in the colour of what passes. The node is opaque (its glass on the card colour), so lines and drops run behind it, not through it. Where both agents are on the stage, the stage is 1080 px wide so that the same pill fits on both sides | `10`, `05` |
+| Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; small chips show what the stored item says: its topic, from the result of `remember`, and, if `aboutOtherPerson` is true, "about another person", read from the stored item by its identifier right after `remember` returns (the result of `remember` does not carry it); for a held-back memory also why it was held back, from the result of `remember` (`reasons`, specification 1.4); then the drop flows on. No rule is evaluated here (ADR-0038). Jonas has his own between the Pod and him; his request and the copies pass through it, and it glows in the colour of what passes. The node is opaque (its glass on the card colour), so lines and drops run behind it, not through it. Where both agents are on the stage, the stage is 1080 px wide so that the same pill fits on both sides | `10`, `05` |
 | Share popover | Opened from a topic row ("Share Product with…"): the contacts as avatars with names, one chosen, then "Share"; mirrors the stop-sharing popover. If it is the topic's first reader, the review sheet follows beside the Pod, flush with its top (as tall as its content needs) | `11` |
 | Pod | Glass card with one row per topic: name, the memory dots, a separator, the reader avatars | `05`, `08` |
 | Memory dot | 9 px, in the memory's tone. A thin ring while it waits for review. Badges: an eye when others can read it, a lock when it is private | `05`, `06` |
@@ -396,10 +396,12 @@ harness (Open points).
   of the design language carry over.
 - **Topic overview** (which topics exist and who reads each): not yet
   designed; part of task D.3 (#127).
-- **Which rules an item met** is returned neither by `remember` nor by
-  the owner tool's review; the demo shows only stored values (the
-  topic, `aboutOtherPerson`). Returning the rules would let the owner
-  see why an item was held back (#150).
+- **Which rules an item met** is returned by `remember` (`reasons`,
+  specification 1.4) and the owner tool's review (specification 1.5)
+  since #150. How the chips word each rule, and whether the memory
+  server shows it in the demo's flow (the prepared memories land in a
+  topic before it is shared, so `remember` held nothing back), is not
+  yet designed.
 
 ## Not verified
 
