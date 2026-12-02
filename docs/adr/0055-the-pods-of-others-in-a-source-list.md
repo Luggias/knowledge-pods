@@ -98,13 +98,17 @@ the agents.
   app folder are read, at an address the memory server builds from a
   topic identifier, never at an address taken as written from the
   grant directory; a Pod root or a listed container that could lead
-  elsewhere (a dot segment, an encoded slash) is refused
+  elsewhere (a dot segment, a percent escape) is refused
   (specification 1.2).
 - Removing a contact removes its entry from the source list in the
   same run, so that the address book and the source list stay in step.
+- Each run of the owner tool (`kp sync`, ADR-0009) compares the source
+  list with the address book: an entry without a contact is reported
+  and removed.
 - The memory server reads the source list on every `recall`, so that a
   removed contact is not read on the next call, on any machine
-  (ADR-0017). It reads the Pods of others from there and from nowhere
+  (ADR-0017), not once at the start as the preferences (weighed, not
+  taken). It reads the Pods of others from there and from nowhere
   else: no start value and no variable names one, also not for tests
   or the evaluation.
 - One entry outside the form of specification 1.2 makes the whole list
@@ -116,10 +120,13 @@ the agents.
 For the demo, as agreed in #182: until `kp contact add` writes the
 source list, the owners of the demo Pods write theirs by hand, signed
 in as themselves, in the format of specification 1.2, for tasks D.2 to
-D.4 (the rehearsals, the recording and the run on 2026-12-08). Each
-list written by hand is checked with one `recall` before the
-recording. This is the one exception to the rule that only the owner
-tool writes it, and it ends with the command.
+D.4 (the rehearsals, the recording and the run on 2026-12-08). The
+same exception covers the demo's prepare script
+(`demo/scripts/prepare.ts`), which writes each list signed in as each
+person (ADR-0051), so that every reset reproduces them. Each list is
+checked with one `recall` before the recording. This is the one
+exception to the rule that only the owner tool writes it, and it ends
+with the command.
 
 Against ADR-0024. The source list copies a part of the address book,
 the WebID and the Pod of each contact the owner reads from, to where
@@ -240,7 +247,8 @@ say where the rule now stands.
   inside that entry's own Pod are read (specification 1.2): a wrong
   entry cannot make the agent read the owner's own Pod or a third
   Pod's containers as that contact's.
-- A list written by hand (the demo) or through a shell never passes
+- A list written by hand (the demo, its prepare script) or with
+  another Solid client never passes
   the check that each Pod is a Pod root; when it is read, only its
   form is checked.
 - The check that an address is a Pod root is sent without signing in.
@@ -302,7 +310,7 @@ say where the rule now stands.
 - That the profiles of the hosted Community Solid Server name the Pod
   root in `pim:storage`; Community Solid Server 7.3.0 marks a Pod root
   with a `Link` header (specification 1.5), which `kp owner login`
-  already checks (#97).
+  already checks (#70).
 - Whether the hosted server, like a local Community Solid Server
   7.3.0, sends the header that marks a Pod root only to a request that
   may read the root, and how it answers a request without sign-in to a
@@ -383,7 +391,7 @@ say where the rule now stands.
   (the owner tool as the only writer of access), ADR-0012 (items of
   others are data), ADR-0017 (fetch per request), ADR-0018 (the
   contact agent's inbox), ADR-0031 (the person's sign-in), ADR-0048
-  (no redirect)
+  (no redirect), ADR-0051 (how the demo runs)
 - #182 (decision), #97 (task 4.4), #70 (Solid server points to verify),
   #152 (discovery after the prototype)
 - Specification 1.2, "The source list"; specification 1.4, `recall`;
