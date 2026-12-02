@@ -144,6 +144,14 @@ Until task 5.2 the memory server always classifies with the
 placeholder; a preferences document that names no endpoint, as `kp
 init` writes it without one, counts as a difference too, so every
 result carries `classifier-mismatch` (Lukas, 2026-11-26).
+An item written while the two differ, into a topic without readers,
+is an uncertain classification as well: the classification that gave
+its values is not the one the Pod agrees with. `remember` stores this
+with the item, as for a close call (step 6 of "The classification",
+ADR-0059), so that the review before a first reader lists it. The
+same transition holds: until ADR-0059 is accepted, its key is in
+specification 1.1, `remember` writes it and the rule function reads
+it, such an item takes `confidence` 0 instead (**proposed**, task 5.2).
 
 ## `remember`
 
