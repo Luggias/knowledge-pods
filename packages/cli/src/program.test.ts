@@ -1021,12 +1021,18 @@ test("a credentials file of another agent is named and replaced, and its set is 
     config: { webid: member.webId, pod },
     answers: [email, password, email, password],
   });
+  // The resource lies in this account's own list, so that the old code
+  // would have sent a DELETE for it.
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  const list = login.account.clientCredentials.replace(/\/?$/, "/");
+  await accountLogout(fetch, login.account);
   const previous: Credentials = {
     webId: "https://old.example/knowledge-pods/agents/default#id",
     issuer: member.issuer,
     id: "knowledge-pods default old",
     secret: "old-secret",
-    resource: "https://old.example/.account/client-credentials/old/",
+    resource: `${list}old/`,
   };
   h.agentFiles.set(agentFile, previous);
   const deletes: string[] = [];

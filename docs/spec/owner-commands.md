@@ -140,8 +140,9 @@ but its rights were not entered yet (specification 1.3, steps 7 and
 (`agent-check-failed`). Then every run creates its credentials anew,
 with the account's password, and deletes the set of the old file,
 until the cause is fixed. A credentials file of another agent, as after
-a change of the start value `pod`, is replaced with a sentence that
-names that agent's WebID; its set is not deleted (specification 1.3). On a second machine the same
+a change of the start value `pod`, is replaced, and the owner tool says
+so in one sentence that names that agent's WebID; it does not delete
+that file's set (specification 1.3). On a second machine the same
 command signs in, finds the Pod set up and creates this machine's own
 agent set (specification 1.3, step 6). The three commands stay for
 repairs; `kp owner login --manual` is the way without the account's

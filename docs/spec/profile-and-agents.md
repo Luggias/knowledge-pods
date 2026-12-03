@@ -231,14 +231,16 @@ steps 3 to 7, so nothing is asked and no set is created; steps 8 to 10 always
 run, and change nothing when they are done, so that a run after a stop
 in one of them goes on there. A stop before the agent can read
 `<kp>memory/` leaves a file that does not count as working, so the next
-run repeats steps 3 to 7 and asks for the account again. A file that no longer works is replaced,
-and its set deleted. A file that names another agent's WebID (after the
-start value `pod` changed) is replaced as well, but its set is never
-deleted, since it may belong to another account: before step 3 the
-owner tool says in one sentence that the file belonged to another
-agent, named by its WebID, and that it is replaced (#173). Confirmed by Lukas on 2026-11-27 (task 2.0c): the
-run that leaves a working agent alone, and the machine in the name of
-the set (step 6).
+run repeats steps 3 to 7 and asks for the account again. A file that no
+longer works is replaced, and its set deleted. A file that names another
+agent's WebID (after the start value `pod` changed) is replaced as well,
+but the owner tool does not delete its set as the old file's set, since
+it may belong to another account; only if it lies in this account and is
+named for this agent and this machine is it deleted as a left-over one.
+Before step 3 the owner tool says in one sentence that the file belonged
+to another agent, named by its WebID, and that it is replaced (#173).
+Confirmed by Lukas on 2026-11-27 (task 2.0c): the run that leaves a
+working agent alone, and the machine in the name of the set (step 6).
 
 The credentials file (ADR-0023):
 
