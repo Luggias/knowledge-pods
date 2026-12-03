@@ -1013,6 +1013,49 @@ test("a run deletes this machine's left-over set of the agent, and never another
   }
 });
 
+test("a credentials file of another agent is named and replaced, and its set is never deleted", async () => {
+  const pod = await newPod();
+  const kp = `${pod}knowledge-pods/`;
+  const agent = `${kp}agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  const previous: Credentials = {
+    webId: "https://old.example/knowledge-pods/agents/default#id",
+    issuer: member.issuer,
+    id: "knowledge-pods default old",
+    secret: "old-secret",
+    resource: "https://old.example/.account/client-credentials/old/",
+  };
+  h.agentFiles.set(agentFile, previous);
+  const deletes: string[] = [];
+  h.deps.fetch = (input, init) => {
+    if (init?.method === "DELETE")
+      deletes.push(input instanceof Request ? input.url : input.toString());
+    return fetch(input, init);
+  };
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    expect(h.err).toContain(
+      `The credentials file ${agentFile} belonged to another agent, ${previous.webId}; it is replaced.`,
+    );
+    expect(deletes).not.toContain(previous.resource);
+    expect(h.err.join("\n")).not.toContain("could not be deleted");
+    const credentials = h.agentFiles.get(agentFile);
+    expect(credentials?.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(h))).toEqual([credentials?.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined && credentials !== previous)
+      await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
 test("the agent sets of one machine are told apart from those of another", () => {
   const mine = crypto.randomUUID();
   const name = agentCredentialsName("default", mine);

@@ -547,6 +547,15 @@ async function createDefaultAgent(
   accounts: AccountSession,
 ): Promise<void> {
   const webId = person.webId;
+  // A file of another agent (after the start value `pod` changed): its
+  // set belongs to that agent's account, so this run never deletes it
+  // and says why the file is replaced (#173).
+  const foreign = existing !== null && existing.webId !== agent;
+  if (foreign)
+    deps.err(
+      `The credentials file ${path} belonged to another agent, ${printable(existing.webId)}; it is replaced.`,
+    );
+  const own = foreign ? null : existing;
   const issuer = await issuerOf(deps, webId);
   let machine = values.machine;
   if (machine === undefined) {
@@ -588,7 +597,7 @@ async function createDefaultAgent(
   if (listed.status !== "ok") throw accountError(listed);
   for (const set of listed.sets) {
     if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
-    if (existing !== null && set.id === existing.id) continue;
+    if (own !== null && set.id === own.id) continue;
     const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
@@ -622,15 +631,15 @@ async function createDefaultAgent(
   }
   // The set of a file that no longer signs in goes with it; if it cannot
   // be deleted, the person is told, since no later run knows its id.
-  if (existing !== null && existing.resource !== "") {
+  if (own !== null && own.resource !== "") {
     const gone = await deleteClientCredentials(
       deps.fetch,
       account,
-      existing.resource,
+      own.resource,
     );
     if (gone.status !== "ok")
       deps.err(
-        `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
+        `Warning: the set of the old credentials file (${printable(own.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
   }
 }
