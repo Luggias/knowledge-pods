@@ -1075,7 +1075,8 @@ const stopMessages: Record<string, string> = {
     "The sharing record is missing while topics have readers; nothing is granted until it is put right.",
   "list-invalid":
     "The list of shared topics is not in the form of specification 1.2.",
-  "acl-invalid": "A topic's ACL cannot be read; nothing is written.",
+  "acl-invalid":
+    "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written.",
   "not-an-item":
     "The topic holds something that is no item; nothing is granted until it is moved or deleted.",
   "target-exists":
@@ -1110,21 +1111,22 @@ const stopMessages: Record<string, string> = {
 // command again would not help.
 const failedMessages: Record<string, string> = {
   "no-acl":
-    "The server names no ACL of the topic's own; nothing is written. Run kp init to set the Pod up again.",
+    "The server's ACL for the topic is not the topic's own, so the owner tool cannot write it; nothing is written.",
   "topics-invalid":
     "Your topic list is not in the form of specification 1.2; nothing is changed.",
 };
 
-function stopError(stop: ShareStop, retry?: string, topic?: string): CliError {
+function stopError(stop: ShareStop, retry?: string): CliError {
   const reason = stop.reason.split(" ")[0] ?? stop.reason;
-  // A missing topic list or list of shared topics: kp init never ran.
+  // A missing topic list or list of shared topics: kp init did not
+  // finish, though /knowledge-pods/ may be there.
   if (
     reason === "list-none" ||
     (stop.at === "topics" && reason === "not-found")
   )
     return new CliError(
       "pod-not-set-up",
-      "No /knowledge-pods/ in this Pod. Run `kp init`.",
+      "The Pod is not fully set up. Run `kp init`.",
     );
   if (reason === "review-unfinished")
     return new CliError(
@@ -1138,14 +1140,10 @@ function stopError(stop: ShareStop, retry?: string, topic?: string): CliError {
       "What arrived during the review could not be moved away, and the reader could not be taken out of the ACL again: the reader may read it. Run the command again.",
     );
   // An ACL that is no Turtle the owner tool can read (specification
-  // 1.5, Errors: "cannot be read as Turtle").
-  if (reason === "not-turtle" || reason === "acl-invalid")
-    return new CliError(
-      "acl-invalid",
-      topic === undefined
-        ? (stopMessages["acl-invalid"] ?? "")
-        : `The ACL of ${topic} cannot be read; nothing is written.`,
-    );
+  // 1.5, Errors: "cannot be read as Turtle"). It may be the ACL of
+  // another topic or of memory/, so no topic is named.
+  if (reason === "not-turtle")
+    return new CliError("acl-invalid", stopMessages["acl-invalid"] ?? "");
   const code = sharingCodes.has(reason)
     ? reason
     : reason === "unreachable"
@@ -1309,7 +1307,7 @@ async function shareTarget(
   if ([found.contact.person, ...agents].some(same))
     throw new CliError(
       "contact-is-owner",
-      `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry with kp contact add.`,
+      `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with kp contact add --handle.`,
     );
   return { person: found.contact.person, agents };
 }
@@ -1382,7 +1380,6 @@ async function shareAddCommand(
       throw stopError(
         added,
         `kp share add ${topic} --contact ${options.contact} --every-role`,
-        topic,
       );
     deps.err(`Shared ${topic} with ${options.contact}.`);
     return {
@@ -1430,8 +1427,7 @@ async function shareRemoveCommand(
       topic,
       contact,
     });
-    if (removed.status === "stopped")
-      throw stopError(removed, undefined, topic);
+    if (removed.status === "stopped") throw stopError(removed);
     deps.err(
       removed.hadGrant === false
         ? `${handle} had no grant for ${topic}; the ACL was put right.`

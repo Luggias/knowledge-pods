@@ -698,6 +698,7 @@ content. Examples:
 | Not signed in | `not-signed-in` | "Not signed in as the owner. Run `kp owner login`." | 1 |
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
+| A document `kp init` writes is missing: the topic list or the list of shared topics (`kp share`, `kp item release`) | `pod-not-set-up` | "The Pod is not fully set up. Run `kp init`." | 1 |
 | Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
@@ -762,12 +763,12 @@ content. Examples:
 | A grant `adding` handled as a first reader ("A first reader") whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
 | `kp share add` or `kp share remove` naming a contact the address book does not hold | `contact-unknown` | "No contact amelia. Enter them with `kp contact add <webid>`." | 1 |
-| `kp share add` or `kp share remove` naming a contact whose WebID or default agent is the owner's WebID (a hand edit of the address book; invariant 2 of specification 1.2) | `contact-is-owner` | "The address book names your own WebID for amelia; nothing is shared or removed. Correct the entry with `kp contact add`." | 1 |
+| `kp share add` or `kp share remove` naming a contact whose WebID or default agent is the owner's WebID (a hand edit of the address book; invariant 2 of specification 1.2) | `contact-is-owner` | "The address book names your own WebID for amelia; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with `kp contact add --handle`." | 1 |
 | `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
 | The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
 | No sharing record while a topic's ACL grants a reader | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
 | The list of shared topics is not in the form of specification 1.2 | `list-invalid` | "The list of shared topics is not in the form of specification 1.2." | 1 |
-| A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "The ACL of food cannot be read; nothing is written." | 1 |
+| A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written." | 1 |
 | The review before the first reader finds something in the topic that is no item, or a member the listing cannot name | `not-an-item` | "food holds something that is no item; nothing is granted until it is moved or deleted." | 1 |
 | An item, or what the review moves, would go where something else lies | `target-exists` | "Something else lies where the item would go; nothing is overwritten." | 1 |
 | The review before the first reader finds the list or the grant changed while it asked | `review-changed` | "The topic or the grant changed while the review asked; run `kp share add` again." | 1 |
