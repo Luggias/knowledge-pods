@@ -10,6 +10,7 @@ import {
   defaultSettings,
   isTopicIdentifier,
   list,
+  noRedirect,
   parseItem,
   read,
   readGrantDirectory,
@@ -424,7 +425,7 @@ async function readOther(
   const budget = { left: otherBounds.bytesPerPod };
   const bounded: typeof fetch = async (input, init) =>
     capped(
-      await fetchFn(input, { ...init, signal }),
+      await noRedirect(fetchFn)(input, { ...init, signal }),
       otherBounds.bytesPerAnswer,
       budget,
     );

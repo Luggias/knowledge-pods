@@ -75,6 +75,27 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
   };
 });
 
+// Outside core, a fetch is called only through noRedirect or with
+// redirect "manual" written in its own options, so that a foreign
+// server cannot send a signed-in request to the user's own Pod
+// (ADR-0048, ADR-0061). A fetch is known by its name.
+const manual = 'Property[key.name="redirect"][value.value="manual"]';
+const noRedirectRule = ["name", "property.name"].flatMap((callee) => {
+  const call = `CallExpression[callee.${callee}=/fetch/i]`;
+  const message =
+    'Call a fetch through noRedirect from core, or with redirect: "manual" in its options (ADR-0061).';
+  return [
+    {
+      selector: `${call}:not([arguments.1.type="ObjectExpression"])`,
+      message,
+    },
+    {
+      selector: `${call} > ObjectExpression.arguments:nth-child(2):not(:has(> ${manual}))`,
+      message,
+    },
+  ];
+});
+
 export default tseslint.config(
   // The demo keeps lint rules of its own (ADR-0038).
   {
@@ -110,4 +131,9 @@ export default tseslint.config(
     },
   },
   ...packageRules,
+  {
+    files: ["packages/*/src/**/*.ts"],
+    ignores: ["packages/core/**", "**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...noRedirectRule] },
+  },
 );
