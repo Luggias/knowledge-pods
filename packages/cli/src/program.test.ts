@@ -2266,7 +2266,12 @@ const itemFileName = (identifier: string) =>
 async function itemIn(
   h: Harness,
   folder: string,
-  values: { sensitivity: "low" | "high"; confirmation?: "waiting" } = {
+  values: {
+    sensitivity: "low" | "high";
+    confirmation?: "waiting" | "declined";
+    /** Further keys of the item, or keys given another value. */
+    fields?: Record<string, unknown>;
+  } = {
     sensitivity: "high",
   },
 ): Promise<string> {
@@ -2296,6 +2301,7 @@ async function itemIn(
             : { confirmation: values.confirmation }),
           "prov:wasAttributedTo": member.webId,
           "prov:generatedAtTime": "2026-11-29T10:00:00Z",
+          ...values.fields,
         }),
       },
     );
@@ -2878,4 +2884,275 @@ test("the app refuses a command it does not offer and arguments the command does
     ).toBe("usage");
   });
   await revoke(stored(h));
+});
+
+// ------------------------------------------- the reading commands (O.1)
+
+// A document in the owner's Pod as given, for one that is no valid item.
+async function documentIn(h: Harness, path: string, body: string) {
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(`${kpOf(h)}${path}`, {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body,
+    });
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+}
+
+interface Listed {
+  identifier: string;
+  topic: string | null;
+  memoryType: string;
+  state: string;
+  content: string;
+}
+
+test("kp item list lists the valid items with topic, type, state and the first 80 characters, never a superseded one", async () => {
+  const h = await ownerWithPod();
+  const old = await itemIn(h, "food", { sensitivity: "low" });
+  const current = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: old, content: "x".repeat(100) },
+  });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+  });
+  const declined = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "declined",
+  });
+  const released = await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work", releasedAt: "2026-11-30T10:00:00Z" },
+  });
+  const withoutTopic = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { topic: undefined },
+  });
+  await documentIn(h, "memory/food/broken.jsonld", "{}");
+
+  expect(await run(["item", "list", "--json"], h.deps)).toBe(0);
+  const { items } = lastJson(h) as { items: Listed[] };
+  const byId = new Map(items.map((i) => [i.identifier, i]));
+  expect([...byId.keys()].sort()).toEqual(
+    [current, waiting, declined, released, withoutTopic].sort(),
+  );
+  expect(byId.get(current)).toEqual({
+    identifier: current,
+    topic: "food",
+    memoryType: "semantic",
+    state: "stored",
+    content: "x".repeat(80),
+  });
+  expect(byId.get(waiting)).toMatchObject({ topic: "food", state: "waiting" });
+  expect(byId.get(declined)).toMatchObject({ state: "declined" });
+  expect(byId.get(released)).toMatchObject({
+    topic: "work",
+    state: "released",
+  });
+  expect(byId.get(withoutTopic)).toMatchObject({ topic: null });
+
+  // The line names an item without a topic as such.
+  expect(await run(["item", "list"], h.deps)).toBe(0);
+  expect(h.out.find((line) => line.startsWith(withoutTopic))).toContain(
+    "without a topic",
+  );
+
+  const only = async (flags: string[]) => {
+    expect(await run(["item", "list", ...flags, "--json"], h.deps)).toBe(0);
+    return (lastJson(h) as { items: Listed[] }).items
+      .map((i) => i.identifier)
+      .sort();
+  };
+  expect(await only(["--waiting"])).toEqual([waiting, withoutTopic].sort());
+  expect(await only(["--declined"])).toEqual([declined]);
+  expect(await only(["--topic", "work"])).toEqual([released]);
+  expect(await only(["--topic", "food"])).toEqual(
+    [current, waiting, declined].sort(),
+  );
+
+  expect(await run(["item", "list", "--invalid", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    invalid: [
+      {
+        address: `${kpOf(h)}memory/food/broken.jsonld`,
+        error: expect.any(String) as unknown,
+      },
+    ],
+  });
+
+  expect(
+    await run(["item", "list", "--waiting", "--declined", "--json"], h.deps),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  expect(
+    await run(["item", "list", "--topic", "garden", "--json"], h.deps),
+  ).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+  await revoke(stored(h));
+});
+
+test("kp item show gives one item in full with its chain of versions, and an invalid one as stored with its check", async () => {
+  const h = await ownerWithPod();
+  const first = await itemIn(h, "food", { sensitivity: "low" });
+  const second = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: first, content: "Newer." },
+  });
+
+  expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    status: "ok",
+    item: { identifier: first, content: "An allergy." },
+    topic: "food",
+    state: "stored",
+    valid: false,
+    versions: [
+      { identifier: first, valid: false },
+      { identifier: second, valid: true },
+    ],
+  });
+
+  const broken = `urn:uuid:${crypto.randomUUID()}`;
+  const stored_ = `{"identifier":"${broken}"}`;
+  await documentIn(h, `memory/food/${itemFileName(broken)}`, stored_);
+  expect(await run(["item", "show", broken, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "invalid",
+    address: `${kpOf(h)}memory/food/${itemFileName(broken)}`,
+    error: expect.any(String) as unknown,
+    document: stored_,
+  });
+
+  const none = `urn:uuid:${crypto.randomUUID()}`;
+  expect(await run(["item", "show", none, "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "item-not-found" } });
+  expect(await run(["item", "show", "nope", "--json"], h.deps)).toBe(2);
+  await revoke(stored(h));
+});
+
+test("kp topic list and kp share list name the readers, and share list a review not finished", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work" },
+  });
+
+  expect(await run(["topic", "list", "--json"], h.deps)).toBe(0);
+  const before = lastJson(h) as {
+    topics: { identifier: string; items: number }[];
+  };
+  expect(before.topics.find((t) => t.identifier === "work")).toMatchObject({
+    identifier: "work",
+    label: expect.any(String) as unknown,
+    readers: { groups: [], people: [], individual: null },
+    items: 1,
+  });
+  expect(await run(["share", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ topics: [] });
+
+  expect(
+    await run(
+      ["share", "add", "work", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await run(["topic", "list", "--json"], h.deps)).toBe(0);
+  const after = lastJson(h) as { topics: { identifier: string }[] };
+  expect(after.topics.find((t) => t.identifier === "work")).toMatchObject({
+    readers: { groups: [], people: [amelia.webId], individual: 1 },
+  });
+  expect(await run(["share", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    topics: [
+      {
+        topic: "work",
+        groups: [],
+        individual: 1,
+        readers: [{ handle: "amelia", person: amelia.webId, state: "granted" }],
+        review: false,
+      },
+    ],
+  });
+
+  // The first reader of food meets an item that needs a decision, and
+  // without a terminal the review stops there, not finished.
+  await itemIn(h, "food");
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(await run(["share", "list", "food", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    topics: [
+      {
+        topic: "food",
+        readers: [{ handle: "amelia", state: "adding" }],
+        review: true,
+      },
+    ],
+  });
+  expect(await run(["share", "list", "food"], h.deps)).toBe(0);
+  expect(h.out.join("\n")).toContain("review not finished");
+  expect(await run(["share", "list", "garden", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+  await revoke(stored(h));
+});
+
+test("kp agent list names the default agent with its WebID and whether its credentials file is valid", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "list", "--json"], h.deps)).toBe(0);
+    expect(lastJson(h)).toEqual({ agents: [] });
+
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    expect(await run(["agent", "list", "--json"], h.deps)).toBe(0);
+    expect(lastJson(h)).toEqual({
+      agents: [
+        {
+          name: "default",
+          webId: agent,
+          default: true,
+          credentialsValid: true,
+        },
+      ],
+    });
+
+    // Without its file on this machine, the agent is still named.
+    const credentials = h.agentFiles.get(agentFile);
+    h.agentFiles.delete(agentFile);
+    expect(await run(["agent", "list", "--json"], h.deps)).toBe(0);
+    expect(lastJson(h)).toEqual({
+      agents: [
+        {
+          name: "default",
+          webId: agent,
+          default: true,
+          credentialsValid: false,
+        },
+      ],
+    });
+    if (credentials !== undefined) h.agentFiles.set(agentFile, credentials);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
 });

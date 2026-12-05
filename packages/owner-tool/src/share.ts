@@ -335,6 +335,22 @@ async function aclState(
   };
 }
 
+/**
+ * Whether the topic's ACL, or what it inherits, grants anyone besides
+ * the owner and the owner's agents (`kp share list`: a review is not
+ * finished while it grants nobody; specification 1.5, "Sharing").
+ */
+export async function topicHasReader(
+  fetchFn: typeof fetch,
+  where: { kp: string; owner: string; topic: string },
+): Promise<boolean | ShareStop> {
+  const acl = await aclState(fetchFn, {
+    ...where,
+    contact: { person: where.owner, agents: [] },
+  });
+  return "status" in acl ? acl : !isNobody(acl);
+}
+
 // Who reads once `leaving` is out of the ACL: with nobody left in the
 // topic's own ACL it is deleted, and what memory/.acl grants reads.
 function readersAfter(state: AclState, leaving: Set<string>): Readers {

@@ -3,8 +3,22 @@
 // result and its errors. The command line and the app run the same
 // steps (ADR-0027 as amended by ADR-0062, ADR-0028); each brings only
 // its sign-in, its way of asking and its way of showing.
-import { checkSourceEntry } from "@knowledge-pods/core";
+import {
+  checkSourceEntry,
+  isTopicIdentifier,
+  itemDate,
+  itemFileName,
+  list,
+  oncePerIdentifier,
+  parseItem,
+  parseTopicList,
+  read,
+  validItems,
+  type ContainedItem,
+  type MemoryItem,
+} from "@knowledge-pods/core";
 import { printable } from "./account.js";
+import { defaultAgentsOf } from "./agent.js";
 import {
   addContact,
   addressBookPlace,
@@ -21,10 +35,13 @@ import {
   setSourceEntry,
   sourcePods,
 } from "./sources.js";
+import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+import { stopped } from "./stops.js";
 import {
   completeStopped,
   shareAdd,
   shareRemove,
+  topicHasReader,
   type Decision,
   type ReviewItem,
   type ShareStop,
@@ -975,4 +992,396 @@ export async function itemDecisionCommand(
   }
   ctx.report(`Kept ${identifier} private.`);
   return { result: { status: "kept-private", identifier }, exit: 0 };
+}
+
+// ------------------------------------------- the reading commands (O.1)
+
+// A document in one of the owner's item containers: the item, or the
+// check it fails with the document as stored.
+interface OwnDocument {
+  address: string;
+  /** A topic identifier, or `private`. */
+  container: string;
+  check: { ok: true; item: MemoryItem } | { ok: false; error: string };
+  body: string;
+}
+
+const jsonLd = "application/ld+json";
+
+// Every document of `private` and of every container whose name is a
+// topic identifier (as `recall` reads them, specification 1.4), read
+// as the owner. A document gone since the listing is left out; any
+// other refusal stops the command, since a list that leaves items out
+// would look complete.
+async function ownDocuments(ctx: OwnerCommandContext): Promise<OwnDocument[]> {
+  const fail = (answer: { status: string }) =>
+    new CommandError(refusalCode(answer.status), "The Pod cannot be read.");
+  const memory = `${ctx.kp}memory/`;
+  const folder = await list(ctx.fetch, memory);
+  if (folder.status !== "ok") throw fail(folder);
+  const containers = folder.members
+    .filter((m) => m.endsWith("/"))
+    .map((url) => ({ url, name: url.slice(memory.length, -1) }))
+    .filter(({ name }) => name === "private" || isTopicIdentifier(name));
+  const perContainer = await Promise.all(
+    containers.map(async ({ url, name }) => {
+      const listing = await list(ctx.fetch, url);
+      if (listing.status === "not-found") return [];
+      if (listing.status !== "ok") throw fail(listing);
+      const found = await Promise.all(
+        listing.members
+          .filter((m) => !m.endsWith("/"))
+          .map(async (address): Promise<OwnDocument | null> => {
+            const got = await read(ctx.fetch, address, { accept: jsonLd });
+            if (got.status === "not-found") return null;
+            if (got.status !== "ok") throw fail(got);
+            return {
+              address,
+              container: name,
+              check: parseItem(got.body, address),
+              body: got.body,
+            };
+          }),
+      );
+      return found.filter((d): d is OwnDocument => d !== null);
+    }),
+  );
+  return perContainer.flat();
+}
+
+type Found = ContainedItem & { address: string };
+
+const validOf = (documents: OwnDocument[]): Found[] =>
+  documents.flatMap((d) =>
+    d.check.ok
+      ? [{ item: d.check.item, container: d.container, address: d.address }]
+      : [],
+  );
+
+// The topic an item shows: the container decides who reads it; one in
+// `private` names its own, or none (ADR-0045).
+const shownTopic = ({ item, container }: ContainedItem) =>
+  container === "private" ? (item.topic ?? null) : container;
+
+// As `recall` gives it (specification 1.4): what lies in `private`
+// waits, also without `confirmation` against invariant 5 of
+// specification 1.1.
+const stateOf = ({ item, container }: ContainedItem) =>
+  item.confirmation ??
+  (container === "private"
+    ? "waiting"
+    : item.releasedAt === undefined
+      ? "stored"
+      : "released");
+
+// The topic, checked against the owner's topic list (`topic-unknown`).
+async function checkTopic(ctx: OwnerCommandContext, topic: string) {
+  if (!isTopicIdentifier(topic))
+    throw new CommandError(
+      "usage",
+      "A topic is a small letter first, then small letters, digits and hyphens.",
+      2,
+    );
+  const known = await isOwnersTopic(ctx.fetch, ctx.kp, topic);
+  if (typeof known === "object") throw stopError(known);
+  if (!known)
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See \`kp topic list\`.`,
+    );
+}
+
+export interface ItemListFilter {
+  waiting?: boolean;
+  declined?: boolean;
+  invalid?: boolean;
+  topic?: string;
+}
+
+/**
+ * `kp item list` (specification 1.5, "Items"): the valid items
+ * (ADR-0016) with identifier, topic, type, state and the first 80
+ * characters, newest first; or, with `invalid`, the documents that fail
+ * a check of specification 1.1 with the error of the first that fails.
+ */
+export async function itemList(
+  ctx: OwnerCommandContext,
+  filter: ItemListFilter,
+): Promise<CommandResult> {
+  const given = [
+    filter.waiting === true,
+    filter.declined === true,
+    filter.invalid === true,
+    filter.topic !== undefined,
+  ].filter(Boolean).length;
+  if (given > 1)
+    throw new CommandError(
+      "usage",
+      "Give at most one of --waiting, --declined, --invalid and --topic.",
+      2,
+    );
+  await placeReady(ctx.fetch, ctx.kp);
+  if (filter.topic !== undefined) await checkTopic(ctx, filter.topic);
+  const documents = await ownDocuments(ctx);
+  if (filter.invalid === true)
+    return {
+      result: {
+        invalid: documents
+          .flatMap((d) =>
+            d.check.ok ? [] : [{ address: d.address, error: d.check.error }],
+          )
+          .sort((a, b) => a.address.localeCompare(b.address)),
+      },
+      exit: 0,
+    };
+  const items = validItems(oncePerIdentifier(validOf(documents), new Map()))
+    .sort((a, b) => itemDate(b.item).localeCompare(itemDate(a.item)))
+    .map((entry) => ({
+      identifier: entry.item.identifier,
+      topic: shownTopic(entry),
+      memoryType: entry.item.memoryType,
+      state: stateOf(entry),
+      content: [...entry.item.content].slice(0, 80).join(""),
+    }))
+    .filter(
+      (i) =>
+        (filter.waiting !== true || i.state === "waiting") &&
+        (filter.declined !== true || i.state === "declined") &&
+        (filter.topic === undefined || i.topic === filter.topic),
+    );
+  return { result: { items }, exit: 0 };
+}
+
+/**
+ * `kp item show <id>` (specification 1.5, "Items"): one item in full,
+ * with its chain of versions (the items it supersedes and that
+ * supersede it, oldest first); for an invalid item, the document as
+ * stored and the check it fails.
+ */
+export async function itemShow(
+  ctx: OwnerCommandContext,
+  identifier: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  const documents = await ownDocuments(ctx);
+  const file = `/${itemFileName(identifier)}`;
+  const found = validOf(documents);
+  const [entry] = oncePerIdentifier(
+    found.filter((f) => f.item.identifier === identifier),
+    new Map(),
+  );
+  if (entry === undefined) {
+    const broken = documents.find(
+      (d) => !d.check.ok && d.address.endsWith(file),
+    );
+    if (broken === undefined || broken.check.ok)
+      throw new CommandError("item-not-found", `No item ${identifier}.`);
+    return {
+      result: {
+        status: "invalid",
+        address: broken.address,
+        error: broken.check.error,
+        document: broken.body,
+      },
+      exit: 0,
+    };
+  }
+  const all = oncePerIdentifier(found, new Map());
+  const byId = new Map(all.map((f) => [f.item.identifier, f]));
+  const valid = new Set(validItems(all).map((f) => f.item.identifier));
+  // Back through `supersedes`, then forward to the items that name the
+  // one before; each identifier once, so a loop of links ends.
+  const chain: Found[] = [entry];
+  const seen = new Set([identifier]);
+  for (
+    let back = byId.get(entry.item.supersedes ?? "");
+    back !== undefined && !seen.has(back.item.identifier);
+    back = byId.get(back.item.supersedes ?? "")
+  ) {
+    seen.add(back.item.identifier);
+    chain.unshift(back);
+  }
+  for (let last = entry; ;) {
+    const next = all.find(
+      (f) =>
+        f.item.supersedes === last.item.identifier &&
+        !seen.has(f.item.identifier),
+    );
+    if (next === undefined) break;
+    seen.add(next.item.identifier);
+    chain.push(next);
+    last = next;
+  }
+  return {
+    result: {
+      status: "ok",
+      item: entry.item,
+      topic: shownTopic(entry),
+      state: stateOf(entry),
+      valid: valid.has(identifier),
+      versions: chain.map((f) => ({
+        identifier: f.item.identifier,
+        state: stateOf(f),
+        generatedAt: f.item["prov:generatedAtTime"],
+        ...(f.item.invalidatedAt === undefined
+          ? {}
+          : { invalidatedAt: f.item.invalidatedAt }),
+        valid: valid.has(f.item.identifier),
+      })),
+    },
+    exit: 0,
+  };
+}
+
+// The sharing record's grants and the entries of the list of shared
+// topics, as the reading commands use them.
+async function sharingOf(ctx: OwnerCommandContext) {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (record.status === "invalid")
+    throw stopError(stopped("record", { status: "record-invalid" }));
+  if (record.status !== "ok" && record.status !== "none")
+    throw stopError(stopped("record", record));
+  const shared = await readSharedTopicsList(ctx.fetch, ctx.kp);
+  if (shared.status === "invalid")
+    throw stopError(stopped("list", { status: "list-invalid" }));
+  if (shared.status === "none")
+    throw stopError(stopped("list", { status: "list-none" }));
+  if (shared.status !== "ok") throw stopError(stopped("list", shared));
+  return {
+    grants: record.status === "ok" ? record.grants : [],
+    entries: shared.entries,
+  };
+}
+
+/**
+ * `kp topic list` (specification 1.5, "Topics"): the topics of the
+ * owner's topic list with label, readers (the groups and the count the
+ * list of shared topics names, and the people the sharing record
+ * grants) and the number of valid items in each.
+ */
+export async function topicList(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const url = `${ctx.kp}settings/topics.ttl`;
+  const got = await read(ctx.fetch, url, { accept: "text/turtle" });
+  if (got.status !== "ok") throw stopError(stopped("topics", got));
+  const parsed = parseTopicList(got.body, url);
+  if (parsed.status !== "ok")
+    throw stopError(stopped("topics", { status: "topics-invalid" }));
+  const { grants, entries } = await sharingOf(ctx);
+  const items = validItems(
+    oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
+  );
+  const topics = parsed.topics.map((t) => {
+    const entry = entries.find((e) => e.topic === t.identifier);
+    return {
+      identifier: t.identifier,
+      label: t.label,
+      renamed: t.renamed,
+      readers: {
+        groups: entry?.groups ?? [],
+        people: grants
+          .filter((g) => g.topic === t.identifier && g.state === "granted")
+          .map((g) => g.person)
+          .sort(),
+        // Off the list: null, as for an entry without a count.
+        individual: entry?.individual ?? null,
+      },
+      items: items.filter((i) => i.container === t.identifier).length,
+    };
+  });
+  return { result: { topics }, exit: 0 };
+}
+
+/**
+ * `kp share list [<topic>]` (specification 1.5, "Sharing"): per topic
+ * on the list of shared topics or in the sharing record, its groups and
+ * count, its individual readers with the state of their grant (one not
+ * `granted` is a change not finished), and whether a review before the
+ * first reader is not finished: the topic's ACL grants nobody yet.
+ */
+export async function shareList(
+  ctx: OwnerCommandContext,
+  only?: string,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  if (only !== undefined) await checkTopic(ctx, only);
+  const { grants, entries } = await sharingOf(ctx);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  const handles = new Map(
+    (book.status === "ok" ? book.contacts : []).map((c) => [
+      c.person,
+      c.handle,
+    ]),
+  );
+  const names = [
+    ...new Set([...entries.map((e) => e.topic), ...grants.map((g) => g.topic)]),
+  ]
+    .filter((t) => only === undefined || t === only)
+    .sort();
+  const topics = [];
+  for (const topic of names) {
+    const entry = entries.find((e) => e.topic === topic);
+    const own = grants.filter((g) => g.topic === topic);
+    const reads = await topicHasReader(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic,
+    });
+    if (typeof reads === "object") throw stopError(reads);
+    topics.push({
+      topic,
+      groups: entry?.groups ?? [],
+      individual: entry?.individual ?? null,
+      readers: own
+        .map((g) => ({
+          handle: handles.get(g.person) ?? null,
+          person: g.person,
+          state: g.state,
+        }))
+        .sort((a, b) => a.person.localeCompare(b.person)),
+      review:
+        !reads &&
+        (entry !== undefined ||
+          (own.length > 0 && own.every((g) => g.state === "adding"))),
+    });
+  }
+  return { result: { topics }, exit: 0 };
+}
+
+/**
+ * `kp agent list` (specification 1.5, "Agents"): the default agent the
+ * profile names, with its local name and whether its credentials file
+ * on this machine is valid; `local` is the WebID that file holds, or
+ * null when it is missing or not valid. A file for an agent the profile
+ * no longer names is listed too. Role agents come after the prototype
+ * (specification 1.3).
+ */
+export async function agentList(
+  ctx: OwnerCommandContext,
+  local: string | null,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const named = await defaultAgentsOf(ctx.fetch, ctx.owner);
+  if (!Array.isArray(named))
+    throw new CommandError(
+      refusalCode(named.status),
+      "The profile cannot be read.",
+    );
+  const agents = named.map((webId) => ({
+    name: "default",
+    webId,
+    default: true,
+    credentialsValid: local === webId,
+  }));
+  if (local !== null && !named.includes(local))
+    agents.push({
+      name: "default",
+      webId: local,
+      default: false,
+      credentialsValid: true,
+    });
+  return { result: { agents }, exit: 0 };
 }

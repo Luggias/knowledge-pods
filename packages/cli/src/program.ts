@@ -40,8 +40,13 @@ import {
   contactAdd,
   contactList,
   contactProfile,
+  agentList,
   itemDecisionCommand,
+  itemList,
+  itemShow,
   notAWebId,
+  shareList,
+  topicList,
   type OwnerCommandContext,
   shareAddCommand,
   podRootVerdict,
@@ -1158,6 +1163,213 @@ function usage(code: string): string {
   }
 }
 
+// ------------------------------------------- the reading commands (O.1)
+// The steps lie in owner-tool; here only the lines a person reads. The
+// text the Pod holds goes through `printable`, so that no control
+// character in an item or a name reaches the terminal.
+
+const line = (parts: (string | number)[]) =>
+  parts.map((p) => printable(String(p))).join("  ");
+
+// `kp item list`, one item a line.
+async function itemListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, (ctx) =>
+    itemList(ctx, {
+      waiting: options.waiting === true,
+      declined: options.declined === true,
+      invalid: options.invalid === true,
+      ...(typeof options.topic === "string" ? { topic: options.topic } : {}),
+    }),
+  );
+  if (options.json === true) return done;
+  const result = done.result as {
+    items?: {
+      identifier: string;
+      topic: string | null;
+      memoryType: string;
+      state: string;
+      content: string;
+    }[];
+    invalid?: { address: string; error: string }[];
+  };
+  if (result.invalid !== undefined) {
+    if (result.invalid.length === 0) deps.err("No invalid items.");
+    for (const d of result.invalid) deps.out(line([d.address, d.error]));
+    return done;
+  }
+  const items = result.items ?? [];
+  if (items.length === 0) deps.err("No items.");
+  for (const i of items)
+    deps.out(
+      line([
+        i.identifier,
+        i.topic ?? "without a topic",
+        i.memoryType,
+        i.state,
+        i.content,
+      ]),
+    );
+  return done;
+}
+
+// `kp item show <id>`: the item's keys, then its versions.
+async function itemShowCommand(
+  deps: Deps,
+  id: string,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(
+    deps,
+    (ctx) => itemShow(ctx, id),
+    () => checkItemIdentifier(id),
+  );
+  if (options.json === true) return done;
+  const result = done.result as {
+    status: "ok" | "invalid";
+    item?: Record<string, unknown>;
+    versions?: { identifier: string; state: string; valid: boolean }[];
+    address?: string;
+    error?: string;
+    document?: string;
+  };
+  if (result.status === "invalid") {
+    deps.out(line([result.address ?? "", `fails ${result.error ?? ""}`]));
+    deps.out(printable(result.document ?? ""));
+    return done;
+  }
+  for (const [key, value] of Object.entries(result.item ?? {}))
+    if (key !== "@context") deps.out(line([`${key}:`, JSON.stringify(value)]));
+  deps.out("Versions, oldest first:");
+  for (const v of result.versions ?? [])
+    deps.out(line([v.identifier, v.state, v.valid ? "valid" : "not valid"]));
+  return done;
+}
+
+// How the readers of a topic read in a line.
+function readersText(r: {
+  groups: string[];
+  individual: number | null;
+}): string {
+  const people =
+    r.individual === null
+      ? "readers not known"
+      : r.individual === 1
+        ? "1 person"
+        : `${r.individual.toString()} people`;
+  return [...r.groups, people].join(", ");
+}
+
+// `kp topic list`, one topic a line.
+async function topicListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, topicList);
+  if (options.json === true) return done;
+  const { topics } = done.result as {
+    topics: {
+      identifier: string;
+      label: string;
+      renamed: boolean;
+      readers: {
+        groups: string[];
+        people: string[];
+        individual: number | null;
+      };
+      items: number;
+    }[];
+  };
+  for (const t of topics)
+    deps.out(
+      line([
+        t.identifier,
+        t.label,
+        t.readers.groups.length === 0 && t.readers.individual === null
+          ? "not shared"
+          : readersText(t.readers),
+        `${t.items.toString()} items`,
+        ...(t.renamed ? ["rename pending"] : []),
+      ]),
+    );
+  return done;
+}
+
+// `kp share list [<topic>]`, one topic a line, then its readers.
+async function shareListCommand(
+  deps: Deps,
+  topic: string | undefined,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, (ctx) => shareList(ctx, topic));
+  if (options.json === true) return done;
+  const { topics } = done.result as {
+    topics: {
+      topic: string;
+      groups: string[];
+      individual: number | null;
+      readers: { handle: string | null; person: string; state: string }[];
+      review: boolean;
+    }[];
+  };
+  if (topics.length === 0) deps.err("No topic is shared.");
+  for (const t of topics) {
+    deps.out(
+      line([
+        t.topic,
+        readersText(t),
+        ...(t.review
+          ? ["review not finished: its new items are held back"]
+          : []),
+      ]),
+    );
+    for (const r of t.readers)
+      deps.out(
+        line([
+          " ",
+          r.handle ?? r.person,
+          r.state === "granted" ? "reads" : `${r.state}, not finished`,
+        ]),
+      );
+  }
+  return done;
+}
+
+// `kp agent list`: the default agent and its credentials file here.
+async function agentListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const local =
+    deps.readCredentials(credentialsPath(deps, "default"))?.webId ?? null;
+  const done = await asOwner(deps, (ctx) => agentList(ctx, local));
+  if (options.json === true) return done;
+  const { agents } = done.result as {
+    agents: {
+      name: string;
+      webId: string;
+      default: boolean;
+      credentialsValid: boolean;
+    }[];
+  };
+  if (agents.length === 0)
+    deps.err("No agent. Create one with `kp agent add --default`.");
+  for (const a of agents)
+    deps.out(
+      line([
+        a.name,
+        a.webId,
+        a.default ? "default agent" : "not named in the profile",
+        a.credentialsValid
+          ? "credentials file valid"
+          : "no valid credentials file on this machine",
+      ]),
+    );
+  return done;
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -1227,9 +1439,17 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         exit: 0,
       })),
     );
-  program
+  const agent = program
     .command("agent")
-    .description("The owner's agents (specification 1.3)")
+    .description("The owner's agents (specification 1.3)");
+  agent
+    .command("list")
+    .description(
+      "The default agent with its WebID and whether its credentials file is valid",
+    )
+    .option("--json", "print one JSON object")
+    .action(action((options) => agentListCommand(deps, options)));
+  agent
     .command("add")
     .description("Create the default agent")
     .requiredOption("--default", "the default agent (role agents come later)")
@@ -1341,6 +1561,16 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       )(options),
     );
   share
+    .command("list")
+    .description(
+      "Readers per topic, changes not finished, and reviews not finished",
+    )
+    .argument("[topic]")
+    .option("--json", "print one JSON object")
+    .action((topic: string | undefined, options: Record<string, unknown>) =>
+      action(() => shareListCommand(deps, topic, options))(options),
+    );
+  share
     .command("remove")
     .description("Take a topic away from a contact")
     .argument("<topic>")
@@ -1355,7 +1585,35 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     );
   const item = program
     .command("item")
-    .description("The owner's decisions on items (specification 1.5, Items)");
+    .description(
+      "The owner's items and decisions on them (specification 1.5, Items)",
+    );
+  item
+    .command("list")
+    .description(
+      "Items with identifier, topic, type, state and the first 80 characters",
+    )
+    .option("--waiting", "only the items that wait for a decision")
+    .option("--declined", "only the items kept private")
+    .option("--invalid", "the documents that fail a check, with the check")
+    .option("--topic <id>", "only the items of one topic")
+    .option("--json", "print one JSON object")
+    .action(action((options) => itemListCommand(deps, options)));
+  item
+    .command("show")
+    .description("One item in full, with its chain of versions")
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() => itemShowCommand(deps, id, options))(options),
+    );
+  program
+    .command("topic")
+    .description("The owner's topics (specification 1.5, Topics)")
+    .command("list")
+    .description("Topics with label, readers and number of items")
+    .option("--json", "print one JSON object")
+    .action(action((options) => topicListCommand(deps, options)));
   for (const [name, decision, about] of [
     [
       "release",
