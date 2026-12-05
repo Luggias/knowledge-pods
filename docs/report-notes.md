@@ -692,6 +692,33 @@ levels, worked out in ADR-0006:
   is stored without what a neighbouring sentence says about it, such
   as an instruction to store it, a negation or a condition.
 
+- An uncertain classification is stored with the item (ADR-0059,
+  proposed; #195, 2026-11-29): `remember` holds an item back in a shared
+  topic also when its classification did not pass validation, was a
+  close call or came from a classifier the Pod disagrees with, but
+  stored only the confidence. In a topic without readers, such an item
+  became readable to the first reader without a question, since the
+  review judges stored values only. Amelia found it in her review of the
+  sharing code (#193). Weighed: a Limit of ADR-0014 (an item the memory
+  server would hold back becomes readable unasked), listing every item
+  written while the topic had no readers (asks about nearly everything),
+  and confidence 0 on such an item (hides a fact in another value, which
+  the evaluation and the memory card read as the classifier's estimate).
+  Lukas chose to store the value and, after a fresh review of the ADR,
+  to put it inside rule 3 of ADR-0014, so that every "meets a rule"
+  elsewhere holds without an edit; Amelia agreed with it in her review
+  (option 1 with option a). Earlier
+  items are not migrated (no live users; the demo data is reset), and an
+  item without the value counts as not uncertain. Lukas also confirmed
+  the rules the author had derived: the value is stored in topics
+  without readers too, stays with a moved item, and is counted by
+  `promote`. Limits to state: the value records only what `remember`
+  saw, a classifier that errs without failing the validation leaves
+  none, and a reader of a released item sees that its classification was
+  uncertain; an agent with Write on `memory/` can remove the mark (#191);
+  until the key is built, #210 (proposed) has specification 1.4 store a close call and an
+  item written during a `classifier-mismatch` as confidence 0.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
@@ -713,6 +740,52 @@ levels, worked out in ADR-0006:
 - The proposal cites Collaborative Memory with the wrong authors. The
   correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
 
+## The project film (submitted 2026-12-02)
+
+The 90-second film for the Student Conference runs ahead of the
+prototype on purpose. ADR-0038 had planned it as cut from recordings
+of the live demo, with no prepared screen showing a function the
+prototype lacks (Amelia's condition for showing prepared parts without
+a label), and left it to both students to decide together what the
+video shows if the core flow did not run in the browser by
+2026-11-30. ADR-0051 asked the same if task 5.2 was not done that day,
+as a choice between two prepared stories. Neither was ready, and Lukas
+and Amelia decided together that the film shows the vision, beyond
+both prepared stories. The report and the presentation separate what
+it shows from what is built.
+
+- Agent to agent: the film shows Jonas's agent asking Richard's agent
+  directly, and Richard's agent answering only with what Richard shared.
+  In the prototype an agent reads the other person's Pod through a read
+  grant that the Solid server enforces (ADR-0001, ADR-0003); direct
+  exchange between agents is proposed for after the prototype
+  (ADR-0018, not yet accepted; see "Decisions worth explaining",
+  contact agents). The narration was
+  chosen as the vision, knowingly.
+- Also shown but not built at the time: the classification by a model
+  ("Remembered in Product"; the prototype ran the placeholder,
+  ADR-0013, ADR-0056 accepted, task 5.2 not done), the review before
+  the first reader as a command (its library was built, ADR-0014,
+  ADR-0044; the `kp share` commands came on 2026-12-05), and teams as
+  groups in the topic ACL (ADR-0003, task 5.6). Built, and shown as an
+  outcome in the animation: `remember` into the own Pod (ADR-0013),
+  that a private topic has no readers, and that a reader gets only
+  what was shared, which the prototype's library does by `recall`
+  across Pods through the grant directories (ADR-0004, ADR-0017;
+  #184), not agent to agent. The memory server did not yet pass the
+  Pods of others (#182; task 4.4, #97, open).
+- The interface is animated from our design, not recorded; the opening
+  shows a generic assistant, not our system.
+- All people and the company (Merrin Technologies) are fictional and
+  AI-generated.
+- Tools: Higgsfield (Seedance 2.5 clips, Nano Banana Pro and GPT Image
+  stills), ElevenLabs (the voice of the shared team agent; the narrator
+  is Lukas), Epidemic Sound (effects, paid subscription), Remotion
+  (interface and graphics), Palmier (edit). The licence of the music
+  (a track by "atlasaudio", by its file name from Pixabay) is still to
+  be confirmed. Prompts, job IDs and the cut are kept locally, not in
+  the repository.
+
 ## Open at the time of writing
 
 The report has to say what was not built or not decided. An accepted
@@ -720,16 +793,15 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42); the documented classification (ADR-0056, #67).
-  Discovery through the grant directory (ADR-0004) is accepted for
-  the prototype; whether it is the fitting way in Solid is still to
-  ask the supervisors (#32).
+  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid is
+  still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67; proposed as
-  ADR-0056); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); what differs between the web
-  app and the local app (ADR-0009, ADR-0028, #65).
+  reading a `privacy.md` back into the web form (ADR-0024, #65); what
+  differs between the web app and the local app (ADR-0009, ADR-0028,
+  #65).
+- The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).

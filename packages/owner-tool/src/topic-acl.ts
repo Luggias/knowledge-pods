@@ -39,7 +39,7 @@ export type TopicAclRead =
    * sends one); then no write can be based on this version, and the
    * owner tool reports it instead of writing without a condition.
    */
-  | { status: "ok"; turtle: string; etag: string | null }
+  | { status: "ok"; url: string; turtle: string; etag: string | null }
   /** The topic has no ACL of its own and inherits `memory/.acl`. */
   | { status: "none" }
   /** The server names no ACL directly in the topic container. */
@@ -70,7 +70,27 @@ export type TopicAclWrite =
   | { status: "not-confirmed" }
   /** The server names no ACL directly in the topic container. */
   | { status: "no-acl" }
+  /** The ACL to change is no Turtle this code can read (`editTopicAcl`). */
+  | { status: "not-turtle" }
+  /**
+   * The block for individual grants grants more than Read on the topic,
+   * or a block besides `#owner` grants Control, so a reader added there
+   * would get more than reading (`editTopicAcl`; invariants 2 and 3).
+   */
+  | { status: "individual-block-differs" }
+  /** The edit would take the owner out; nothing is written. */
+  | { status: "removes-owner" }
   | Refusal;
+
+/** A change of an ACL that exists, everything else in it kept. */
+export interface TopicAclEdit {
+  /** The owner's WebID, which no edit takes out (`removes-owner`). */
+  owner: string;
+  /** Agents that leave every block. */
+  remove: string[];
+  /** Agents the block for individual grants names in addition. */
+  add: string[];
+}
 
 // The address of a topic container, normalised once and used for every
 // request and every IRI in the ACL alike: an address written otherwise
@@ -212,9 +232,27 @@ function canonical(turtle: string, base: string): string | null {
   } catch {
     return null;
   }
+  // Blank nodes get labels of their own on every parse; they are named
+  // by the order in which they first appear in the statements sorted
+  // without them. Equal results mean the same statements; a server that
+  // reorders blank nodes alike in all else can make an equal document
+  // compare unequal, which reads as not confirmed and is safe.
+  const key = (t: Quad["subject"] | Quad["object"]) =>
+    t.termType === "BlankNode" ? "_" : `${t.termType}:${t.value}`;
+  const labels = new Map<string, string>();
+  for (const q of [...parsed].sort((a, b) =>
+    `${key(a.subject)} ${a.predicate.value} ${key(a.object)}`.localeCompare(
+      `${key(b.subject)} ${b.predicate.value} ${key(b.object)}`,
+    ),
+  ))
+    for (const t of [q.subject, q.object])
+      if (t.termType === "BlankNode" && !labels.has(t.value))
+        labels.set(t.value, `_:b${labels.size.toString()}`);
+  const name = (t: Quad["subject"] | Quad["object"]) =>
+    t.termType === "BlankNode" ? (labels.get(t.value) ?? "_") : t.value;
   const lines = parsed.map(
     (q) =>
-      `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`,
+      `${name(q.subject)} ${q.predicate.value} ${q.object.termType}:${name(q.object)}`,
   );
   return [...new Set(lines)].sort().join("\n");
 }
@@ -234,7 +272,12 @@ export async function readTopicAcl(
   // A body in another format is no ACL this code can read or base a
   // write on.
   if (!result.contentType.includes(turtleType)) return { status: "not-turtle" };
-  return { status: "ok", turtle: result.body, etag: result.etag };
+  return {
+    status: "ok",
+    url: address.url,
+    turtle: result.body,
+    etag: result.etag,
+  };
 }
 
 /**
@@ -277,13 +320,168 @@ export async function writeTopicAcl(
   )
     return { status: "not-confirmed" };
   if (written.status !== "written") return written;
-  // From here on the new ACL may be in effect, so every failure to
-  // confirm it is reported as such, never as nothing written.
-  const back = await read(fetchFn, address.url, { accept: turtleType });
+  return confirmed(fetchFn, address.url, turtle);
+}
+
+// From a write on, the new ACL may be in effect, so every failure to
+// confirm it is reported as such, never as nothing written.
+async function confirmed(
+  fetchFn: typeof fetch,
+  aclUrl: string,
+  turtle: string,
+): Promise<TopicAclWrite> {
+  const back = await read(fetchFn, aclUrl, { accept: turtleType });
   if (back.status !== "ok" || !back.contentType.includes(turtleType))
     return { status: "not-confirmed" };
-  const found = canonical(back.body, address.url);
-  return found !== null && found === canonical(turtle, address.url)
+  const found = canonical(back.body, aclUrl);
+  return found !== null && found === canonical(turtle, aclUrl)
     ? { status: "written" }
     : { status: "not-confirmed" };
+}
+
+// Whether a reader added to the block for individual grants gets Read
+// on the topic and nothing more: that block, where it exists, is the one
+// specification 1.2 writes, and no block besides #owner grants Control.
+function readOnly(
+  quads: Quad[],
+  individual: NamedNode,
+  topic: string,
+  acl: string,
+): boolean {
+  const owner = `${acl}#owner`;
+  if (
+    quads.some(
+      (q) =>
+        q.predicate.equals(term("mode")) &&
+        q.object.equals(term("Control")) &&
+        q.subject.value !== owner,
+    )
+  )
+    return false;
+  const own = quads.filter((q) => q.subject.equals(individual));
+  if (own.length === 0) return true;
+  const values = (local: string) =>
+    own
+      .filter((q) => q.predicate.equals(term(local)))
+      .map((q) => q.object.value);
+  // Whom else the block names changes nothing of what a reader added
+  // to it gets; its modes and the resources they cover do.
+  const allowed = [
+    "agent",
+    "agentClass",
+    "agentGroup",
+    "origin",
+    "mode",
+    "accessTo",
+    "default",
+  ].map((l) => `${aclNs}${l}`);
+  return (
+    own.every(
+      (q) =>
+        allowed.includes(q.predicate.value) ||
+        (q.predicate.equals(rdfType) && q.object.equals(term("Authorization"))),
+    ) &&
+    values("mode").join() === `${aclNs}Read` &&
+    values("accessTo").join() === topic &&
+    values("default").join() === topic
+  );
+}
+
+/**
+ * Changes the topic's ACL that exists, on the version it is based on
+ * (ADR-0009), and reads it back: `remove` leaves every block, `add`
+ * joins the block for individual grants; every other statement stays as
+ * it is, so that what the owner tool did not write is neither lost nor
+ * granted anew (specification 1.5, "Removing a reader", step 2).
+ */
+export async function editTopicAcl(
+  fetchFn: typeof fetch,
+  topicUrl: string,
+  edit: TopicAclEdit,
+  options: { basedOn: { etag: string } },
+): Promise<TopicAclWrite> {
+  const topic = container(topicUrl);
+  const adding = [...new Set(edit.add.map(webId))];
+  const leaving = new Set(edit.remove);
+  // Without the owner in #owner, nobody could change the ACL again. A
+  // refusal, not a throw, so that a run goes on with its other grants;
+  // compared in the normal form of a WebID.
+  const owner = new URL(webId(edit.owner)).href;
+  if (edit.remove.some((a) => URL.canParse(a) && new URL(a).href === owner))
+    return { status: "removes-owner" };
+  const address = await aclAddress(fetchFn, topic);
+  if (address.status !== "ok") return address;
+  if (!inside(topic, address.url)) return { status: "no-acl" };
+  const acl = aclOf(topic, address.url);
+  const current = await read(fetchFn, acl, { accept: turtleType });
+  // Gone since it was read: CSS 7.3.0 would create it whatever If-Match
+  // says (see writeTopicAcl).
+  if (current.status === "not-found") return { status: "changed-elsewhere" };
+  if (current.status !== "ok") return current;
+  if (current.etag !== options.basedOn.etag)
+    return { status: "changed-elsewhere" };
+  let quadsNow: Quad[];
+  try {
+    quadsNow = new Parser({ baseIRI: acl }).parse(current.body);
+  } catch {
+    return { status: "not-turtle" };
+  }
+  const agent = term("agent");
+  const individual = namedNode(`${acl}#individual`);
+  const kept = quadsNow.filter(
+    (q) => !(q.predicate.equals(agent) && leaving.has(q.object.value)),
+  );
+  const hasBlock = kept.some(
+    (q) =>
+      q.subject.equals(individual) &&
+      q.predicate.equals(rdfType) &&
+      q.object.equals(term("Authorization")),
+  );
+  const named = new Set(
+    kept
+      .filter((q) => q.subject.equals(individual) && q.predicate.equals(agent))
+      .map((q) => q.object.value),
+  );
+  const fresh = adding.filter((a) => !named.has(a));
+  // A reader another block names already would keep what that block
+  // grants besides reading.
+  const elsewhere = kept.some(
+    (q) =>
+      q.predicate.equals(agent) &&
+      !q.subject.equals(individual) &&
+      adding.includes(q.object.value),
+  );
+  if (
+    fresh.length > 0 &&
+    (elsewhere || !readOnly(kept, individual, topic, acl))
+  )
+    return { status: "individual-block-differs" };
+  const next =
+    hasBlock || fresh.length === 0
+      ? [
+          ...kept,
+          ...fresh.map((a) =>
+            DataFactory.quad(individual, agent, namedNode(a)),
+          ),
+        ]
+      : [...kept, ...block(acl, topic, "individual", fresh, ["Read"])];
+  const writer = new Writer({ prefixes: { acl: aclNs }, baseIRI: acl });
+  writer.addQuads(next);
+  const turtle = await new Promise<string>((resolve, reject) => {
+    writer.end((error, result: string) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+  const written = await write(fetchFn, acl, turtle, {
+    contentType: turtleType,
+    ifMatch: options.basedOn.etag,
+  });
+  if (
+    written.status === "unreachable" ||
+    (written.status === "failed" && written.httpStatus >= 500)
+  )
+    return { status: "not-confirmed" };
+  if (written.status !== "written") return written;
+  return confirmed(fetchFn, acl, turtle);
 }

@@ -47,7 +47,7 @@ read_when:
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
 | A harness answers a question to the user by itself | The question in the conversation is switched off for such a harness | Our code, per harness after #26 | ADR-0015 |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
-| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers | Our code (owner tool) | ADR-0014 |
+| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers; once ADR-0059 is built, it also lists an item whose classification `remember` saw as uncertain, stored with the item and read by rule 3 | Our code (owner tool) | ADR-0014, ADR-0059 |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |
 | Text from another person's memory steers the reader's agent (memory poisoning) | Items of others returned apart and marked as data; procedural memory only after adoption | Our code (marking), model (respecting it) | ADR-0012 |
 | A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |
@@ -81,7 +81,8 @@ These are accepted limits. Each is stated in the ADR named.
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
 | A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
-| A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4). The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005 |
+| A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4); once ADR-0059 is built, an item for a topic without readers carries its value, so the review lists it. The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005, ADR-0059 |
+| An agent, or anyone with its credentials file, that changes the stored values of an item in the owner's Pod | The owner's agents have Write on `memory/`, so they can lower `confidence`, set `releasedAt`, or remove the mark of an uncertain classification, and the item then passes the review before the first reader on that account | ADR-0059, Limits; #191 (open); the Write right: ADR-0005 |
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
@@ -141,9 +142,12 @@ with read access only in topics that have readers (ADR-0005).
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
   content, and the sign-in's own requests to the issuer.
-- **Not protected yet:** a peer server that answers very slowly or
-  with an endless body; reads have no timeout and no size limit (#137,
-  M4).
+- **Proposed (#137):** a server that answers very slowly or with an
+  endless body costs at most 30 seconds per request and 10 MiB per
+  body in `core` (specification 1.3); `recall` bounds the Pods of
+  others more tightly. Per request only: a call of several requests,
+  such as `promote` or the own Pod's part of `recall`, may take
+  several times that.
 - **Verified locally:** Community Solid Server 7.3.0, the version
   chosen in ADR-0021, honours conditional writes on ACL documents as
   7.1.9 did (spike 5, re-run on 2026-11-17). The hosted server was not

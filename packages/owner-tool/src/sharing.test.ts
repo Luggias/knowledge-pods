@@ -1,0 +1,252 @@
+// The sharing record (ADR-0054; specification 1.2, "The sharing
+// record") and the list of shared topics with its entries (ADR-0044;
+// specification 1.2, "The list of shared topics"), as the owner tool
+// reads and writes them for task 4.1: each on the version read, read
+// back, and anything not in their form refused rather than guessed.
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import { enterAgent } from "./agent.js";
+import { setUpPod } from "./pod-setup.js";
+import {
+  readSharedTopicsList,
+  readSharingRecord,
+  writeSharedTopicsList,
+  writeSharingRecord,
+  type Grant,
+} from "./sharing.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+let owner: Session;
+let ownerAgent: Session;
+
+beforeAll(async () => {
+  owner = await signedIn(accounts.owner);
+  ownerAgent = await signedIn(agents.owner);
+});
+
+afterAll(async () => {
+  await owner.close();
+  await ownerAgent.close();
+});
+
+async function appFolder(): Promise<string> {
+  const pod = `${base}owner/share-${crypto.randomUUID()}/`;
+  const result = await setUpPod(owner.fetch, {
+    pod,
+    owner: accounts.owner.webId,
+  });
+  expect(result.status).toBe("set-up");
+  const kp = `${pod}knowledge-pods/`;
+  // The owner's agent, entered as kp agent add does, reads settings/.
+  const entered = await enterAgent(owner.fetch, kp, agents.owner.webId);
+  expect(entered.status).toBe("entered");
+  return kp;
+}
+
+const amelia: Grant = {
+  id: "g-1",
+  topic: "food",
+  person: accounts.reader.webId,
+  agents: [agents.reader.webId],
+  state: "adding",
+};
+
+test("a new sharing record is written, read back, and readable by the owner only", async () => {
+  const kp = await appFolder();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({ status: "none" });
+
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [amelia],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "written" });
+
+  const read = await readSharingRecord(owner.fetch, kp);
+  expect(read.status === "ok" && read.grants).toEqual([amelia]);
+  // No agent reads it, not even the owner's own (ADR-0054).
+  const asAgent = await ownerAgent.fetch(`${kp}owner/sharing.ttl`);
+  await asAgent.body?.cancel();
+  expect(asAgent.status).toBe(403);
+});
+
+test("a grant changes state on the version read, and an outdated version changes nothing", async () => {
+  const kp = await appFolder();
+  await writeSharingRecord(owner.fetch, {
+    kp,
+    grants: [amelia],
+    basedOn: "none",
+  });
+  const first = await readSharingRecord(owner.fetch, kp);
+  if (first.status !== "ok" || first.etag === null)
+    throw new Error("no version");
+
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [{ ...amelia, state: "granted" }],
+      basedOn: { etag: first.etag },
+    }),
+  ).toEqual({ status: "written" });
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [],
+      basedOn: { etag: first.etag },
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+  const now = await readSharingRecord(owner.fetch, kp);
+  expect(now.status === "ok" && now.grants[0]?.state).toBe("granted");
+});
+
+test("a record written when one exists already, or gone since it was read, changes nothing", async () => {
+  const kp = await appFolder();
+  await writeSharingRecord(owner.fetch, {
+    kp,
+    grants: [amelia],
+    basedOn: "none",
+  });
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+
+  const read = await readSharingRecord(owner.fetch, kp);
+  if (read.status !== "ok" || read.etag === null) throw new Error("no version");
+  const gone = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [amelia],
+      basedOn: { etag: read.etag },
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+});
+
+test.each([
+  ["an unknown state", `kp:grantState kp:pending`],
+  ["no state", ``],
+  [
+    "a topic that is no identifier",
+    `kp:grantState kp:granted ; kp:topic "Not A Topic"`,
+  ],
+])("a record with %s is invalid, not read as no grant", async (_, extra) => {
+  const kp = await appFolder();
+  const body = [
+    "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+    `<#g-1> a kp:Grant ; kp:topic "food" ; kp:person <${accounts.reader.webId}> ; ${extra} .`,
+  ].join("\n");
+  const put = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: body.replace("; .", "."),
+  });
+  await put.body?.cancel();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({
+    status: "invalid",
+  });
+});
+
+test("two grants for one topic and contact make the record invalid", async () => {
+  const kp = await appFolder();
+  await expect(
+    writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [amelia, { ...amelia, id: "g-2" }],
+      basedOn: "none",
+    }),
+  ).rejects.toThrow(TypeError);
+});
+
+test("the list of shared topics gets an entry with its count, and loses it again", async () => {
+  const kp = await appFolder();
+  const empty = await readSharedTopicsList(owner.fetch, kp);
+  if (empty.status !== "ok" || empty.etag === null) throw new Error("no list");
+  expect(empty.entries).toEqual([]);
+
+  expect(
+    await writeSharedTopicsList(owner.fetch, {
+      kp,
+      entries: [{ topic: "food", groups: [], individual: 1 }],
+      basedOn: { etag: empty.etag },
+    }),
+  ).toEqual({ status: "written" });
+  const one = await readSharedTopicsList(owner.fetch, kp);
+  expect(one.status === "ok" && one.entries).toEqual([
+    { topic: "food", groups: [], individual: 1 },
+  ]);
+  // The memory server's own reading of the list agrees (ADR-0014).
+  const asAgent = await ownerAgent.fetch(`${kp}settings/shared-topics.ttl`);
+  expect(asAgent.status).toBe(200);
+  expect(await asAgent.text()).toContain("food");
+
+  if (one.status !== "ok" || one.etag === null) throw new Error("no list");
+  expect(
+    await writeSharedTopicsList(owner.fetch, {
+      kp,
+      entries: [],
+      basedOn: { etag: one.etag },
+    }),
+  ).toEqual({ status: "written" });
+  const none = await readSharedTopicsList(owner.fetch, kp);
+  expect(none.status === "ok" && none.entries).toEqual([]);
+});
+
+test("an entry whose readers are not known names the topic and no number", async () => {
+  const kp = await appFolder();
+  const list = await readSharedTopicsList(owner.fetch, kp);
+  if (list.status !== "ok" || list.etag === null) throw new Error("no list");
+  await writeSharedTopicsList(owner.fetch, {
+    kp,
+    entries: [{ topic: "food", groups: [], individual: null }],
+    basedOn: { etag: list.etag },
+  });
+  const read = await readSharedTopicsList(owner.fetch, kp);
+  expect(read.status === "ok" && read.entries).toEqual([
+    { topic: "food", groups: [], individual: null },
+  ]);
+});
+
+test("a list on an outdated version changes nothing", async () => {
+  const kp = await appFolder();
+  const list = await readSharedTopicsList(owner.fetch, kp);
+  if (list.status !== "ok" || list.etag === null) throw new Error("no list");
+  await writeSharedTopicsList(owner.fetch, {
+    kp,
+    entries: [{ topic: "food", groups: [], individual: 1 }],
+    basedOn: { etag: list.etag },
+  });
+  expect(
+    await writeSharedTopicsList(owner.fetch, {
+      kp,
+      entries: [],
+      basedOn: { etag: list.etag },
+    }),
+  ).toEqual({ status: "changed-elsewhere" });
+});
+
+test("a grant whose fragment the owner tool would not write makes the record invalid", async () => {
+  const kp = await appFolder();
+  const put = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+      `<#g_1> a kp:Grant ; kp:topic "food" ; kp:person <${accounts.reader.webId}> ; kp:grantState kp:granted .`,
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({
+    status: "invalid",
+  });
+});

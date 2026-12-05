@@ -13,6 +13,8 @@ export {
 } from "./classification.js";
 export {
   remember,
+  heldReasons,
+  type HeldReason,
   type RememberContext,
   type RememberedFact,
   type RememberResult,

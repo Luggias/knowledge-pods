@@ -258,6 +258,7 @@ Result (`structuredContent`):
       "state": "waiting",
       "replaces": null,
       "proposedTopic": null,
+      "reasons": ["procedural"],
       "note": "Stored (work, procedural) - waiting for your confirmation in the owner tool."
     }
   ],
@@ -277,6 +278,7 @@ Result (`structuredContent`):
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
+| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) `classifier-mismatch` (user settings, below), `uncertain-classification` (a close call that kept its topic, step 3; not returned until the classification detects close calls, task 5.2) and the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `about-other-person`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or `declined` in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
 | `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
@@ -817,10 +819,14 @@ holds back; `asked` is `false`. The check before a write (step 4 of
 any depth and as it is, unknown keys and IRIs among them, and the tags
 together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
 container (`topic-folder-missing`), and reads the rules of ADR-0014
-from the values the item holds; it classifies nothing. An item with a
-`subject` counts as about another person, whatever `aboutOtherPerson`
-says, since without the owner's WebID invariant 11 of specification 1.1
-cannot be checked. A confirmed rule (a procedural item in a topic
+from the values the item holds; it classifies nothing. An item whose
+`subject` is not the owner counts as about another person, whatever
+`aboutOtherPerson` says (invariant 11 of specification 1.1,
+`meetsRule`). The owner is the person the agent's own document names
+in `prov:actedOnBehalfOf` (specification 1.3), never a start value,
+and it is read only for a shared target; if the agent lies outside
+`<kp>agents/`, or its document cannot be read or names no single
+WebID, every `subject` counts as someone else. A confirmed rule (a procedural item in a topic
 container) is refused with `item-is-rule`: holding it back would take
 it out of effect without the owner (ADR-0029, ADR-0052). An item that
 lies at two addresses (a rename or a move that stopped), or under the
@@ -1198,12 +1204,15 @@ recall(query: "how do we merge", topics: ["work"])
   a topic without readers (ADR-0013's reason covers it, no ADR
   change); a waiting item moves as before. A `subject` other than the
   owner counts as about another person everywhere: the rule moves into
-  `meetsRule` of the core library with the owner's WebID, a start value
-  of the memory server; whichever of the pull requests of task 3.5 and
+  `meetsRule` of the core library with the owner's WebID (first: a
+  start value of the memory server; superseded below); whichever of the pull requests of task 3.5 and
   of sharing a topic merges second makes `promote` call `meetsRule`
   (with `classifierMismatch`, as `remember` does) and drops its copy of
-  the rules. Until then `promote` counts any `subject` as another
-  person.
+  the rules. Built in the pull request of sharing a topic (#203). The
+  owner's WebID there is not the start value but the person the
+  agent's own document names (Lukas, 2026-11-30, review of #193): a
+  project's MCP configuration may set the start value, and a wrong one
+  would let items about that person pass.
 - **Decided by both** (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes

@@ -150,6 +150,11 @@ The owner tool runs this check when an owner enters a contact
 run (ADR-0009). An agent that fails it is treated like an agent that
 no longer exists (ADR-0009): reported, removal preselected.
 
+The memory server reads only the second side, of its own agent: for
+`promote`, the owner is the person its document names in
+`prov:actedOnBehalfOf`, if the agent lies in `<kp>agents/` of the Pod
+(specification 1.4, `promote`; #203).
+
 ## Creating an agent
 
 The owner tool creates an agent signed in as the person (ADR-0031)
@@ -184,7 +189,21 @@ at sign-in (Option iii, specification 1.5).
 3. Write the agent document (three triples).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
-   the account token (`CSS-Account-Token`).
+   the account token (`CSS-Account-Token`). Then `GET <server>/.account/`
+   again with the token, for the account's controls. If they name no
+   client credentials on the issuer's origin, the token is logged out
+   at `controls.account.logout` (only on the issuer's origin) and the
+   step fails. **Limit, proposed** (#181, for Lukas to confirm; the
+   sign-in itself is ADR-0031): CSS names the logout address only in
+   that second answer, so when it fails (no answer, a status that is
+   not 200, a body that is no JSON), or names no logout address on the
+   issuer's origin, the token cannot be logged out. It stays valid
+   until CSS lets it expire, 14 days after the sign-in on CSS 7.3.0
+   (a later use extends it only when the account has "remember login"
+   set). The same holds for a successful sign-in whose answer names no
+   logout address: `kp owner logout` and the end of a session cannot
+   log it out either. Nobody else holds the token: it was sent only to
+   the issuer's origin.
 5. Link the WebID to the account: `POST` to `controls.account.webId`
    with `{ "webId": "<agent WebID>" }`. CSS links a WebID inside a Pod
    that the same account created without further proof, when its
@@ -226,10 +245,16 @@ steps 3 to 7, so nothing is asked and no set is created; steps 8 to 10 always
 run, and change nothing when they are done, so that a run after a stop
 in one of them goes on there. A stop before the agent can read
 `<kp>memory/` leaves a file that does not count as working, so the next
-run repeats steps 3 to 7 and asks for the account again. A file that no longer works is replaced,
-and its set deleted. Confirmed by Lukas on 2026-11-27 (task 2.0c): the
-run that leaves a working agent alone, and the machine in the name of
-the set (step 6).
+run repeats steps 3 to 7 and asks for the account again. A file that no
+longer works is replaced, and its set deleted. A file that names another
+agent's WebID (after the start value `pod` changed) is replaced as well,
+but the owner tool does not delete its set as the old file's set, since
+it may belong to another account; only if it lies in this account and is
+named for this agent and this machine is it deleted as a left-over one.
+Before step 3 the owner tool says in one sentence that the file belonged
+to another agent, named by its WebID, and that it is replaced (#173).
+Confirmed by Lukas on 2026-11-27 (task 2.0c): the run that leaves a
+working agent alone, and the machine in the name of the set (step 6).
 
 The credentials file (ADR-0023):
 
@@ -321,6 +346,22 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
   Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+- Every request of Solid access in `core` (`read`, `write`, `remove`,
+  `list`, `aclAddress`) has a time limit of 30 seconds, its body
+  included; past it the result is the refusal `unreachable`. A body
+  that `read` or `list` reads may hold at most 10 MiB; one that
+  announces more, or turns out longer, is cancelled and the result is
+  the refusal `failed`, never a body in part. The limit holds per
+  request, also while the signed-in fetch signs in again, which does
+  not watch the signal (the call ends; the sign-in goes on); a call of
+  several requests may take several times that. A caller may name
+  smaller limits; `recall` bounds the Pods of others more tightly
+  (specification 1.4). **Proposed** (#137), the values for Lukas to
+  confirm: a Pod's own documents are far smaller, and the largest
+  answer is the listing of a topic container, about 100 bytes per item
+  (alternatives: 1 MiB, as `recall` for the Pods of others, which a
+  topic of about 10,000 items would pass; no size limit for the own
+  Pod).
 - `list` returns only members directly inside the container, written
   without dot segments. Confirmed by Lukas on 2026-11-25 (alternatives:
   only the same origin; trust the server's list).

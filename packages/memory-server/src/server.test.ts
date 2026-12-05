@@ -39,6 +39,7 @@ const fact = {
   state: "stored" as const,
   replaces: null,
   proposedTopic: null,
+  reasons: [] as string[],
   uncertain: null,
 };
 
@@ -111,6 +112,23 @@ describe("remember as a tool", () => {
     });
     expect(text(result)).toBe(
       'Stored (work, semantic): "The release is planned for 3 March."',
+    );
+  });
+
+  it("passes on why a fact was held back in the structured result, not in the text", async () => {
+    const reasons = ["sensitivity", "about-other-person"];
+    const client = await connect({
+      remember: answering(ok([{ ...fact, state: "waiting", reasons }])),
+    });
+
+    const result = await client.callTool({
+      name: "remember",
+      arguments: { content: fact.content },
+    });
+
+    expect(result.structuredContent).toMatchObject({ facts: [{ reasons }] });
+    expect(text(result)).toBe(
+      'Stored (work, semantic): "The release is planned for 3 March." - waiting for your confirmation in the owner tool.',
     );
   });
 
