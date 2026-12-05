@@ -241,7 +241,10 @@ there until the owner sets the same value with `kp config set`.
 The memory server compares the two only when it starts
 (specification 1.4, "User settings"), so after a write of either key
 the command says on standard error, also with `--json`: "Restart the
-memory server in your harness so that it uses the new value." **Assumption** (agent, task 5.2, to confirm): the wording.
+memory server in your harness so that it uses the new value."; while
+a variable overrides the key it says instead: "Unset <variable>, then
+restart the memory server in your harness so that it uses the new
+value." **Assumption** (agent, task 5.2, to confirm): the wording.
 `kp config set classification.endpoint` with an address not on this
 machine says that what the classification is given will be sent there
 (ADR-0056). **Assumption** (agent, to confirm): it says so on
