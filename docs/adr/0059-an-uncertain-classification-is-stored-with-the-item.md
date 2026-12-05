@@ -303,10 +303,10 @@ Rejected because a review that lists everything is read by nobody.
   and the memory card read.
 - Bad: it cannot tell the cause (a close call, a mismatch).
 
-Rejected because it hides a fact in another value. Specification 1.4
-uses it as a transition for a close call, and for an item written
+Rejected because it hides a fact in another value. #210 (proposed) has specification 1.4
+use it as a transition for a close call, and for an item written
 during a `classifier-mismatch`, until the key is specified,
-written and read (task 5.2, #115; #210); items written then keep
+written and read (task 5.2, #115); items written then would keep
 confidence 0 and still meet rule 3.
 
 ### Option a: an item without the value counts as not uncertain

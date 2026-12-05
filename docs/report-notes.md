@@ -698,8 +698,8 @@ levels, worked out in ADR-0006:
   saw, a classifier that errs without failing the validation leaves
   none, and a reader of a released item sees that its classification was
   uncertain; an agent with Write on `memory/` can remove the mark (#191);
-  until the key is built, specification 1.4 stores a close call and an
-  item written during a `classifier-mismatch` as confidence 0 (#210).
+  until the key is built, #210 (proposed) has specification 1.4 store a close call and an
+  item written during a `classifier-mismatch` as confidence 0.
 
 ## Rejected alternatives worth a sentence
 
