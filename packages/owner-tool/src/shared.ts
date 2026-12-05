@@ -5,20 +5,16 @@
 // agent (ADR-0006). Shown to the person only; nothing here reaches a
 // model (ADR-0062).
 import {
-  list,
-  parseItem,
-  read,
-  readGrantDirectory,
-  validItems,
+  readSharedPod,
   type MemoryItem,
+  type OtherStatus,
   type OwnPod,
 } from "@knowledge-pods/core";
 import { sourcePods } from "./sources.js";
 
-// A Pod of someone else answers within these bounds, or not at all.
-const limits = { timeoutMs: 10_000, maxBytes: 1024 * 1024 };
-const maxContainers = 100;
-const maxItems = 1000;
+// The deadline for one Pod, as `recall` has it by default
+// (specification 1.4); the other bounds are core's.
+const timeoutMs = 10_000;
 
 export type SharedPod =
   | {
@@ -28,8 +24,8 @@ export type SharedPod =
       /** Valid items only (ADR-0016), with the topic they lie in. */
       items: { topic: string; item: MemoryItem }[];
     }
-  /** The Pod did not answer, or answered more than is read. */
-  | { owner: string; pod: string; status: "unreachable" };
+  /** The Pod did not answer, or answered what is not read. */
+  | { owner: string; pod: string; status: "unreachable"; reason: OtherStatus };
 
 export type SharedWithMe =
   | { status: "ok"; pods: SharedPod[] }
@@ -37,58 +33,26 @@ export type SharedWithMe =
   | { status: "unusable" }
   | { status: "unreadable"; reason: string };
 
-class TooMuch extends Error {}
-
 async function readPod(
   fetchFn: typeof fetch,
   owner: string,
   pod: string,
   agent: string,
 ): Promise<SharedPod> {
-  const kp = `${pod}knowledge-pods/`;
-  const unreachable = { owner, pod, status: "unreachable" as const };
-  const directory = await readGrantDirectory(fetchFn, kp, agent, {
-    asReader: true,
-  });
-  if (directory.status === "none")
-    return { owner, pod, status: "ok", items: [] };
-  if (directory.status !== "ok") return unreachable;
-  if (directory.containers.length > maxContainers) return unreachable;
-  let count = 0;
-  try {
-    const found = await Promise.all(
-      directory.containers.map(async (url) => {
-        const listing = await list(fetchFn, url, limits);
-        // A container no longer shared, or gone: nothing from it.
-        if (listing.status !== "ok") return [];
-        const members = listing.members.filter((m) => !m.endsWith("/"));
-        count += members.length;
-        if (count > maxItems) throw new TooMuch();
-        const topic = url.slice(0, -1).split("/").pop() ?? "";
-        const items = await Promise.all(
-          members.map(async (address) => {
-            const resource = await read(fetchFn, address, limits);
-            if (resource.status !== "ok") return null;
-            const check = parseItem(resource.body, address);
-            return check.ok ? { item: check.item, container: topic } : null;
-          }),
-        );
-        return items.filter((i) => i !== null);
-      }),
-    );
-    return {
-      owner,
-      pod,
-      status: "ok",
-      items: validItems(found.flat()).map((e) => ({
-        topic: e.container,
-        item: e.item,
-      })),
-    };
-  } catch (error) {
-    if (error instanceof TooMuch) return unreachable;
-    throw error;
-  }
+  const found = await readSharedPod(
+    fetchFn,
+    `${pod}knowledge-pods/`,
+    agent,
+    timeoutMs,
+  );
+  if (!Array.isArray(found))
+    return { owner, pod, status: "unreachable", reason: found.status };
+  return {
+    owner,
+    pod,
+    status: "ok",
+    items: found.map((e) => ({ topic: e.container, item: e.item })),
+  };
 }
 
 /**

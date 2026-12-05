@@ -109,7 +109,7 @@ describe("sharedWithMe", () => {
       status: "ok",
       pods: [
         { ...amelia, status: "ok", items: [] },
-        { ...jonas, status: "unreachable" },
+        { ...jonas, status: "unreachable", reason: 503 },
       ],
     });
   });
