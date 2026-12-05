@@ -11,13 +11,16 @@ import {
   contactList,
   contactProfile,
   itemDecisionCommand,
+  itemList,
   notAWebId,
   ownPodOf,
   readContactProfile,
   refusalCode,
   shareAddCommand,
   sharedWithMe,
+  shareList,
   shareRemoveCommand,
+  topicList,
   type CommandResult,
   type OwnerCommandContext,
 } from "@knowledge-pods/owner-tool";
@@ -260,6 +263,34 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
           },
         },
       };
+    },
+    // The Pod view and the Review (specification of the app, "The
+    // views"): what `kp topic list`, `kp share list` and `kp item list`
+    // print with --json, read as the person.
+    "GET /api/pod": async () => {
+      const ctx: OwnerCommandContext = {
+        fetch: c.fetch,
+        owner: c.owner,
+        kp: c.kp,
+        report: () => {},
+      };
+      try {
+        const [topics, sharing, items] = await Promise.all([
+          topicList(ctx),
+          shareList(ctx),
+          itemList(ctx, {}),
+        ]);
+        return {
+          status: 200,
+          body: {
+            topics: (topics.result as { topics: unknown }).topics,
+            sharing: (sharing.result as { topics: unknown }).topics,
+            items: (items.result as { items: unknown }).items,
+          },
+        };
+      } catch (error) {
+        return failure(error);
+      }
     },
     "GET /api/shared": async () => {
       const me = await profile();

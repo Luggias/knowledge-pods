@@ -3156,3 +3156,32 @@ test("kp agent list names the default agent with its WebID and whether its crede
     await revoke(stored(h));
   }
 });
+
+test("GET /api/pod gives what kp topic list, kp share list and kp item list give", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const id = await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work" },
+  });
+  expect(
+    await run(
+      ["share", "add", "work", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const json = async (argv: string[]) => {
+    expect(await run([...argv, "--json"], h.deps)).toBe(0);
+    return lastJson(h) as Record<string, unknown>;
+  };
+  const expected = {
+    topics: (await json(["topic", "list"])).topics,
+    sharing: (await json(["share", "list"])).topics,
+    items: (await json(["item", "list"])).items,
+  };
+  await withApp(h, async (call) => {
+    const pod = await call("/api/pod");
+    expect(pod).toEqual({ status: 200, body: expected });
+    expect(JSON.stringify(pod.body)).toContain(id);
+  });
+  await revoke(stored(h));
+});
