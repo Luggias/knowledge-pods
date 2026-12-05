@@ -188,16 +188,16 @@ interface Found {
 }
 
 // The items of others that fit `budget` characters of content, in the
-// order given (#220; Amelia's review of #223). Each Pod that has items
-// first gets an equal part, its items in their turns while they fit
-// what is left of it; what the Pods did not use then goes to the items
+// order given (#220; Amelia's review of #223). Each of the `pods` Pods
+// given first gets an equal part, so that no contact's items change
+// another's part; of its items, in their turns, each that fits what is
+// left of it is added. What the Pods did not use then goes to the items
 // that did not fit their part, in the same order. An item is never cut.
 // So one contact's items, many or long, cannot push out another's.
-function fairShare(entries: Found[], budget: number): Found[] {
+function fairShare(entries: Found[], budget: number, pods: number): Found[] {
+  const part = Math.floor(budget / Math.max(pods, 1));
   const room = new Map<OtherPod | undefined, number>();
-  for (const { from } of entries) room.set(from, 0);
-  const part = Math.floor(budget / Math.max(room.size, 1));
-  for (const pod of room.keys()) room.set(pod, part);
+  for (const { from } of entries) room.set(from, part);
   const taken = new Set<Found>();
   let left = budget;
   for (const entry of entries) {
@@ -755,15 +755,13 @@ export async function recall(
   // ranked on its own and the Pods take turns, the best item of each,
   // then the next of each, so that one contact's words or dates cannot
   // push out the others (#220). `limit` holds for all of them together.
-  // Each Pod with items gets an equal part of `returnAllUpTo`: a Pod
-  // within its part gives all its items, a larger one is searched, so
-  // that the number of one contact's items never decides whether
-  // another contact's are searched away (Lukas, 2026-12-05, review of
-  // #223). Only when every Pod is within its part does `limit` not cut.
-  const part = Math.floor(
-    settings.returnAllUpTo /
-      Math.max(kept.filter((pod) => pod.length > 0).length, 1),
-  );
+  // Each Pod given gets an equal part of `returnAllUpTo`, whether it has
+  // items or not: a Pod within its part gives all its items, a larger
+  // one is searched, so that the number of one contact's items, none
+  // included, never decides whether another contact's are searched away
+  // (Lukas, 2026-12-05, review of #223). Only when every Pod is within
+  // its part does `limit` not cut.
+  const part = Math.floor(settings.returnAllUpTo / Math.max(otherPods.size, 1));
   const theirsInTurn = inTurn(
     kept.map((pod) => (pod.length <= part ? pod : searched(pod))),
   ).map(({ entry }) => entry);
@@ -860,7 +858,7 @@ export async function recall(
   add(select(others), ownKind);
   // The items of others share what the own items left, never cut: after
   // a cut own item none of them comes back.
-  const fitting = cut ? [] : fairShare(theirsSelected, left);
+  const fitting = cut ? [] : fairShare(theirsSelected, left, otherPods.size);
   output.omitted += theirsSelected.length - fitting.length;
   add(fitting, ownKind);
   // One entry per Pod, in the order the Pods were given.

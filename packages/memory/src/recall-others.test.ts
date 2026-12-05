@@ -646,6 +646,48 @@ test("whether a Pod is searched does not depend on how many items another Pod sh
   expect(after).toEqual([match]);
 });
 
+test("the part is set by the Pods given, so a contact that goes from no item to one does not change another Pod's part", async () => {
+  const empty = await ownerPod();
+  const steady = await ownerPod(member, memberId, "member");
+  // Nothing of the empty Pod is in `work` yet.
+  await store(owner, empty.memory, "project-x", { content: "Elsewhere." });
+  await empty.share(["project-x"]);
+  const match = await store(member, steady.memory, "work", {
+    content: "The pipeline is green.",
+  });
+  for (let i = 0; i < 2; i++)
+    await store(member, steady.memory, "work", {
+      content: `Lunch is at noon ${i}.`,
+    });
+  await steady.share(["work"]);
+  const pods = [
+    { owner: ownerId, pod: empty.pod },
+    { owner: memberId, pod: steady.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (
+      await ok(
+        ownMemory(),
+        pods,
+        { query: "pipeline", topics: ["work"] },
+        { settings },
+      )
+    ).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // Two Pods given: a part of 2, so the Pod with 3 is searched, before
+  // and after the other Pod has an item in `work`.
+  const before = await steadyItems();
+  await store(owner, empty.memory, "work", { content: "Any item." });
+  await empty.share(["project-x", "work"]);
+  const after = await steadyItems();
+
+  expect(before).toEqual([match]);
+  expect(after).toEqual([match]);
+});
+
 test("three Pods share the characters rounded down, and the second round goes in the order the Pods were given", async () => {
   const first = await ownerPod();
   const second = await ownerPod(member, memberId, "member");

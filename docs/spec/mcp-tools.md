@@ -695,15 +695,16 @@ Selection:
 - Otherwise the search interface (below) selects at most `limit` of
   them, ordered by relevance, then date (ADR-0012).
 - The items of others are selected among themselves and after the own
-  ones. Each Pod with items gets an equal part of
+  ones. Each Pod given, with items or not, gets an equal part of
   `recall.returnAllUpTo`, rounded down: a Pod with at most that many
   items gives all of them, newest first, and a Pod with more is
   searched (Lukas, 2026-12-05, review of #223). Each Pod is ranked on
   its own, and the Pods take turns, in the order they were given: the
   best item of each, then the next of each, until `limit`, unless
   every Pod gives all its items. So one contact's words, dates or
-  number of items cannot push out another contact's items; how many
-  Pods have items, which the reader decides, sets the part. So
+  number of items, none included, cannot push out another contact's
+  items; the number of Pods given, which the reader decides, sets the
+  part. So
   `limit` holds for the own items and for the items of others each: a
   result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
@@ -719,8 +720,8 @@ Selection:
   that item is omitted instead and nothing is cut.
 - The items of others share the characters the own items left, and
   none of them is ever cut (#220; Amelia's review of #223, Lukas,
-  2026-12-05). Each Pod with selected items first gets an equal part
-  of them, rounded down: of its items, in their turns, each one that
+  2026-12-05). Each Pod given, with items or not, first gets an equal
+  part of them, rounded down: of its items, in their turns, each one that
   fits what is left of its part is added, and the next is still tried.
   Then the characters no Pod used go to the items that did not fit
   their Pod's part, in the same order, each one that fits what is left
@@ -1318,7 +1319,7 @@ recall(query: "how do we merge", topics: ["work"])
   function in `core` (#204) is still to come before the memory server
   passes a Pod of someone else.
 - **Decided by Lukas** (2026-12-05, from Amelia's review of #223 and
-  two agent reviews): the items of others share the characters the own
+  the agent reviews of the branch): the items of others share the characters the own
   items left, each Pod first an equal part, and an item of others is
   never cut (alternatives: cut the first that does not fit and omit
   the rest, by which one contact's long item pushes out every other
@@ -1331,9 +1332,15 @@ recall(query: "how do we merge", topics: ["work"])
   part only when all Pods together hold more than
   `recall.returnAllUpTo`, by which a Pod above its part still flips
   between all its items and a search when another contact adds one
-  item; record it as a limit). Drawbacks: Pods that hold few items in
+  item; record it as a limit). Both parts divide by the Pods given,
+  which the reader decides (alternative: by the Pods that have items,
+  by which a contact that goes from no item to one changes the part of
+  every other). Drawbacks: Pods that hold few items in
   all but unevenly are searched where all their items would have fit,
-  for example 25 and 1 of 30; the characters no Pod used go first to
+  for example 25 and 1 of 30; a Pod with no item, or one that cannot
+  be read, keeps its part of `recall.returnAllUpTo` unused, so the
+  others are searched sooner (its characters go to the others in the
+  second round); the characters no Pod used go first to
   the Pods given
   first, so the order of the Pods decides which large item gets them;
   a small Pod gives all its items, matching or not, and they take
