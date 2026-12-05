@@ -518,10 +518,10 @@ one Pod alone do not bound it, since the search builds an index that
 costs many times the bytes it is built over, and several Pods each
 within their bounds could still take the memory server down. The
 Pods take turns, in the order they were given, each with its newest
-item, then its next, so that a Pod that holds much cannot push out
-the newest items of another Pod, whatever dates it claims; the first item that
-does not fit, and every one after it, is not searched and is counted
-as `omitted`.
+item, then its next, so that every Pod gets its turns, whatever dates
+it claims. They get equal turns, not equal room: the first item that
+does not fit, and every one after it of every Pod, is not searched
+and is counted as `omitted`.
 
 Selection:
 
@@ -1041,11 +1041,15 @@ recall(query: "how do we merge", topics: ["work"])
   the selection each Pod is ranked on its own and the Pods take turns
   (alternative: one search over all of them and at most `limit`
   divided by the number of Pods each, by which one Pod's many matching
-  words still change the scores of the others). The whole read of a
-  Pod is raced against its 10 seconds, and only that Pod's statuses
-  and its deadline count as its failure. The Pod-root rule of ADR-0055
-  as one function in `core` (#204) is still to come before the memory
-  server passes a Pod of someone else.
+  words still change the scores of the others). Drawbacks: a Pod with
+  large items ends the cap for every Pod, and scores are not compared
+  across Pods, so when more Pods match than `limit` allows, the order
+  in which the Pods were given decides which come back, and the last
+  may not appear at all. The whole read of a Pod is raced against its
+  10 seconds, and only that Pod's statuses and its deadline count as
+  its failure. The Pod-root rule of ADR-0055 (proposed, #188) as one
+  function in `core` (#204) is still to come before the memory server
+  passes a Pod of someone else.
 - **Open, before the memory server passes a Pod of someone else**
   (found by the agent review of task 4.4): closed for the sign-in
   (review of PR #186): the signed-in fetch signs in again only for a

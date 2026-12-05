@@ -680,9 +680,9 @@ export async function recall(
 
   // One cap per call over the items of all Pods of others together,
   // before anything is searched (#220). The Pods take turns, each with
-  // its newest item, then its next, so that a Pod that holds much
-  // crowds out only its own older items, whatever dates it claims. The
-  // first item that does not fit, and every one after it, is omitted.
+  // its newest item, then its next, whatever dates they claim: equal
+  // turns, not equal room. The first item that does not fit, and every
+  // one after it of every Pod, is omitted.
   const kept = perPod.map((): Found[] => []);
   let capOmitted = 0;
   let chars = 0;
