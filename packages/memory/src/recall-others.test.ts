@@ -506,6 +506,98 @@ test("an item of others that does not fit the characters left is skipped, not cu
   expect(output.warnings).not.toContain("result-cut");
 });
 
+test("each Pod gets an equal part of the characters left: an item that fits the whole budget exactly does not push out another Pod, and a later short item of its own Pod is still tried", async () => {
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  // Newest, so the large Pod's first turn; 8000 fills the whole budget.
+  await store(owner, large.memory, "project-x", {
+    content: "b".repeat(8000),
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  const later = await store(owner, large.memory, "project-x", {
+    content: "The release moves again.",
+  });
+  const fits: string[] = [];
+  for (let i = 0; i < 3; i++)
+    fits.push(
+      await store(member, short.memory, "project-x", {
+        content: `The release moves to week ${i}.`,
+      }),
+    );
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(
+    output.others.map(({ pod, items }) => [
+      pod,
+      items.map((item) => item.identifier).sort(),
+    ]),
+  ).toEqual([
+    [large.pod, [later]],
+    [short.pod, [...fits].sort()],
+  ]);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
+test("what one Pod leaves of its part goes to another Pod's item that did not fit its own part", async () => {
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  // 6000 is more than the part of 4000, and fits once the other Pod
+  // used only a few characters of its part.
+  const big = await store(owner, large.memory, "project-x", {
+    content: "b".repeat(6000),
+  });
+  const small = await store(member, short.memory, "project-x", {
+    content: "The release moves to Friday.",
+  });
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(
+    output.others.map(({ items }) => items.map((item) => item.identifier)),
+  ).toEqual([[big], [small]]);
+  expect(output.omitted).toBe(0);
+});
+
+test("once an own item is cut, every item of others is omitted and none is cut", async () => {
+  const memory = ownMemory();
+  const theirs = await ownerPod();
+  await store(reader, memory, "work", { content: "a".repeat(1500) });
+  await store(owner, theirs.memory, "project-x", { content: "Short." });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(output.own.facts[0]?.content.endsWith("[cut]")).toBe(true);
+  expect(output.others).toEqual([]);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).toContain("result-cut");
+});
+
 // A fetch that answers the requests `match` names itself, and passes
 // every other one on as the reader.
 const answering =

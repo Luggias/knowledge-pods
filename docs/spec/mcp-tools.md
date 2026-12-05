@@ -707,16 +707,24 @@ Selection:
   never decide which own items come back.
 - Items are then added in that order (the own rules, the other own
   items, the items of others) until `recall.maxResultChars`
-  characters of `content` are reached. The first item that does not
-  fit whole is cut so that it ends with `[cut]` and fills the
+  characters of `content` are reached. The first own item that does
+  not fit whole is cut so that it ends with `[cut]` and fills the
   characters left, the marker included, and the result carries
-  `result-cut`; every item after it is counted as `omitted`. So an
-  item longer than the whole budget still comes back, in part. When
-  five characters or fewer are left, that item is omitted instead and
-  nothing is cut. An item of others that does not fit whole is never
-  cut: it is counted as `omitted` and the next item is still tried, so
-  that one contact's long item cannot push out another contact's items
-  either (Amelia's review of #223).
+  `result-cut`; every item after it is counted as `omitted`, the items
+  of others included. So an own item longer than the whole budget
+  still comes back, in part. When five characters or fewer are left,
+  that item is omitted instead and nothing is cut.
+- The items of others share the characters the own items left, and
+  none of them is ever cut (#220; Amelia's review of #223, Lukas,
+  2026-12-05). Each Pod with selected items first gets an equal part
+  of them, rounded down: its items, in their turns, are added while
+  they fit what is left of its part. Then the characters no Pod used
+  go to the items that did not fit their Pod's part, in the same
+  order, while they fit. Every item that fits neither is counted as
+  `omitted`. So one contact's items, many or long, cannot push out
+  another contact's items, also not with an item that fills the
+  budget exactly. Within a Pod the items come back in the order of
+  the selection.
 - Procedural items of the own Pod: confirmed ones in a topic container
   are `rules`; waiting ones in `/memory/private/` are `proposedRules`;
   declined ones are never returned. A declined item of another type

@@ -187,6 +187,37 @@ interface Found {
   from?: OtherPod;
 }
 
+// The items of others that fit `budget` characters of content, in the
+// order given (#220; Amelia's review of #223). Each Pod that has items
+// first gets an equal part, its items in their turns while they fit
+// what is left of it; what the Pods did not use then goes to the items
+// that did not fit their part, in the same order. An item is never cut.
+// So one contact's items, many or long, cannot push out another's.
+function fairShare(entries: Found[], budget: number): Found[] {
+  const room = new Map<OtherPod | undefined, number>();
+  for (const { from } of entries) room.set(from, 0);
+  const part = Math.floor(budget / Math.max(room.size, 1));
+  for (const pod of room.keys()) room.set(pod, part);
+  const taken = new Set<Found>();
+  let left = budget;
+  for (const entry of entries) {
+    const size = entry.item.content.length;
+    if (size <= room.get(entry.from)!) {
+      room.set(entry.from, room.get(entry.from)! - size);
+      left -= size;
+      taken.add(entry);
+    }
+  }
+  for (const entry of entries) {
+    const size = entry.item.content.length;
+    if (!taken.has(entry) && size <= left) {
+      left -= size;
+      taken.add(entry);
+    }
+  }
+  return entries.filter((entry) => taken.has(entry));
+}
+
 class Unreachable extends Error {}
 
 // A refusal in the own Pod that is not "does not exist" means the Pod
@@ -729,12 +760,9 @@ export async function recall(
   const theirsInTurn = inTurn(
     kept.map((pod) => (few ? pod : searched(pod))),
   ).map(({ entry }) => entry);
-  const selected = [
-    ...select(others),
-    ...(few
-      ? theirsInTurn
-      : theirsInTurn.slice(0, limit ?? settings.defaultLimit)),
-  ];
+  const theirsSelected = few
+    ? theirsInTurn
+    : theirsInTurn.slice(0, limit ?? settings.defaultLimit);
 
   // The budget of characters, rules first: a rule cut from the result
   // would silently not be followed. Then the other own items, then the
@@ -757,13 +785,6 @@ export async function recall(
   ) => {
     for (const { item, container, from } of entries) {
       let content = item.content;
-      // An item of others that does not fit is skipped, not cut, and the
-      // next is still tried, so that one contact's long item cannot push
-      // out another contact's items (#220).
-      if (from !== undefined && !cut && content.length > left) {
-        output.omitted++;
-        continue;
-      }
       if (!cut && content.length > left) {
         // The first item that does not fit whole ends the result. The
         // marker counts, so the cut item stays within the budget; with
@@ -823,13 +844,18 @@ export async function recall(
   };
   add(rules, () => output.own.rules);
   // In the order of the selection, whatever the type.
-  add(selected, (item) =>
+  const ownKind = (item: MemoryItem) =>
     item.memoryType === "procedural"
       ? output.own.proposedRules
       : item.memoryType === "episodic"
         ? output.own.episodes
-        : output.own.facts,
-  );
+        : output.own.facts;
+  add(select(others), ownKind);
+  // The items of others share what the own items left, never cut: after
+  // a cut own item none of them comes back.
+  const fitting = cut ? [] : fairShare(theirsSelected, left);
+  output.omitted += theirsSelected.length - fitting.length;
+  add(fitting, ownKind);
   // One entry per Pod, in the order the Pods were given.
   for (const other of otherPods.values()) {
     const items = groups.get(other);
