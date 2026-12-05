@@ -65,8 +65,9 @@ do), removes every item from the topic containers and `private/` of
 Richard's Pod, the ones of the last run among them, gives Richard the
 story's topics Product, Investors and Health (with `privacy.md` asking
 only for Health), enters Jonas and Lea as his contacts with the default
-agents their profiles name, takes their access to Product and its entry
-in the list of shared topics away (as `kp share remove` does), and
+agents their profiles name, takes their access to each of these topics
+and the topics' entries in the list of shared topics away (as `kp
+share remove` does), and
 stores the two prepared memories again through `remember`, as
 Richard's agent. Last it
 prints what each stored memory was given (where it lies, its topic, its
@@ -80,7 +81,8 @@ model classifies (task 5.2) the placeholder holds every memory back
 without a topic, so the story on the placeholder is what a run shows.
 The page and the script take the classification from one place,
 `src/classification.ts`; the model of task 5.2 goes there. An item the
-owner cannot delete (an ACL of its own without the owner) stops the script before it stores
+owner cannot delete (an ACL of its own without the owner) stops the
+script before it stores
 anything; a run that is stopped leaves the two temporary client
 credentials "demo prepare" in the account.
 

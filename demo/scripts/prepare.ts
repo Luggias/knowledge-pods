@@ -58,9 +58,6 @@ export const storyTopics: [identifier: string, label: string][] = [
   ["health", "Health"],
 ];
 
-/** The topic the story shares. */
-export const sharedTopic = "product";
-
 /** The memories that are in the owner's Pod before a run (step 3 of the story). */
 export const preparedMemories = [
   "Jonas takes over the backend from Monday",
@@ -348,7 +345,8 @@ async function setStoryTopics(
   for (const topic of keep) {
     const url = `${kp}memory/${topic}/`;
     const there = await aclAddress(fetchFn, url);
-    if (there.status !== "not-found") continue;
+    if (there.status === "ok" || there.status === "no-acl") continue;
+    if (there.status !== "not-found") return stop(url, there.status);
     const made = await write(fetchFn, url, "", { contentType: turtle });
     if (made.status !== "written") return stop(url, made.status);
   }
@@ -415,22 +413,26 @@ async function resetReaders(
       throw new Error(
         `Entering ${reader.pod} as a contact failed (${added.status}).`,
       );
-    const removed = await shareRemove(fetchFn, {
-      kp: appFolder(owner),
-      owner: personId(owner),
-      topic: sharedTopic,
-      contact: { person, agents: [profile.defaultAgent] },
-    });
-    if (removed.status !== "removed")
-      throw new Error(
-        `Taking ${reader.pod}'s access to ${sharedTopic} away stopped at ${removed.at} (${removed.reason}).`,
-      );
-    // Access the owner tool does not write (memory/.acl, a class of
-    // readers) would let the reader in without the review.
-    if (removed.stillReads)
-      throw new Error(
-        `${reader.pod} still reads ${sharedTopic} through an ACL the owner tool does not write.`,
-      );
+    // Every topic of the story: the stage can share any of them, and a
+    // rehearsal may have.
+    for (const [topic] of storyTopics) {
+      const removed = await shareRemove(fetchFn, {
+        kp: appFolder(owner),
+        owner: personId(owner),
+        topic,
+        contact: { person, agents: [profile.defaultAgent] },
+      });
+      if (removed.status !== "removed")
+        throw new Error(
+          `Taking ${reader.pod}'s access to ${topic} away stopped at ${removed.at} (${removed.reason}).`,
+        );
+      // Access the owner tool does not write (memory/.acl, a class of
+      // readers) would let the reader in without the review.
+      if (removed.stillReads)
+        throw new Error(
+          `${reader.pod} still reads ${topic} through an ACL the owner tool does not write.`,
+        );
+    }
   }
 }
 

@@ -125,6 +125,10 @@ export async function readPod(fetchFn: typeof fetch): Promise<PodView> {
   if (parsed.status !== "ok") throw new Error("The topic list is invalid");
 
   const record = await readSharingRecord(fetchFn, kp);
+  // A record that cannot be read is not "nobody reads": the card would
+  // then hide access that exists (Principle 3).
+  if (record.status !== "ok" && record.status !== "none")
+    throw new Error(`Reading the sharing record: ${record.status}`);
   const grants = record.status === "ok" ? record.grants : [];
   const privateItems = await itemsIn(fetchFn, `${kp}memory/private/`);
 
@@ -213,10 +217,18 @@ export function replyTo(
   if (fact.topic === null)
     return "Held back: no topic could be chosen. You give it a topic in the owner tool.";
   const label = labels.get(fact.topic) ?? fact.topic;
-  if (fact.state === "declined") return `Kept private in ${label}.`;
-  return fact.state === "waiting"
-    ? `Held back in ${label} until you confirm it.`
-    : `Saved under ${label}.`;
+  const reply =
+    fact.state === "declined"
+      ? `Kept private in ${label}.`
+      : fact.state === "waiting"
+        ? `Held back in ${label} until you confirm it.`
+        : `Saved under ${label}.`;
+  // The model may split one message into several facts (task 5.2); the
+  // reply names the first and counts the rest.
+  const more = remembered.length - 1;
+  return more === 0
+    ? reply
+    : `${reply} ${more} more ${more === 1 ? "memory" : "memories"} stored.`;
 }
 
 /** The owner's contacts, as the share popover offers them. */
@@ -314,5 +326,6 @@ function refusal(status: OtherStatus | undefined): string | null {
   if (status === undefined) return null;
   if (status === 401 || status === 403)
     return `Richard's Pod refused the request (${status}).`;
-  return "Richard's Pod did not answer.";
+  if (status === "no answer") return "Richard's Pod did not answer.";
+  return `Richard's Pod could not be read (${status}).`;
 }

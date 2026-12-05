@@ -140,16 +140,23 @@ test.describe("prepare", () => {
     });
   });
 
-  test("the next run takes a reader's access to Product away", async () => {
+  test("the next run takes a reader's access to every topic of the story away", async () => {
     await prepare();
     await asOwner(async (fetchFn) => {
-      const shared = await shareAdd(fetchFn, {
-        kp: kp("richard"),
-        owner: personId("richard"),
-        topic: "product",
-        contact: { person: personId("jonas"), agents: [agentId("jonas")] },
-      });
-      expect(shared.status).toBe("shared");
+      // Product as the story shares it; Lea on Investors, as a rehearsal
+      // might.
+      for (const [topic, reader] of [
+        ["product", "jonas"],
+        ["investors", "lea"],
+      ] as const) {
+        const shared = await shareAdd(fetchFn, {
+          kp: kp("richard"),
+          owner: personId("richard"),
+          topic,
+          contact: { person: personId(reader), agents: [agentId(reader)] },
+        });
+        expect(shared.status, topic).toBe("shared");
+      }
     });
 
     await prepare();
@@ -158,11 +165,13 @@ test.describe("prepare", () => {
       expect(record.status === "ok" ? record.grants : []).toEqual([]);
       const list = await readSharedTopicsList(fetchFn, kp("richard"));
       expect(list.status === "ok" ? list.entries : []).toEqual([]);
-      const acl = await readTopicAcl(
-        fetchFn,
-        `${kp("richard")}memory/product/`,
-      );
-      expect(acl.status).toBe("none");
+      for (const topic of ["product", "investors"]) {
+        const acl = await readTopicAcl(
+          fetchFn,
+          `${kp("richard")}memory/${topic}/`,
+        );
+        expect(acl.status, topic).toBe("none");
+      }
     });
   });
 });
