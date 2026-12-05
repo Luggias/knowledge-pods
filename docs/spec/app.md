@@ -181,16 +181,20 @@ seen (below).
 
 ## Design
 
-The app looks as the project film showed it: a calm, dark window in
-the manner of a macOS app. The design language of the demo
-specification (`demo-design.md`: colour per person, glass, the orb,
-English text) carries over; its stage does not.
+The app looks as the project film showed it: calm and dark, in the
+manner of a macOS app. The design language of the demo specification
+(`demo-design.md`: colour per person, glass, the orb, English text)
+carries over; its stage, its drop and its window frame do not (Lukas,
+2026-12-06).
 
-- **Window.** Black page (`#000`); the window a dark panel
-  (`rgba(14, 14, 17, 0.92)`, radius 18 px) filling the tab, a sidebar of
-  252 px on the left, the view on the right. Glass surfaces
-  (`rgba(255, 255, 255, 0.07)`, blur 24 to 30 px) with hairline edges
-  (`rgba(255, 255, 255, 0.09)`).
+- **Full tab.** The app fills the browser tab to its edges: no window
+  drawn inside the page, no space around it, no traffic-light dots. A
+  sidebar of 252 px on the left, the view on the right, on a dark
+  ground (`#0e0e11`). Glass surfaces (`rgba(255, 255, 255, 0.07)`,
+  blur 24 to 30 px) with hairline edges (`rgba(255, 255, 255, 0.09)`).
+- **Few fixed words.** The page writes only what a control or a title
+  needs; it explains nothing in fixed sentences. What it shows comes
+  from the Pod, the model and the memory server.
 - **Type.** The system font (SF Pro on macOS, `-apple-system`), text
   `#f5f5f7`, secondary `#8e8e93`. Sentences, not labels in capitals.
 - **Sidebar.** The person (avatar and name) at the top; then Chat, Pod,
@@ -206,16 +210,13 @@ English text) carries over; its stage does not.
   stands for the person's agent; it turns faster while a tool runs.
 - **Chat.** Messages as bubbles, the person's in their colour; under a
   reply, a chip for each tool call ("Remembered in Product", "Held back
-  for review", "Found 2 memories from Richard"). The composer at the
-  foot; above it, while it is empty, up to three suggestions that fill
-  it when clicked and never send. A question of the memory server
-  appears as a card in place, with its answers as buttons.
-- **One sentence at the foot** of the window says what the agents are
-  doing now ("Your agent is looking in your Pod and in what Richard
-  shares with you"), and nothing otherwise.
-- **Empty views** say in one sentence what belongs there and how it
-  gets there ("Nothing waits for you. Memories your agent holds back
-  appear here.").
+  for review", "Found 2 memories from Richard"); what was remembered
+  shows only there, without an animation. The composer at the foot,
+  without suggestions. A question of the memory server appears as a
+  card in place, with its answers as buttons.
+- **Activity** shows in the orb alone, which turns faster while a tool
+  runs; no sentence says what the agents do.
+- **Empty views** show their title and nothing else.
 - **Motion** is short and quiet; with "reduce motion" the orb stands
   still and nothing slides.
 - **Access.** Every control has a label a screen reader reads; every
