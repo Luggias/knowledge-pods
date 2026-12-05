@@ -4,7 +4,13 @@
 // reader's agent sit on one horizontal axis. Every change on screen
 // follows the result of a call of the adapter (Principle 1); the drops
 // and the orbs' motion of task D.2b are not part of it yet.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { OtherItem } from "@knowledge-pods/memory";
 import type {
   AddressBookEntry,
@@ -105,19 +111,31 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
   const [popover, setPopover] = useState<Popover | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [context, setContext] = useState<
-    { items: OtherItem[]; unreachable: boolean } | { error: string } | null
+    { items: OtherItem[]; refused: string | null } | { error: string } | null
   >(null);
+  // A share runs until its result: one at a time, so that a pending
+  // review is never left without its answer.
+  const sharing = review !== null && review.result === null;
 
   const ownerSignedIn = signedIn[ownerRole] === true;
+  // Only the latest read is shown: an earlier one that ends later would
+  // show the Pod as it was before.
+  const latestRead = useRef(0);
   const refreshPod = useCallback(async (): Promise<PodView | null> => {
-    if (!ownerSignedIn) return null;
+    const read = ++latestRead.current;
+    if (!ownerSignedIn) {
+      setPod(null);
+      return null;
+    }
     try {
       const view = await readPod(fetchOf(ownerRole));
-      setPod(view);
-      setPodError(undefined);
+      if (read === latestRead.current) {
+        setPod(view);
+        setPodError(undefined);
+      }
       return view;
     } catch (reason) {
-      setPodError(message(reason));
+      if (read === latestRead.current) setPodError(message(reason));
       return null;
     }
   }, [ownerSignedIn]);
@@ -185,6 +203,7 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
 
   // Step 4: "Share <topic> with…" on a topic row.
   const openPopover = (topic: string, label: string) => {
+    if (sharing) return;
     setPopover({ topic, label, contacts: null, chosen: null });
     readContacts(fetchOf(ownerRole)).then(
       (contacts) =>
@@ -204,7 +223,14 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
     const entry = p.contacts?.find((c) => c.handle === p.chosen);
     const contact =
       entry === undefined ? undefined : personByWebId(entry.person);
-    if (entry === undefined || contact === undefined) return;
+    if (entry === undefined) return;
+    if (contact === undefined) {
+      setPopover({
+        ...p,
+        error: `${entry.name ?? entry.handle} is not one of the story's people.`,
+      });
+      return;
+    }
     setPopover(null);
     setPodLabel(`shares ${p.label} with ${contact.first}`);
     setReview({
@@ -260,7 +286,7 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
       const result = await answer;
       setContext(
         result.status === "ok"
-          ? { items: result.items, unreachable: result.unreachable }
+          ? { items: result.items, refused: result.refused }
           : { error: result.message },
       );
     } catch (reason) {
@@ -339,6 +365,11 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
             </p>
           ) : (
             <>
+              {podError && (
+                <p className="pod-empty" role="alert">
+                  {podError}
+                </p>
+              )}
               {pod.topics.map((topic) => (
                 <TopicRow
                   key={topic.identifier}
@@ -354,6 +385,7 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
                       : []
                   }
                   onShare={() => openPopover(topic.identifier, topic.label)}
+                  shareDisabled={sharing}
                 />
               ))}
               {pod.heldBack.length > 0 && (
@@ -515,6 +547,7 @@ function TopicRow({
   tone,
   reviewing,
   onShare,
+  shareDisabled,
 }: {
   label: string;
   memories: PodMemory[];
@@ -522,6 +555,7 @@ function TopicRow({
   tone: Map<string, Tone>;
   reviewing: string[];
   onShare?: () => void;
+  shareDisabled?: boolean;
 }) {
   const readable = readers.length > 0;
   return (
@@ -574,6 +608,7 @@ function TopicRow({
           className="share-button"
           aria-label={`Share ${label} with…`}
           onClick={onShare}
+          disabled={shareDisabled}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="6.5" cy="5.2" r="2.6" />
@@ -836,7 +871,7 @@ function ContextCard({
 }: {
   reader: Person;
   topic: string;
-  context: { items: OtherItem[]; unreachable: boolean } | { error: string };
+  context: { items: OtherItem[]; refused: string | null } | { error: string };
   tone: Map<string, Tone>;
 }) {
   const title = `Context of ${reader.first}'s agent`;
@@ -850,11 +885,7 @@ function ContextCard({
       {"error" in context ? (
         <p role="alert">{context.error}</p>
       ) : context.items.length === 0 ? (
-        <p className="muted">
-          {context.unreachable
-            ? `${from}'s Pod did not answer`
-            : `Nothing in ${topic} yet`}
-        </p>
+        <p className="muted">{context.refused ?? `Nothing in ${topic} yet`}</p>
       ) : (
         <ul>
           {context.items.map((item) => (

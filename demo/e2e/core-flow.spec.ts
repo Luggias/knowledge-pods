@@ -118,6 +118,12 @@ test.describe("core flow", () => {
     for (const content of [handover, sarah])
       await expect(item(content)).toContainText("about another person");
 
+    // While the review waits for Richard, no second share starts.
+    for (const topic of ["Product", "Investors"])
+      await expect(
+        row(page, topic).getByRole("button", { name: `Share ${topic} with…` }),
+      ).toBeDisabled();
+
     // Step 5: one included, one kept private.
     await item(handover).getByRole("button", { name: "Include" }).click();
     await item(sarah).getByRole("button", { name: "Keep private" }).click();

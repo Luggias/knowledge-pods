@@ -18,6 +18,7 @@ import {
   recall,
   remember,
   type OtherItem,
+  type OtherStatus,
   type RememberedFact,
 } from "@knowledge-pods/memory";
 import {
@@ -146,7 +147,15 @@ export async function readPod(fetchFn: typeof fetch): Promise<PodView> {
   }
   return {
     topics,
-    heldBack: privateItems.filter((i) => i.topic === undefined).map(toMemory),
+    // Without a topic, or with one the list no longer names: in no row
+    // of a topic, so held back.
+    heldBack: privateItems
+      .filter(
+        (i) =>
+          i.topic === undefined ||
+          !parsed.topics.some((t) => t.identifier === i.topic),
+      )
+      .map(toMemory),
   };
 }
 
@@ -204,6 +213,7 @@ export function replyTo(
   if (fact.topic === null)
     return "Held back: no topic could be chosen. You give it a topic in the owner tool.";
   const label = labels.get(fact.topic) ?? fact.topic;
+  if (fact.state === "declined") return `Kept private in ${label}.`;
   return fact.state === "waiting"
     ? `Held back in ${label} until you confirm it.`
     : `Saved under ${label}.`;
@@ -248,11 +258,18 @@ export async function shareTopic(
  * query is `invalid-input` (specification 1.4).
  */
 export function asQuery(message: string): string {
-  return queryTerms(message).slice(0, maxQueryTerms).join(" ").slice(0, 1000);
+  let query = "";
+  for (const term of queryTerms(message).slice(0, maxQueryTerms)) {
+    const longer = query === "" ? term : `${query} ${term}`;
+    if (longer.length > 1000) break;
+    query = longer;
+  }
+  return query;
 }
 
 export type RecallAnswer =
-  | { status: "ok"; items: OtherItem[]; unreachable: boolean }
+  /** `refused`: why Richard's Pod gave nothing, said on the card. */
+  | { status: "ok"; items: OtherItem[]; refused: string | null }
   | { status: "error"; message: string };
 
 /**
@@ -288,6 +305,14 @@ export async function recallFor(
   return {
     status: "ok",
     items: others,
-    unreachable: result.output.unreachable.length > 0,
+    refused: refusal(result.output.unreachable[0]?.status),
   };
+}
+
+// A 401 or 403 is a refusal: the reader may not read there (yet).
+function refusal(status: OtherStatus | undefined): string | null {
+  if (status === undefined) return null;
+  if (status === 401 || status === 403)
+    return `Richard's Pod refused the request (${status}).`;
+  return "Richard's Pod did not answer.";
 }

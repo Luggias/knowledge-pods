@@ -79,8 +79,8 @@ Not in it yet: the readers' source lists (ADR-0055, proposed). Until a
 model classifies (task 5.2) the placeholder holds every memory back
 without a topic, so the story on the placeholder is what a run shows.
 The page and the script take the classification from one place,
-`src/classification.ts`; the model of task 5.2 goes there. An item the owner cannot delete (an ACL
-of its own without the owner) stops the script before it stores
+`src/classification.ts`; the model of task 5.2 goes there. An item the
+owner cannot delete (an ACL of its own without the owner) stops the script before it stores
 anything; a run that is stopped leaves the two temporary client
 credentials "demo prepare" in the account.
 
@@ -125,9 +125,9 @@ change on it follows the result of a call (`src/adapter.ts`, ADR-0051):
 
 On the placeholder, a label under the memory server says so, the
 memories wait in a row "Held back", the review finds nothing in
-Product, and the reader gets "Nothing in Product yet". Steps 8 and 9 of
-the story (the memory card, stopping sharing), the drops and the orbs'
-motion come with task D.2b.
+Product, and the reader gets "Nothing in Product yet". Not built yet:
+steps 8 and 9 of the story (the memory card, stopping sharing), and the
+drops and the orbs' motion of task D.2b.
 
 ## Tests
 

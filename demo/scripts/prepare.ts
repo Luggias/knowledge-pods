@@ -425,6 +425,12 @@ async function resetReaders(
       throw new Error(
         `Taking ${reader.pod}'s access to ${sharedTopic} away stopped at ${removed.at} (${removed.reason}).`,
       );
+    // Access the owner tool does not write (memory/.acl, a class of
+    // readers) would let the reader in without the review.
+    if (removed.stillReads)
+      throw new Error(
+        `${reader.pod} still reads ${sharedTopic} through an ACL the owner tool does not write.`,
+      );
   }
 }
 
