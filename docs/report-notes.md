@@ -699,7 +699,10 @@ levels, worked out in ADR-0006:
   completed as an addition when the doubt is gone; an uncertain
   classification is not stored, so the review cannot list it (#195);
   a topic read through a group always counts as a first reader until
-  task 5.6.
+  task 5.6; where a step of the completion and the withdrawal both
+  fail (`withdraw-failed`), the contact reads until a run succeeds; a
+  `remember` that read the list before the completion can leave one
+  item that no step catches.
 
 ## Rejected alternatives worth a sentence
 

@@ -94,7 +94,8 @@ lets items that nobody held back reach a later reader unseen.
   (the number of the topic's grants in the sharing record, or "readers
   not known"; ADR-0044), and reads the list back, so that the memory
   server holds back from then on; then it runs the last step, which
-  also removes the source addresses; then it writes the grant
+  also removes the source addresses (a second pass: ADR-0030's removal
+  before the review's ACL write stays); then it writes the grant
   directories and sets the grant `granted`. This completion is the
   review's path after its ACL write (ADR-0009, ADR-0042), so nothing is
   left that the review would ask: every item of the topic that meets a
@@ -115,8 +116,9 @@ lets items that nobody held back reach a later reader unseen.
   rule on completing a grant stays as decided.
 - Where the list cannot be written and read back, the last step cannot
   move what arrived, or the source addresses cannot be removed, the
-  contact is taken out of the ACL again, the grant stays `adding`, and
-  the next run handles it as a first reader (above).
+  contact's WebID and every agent of the grant are taken out of the ACL
+  again, the grant stays `adding`, and the next run handles it as a
+  first reader (above).
 
 Every other rule of ADR-0014 and ADR-0054 stays as decided.
 
@@ -163,9 +165,11 @@ And:
 > that reader is written; a stopped review starts again at its step 1.
 
 They now read: a topic's first reader is defined as above (fail
-closed), also for the grants of a missing ACL; one whose ACL already
-grants the contact is completed by any run as above, without the
-review again; the review runs before the ACL of a first reader is
+closed), also for the grants of a missing ACL; one whose ACL grants the
+WebID and every agent of the grant is completed by any run as above,
+without the review again, and one whose ACL grants only some of them
+is an addition not finished; the review runs before the ACL of a first
+reader is
 written, and a review stopped before that write starts again at its
 step 1.
 
@@ -214,9 +218,14 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
   of source addresses do not run again for it. What arrived in that
   window, the other reader already reads, so this is no worse than
   ADR-0054.
-- Where the last step fails and taking the contact out of the ACL
-  fails as well (`withdraw-failed`, specification 1.5), the contact may
-  read what was not moved until a run succeeds; the run says so.
+- Where a step of the completion (the list, the last step, the source
+  addresses) fails and taking the contact out of the ACL fails as well
+  (`withdraw-failed`, specification 1.5), the contact may read what was
+  not moved, and while the topic is off the list `remember` no longer
+  holds back for it, until a run succeeds; the run says so.
+- Items that arrived while the topic was off the list keep their source
+  addresses until the completion removes them; a reader who reads in
+  that window sees them.
 - A `remember` that read the list of shared topics before the
   completion put the topic back on it, and writes after the last step,
   leaves an item that no step catches; the window is that of one
@@ -240,7 +249,10 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
   step where any address of the grant reads, and the last step removes
   the source addresses. Still open: the list written first in
   `completeStopped`, which today runs the last step without writing the
-  list; the end of `review-unfinished` for such a grant; and tests that
+  list; the end of `review-unfinished` for such a grant; the branch of
+  `completeStopped` where only some addresses of the grant read, which
+  checks only whether the grant is a first reader and not the rule for a
+  grant already `adding` whose WebID the ACL does not grant; and tests that
   the ACL is written only after every listed item is decided and that
   the last step selects as the second does. Condition: this ADR
   accepted and #197 merged.
