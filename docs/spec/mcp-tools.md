@@ -711,9 +711,9 @@ Selection:
   another contact's items from all of them to its turns, and a Pod
   that matches more takes turns another Pod's items would have had
   (a limit recorded, Lukas, 2026-12-05, fifth agent review of #223).
-  So
-  `limit` holds for the own items and for the items of others each: a
-  result can hold up to twice `limit` items besides the rules. What the
+  When the search selects, `limit` holds for the own items and for the
+  items of others each: a result can then hold up to twice `limit`
+  items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
   never decide which own items come back.
 - Items are then added in that order (the own rules, the other own
@@ -1359,9 +1359,10 @@ recall(query: "how do we merge", topics: ["work"])
   for example 25 and 1 of 30; a Pod with no item, or one that cannot
   be read, keeps its part of `recall.returnAllUpTo` unused, so the
   others are searched sooner (its characters go to the others in the
-  second round); the characters no Pod used go first to
-  the Pods given
-  first, so the order of the Pods decides which large item gets them;
+  second round); the characters no Pod used go to the items in their
+  turns, earlier turns first and within a turn the Pods given first,
+  so the turns and the order of the Pods decide which large item gets
+  them;
   a small Pod gives all its items, matching or not, and they take
   places of `limit` that a better match of a larger Pod might have
   had; an item of others longer than what is left never comes back,
