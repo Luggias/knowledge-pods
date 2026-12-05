@@ -695,6 +695,36 @@ levels, worked out in ADR-0006:
 - The proposal cites Collaborative Memory with the wrong authors. The
   correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
 
+## The project film (submitted 2026-12-02)
+
+The 90-second film for the Student Conference runs ahead of the
+prototype on purpose. The report and the presentation separate what it
+shows from what is built.
+
+- Agent to agent: the film shows Jonas's agent asking Richard's agent
+  directly, and Richard's agent answering only with what Richard shared.
+  In the prototype an agent reads the other person's Pod through a read
+  grant that the Solid server enforces (ADR-0001, ADR-0003); direct
+  exchange between agents is designed for after the prototype (see
+  "Decisions worth explaining", contact agents). The narration was
+  chosen as the vision, knowingly.
+- Also shown but not built at the time: the classification
+  ("Remembered in Product"), the review before the first reader
+  (ADR-0014, ADR-0046), teams as groups in the topic ACL, and `recall`
+  across Pods (ADR-0017). Built and shown: `remember` into the own Pod
+  (ADR-0013) and that a private topic has no readers.
+- The interface is animated from our design, not recorded; the opening
+  shows a generic assistant, not our system.
+- All people and the company (Merrin Technologies) are fictional and
+  AI-generated.
+- Tools: Higgsfield (Seedance 2.5 clips, Nano Banana Pro and GPT Image
+  stills), ElevenLabs (the voice of the shared team agent; the narrator
+  is Lukas), Epidemic Sound (effects, paid subscription), Remotion
+  (interface and graphics), Palmier (edit). The licence of the music
+  (a track by "atlasaudio", by its file name from Pixabay) is still to
+  be confirmed. Prompts, job IDs and the cut are kept locally, not in
+  the repository.
+
 ## Open at the time of writing
 
 The report has to say what was not built or not decided. An accepted
