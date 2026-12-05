@@ -157,8 +157,9 @@ another runs is handled; and that `npm run prepare-run` leaves exactly
 the prepared memories on every run, also after a run added one, gives
 every Pod its layout and its named default agent, reads back what the
 classification gave, enters the story's topics and contacts, and takes
-a reader's access to Product away (`e2e/prepare.spec.ts`, run with `npm
-run test:prepare`, no browser and no Vite). The core flow runs twice
+a reader's access to every topic of the story away
+(`e2e/prepare.spec.ts`, run with `npm run test:prepare`, no browser and
+no Vite). The core flow runs twice
 (`e2e/core-flow.spec.ts`): on the placeholder, as the page runs it now,
 and as the story tells it, with the prepared memories classified by a
 stand-in for the model (`e2e/story-classifier.ts`, never used by the

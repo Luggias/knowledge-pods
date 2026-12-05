@@ -14,8 +14,9 @@
 //    Health, and `privacy.md` asks only for Health (no command adds or
 //    removes a topic yet);
 // 5. the other people are the owner's contacts, as `kp contact add`
-//    enters them, and their access to Product and its entry in the list
-//    of shared topics are taken away, as `kp share remove` does;
+//    enters them, and their access to every topic of the story and the
+//    topics' entries in the list of shared topics are taken away, as
+//    `kp share remove` does;
 // 6. the prepared memories are stored again through `remember`, as the
 //    owner's agent, so that their classification comes from the library.
 //
@@ -30,6 +31,9 @@ import {
   enterAgent,
   nameDefaultAgent,
   readContactProfile,
+  readSharedTopicsList,
+  readSharingRecord,
+  readTopicAcl,
   setUpPod,
   shareRemove,
 } from "@knowledge-pods/owner-tool";
@@ -178,12 +182,8 @@ async function layout(person: Person): Promise<void> {
         throw new Error(
           `Naming the agent of ${person.pod} in the profile failed (${named.status}).`,
         );
-      // What a run that shared a topic leaves, until the reset takes the
-      // access away (task 4.1).
-      if (setUp.aclDiffers.length > 0)
-        console.warn(
-          `ACLs that differ from the layout, left as they are: ${setUp.aclDiffers.join(", ")}`,
-        );
+      // A topic ACL a run's share left differs from the layout until
+      // the readers are taken away below; it is checked after that.
     }),
   );
 }
@@ -334,6 +334,10 @@ async function setStoryTopics(
     /^always_ask:(?:[^\n]*)(?:\n {2}- [^\n]*)*$/m,
     "always_ask:\n  - health",
   );
+  // Only the form the layout writes is rewritten; anything else stops
+  // the run rather than leave Health not asked, or the YAML broken.
+  if (!/^---\n[\s\S]*^always_ask:\n {2}- health\n---$/m.test(asked))
+    return stop(privacyUrl, "always_ask not in the form of the layout");
   if (asked !== privacy.body) {
     const written = await write(fetchFn, privacyUrl, asked, {
       contentType: "text/markdown",
@@ -436,13 +440,44 @@ async function resetReaders(
   }
 }
 
+// After the readers are taken away nobody reads: no grant in the record,
+// no entry in the list of shared topics and no topic ACL of its own, so
+// that the next share is a first reader's and the review runs. A grant
+// for someone outside seed.json would otherwise survive the reset.
+async function checkNobodyReads(
+  fetchFn: typeof fetch,
+  owner: Person,
+): Promise<void> {
+  const kp = appFolder(owner);
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "ok" && record.grants.length > 0)
+    throw new Error(
+      `The sharing record still holds grants: ${record.grants.map((g) => `${g.topic} for ${g.person}`).join(", ")}.`,
+    );
+  if (record.status !== "ok" && record.status !== "none")
+    throw new Error(`Reading the sharing record failed (${record.status}).`);
+  const list = await readSharedTopicsList(fetchFn, kp);
+  if (list.status !== "ok" || list.entries.length > 0)
+    throw new Error(
+      list.status === "ok"
+        ? `Topics still on the list of shared topics: ${list.entries.map((e) => e.topic).join(", ")}.`
+        : `Reading the list of shared topics failed (${list.status}).`,
+    );
+  for (const [topic] of storyTopics) {
+    const acl = await readTopicAcl(fetchFn, `${kp}memory/${topic}/`);
+    if (acl.status !== "none")
+      throw new Error(`${topic} still has an ACL of its own (${acl.status}).`);
+  }
+}
+
 /**
  * Prepares the Pods of seed.json for a run; the first person is the
  * owner whose memory the story starts from. Safe to run again: the
- * layout, the story's topics and the contacts are left as they are,
- * the readers' access to Product is taken away, and the memories are
- * removed and stored anew, classified by `options.classification`
- * (the demo's own when left out).
+ * layout is left as it is; the topics, `privacy.md` and the contacts
+ * are set to the story's; the readers' access to every topic of the
+ * story is taken away; and the memories are removed and stored anew,
+ * classified by `options.classification` (the demo's own when left
+ * out).
  */
 export async function prepare(
   options: { classification?: DemoClassification } = {},
@@ -468,6 +503,7 @@ export async function prepare(
         }
         await setStoryTopics(fetchFn, owner);
         await resetReaders(fetchFn, owner, readers);
+        await checkNobodyReads(fetchFn, owner);
         return addresses.length;
       },
     );

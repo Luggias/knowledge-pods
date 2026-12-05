@@ -87,12 +87,13 @@ async function itemsIn(
   const items: MemoryItem[] = [];
   for (const url of listed.members.filter((m) => !m.endsWith("/"))) {
     const got = await read(fetchFn, url, { accept: "application/ld+json" });
-    if (got.status !== "ok") continue;
+    // A memory the card cannot show is said, not hidden (Principle 3).
+    if (got.status !== "ok") throw new Error(`Reading ${url}: ${got.status}`);
     const parsed = parseItem(got.body, url);
+    if (!parsed.ok) throw new Error(`${url} is no valid memory`);
     // A replaced item stays in the Pod but is no longer current
     // (ADR-0016).
-    if (parsed.ok && parsed.item.invalidatedAt === undefined)
-      items.push(parsed.item);
+    if (parsed.item.invalidatedAt === undefined) items.push(parsed.item);
   }
   return items.sort((a, b) =>
     a["prov:generatedAtTime"].localeCompare(b["prov:generatedAtTime"]),

@@ -130,10 +130,10 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
     }
     try {
       const view = await readPod(fetchOf(ownerRole));
-      if (read === latestRead.current) {
-        setPod(view);
-        setPodError(undefined);
-      }
+      // A read that a later one overtook is not used at all.
+      if (read !== latestRead.current) return null;
+      setPod(view);
+      setPodError(undefined);
       return view;
     } catch (reason) {
       if (read === latestRead.current) setPodError(message(reason));
@@ -420,7 +420,10 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
             }
             tone={tone}
             onChoose={choose}
-            onClose={() => setReview(null)}
+            onClose={() => {
+              setReview(null);
+              setPodLabel(undefined);
+            }}
           />
         )}
       </div>

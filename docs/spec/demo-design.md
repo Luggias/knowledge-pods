@@ -325,14 +325,14 @@ As ADR-0051 decides:
   recordings for the film are made from such runs and cut to remove waiting
   (classification, writes to the Pod); the film run is such a run with
   Lea as the reader. Before each run a reset script
-  removes the memories, Jonas's and Lea's access to Product and its entry in the
-  list of shared topics (the access and the entry through the owner
-  tool, as `kp share remove` does, since only the owner tool writes
-  access, ADR-0009), keeps everything else (profiles, agents,
-  topics, `privacy.md` with Product not in `always_ask`, contacts),
-  putting the story's topics, `privacy.md` and the contacts back in
-  place where a rehearsal changed them and taking away a share of
-  Investors or Health as well, and stores the prepared memories again through the library. It runs only
+  removes the memories, and Jonas's and Lea's access to every topic of
+  the story with its entry in the list of shared topics (the access and
+  the entry through the owner tool, as `kp share remove` does, since
+  only the owner tool writes access, ADR-0009); keeps the profiles and
+  agents; sets the topics (Product, Investors, Health), `privacy.md`
+  (Product not in `always_ask`, Health in it) and the contacts to the
+  story's, which keeps them as they are when nothing changed them; and
+  stores the prepared memories again through the library. It runs only
   against the local Solid server, signed in with the demo's test
   accounts (ADR-0051).
 - **Signed in before, off camera.** The three sign-ins of the core flow
