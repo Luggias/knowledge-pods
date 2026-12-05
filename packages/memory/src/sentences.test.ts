@@ -22,6 +22,16 @@ describe("sentences", () => {
     ]);
   });
 
+  it("cuts after a contraction, whose last letter is no word of its own", () => {
+    expect(cut("We can't. Lea agrees. It\u2019s late. Go.")).toEqual([
+      "We can't.",
+      "Lea agrees.",
+      "It\u2019s late.",
+      "Go.",
+    ]);
+    expect(cut("Lea won\u2019t.\nTom can.")).toHaveLength(2);
+  });
+
   it("cuts after any other word, a short one too", () => {
     expect(cut("We are in. Lea agrees.")).toEqual([
       "We are in.",

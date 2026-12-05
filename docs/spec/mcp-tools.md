@@ -314,7 +314,7 @@ in the text; they decide which line is used:
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
 | `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
-| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 
 ## The classification (ADR-0013)

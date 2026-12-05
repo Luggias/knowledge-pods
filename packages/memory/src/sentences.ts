@@ -44,9 +44,11 @@ function keepsOpen(content: string, index: number): boolean {
   while (start > 0 && /[\p{L}\p{N}]/u.test(content.charAt(start - 1)))
     start -= 1;
   const word = content.slice(start, index);
+  // The end of a contraction ("can't.", "it\u2019s.") is no single letter.
+  const contraction = /['\u2019]/u.test(content.charAt(start - 1));
   return (
     /^\p{Nd}+$/u.test(word) ||
-    /^\p{L}$/u.test(word) ||
+    (/^\p{L}$/u.test(word) && !contraction) ||
     abbreviations.has(word.toLowerCase())
   );
 }
