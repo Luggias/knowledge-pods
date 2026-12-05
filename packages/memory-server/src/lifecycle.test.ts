@@ -19,6 +19,7 @@ function setUp(
   const server = createMemoryServer({
     remember: () => Promise.reject(new Error("not expected")),
     recall: () => Promise.reject(new Error("not expected")),
+    promote: () => Promise.reject(new Error("not expected")),
     recallSettings: defaultRecallSettings,
     startWarnings: [],
   });
@@ -58,6 +59,7 @@ describe("serveOverStdio", () => {
           ),
         )) as ReturnType<Parameters<typeof createMemoryServer>[0]["remember"]>,
       recall: () => Promise.reject(new Error("not expected")),
+      promote: () => Promise.reject(new Error("not expected")),
       recallSettings: defaultRecallSettings,
       startWarnings: [],
     });

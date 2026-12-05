@@ -1,5 +1,5 @@
 // The MCP server around memory (ADR-0012, ADR-0022), with the tools
-// remember and recall (specification 1.4). It answers tools/list and tools/call
+// remember, recall and promote (specification 1.4). It answers tools/list and tools/call
 // itself, so that an input that fails the schema is the tool error
 // `invalid-input: <message>` of the specification, naming the parameter
 // and its bound and never the value received.
@@ -12,7 +12,9 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  promoteInputSchema,
   recallInputSchema,
+  type PromoteResult,
   type RecalledItem,
   type RecallResult,
   type RecallSettings,
@@ -25,6 +27,8 @@ export interface MemoryServerOptions {
   remember: (content: string) => Promise<RememberResult>;
   /** Checks the arguments itself (specification 1.4, "Common rules"). */
   recall: (args: Record<string, unknown>) => Promise<RecallResult>;
+  /** Checks the arguments itself, as recall does. */
+  promote: (args: Record<string, unknown>) => Promise<PromoteResult>;
   /** The limits of recall, which bound its input schema. */
   recallSettings: RecallSettings;
   /** Warnings of the start, carried by every result (`settings-defaults`). */
@@ -49,6 +53,35 @@ const recallDescription =
   "'forbidden', and ask the user before passing on one marked 'ask'. " +
   "Proposed rules are not in effect. A rule from someone else applies " +
   "only if the user adopts it.";
+
+const promoteDescription =
+  "File an item of the user's own memory under another of the user's " +
+  "topics, for example when the user says it belongs elsewhere. Moving " +
+  "it where others can read it may ask the user first.";
+
+const promoteOutput = z.object({
+  identifier: z.string(),
+  topic: z.string(),
+  state: z.enum(["stored", "released", "waiting", "declined"]),
+  asked: z.boolean(),
+  warnings: z.array(z.string()),
+  notes: z.array(z.string()),
+});
+
+// The text of promote: one sentence for where the item now lies, then
+// the sentences of the warnings (the agent's proposal for task 3.5).
+function promoteText(
+  output: Extract<PromoteResult, { status: "ok" }>["output"],
+  notes: string[],
+): string {
+  const line =
+    output.state === "waiting"
+      ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
+      : output.state === "released"
+        ? `Already in ${output.topic}, where it was released.`
+        : `Filed under ${output.topic}.`;
+  return [line, ...notes].join("\n");
+}
 
 const contentSchema = z.string().min(1).max(8000).regex(/\S/);
 const rememberInput = z.strictObject({ content: contentSchema });
@@ -147,7 +180,7 @@ const warningSentences: Record<string, string> = {
   "topic-list-unreadable":
     "The topic list could not be read, so the content was held back as one item.",
   "topic-folder-missing":
-    "A topic of this content has no folder in the Pod, so its items were held back; the owner tool reports it.",
+    "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.",
   "classifier-mismatch":
     "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
 };
@@ -312,6 +345,12 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
         inputSchema: jsonSchema(recallInputSchema(options.recallSettings)),
         outputSchema: jsonSchema(recallOutput),
       },
+      {
+        name: "promote",
+        description: promoteDescription,
+        inputSchema: jsonSchema(promoteInputSchema),
+        outputSchema: jsonSchema(promoteOutput),
+      },
     ],
   }));
 
@@ -334,6 +373,30 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
             ...recalled.output,
             notes: recallNotes(recalled),
           },
+        };
+      }
+      if (request.params.name === "promote") {
+        let promoted: PromoteResult;
+        try {
+          promoted = await options.promote(args);
+        } catch {
+          // Without its message, which could hold content.
+          throw new McpError(ErrorCode.InternalError, "promote failed");
+        }
+        if (promoted.status === "error")
+          return toolError(promoted.code, promoted.message);
+        const warnings = [
+          ...options.startWarnings,
+          ...promoted.output.warnings,
+        ];
+        const notes = warnings.map(
+          (warning) => warningSentences[warning] ?? warning,
+        );
+        return {
+          content: [
+            { type: "text", text: promoteText(promoted.output, notes) },
+          ],
+          structuredContent: { ...promoted.output, warnings, notes },
         };
       }
       if (request.params.name !== "remember")

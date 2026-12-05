@@ -656,6 +656,23 @@ levels, worked out in ADR-0006:
   writing it back would give access without a current yes (ADR-0042).
   A case where a specification turned out to need an architecture
   decision, found by reviews.
+- The documented classification is a local model (ADR-0056,
+  accepted by both students on 2026-11-29, Amelia's review of PR #199;
+  #67): the classification runs on any
+  OpenAI-compatible endpoint the user configures, as ADR-0013 allows,
+  and the project documents, tests and uses a local `qwen3:14b`
+  through Ollama, thinking switched off, at no cost and without memory
+  content leaving the machine. Amelia measured three local models on
+  18 invented sentences, three runs each (#67); `qwen3:14b` got every
+  topic right, 89% of "about another person", 89% of the sensitivity
+  and 83% of the type, gave no unusable answer and the same answer in
+  every run, with one unsafe error. Lukas asked that users can choose
+  a hosted model with their own key as well, the key a variable only,
+  and for a current model to be measured before acceptance, which
+  replaced `qwen2.5:14b` as the documented one. Limits to state: a
+  small measurement on one machine; only the documented model is
+  tested; a hosted provider receives what the classification is given
+  and may keep it.
 
 - An uncertain classification is stored with the item (ADR-0059,
   proposed; #195, 2026-11-29): `remember` holds an item back in a shared
@@ -709,12 +726,14 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
-  accepted for the prototype; whether it is the fitting way in Solid
-  is still to ask the supervisors (#32).
+  ADR-0019, #42); the documented classification (ADR-0056, #67).
+  Discovery through the grant directory (ADR-0004) is accepted for
+  the prototype; whether it is the fitting way in Solid is still to
+  ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67); reading a `privacy.md`
+  the classification provider (ADR-0013, #67; proposed as
+  ADR-0056); reading a `privacy.md`
   back into the web form (ADR-0024, #65); what differs between the web
   app and the local app (ADR-0009, ADR-0028, #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),

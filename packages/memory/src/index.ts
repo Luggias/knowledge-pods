@@ -19,6 +19,13 @@ export {
 } from "./remember.js";
 export { findSecret, type SecretKind } from "./secrets.js";
 export {
+  promote,
+  promoteInputSchema,
+  type PromoteContext,
+  type PromoteOutput,
+  type PromoteResult,
+} from "./promote.js";
+export {
   readPreferences,
   type Preferences,
   type RecallSettings,

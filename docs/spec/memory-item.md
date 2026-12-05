@@ -191,7 +191,9 @@ fractions of a second.
 10. An item without `topic` waits for the owner, and so lies in
     `/memory/private/` (invariant 5, ADR-0045).
 11. An item whose `subject` is a WebID other than the owner's has
-    `aboutOtherPerson` set to `true` (ADR-0046).
+    `aboutOtherPerson` set to `true` (ADR-0046). The rules of ADR-0014
+    read it so even where a writer left `aboutOtherPerson` `false`
+    (`meetsRule`, #203).
 12. An item our code creates has no key the tables above do not name
     (ADR-0047). A moved item keeps the keys it was read with.
 
