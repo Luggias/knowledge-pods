@@ -2656,6 +2656,24 @@ test("kp app --no-open opens nothing, and a port in use stops it", async () => {
   await revoke(stored(h));
 });
 
+test("kp app refuses a chat endpoint that would carry the key in clear, before it signs in", async () => {
+  for (const env of [
+    { KP_CHAT_ENDPOINT: "http://model.example/v1", KP_CHAT_KEY: "k-1" },
+    { KP_CHAT_ENDPOINT: "https://model.example/v1?key=k-1" },
+    { KP_CHAT_MODEL: "bad\nmodel" },
+  ] as Record<string, string>[]) {
+    const h = harness({
+      config: { webid: member.webId, pod: "https://pod.example/" },
+      env,
+    });
+    h.deps.untilStopped = () => Promise.resolve();
+    expect(await run(["app", "--no-open"], h.deps)).toBe(1);
+    expect(h.err.at(-1)).toMatch(/chat's endpoint|model's name/);
+    expect(h.err.join("\n")).not.toContain("k-1");
+    expect(h.asked).toEqual([]);
+  }
+});
+
 test("kp app without the owner's sign-in, or on a Pod not set up, does not start", async () => {
   const h = harness({ config: { webid: member.webId, pod: await newPod() } });
   h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };

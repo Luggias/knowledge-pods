@@ -801,6 +801,13 @@ async function appCommand(
   const values = readStartValues(deps);
   const owner = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  // The rule of the start values, before the sign-in, as `kp init` has it
+  // for the classification: a variable or an edited file is not checked
+  // by `kp config set`, and the endpoint gets KP_CHAT_KEY.
+  if (values.chat.endpoint !== undefined)
+    checkAddress("chat.endpoint", values.chat.endpoint);
+  if (values.chat.model !== undefined)
+    checkStartValue("chat.model", values.chat.model);
   const app = await startApp({
     keychain: deps.keychain,
     owner,
