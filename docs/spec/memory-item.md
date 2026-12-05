@@ -468,7 +468,7 @@ in `uncertainty`, and, since others read `work`, waits for the owner
   "memoryType": "semantic",
   "topic": "work",
   "content": "The offsite in Lisbon costs 4000 francs.",
-  "tags": ["offsite", "budget"],
+  "tags": ["offsite", "lisbon"],
   "sensitivity": "low",
   "confidence": 0.9,
   "onwardSharing": "allowed",

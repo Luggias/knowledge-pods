@@ -102,10 +102,20 @@ const ownPodUnreachable = () =>
     "The own Pod did not answer or refused access. Nothing was stored.",
   );
 
+const article = (kind: string) => (/^[AEIOU]/i.test(kind) ? "an" : "a");
+
 const secretFound = (kind: string) =>
   error(
     "secret-found",
-    `The content holds ${/^[AEIOU]/i.test(kind) ? "an" : "a"} ${kind}. Nothing was stored; call remember again without it.`,
+    `The content holds ${article(kind)} ${kind}. Nothing was stored; call remember again without it.`,
+  );
+
+// A match in what the classification returned: the content passed step
+// 1, so the person may not find the secret in it as written.
+const secretReturned = (kind: string) =>
+  error(
+    "secret-found",
+    `The classification returned ${article(kind)} ${kind}, perhaps joined from parts of the content. Nothing was stored; call remember again without it.`,
   );
 
 /** Stores what `content` says in the caller's own Pod. */
@@ -221,7 +231,7 @@ export async function remember(
   });
   for (const text of said) {
     const joined = findSecret(text);
-    if (joined !== null) return secretFound(joined);
+    if (joined !== null) return secretReturned(joined);
   }
   for (const fact of facts) {
     const texts = [
@@ -233,7 +243,7 @@ export async function remember(
     ];
     for (const text of texts) {
       const joined = findSecret(text);
-      if (joined !== null) return secretFound(joined);
+      if (joined !== null) return secretReturned(joined);
     }
   }
 

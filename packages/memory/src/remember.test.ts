@@ -567,7 +567,13 @@ describe("remember, what it refuses", () => {
       `The key is ${split}`,
     );
 
-    expect(result).toMatchObject({ status: "error", code: "secret-found" });
+    expect(result).toMatchObject({
+      status: "error",
+      code: "secret-found",
+      // The content passed the first check as written.
+      message:
+        "The classification returned a key or token, perhaps joined from parts of the content. Nothing was stored; call remember again without it.",
+    });
     expect(await items(kp, "work")).toEqual([]);
   });
 

@@ -129,7 +129,8 @@ const ask = async (
  * output (specification 1.4, "The classification"). Never rejects:
  * whatever cannot be used is held back with the cautious values. Every
  * fact returned is one or more whole sentences of `input.content`, in
- * its words and in its order, and together they hold every sentence.
+ * its words and in its order, and together they hold every sentence
+ * with a letter or a digit (step 5).
  * `listed` names every topic of the topic list, also those not offered
  * (a pending rename), so that no proposal names one of them.
  */
