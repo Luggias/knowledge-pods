@@ -94,9 +94,6 @@ const factValues = z
     (fact) => fact.occurredAt === undefined || fact.memoryType === "episodic",
   );
 
-// A tag of words only (step 4): nothing invisible or added between them.
-const plainTag = /^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*$/u;
-
 /** The values of a fact nobody could judge (ADR-0045, ADR-0046). */
 export const cautiousFact = (
   content: string,
@@ -192,14 +189,23 @@ export async function classify(
     if (run === null || fact === undefined) return;
     // A tag is the model's own words: kept only when each of its words
     // is a word of the fact as stored, so that it cannot carry what was
-    // held back to the readers of the topic.
+    // held back to the readers of the topic; and stored rebuilt from
+    // those words, so that no spelling of the model (case, a variant
+    // of a letter, an invisible character) can carry anything either.
     const words = new Set(wordsOf(run.content));
-    // The tag is stored as written, so it may hold nothing but its
-    // words: letters and digits, single spaces or hyphens between them.
-    const tags = fact.tags.filter(
-      (tag) =>
-        plainTag.test(tag) && wordsOf(tag).every((word) => words.has(word)),
-    );
+    const tags = [
+      ...new Set(
+        fact.tags.flatMap((tag) => {
+          const own = wordsOf(tag);
+          const canonical = own.join("-");
+          return own.length > 0 &&
+            canonical.length <= 40 &&
+            own.every((word) => words.has(word))
+            ? [canonical]
+            : [];
+        }),
+      ),
+    ];
     kept.push({
       start: run.start,
       fact: { ...fact, content: run.content, tags },

@@ -440,12 +440,12 @@ describe("classify: the tags of a found fact", () => {
     );
 
     expect(facts.map((fact) => fact.tags)).toEqual([
-      ["ship", "Friday", "ship-friday"],
+      ["ship", "friday", "ship-friday"],
       [],
     ]);
   });
 
-  it("drops a tag with any character but letters, digits and single spaces or hyphens", async () => {
+  it("stores a tag rebuilt from its words, so nothing the model added survives", async () => {
     const facts = await classify(
       returning({
         facts: [
@@ -466,9 +466,14 @@ describe("classify: the tags of a found fact", () => {
       input,
     );
 
-    // Compared normalised, each would pass; stored as written, the
-    // others could carry invisible characters or more to the readers.
-    expect(facts[0]?.tags).toEqual(["release", "planned-release"]);
+    // Stored as written, the others could carry invisible characters
+    // or a pattern of their own to the readers; rebuilt, they are the
+    // same tag, kept once.
+    expect(facts[0]?.tags).toEqual([
+      "release",
+      "planned-release",
+      "release-planned",
+    ]);
   });
 
   it("compares a tag normalised, as the facts", async () => {
@@ -479,7 +484,7 @@ describe("classify: the tags of a found fact", () => {
       input,
     );
 
-    expect(facts[0]?.tags).toEqual(["RELEASE", "\uFF2Darch", "3 march"]);
+    expect(facts[0]?.tags).toEqual(["release", "march", "3-march"]);
   });
 });
 
