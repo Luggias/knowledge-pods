@@ -240,25 +240,34 @@ export async function accountLogin(
   }
   if (token === null) return { status: "failed", httpStatus: response.status };
   const authorization = `CSS-Account-Token ${token}`;
+  // CSS names the logout address only in the index read signed in, so
+  // a token whose index read fails cannot be logged out: it stays valid
+  // until it expires (14 days after the sign-in on CSS 7.3.0), a Limit
+  // of specification 1.3 (#181).
   const signedIn = await call(fetchFn, indexUrl, {
     headers: { authorization },
   });
   if (signedIn.status !== "ok") return signedIn;
+  const logout = sameOrigin(
+    origin,
+    at(signedIn.body, "controls", "account", "logout"),
+  );
   const clientCredentials = sameOrigin(
     origin,
     at(signedIn.body, "controls", "account", "clientCredentials"),
   );
-  if (clientCredentials === null) return { status: "foreign-address" };
+  if (clientCredentials === null) {
+    // Not returned, so the caller could not log it out: done here.
+    await accountLogout(fetchFn, { token: authorization, logout });
+    return { status: "foreign-address" };
+  }
   return {
     status: "ok",
     account: {
       issuer,
       token: authorization,
       clientCredentials,
-      logout: sameOrigin(
-        origin,
-        at(signedIn.body, "controls", "account", "logout"),
-      ),
+      logout,
       webIdLinks: sameOrigin(
         origin,
         at(signedIn.body, "controls", "account", "webId"),
@@ -458,7 +467,7 @@ export async function deleteClientCredentials(
 /** Ends the account's session; a failure leaves the token to expire. */
 export async function accountLogout(
   fetchFn: typeof fetch,
-  account: Account,
+  account: Pick<Account, "token" | "logout">,
 ): Promise<void> {
   if (account.logout === null) return;
   try {
