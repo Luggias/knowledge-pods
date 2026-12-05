@@ -139,7 +139,10 @@ but its rights were not entered yet (specification 1.3, steps 7 and
 (`agent-rights-failed`), or the check of step 10 failed
 (`agent-check-failed`). Then every run creates its credentials anew,
 with the account's password, and deletes the set of the old file,
-until the cause is fixed. On a second machine the same
+until the cause is fixed. A credentials file of another agent, as after
+a change of the start value `pod`, is replaced, and the owner tool says
+so in one sentence that names that agent's WebID; it does not delete
+that file's set (specification 1.3). On a second machine the same
 command signs in, finds the Pod set up and creates this machine's own
 agent set (specification 1.3, step 6). The three commands stay for
 repairs; `kp owner login --manual` is the way without the account's
@@ -576,7 +579,14 @@ it:
    1.1), and asks first whether to release them all; if not, it asks
    for each: release, keep private, or release this one and all the
    rest (decided by Lukas and Amelia, 2026-11-29). The question names
-   who will read; an answer that is none of these is asked again.
+   who will read, and per item the rules it met, in this order:
+   `always-ask` (its topic is in `always_ask`, or `privacy.md` or the
+   topic list cannot be used), `sensitivity` (medium or high),
+   `confidence` (below the threshold; not named without a usable
+   `privacy.md`, whose threshold is then unknown),
+   `about-other-person` (#150). Only what the stored item holds can be
+   named: why `remember` held an item back besides is not stored with
+   it (#195). An answer that is none of these is asked again.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
@@ -596,10 +606,12 @@ it:
    (`review-changed`), granting nothing. Otherwise
    writes the ACL (specification 1.2) and reads it back.
 6. Searches once more; moves to `/memory/private/`, as waiting, and
-   reports any item that arrived in between and meets a rule. If that
-   fails, the contact is taken out of the ACL again and read back, the
-   grant stays `adding`, and the run stops with the reason of step 6;
-   if taking the contact out fails as well, it stops with
+   reports any item that arrived in between and meets a rule, and
+   removes `prov:wasDerivedFrom` from what stays, as in step 4
+   (ADR-0030). If that fails, the contact is taken out of the ACL
+   again and read back, the grant stays `adding`, and the run stops
+   with the reason of step 6; if taking the contact out fails as
+   well, it stops with
    `withdraw-failed`: the contact may read what arrived and was not
    moved. Either way the grant is `adding`, so the next run handles it
    as a first reader ("A first reader", above): step 6 first where the
