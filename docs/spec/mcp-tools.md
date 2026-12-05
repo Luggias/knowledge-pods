@@ -471,7 +471,7 @@ Input:
 | Parameter | Type | Required | Meaning |
 |---|---|---|---|
 | `query` | string, 1 to 1000 characters, at most 64 distinct terms | yes | What to look for. Terms are counted as the search splits them: lower case, diacritics removed, a repeated term once |
-| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; an own item in `/memory/private/`, which is no topic, counts by its own `topic`, so that what waits for a named topic stays visible to the owner's agent; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
+| `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; an own item in `/memory/private/`, which is no topic, counts by its own `topic`, so that what waits for a named topic stays visible to the owner's agent; a pending rename of the owner's (ADR-0041) joins the old and the new name for the own items only; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
 | `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored |
 
 Steps (ADR-0017): work out the containers (own topics and
@@ -503,10 +503,24 @@ The server of someone else decides what it answers, so what `recall`
 reads there is bounded: reading one Pod takes at most 10 seconds as a
 whole, a grant directory names at most 100 containers, a container
 holds at most 1000 items, an answer is at most 1,000,000 bytes long,
-and all answers of one Pod together at most 10,000,000 bytes, so that
-what is searched afterwards is bounded too. A Pod beyond one of these is `unreachable` (below), and whatever
-fails while it is read costs that Pod only: the own items and the
-other Pods still come back.
+and all answers of one Pod together at most 10,000,000 bytes. A Pod
+beyond one of these is `unreachable` (below), and whatever fails while
+it is read, or the 10 seconds running out also where a request does
+not end at them, costs that Pod only: the own items and the other
+Pods still come back. An error of the memory server's own is thrown,
+never taken for a Pod that does not answer.
+
+What is searched afterwards is bounded per call, over all Pods of
+others together, after the narrowing to `topics`: at most 1,000,000
+characters of content and tags and at most 2000 items. The bounds of
+one Pod alone do not bound it, since the search builds an index that
+costs many times the bytes it is built over, and several Pods each
+within their bounds could still take the memory server down. The
+Pods take turns, in the order they were given, each with its newest
+item, then its next, so that a Pod that holds much crowds out only
+its own older items, whatever dates it claims; the first item that
+does not fit, and every one after it, is not searched and is counted
+as `omitted`.
 
 Selection:
 
@@ -527,7 +541,11 @@ Selection:
   them, ordered by relevance, then date (ADR-0012).
 - The items of others are selected the same way, among themselves and
   after the own ones: all of them when they number at most
-  `recall.returnAllUpTo`, else at most `limit` by the search. So
+  `recall.returnAllUpTo`, else at most `limit` by the search. Each Pod
+  is ranked on its own, and the Pods take turns, in the order they
+  were given: the best item of each, then the next of each, until
+  `limit`, so that one contact's words or dates cannot push out
+  another contact's items. So
   `limit` holds for the own items and for the items of others each: a
   result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
@@ -622,9 +640,13 @@ sentence of its own among these: "The Pod of "<owner>" could not be
 read (no answer); what it shares is missing here.", with "HTTP
 <status>" for a status. The items of others come last, so that no
 sentence of the server stands inside someone else's data: after an
-empty line per owner, a line that names the owner, quoted as a JSON
+empty line per Pod, a line that names the owner, quoted as a JSON
 string, and says that this is data, then one line per item with its
-topic and `onwardSharing`, to the end of the text.
+topic, its kind and `onwardSharing`, to the end of the text. The kind
+says what the model needs to act on, as for own lines: "rule of
+theirs, applies only if the user adopts it" for a procedural item
+(ADR-0029), "event on <the day of its date>" for an episode, none for
+a fact. The author stays in the structured result.
 
 ```text
 Your memory:
@@ -1008,6 +1030,20 @@ recall(query: "how do we merge", topics: ["work"])
   before `topics` narrows, as in the own Pod (the open point below),
   so `topics` does not lessen what a foreign Pod makes the session
   read.
+- **Decided by Lukas** (review of PR #184; #220, 2026-12-05): one cap
+  per call over all Pods of others together (1,000,000 characters of
+  content and tags, 2000 items), filled with the Pods taking turns,
+  newest first (alternatives: an equal share per Pod, which wastes
+  what a small Pod leaves; a Pod that goes over the cap made
+  `unreachable`, by which one large honest Pod disappears whole); in
+  the selection each Pod is ranked on its own and the Pods take turns
+  (alternative: one search over all of them and at most `limit`
+  divided by the number of Pods each, by which one Pod's many matching
+  words still change the scores of the others). The whole read of a
+  Pod is raced against its 10 seconds, and only that Pod's statuses
+  and its deadline count as its failure. The Pod-root rule of ADR-0055
+  as one function in `core` (#204) is still to come before the memory
+  server passes a Pod of someone else.
 - **Open, before the memory server passes a Pod of someone else**
   (found by the agent review of task 4.4): closed for the sign-in
   (review of PR #186): the signed-in fetch signs in again only for a
