@@ -1,0 +1,783 @@
+// The sequence of the owner commands (specification 1.5): what each
+// checks, the comparison of ADR-0009 first, a decision needed, the
+// result and its errors. The command line and the app run the same
+// steps (ADR-0027 as amended by ADR-0062, ADR-0028); each brings only
+// its sign-in, its way of asking and its way of showing.
+import { printable } from "./account.js";
+import {
+  addContact,
+  addressBookPlace,
+  contactOf,
+  isHandle,
+  proposeHandle,
+  readAddressBook,
+  readContactProfile,
+} from "./contacts.js";
+import { isOwnersTopic, keepPrivateById, releaseById } from "./items.js";
+import {
+  completeStopped,
+  shareAdd,
+  shareRemove,
+  type Decision,
+  type ReviewItem,
+  type ShareStop,
+  type StoppedDone,
+} from "./share.js";
+
+/** A failure an owner command reports with its code (specification 1.5). */
+export class CommandError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    /** 1, or 2 for a usage error or a decision needed without a terminal. */
+    readonly exit: 1 | 2 = 1,
+    /** Further fields of the error object, such as `items`. */
+    readonly extra: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+/** What an owner command runs with, signed in as the person. */
+export interface OwnerCommandContext {
+  /** A fetch signed in as the person. */
+  fetch: typeof fetch;
+  /** The person's WebID, as signed in. */
+  owner: string;
+  /** The app folder of the person's Pod (`.../knowledge-pods/`). */
+  kp: string;
+  /** A report to the person; standard error on the command line. */
+  report: (text: string) => void;
+}
+
+/** The result of an owner command, as `--json` prints it. */
+export interface CommandResult {
+  result: object;
+  exit: number;
+}
+
+export const handleRule =
+  "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.";
+
+// A value in a command the owner may paste into a shell, quoted so that
+// the shell reads it as one word.
+const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * What a refusal of the Pod is called in the error table (specification
+ * 1.5): a server that did not answer, or any other failure.
+ */
+export const refusalCode = (status: string) =>
+  status === "unreachable" ? "server-unreachable" : "failed";
+
+/** The error for a WebID kp does not read. */
+export const notAWebId = () =>
+  new CommandError(
+    "usage",
+    "That is not a WebID kp reads: an https address (http only on this machine), without a character no IRI may hold.",
+    2,
+  );
+
+// The address book's place exists, or the command stops before it asks
+// or writes anything.
+async function placeReady(fetchFn: typeof fetch, kp: string): Promise<void> {
+  const place = await addressBookPlace(fetchFn, kp);
+  if (place.status === "pod-not-set-up")
+    throw new CommandError(
+      "pod-not-set-up",
+      "No /knowledge-pods/ in this Pod. Run `kp init`.",
+    );
+  if (place.status !== "ok")
+    throw new CommandError(
+      refusalCode(place.status),
+      "The Pod cannot be read.",
+    );
+}
+
+// ------------------------------------------------------------ contacts
+
+/** The options of `kp contact add`, checked before anything is read. */
+export function checkContactOptions(options: {
+  handle?: string;
+  confirmDefaultAgent?: string;
+}): { handle?: string; confirmDefaultAgent?: string } {
+  if (options.handle !== undefined && !isHandle(options.handle))
+    throw new CommandError("usage", handleRule, 2);
+  return options;
+}
+
+/** A contact's profile as checked before the owner is asked. */
+export interface ShownContact {
+  person: string;
+  name: string | null;
+  defaultAgent: string;
+  /** The agent the owner gave as checked, written as the profile writes it. */
+  confirmed: string | undefined;
+}
+
+/**
+ * Reads the profile of the WebID given (already checked as an address),
+ * not signed in, and checks the agent the owner gave against it.
+ */
+export async function contactProfile(
+  publicFetch: typeof fetch,
+  person: string,
+  confirmDefaultAgent: string | undefined,
+): Promise<ShownContact> {
+  let profile: Awaited<ReturnType<typeof readContactProfile>>;
+  try {
+    profile = await readContactProfile(publicFetch, person);
+  } catch (error) {
+    if (error instanceof TypeError) throw notAWebId();
+    throw error;
+  }
+  if (profile.status === "contact-profile-unreadable")
+    throw new CommandError(
+      profile.status,
+      "The profile cannot be read as Turtle at that address.",
+    );
+  if (profile.status === "no-default-agent")
+    throw new CommandError(
+      profile.status,
+      "The profile names no default agent; the person creates one with kp agent add --default.",
+    );
+  if (profile.status === "default-agent-unclear")
+    throw new CommandError(
+      profile.status,
+      "The profile names more than one default agent, or one whose address is not accepted (https, or http on this machine, and no character a shell would read); nothing is guessed.",
+    );
+  if (profile.status === "agent-not-theirs")
+    throw new CommandError(
+      profile.status,
+      `The agent ${printable(profile.agent)} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
+    );
+  // The agent given, written as the profile writes addresses (a scheme
+  // or host in capitals is the same address).
+  const confirmed =
+    confirmDefaultAgent === undefined
+      ? undefined
+      : URL.canParse(confirmDefaultAgent)
+        ? new URL(confirmDefaultAgent).href
+        : confirmDefaultAgent;
+  if (confirmed !== undefined && confirmed !== profile.defaultAgent)
+    throw new CommandError(
+      "default-agent-mismatch",
+      `The profile names ${printable(profile.defaultAgent)} as the default agent, not the one given.`,
+    );
+  return {
+    person: profile.person,
+    name: profile.name,
+    defaultAgent: profile.defaultAgent,
+    confirmed,
+  };
+}
+
+/** How `kp contact add` asks the owner, where someone can be asked. */
+export interface ContactQuestions {
+  /** The handle; the proposed one when nothing is typed, null if none. */
+  handle: (proposed: string | null) => Promise<string | null>;
+  /** Whether to add the contact under this handle. */
+  confirm: (handle: string) => Promise<boolean>;
+}
+
+/**
+ * `kp contact add` after the profile is checked: the address book read,
+ * the owner asked (or, without `ask`, a decision needed unless the agent
+ * was given), the entry written.
+ */
+export async function contactAdd(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  options: { handle?: string },
+  ask: ContactQuestions | undefined,
+): Promise<CommandResult> {
+  const { kp } = ctx;
+  // Before anything is asked: a Pod not set up gets no address book.
+  await placeReady(ctx.fetch, kp);
+  const book = await readAddressBook(ctx.fetch, kp);
+  if (book.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (book.status !== "ok" && book.status !== "none")
+    throw new CommandError(
+      refusalCode(book.status),
+      "The address book cannot be read.",
+    );
+  const contacts = book.status === "ok" ? book.contacts : [];
+  const known = contacts.find((c) => c.person === shown.person);
+  if (known !== undefined && known.defaultAgent === shown.defaultAgent) {
+    ctx.report(
+      `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
+    );
+    return { result: { status: "exists", handle: known.handle }, exit: 0 };
+  }
+  if (known !== undefined) {
+    // A report, not an error (specification 1.5); replacing or removing
+    // the old agent comes with part 2 of task 4.1.
+    ctx.report(
+      `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it, which comes with a later version of kp contact add.`,
+    );
+    return {
+      result: { status: "default-agent-changed", handle: known.handle },
+      exit: 0,
+    };
+  }
+
+  ctx.report(
+    [
+      shown.name ?? "(no name in the profile)",
+      `WebID: ${printable(shown.person)}`,
+      `Default agent: ${printable(shown.defaultAgent)} (its agent document names this WebID)`,
+    ].join("\n"),
+  );
+  const proposed =
+    options.handle ??
+    proposeHandle(
+      shown.name,
+      contacts.map((c) => c.handle),
+    );
+  let handle = proposed;
+  if (shown.confirmed === undefined) {
+    // The command on a line of its own, nothing after it, so that it
+    // can be pasted as it stands.
+    if (ask === undefined)
+      throw new CommandError(
+        "decision-needed",
+        `Check the default agent, then run:\n  kp contact add ${shellWord(shown.person)} --confirm-default-agent ${shellWord(shown.defaultAgent)}${
+          options.handle !== undefined
+            ? ` --handle ${options.handle}`
+            : proposed === null
+              ? " --handle <handle>"
+              : ""
+        }`,
+        2,
+      );
+    if (options.handle === undefined) {
+      handle = await ask.handle(proposed);
+      if (handle !== null && !isHandle(handle))
+        throw new CommandError("usage", handleRule, 2);
+    }
+    if (handle !== null && !(await ask.confirm(handle))) {
+      ctx.report("Nothing was added.");
+      return { result: { status: "not-added" }, exit: 0 };
+    }
+  }
+  // The agent given, and no handle from the name: asked where it can.
+  if (handle === null && ask !== undefined) {
+    handle = await ask.handle(null);
+    if (handle !== null && !isHandle(handle))
+      throw new CommandError("usage", handleRule, 2);
+  }
+  if (handle === null)
+    throw new CommandError(
+      "usage",
+      "No handle could be made from the name; give one with --handle.",
+      2,
+    );
+  const entry = {
+    handle,
+    name: shown.name,
+    person: shown.person,
+    defaultAgent: shown.defaultAgent,
+  };
+  const added = await addContact(ctx.fetch, { kp, contact: entry });
+  if (added.status === "added") {
+    ctx.report(`Added ${handle}.`);
+    return { result: { status: "added", ...entry }, exit: 0 };
+  }
+  if (added.status === "exists") {
+    ctx.report(`${added.handle} is a contact already.`);
+    return { result: { status: "exists", handle: added.handle }, exit: 0 };
+  }
+  if (added.status === "handle-taken")
+    throw new CommandError(
+      "handle-taken",
+      `Another contact has the handle ${added.handle}; give another with --handle.`,
+    );
+  if (added.status === "default-agent-changed") {
+    ctx.report(
+      `${added.handle}'s profile names another default agent; it gets nothing new.`,
+    );
+    return {
+      result: { status: "default-agent-changed", handle: added.handle },
+      exit: 0,
+    };
+  }
+  if (added.reason === "pod-not-set-up")
+    throw new CommandError(
+      "pod-not-set-up",
+      "The Pod is not set up for knowledge-pods. Run kp init first.",
+    );
+  if (added.reason === "address-book-invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (added.reason === "changed-elsewhere")
+    throw new CommandError(
+      "changed-elsewhere",
+      "Changed on another device; run the command again.",
+    );
+  if (added.reason === "not-confirmed")
+    throw new CommandError(
+      "not-confirmed",
+      "The address book may have been written but could not be read back; run kp contact list to see.",
+    );
+  throw new CommandError(
+    refusalCode(added.reason),
+    `Nothing was added (${added.reason}); run kp contact add again.`,
+  );
+}
+
+/**
+ * `kp contact list`: handle, name, WebID and default agent of every
+ * contact (roles come after the prototype).
+ */
+export async function contactList(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2.",
+    );
+  if (book.status !== "ok" && book.status !== "none")
+    throw new CommandError(
+      refusalCode(book.status),
+      "The address book cannot be read.",
+    );
+  const contacts = book.status === "ok" ? book.contacts : [];
+  return { result: { contacts }, exit: 0 };
+}
+
+// ------------------------------------------------- sharing (task 4.1)
+
+// The stop reasons of the owner tool's sharing as codes of the Errors
+// table (specification 1.5); a refusal of the Pod is a server that did
+// not answer, or any other failure.
+const sharingCodes = new Set([
+  "shared-list-busy",
+  "changed-elsewhere",
+  "not-confirmed",
+  "review-unfinished",
+  "replacement-unfinished",
+  "record-invalid",
+  "record-missing",
+  "list-invalid",
+  "acl-invalid",
+  "not-an-item",
+  "target-exists",
+  "review-changed",
+  "individual-block-differs",
+  "withdraw-failed",
+  "removal-not-finished",
+  "grant-invalid",
+  "topic-unknown",
+  "topic-folder-missing",
+  "agent-of-another-grant",
+  "no-version",
+  "removes-owner",
+]);
+
+// The messages of the Errors table (specification 1.5) for the stops of
+// sharing and items.
+const stopMessages: Record<string, string> = {
+  "record-invalid":
+    "The sharing record is not in the form of specification 1.2; nothing is granted.",
+  "record-missing":
+    "The sharing record is missing while topics have readers; nothing is granted until it is put right.",
+  "list-invalid":
+    "The list of shared topics is not in the form of specification 1.2.",
+  "acl-invalid":
+    "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written.",
+  "not-an-item":
+    "The topic holds something that is no item; nothing is granted until it is moved or deleted.",
+  "target-exists":
+    "Something else lies where the item would go; nothing is overwritten.",
+  "review-changed":
+    "The topic or the grant changed while the review asked; run kp share add again.",
+  "individual-block-differs":
+    "The topic's ACL grants more than reading where the contact would go; nothing is granted.",
+  "removal-not-finished":
+    "A removal of this contact from the topic is not finished; run kp share remove first.",
+  "topic-unknown":
+    "The item's topic is not on your topic list, or is being renamed. See kp topic list.",
+  "topic-folder-missing":
+    "The item's topic has no container. Run kp init to set the Pod up again.",
+  "shared-list-busy":
+    "The sharing record or the list of shared topics kept changing; run the command again.",
+  "changed-elsewhere": "Changed on another device; run the command again.",
+  "not-confirmed":
+    "It may have been written but could not be read back; run the command again.",
+  "replacement-unfinished":
+    "The contact's new default agent is not in effect; run kp contact add with --confirm-default-agent.",
+  "grant-invalid": "A grant in the sharing record names you as its contact.",
+  "agent-of-another-grant":
+    "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both.",
+  "no-version":
+    "A document came without a version, so nothing was changed on it; run the command again.",
+  "removes-owner":
+    "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written.",
+};
+
+// Stops the table has no code for, with their cause; running the
+// command again would not help.
+const failedMessages: Record<string, string> = {
+  "no-acl":
+    "The server's ACL for the topic is not the topic's own, so the owner tool cannot write it; nothing is written.",
+  "topics-invalid":
+    "Your topic list is not in the form of specification 1.2; nothing is changed.",
+};
+
+function stopError(stop: ShareStop, retry?: string): CommandError {
+  const reason = stop.reason.split(" ")[0] ?? stop.reason;
+  // A missing topic list or list of shared topics: kp init did not
+  // finish, though /knowledge-pods/ may be there.
+  if (
+    reason === "list-none" ||
+    (stop.at === "topics" && reason === "not-found")
+  )
+    return new CommandError(
+      "pod-not-set-up",
+      "The Pod is not fully set up. Run `kp init`.",
+    );
+  if (reason === "review-unfinished")
+    return new CommandError(
+      reason,
+      `The reader reads already; the review before the first reader is not finished. Run ${retry ?? "the command"} in a terminal.`,
+      2,
+    );
+  if (reason === "withdraw-failed")
+    return new CommandError(
+      reason,
+      "What arrived during the review could not be moved away, and the reader could not be taken out of the ACL again: the reader may read it. Run the command again.",
+    );
+  // An ACL that is no Turtle the owner tool can read (specification
+  // 1.5, Errors: "cannot be read as Turtle"). It may be the ACL of
+  // another topic or of memory/, so no topic is named.
+  if (reason === "not-turtle")
+    return new CommandError("acl-invalid", stopMessages["acl-invalid"] ?? "");
+  const code = sharingCodes.has(reason)
+    ? reason
+    : reason === "unreachable"
+      ? "server-unreachable"
+      : "failed";
+  return new CommandError(
+    code,
+    stopMessages[code] ??
+      failedMessages[reason] ??
+      `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
+  );
+}
+
+// What the run completed or found before the command's own change
+// (specification 1.5, "Any run"), as reports.
+function reportAnyRun(
+  ctx: OwnerCommandContext,
+  done: StoppedDone | ShareStop,
+  handles: Map<string, string>,
+): void {
+  const who = (person: string) => handles.get(person) ?? printable(person);
+  const again = (topic: string, person: string) =>
+    handles.has(person)
+      ? `kp share add ${topic} --contact ${who(person)} --every-role`
+      : "kp share add";
+  if (done.status === "stopped") {
+    ctx.report(
+      `Unfinished changes could not be checked (${printable(done.reason)}).`,
+    );
+    return;
+  }
+  if (done.recordUnusable)
+    ctx.report(
+      "The sharing record cannot be used; removals go on from the ACLs, and readers are not known.",
+    );
+  if (done.completed > 0)
+    ctx.report(`Completed ${done.completed.toString()} unfinished changes.`);
+  for (const g of done.reviewUnfinished)
+    ctx.report(
+      `${who(g.person)} reads ${g.topic}; its review before the first reader is not finished. Run ${again(g.topic, g.person)} in a terminal.`,
+    );
+  for (const g of done.additionUnfinished)
+    ctx.report(
+      `Sharing ${g.topic} with ${who(g.person)} is not in effect; run ${again(g.topic, g.person)}, or kp share remove.`,
+    );
+  for (const g of done.stops)
+    ctx.report(
+      `Could not complete the change of ${g.topic} for ${who(g.person)} (${printable(g.stop.reason)}).`,
+    );
+  for (const agent of done.agentNotChecked)
+    ctx.report(`The agent ${printable(agent)} could not be checked.`);
+}
+
+// The handles of the address book by WebID, for the reports; empty when
+// it cannot be read.
+async function handlesOf(
+  ctx: OwnerCommandContext,
+): Promise<Map<string, string>> {
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  return new Map(
+    book.status === "ok" ? book.contacts.map((c) => [c.person, c.handle]) : [],
+  );
+}
+
+// The topic and the contact a sharing command names, signed in as the
+// owner; refused before anything is changed.
+async function shareTarget(
+  ctx: OwnerCommandContext,
+  topic: string,
+  handle: string,
+  forRemoval: boolean,
+): Promise<{ person: string; agents: string[] }> {
+  // Checked before anything is printed: neither is repeated unchecked.
+  if (!isHandle(topic))
+    throw new CommandError(
+      "usage",
+      "A topic has the characters of a topic.",
+      2,
+    );
+  if (!isHandle(handle))
+    throw new CommandError(
+      "usage",
+      "A handle has the characters of a topic.",
+      2,
+    );
+  // A removal needs no topic list: no question ever stops a removal
+  // (specification 1.5, "Any run").
+  if (!forRemoval) {
+    const known = await isOwnersTopic(ctx.fetch, ctx.kp, topic);
+    if (typeof known !== "boolean") throw stopError(known);
+    if (!known)
+      throw new CommandError(
+        "topic-unknown",
+        `No topic ${topic}. See kp topic list.`,
+      );
+  }
+  const found = await contactOf(ctx.fetch, ctx.kp, handle);
+  if (found.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2.",
+    );
+  if (found.status === "not-found" || found.status === "none")
+    throw new CommandError(
+      "contact-unknown",
+      `No contact ${handle}. Enter them with kp contact add <webid>.`,
+    );
+  if (!("contact" in found))
+    throw new CommandError(
+      refusalCode(found.status),
+      "The address book cannot be read.",
+    );
+  const agents =
+    found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent];
+  // A hand edit can make a contact name the owner; the owner is no
+  // reader of their own Pod (specification 1.2, invariant 2).
+  const same = (a: string) =>
+    URL.canParse(a) && new URL(a).href === new URL(ctx.owner).href;
+  if ([found.contact.person, ...agents].some(same))
+    throw new CommandError(
+      "contact-is-owner",
+      `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with kp contact add --handle.`,
+    );
+  return { person: found.contact.person, agents };
+}
+
+/**
+ * `kp share add <topic> --contact <handle> --every-role` (specification
+ * 1.5, "Sharing"): any run first, then the addition. The review before
+ * the first reader is asked through `decide`; without it, the items
+ * that need a decision are returned as `decision-needed`.
+ */
+export async function shareAddCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  options: { contact: string; everyRole: boolean; role?: string },
+  decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>,
+): Promise<CommandResult> {
+  if (options.role !== undefined)
+    throw new CommandError(
+      "role-agents-later",
+      "Role agents come after the prototype; share with --every-role.",
+    );
+  if (!options.everyRole)
+    throw new CommandError(
+      "usage",
+      "Give --every-role: the contact's WebID and confirmed default agent (role agents come after the prototype).",
+      2,
+    );
+  const contact = await shareTarget(ctx, topic, options.contact, false);
+  if (contact.agents.length === 0)
+    throw new CommandError(
+      "no-default-agent",
+      `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [{ topic, person: contact.person }],
+    }),
+    await handlesOf(ctx),
+  );
+  const added = await shareAdd(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+    contact,
+    ...(decide !== undefined ? { decide } : {}),
+  });
+  if (added.status === "decision-needed")
+    throw new CommandError(
+      "decision-needed",
+      `${added.items.length.toString()} items need your decision: ${added.items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp share add again.`,
+      2,
+      { items: added.items },
+    );
+  if (added.status === "stopped")
+    throw stopError(
+      added,
+      `kp share add ${topic} --contact ${options.contact} --every-role`,
+    );
+  ctx.report(`Shared ${topic} with ${options.contact}.`);
+  return {
+    result: {
+      status: "shared",
+      topic,
+      handle: options.contact,
+      firstReader: added.firstReader,
+      released: added.released,
+      keptPrivate: added.keptPrivate,
+      movedAway: added.movedAway,
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp share remove <topic> --contact <handle>`: any run first, then the
+ * removal, which no question stops.
+ */
+export async function shareRemoveCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  handle: string,
+): Promise<CommandResult> {
+  const contact = await shareTarget(ctx, topic, handle, true);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [{ topic, person: contact.person }],
+    }),
+    await handlesOf(ctx),
+  );
+  const removed = await shareRemove(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+    contact,
+  });
+  if (removed.status === "stopped") throw stopError(removed);
+  ctx.report(
+    removed.hadGrant === false
+      ? `${handle} had no grant for ${topic}; the ACL was put right.`
+      : `Took ${topic} away from ${handle}.`,
+  );
+  for (const agent of removed.agentNotChecked)
+    ctx.report(`The agent ${printable(agent)} could not be checked.`);
+  if (removed.stillReads)
+    ctx.report(
+      `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
+    );
+  return {
+    result: {
+      status: "removed",
+      topic,
+      handle,
+      hadGrant: removed.hadGrant,
+      agentNotChecked: removed.agentNotChecked,
+      stillReads: removed.stillReads,
+    },
+    exit: 0,
+  };
+}
+
+// ------------------------------------------------------------- items
+
+/** Whether a value is an item's identifier: a lowercase urn:uuid. */
+export function checkItemIdentifier(identifier: string): string {
+  if (
+    !/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      identifier,
+    )
+  )
+    throw new CommandError(
+      "usage",
+      "An item's identifier is a lowercase urn:uuid.",
+      2,
+    );
+  return identifier;
+}
+
+/**
+ * `kp item release <id>` and `kp item keep-private <id>` (specification
+ * 1.5, "Items"): exactly one identifier.
+ */
+export async function itemDecisionCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  decision: Decision,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  const done =
+    decision === "release"
+      ? await releaseById(ctx.fetch, ctx.kp, identifier)
+      : await keepPrivateById(ctx.fetch, ctx.kp, identifier);
+  if (done.status === "not-found")
+    throw new CommandError("item-not-found", `No item ${identifier}.`);
+  if (done.status === "item-without-topic")
+    throw new CommandError(
+      "item-without-topic",
+      `${identifier} has no topic. Run kp item assign-topic ${identifier} <topic> first.`,
+    );
+  if (done.status === "item-invalid")
+    throw new CommandError(
+      "item-invalid",
+      `${identifier} fails a check of specification 1.1 (${done.error}). Show it with kp item show, or delete it.`,
+    );
+  if (done.status === "stopped") throw stopError(done);
+  if (done.status === "not-shared") {
+    ctx.report(
+      `${done.topic} has no readers, so nothing is marked; the review before its first reader asks about it then.`,
+    );
+    return {
+      result: { status: "not-shared", identifier, topic: done.topic },
+      exit: 0,
+    };
+  }
+  if (done.status === "released") {
+    ctx.report(
+      done.marked
+        ? `Released ${identifier} in ${done.topic}.`
+        : `Moved ${identifier} into ${done.topic}, not marked released: the topic is not shared, so the review before its first reader asks about it.`,
+    );
+    return {
+      result: {
+        status: "released",
+        identifier,
+        topic: done.topic,
+        marked: done.marked,
+      },
+      exit: 0,
+    };
+  }
+  ctx.report(`Kept ${identifier} private.`);
+  return { result: { status: "kept-private", identifier }, exit: 0 };
+}
