@@ -1653,6 +1653,12 @@ async function configSet(
     deps.err(
       `${variable} is set and overrides ${key} on this machine until it is unset.`,
     );
+  // The memory server compares the classification only when it starts
+  // (specification 1.4, "User settings").
+  if (inPod)
+    deps.err(
+      "Restart the memory server in your harness so that it uses the new value.",
+    );
   return { result: { key, value: checked, file, pod: inPod }, exit: 0 };
 }
 
