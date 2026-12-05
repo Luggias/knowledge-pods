@@ -57,7 +57,7 @@ led to.
 
 | Date | Observation | Consequence |
 |---|---|---|
-| 2026-12-02 | Making the project film (work outside the repository), the agent rendered a rough cut that nobody had asked for; Lukas wanted to edit only in Palmier. | In film work: the agent delivers assets and an exact edit prompt per change, never a cut of its own. |
+| 2026-12-02 | Making the project film (work outside the repository), the agent rendered a rough cut that nobody had asked for; Lukas wanted to edit only in Palmier. | In film work: the agent delivers assets and an exact edit prompt per change, never a cut of its own (kept outside the repository). |
 | 2026-12-02 | Image edits built on intermediate versions drifted further with every round, and "make the orbs visible" added new orbs instead of recolouring the existing ones. | In film work: one image per motif and round, always edited from the version Lukas approved, worded as a transformation that names what must not change. |
 | 2026-12-02 | A clip generated between a start and an end image with different camera positions morphed and changed the background. Using the last frame of one shot as the start image of the next gave cuts without a jump. | In film work: shots are chained through their frames; end images only where the end is a flat target, such as a screen that fills the frame. |
 | 2026-12-02 | Lukas asked the agent not to load videos into its context. Measuring instead of looking worked: motion per frame found the pauses to speed up, brightness profiles found the screen in a frame, frame differences proved that cuts join. | In film work: checks of picture work are numeric where possible, and Lukas reviews the look himself. |

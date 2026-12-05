@@ -713,8 +713,9 @@ it shows from what is built.
   directly, and Richard's agent answering only with what Richard shared.
   In the prototype an agent reads the other person's Pod through a read
   grant that the Solid server enforces (ADR-0001, ADR-0003); direct
-  exchange between agents is designed for after the prototype (see
-  "Decisions worth explaining", contact agents). The narration was
+  exchange between agents is proposed for after the prototype
+  (ADR-0018, not yet accepted; see "Decisions worth explaining",
+  contact agents). The narration was
   chosen as the vision, knowingly.
 - Also shown but not built at the time: the classification by a model
   ("Remembered in Product"; the prototype ran the placeholder,
@@ -724,9 +725,10 @@ it shows from what is built.
   groups in the topic ACL (ADR-0003, task 5.6). Built, and shown as an
   outcome in the animation: `remember` into the own Pod (ADR-0013),
   that a private topic has no readers, and that a reader gets only
-  what was shared, which the prototype does by `recall` across Pods
-  through the grant directories (ADR-0004, ADR-0017), not agent to
-  agent.
+  what was shared, which the prototype's library does by `recall`
+  across Pods through the grant directories (ADR-0004, ADR-0017;
+  #184), not agent to agent. The memory server did not yet pass the
+  Pods of others (#182; task 4.4, #97, open).
 - The interface is animated from our design, not recorded; the opening
   shows a generic assistant, not our system.
 - All people and the company (Merrin Technologies) are fictional and
