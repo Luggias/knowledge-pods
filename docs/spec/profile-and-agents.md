@@ -346,6 +346,12 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
   Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+- `noRedirect(fetch)` in `core` returns a fetch that sends every
+  request with `redirect: "manual"`, whatever the caller asks. Outside
+  `core`, a package calls a fetch only through it or with
+  `redirect: "manual"` in the options object of the call, and wraps a
+  fetch with it before handing it to another library; a lint rule
+  refuses any other direct call (ADR-0061, proposed, #141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body

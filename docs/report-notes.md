@@ -145,6 +145,16 @@ levels, worked out in ADR-0006:
   redirect within one origin and our own redirect handling. Limit to
   state: a server that redirects for good reasons cannot be used:
   ADR-0048, amending ADR-0008.
+- A fetch outside `core` follows no redirect either (ADR-0061,
+  proposed; #141, 2026-12-05). Every request outside `core` set the
+  flag, but nothing kept a new one from forgetting it. Amelia listed
+  the requests and four ways to keep them safe; Lukas chose a lint
+  rule together with a wrapper in `core`, the wrapper at each direct
+  call rather than at the 39 entry points of the libraries that take
+  a `fetch`, since the rule then checks every direct call and nothing
+  depends on remembering a line. `core` offering every Solid method is
+  a later step. A case where a security rule moved from review into
+  the build.
 - A reader learns what is shared with it from a grant directory that
   the owner tool writes per reader, derived from the ACLs and deciding
   nothing; the group document lists members only. This resolves the
