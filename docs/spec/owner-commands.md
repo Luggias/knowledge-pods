@@ -771,6 +771,7 @@ content. Examples:
 | `kp contact add --confirm-default-agent` naming another agent than the profile's | `default-agent-mismatch` | "The profile names ... as the default agent, not the one given." | 1 |
 | `kp contact add` with a handle another contact has | `handle-taken` | "Another contact has the handle amelia; give another with `--handle`." | 1 |
 | `kp contact add` or `kp contact list` on an address book not in the form of specification 1.2; how other commands treat it is an Open point | `address-book-invalid` | "The address book is not in the form of specification 1.2; nothing is written." Nothing is guessed from it | 1 |
+| `kp contact add` or `kp contact list` on a source list that is unusable (specification 1.2, "The source list") | `sources-invalid` | "The source list is not in the form of specification 1.2; nothing is written to it." Nothing is written over it; `kp contact add` names the contact as added to the address book when it was | 1 |
 | `kp contact add` whose write may have happened but could not be read back | `not-confirmed` | "The address book may have been written but could not be read back; run `kp contact list` to see." | 1 |
 | An agent the removal of a contact cannot check, since its agent document cannot be read | `agent-not-checked` | A report: names the topic and whether the agent was removed or kept | 0 |
 | `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |

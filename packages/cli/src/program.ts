@@ -6,7 +6,6 @@
 // --json, standard output holds one JSON object and nothing else,
 // except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
-import { podRootVerdict } from "./pod-check.js";
 import {
   accountLogin,
   accountLogout,
@@ -44,6 +43,7 @@ import {
   notAWebId,
   type OwnerCommandContext,
   shareAddCommand,
+  podRootVerdict,
   shareRemoveCommand,
 } from "@knowledge-pods/owner-tool";
 import {
@@ -319,7 +319,7 @@ async function login(
 }
 
 // Checks, as the person, that the Pod start value names a Pod the
-// person owns (step 6; pod-check.ts). The sign-in is stored before, so
+// person owns (step 6; owner-tool's pod-check.ts). The sign-in is stored before, so
 // a failure says so: after the start value is fixed, the next command
 // (`kp init`, or `kp setup` when it ran the check) works without a new
 // login.
@@ -779,11 +779,17 @@ async function asOwner(
 // the profile and the default agent read without sign-in and checked
 // both ways (specification 1.3), shown, and entered after the owner
 // confirms; without a terminal, `--confirm-default-agent` names the
-// agent the owner checked. Grants nothing.
+// agent the owner checked. Grants nothing. Then whether the owner's
+// agents read what the contact shares, and from which Pod (ADR-0055).
 async function contactAddCommand(
   deps: Deps,
   person: string,
-  given: { handle?: string; confirmDefaultAgent?: string },
+  given: {
+    handle?: string;
+    confirmDefaultAgent?: string;
+    pod?: string;
+    noPod?: boolean;
+  },
 ): Promise<CommandResult> {
   const options = checkContactOptions(given);
   const values = readStartValues(deps);
@@ -807,7 +813,12 @@ async function contactAddCommand(
     return await contactAdd(
       { fetch: session.fetch, owner: session.webId, kp, report: deps.err },
       shown,
-      options.handle === undefined ? {} : { handle: options.handle },
+      {
+        ...(options.handle === undefined ? {} : { handle: options.handle }),
+        ...(given.pod === undefined ? {} : { pod: given.pod }),
+        ...(given.noPod === true ? { noPod: true } : {}),
+        publicFetch: deps.fetch,
+      },
       deps.interactive
         ? {
             handle: async (proposed) => {
@@ -825,6 +836,35 @@ async function contactAddCommand(
                   await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
                 ).trim(),
               ),
+            readsFrom: async (handle, current) => {
+              const typed = (
+                await deps.ask(
+                  `Shall your agents read what ${handle} shares? ${current ? "[Y/n]" : "[y/N]"} `,
+                  false,
+                )
+              ).trim();
+              return typed === "" ? current : /^y(es)?$/i.test(typed);
+            },
+            pod: async (proposed) => {
+              const typed = (
+                await deps.ask(
+                  proposed === null
+                    ? "Pod root: "
+                    : `Pod root [${printable(proposed)}]: `,
+                  false,
+                )
+              ).trim();
+              return typed === "" ? proposed : typed;
+            },
+            enterUnchecked: async (pod) =>
+              /^y(es)?$/i.test(
+                (
+                  await deps.ask(
+                    `${printable(pod)} answers only after sign-in, so it cannot be checked to be a Pod root. Enter it anyway? [y/N] `,
+                    false,
+                  )
+                ).trim(),
+              ),
           }
         : undefined,
     );
@@ -839,12 +879,20 @@ async function contactListCommand(
   json: boolean,
 ): Promise<CommandResult> {
   const done = await asOwner(deps, contactList);
-  const { contacts } = done.result as { contacts: AddressBookEntry[] };
+  const { contacts } = done.result as {
+    contacts: (AddressBookEntry & { pod: string | null })[];
+  };
   if (!json && contacts.length === 0) deps.err("No contacts.");
   if (!json)
     for (const c of contacts)
       deps.out(
-        [c.handle, c.name ?? "-", c.person, c.defaultAgent ?? "-"]
+        [
+          c.handle,
+          c.name ?? "-",
+          c.person,
+          c.defaultAgent ?? "-",
+          c.pod ?? "no Pod entered",
+        ]
           .map(printable)
           .join("  "),
       );
@@ -1162,6 +1210,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       "--confirm-default-agent <webid>",
       "the default agent the owner checked (needed without a terminal)",
     )
+    .option(
+      "--pod <url>",
+      "the contact's Pod root your agents read from (ADR-0055)",
+    )
+    .option("--no-pod", "your agents read nothing from the contact's Pod")
     .option("--json", "print one JSON object")
     .action((person: string, options: Record<string, unknown>) =>
       action(() =>
@@ -1172,12 +1225,16 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
           ...(typeof options.confirmDefaultAgent === "string"
             ? { confirmDefaultAgent: options.confirmDefaultAgent }
             : {}),
+          ...(typeof options.pod === "string" ? { pod: options.pod } : {}),
+          ...(options.pod === false ? { noPod: true } : {}),
         }),
       )(options),
     );
   contact
     .command("list")
-    .description("Handle, name, WebID and default agent of every contact")
+    .description(
+      "Handle, name, WebID, default agent and Pod read from of every contact",
+    )
     .option("--json", "print one JSON object")
     .action(
       action((options) => contactListCommand(deps, options.json === true)),

@@ -1730,13 +1730,27 @@ test("kp setup with a keychain entry that signs in as someone else signs in anew
 // A contact's profile and agent document on a server of their own, as
 // another person's would be; read without sign-in.
 const contactDocuments = new Map<string, string>();
+// The status a contact's Pod root answers with: 200 with the type
+// pim:Storage, or the status given (401 for a root that needs sign-in).
+const contactRoots = new Map<string, number>();
 let contactServer: Awaited<ReturnType<typeof localServer>> | null = null;
 
 async function contactPerson(
   name: string,
   actsForThem = true,
-): Promise<{ webId: string; agent: string }> {
+): Promise<{ webId: string; agent: string; pod: string }> {
   contactServer ??= await localServer((request, response) => {
+    const root = contactRoots.get(request.url ?? "");
+    if (root !== undefined) {
+      response.writeHead(
+        root,
+        root === 200
+          ? { link: '<http://www.w3.org/ns/pim/space#Storage>; rel="type"' }
+          : {},
+      );
+      response.end();
+      return;
+    }
     const body = contactDocuments.get(request.url ?? "");
     response.writeHead(body === undefined ? 404 : 200, {
       "content-type": "text/turtle",
@@ -1747,9 +1761,11 @@ async function contactPerson(
   const root = contactServer.url.slice(0, -1);
   const webId = `${root}/${id}/profile/card#me`;
   const agent = `${root}/${id}/knowledge-pods/agents/default#id`;
+  const pod = `${root}/${id}/`;
+  contactRoots.set(`/${id}/`, 200);
   contactDocuments.set(
     `/${id}/profile/card`,
-    `<#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(name)} ; <https://knowledge-pods.example/vocab#defaultAgent> <${agent}> .`,
+    `<#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(name)} ; <https://knowledge-pods.example/vocab#defaultAgent> <${agent}> ; <http://www.w3.org/ns/pim/space#storage> <${pod}> .`,
   );
   // A second agent, named in the profile by `switchAgent`.
   contactDocuments.set(
@@ -1760,7 +1776,7 @@ async function contactPerson(
     `/${id}/knowledge-pods/agents/default`,
     `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${actsForThem ? webId : "https://elsewhere.example/#me"}> .`,
   );
-  return { webId, agent };
+  return { webId, agent, pod };
 }
 
 // The owner signed in and the Pod set up, with the answers the person
@@ -1783,7 +1799,7 @@ const lastJson = (h: Harness) => JSON.parse(h.out.at(-1) ?? "null") as unknown;
 
 test("kp contact add shows the name and the checked default agent, proposes a handle, and adds the contact once confirmed", async () => {
   const amelia = await contactPerson("Amelia Example");
-  const h = await ownerWithPod({ answers: ["", "y"] });
+  const h = await ownerWithPod({ answers: ["", "y", "n"] });
 
   expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toEqual({
@@ -1792,10 +1808,12 @@ test("kp contact add shows the name and the checked default agent, proposes a ha
     name: "Amelia Example",
     person: amelia.webId,
     defaultAgent: amelia.agent,
+    pod: null,
   });
-  expect(h.asked.slice(-2)).toEqual([
+  expect(h.asked.slice(-3)).toEqual([
     "plain: Handle [amelia]: ",
     "plain: Add amelia as a contact? [y/N] ",
+    "plain: Shall your agents read what amelia shares? [y/N] ",
   ]);
   expect(h.err.join("\n")).toContain(amelia.agent);
   expect(h.err.join("\n")).toContain("Amelia Example");
@@ -1808,12 +1826,13 @@ test("kp contact add shows the name and the checked default agent, proposes a ha
         name: "Amelia Example",
         person: amelia.webId,
         defaultAgent: amelia.agent,
+        pod: null,
       },
     ],
   });
   expect(await run(["contact", "list"], h.deps)).toBe(0);
   expect(h.out.at(-1)).toBe(
-    `amelia  Amelia Example  ${amelia.webId}  ${amelia.agent}`,
+    `amelia  Amelia Example  ${amelia.webId}  ${amelia.agent}  no Pod entered`,
   );
   await revoke(stored(h));
 });
@@ -1905,7 +1924,7 @@ test("kp contact add without a terminal needs the default agent the owner checke
       h.deps,
     ),
   ).toBe(0);
-  expect(lastJson(h)).toEqual({ status: "exists", handle: "mia" });
+  expect(lastJson(h)).toEqual({ status: "exists", handle: "mia", pod: null });
   await revoke(stored(h));
 });
 
@@ -1937,11 +1956,14 @@ function switchAgent(person: { webId: string }, name: string): string {
 
 test("kp contact add prints no control character of a profile's name, and says what it did", async () => {
   const amelia = await contactPerson("Amelia\u001b[8m Example");
-  const h = await ownerWithPod({ answers: ["", "y"] });
+  const h = await ownerWithPod({ answers: ["", "y", "n"] });
 
   expect(await run(["contact", "add", amelia.webId], h.deps)).toBe(0);
   expect(h.err.join("\n")).not.toMatch(/\u001b/);
-  expect(h.err.at(-1)).toBe("Added amelia.");
+  expect(h.err.slice(-2)).toEqual([
+    "Added amelia.",
+    "Your agents do not read from amelia's Pod.",
+  ]);
   expect(await run(["contact", "list"], h.deps)).toBe(0);
   expect(h.out.join("\n")).not.toMatch(/\u001b/);
   await revoke(stored(h));
@@ -1981,7 +2003,7 @@ test("kp contact add with a WebID no IRI may hold is a usage error", async () =>
 
 test("kp contact add for a contact whose profile names another default agent reports it and changes nothing", async () => {
   const amelia = await contactPerson("Amelia Example");
-  const h = await ownerWithPod({ answers: ["", "y"] });
+  const h = await ownerWithPod({ answers: ["", "y", "n", "n"] });
   expect(await run(["contact", "add", amelia.webId], h.deps)).toBe(0);
   switchAgent(amelia, "Amelia Example");
 
@@ -1989,6 +2011,7 @@ test("kp contact add for a contact whose profile names another default agent rep
   expect(lastJson(h)).toEqual({
     status: "default-agent-changed",
     handle: "amelia",
+    pod: null,
   });
   expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toMatchObject({
@@ -2017,7 +2040,7 @@ test("kp contact list on a Pod that is not set up says so, and an empty list say
 
 test("kp contact add with a terminal asks for a handle when the name gives none, also with --confirm-default-agent", async () => {
   const nameless = await contactPerson("42");
-  const h = await ownerWithPod({ answers: ["mia"] });
+  const h = await ownerWithPod({ answers: ["mia", "n", "n"] });
 
   expect(
     await run(
@@ -2034,13 +2057,13 @@ test("kp contact add with a terminal asks for a handle when the name gives none,
     ),
   ).toBe(0);
   expect(lastJson(h)).toMatchObject({ status: "added", handle: "mia" });
-  expect(h.asked.at(-1)).toBe("plain: Handle: ");
+  expect(h.asked.at(-2)).toBe("plain: Handle: ");
 
   // A handle given for a person entered already is named as not used.
   expect(
     await run(["contact", "add", nameless.webId, "--handle", "other"], h.deps),
   ).toBe(0);
-  expect(h.err.at(-1)).toContain("--handle other was not used");
+  expect(h.err.join("\n")).toContain("--handle other was not used");
   await revoke(stored(h));
 });
 
@@ -2056,6 +2079,132 @@ test("kp contact add with an http WebID on another machine says https is needed"
     .error;
   expect(error.code).toBe("usage");
   expect(error.message).toContain("http only on this machine");
+});
+
+// ---- the source list in kp contact add and list (ADR-0055)
+
+test("kp contact add proposes the profile's Pod root, enters it once confirmed, and removes it on a no when run again", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["", "y", "y", "", "n"] });
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "added", pod: amelia.pod });
+  expect(h.asked.slice(-2)).toEqual([
+    "plain: Shall your agents read what amelia shares? [y/N] ",
+    `plain: Pod root [${amelia.pod}]: `,
+  ]);
+  expect(await run(["contact", "list"], h.deps)).toBe(0);
+  expect(h.out.at(-1)).toBe(
+    `amelia  Amelia Example  ${amelia.webId}  ${amelia.agent}  ${amelia.pod}`,
+  );
+
+  // Run again: the current answer is preselected, and a no removes it.
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "exists",
+    handle: "amelia",
+    pod: null,
+  });
+  expect(h.asked.at(-1)).toBe(
+    "plain: Shall your agents read what amelia shares? [Y/n] ",
+  );
+  expect(h.err.at(-1)).toBe("Your agents no longer read from amelia's Pod.");
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [{ pod: null }] });
+  await revoke(stored(h));
+});
+
+test("kp contact add without a terminal enters with --pod, keeps with neither flag, and removes with --no-pod", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+  const add = (...flags: string[]) =>
+    run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        ...flags,
+        "--json",
+      ],
+      h.deps,
+    );
+
+  // A new contact with neither flag: no Pod, reported.
+  expect(await add()).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "added", pod: null });
+  expect(h.err.at(-1)).toContain("No Pod is entered for amelia");
+
+  expect(await add("--pod", amelia.pod)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "exists", pod: amelia.pod });
+
+  // Neither flag: the entry stays, reported.
+  expect(await add()).toBe(0);
+  expect(lastJson(h)).toMatchObject({ pod: amelia.pod });
+  expect(h.err.at(-1)).toContain("stays entered");
+
+  expect(await add("--no-pod")).toBe(0);
+  expect(lastJson(h)).toMatchObject({ pod: null });
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [{ pod: null }] });
+  await revoke(stored(h));
+});
+
+test("kp contact add refuses a Pod that is the owner's own or no Pod root, and still adds a new contact", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+  const add = (pod: string) =>
+    run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--pod",
+        pod,
+        "--json",
+      ],
+      h.deps,
+    );
+
+  expect(await add(podOf(h).replace(/\/?$/, "/"))).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "contact-pod-invalid" },
+  });
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ handle: "amelia", pod: null }],
+  });
+
+  // An address on the contact's server that is no Pod root.
+  expect(await add(`${amelia.pod}profile/`)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "contact-pod-invalid" },
+  });
+
+  // An entry that exists stays on a refusal.
+  expect(await add(amelia.pod)).toBe(0);
+  expect(await add(`${amelia.pod}profile/`)).toBe(1);
+  expect(
+    (lastJson(h) as { error: { message: string } }).error.message,
+  ).toContain("stays as it is");
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [{ pod: amelia.pod }] });
+  await revoke(stored(h));
+});
+
+test("kp contact add enters a Pod that answers only after sign-in on the owner's confirmation, and says it was not checked", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  contactRoots.set(new URL(amelia.pod).pathname, 401);
+  const h = await ownerWithPod({ answers: ["", "y", "y", "", "y"] });
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "added", pod: amelia.pod });
+  expect(h.asked.at(-1)).toContain("Enter it anyway? [y/N]");
+  expect(h.err.join("\n")).toContain("not checked");
+  await revoke(stored(h));
 });
 
 // ---- kp share add, kp share remove, kp item release and keep-private
@@ -2082,6 +2231,7 @@ async function ownerWithContact(
         amelia.agent,
         "--handle",
         "amelia",
+        "--no-pod",
       ],
       h.deps,
     ),

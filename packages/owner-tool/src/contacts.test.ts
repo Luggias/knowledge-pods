@@ -156,7 +156,29 @@ test("a contact's profile gives the name and the default agent, checked both way
     person: amelia.webId,
     name: "Amelia Example",
     defaultAgent: amelia.agent,
+    storage: null,
   });
+});
+
+test("a contact's profile proposes its one Pod root, and none it cannot accept", async () => {
+  const storage = (address: string) => (lines: string[]) => [
+    ...lines,
+    `<#me> <http://www.w3.org/ns/pim/space#storage> <${address}> .`,
+  ];
+  const root = contactServer.url;
+  const proposed = async (...addresses: string[]) => {
+    const amelia = person("Amelia Example", {
+      profile: (lines) =>
+        addresses.reduce((all, address) => storage(address)(all), lines),
+    });
+    const profile = await readContactProfile(fetch, amelia.webId);
+    return profile.status === "ok" ? profile.storage : "not ok";
+  };
+  expect(await proposed(`${root}amelia/`)).toBe(`${root}amelia/`);
+  // Two, none ending with a slash, or a character a shell would read.
+  expect(await proposed(`${root}a/`, `${root}b/`)).toBeNull();
+  expect(await proposed(`${root}amelia`)).toBeNull();
+  expect(await proposed(`${root}a$b/`)).toBeNull();
 });
 
 test.each([

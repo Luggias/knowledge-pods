@@ -17,6 +17,7 @@ import { printable } from "./account.js";
 
 const ns = {
   foaf: "http://xmlns.com/foaf/0.1/",
+  pim: "http://www.w3.org/ns/pim/space#",
   kp: "https://knowledge-pods.example/vocab#",
   prov: "http://www.w3.org/ns/prov#",
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
@@ -41,7 +42,18 @@ export interface AddressBookEntry {
 }
 
 export type ContactProfile =
-  | { status: "ok"; person: string; name: string | null; defaultAgent: string }
+  | {
+      status: "ok";
+      person: string;
+      name: string | null;
+      defaultAgent: string;
+      /**
+       * The Pod root to propose for the source list: the profile's one
+       * `pim:storage`, when its address follows the rule for a default
+       * agent's and ends with a slash; null otherwise (specification 1.5).
+       */
+      storage: string | null;
+    }
   /** The profile could not be read as Turtle, or redirected elsewhere. */
   | { status: "contact-profile-unreadable" }
   /** The profile names no default agent (specification 1.3). */
@@ -237,11 +249,27 @@ export async function readContactProfile(
         q.object.value === id,
     ) ?? false;
   if (!actsFor) return { status: "agent-not-theirs", agent: agent.value };
+  const storages = [
+    ...new Map(
+      of(`${ns.pim}storage`).map((q) => [
+        `${q.object.termType}:${q.object.value}`,
+        q.object,
+      ]),
+    ).values(),
+  ];
+  const [storage] = storages;
   return {
     status: "ok",
     person: id,
     name: names[0] === undefined ? null : cleanName(names[0]),
     defaultAgent: agent.value,
+    storage:
+      storages.length === 1 &&
+      storage?.termType === "NamedNode" &&
+      storage.value.endsWith("/") &&
+      acceptableAgent(storage.value, id)
+        ? storage.value
+        : null,
   };
 }
 

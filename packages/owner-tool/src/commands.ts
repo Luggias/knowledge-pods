@@ -3,6 +3,7 @@
 // result and its errors. The command line and the app run the same
 // steps (ADR-0027 as amended by ADR-0062, ADR-0028); each brings only
 // its sign-in, its way of asking and its way of showing.
+import { checkSourceEntry } from "@knowledge-pods/core";
 import { printable } from "./account.js";
 import {
   addContact,
@@ -14,6 +15,12 @@ import {
   readContactProfile,
 } from "./contacts.js";
 import { isOwnersTopic, keepPrivateById, releaseById } from "./items.js";
+import {
+  checkContactPod,
+  ownPodOf,
+  setSourceEntry,
+  sourcePods,
+} from "./sources.js";
 import {
   completeStopped,
   shareAdd,
@@ -113,6 +120,8 @@ export interface ShownContact {
   defaultAgent: string;
   /** The agent the owner gave as checked, written as the profile writes it. */
   confirmed: string | undefined;
+  /** The Pod root the profile names, to propose for the source list. */
+  storage: string | null;
 }
 
 /**
@@ -169,6 +178,7 @@ export async function contactProfile(
     name: profile.name,
     defaultAgent: profile.defaultAgent,
     confirmed,
+    storage: profile.storage,
   };
 }
 
@@ -178,6 +188,25 @@ export interface ContactQuestions {
   handle: (proposed: string | null) => Promise<string | null>;
   /** Whether to add the contact under this handle. */
   confirm: (handle: string) => Promise<boolean>;
+  /**
+   * Whether the owner's agents read what the contact shares; `current`
+   * is the answer to preselect (an entry exists or not).
+   */
+  readsFrom: (handle: string, current: boolean) => Promise<boolean>;
+  /** The contact's Pod root; the proposed one when nothing is typed. */
+  pod: (proposed: string | null) => Promise<string | null>;
+  /** Whether to enter a Pod that answered 401 or 403, so was not checked. */
+  enterUnchecked: (pod: string) => Promise<boolean>;
+}
+
+/** What `kp contact add` does with the source list without a terminal. */
+export interface ContactPodOptions {
+  /** `--pod <url>`: enter this Pod, unchecked or not. */
+  pod?: string;
+  /** `--no-pod`: remove the contact's entry, if there is one. */
+  noPod?: boolean;
+  /** A fetch without sign-in, to check that the Pod is a Pod root. */
+  publicFetch: typeof fetch;
 }
 
 /**
@@ -186,6 +215,21 @@ export interface ContactQuestions {
  * was given), the entry written.
  */
 export async function contactAdd(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  options: { handle?: string } & ContactPodOptions,
+  ask: ContactQuestions | undefined,
+): Promise<CommandResult> {
+  const result = await addToAddressBook(ctx, shown, options, ask);
+  // Not added: nothing to read from.
+  const { handle } = result.result as { handle?: unknown };
+  if (typeof handle !== "string") return result;
+  const pod = await podStep(ctx, shown, handle, options, ask);
+  return { ...result, result: { ...result.result, pod } };
+}
+
+// The first half of `kp contact add`: the address book.
+async function addToAddressBook(
   ctx: OwnerCommandContext,
   shown: ShownContact,
   options: { handle?: string },
@@ -331,9 +375,138 @@ export async function contactAdd(
   );
 }
 
+// Why an entry could not be written, for `contact-pod-invalid` and the
+// stops of the source list.
+function sourceStop(reason: string, added: string): CommandError {
+  if (reason === "sources-invalid")
+    return new CommandError(
+      "sources-invalid",
+      `The source list is not in the form of specification 1.2; nothing is written to it.${added}`,
+    );
+  if (reason === "changed-elsewhere")
+    return new CommandError(
+      "changed-elsewhere",
+      `The source list changed on another device; run the command again.${added}`,
+    );
+  if (reason === "not-confirmed" || reason === "no-version")
+    return new CommandError(
+      "not-confirmed",
+      `The source list may have been written but could not be read back; run kp contact list to see.${added}`,
+    );
+  return new CommandError(
+    refusalCode(reason),
+    `The source list could not be written (${reason}).${added}`,
+  );
+}
+
+/**
+ * The second half of `kp contact add` (ADR-0055; specification 1.5):
+ * whether the owner's agents read what the contact shares, and from
+ * which Pod. Asked where it can; without a terminal `--pod` is the yes
+ * and the confirmation, `--no-pod` the no, and neither keeps what is
+ * there. Returns the Pod entered for the contact afterwards, or null.
+ */
+async function podStep(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  handle: string,
+  options: ContactPodOptions,
+  ask: ContactQuestions | undefined,
+): Promise<string | null> {
+  const own = ownPodOf(ctx.owner, ctx.kp);
+  const added = ` ${handle} is in the address book.`;
+  const found = await sourcePods(ctx.fetch, ctx.kp, own);
+  if (found.status === "unusable") throw sourceStop("sources-invalid", added);
+  if (found.status === "unreadable") throw sourceStop(found.reason, added);
+  const current = found.pods.get(shown.person) ?? null;
+  const invalid = (pod: string, what: string) =>
+    new CommandError(
+      "contact-pod-invalid",
+      `${printable(pod)} cannot be entered for ${handle}: ${what}. ${
+        current === null
+          ? `No Pod is entered; run kp contact add again to enter one.`
+          : `The entry ${printable(current)} stays as it is.`
+      }`,
+    );
+
+  let wanted: string | null;
+  let confirmedUnchecked = false;
+  if (options.noPod === true) wanted = null;
+  else if (options.pod !== undefined) {
+    wanted = options.pod;
+    confirmedUnchecked = true;
+  } else if (ask !== undefined) {
+    wanted = (await ask.readsFrom(handle, current !== null))
+      ? await ask.pod(current ?? shown.storage)
+      : null;
+    if (wanted === null && current === null) {
+      ctx.report(`Your agents do not read from ${handle}'s Pod.`);
+      return null;
+    }
+  } else {
+    ctx.report(
+      current === null
+        ? `No Pod is entered for ${handle}; your agents do not read what ${handle} shares (--pod <url> enters one).`
+        : `${handle}'s Pod ${printable(current)} stays entered (--no-pod removes it).`,
+    );
+    return current;
+  }
+
+  if (wanted !== null) {
+    // The rules first, so that no address they refuse is ever asked.
+    const others = [...found.pods]
+      .filter(([owner]) => owner !== shown.person)
+      .map(([owner, pod]) => ({ owner, pod }));
+    const refused = checkSourceEntry(
+      { owner: shown.person, pod: wanted },
+      own,
+      others,
+    );
+    if (refused !== null) throw invalid(wanted, refused);
+    const check = await checkContactPod(options.publicFetch, wanted);
+    if (check.status === "invalid") throw invalid(wanted, check.reason);
+    if (check.status === "not-checked") {
+      if (!confirmedUnchecked && !(await ask!.enterUnchecked(wanted))) {
+        ctx.report(
+          current === null
+            ? "No Pod was entered."
+            : `The entry ${printable(current)} stays as it is.`,
+        );
+        return current;
+      }
+      ctx.report(
+        `${printable(wanted)} answers only after sign-in, so it was not checked to be a Pod root.`,
+      );
+    }
+  }
+
+  const written = await setSourceEntry(ctx.fetch, {
+    kp: ctx.kp,
+    own,
+    owner: shown.person,
+    pod: wanted,
+  });
+  if (written.status === "refused") throw invalid(wanted!, written.reason);
+  if (written.status === "stopped") throw sourceStop(written.reason, added);
+  if (wanted === null)
+    ctx.report(
+      written.status === "written"
+        ? `Your agents no longer read from ${handle}'s Pod.`
+        : `Your agents do not read from ${handle}'s Pod.`,
+    );
+  else
+    ctx.report(
+      written.status === "written"
+        ? `Your agents read what ${handle} shares from ${printable(wanted)}.`
+        : `${printable(wanted)} is entered for ${handle} already.`,
+    );
+  return wanted;
+}
+
 /**
  * `kp contact list`: handle, name, WebID and default agent of every
- * contact (roles come after the prototype).
+ * contact, and the Pod the owner's agents read from (ADR-0055; roles
+ * come after the prototype).
  */
 export async function contactList(
   ctx: OwnerCommandContext,
@@ -350,7 +523,25 @@ export async function contactList(
       refusalCode(book.status),
       "The address book cannot be read.",
     );
-  const contacts = book.status === "ok" ? book.contacts : [];
+  const found = await sourcePods(
+    ctx.fetch,
+    ctx.kp,
+    ownPodOf(ctx.owner, ctx.kp),
+  );
+  if (found.status === "unusable")
+    throw new CommandError(
+      "sources-invalid",
+      "The source list is not in the form of specification 1.2.",
+    );
+  if (found.status === "unreadable")
+    throw new CommandError(
+      refusalCode(found.reason),
+      "The source list cannot be read.",
+    );
+  const contacts = (book.status === "ok" ? book.contacts : []).map((c) => ({
+    ...c,
+    pod: found.pods.get(c.person) ?? null,
+  }));
   return { result: { contacts }, exit: 0 };
 }
 
