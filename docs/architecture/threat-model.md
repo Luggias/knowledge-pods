@@ -34,8 +34,9 @@ read_when:
    memory and cannot change access (ADR-0005).
 4. **Model and harness.** Outside our control. Their output is never
    taken as the owner's decision (ADR-0012, ADR-0015), except an
-   `accept` that a harness or a hook gives through elicitation, which the memory server cannot tell from a person's
-   (Limit, ADR-0058, proposed).
+   `accept` that a harness or a hook gives through elicitation, which
+   the memory server cannot tell from a person's (Limit, ADR-0058,
+   proposed).
 5. **Reader's side.** Software and machine of another person. The owner
    controls nothing there (ADR-0002, ADR-0012).
 
@@ -47,7 +48,7 @@ read_when:
 | A session in one role reads what was shared for another role | Grant to the agent of that role; the session holds no credentials for it | Solid server | ADR-0005, ADR-0006 |
 | A misled model changes who reads what | Agents hold no `acl:Control`; access is changed only by the owner tool | Solid server | ADR-0005, ADR-0009 |
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
-| A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good (an agent with a shell can still run `kp item keep-private`, Limits below); agents may not write the project's Claude Code settings files and `.mcp.json`, so they cannot add a hook or change the memory server's launch command there with their file tools, once the permission rule is in place (proposed ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 (proposed) |
+| A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good (an agent with a shell can still run `kp item release` or `kp item keep-private`, Limits below); agents may not write the project's Claude Code settings files and `.mcp.json`, so they cannot add a hook or change the memory server's launch command there with their file tools, once the permission rule is in place (proposed ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 (proposed) |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
 | An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers; once ADR-0059 is built, it also lists an item whose classification `remember` saw as uncertain, stored with the item and read by rule 3 | Our code (owner tool) | ADR-0014, ADR-0059 |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |

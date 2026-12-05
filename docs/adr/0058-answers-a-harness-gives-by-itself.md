@@ -101,9 +101,10 @@ topic, also in `always_ask` (Amelia, review of #207, withdrawing her
 proposal from #145; Lukas, 2026-12-05): one confirmation by the owner
 is enough, and a second step in the owner tool would guard against a
 hook only, while an agent with a shell can run `kp item release`
-itself or `promote` the item into another topic. A model that asks
-again after a no is stated as a Limit (Lukas, 2026-12-05): the person
-sees every question.
+itself or `promote` the item into another topic. The driver that the
+topics the owner marked deserve the strongest protection yields here
+(Bad consequences, Limits). A model that asks again after a no is
+stated as a Limit (Lukas, 2026-12-05): the person sees every question.
 
 Amendment of ADR-0015. This ADR replaces, under "Decision outcome",
 one answer of the first way:
@@ -387,12 +388,18 @@ Each on the condition that this ADR is accepted:
   more step in the owner tool, and when every topic counts as in
   `always_ask` it is so for all.
 - Bad: needs a new mark on the item (ADR-0011, specification 1.1).
+  Any writer with the agent's rights can set it, so it proves nothing:
+  the owner tool would show it as "accepted in the conversation (not
+  checked)", one more kind of waiting item to show.
 - Bad: protects against a hook, not against an agent with a shell that
   runs `kp item release` itself (ADR-0031, Limits).
 - Bad: protects the topic, not the content: a model can `promote` a
   waiting item of an `always_ask` topic into a topic outside
   `always_ask`, or store its content again with `remember`, and there
-  a hook's `accept` releases it.
+  a hook's `accept` releases it. Under this option no rule was to be
+  added to `promote` for it (Lukas, 2026-11-29); as before, `promote`
+  out of `/memory/private/` into a topic with readers always asks
+  (ADR-0013).
 - Rejected (Amelia, review of #207, withdrawing her proposal from
   #145; Lukas, 2026-12-05): confirming once should be enough, and the
   second step guards against a hook only, while an agent with a shell
