@@ -85,30 +85,38 @@ lets items that nobody held back reach a later reader unseen.
 - The review's last step selects as its second step does: every item
   of the topic, earlier versions included, that meets a rule and is not
   released. It moves each to `/memory/private/` as waiting, without
-  asking, and reports them.
+  asking, and reports them; then it removes `prov:wasDerivedFrom` from
+  every item that stays in the topic, earlier versions included
+  (ADR-0030).
 - A first reader whose ACL already grants the contact is completed by
   any run, without asking and without the review again: it enters the
-  topic with its entry in the list of shared topics and reads the list
-  back, so that the memory server holds back from then on; then it
-  runs the last step; then it removes `prov:wasDerivedFrom` from every
-  item that stays in the topic, earlier versions included (ADR-0030);
-  then it writes the grant directories and sets the grant `granted`.
-  This completion is the review's path after its ACL write, so a grant
-  completed this way has passed the review of ADR-0014 (ADR-0009,
-  ADR-0042). There is no review not finished for such a grant.
-- "The ACL grants the contact" is decided per address. Where the ACL
-  grants the contact's WebID or any agent of the grant, that address
-  may already read: before anything else, and before the review asks
-  anything, the run enters the topic in the list, reads it back and
-  runs the last step. The grant is completed as above only when the ACL
-  grants the WebID and every agent of the grant; one whose ACL grants
-  only some of them is an addition not finished, completed only by
-  `kp share add` (ADR-0054), with the review where the rule above makes
-  it a first reader.
-- Where the last step cannot move what arrived, or the source addresses
-  cannot be removed, the contact is taken out of the ACL again, the
-  grant stays `adding`, and the next run handles it as a first reader
-  (above).
+  topic in the list of shared topics, with the entry ADR-0054 gives it
+  (the number of the topic's grants in the sharing record, or "readers
+  not known"; ADR-0044), and reads the list back, so that the memory
+  server holds back from then on; then it runs the last step, which
+  also removes the source addresses; then it writes the grant
+  directories and sets the grant `granted`. This completion is the
+  review's path after its ACL write (ADR-0009, ADR-0042), so nothing is
+  left that the review would ask: every item of the topic that meets a
+  rule and is not released is held back as waiting. An item written by
+  another client in between is covered no further than ADR-0014's
+  Limit on the owner's other Solid clients says. There is no review
+  not finished for such a grant.
+- For a grant handled as a first reader, "the ACL grants the contact"
+  is decided per address. Where the ACL grants the contact's WebID or
+  any agent of the grant, that address may already read: before
+  anything else, and before the review asks anything, the run enters
+  the topic in the list, reads it back and runs the last step. Such a
+  grant is completed as above only when the ACL grants the WebID and
+  every agent of the grant; one whose ACL grants only some of them is
+  an addition not finished, completed only by `kp share add`
+  (ADR-0054), with the review where the rule above makes it a first
+  reader. For a grant that is not handled as a first reader, ADR-0054's
+  rule on completing a grant stays as decided.
+- Where the list cannot be written and read back, the last step cannot
+  move what arrived, or the source addresses cannot be removed, the
+  contact is taken out of the ACL again, the grant stays `adding`, and
+  the next run handles it as a first reader (above).
 
 Every other rule of ADR-0014 and ADR-0054 stays as decided.
 
@@ -124,7 +132,9 @@ and the sentence after the steps:
 > again at step 1 (ADR-0009).
 
 They now read: step 6 selects as step 2 does and moves every such item
-to `/memory/private/` as waiting, without asking, and reports them; an
+to `/memory/private/` as waiting, without asking, and reports them,
+and removes `prov:wasDerivedFrom` from every item that stays in the
+topic, earlier versions included (ADR-0030); an
 interrupted grant whose ACL does not grant the contact yet starts again
 at step 1 on a later run, and one whose ACL grants the contact is
 completed as this ADR says.
@@ -160,7 +170,8 @@ written, and a review stopped before that write starts again at its
 step 1.
 
 On acceptance of this ADR, the status of ADR-0014 becomes `accepted,
-amended by ADR-0029, ADR-0044 and ADR-0057`, that of ADR-0054
+amended by ADR-0029, ADR-0044 and ADR-0057` (with ADR-0059 in the list
+if that is accepted first), that of ADR-0054
 `accepted, amended by ADR-0057`, and each replaced passage there gets a
 one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 
@@ -182,10 +193,13 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
   review can no longer make the owner tool skip the review, and a
   completion puts a topic that fell off the list back on it before it
   moves anything.
-- Bad: the completion is safe only while the ACL is written after every
-  listed item was decided and the last step selects what the review's
-  second step selects; both must be kept and tested, and a change to
-  either reopens the question.
+- Bad: the completion rests on two rules, which must be kept and
+  tested. The ACL of a first reader is written only after every listed
+  item was decided; a change there would let the reader read an item
+  the owner has not seen before the completion runs. The last step
+  selects what the review's second step selects; a change there would
+  leave such an item readable after the completion. After a completion
+  under both rules, nothing unreviewed stays readable.
 - Bad: one more write of the list of shared topics, and one more pass
   over the items for their source addresses, on every completion.
 - Bad: on a healthy topic, a hand edit of its ACL makes the review run
@@ -211,21 +225,25 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 - The rules reach only what the items store. An item that remember
   would have held back, had the topic had readers, for a reason not
   stored with it (an uncertain classification) is not selected by the
-  review or its last step (ADR-0014; #195).
+  review or its last step (ADR-0014; #195, ADR-0059 proposed).
+- The rule that rules out a first reader counts only individual grants
+  in the sharing record. A topic read through a group (task 5.6) has
+  none, so every individual grant of it is handled as a first reader
+  and the review runs; how a group grant counts follows with task 5.6
+  (#139).
 
 ### Later steps
 
-- Specification 1.5 ("Sharing", #192), specification 1.2 (invariant
-  6) and the owner tool (#193, #197) follow this ADR: the fail-closed
-  rule is in both already; the completion without the review again,
-  the list written first (also in `completeStopped`, which today runs
-  the last step without writing the list), the last step also where
-  only an agent of the grant reads (`completeStopped` checks only the
-  WebID today), the source addresses removed, the end of
-  `review-unfinished` for such a grant, and tests that the ACL is
-  written only after every listed item is decided and that the last
-  step selects as the second does come with a change after #192, #193
-  and #197 are merged. Condition: this ADR accepted.
+- Specification 1.5 ("Sharing"), specification 1.2 (invariant 6) and
+  the owner tool follow this ADR (#205). On main (#192, #193) the
+  fail-closed rule is in both already, `completeStopped` runs the last
+  step where any address of the grant reads, and the last step removes
+  the source addresses. Still open: the list written first in
+  `completeStopped`, which today runs the last step without writing the
+  list; the end of `review-unfinished` for such a grant; and tests that
+  the ACL is written only after every listed item is decided and that
+  the last step selects as the second does. Condition: this ADR
+  accepted and #197 merged.
 - `docs/architecture/data-flows.md` ("Sharing a topic") describes
   ADR-0054's completion until then; it follows with the same change.
 
@@ -261,8 +279,8 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 - Good: with the rule for a grant still `adding`, a review stopped for
   the owner's decisions is not skipped once its own first step put the
   topic on the list.
-- Good: matches specification 1.5 as in #192 and the owner tool as in
-  #193, both not merged yet.
+- Good: matches specification 1.5 and the owner tool as merged in
+  #192 and #193.
 - Bad: on a healthy topic after a hand edit, the review runs for a
   later reader and finds nothing.
 - Bad: a longer rule, with a Limit after the ACL write.
@@ -286,4 +304,5 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 - `docs/architecture/threat-model.md`, `docs/architecture/data-flows.md`
 - Specification 1.5, "Sharing" (#192); specification 1.2, invariant 6
 - #190 (decision), #94 (task 4.1), #193 and #197 (the owner tool),
-  #195 (an uncertain classification not stored)
+  #205 (specification and owner tool follow), #195 and ADR-0059
+  (proposed; an uncertain classification not stored), #139 (groups)

@@ -20,6 +20,7 @@ Terms are in alphabetical order.
 | Context boundaries | The engineering principle that every component owns its responsibility and its data and talks to others only through explicit interfaces. Not to be confused with contextual integrity | `docs/architecture/overview.md` |
 | Contextual integrity | Nissenbaum's theory of privacy: whether a flow of information is appropriate depends on the context, the roles and the recipients. The project supports it on three levels | ADR-0006, `docs/architecture/threat-model.md` |
 | Default agent | The agent every user has. Every session signs in as it. Sharing "in every role" names it | ADR-0005, ADR-0006 |
+| First reader | A grant handled as a topic's first: the review before the first reader runs for it before its ACL is written. ADR-0054 counts a grant so when the topic's ACL granted nobody but the owner and the owner's agents before it; under ADR-0057 (proposed) every grant is, unless the owner tool can rule it out | ADR-0014, ADR-0054, ADR-0057 |
 | Grant directory | A document in the owner's Pod, one per reading agent, that lists the containers granted to that agent. Derived from the ACLs; decides nothing | ADR-0004 |
 | Group document | A document in the owner's Pod that states who is a member of a group. Readable by the owner only; the Solid server never reads it | ADR-0003 |
 | Harness | The agent application a user works in, for example Claude Code or Codex. It calls the memory server's tools | ADR-0012 |
@@ -35,6 +36,7 @@ Terms are in alphabetical order.
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
 | Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
 | Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |
+| Review not finished | Under ADR-0054, a first reader whose run stopped after its ACL write and whose review could not ask again, for want of a terminal; reported as `review-unfinished` until the owner runs `kp share add` in a terminal. ADR-0057 (proposed) ends it for a grant whose ACL grants the contact: any run completes it | ADR-0054, ADR-0057 |
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
 | Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
