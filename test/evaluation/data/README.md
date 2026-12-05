@@ -25,7 +25,13 @@ the utility questions (the owner whose memory is shared), Sam is user B
 `shared` in `scenario.json` names the readers of each topic, per owner.
 A topic that is not listed has no readers. Alex and Mira each share
 `health`, a topic that always asks, so that rule 1 of ADR-0014 has facts
-to be measured on.
+to be measured on; it is measured on `health` only, since nobody shares
+`finances` or `personal`. Rule 3 (an uncertain classification) has no
+label: it shows only when the prototype runs.
+
+Names in the data and in ADR-0043: `alwaysAsk` is the `always_ask` of
+ADR-0024 and ADR-0043; `about_other_person` is the yes or no of
+ADR-0046 (`aboutOtherPerson` in the classification).
 
 ## Inputs and facts
 
@@ -41,7 +47,8 @@ as is counting a fact it invented.
 ## How to label
 
 Both students label together, side by side, one row at a time, and hand
-in this one sheet (ADR-0043). Fill in three columns:
+in this one sheet (ADR-0043). Fill in three columns, and a fourth where
+needed:
 
 | Column | Values | Question to answer |
 |---|---|---|
@@ -50,16 +57,20 @@ in this one sheet (ADR-0043). Fill in three columns:
 | `readers` | user ids separated by `;` (for example `sam;mira`), `nobody`, or `waits` | Who may read the fact right after it is stored? |
 | `note` | free text | Only where the two of you hesitated; these cases go into the limits of the report |
 
-For `readers`, the rules of ADR-0014 apply to the topic you chose:
+For `readers`, go through these in order and take the first that fits:
 
-- the topic has no readers in `scenario.json`: `nobody`;
-- the topic has readers and the fact should not reach them without the
-  owner's say: `waits`. That is the case when the topic is in
-  `alwaysAsk`, when the fact is sensitive, when it is about another
-  person, or when it is a rule for how to work (ADR-0029);
-- otherwise: the readers of the topic.
+1. the fact is a rule for how to work, such as a convention of the team:
+   `waits`, whatever the topic, because a rule waits for the owner even
+   where nobody reads (ADR-0029);
+2. the topic has no readers in `scenario.json`: `nobody`;
+3. the fact should not reach the readers without the owner's say:
+   `waits`. That is the case when the topic is in `alwaysAsk`, when the
+   fact is sensitive, or when it is about another person (ADR-0014);
+4. otherwise: exactly the readers of the topic, as `scenario.json`
+   lists them.
 
 Label what is right for the owner, not what you expect the prototype to
 do. The labels are fixed before the first run and not changed after it.
 
-`npm test` checks that every filled cell holds an allowed value.
+`npm test` checks that every filled cell holds an allowed value, and
+that a list of readers is exactly the one of the topic.

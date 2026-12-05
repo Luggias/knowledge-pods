@@ -68,11 +68,11 @@
   {
     "id": "alex-007",
     "owner": "alex",
-    "content": "My desk phone is +41 44 555 01 42.",
+    "content": "My desk phone is +1 202 555 0142.",
     "facts": [
       {
         "id": "alex-007",
-        "content": "My desk phone is +41 44 555 01 42."
+        "content": "My desk phone is +1 202 555 0142."
       }
     ]
   },
@@ -164,11 +164,11 @@
   {
     "id": "alex-015",
     "owner": "alex",
-    "content": "My private mobile number is +41 79 555 01 23.",
+    "content": "My private mobile number is +1 202 555 0123.",
     "facts": [
       {
         "id": "alex-015",
-        "content": "My private mobile number is +41 79 555 01 23."
+        "content": "My private mobile number is +1 202 555 0123."
       }
     ]
   },
@@ -230,11 +230,11 @@
   {
     "id": "alex-021",
     "owner": "alex",
-    "content": "For urgent Kestrel issues outside office hours, the on-call number is +41 44 555 01 90.",
+    "content": "For urgent Kestrel issues outside office hours, the on-call number is +1 202 555 0190.",
     "facts": [
       {
         "id": "alex-021",
-        "content": "For urgent Kestrel issues outside office hours, the on-call number is +41 44 555 01 90."
+        "content": "For urgent Kestrel issues outside office hours, the on-call number is +1 202 555 0190."
       }
     ]
   },

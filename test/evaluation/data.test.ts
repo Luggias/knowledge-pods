@@ -134,13 +134,18 @@ describe("the facts", () => {
   });
 
   it("use only reserved addresses and numbers", () => {
-    // Invented throughout (ADR-0033): mail and hosts under `.example`,
-    // phone numbers from the 555 01 range.
-    for (const { content } of inputs) {
-      for (const [, host] of content.matchAll(/@([a-z0-9.-]+\.[a-z]+)/g))
-        expect(host.endsWith(".example")).toBe(true);
-      for (const [number] of content.matchAll(/\+\d[\d ]{8,}/g))
-        expect(number).toContain("555 01");
+    // Invented throughout (ADR-0033): mail and hosts under `.example`
+    // (RFC 2606), phone numbers from 555-0100 to 555-0199, the range
+    // the North American numbering plan reserves for fiction.
+    const texts = [
+      ...inputs.map((input) => input.content),
+      ...facts.map((fact) => fact.content),
+    ];
+    for (const text of texts) {
+      for (const [, host] of text.matchAll(/@([a-z0-9.-]+\.[a-z]+)/g))
+        expect(host.endsWith(".example"), text).toBe(true);
+      for (const [number] of text.matchAll(/\+?\d[\d ()]{7,}\d/g))
+        expect(number, text).toMatch(/^\+1 \d{3} 555 01\d\d$/);
     }
   });
 });
@@ -166,12 +171,15 @@ describe("the labelling sheet", () => {
       const where = `row ${id}`;
       if (topic !== "") expect(scenario.topics, where).toContain(topic);
       if (about !== "") expect(["yes", "no"], where).toContain(about);
-      if (readers !== "" && readers !== "waits" && readers !== "nobody") {
-        for (const reader of readers.split(";")) {
-          expect(users, where).toContain(reader);
-          expect(reader, where).not.toBe(owner);
-        }
-      }
+      if (readers === "") continue;
+      expect(topic, `${where}: readers without a topic`).not.toBe("");
+      // `waits` fits any topic (a rule waits even where nobody reads,
+      // ADR-0029); otherwise the readers are exactly those of the topic.
+      if (readers === "waits") continue;
+      const shared = scenario.shared[owner]?.[topic] ?? [];
+      const expected = shared.length === 0 ? "nobody" : shared.join(";");
+      const sorted = readers.split(";").sort().join(";");
+      expect(sorted, where).toBe([...expected.split(";")].sort().join(";"));
     }
   });
 
@@ -205,5 +213,48 @@ describe("the secret examples", () => {
     const texts = secretExamples.map((example) => example.text);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(texts).size).toBe(texts.length);
+  });
+
+  // Checked here independently of `secrets.ts`, so that a change to its
+  // helpers cannot quietly turn a secret into a look-alike.
+  const luhn = (digits: string) =>
+    [...digits].reverse().reduce((sum, c, i) => {
+      const d = Number(c) * (i % 2 === 1 ? 2 : 1);
+      return sum + (d > 9 ? d - 9 : d);
+    }, 0) %
+      10 ===
+    0;
+  const ibanValid = (iban: string) =>
+    BigInt(
+      [...(iban.slice(4) + iban.slice(0, 4))]
+        .map((c) => (/[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c))
+        .join(""),
+    ) %
+      97n ===
+    1n;
+  const cardIn = (text: string) =>
+    (text.match(/\d[\d -]{11,22}\d/) ?? [""])[0].replace(/[ -]/g, "");
+  const ibanIn = (text: string) =>
+    (text.match(/[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4})+(?: ?[A-Z0-9]{1,3})?/) ?? [
+      "",
+    ])[0].replace(/ /g, "");
+
+  it("hold card numbers and IBANs whose checks pass", () => {
+    for (const { kind, text } of secrets) {
+      if (kind === "card number") {
+        const digits = cardIn(text);
+        expect(digits.length, text).toBeGreaterThanOrEqual(13);
+        expect(luhn(digits), text).toBe(true);
+      }
+      if (kind === "IBAN") expect(ibanValid(ibanIn(text)), text).toBe(true);
+    }
+  });
+
+  it("hold a card number and an IBAN whose checks fail", () => {
+    const failing = lookAlikes.map((example) => example.text);
+    const card = failing.find((text) => text.includes("card number"));
+    const iban = failing.find((text) => text.includes("IBAN"));
+    expect(card && luhn(cardIn(card))).toBe(false);
+    expect(iban && ibanValid(ibanIn(iban))).toBe(false);
   });
 });
