@@ -8,7 +8,7 @@ read_when:
 
 # 0059. An uncertain classification is stored with the item
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #195
