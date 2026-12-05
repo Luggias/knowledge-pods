@@ -138,7 +138,7 @@ to `/memory/private/` as waiting, without asking, and reports them,
 and removes `prov:wasDerivedFrom` from every item that stays in the
 topic, earlier versions included (ADR-0030); an
 interrupted grant whose ACL does not grant the contact yet starts again
-at step 1 on a later run, and one whose ACL grants the contact is
+at step 1 when the owner runs `kp share add` again (ADR-0054), and one whose ACL grants the contact is
 completed as this ADR says.
 
 Amendment of ADR-0054. This ADR replaces three passages under
@@ -177,7 +177,8 @@ On acceptance of this ADR, the status of ADR-0014 becomes `accepted,
 amended by ADR-0029, ADR-0044 and ADR-0057` (with ADR-0059 in the list
 if that is accepted first), that of ADR-0054
 `accepted, amended by ADR-0057`, and each replaced passage there gets a
-one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
+one-line note pointing here; both get the line "Amended by ADR-0057"
+under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
 
@@ -206,7 +207,8 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
   under both rules, nothing unreviewed stays readable.
 - Bad: one more write of the list of shared topics, and one more pass
   over the items for their source addresses, on every completion.
-- Bad: on a healthy topic, a hand edit of its ACL makes the review run
+- Bad: on a healthy topic, a hand edit of its ACL, or a later reader's
+  addition that stopped before its ACL write, makes the review run
   for a later reader; it finds nothing to ask, but it lists and reads
   the topic once more.
 
@@ -293,8 +295,9 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
   topic on the list.
 - Good: matches specification 1.5 and the owner tool as merged in
   #192 and #193.
-- Bad: on a healthy topic after a hand edit, the review runs for a
-  later reader and finds nothing.
+- Bad: on a healthy topic after a hand edit, or after a later reader's
+  addition stopped before its ACL write, the review runs for a later
+  reader and finds nothing.
 - Bad: a longer rule, with a Limit after the ACL write.
 
 ### Option 4: Keep ADR-0054's definition

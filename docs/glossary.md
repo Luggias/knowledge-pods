@@ -36,7 +36,7 @@ Terms are in alphabetical order.
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
 | Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
 | Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |
-| Review not finished | Under ADR-0054, a first reader whose run stopped after its ACL write and whose review could not ask again, for want of a terminal; reported as `review-unfinished` until the owner runs `kp share add` in a terminal. ADR-0057 (proposed) ends it for a grant whose ACL grants the contact: any run completes it | ADR-0054, ADR-0057 |
+| Review not finished | A first reader's grant still `adding` whose review has not finished (ADR-0054, specification 1.5). Stopped after its ACL write where the review cannot ask again, for want of a terminal, ADR-0054 reports it as `review-unfinished` until the owner runs `kp share add` in a terminal; ADR-0057 (proposed) ends that case for a grant whose ACL grants the WebID and every agent of the grant: any run completes it | ADR-0054, ADR-0057 (proposed) |
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
 | Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
