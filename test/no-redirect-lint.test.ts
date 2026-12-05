@@ -2,6 +2,7 @@
 // through noRedirect or with redirect "manual" written in the call.
 import { fileURLToPath } from "node:url";
 import { ESLint, Linter } from "eslint";
+import tseslint from "typescript-eslint";
 import { expect, test } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -15,8 +16,12 @@ async function ruleFor(file: string): Promise<Linter.RuleEntry | undefined> {
 
 async function refused(code: string): Promise<boolean> {
   const rule = await ruleFor("packages/owner-tool/src/share.ts");
+  // Parsed as TypeScript, as the packages are.
   const messages = new Linter({ configType: "flat" }).verify(code, [
-    { rules: { "no-restricted-syntax": rule ?? "off" } },
+    {
+      languageOptions: { parser: tseslint.parser },
+      rules: { "no-restricted-syntax": rule ?? "off" },
+    },
   ]);
   return messages.some((m) => m.ruleId === "no-restricted-syntax");
 }
@@ -35,6 +40,21 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ['session.fetch(url, { method: "HEAD", redirect: "manual" });', false],
     ['globalThis.fetch(url, { redirect: "manual" });', false],
     ["noRedirect(fetchFn)(url, { ...init, signal });", false],
+    // A spread after the flag can set it back.
+    ['fetchFn(url, { redirect: "manual", ...init });', true],
+    ['fetchFn(url, { ...init, redirect: "manual" });', false],
+    // The same fetch by other ways of calling it.
+    ['fetchFn!(url, { method: "PUT" });', true],
+    ['(fetchFn as typeof fetch)(url, { method: "PUT" });', true],
+    ['context.fetch!(url, { method: "PUT" });', true],
+    ['globalThis["fetch"](url);', true],
+    ['fetchFn.call(null, url, { redirect: "manual" });', true],
+    ["fetchFn.apply(null, [url]);", true],
+    ["fetchFn.bind(null);", true],
+    ["session.fetch.call(session, url);", true],
+    ["Reflect.apply(fetchFn, null, [url]);", true],
+    ['fetchFn!(url, { redirect: "manual" });', false],
+    ['(fetchFn as typeof fetch)(url, { redirect: "manual" });', false],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
