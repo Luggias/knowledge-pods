@@ -445,6 +445,32 @@ describe("classify: the tags of a found fact", () => {
     ]);
   });
 
+  it("drops a tag with any character but letters, digits and single spaces or hyphens", async () => {
+    const facts = await classify(
+      returning({
+        facts: [
+          {
+            ...validFact,
+            tags: [
+              "release",
+              "release\u200B\u200C\u200B",
+              "release!",
+              "planned_release",
+              "release  planned",
+              "-release",
+              "planned-release",
+            ],
+          },
+        ],
+      }),
+      input,
+    );
+
+    // Compared normalised, each would pass; stored as written, the
+    // others could carry invisible characters or more to the readers.
+    expect(facts[0]?.tags).toEqual(["release", "planned-release"]);
+  });
+
   it("compares a tag normalised, as the facts", async () => {
     const facts = await classify(
       returning({

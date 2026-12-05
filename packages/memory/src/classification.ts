@@ -94,6 +94,9 @@ const factValues = z
     (fact) => fact.occurredAt === undefined || fact.memoryType === "episodic",
   );
 
+// A tag of words only (step 4): nothing invisible or added between them.
+const plainTag = /^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*$/u;
+
 /** The values of a fact nobody could judge (ADR-0045, ADR-0046). */
 export const cautiousFact = (
   content: string,
@@ -191,10 +194,12 @@ export async function classify(
     // is a word of the fact as stored, so that it cannot carry what was
     // held back to the readers of the topic.
     const words = new Set(wordsOf(run.content));
-    const tags = fact.tags.filter((tag) => {
-      const own = wordsOf(tag);
-      return own.length > 0 && own.every((word) => words.has(word));
-    });
+    // The tag is stored as written, so it may hold nothing but its
+    // words: letters and digits, single spaces or hyphens between them.
+    const tags = fact.tags.filter(
+      (tag) =>
+        plainTag.test(tag) && wordsOf(tag).every((word) => words.has(word)),
+    );
     kept.push({
       start: run.start,
       fact: { ...fact, content: run.content, tags },
