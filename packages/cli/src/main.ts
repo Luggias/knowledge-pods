@@ -8,6 +8,7 @@ import {
   systemKeychain,
   writeCredentialsFile,
 } from "@knowledge-pods/signin";
+import { spawn } from "node:child_process";
 import { run } from "./program.js";
 import {
   fromTerminal,
@@ -15,6 +16,20 @@ import {
   readFileOrNull,
   writeFileAtomic,
 } from "./terminal.js";
+
+// The default browser opens the address; if none does, the address
+// printed is enough.
+function openUrl(url: string): void {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+        : ["xdg-open", [url]];
+  const child = spawn(command, args, { detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+}
 
 let piped: ((question: string) => Promise<string>) | null = null;
 
@@ -57,6 +72,12 @@ process.exitCode = await run(process.argv.slice(2), {
   },
   writeCredentials: writeCredentialsFile,
   signInAgent: signIn,
+  openUrl,
+  untilStopped: () =>
+    new Promise((resolve) => {
+      process.once("SIGINT", () => resolve());
+      process.once("SIGTERM", () => resolve());
+    }),
 });
 // Standard input may stay open in a script; once the command is done no
 // answer is needed, and an open stream would keep the process alive.

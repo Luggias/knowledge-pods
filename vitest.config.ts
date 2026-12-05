@@ -12,6 +12,7 @@ export default defineConfig({
       "@knowledge-pods/memory": source("memory"),
       "@knowledge-pods/memory-server": source("memory-server"),
       "@knowledge-pods/owner-tool": source("owner-tool"),
+      "@knowledge-pods/app": source("app"),
       "@knowledge-pods/cli": source("cli"),
       "@knowledge-pods/signin": source("signin"),
     },

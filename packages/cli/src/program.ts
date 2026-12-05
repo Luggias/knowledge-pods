@@ -6,6 +6,7 @@
 // --json, standard output holds one JSON object and nothing else,
 // except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
+import { startApp } from "@knowledge-pods/app";
 import {
   accountLogin,
   accountLogout,
@@ -97,6 +98,10 @@ export interface Deps {
   writeCredentials: (path: string, credentials: Credentials) => void;
   /** Signs in as the agent of a credentials file. */
   signInAgent: (path: string) => Promise<SignedIn>;
+  /** Opens an address in the default browser (`kp app`). */
+  openUrl?: (url: string) => void;
+  /** Resolves when `kp app` is to stop: on an interrupt. */
+  untilStopped?: () => Promise<void>;
 }
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
@@ -775,6 +780,37 @@ async function asOwner(
   }
 }
 
+// `kp app` (specification of the app, "Starting"; task A.1): the app's
+// server for the person of the start values, signed in with the keychain
+// credentials, until interrupted. The address carries the token and is
+// printed on standard error only.
+async function appCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const given = String(options.port);
+  const port = Number(given);
+  if (!/^\d{1,5}$/.test(given) || port < 1 || port > 65535)
+    throw new CommandError(
+      "usage",
+      "--port takes a number from 1 to 65535.",
+      2,
+    );
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  const app = await startApp({ keychain: deps.keychain, owner, kp, port });
+  try {
+    deps.err(`The app runs at ${app.server.url}`);
+    deps.err("Stop it with Ctrl-C.");
+    if (options.open !== false) deps.openUrl?.(app.server.url);
+    await (deps.untilStopped ?? (() => new Promise<void>(() => {})))();
+  } finally {
+    await app.close();
+  }
+  return { result: { status: "stopped" }, exit: 0 };
+}
+
 // `kp contact add <webid>` (specification 1.5, "Contacts"; task 4.1):
 // the profile and the default agent read without sign-in and checked
 // both ways (specification 1.3), shown, and entered after the owner
@@ -1188,6 +1224,14 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+  program
+    .command("app")
+    .description(
+      "Start the local app on 127.0.0.1 and open it in the browser (ADR-0063)",
+    )
+    .option("--port <n>", "the port on 127.0.0.1", "4280")
+    .option("--no-open", "print the address only")
+    .action(action((options) => appCommand(deps, options)));
   program
     .command("setup")
     .description(

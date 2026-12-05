@@ -2585,3 +2585,81 @@ test("kp share add with a handle that is none is a usage error that does not rep
   expect(h.out.at(-1)).not.toContain("Bad");
   await revoke(stored(h));
 });
+
+// ---- kp app (task A.1)
+
+test("kp app signs in with the keychain credentials, serves the page and the interface behind the token, and stops on an interrupt", async () => {
+  const h = await ownerWithPod();
+  const port = await freePort();
+  const opened: string[] = [];
+  const seen: { page?: Response; without?: number; withToken?: number } = {};
+  h.deps.openUrl = (url) => opened.push(url);
+  h.deps.untilStopped = async () => {
+    const url = (
+      h.err.find((l) => l.startsWith("The app runs at ")) ?? ""
+    ).slice("The app runs at ".length);
+    const token = new URL(url).hash.slice("#token=".length);
+    seen.page = await fetch(`http://127.0.0.1:${port.toString()}/`);
+    seen.without = (
+      await fetch(`http://127.0.0.1:${port.toString()}/api/me`)
+    ).status;
+    seen.withToken = (
+      await fetch(`http://127.0.0.1:${port.toString()}/api/me`, {
+        headers: { "x-kp-token": token },
+      })
+    ).status;
+  };
+
+  expect(await run(["app", "--port", port.toString()], h.deps)).toBe(0);
+  expect(opened).toEqual([
+    expect.stringMatching(
+      new RegExp(
+        `^http://127\\.0\\.0\\.1:${port.toString()}/#token=[\\w-]{43}$`,
+      ),
+    ),
+  ]);
+  expect(seen.page?.headers.get("content-security-policy")).toContain(
+    "default-src 'self'",
+  );
+  expect(seen.without).toBe(401);
+  // Behind the token; the interface's requests come with task A.2.
+  expect(seen.withToken).toBe(404);
+  // Stopped: the port is free again.
+  await expect(fetch(`http://127.0.0.1:${port.toString()}/`)).rejects.toThrow();
+  await revoke(stored(h));
+});
+
+test("kp app --no-open opens nothing, and a port in use stops it", async () => {
+  const h = await ownerWithPod();
+  const opened: string[] = [];
+  h.deps.openUrl = (url) => opened.push(url);
+  h.deps.untilStopped = () => Promise.resolve();
+  const port = await freePort();
+  expect(
+    await run(["app", "--port", port.toString(), "--no-open"], h.deps),
+  ).toBe(0);
+  expect(opened).toEqual([]);
+
+  const taken = await localServer((_, response) => response.end());
+  const busy = new URL(taken.url).port;
+  expect(await run(["app", "--port", busy, "--no-open"], h.deps)).toBe(1);
+  expect(h.err.at(-1)).toBe(
+    `Port ${busy} is in use; give another with --port.`,
+  );
+  expect(await run(["app", "--port", "70000"], h.deps)).toBe(2);
+  await taken.close();
+  await revoke(stored(h));
+});
+
+test("kp app without the owner's sign-in, or on a Pod not set up, does not start", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  h.deps.untilStopped = () => Promise.resolve();
+  expect(await run(["app", "--no-open"], h.deps)).toBe(1);
+  expect(h.err.at(-1)).toContain("Not signed in as the owner");
+
+  const bare = await ownerWithPod({ init: false });
+  bare.deps.untilStopped = () => Promise.resolve();
+  expect(await run(["app", "--no-open"], bare.deps)).toBe(1);
+  expect(bare.err.at(-1)).toContain("Run `kp init`");
+  await revoke(stored(bare));
+});

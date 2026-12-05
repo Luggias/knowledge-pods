@@ -87,7 +87,11 @@ export const notAWebId = () =>
 
 // The address book's place exists, or the command stops before it asks
 // or writes anything.
-async function placeReady(fetchFn: typeof fetch, kp: string): Promise<void> {
+/** Stops with `pod-not-set-up` unless the Pod has the app folder. */
+export async function placeReady(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<void> {
   const place = await addressBookPlace(fetchFn, kp);
   if (place.status === "pod-not-set-up")
     throw new CommandError(

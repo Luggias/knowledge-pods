@@ -7,7 +7,10 @@ const packages = {
   memory: ["core"],
   "owner-tool": ["core"],
   "memory-server": ["memory", "signin"],
-  cli: ["memory", "owner-tool", "signin"],
+  // Never memory or memory-server: it starts the memory server's
+  // executable instead (ADR-0062).
+  app: ["owner-tool", "signin"],
+  cli: ["app", "memory", "owner-tool", "signin"],
   // Node only, depends on no package of ours (ADR-0034).
   signin: [],
 };
