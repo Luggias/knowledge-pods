@@ -698,8 +698,14 @@ levels, worked out in ADR-0006:
 ## The project film (submitted 2026-12-02)
 
 The 90-second film for the Student Conference runs ahead of the
-prototype on purpose. The report and the presentation separate what it
-shows from what is built.
+prototype on purpose. ADR-0038 had planned it as cut from recordings
+of the live demo, with no prepared screen showing a function the
+prototype lacks (Amelia's condition for accepting it), and left it to
+both students to decide together what the video shows if the core
+flow did not run in the browser by 2026-11-30 (also ADR-0051). It did
+not, and Lukas and Amelia decided together that the film shows the
+vision. The report and the presentation separate what it shows from
+what is built.
 
 - Agent to agent: the film shows Jonas's agent asking Richard's agent
   directly, and Richard's agent answering only with what Richard shared.
@@ -708,11 +714,14 @@ shows from what is built.
   exchange between agents is designed for after the prototype (see
   "Decisions worth explaining", contact agents). The narration was
   chosen as the vision, knowingly.
-- Also shown but not built at the time: the classification
-  ("Remembered in Product"), the review before the first reader
-  (ADR-0014, ADR-0046), teams as groups in the topic ACL, and `recall`
-  across Pods (ADR-0017). Built and shown: `remember` into the own Pod
-  (ADR-0013) and that a private topic has no readers.
+- Also shown but not built at the time: the classification by a model
+  ("Remembered in Product"; the prototype ran the placeholder,
+  ADR-0013, ADR-0056 proposed), the review before the first reader as
+  a command (its library was built, ADR-0014, ADR-0044; the `kp share`
+  commands came on 2026-12-05), and teams as groups in the topic ACL
+  (ADR-0003, task 5.6). Built and shown: `remember` into the own Pod
+  (ADR-0013), that a private topic has no readers, and `recall` across
+  Pods through the grant directories (ADR-0004, ADR-0017).
 - The interface is animated from our design, not recorded; the opening
   shows a generic assistant, not our system.
 - All people and the company (Merrin Technologies) are fictional and
@@ -742,6 +751,10 @@ Current list:
   ADR-0056); reading a `privacy.md`
   back into the web form (ADR-0024, #65); what differs between the web
   app and the local app (ADR-0009, ADR-0028, #65).
+- The project film: ADR-0038, ADR-0051, task D.4 of the plan and the
+  film part of the demo specification still describe it as cut from
+  recordings; they are to be brought in line with the joint decision.
+  The licence of its music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
