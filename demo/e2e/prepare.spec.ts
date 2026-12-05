@@ -3,16 +3,31 @@
 // the prepared ones stored again through `remember`. No browser: run
 // with `npm run test:prepare`, which needs the local Solid server only.
 import { expect, test } from "@playwright/test";
-import { defaultAgentsOf } from "@knowledge-pods/owner-tool";
+import { parseTopicList, read } from "@knowledge-pods/core";
+import {
+  defaultAgentsOf,
+  readAddressBook,
+  readSharedTopicsList,
+  readSharingRecord,
+  readTopicAcl,
+  shareAdd,
+} from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
 import {
+  asOwner,
   prepare,
   preparedMemories,
   store,
   storedContents,
   storedItems,
+  storyTopics,
 } from "../scripts/prepare.ts";
+import { storyClassification } from "./story-classifier.ts";
+
+const kp = (name: string) => `${solidServer}${name}/knowledge-pods/`;
+const personId = (name: string) => `${solidServer}${name}/profile/card#me`;
+const agentId = (name: string) => `${kp(name)}agents/default#id`;
 
 test.describe("prepare", () => {
   // Three Pods are set up and compared on every run.
@@ -73,5 +88,81 @@ test.describe("prepare", () => {
       expect(item.topic).toBeNull();
       expect(item.confirmation).toBe("waiting");
     }
+  });
+
+  test("a classification passed in stores the prepared memories as it classifies them", async () => {
+    await prepare({ classification: storyClassification });
+    const items = await storedItems();
+    for (const item of items) {
+      expect(item.container).toBe("product");
+      expect(item.topic).toBe("product");
+      expect(item.aboutOtherPerson).toBe(true);
+    }
+  });
+
+  test("Richard's Pod has the story's topics, Jonas and Lea as contacts, and privacy.md asks only for Health", async () => {
+    await prepare();
+    await prepare();
+    const [, jonas, lea] = people;
+    await asOwner(async (fetchFn) => {
+      const url = `${kp("richard")}settings/topics.ttl`;
+      const topics = await read(fetchFn, url);
+      if (topics.status !== "ok") throw new Error(topics.status);
+      const list = parseTopicList(topics.body, url);
+      expect(list.status === "ok" ? list.topics : []).toEqual(
+        storyTopics.map(([identifier, label]) => ({
+          identifier,
+          label,
+          renamed: false,
+        })),
+      );
+      // Only the story's topic containers and private/ are left.
+      const memory = await read(fetchFn, `${kp("richard")}memory/`);
+      if (memory.status !== "ok") throw new Error(memory.status);
+      for (const gone of ["work/", "food/", "finances/"])
+        expect(memory.body).not.toContain(gone);
+
+      const privacy = await read(
+        fetchFn,
+        `${kp("richard")}settings/privacy.md`,
+      );
+      if (privacy.status !== "ok") throw new Error(privacy.status);
+      expect(privacy.body).toMatch(/always_ask:\n {2}- health\n---/);
+
+      const book = await readAddressBook(fetchFn, kp("richard"));
+      if (book.status !== "ok") throw new Error(book.status);
+      expect(
+        book.contacts.map((c) => [c.handle, c.person, c.defaultAgent]),
+      ).toEqual([
+        ["jonas", personId(jonas.pod), agentId(jonas.pod)],
+        ["lea", personId(lea.pod), agentId(lea.pod)],
+      ]);
+    });
+  });
+
+  test("the next run takes a reader's access to Product away", async () => {
+    await prepare();
+    await asOwner(async (fetchFn) => {
+      const shared = await shareAdd(fetchFn, {
+        kp: kp("richard"),
+        owner: personId("richard"),
+        topic: "product",
+        contact: { person: personId("jonas"), agents: [agentId("jonas")] },
+      });
+      expect(shared.status).toBe("shared");
+    });
+
+    await prepare();
+    await asOwner(async (fetchFn) => {
+      const record = await readSharingRecord(fetchFn, kp("richard"));
+      expect(record.status === "ok" ? record.grants : []).toEqual([]);
+      const list = await readSharedTopicsList(fetchFn, kp("richard"));
+      expect(list.status === "ok" ? list.entries : []).toEqual([]);
+      const acl = await readTopicAcl(
+        fetchFn,
+        `${kp("richard")}memory/product/`,
+      );
+      expect(acl.status).toBe("none");
+    });
   });
 });

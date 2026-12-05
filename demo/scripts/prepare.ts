@@ -10,29 +10,34 @@
 //    of `kp agent add --default` do;
 // 3. the memories in the owner's Pod are removed, the items of the last
 //    run among them;
-// 4. the prepared memories are stored again through `remember`, as the
+// 4. the owner's topics are those of the story, Product, Investors and
+//    Health, and `privacy.md` asks only for Health (no command adds or
+//    removes a topic yet);
+// 5. the other people are the owner's contacts, as `kp contact add`
+//    enters them, and their access to Product and its entry in the list
+//    of shared topics are taken away, as `kp share remove` does;
+// 6. the prepared memories are stored again through `remember`, as the
 //    owner's agent, so that their classification comes from the library.
 //
-// Not here yet, each with what it waits for: taking the readers' access
-// and the topic's entry in the list of shared topics away, as `kp share
-// remove` does (task 4.1); the film's topics Product, Investors and
-// Health (no command adds a topic yet); Jonas and Lea as Richard's
-// contacts (`kp contact add`); the readers' source lists (ADR-0055,
-// proposed). Until a model classifies (task 5.2, #67) the placeholder
-// holds every prepared memory back without a topic.
+// Not here yet: the readers' source lists (ADR-0055, proposed). Until a
+// model classifies (task 5.2, #67) the placeholder holds every prepared
+// memory back without a topic (src/classification.ts).
 import { Session } from "@inrupt/solid-client-authn-node";
-import { list, read, remove } from "@knowledge-pods/core";
+import { aclAddress, list, read, remove, write } from "@knowledge-pods/core";
+import { remember, type RememberedFact } from "@knowledge-pods/memory";
 import {
-  placeholderClassifier,
-  remember,
-  type RememberedFact,
-} from "@knowledge-pods/memory";
-import {
+  addContact,
   enterAgent,
   nameDefaultAgent,
+  readContactProfile,
   setUpPod,
+  shareRemove,
 } from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
+import {
+  classification as demoClassification,
+  type DemoClassification,
+} from "../src/classification.ts";
 import {
   account,
   answer,
@@ -46,6 +51,16 @@ import {
   type Person,
 } from "./seed.ts";
 
+/** The topics of the story, in the order the Pod shows them. */
+export const storyTopics: [identifier: string, label: string][] = [
+  ["product", "Product"],
+  ["investors", "Investors"],
+  ["health", "Health"],
+];
+
+/** The topic the story shares. */
+export const sharedTopic = "product";
+
 /** The memories that are in the owner's Pod before a run (step 3 of the story). */
 export const preparedMemories = [
   "Jonas takes over the backend from Monday",
@@ -53,6 +68,7 @@ export const preparedMemories = [
 ];
 
 const json = { "content-type": "application/json" };
+const turtle = "text/turtle";
 const pod = (person: Person) => `${solidServer}${person.pod}/`;
 const appFolder = (person: Person) => `${pod(person)}knowledge-pods/`;
 const personId = (person: Person) => `${pod(person)}profile/card#me`;
@@ -255,6 +271,7 @@ async function rememberAll(
   own: Controls,
   owner: Person,
   contents: readonly string[],
+  classification: DemoClassification,
 ): Promise<RememberedFact[]> {
   return signedIn(token, own, agentId(owner), async (fetchFn) => {
     const facts: RememberedFact[] = [];
@@ -264,10 +281,8 @@ async function rememberAll(
           fetch: fetchFn,
           appFolder: appFolder(owner),
           agent: agentId(owner),
-          // Until task 5.2 no classification is configured, which the
-          // memory server reports as a mismatch (specification 1.4).
-          classifier: placeholderClassifier,
-          classifierMismatch: true,
+          classifier: classification.classifier,
+          classifierMismatch: classification.classifierMismatch,
         },
         content,
       );
@@ -280,26 +295,157 @@ async function rememberAll(
 }
 
 /** Stores a memory as the owner's agent, as step 1 of the story does. */
-export async function store(content: string): Promise<RememberedFact[]> {
+export async function store(
+  content: string,
+  classification: DemoClassification = demoClassification,
+): Promise<RememberedFact[]> {
   const [owner] = people;
   return withAccount(owner, (token, own) =>
-    rememberAll(token, own, owner, [content]),
+    rememberAll(token, own, owner, [content], classification),
   );
+}
+
+/** Runs `work` signed in as the owner, the person (for the tests). */
+export async function asOwner<T>(
+  work: (fetchFn: typeof fetch) => Promise<T>,
+): Promise<T> {
+  const [owner] = people;
+  return withAccount(owner, (token, own) =>
+    signedIn(token, own, personId(owner), work),
+  );
+}
+
+// The story's topics in the owner's Pod (step 4). `privacy.md` first, so
+// that it never names a topic the list lacks; a topic's container before
+// its entry, and a removed topic loses its container before its entry
+// (ADR-0024). A topic container to remove is empty: the memories are
+// removed before.
+async function setStoryTopics(
+  fetchFn: typeof fetch,
+  owner: Person,
+): Promise<void> {
+  const kp = appFolder(owner);
+  const stop = (at: string, status: string): never => {
+    throw new Error(`Setting the story's topics stopped at ${at} (${status}).`);
+  };
+  const keep = storyTopics.map(([identifier]) => identifier);
+
+  const privacyUrl = `${kp}settings/privacy.md`;
+  const privacy = await read(fetchFn, privacyUrl);
+  if (privacy.status !== "ok") return stop(privacyUrl, privacy.status);
+  const asked = privacy.body.replace(
+    /^always_ask:(?:[^\n]*)(?:\n {2}- [^\n]*)*$/m,
+    "always_ask:\n  - health",
+  );
+  if (asked !== privacy.body) {
+    const written = await write(fetchFn, privacyUrl, asked, {
+      contentType: "text/markdown",
+      ...(privacy.etag === null ? {} : { ifMatch: privacy.etag }),
+    });
+    if (written.status !== "written") return stop(privacyUrl, written.status);
+  }
+
+  for (const topic of keep) {
+    const url = `${kp}memory/${topic}/`;
+    const there = await aclAddress(fetchFn, url);
+    if (there.status !== "not-found") continue;
+    const made = await write(fetchFn, url, "", { contentType: turtle });
+    if (made.status !== "written") return stop(url, made.status);
+  }
+
+  const memory = `${kp}memory/`;
+  const containers = await list(fetchFn, memory);
+  if (containers.status !== "ok") return stop(memory, containers.status);
+  for (const url of containers.members) {
+    const topic = url.slice(memory.length, -1);
+    if (!url.endsWith("/") || topic === "private" || keep.includes(topic))
+      continue;
+    const gone = await remove(fetchFn, url);
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      return stop(url, gone.status);
+  }
+
+  const listUrl = `${kp}settings/topics.ttl`;
+  const before = await read(fetchFn, listUrl);
+  if (before.status !== "ok") return stop(listUrl, before.status);
+  const body = [
+    "@prefix kp: <https://knowledge-pods.example/vocab#>.",
+    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>.",
+    "",
+    ...storyTopics.map(
+      ([identifier, label]) =>
+        `<#${identifier}> a kp:Topic; kp:topicIdentifier "${identifier}"; rdfs:label "${label}".`,
+    ),
+    "",
+  ].join("\n");
+  if (before.body === body) return;
+  const listed = await write(fetchFn, listUrl, body, {
+    contentType: turtle,
+    ...(before.etag === null ? {} : { ifMatch: before.etag }),
+  });
+  if (listed.status !== "written") return stop(listUrl, listed.status);
+}
+
+// The other people as the owner's contacts, with the default agent their
+// profile names, and their access to the shared topic taken away
+// (step 5). Both can run again: a contact entered is left, and a
+// removal without a grant only puts the ACL and the directories right.
+async function resetReaders(
+  fetchFn: typeof fetch,
+  owner: Person,
+  readers: readonly Person[],
+): Promise<void> {
+  for (const reader of readers) {
+    const person = personId(reader);
+    const profile = await readContactProfile(fetch, person);
+    if (profile.status !== "ok")
+      throw new Error(
+        `Reading the profile of ${reader.pod} failed (${profile.status}).`,
+      );
+    const added = await addContact(fetchFn, {
+      kp: appFolder(owner),
+      contact: {
+        handle: reader.pod,
+        name: profile.name,
+        person,
+        defaultAgent: profile.defaultAgent,
+      },
+    });
+    if (added.status !== "added" && added.status !== "exists")
+      throw new Error(
+        `Entering ${reader.pod} as a contact failed (${added.status}).`,
+      );
+    const removed = await shareRemove(fetchFn, {
+      kp: appFolder(owner),
+      owner: personId(owner),
+      topic: sharedTopic,
+      contact: { person, agents: [profile.defaultAgent] },
+    });
+    if (removed.status !== "removed")
+      throw new Error(
+        `Taking ${reader.pod}'s access to ${sharedTopic} away stopped at ${removed.at} (${removed.reason}).`,
+      );
+  }
 }
 
 /**
  * Prepares the Pods of seed.json for a run; the first person is the
  * owner whose memory the story starts from. Safe to run again: the
- * layout is left as it is, the memories are removed and stored anew.
+ * layout, the story's topics and the contacts are left as they are,
+ * the readers' access to Product is taken away, and the memories are
+ * removed and stored anew, classified by `options.classification`
+ * (the demo's own when left out).
  */
-export async function prepare(): Promise<{
+export async function prepare(
+  options: { classification?: DemoClassification } = {},
+): Promise<{
   removed: number;
   stored: RememberedFact[];
 }> {
   await seed();
   for (const person of people) await layout(person);
 
-  const [owner] = people;
+  const [owner, ...readers] = people;
   return withAccount(owner, async (token, own) => {
     const removed = await signedIn(
       token,
@@ -312,10 +458,18 @@ export async function prepare(): Promise<{
           if (gone.status !== "deleted" && gone.status !== "not-found")
             throw new Error(`Removing ${address} failed (${gone.status}).`);
         }
+        await setStoryTopics(fetchFn, owner);
+        await resetReaders(fetchFn, owner, readers);
         return addresses.length;
       },
     );
-    const stored = await rememberAll(token, own, owner, preparedMemories);
+    const stored = await rememberAll(
+      token,
+      own,
+      owner,
+      preparedMemories,
+      options.classification ?? demoClassification,
+    );
     return { removed, stored };
   });
 }
