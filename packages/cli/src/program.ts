@@ -1118,6 +1118,20 @@ const failedMessages: Record<string, string> = {
 };
 
 function stopError(stop: ShareStop, retry?: string): CliError {
+  const error = stopErrorOf(stop, retry);
+  // The second look stopped after the owner's answers (specification
+  // 1.5): the items not kept private yet, and how to finish each.
+  const left = stop.notKeptPrivate ?? [];
+  if (left.length === 0) return error;
+  return new CliError(
+    error.code,
+    `${error.message} You answered keep private for ${left.join(", ")}; run kp item keep-private <id> for each before kp share add again.`,
+    error.exit,
+    { ...error.extra, items: left },
+  );
+}
+
+function stopErrorOf(stop: ShareStop, retry?: string): CliError {
   const reason = stop.reason.split(" ")[0] ?? stop.reason;
   // A missing topic list or list of shared topics: kp init did not
   // finish, though /knowledge-pods/ may be there.

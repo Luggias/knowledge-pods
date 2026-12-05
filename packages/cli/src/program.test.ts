@@ -2298,6 +2298,37 @@ test("kp share add without a terminal, continuing a review with another reader, 
   await revoke(stored(h));
 });
 
+test("kp share add names the items a stopped second look did not keep private, with the command that does", async () => {
+  const { h } = await ownerWithContact({ answers: ["k"] });
+  const { released } = await reviewStoppedForAmelia(h);
+  // Something else lies at the item's place in /memory/private/: the
+  // move stops there, after the owner's answer.
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(
+      `${kpOf(h)}memory/private/${itemFileName(released)}`,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/ld+json" },
+        body: JSON.stringify({ "@id": "", note: "Something else." }),
+      },
+    );
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+
+  expect(await run(shareBob, h.deps)).toBe(1);
+  const failed = lastJson(h) as {
+    error: { code: string; message: string; items: string[] };
+  };
+  expect(failed.error.code).toBe("target-exists");
+  expect(failed.error.items).toEqual([released]);
+  expect(failed.error.message).toContain("kp item keep-private <id>");
+  await revoke(stored(h));
+});
+
 test("kp share add refuses role agents, a missing choice, an unknown contact and an unknown topic", async () => {
   const { h } = await ownerWithContact();
   const add = (...rest: string[]) =>

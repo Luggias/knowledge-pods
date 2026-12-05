@@ -944,18 +944,25 @@ async function secondLook(
   );
   // Every release is taken back before anything moves: a run that stops
   // in a move leaves items the review asks about again, never a released
-  // one the ACL would grant (fail closed).
-  const unreleased: StoredItem[] = [];
-  for (const s of released.filter(
+  // one the ACL would grant (fail closed). A stop names every item whose
+  // keep private did not finish, since the next run may not ask again
+  // (an item that meets no rule, a stop before its release was taken).
+  const declined = released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
-  )) {
+  );
+  const unfinished = (stop: ShareStop, rest: StoredItem[]): ShareStop => ({
+    ...stop,
+    notKeptPrivate: rest.map((s) => s.item.identifier).sort(),
+  });
+  const unreleased: StoredItem[] = [];
+  for (const s of declined) {
     const taken = await unrelease(fetchFn, s);
-    if ("status" in taken) return taken;
+    if ("status" in taken) return unfinished(taken, declined);
     unreleased.push(taken);
   }
-  for (const s of unreleased) {
+  for (const [i, s] of unreleased.entries()) {
     const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
-    if (moved.status !== "moved") return moved;
+    if (moved.status !== "moved") return unfinished(moved, unreleased.slice(i));
     result.keptPrivate += 1;
   }
   return null;

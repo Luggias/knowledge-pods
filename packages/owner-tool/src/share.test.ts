@@ -2428,13 +2428,17 @@ test("every item kept private on the second look loses its release before any of
       [second]: "keep-private" as const,
     });
 
-  // The first move stops at its delete, before the other one starts.
+  // The first move stops at its delete, before the other one starts:
+  // the stop names both, neither move finished.
   expect(
     await shareAdd(
       stoppingAt(sessions.owner.fetch, deleting("memory/food/")()),
       { ...target(kp, bob), recheck },
     ),
-  ).toMatchObject({ status: "stopped" });
+  ).toMatchObject({
+    status: "stopped",
+    notKeptPrivate: [first, second].sort(),
+  });
   // Neither is released now: the review asks about both.
   expect(
     await shareAdd(sessions.owner.fetch, { ...target(kp, bob), recheck }),
@@ -2442,6 +2446,19 @@ test("every item kept private on the second look loses its release before any of
     status: "decision-needed",
     items: [first, second, open].sort(),
   });
+});
+
+test("a stop while the second look takes back the releases names every item answered keep private", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+
+  expect(
+    await shareAdd(stoppingAt(sessions.owner.fetch, put("memory/food/")()), {
+      ...target(kp, bob),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+      recheck: () => Promise.resolve({ [released]: "keep-private" as const }),
+    }),
+  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
 });
 
 test("a new reader whose topic entry already misses another reader gets the look naming every reader", async () => {
