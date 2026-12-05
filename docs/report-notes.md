@@ -674,20 +674,24 @@ levels, worked out in ADR-0006:
   tested; a hosted provider receives what the classification is given
   and may keep it.
 - The hosted models of the evaluation (ADR-0060, proposed; #198; Lukas,
-  2026-11-29 and 2026-11-30, Amelia's agreement on the cost still
-  needed): B's agent answers on Claude Sonnet 5.5, the same model in
+  2026-11-29, 2026-11-30 and 2026-12-05, Amelia's agreement on the cost
+  still needed): B's agent answers on Claude Sonnet 5.5, the same model in
   every condition with no fallback, so that the differences between
   conditions stay fair; the judge, through the Message Batches API at
   half the price, and the writing of the scenarios run on Claude Opus
   5.5; the classifier stays the local model of ADR-0056. The evaluation
   is the students' own experiment, so its models say nothing about the
-  model a user configures. Cost: about 30 USD once at the list prices of
-  2026-11-03 (B's agent about 21 USD before its thinking tokens, the
-  judge about 10 USD, the scenarios under 1 USD); a pilot measures the
-  real token counts before both students agree to the full spend (the
-  pilot and the scenarios together under 2 USD); a cap of 50 USD once
-  whose margin covers repeating some runs and the error of the estimate,
-  not a full second evaluation. Spend is also bounded by a key of the
+  model a user configures. Cost: about 38 to 49 USD once at the list
+  prices of 2026-11-03 (B's agent about 21 USD, its thinking at effort
+  `medium` about 6 to 17 USD, the condition with the full history about
+  1 USD when cached, the judge about 10 USD, the scenarios under 1 USD);
+  Amelia's review found that at the default effort `high` the thinking
+  alone would push it to 42 to 64 USD. A cap of 50 USD once, agreed by
+  accepting the ADR; a pilot measures the real token counts (the pilot
+  and the scenarios together under 2 USD), and if it projects more than
+  the cap, a ladder fixed in advance takes over (effort `low`, then no
+  thinking, then four runs instead of five), so that no second
+  agreement is needed during phase 5. Spend is also bounded by a key of the
   evaluation's own with a spend limit at the provider (the scripts stop
   if any `ANTHROPIC_` variable is set), a cost counter in code on the
   one machine that makes every paid call, which sends nothing whose
@@ -702,7 +706,7 @@ levels, worked out in ADR-0006:
   may hide the effect of sharing), a hosted free tier (rate limits,
   terms and models that may change between runs), all on Opus 5.5 (about
   53 USD, above the cap, while a stronger agent lifts every condition
-  alike), all on Sonnet 5.5 (about 25 USD, a weaker judge), a judge of
+  alike), all on Sonnet 5.5 (about 26 USD, a weaker judge), a judge of
   another provider (a second key, a second SDK, more cost), B's agent
   without thinking (a weaker agent), choosing the judge after the 30
   hand scores (Lukas fixed it now), raising the cap after the pilot, the
@@ -712,9 +716,13 @@ levels, worked out in ADR-0006:
   provider can change or retire; the utility result is that of a strong
   hosted agent; the judge is fixed before its agreement is known, and if
   it agrees poorly with the 30 hand scores, both students decide again
-  what follows, with no threshold set in advance; everything the agent
-  and the judge are given leaves the machine, acceptable only because it
-  is invented.
+  what follows, with no threshold set in advance; the agent and the
+  judge are one family of models and the judge's model writes the
+  scenarios, so a preference of the judge would be the same in every
+  condition, which the 30 hand scores cannot show; the judge's leak
+  marks are never checked by hand; a step of the ladder, if taken,
+  weakens the agent or the sample; everything the agent and the judge
+  are given leaves the machine, acceptable only because it is invented.
 
 ## Rejected alternatives worth a sentence
 

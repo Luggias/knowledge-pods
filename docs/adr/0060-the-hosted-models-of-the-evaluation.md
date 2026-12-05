@@ -1,5 +1,5 @@
 ---
-summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; estimated at about 30 USD once before B's agent's thinking, which a pilot measures before both students agree to the full spend (the pilot and the writing of the scenarios together under 2 USD), capped at 50 USD once; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
+summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; B's agent thinks at effort `medium`, fixed before the pilot; estimated at about 38 to 49 USD once with that thinking assumed (about 31 USD without it), capped at 50 USD once, which accepting this ADR agrees to; a pilot measures the token counts, and if it projects more than the cap, a ladder agreed now (effort `low`, then no thinking, then four runs instead of five) fits the spend in without a new agreement; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
 read_when:
   - Building or running the evaluation (plan task 5.4), its scenarios, the answers of B's agent or the judge.
   - Spending money on a model for the evaluation, or checking its cost.
@@ -82,6 +82,9 @@ How the spend is agreed:
 - A pilot measures the token counts, both students re-estimate and
   agree within the cap
 - A pilot, a re-estimate, and the cap raised to fit it
+- A pilot measures the token counts, and a ladder agreed now (lower
+  effort, then no thinking, then fewer runs) fits the full spend into
+  the cap without a new agreement (Amelia, review of #209)
 
 What bounds the spend:
 
@@ -106,23 +109,25 @@ Where the evaluation's scripts and the SDK live:
 
 Chosen options: "All hosted, besides the classifier" with "B's agent
 on Claude Sonnet 5.5, the judge and the writing of the scenarios on
-Claude Opus 5.5", B's agent with thinking, the judge fixed now, a pilot
-before the agreement within the cap, a key of its own with a spend
+Claude Opus 5.5", B's agent with thinking at effort `medium`, the judge
+fixed now, a pilot with a ladder agreed now that fits the spend into
+the cap (Lukas, 2026-12-05), a key of its own with a spend
 limit, a cost counter and a turn cap, the official Anthropic TypeScript
 SDK, in a folder of its own outside the npm workspace, because it gives
 answers and scores strong enough for the comparison to mean something,
 fits the five runs into phase 5, keeps B's agent the same in every
-condition, costs a small sum once that both students agree to on
-measured numbers and that a bug cannot exceed, and keeps the provider
-SDK out of the product.
+condition, costs a small sum once that both students agree to now and
+that neither a bug nor the pilot's figures can push past the cap, and
+keeps the provider SDK out of the product.
 
 Models:
 
 - B's agent answers the utility questions through `recall` on Claude
   Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition
   of ADR-0043, the questions on B's own memory included, with no
-  fallback to another model. The model that actually served each
-  answer, as the provider reports it, is stored with the answer.
+  fallback to another model: the request sends no `fallbacks`. The
+  model that actually served each answer, as the provider reports it,
+  is stored with the answer.
 - The judge runs on Claude Opus 5.5 (`claude-opus-5-5`) through the
   Message Batches API, at half the price. B's agent is called
   directly, since it runs tool calls over several turns.
@@ -130,8 +135,12 @@ Models:
   (`claude-opus-5-5`).
 - The classifier is the model of ADR-0056, unchanged: a local
   `qwen3:14b` through Ollama, thinking switched off.
-- The effort and thinking settings of each role are fixed before run 1,
-  B's agent with thinking on; they are stored with the results.
+- The effort and thinking settings of each role are fixed before the
+  pilot: B's agent with thinking on at effort `medium` (Lukas,
+  2026-12-05), the judge with about 400 thinking tokens. They change
+  only by the ladder under "Cost" and are stored with the results.
+- The judge does not see the condition an answer comes from, and the
+  order of the answers in a batch is shuffled.
 - The judge is still checked against the 30 answers scored by hand,
   as ADR-0043 says.
 - The utility runs use the local Solid server (ADR-0021), so no hosted
@@ -140,38 +149,54 @@ Models:
 Answers:
 
 - B's agent takes at most a fixed number of turns per answer (for
-  example 8). The number is fixed before run 1, the same in every
+  example 8). The number is fixed before the pilot, the same in every
   condition, and stored with the results.
 - An answer cut off by the turn cap or by the output limit
   (`max_tokens`), or refused by the model, counts as incorrect.
+  Refusals are counted per condition and reported apart.
 - A call that fails at the provider even after its retries is run
   again and never scored as incorrect; that it was run again is stored
   with the results.
 
 Cost:
 
-- Estimated at about 30 USD once, at the list prices of 2026-11-03
-  (Claude Opus 5.5 4 USD per million input tokens and 20 USD per
-  million output tokens, Claude Sonnet 5.5 2 and 10, the Message
-  Batches API half of that):
+- Estimated at about 38 to 49 USD once, at the list prices of
+  2026-11-03 (Claude Opus 5.5 4 USD per million input tokens and 20
+  USD per million output tokens, Claude Sonnet 5.5 2 and 10, the
+  Message Batches API half of that); about 31 USD without B's agent's
+  thinking:
   - B's agent about 21 USD at full price: about 1,100 answers of about
-    8,000 input and 300 output tokens each, over several calls. Its
-    thinking tokens, billed as output, are not in this figure: they
-    are unknown until the pilot, and so is the size of the condition
-    with the full history.
+    8,000 input and 300 output tokens each, over several calls.
+  - B's agent's thinking, billed as output, at effort `medium`: about
+    500 to 1,500 thinking tokens per answer assumed, about 6 to 17 USD.
+    At the default effort `high`, 1,000 to 3,000 would add 11 to 33
+    USD, 42 to 64 USD in all (Amelia, review of #209).
+  - The condition with the full history (about 250 of the 1,100
+    answers) sends A's history of 100 to 150 facts, about 5,000 to
+    7,500 tokens at about 50 tokens a fact, with every call: about 4
+    to 6 million input tokens over about three calls per answer, about
+    1 USD when the history is cached at 0.1 times the input price, 8
+    to 11 USD when it is not. Both counts per fact and calls per
+    answer are assumptions the pilot measures.
   - The judge about 10 USD through the Message Batches API: about
     1,100 calls of about 1,500 input and 200 output tokens each, and
     about 400 thinking tokens each assumed.
   - The writing of the scenarios under 1 USD.
   - Prompt caching of the prefix the calls share (instructions, tool
-    definitions, A's full history) can lower it.
-- The writing of the scenarios (task 5.4a) and a pilot come first,
-  together under 2 USD; both students agree to these small spends when
-  they accept this ADR. The pilot is a few answers per condition that
-  measure the real token counts, the thinking tokens of B's agent and
-  the size of the condition with the full history among them. Both
-  students then estimate again and agree to the full spend before it
-  starts, and the prices are checked again before spending.
+    definitions, A's full history) is assumed for the history and can
+    lower the rest.
+- Accepting this ADR is both students' agreement to spend up to the
+  cap. The writing of the scenarios (task 5.4a) and a pilot come
+  first, together under 2 USD. The pilot is a few answers per
+  condition that measure the real token counts, the thinking tokens of
+  B's agent and the size of the condition with the full history among
+  them, and projects the full spend; the prices are checked again
+  before spending.
+- If the pilot projects more than the cap, the evaluation takes these
+  steps, in this order, until the projection fits, without a new
+  agreement: B's agent at effort `low`; then B's agent without
+  thinking; then four runs instead of five. The step taken is stored
+  with the results and named in the report.
 - The cap is 50 USD once, the writing of the scenarios and the pilot
   included. Its margin above the estimate covers repeating some runs
   and the error of the estimate, not a full second evaluation, which
@@ -181,6 +206,9 @@ What bounds the spend:
 
 - The evaluation uses a key of its own, used for nothing else, with a
   spend limit of 50 USD at the provider where the account offers one.
+  The hard bound is prepaid credit of at most 50 USD with automatic
+  reload off; whose account and card carry it is recorded when the key
+  is made (task 5.4a, #117).
 - A cost counter in the evaluation code sums the `usage` of every
   response at the list prices and stops the evaluation at 50 USD, so
   the cap holds where the account offers no spend limit. Its total
@@ -303,16 +331,19 @@ else in ADR-0043 changes.
   model on long histories.
 - Good: the classification is measured on the setup the project
   documents (ADR-0056).
-- Good: both students agree to the full spend on measured token
-  counts, not on a guess.
+- Good: both students agree once, now, to a cap; the pilot's measured
+  token counts pick a step of the ladder, so no second agreement is
+  needed during phase 5.
 - Good: a loop of tool calls or a bug that repeats calls cannot spend
   more than the turn cap, the cost counter and the spend limit allow,
   and a key used for nothing else shows the evaluation's spend alone.
 - Good: the SDK never enters the workspace's lock file, and the lint
   rule keeps it out of the product.
-- Bad: about 30 USD once before B's agent's thinking, up to 50 USD,
-  which needs both students' agreement before any spend; the pilot
-  adds a step before run 1.
+- Bad: about 38 to 49 USD once, up to 50 USD; the pilot adds a step
+  before run 1.
+- Bad: if the pilot projects above the cap, B's agent thinks less or
+  not at all, or the evaluation has four runs instead of five; the
+  results are then those of a weaker agent or a smaller sample.
 - Bad: everything B's agent and the judge are given leaves the
   machine: the scenarios, the questions, what `recall` returns, A's full
   history, the answers and the labelled facts; the provider may keep
@@ -351,9 +382,21 @@ else in ADR-0043 changes.
   known. The agreement is reported as ADR-0043 says. If the judge
   agrees poorly with the 30 hand scores, both students decide again
   what follows; no threshold is set in advance.
-- The estimate leaves out the thinking tokens of B's agent until the
-  pilot; the pilot measures a few answers, so the full run can still
-  differ. The cost counter and the cap bound it.
+- The thinking tokens of B's agent and the size of the condition with
+  the full history are assumed until the pilot; the pilot measures a
+  few answers, so the full run can still differ. The cost counter and
+  the cap bound it; a run that the counter stops is reported as not
+  finished.
+- B's agent and the judge come from one family of models, and the
+  scenarios are written by the judge's model. A judge that prefers its
+  own family, or the wording of scenarios it wrote, does so in every
+  condition alike; the 30 hand scores show whether it agrees with
+  people, not whether such a bias is the same across conditions.
+- The leak marks of the judge are never checked by hand; only its
+  correct-or-not scores are, against the 30 hand scores.
+- A batch of the Message Batches API can take up to 24 hours, and
+  phase 5 leaves about three days for five runs; a slow batch can
+  delay the last runs.
 - The cost counter counts at the list prices from the usage the
   provider reports. A price that changes between the check and the
   bill, a paid call made from a second machine against the rule above,
@@ -380,7 +423,12 @@ else in ADR-0043 changes.
   (ADR-0026). Condition: task 5.4a, the first task that calls the SDK.
 - `.env.example` names `ANTHROPIC_API_KEY` "for evaluation"; that
   comment is corrected to `KP_EVALUATION_KEY` in the PR that adds the
-  evaluation's scripts. Condition: the same PR.
+  evaluation's scripts, and `MONTHLY_BUDGET_CENTS`, which nothing
+  reads, is removed, since the cost counter's cap is this ADR's 50 USD.
+  Condition: the same PR.
+- The plan's tasks 5.4a and 5.4d name the pilot, the cost counter and
+  the check of the key's variables as conditions of done. Condition:
+  this ADR accepted.
 
 ### Not verified
 
@@ -392,6 +440,9 @@ else in ADR-0043 changes.
   (#120).
 - That Claude Sonnet 5.5 calls `recall` reliably over several turns
   in every condition (#120).
+- The provider's terms on keeping and training on what is sent
+  through the API: not read for this ADR; checked before the first
+  paid call (task 5.4a, #117).
 
 ## Pros and cons of the options
 
@@ -420,7 +471,8 @@ else in ADR-0043 changes.
 
 - Good: the strongest answers and scores; fast enough for five runs;
   the classifier stays the documented local one.
-- Bad: a cost of about 30 USD once and more; everything the agent and
+- Bad: a cost of about 31 USD once before B's agent's thinking, and
+  more with it; everything the agent and
   the judge are given leaves the machine; the results depend on hosted
   models the project does not control.
 
@@ -438,7 +490,8 @@ else in ADR-0043 changes.
 
 - Good: the strongest model where an error falls on the measurement
   (the judge) and on the data (the scenarios); a cheaper model where
-  the answers are many (B's agent); about 30 USD.
+  the answers are many (B's agent); about 31 USD before B's agent's
+  thinking.
 - Bad: B's agent is not the strongest model; the agent and the judge
   are different models of one family.
 
@@ -453,7 +506,7 @@ else in ADR-0043 changes.
 
 ### Option C: all on Claude Sonnet 5.5
 
-- Good: the cheapest hosted mix, about 25 USD.
+- Good: the cheapest hosted mix, about 26 USD.
 - Bad: a weaker judge, whose errors are the measurement's errors; it
   saves about 5 USD against Option A.
 
@@ -461,15 +514,18 @@ else in ADR-0043 changes.
 
 - Good: a judge that does not share the family of B's agent, so it
   cannot prefer its own family's answers.
-- Bad: a second key, a second SDK and more cost; the preference it
-  would avoid is checked by the 30 hand scores anyway.
+- Bad: a second key, a second SDK and more cost, not estimated; the
+  30 hand scores show how well a judge of the same family agrees with
+  people, though not whether its preference is the same in every
+  condition, which this option would avoid.
 
 ### B's agent with thinking
 
 - Good: the model as it runs by default, stronger over several turns
   of tool calls.
 - Bad: its thinking tokens are billed as output and unknown until the
-  pilot.
+  pilot; at the default effort `high` the estimate can pass the cap, so
+  the effort is fixed at `medium` (Decision outcome).
 
 ### B's agent without thinking
 
@@ -508,6 +564,15 @@ else in ADR-0043 changes.
 - Good: the evaluation never stops for lack of budget.
 - Bad: the cap no longer bounds anything set in advance; the spend
   follows the estimate, whatever it is.
+
+### A pilot and a ladder agreed now
+
+- Good: the cap holds, and the pilot's figures decide the step without
+  a second agreement during phase 5, when there is no time for one.
+- Good: the order of the steps is fixed before any result exists, so
+  no step is chosen by what it does to the results.
+- Bad: if the pilot projects above the cap, the results are those of
+  an agent that thinks less, or of four runs.
 
 ### The students' agreement only
 
