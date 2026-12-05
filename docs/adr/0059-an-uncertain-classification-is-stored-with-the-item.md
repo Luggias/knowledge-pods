@@ -95,8 +95,9 @@ written.
   ADR-0041), as `sensitivity` and `confidence` do. No tool takes the
   value as input; only `remember` sets it; `promote`, a move and a
   rename carry it; no tool clears it.
-- The key is optional. An item without it counts as not uncertain.
-  Items written before this ADR carry none and are not migrated. Items
+- The key is optional. An item without it counts as not uncertain; an
+  item with a value that is not recognised counts as uncertain. Items
+  written before this ADR carry none and are not migrated. Items
   entered by hand are not classified and carry none either.
 - A `privacy.md` that `remember` could not read (`privacy-unusable`)
   is not stored: the review reads `privacy.md` itself when it runs, so
@@ -166,7 +167,9 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   every item carries the value, and a topic filled in that time is
   listed in full when it gets its first reader. The demo's prepare
   script (`demo/scripts/prepare.ts`) passes `classifierMismatch` as
-  true, a hard-coded value, so every demo item would carry it.
+  true, a hard-coded value, so every demo item would carry it. Until
+  then the review lists the whole topic, the drawback for which option
+  3 is rejected; the demo reset (Later steps) ends it for the demo.
 - Bad: an item without the value counts as not uncertain, so rule 3
   fails open where the value is missing (Limits); the other stored
   values have the same weakness.
@@ -196,14 +199,16 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 Condition for each: this ADR accepted.
 
-- Specification 1.1: the optional key (absent means not uncertain),
+- Specification 1.1: the optional key (absent means not uncertain, a
+  value that is not recognised means uncertain),
   with its name, type and values, and an example; marked as an
   Assumption until a student settles it (`docs/agents/documentation.md`,
   "Who does what").
 - Specification 1.4: `remember` writes the value (steps 3 and 5), rule
   3 as amended for `remember` and `promote`, and the reasons of the
-  check; the transition that stores a close call as confidence 0
-  (Option 4, #210) is removed.
+  check; the transition that stores a close call, and an item written
+  during a `classifier-mismatch`, as confidence 0 (Option 4, #210) is
+  removed.
 - Specification 1.1, invariant 2: a move and a rename carry the value,
   as they carry `sensitivity`; the owner tool's moves (`kp item move`,
   the rename of ADR-0041) keep it, and an unknown key is handled as
@@ -218,7 +223,8 @@ Condition for each: this ADR accepted.
   into a topic without readers with an uncertain classification (a
   close call from a stub classifier, and a `classifier-mismatch`) is
   listed by the review and moved by its last step; an item without
-  the value is not listed on its account; `promote` into a topic with
+  the value is not listed on its account; an item with a value that is
+  not recognised is listed; `promote` into a topic with
   readers holds such an item back. The comment at the top of
   `packages/core/src/rules.ts` that calls the question open (#195)
   follows.
@@ -230,7 +236,7 @@ Condition for each: this ADR accepted.
   5.2 (#115) done.
 - ADR-0057 (proposed) names this gap in its Limits. Its Limit "The
   rules reach only what the items store" stays; its example "(an
-  uncertain classification)" points to this ADR (done in #202).
+  uncertain classification)" points to this ADR (added by #202).
 - The plan (`docs/plan/prototype.md`) lists the work resting on this
   ADR under "Blocked by" (#195) until it is accepted.
 
@@ -243,6 +249,12 @@ Condition for each: this ADR accepted.
   with 5.2. #210 (proposed) answers it with `secondTopic` and the
   reason `close-call`; whichever of #208 and #210 merges second updates
   this point.
+
+### Not verified
+
+- How long items without the mark can be written during a
+  `classifier-mismatch` depends on when `kp init` writes the endpoint
+  and model into the Pod (ADR-0056, #115).
 
 ## Pros and cons of the options
 
@@ -292,7 +304,8 @@ Rejected because a review that lists everything is read by nobody.
 - Bad: it cannot tell the cause (a close call, a mismatch).
 
 Rejected because it hides a fact in another value. Specification 1.4
-uses it as a transition for a close call until the key is specified,
+uses it as a transition for a close call, and for an item written
+during a `classifier-mismatch`, until the key is specified,
 written and read (task 5.2, #115; #210); items written then keep
 confidence 0 and still meet rule 3.
 

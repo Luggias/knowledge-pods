@@ -688,7 +688,8 @@ levels, worked out in ADR-0006:
   the evaluation and the memory card read as the classifier's estimate).
   Lukas chose to store the value and, after a fresh review of the ADR,
   to put it inside rule 3 of ADR-0014, so that every "meets a rule"
-  elsewhere holds without an edit; Amelia decides in her review. Earlier
+  elsewhere holds without an edit; Amelia agreed with it in her review
+  (option 1 with option a). Earlier
   items are not migrated (no live users; the demo data is reset), and an
   item without the value counts as not uncertain. Lukas also confirmed
   the rules the author had derived: the value is stored in topics
@@ -696,7 +697,9 @@ levels, worked out in ADR-0006:
   `promote`. Limits to state: the value records only what `remember`
   saw, a classifier that errs without failing the validation leaves
   none, and a reader of a released item sees that its classification was
-  uncertain.
+  uncertain; an agent with Write on `memory/` can remove the mark (#191);
+  until the key is built, specification 1.4 stores a close call and an
+  item written during a `classifier-mismatch` as confidence 0 (#210).
 
 ## Rejected alternatives worth a sentence
 
