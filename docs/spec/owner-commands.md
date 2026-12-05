@@ -1,5 +1,5 @@
 ---
-summary: The command line kp (alias knowledge-pods) - every owner action as a noun-verb command signed in as the person, the memory commands signed in as an agent, interactive decisions with explicit per-item commands for scripts and no blanket yes, text output with --json in the form of the MCP results, exit codes and errors.
+summary: The command line kp (alias knowledge-pods) - every owner action as a noun-verb command signed in as the person, the memory commands signed in as an agent, interactive decisions with explicit per-item commands for scripts and no blanket option (one answer may release all items the review lists), text output with --json in the form of the MCP results, exit codes and errors.
 read_when:
   - Implementing the cli package or an owner-tool function (tasks 2.0, 3.4, 4.1 to 4.3).
   - Adding, renaming or changing a command, a flag or an exit code.
@@ -573,7 +573,10 @@ it:
 2. Lists the items that meet a rule and are not released, earlier
    versions included (a `subject` other than the owner's WebID meets
    the rule "about another person", invariant 11 of specification
-   1.1), and asks for each: release, or keep private.
+   1.1), and asks first whether to release them all; if not, it asks
+   for each: release, keep private, or release this one and all the
+   rest (decided by Lukas and Amelia, 2026-11-29). The question names
+   who will read; an answer that is none of these is asked again.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
@@ -653,7 +656,7 @@ declines one.
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and it loses `prov:wasDerivedFrom` there, as it does where the list of shared topics cannot be read (ADR-0030), and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies; one in a topic nobody reads and no review lists is not marked (exit 0, said so), since a release covers the topic's readers, and the review before its first reader asks about it then. An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) are asked one by one, unless a flag gives them: `--sensitivity <low\|medium\|high>`, `--onward-sharing <allowed\|ask\|forbidden>`, `--tag <tag>` (repeatable) or `--no-tags`, and one of `--about-me` (`aboutOtherPerson` `false`, `subject` the owner's WebID), `--about-others` (`aboutOtherPerson` `true`, no `subject`) or `--about-no-one` (`aboutOtherPerson` `false`, no `subject`, for things such as a project, ADR-0046). Without a terminal every one of the four must be given by a flag; a missing one exits 2 with `flag-missing`, naming it. `confidence` is 1, since the owner states it. The secret check does not run: the owner chose to store it (ADR-0032, Limits). Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
@@ -665,7 +668,9 @@ declines one.
 an invalid item with `item-invalid`; only `show` and `delete` handle
 it. `kp item release` and `kp item keep-private` take exactly one
 identifier. There is no form that decides several items at once, and
-no option that confirms everything (choice of 2026-11-22).
+no option that confirms everything (choice of 2026-11-22); the one
+answer that releases them all is the question of the review before
+the first reader in a terminal, step 2 above (2026-11-29).
 
 ## Memory (ADR-0028)
 
@@ -693,6 +698,7 @@ content. Examples:
 | Not signed in | `not-signed-in` | "Not signed in as the owner. Run `kp owner login`." | 1 |
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
+| A document `kp init` writes is missing: the topic list or the list of shared topics (`kp share`, `kp item release`) | `pod-not-set-up` | "The Pod is not fully set up. Run `kp init`." | 1 |
 | Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
@@ -756,6 +762,24 @@ content. Examples:
 | `kp topic rename` of a topic with a grant in the sharing record, until task 5.6 | `rename-has-grants` | "food is shared with single people; remove them with `kp share remove` before renaming it." | 1 |
 | A grant `adding` handled as a first reader ("A first reader") whose ACL grants the contact, where the review cannot ask | `review-unfinished` | A report: "amelia reads food; its review before the first reader is not finished. Run `kp share add food --contact amelia` in a terminal." The review's step 6 ran first | 0; 2 for `kp share add` of that grant without a terminal |
 | `kp item release` or `keep-private` on an item without a topic | `item-without-topic` | "urn:uuid:… has no topic. Run `kp item assign-topic <id> <topic>` first." | 1 |
+| `kp share add` or `kp share remove` naming a contact the address book does not hold | `contact-unknown` | "No contact amelia. Enter them with `kp contact add <webid>`." | 1 |
+| `kp share add` or `kp share remove` naming a contact whose WebID or default agent is the owner's WebID (a hand edit of the address book; invariant 2 of specification 1.2) | `contact-is-owner` | "The address book names your own WebID for amelia; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with `kp contact add --handle`." | 1 |
+| `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
+| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
+| No sharing record while a topic's ACL grants a reader | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
+| The list of shared topics is not in the form of specification 1.2 | `list-invalid` | "The list of shared topics is not in the form of specification 1.2." | 1 |
+| A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written." | 1 |
+| The review before the first reader finds something in the topic that is no item, or a member the listing cannot name | `not-an-item` | "food holds something that is no item; nothing is granted until it is moved or deleted." | 1 |
+| An item, or what the review moves, would go where something else lies | `target-exists` | "Something else lies where the item would go; nothing is overwritten." | 1 |
+| The review before the first reader finds the list or the grant changed while it asked | `review-changed` | "The topic or the grant changed while the review asked; run `kp share add` again." | 1 |
+| An addition to an ACL whose block for individual grants grants more than reading, where a block besides `#owner` grants Control, or another block names the contact already ("Adding a reader", Assumption) | `individual-block-differs` | "The ACL of food grants more than reading where the contact would go; nothing is granted." | 1 |
+| Step 6 could not move what arrived, and the contact could not be taken out of the ACL again | `withdraw-failed` | "The reader may read what arrived during the review; run the command again." | 1 |
+| `kp share add` for a contact whose agent another grant of the topic names ("Adding a reader", step 1) | `agent-of-another-grant` | "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both." | 1 |
+| A document to change came without a version (no ETag), so a conditional write or delete is not possible | `no-version` | "A document came without a version, so nothing was changed on it; run the command again." | 1 |
+| A change of a topic's ACL would take the owner's WebID out of it (a guard only: a contact who names the owner is refused before, `contact-is-owner`) | `removes-owner` | "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written." | 1 |
+| `kp share add` for a contact whose removal from the topic is not finished | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
+| A grant in the sharing record names the owner as contact (a hand edit) | `grant-invalid` | A report: names the topic; the run goes on with the other grants | 0 |
+| `kp item release` of a waiting item whose topic has no container (specification 1.2); a topic whose rename is pending is `topic-unknown` (ADR-0041) | `topic-folder-missing` | "The item's topic has no container. Run `kp init` to set the Pod up again." Nothing is moved | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
 | `kp item assign-topic` on an item that has a topic | `item-has-topic` | "urn:uuid:… is in project-x. Use `kp item move`." | 1 |
 | A topic not on the owner's list | `topic-unknown` | "No topic project-y. See `kp topic list`." | 1 |

@@ -24,6 +24,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { writeGrantDirectory } from "./grants.js";
+import { sameJson, stopped, type ShareStop } from "./stops.js";
 import {
   newGrantId,
   readSharedTopicsList,
@@ -67,14 +68,7 @@ export interface ReviewItem {
 
 export type Decision = "release" | "keep-private";
 
-/** A step that could not be done; nothing after it was written. */
-export interface ShareStop {
-  status: "stopped";
-  /** What the run was about to do. */
-  at: string;
-  /** The answer that stopped it. */
-  reason: string;
-}
+export type { ShareStop } from "./stops.js";
 
 export type ShareAddResult =
   | {
@@ -107,18 +101,6 @@ export type ShareRemoveResult =
       stillReads: boolean;
     }
   | ShareStop;
-
-const stopped = (
-  at: string,
-  answer: { status: string; httpStatus?: number },
-): ShareStop => ({
-  status: "stopped",
-  at,
-  reason:
-    answer.httpStatus === undefined
-      ? answer.status
-      : `${answer.status} ${answer.httpStatus}`,
-});
 
 const topicFolder = (kp: string, topic: string) => `${kp}memory/${topic}/`;
 
@@ -691,36 +673,6 @@ export async function keepPrivate(
   const stored = await readItem(fetchFn, at);
   if (!("item" in stored)) return stored;
   return moveToPrivate(fetchFn, at.kp, stored, "declined");
-}
-
-// Two JSON documents alike, whatever the order of their keys, leaving
-// out the top-level keys `ignore` names.
-function sameJson(a: string, b: string, ignore: string[] = []): boolean {
-  const sorted = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(sorted)
-      : value !== null && typeof value === "object"
-        ? Object.fromEntries(
-            Object.entries(value)
-              .sort(([x], [y]) => x.localeCompare(y))
-              .map(([k, v]) => [k, sorted(v)]),
-          )
-        : value;
-  const without = (text: string): unknown => {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
-      return parsed;
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([k]) => !ignore.includes(k)),
-    );
-  };
-  try {
-    return (
-      JSON.stringify(sorted(without(a))) === JSON.stringify(sorted(without(b)))
-    );
-  } catch {
-    return false;
-  }
 }
 
 async function moveToPrivate(
