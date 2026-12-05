@@ -62,7 +62,7 @@ Decided in ADR-0012, ADR-0017, ADR-0029.
 2. Memory server (default agent and role agent): works out the
    containers: its own topic containers and `/memory/private/`, and the
    containers listed in the grant directories of its agents in the Pods
-   it was given (ADR-0004: by hand; the proposed ADR-0055: named in the
+   it was given (ADR-0004: by hand; ADR-0055: named in the
    source list of its own Pod, which the owner tool writes and the
    memory server reads on every `recall`).
 3. Memory server: keeps only the containers of the named topics, if any.
@@ -166,7 +166,7 @@ ADR-0054.
    that are gone or replaced, and the agents of a role view the person
    withdrew. Removing them is preselected; the owner confirms.
 5. Compare the source list with the address book; report and remove an
-   entry without a contact (the proposed ADR-0055).
+   entry without a contact (ADR-0055).
 
 A group block deleted by hand is not noticed by these comparisons; the
 members lose that topic without a report (limit of ADR-0009).

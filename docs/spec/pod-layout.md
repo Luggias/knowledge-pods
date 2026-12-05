@@ -1,5 +1,5 @@
 ---
-summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, the sharing record (ADR-0054), privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book, the source list (proposed ADR-0055) and agent documents.
+summary: Where every document of the framework lies in a Pod (the app folder /knowledge-pods/ grouped by access), its format and its ACL - topic containers, the topic list, the list of shared topics, the sharing record (ADR-0054), privacy.md, group documents, topic ACLs with one block per group, grant directories and role views at addresses derived from a WebID by SHA-256, the address book, the source list (ADR-0055) and agent documents.
 read_when:
   - Reading or writing any document in a Pod, or an ACL.
   - Implementing the owner tool's writes, the memory server's reads, or a reader's discovery.
@@ -21,14 +21,13 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 (topic proposals kept nowhere), ADR-0041 (removing and renaming a
 topic), ADR-0044 (the reading groups in the list of shared topics),
 ADR-0054 (a sharing record for individual grants), all accepted; and
-ADR-0055 (the Pods of others in a source list), **proposed**: "The
-source list" rests on it and is not built before it is accepted.
+ADR-0055 (the Pods of others in a source list), accepted 2026-12-05.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
 individual grants, group documents, the topic list, the list of shared
 topics, `privacy.md`, the preferences document, grant directories, the
-address book, the sharing record (ADR-0054) and the source list (proposed ADR-0055). Role views belong to role agents, which the plan
+address book, the sharing record (ADR-0054) and the source list (ADR-0055). Role views belong to role agents, which the plan
 puts after the prototype; they are specified here so that the layout
 does not change later.
 
@@ -562,8 +561,8 @@ owner's agents read from. The memory server reads it on every
 | `preferences.ttl` missing, unreadable or invalid | The defaults of specification 1.4, reported as `settings-defaults` |
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
-| `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055, proposed) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055, proposed). (specification 1.4, Warnings) |
+| `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055) |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055). (specification 1.4, Warnings) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
@@ -572,7 +571,7 @@ owner's agents read from. The memory server reads it on every
 ## Open points
 
 - **Confirmed** (Lukas, 2026-11-29, review of the pull request of
-  the proposed ADR-0055): the name `sources.ttl` and the terms
+  ADR-0055): the name `sources.ttl` and the terms
   `kp:source`, `kp:sourceOwner` and `kp:sourcePod`; entries as blank
   nodes, so that no handle reaches the agents; at most one entry per
   WebID, and the prefix rule for Pod roots against each other and the

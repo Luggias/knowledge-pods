@@ -631,7 +631,7 @@ the result; keep nothing.
 
 The Pods of others (task 4.4): the memory server reads them, with
 their owners' WebIDs, from the source list in the own Pod
-(`<kp>settings/sources.ttl`, specification 1.2; the proposed ADR-0055)
+(`<kp>settings/sources.ttl`, specification 1.2; ADR-0055)
 on every `recall`, so that a contact removed from the list is not read
 on the next call. For each Pod in it, `recall` reads the grant directory
 of the session's agent in that Pod (specification 1.2) and then the
@@ -1223,7 +1223,7 @@ recall(query: "how do we merge", topics: ["work"])
   agent's own document names (Lukas, 2026-11-30, review of #193): a
   project's MCP configuration may set the start value, and a wrong one
   would let items about that person pass.
-- **Closed by the proposed ADR-0055** (specification 1.2, "The source
+- **Closed by ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
   #204), decided by both (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
@@ -1232,7 +1232,7 @@ recall(query: "how do we merge", topics: ["work"])
   removed, and which the owner's agents read (alternatives: a start
   value on the machine, which a variable in a project's MCP
   configuration could point at a foreign Pod; the Pod taken from the
-  contact's profile at every start). The proposed ADR-0055 amends
+  contact's profile at every start). ADR-0055 amends
   ADR-0004, which said "entered by hand"; the format is specification
   1.2, "The source list", and the list is read on every `recall`
   (Lukas, 2026-11-29, review of the pull request of ADR-0055). Until

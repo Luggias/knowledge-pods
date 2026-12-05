@@ -8,7 +8,7 @@ read_when:
 
 # 0055. The Pods of others in a source list
 
-- Status: proposed
+- Status: accepted (Lukas and Amelia, 2026-12-05, review of PR #188)
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #182 (decision), #97
