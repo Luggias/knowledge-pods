@@ -491,10 +491,10 @@ points).
 The reason decides the text rendering above. It never carries the
 classifier's output, which may repeat the content.
 
-The placeholder classifier never answers, so every call of
-`remember` with it holds back its whole content as one fact (task
-3.2, ADR-0014, ADR-0038). The demo's preparation still passes it,
-with a mismatch, so it is never called.
+The placeholder classifier of task 3.2 never answers, so every call
+of `remember` with it holds back its whole content as one fact
+(ADR-0014, ADR-0038). Since task 5.2 neither the memory server nor
+the demo's preparation passes it.
 
 ### The call of a model (task 5.2, ADR-0056)
 

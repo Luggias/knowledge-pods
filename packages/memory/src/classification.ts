@@ -225,10 +225,9 @@ export async function classify(
 }
 
 /**
- * The placeholder of task 3.2, which the model of task 5.2 replaced in
- * the memory server: it never answers, so every content is held back
- * as one fact without a topic. The demo's preparation still passes
- * it, with a mismatch, so it is never called.
+ * The placeholder of task 3.2, which the model of task 5.2 replaced: it
+ * never answers, so every content is held back as one fact without a
+ * topic. Only the tests pass it now.
  */
 export const placeholderClassifier: Classifier = () =>
   Promise.resolve(undefined);

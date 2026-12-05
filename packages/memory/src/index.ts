@@ -4,7 +4,6 @@ export * from "./recall.js";
 export * from "./search.js";
 export {
   classify,
-  placeholderClassifier,
   type Classifier,
   type ClassifierInput,
   type ClassifiedFact,
