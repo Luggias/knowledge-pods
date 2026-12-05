@@ -942,20 +942,19 @@ async function secondLook(
     readers,
     known,
   );
+  // Every release is taken back before anything moves: a run that stops
+  // in a move leaves items the review asks about again, never a released
+  // one the ACL would grant (fail closed).
+  const unreleased: StoredItem[] = [];
   for (const s of released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
   )) {
-    // The release is taken back first: a run that stops in the move
-    // below leaves an item the review asks about again, never a released
-    // one the ACL would grant (fail closed).
-    const unreleased = await unrelease(fetchFn, s);
-    if ("status" in unreleased) return unreleased;
-    const moved = await moveToPrivate(
-      fetchFn,
-      target.kp,
-      unreleased,
-      "declined",
-    );
+    const taken = await unrelease(fetchFn, s);
+    if ("status" in taken) return taken;
+    unreleased.push(taken);
+  }
+  for (const s of unreleased) {
+    const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
     if (moved.status !== "moved") return moved;
     result.keptPrivate += 1;
   }
