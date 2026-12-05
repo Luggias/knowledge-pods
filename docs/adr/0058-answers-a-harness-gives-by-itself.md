@@ -92,7 +92,7 @@ of #207):
 
 Chosen options: "Option 2", "Option b", "Option A" and "Option i",
 because they keep the question in the conversation for the terminal,
-make the desktop app's own decline harmless, close the one path inside
+make the desktop app's own decline harmless, close the settings files and `.mcp.json`, the known path inside
 this repository by which an agent could add a hook unnoticed, and take
 the topics the owner marked as sensitive off the one path that is left
 where an item could be released without the owner. A model that asks
@@ -286,8 +286,9 @@ mark).
 - The Solid server accepts a direct write of any of the owner's agents
   into a topic with readers (ADR-0005). An agent with a shell and its
   credentials file can therefore put an item into a topic in
-  `always_ask` without any question, past the memory server and its
-  ready rule.
+  `always_ask` without any question, or mark a waiting item declined,
+  past the memory server and its ready rule; only our code, not the
+  Solid server, keeps declining for good in the owner tool.
 - A model that asks again. A no in the conversation leaves the item
   waiting, so a misled model can `promote` it, or `remember` its
   content again, as often as it likes; in every topic outside
@@ -302,7 +303,7 @@ mark).
 Each on the condition that this ADR is accepted:
 
 - The permission rule (Option b) in `.claude/settings.json`: agents
-  may not write `.claude/settings*.json`. It changes a hard guardrail,
+  may not write `.claude/settings*.json` or `.mcp.json`. It changes a hard guardrail,
   so it is made in a pull request of its own, with the reviews
   `AGENTS.md` section 4 asks for (a code review, a security review and
   the guardrail read), and tested as #145 asks. Whether a write
