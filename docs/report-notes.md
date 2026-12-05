@@ -700,12 +700,14 @@ levels, worked out in ADR-0006:
 The 90-second film for the Student Conference runs ahead of the
 prototype on purpose. ADR-0038 had planned it as cut from recordings
 of the live demo, with no prepared screen showing a function the
-prototype lacks (Amelia's condition for accepting it), and left it to
-both students to decide together what the video shows if the core
-flow did not run in the browser by 2026-11-30 (also ADR-0051). It did
-not, and Lukas and Amelia decided together that the film shows the
-vision. The report and the presentation separate what it shows from
-what is built.
+prototype lacks (Amelia's condition for showing prepared parts without
+a label), and left it to both students to decide together what the
+video shows if the core flow did not run in the browser by
+2026-11-30. ADR-0051 asked the same if task 5.2 was not done that day,
+as a choice between two prepared stories. Neither was ready, and Lukas
+and Amelia decided together that the film shows the vision, beyond
+both prepared stories. The report and the presentation separate what
+it shows from what is built.
 
 - Agent to agent: the film shows Jonas's agent asking Richard's agent
   directly, and Richard's agent answering only with what Richard shared.
@@ -716,12 +718,15 @@ what is built.
   chosen as the vision, knowingly.
 - Also shown but not built at the time: the classification by a model
   ("Remembered in Product"; the prototype ran the placeholder,
-  ADR-0013, ADR-0056 proposed), the review before the first reader as
-  a command (its library was built, ADR-0014, ADR-0044; the `kp share`
-  commands came on 2026-12-05), and teams as groups in the topic ACL
-  (ADR-0003, task 5.6). Built and shown: `remember` into the own Pod
-  (ADR-0013), that a private topic has no readers, and `recall` across
-  Pods through the grant directories (ADR-0004, ADR-0017).
+  ADR-0013, ADR-0056 accepted, task 5.2 not done), the review before
+  the first reader as a command (its library was built, ADR-0014,
+  ADR-0044; the `kp share` commands came on 2026-12-05), and teams as
+  groups in the topic ACL (ADR-0003, task 5.6). Built, and shown as an
+  outcome in the animation: `remember` into the own Pod (ADR-0013),
+  that a private topic has no readers, and that a reader gets only
+  what was shared, which the prototype does by `recall` across Pods
+  through the grant directories (ADR-0004, ADR-0017), not agent to
+  agent.
 - The interface is animated from our design, not recorded; the opening
   shows a generic assistant, not our system.
 - All people and the company (Merrin Technologies) are fictional and
@@ -741,20 +746,20 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42); the documented classification (ADR-0056, #67).
-  Discovery through the grant directory (ADR-0004) is accepted for
-  the prototype; whether it is the fitting way in Solid is still to
-  ask the supervisors (#32).
+  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid is
+  still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67; proposed as
-  ADR-0056); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); what differs between the web
-  app and the local app (ADR-0009, ADR-0028, #65).
-- The project film: ADR-0038, ADR-0051, task D.4 of the plan and the
-  film part of the demo specification still describe it as cut from
-  recordings; they are to be brought in line with the joint decision.
-  The licence of its music is still to be confirmed.
+  reading a `privacy.md` back into the web form (ADR-0024, #65); what
+  differs between the web app and the local app (ADR-0009, ADR-0028,
+  #65).
+- The project film: ADR-0038 and ADR-0051 still describe it as cut
+  from recordings, and ADR-0038 says Amelia's condition holds, which
+  the submitted film does not meet. An ADR that amends their film
+  parts records the joint decision (`/adr`); task D.4 of the plan and
+  the film part of the demo specification follow it. The licence of
+  its music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
