@@ -695,16 +695,23 @@ Selection:
 - Otherwise the search interface (below) selects at most `limit` of
   them, ordered by relevance, then date (ADR-0012).
 - The items of others are selected among themselves and after the own
-  ones. Each Pod given, with items or not, gets an equal part of
+  ones. Each distinct Pod of others given, with items or not, gets an
+  equal part of
   `recall.returnAllUpTo`, rounded down: a Pod with at most that many
   items gives all of them, newest first, and a Pod with more is
   searched (Lukas, 2026-12-05, review of #223). Each Pod is ranked on
   its own, and the Pods take turns, in the order they were given: the
   best item of each, then the next of each, until `limit`, unless
   every Pod gives all its items. So one contact's words, dates or
-  number of items, none included, cannot push out another contact's
-  items; the number of Pods given, which the reader decides, sets the
-  part. So
+  number of items, none included, cannot decide whether another
+  contact's items are searched; the number of distinct Pods given,
+  which the reader decides, sets the part. Under `limit` the Pods get
+  equal turns, not equal places: once one Pod is above its part,
+  `limit` holds for every Pod, so a contact that adds one item can cut
+  another contact's items from all of them to its turns, and a Pod
+  that matches more takes turns another Pod's items would have had
+  (a limit recorded, Lukas, 2026-12-05, fifth agent review of #223).
+  So
   `limit` holds for the own items and for the items of others each: a
   result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
@@ -720,7 +727,8 @@ Selection:
   that item is omitted instead and nothing is cut.
 - The items of others share the characters the own items left, and
   none of them is ever cut (#220; Amelia's review of #223, Lukas,
-  2026-12-05). Each Pod given, with items or not, first gets an equal
+  2026-12-05). Each distinct Pod of others given, with items or not,
+  first gets an equal
   part of them, rounded down: of its items, in their turns, each one that
   fits what is left of its part is added, and the next is still tried.
   Then the characters no Pod used go to the items that did not fit
@@ -1335,7 +1343,18 @@ recall(query: "how do we merge", topics: ["work"])
   item; record it as a limit). Both parts divide by the Pods given,
   which the reader decides (alternative: by the Pods that have items,
   by which a contact that goes from no item to one changes the part of
-  every other). Drawbacks: Pods that hold few items in
+  every other). Whether `limit` cuts the items of others stays one
+  switch for all Pods (alternatives: an equal part of `limit` for each
+  Pod, a Pod above its part searched for its part only, which costs
+  places lost to rounding and parts unused by Pods with few matches;
+  `limit` always for the items of others, by which in turns one
+  contact's number of items still changes another's and a few items
+  are no longer all given). Drawbacks: once one Pod is above its part,
+  `limit` holds for every Pod, so a contact that adds one item can cut
+  another contact's items from all of them to its turns of `limit`,
+  for example from 15 to 10 with the defaults and two Pods, and under
+  `limit` a Pod that matches more takes turns another Pod's items
+  would have had; Pods that hold few items in
   all but unevenly are searched where all their items would have fit,
   for example 25 and 1 of 30; a Pod with no item, or one that cannot
   be read, keeps its part of `recall.returnAllUpTo` unused, so the

@@ -760,7 +760,8 @@ export async function recall(
   // one is searched, so that the number of one contact's items, none
   // included, never decides whether another contact's are searched away
   // (Lukas, 2026-12-05, review of #223). Only when every Pod is within
-  // its part does `limit` not cut.
+  // its part does `limit` not cut; so one Pod above its part makes
+  // `limit` cut the others too, a limit recorded in specification 1.4.
   const part = Math.floor(settings.returnAllUpTo / Math.max(otherPods.size, 1));
   const theirsInTurn = inTurn(
     kept.map((pod) => (pod.length <= part ? pod : searched(pod))),

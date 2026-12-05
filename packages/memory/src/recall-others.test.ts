@@ -688,6 +688,50 @@ test("the part is set by the Pods given, so a contact that goes from no item to 
   expect(after).toEqual([match]);
 });
 
+// A limit recorded, not a rule (Lukas, 2026-12-05, fifth agent review
+// of #223): once one Pod is above its part, `limit` holds for all, so a
+// contact that adds one item cuts another Pod's items to its turns.
+test("a Pod within its part loses items to `limit` once another Pod grows above its part", async () => {
+  const steady = await ownerPod(member, memberId, "member");
+  const growing = await ownerPod();
+  const kept = [];
+  for (let i = 0; i < 2; i++)
+    kept.push(
+      await store(member, steady.memory, "project-x", {
+        content: `Lunch is at noon ${i}.`,
+      }),
+    );
+  for (let i = 0; i < 2; i++)
+    await store(owner, growing.memory, "project-x", {
+      content: `Unrelated words ${i}.`,
+    });
+  await steady.share(["project-x"]);
+  await growing.share(["project-x"]);
+  const pods = [
+    { owner: memberId, pod: steady.pod },
+    { owner: ownerId, pod: growing.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (
+      await ok(ownMemory(), pods, { query: "pipeline", limit: 1 }, { settings })
+    ).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // A part of 2: both Pods give all their items, and `limit` does not
+  // cut. With a third item the growing Pod is searched and matches
+  // nothing, but `limit` now holds for the steady Pod too.
+  const before = await steadyItems();
+  await store(owner, growing.memory, "project-x", {
+    content: "Unrelated words 2.",
+  });
+  const after = await steadyItems();
+
+  expect(before?.sort()).toEqual(kept.sort());
+  expect(after).toHaveLength(1);
+});
+
 test("three Pods share the characters rounded down, and the second round goes in the order the Pods were given", async () => {
   const first = await ownerPod();
   const second = await ownerPod(member, memberId, "member");
