@@ -1454,7 +1454,7 @@ export async function itemMoveCommand(
   checkItemIdentifier(identifier);
   await placeReady(ctx.fetch, ctx.kp);
   await checkTopic(ctx, topic);
-  const done = await moveById(ctx.fetch, ctx.kp, ctx.owner, identifier, topic);
+  const done = await moveById(ctx.fetch, ctx.kp, identifier, topic);
   if (done.status !== "moved" && done.status !== "unchanged")
     throw itemRefusal(identifier, done);
   const result = (state: string) => ({

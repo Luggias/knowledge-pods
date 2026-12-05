@@ -9,7 +9,6 @@ import {
   isTopicIdentifier,
   itemFileName,
   list,
-  meetsRule,
   parseItem,
   parseTopicList,
   read,
@@ -17,7 +16,7 @@ import {
   write,
   type MemoryItem,
 } from "@knowledge-pods/core";
-import { keepPrivate, privacyOf, releaseItem } from "./share.js";
+import { keepPrivate, releaseItem } from "./share.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
 import { readSharedTopicsList } from "./sharing.js";
 
@@ -303,16 +302,15 @@ export type MoveByIdResult =
  * Moves an item into another topic (`kp item move <id> <topic>`,
  * specification 1.5; ADR-0013, ADR-0014, ADR-0016): written first, with
  * the target as its topic and without its release and confirmation,
- * since a release covers one topic, and deleted where it lay after. The
- * rules of ADR-0014 apply to the target as for `promote`: a rule always
- * waits, and into a topic on the list of shared topics an item waits
- * when it comes out of /memory/private/ or meets a rule. A waiting item
- * lies in /memory/private/ with `confirmation` `waiting`.
+ * since a release covers one topic, and deleted where it lay after. A
+ * rule always waits, and so does every item moved into a topic on the
+ * list of shared topics, whether or not it meets a rule of ADR-0014
+ * (specification 1.5; Lukas, 2026-12-05). A waiting item lies in
+ * /memory/private/ with `confirmation` `waiting`.
  */
 export async function moveById(
   fetchFn: typeof fetch,
   kp: string,
-  owner: string,
   identifier: string,
   target: string,
 ): Promise<MoveByIdResult> {
@@ -343,18 +341,14 @@ export async function moveById(
     return stopped("list", { status: `list-${list_.status}` });
   if (list_.status !== "ok") return stopped("list", list_);
   const shared = list_.entries.some((e) => e.topic === target);
-  const privacy = await privacyOf(fetchFn, kp);
-  const held =
-    item.memoryType === "procedural" ||
-    (shared &&
-      (found.place === "private" || meetsRule(item, target, privacy, owner)));
+  const held = item.memoryType === "procedural" || shared;
 
   const moved: MemoryItem = { ...item, topic: target };
   delete moved.releasedAt;
   delete moved.confirmation;
+  // Into a topic with readers it always waits, so the source address
+  // never goes there here; the release drops it (ADR-0030).
   if (held) moved.confirmation = "waiting";
-  // The source address never goes into a topic with readers (ADR-0030).
-  if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const destination = `${kp}memory/${held ? "private" : target}/${itemFileName(identifier)}`;
   const body = JSON.stringify(moved);
   const done = {

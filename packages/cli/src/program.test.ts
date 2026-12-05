@@ -3215,9 +3215,9 @@ test("kp item move files an item under another topic, without its release; into 
     state: "stored",
   });
 
-  // Into a topic others read, an item that meets no rule of ADR-0014
-  // goes in as for promote; one that meets a rule is held back and
-  // waits, without a terminal.
+  // Into a topic others read, every item waits for release, one that
+  // meets no rule of ADR-0014 too (specification 1.5), without a
+  // terminal.
   expect(
     await run(
       ["share", "add", "hobbies", "--contact", "amelia", "--every-role"],
@@ -3225,7 +3225,7 @@ test("kp item move files an item under another topic, without its release; into 
     ),
   ).toBe(0);
   expect(await run(["item", "move", id, "hobbies", "--json"], h.deps)).toBe(0);
-  expect(lastJson(h)).toMatchObject({ topic: "hobbies", state: "stored" });
+  expect(lastJson(h)).toMatchObject({ topic: "hobbies", state: "waiting" });
   const sensitive = await itemIn(h, "food");
   expect(
     await run(["item", "move", sensitive, "hobbies", "--json"], h.deps),
