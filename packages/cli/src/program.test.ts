@@ -3902,3 +3902,178 @@ test("while a rename is pending, a reader removed from one name leaves both, and
   }
   await revoke(stored(h));
 });
+
+test("kp privacy show prints privacy.md; with --json its version and what is wrong with it", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  expect(await run(["privacy", "show"], h.deps)).toBe(0);
+  expect(h.out.join("\n")).toContain("confidence_threshold: 0.7");
+  expect(h.out.join("\n")).toContain("## In general");
+  expect(await run(["privacy", "show", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    content: expect.stringContaining("## My data") as unknown,
+    version: expect.any(String) as unknown,
+    valid: true,
+  });
+
+  const broken = (await textOf(h, "settings/privacy.md")).replace(
+    "confidence_threshold: 0.7",
+    "confidence_threshold: 0,7",
+  );
+  await turtleIn(h, "settings/privacy.md", broken, "text/markdown");
+  expect(await run(["privacy", "show", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    valid: false,
+    problem: {
+      line: 2,
+      message: expect.stringContaining("confidence_threshold") as unknown,
+    },
+  });
+  await revoke(stored(h));
+});
+
+test("kp privacy ask add and remove change always_ask, and threshold the number; refuse what is not valid", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  expect(await run(["privacy", "ask", "add", "food", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toEqual({
+    status: "added",
+    topic: "food",
+    alwaysAsk: ["health", "finances", "personal", "food"],
+  });
+  expect(await run(["privacy", "ask", "add", "food", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toMatchObject({ status: "unchanged" });
+  expect(
+    await run(["privacy", "ask", "remove", "health", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    status: "removed",
+    alwaysAsk: ["finances", "personal", "food"],
+  });
+  const text = await textOf(h, "settings/privacy.md");
+  expect(text).toContain("  - food");
+  expect(text).not.toContain("- health");
+  expect(text).toContain("## In general");
+
+  expect(await run(["privacy", "ask", "add", "nope", "--json"], h.deps)).toBe(
+    1,
+  );
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+  expect(await run(["privacy", "ask", "add", "Food"], h.deps)).toBe(2);
+
+  expect(await run(["privacy", "threshold", "0.55", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "changed", threshold: 0.55 });
+  expect(await textOf(h, "settings/privacy.md")).toContain(
+    "confidence_threshold: 0.55",
+  );
+  for (const value of ["1", "0", "0,7", "abc", "-0.5", "1e-1"])
+    expect(await run(["privacy", "threshold", value], h.deps), value).toBe(2);
+  await revoke(stored(h));
+});
+
+test("kp privacy edit writes a valid file; an invalid one names the line and opens again with that text, and a no writes nothing", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  expect(await run(["privacy", "edit"], h.deps)).toBe(2);
+
+  h.deps.interactive = true;
+  const original = await textOf(h, "settings/privacy.md");
+  const opened: string[] = [];
+  const edits: string[] = [];
+  h.deps.editText = (text) => {
+    opened.push(text);
+    return Promise.resolve(edits.shift() ?? text);
+  };
+  const invalid = original.replace("0.7", "0,7");
+  const valid = original.replace(
+    "## People",
+    "Nothing about my health.\n\n## People",
+  );
+  edits.push(invalid, valid);
+  h.answers.push("y");
+  expect(await run(["privacy", "edit", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "written" });
+  expect(opened).toEqual([original, invalid]);
+  expect(h.err.join("\n")).toMatch(/line 2: confidence_threshold/);
+  expect(h.err.join("\n")).toContain("ADR-0010");
+  expect(await textOf(h, "settings/privacy.md")).toBe(valid);
+
+  // No change: nothing written.
+  expect(await run(["privacy", "edit", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "unchanged" });
+
+  // Invalid, and no: nothing is written.
+  edits.push(invalid);
+  h.answers.push("n");
+  expect(await run(["privacy", "edit", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "privacy-invalid", line: 2 },
+  });
+  expect(await textOf(h, "settings/privacy.md")).toBe(valid);
+  await revoke(stored(h));
+});
+
+test("the app offers privacy show, edit on the version shown, ask add and remove and threshold", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  await withApp(h, async (call) => {
+    const shown = (await call("/api/command", {
+      command: ["privacy", "show"],
+      args: {},
+    })) as { status: number; body: { content: string; version: string } };
+    expect(shown.status).toBe(200);
+    const content = shown.body.content.replace(
+      "## People",
+      "No health data.\n\n## People",
+    );
+    expect(
+      (
+        await call("/api/command", {
+          command: ["privacy", "edit"],
+          args: {
+            content: content.replace("0.7", "0,7"),
+            version: shown.body.version,
+          },
+        })
+      ).body,
+    ).toMatchObject({ error: { code: "privacy-invalid", line: 2 } });
+    expect(
+      await call("/api/command", {
+        command: ["privacy", "edit"],
+        args: { content, version: shown.body.version },
+      }),
+    ).toEqual({ status: 200, body: { status: "written" } });
+    // The version shown is no longer the file's.
+    expect(
+      (
+        await call("/api/command", {
+          command: ["privacy", "edit"],
+          args: { content, version: shown.body.version },
+        })
+      ).body,
+    ).toMatchObject({ error: { code: "changed-elsewhere" } });
+    expect(
+      (
+        await call("/api/command", {
+          command: ["privacy", "ask", "remove"],
+          args: { topic: "health" },
+        })
+      ).body,
+    ).toMatchObject({ status: "removed" });
+    expect(
+      (
+        await call("/api/command", {
+          command: ["privacy", "ask", "add"],
+          args: { topic: "health" },
+        })
+      ).body,
+    ).toMatchObject({ status: "added" });
+    expect(
+      await call("/api/command", {
+        command: ["privacy", "threshold"],
+        args: { value: "0.8" },
+      }),
+    ).toEqual({ status: 200, body: { status: "changed", threshold: 0.8 } });
+  });
+  await revoke(stored(h));
+});

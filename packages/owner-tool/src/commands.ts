@@ -4,6 +4,7 @@
 // steps (ADR-0027 as amended by ADR-0062, ADR-0028); each brings only
 // its sign-in, its way of asking and its way of showing.
 import {
+  checkPrivacy,
   checkSourceEntry,
   isTopicIdentifier,
   itemDate,
@@ -15,6 +16,9 @@ import {
   parseTopicList,
   read,
   validItems,
+  withAlwaysAsk,
+  withThreshold,
+  write,
   type ContainedItem,
   type MemoryItem,
 } from "@knowledge-pods/core";
@@ -942,6 +946,210 @@ async function completeRenames(
         ? `Completed the rename of ${r.from} to ${r.to}.`
         : `The rename of ${r.from} to ${r.to} is not finished (${printable(r.stop.reason)}); it is completed on the next run.`,
     );
+}
+
+// ----------------------------------------------------------- privacy
+
+// privacy.md as it is, with its version and the identifiers of the
+// topic list it is checked against (ADR-0024).
+async function privacyFile(
+  ctx: OwnerCommandContext,
+): Promise<{ content: string; version: string; topics: string[] }> {
+  const got = await read(ctx.fetch, `${ctx.kp}settings/privacy.md`);
+  if (got.status === "not-found")
+    throw new CommandError(
+      "pod-not-set-up",
+      "There is no privacy.md. Run `kp init`.",
+    );
+  if (got.status !== "ok")
+    throw new CommandError(
+      refusalCode(got.status),
+      "privacy.md cannot be read.",
+    );
+  if (got.etag === null)
+    throw stopError(stopped("privacy", { status: "no-version" }));
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  return {
+    content: got.body,
+    version: got.etag,
+    topics: listed.topics.map((t) => t.identifier),
+  };
+}
+
+const invalidPrivacy = (line: number | null, problem: string) =>
+  new CommandError(
+    "privacy-invalid",
+    `privacy.md${line === null ? "" : ` line ${line.toString()}`}: ${problem}; nothing is written.`,
+    1,
+    { line },
+  );
+
+// Writes privacy.md on the version read and reads it back.
+async function savePrivacy(
+  ctx: OwnerCommandContext,
+  body: string,
+  version: string,
+): Promise<void> {
+  const url = `${ctx.kp}settings/privacy.md`;
+  const written = await write(ctx.fetch, url, body, {
+    contentType: "text/markdown",
+    ifMatch: version,
+  });
+  if (written.status === "changed-elsewhere")
+    throw new CommandError(
+      "changed-elsewhere",
+      "privacy.md changed on another device; nothing is written. Run the command again.",
+    );
+  if (written.status !== "written")
+    throw new CommandError(
+      refusalCode(written.status),
+      "privacy.md could not be written.",
+    );
+  const back = await read(ctx.fetch, url);
+  if (back.status !== "ok" || back.body !== body)
+    throw new CommandError(
+      "not-confirmed",
+      "privacy.md may have been written but could not be read back; run kp privacy show to see.",
+    );
+}
+
+/**
+ * `kp privacy show` (specification 1.5): the file, its version (for
+ * `privacy edit` in the app) and what is wrong with it, if anything.
+ */
+export async function privacyShow(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const checked = checkPrivacy(file.content, file.topics);
+  return {
+    result: {
+      content: file.content,
+      version: file.version,
+      valid: checked.status === "ok",
+      ...(checked.status === "invalid"
+        ? { problem: { line: checked.line, message: checked.problem } }
+        : {}),
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp privacy edit` (ADR-0024): writes `content` on `version`, the one
+ * it was edited from, only if it is valid; an invalid file is refused
+ * with `privacy-invalid`, naming the line. The review of ADR-0010 that
+ * should follow is not built in the prototype, and it says so (Lukas,
+ * 2026-12-05).
+ */
+export async function privacyWrite(
+  ctx: OwnerCommandContext,
+  content: string,
+  version: string,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  if (file.version !== version)
+    throw new CommandError(
+      "changed-elsewhere",
+      "privacy.md changed since it was opened; nothing is written. Open it again.",
+    );
+  const checked = checkPrivacy(content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  if (content === file.content)
+    return { result: { status: "unchanged" }, exit: 0 };
+  await savePrivacy(ctx, content, version);
+  ctx.report(
+    "Saved privacy.md. Proposals for groups and readers from it (the review of ADR-0010) come after the prototype.",
+  );
+  return { result: { status: "written" }, exit: 0 };
+}
+
+/** `kp privacy ask add|remove <topic>`: changes `always_ask` (ADR-0024). */
+export async function privacyAskCommand(
+  ctx: OwnerCommandContext,
+  change: "add" | "remove",
+  topic: string,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  const entry = listed.topics.find((t) => t.identifier === topic);
+  if (entry === undefined || (change === "add" && entry.renamed))
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  const checked = checkPrivacy(file.content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  const has = checked.alwaysAsk.includes(topic);
+  if (has === (change === "add"))
+    return {
+      result: { status: "unchanged", topic, alwaysAsk: checked.alwaysAsk },
+      exit: 0,
+    };
+  const next =
+    change === "add"
+      ? [...checked.alwaysAsk, topic]
+      : checked.alwaysAsk.filter((t) => t !== topic);
+  const body = withAlwaysAsk(file.content, file.topics, next);
+  if (body === null) throw invalidPrivacy(null, "always_ask cannot be set");
+  await savePrivacy(ctx, body, file.version);
+  ctx.report(
+    change === "add"
+      ? `Items of ${topic} now always wait for your confirmation once it has readers.`
+      : `Items of ${topic} no longer always wait for your confirmation.`,
+  );
+  return {
+    result: {
+      status: change === "add" ? "added" : "removed",
+      topic,
+      alwaysAsk: next,
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * The threshold as the owner writes it: a decimal strictly between 0
+ * and 1, with a point (0.7, not 0,7).
+ */
+export function checkThreshold(value: string): number {
+  const n = /^0?\.\d+$/.test(value) ? Number(value) : NaN;
+  if (!(n > 0 && n < 1))
+    throw new CommandError(
+      "usage",
+      "The threshold is a number strictly between 0 and 1, written like 0.7.",
+      2,
+    );
+  return n;
+}
+
+/** `kp privacy threshold <number>`: changes `confidence_threshold`. */
+export async function privacyThresholdCommand(
+  ctx: OwnerCommandContext,
+  value: string,
+): Promise<CommandResult> {
+  const threshold = checkThreshold(value);
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const checked = checkPrivacy(file.content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  if (checked.confidenceThreshold === threshold)
+    return { result: { status: "unchanged", threshold }, exit: 0 };
+  const body = withThreshold(file.content, file.topics, threshold);
+  if (body === null)
+    throw invalidPrivacy(null, "confidence_threshold cannot be set");
+  await savePrivacy(ctx, body, file.version);
+  ctx.report(`The confidence threshold is ${threshold.toString()}.`);
+  return { result: { status: "changed", threshold }, exit: 0 };
 }
 
 /**

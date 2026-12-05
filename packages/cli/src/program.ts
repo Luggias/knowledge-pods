@@ -36,6 +36,7 @@ import {
   checkContactOptions,
   checkHandle,
   checkItemIdentifier,
+  checkThreshold,
   checkTopicIdentifier,
   CommandError,
   type CommandResult,
@@ -54,6 +55,10 @@ import {
   itemShow,
   notAWebId,
   shareList,
+  privacyAskCommand,
+  privacyShow,
+  privacyThresholdCommand,
+  privacyWrite,
   topicAddCommand,
   topicList,
   topicRemoveCommand,
@@ -114,6 +119,11 @@ export interface Deps {
   writeCredentials: (path: string, credentials: Credentials) => void;
   /** Signs in as the agent of a credentials file. */
   signInAgent: (path: string) => Promise<SignedIn>;
+  /**
+   * Opens `text` in the person's editor and resolves what they saved;
+   * null when the editor failed (`kp privacy edit`).
+   */
+  editText?: (text: string) => Promise<string | null>;
   /** Opens an address in the default browser (`kp app`). */
   openUrl?: (url: string) => void;
   /** Resolves when `kp app` is to stop: on an interrupt. */
@@ -1421,6 +1431,54 @@ async function askDelete(
   return /^y(es)?$/i.test(answer.trim());
 }
 
+// `kp privacy edit`: the editor opens privacy.md; an invalid file names
+// what is wrong and opens again with the owner's text, until it is valid
+// or the owner says no (Lukas, 2026-12-05).
+function privacyEditCommand(deps: Deps): Promise<CommandResult> {
+  return asOwner(
+    deps,
+    async (ctx) => {
+      const shown = (await privacyShow(ctx)).result as {
+        content: string;
+        version: string;
+      };
+      let text = shown.content;
+      for (;;) {
+        const edited = await deps.editText!(text);
+        if (edited === null)
+          throw new CommandError(
+            "editor-failed",
+            "The editor did not finish; nothing is written.",
+          );
+        try {
+          return await privacyWrite(ctx, edited, shown.version);
+        } catch (error) {
+          if (
+            !(error instanceof CommandError) ||
+            error.code !== "privacy-invalid"
+          )
+            throw error;
+          deps.err(error.message);
+          const again = await deps.ask(
+            "Open it again with your text? [Y/n] ",
+            false,
+          );
+          if (/^n(o)?$/i.test(again.trim())) throw error;
+          text = edited;
+        }
+      }
+    },
+    () => {
+      if (!deps.interactive || deps.editText === undefined)
+        throw new CommandError(
+          "usage",
+          "kp privacy edit needs a terminal and an editor ($VISUAL or $EDITOR); without one use kp privacy ask and kp privacy threshold.",
+          2,
+        );
+    },
+  );
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -1760,6 +1818,74 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .action((id: string, options: Record<string, unknown>) =>
       action(() => itemShowCommand(deps, id, options))(options),
     );
+  const privacy = program
+    .command("privacy")
+    .description("privacy.md: the owner's policy (ADR-0010, ADR-0024)");
+  privacy
+    .command("show")
+    .description("Print privacy.md")
+    .option(
+      "--json",
+      "print one JSON object, with its version and what is wrong",
+    )
+    .action(
+      action(async (options) => {
+        const done = await asOwner(deps, privacyShow);
+        if (options.json === true) return done;
+        const shown = done.result as {
+          content: string;
+          problem?: { line: number | null; message: string };
+        };
+        deps.out(shown.content.replace(/\n$/, ""));
+        if (shown.problem !== undefined)
+          deps.err(
+            `privacy.md is not valid${shown.problem.line === null ? "" : ` (line ${shown.problem.line.toString()})`}: ${shown.problem.message}.`,
+          );
+        return { result: {}, exit: 0 };
+      }),
+    );
+  privacy
+    .command("edit")
+    .description("Open privacy.md in $VISUAL or $EDITOR; written only if valid")
+    .option("--json", "print one JSON object")
+    .action(action(() => privacyEditCommand(deps)));
+  const ask = privacy
+    .command("ask")
+    .description("The topics whose items always wait for your confirmation");
+  for (const change of ["add", "remove"] as const)
+    ask
+      .command(change)
+      .description(
+        change === "add"
+          ? "Items of the topic always wait for confirmation once it has readers"
+          : "Items of the topic wait only when a rule of ADR-0014 holds",
+      )
+      .argument("<topic>")
+      .option("--json", "print one JSON object")
+      .action((topic: string, options: Record<string, unknown>) =>
+        action(() =>
+          asOwner(
+            deps,
+            (ctx) => privacyAskCommand(ctx, change, topic),
+            () => checkTopicIdentifier(topic),
+          ),
+        )(options),
+      );
+  privacy
+    .command("threshold")
+    .description("Set confidence_threshold, strictly between 0 and 1")
+    .argument("<number>")
+    .option("--json", "print one JSON object")
+    .action((value: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => privacyThresholdCommand(ctx, value),
+          () => checkThreshold(value),
+        ),
+      )(options),
+    );
+
   const topic = program
     .command("topic")
     .description("The owner's topics (specification 1.5, Topics)");

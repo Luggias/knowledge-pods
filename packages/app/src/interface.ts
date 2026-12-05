@@ -10,6 +10,10 @@ import {
   contactAdd,
   contactList,
   contactRemoveCommand,
+  privacyAskCommand,
+  privacyShow,
+  privacyThresholdCommand,
+  privacyWrite,
   contactProfile,
   itemAssignTopicCommand,
   itemDecisionCommand,
@@ -134,6 +138,31 @@ const offered: Record<string, Offered> = {
     },
     run: (ctx, args) =>
       topicRenameCommand(ctx, String(args.old), String(args.new), undefined),
+  },
+  "privacy show": { args: {}, run: (ctx) => privacyShow(ctx) },
+  // The whole text, written only on the version privacy show gave
+  // (If-Match, ADR-0024; Lukas, 2026-12-05).
+  "privacy edit": {
+    args: {
+      content: { type: "string", required: true },
+      version: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      privacyWrite(ctx, String(args.content), String(args.version)),
+  },
+  // ask remove as well, so that the form's checkbox can be unticked
+  // (Lukas, 2026-12-05).
+  "privacy ask add": {
+    args: { topic: { type: "string", required: true } },
+    run: (ctx, args) => privacyAskCommand(ctx, "add", String(args.topic)),
+  },
+  "privacy ask remove": {
+    args: { topic: { type: "string", required: true } },
+    run: (ctx, args) => privacyAskCommand(ctx, "remove", String(args.topic)),
+  },
+  "privacy threshold": {
+    args: { value: { type: "string", required: true } },
+    run: (ctx, args) => privacyThresholdCommand(ctx, String(args.value)),
   },
   "topic remove": {
     args: { id: { type: "string", required: true } },

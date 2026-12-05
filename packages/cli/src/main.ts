@@ -9,6 +9,9 @@ import {
   writeCredentialsFile,
 } from "@knowledge-pods/signin";
 import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { run } from "./program.js";
 import {
   fromTerminal,
@@ -29,6 +32,34 @@ function openUrl(url: string): void {
   const child = spawn(command, args, { detached: true, stdio: "ignore" });
   child.on("error", () => {});
   child.unref();
+}
+
+// The person's editor ($VISUAL, then $EDITOR, else vi) on a file only
+// they can read, in a folder only they can open (privacy.md is the
+// owner's alone); the file is deleted afterwards. The path reaches the
+// shell through a variable, never as part of the command line.
+function editText(text: string): Promise<string | null> {
+  const editor = process.env.VISUAL ?? process.env.EDITOR ?? "vi";
+  const folder = mkdtempSync(join(tmpdir(), "kp-privacy-"));
+  const file = join(folder, "privacy.md");
+  writeFileSync(file, text, { mode: 0o600 });
+  const done = new Promise<string | null>((resolve) => {
+    const child = spawn(
+      process.platform === "win32"
+        ? `${editor} "%KP_FILE%"`
+        : `${editor} "$KP_FILE"`,
+      {
+        shell: true,
+        stdio: "inherit",
+        env: { ...process.env, KP_FILE: file },
+      },
+    );
+    child.on("error", () => resolve(null));
+    child.on("exit", (code) =>
+      resolve(code === 0 ? readFileSync(file, "utf8") : null),
+    );
+  });
+  return done.finally(() => rmSync(folder, { recursive: true, force: true }));
 }
 
 let piped: ((question: string) => Promise<string>) | null = null;
@@ -73,6 +104,7 @@ process.exitCode = await run(process.argv.slice(2), {
   writeCredentials: writeCredentialsFile,
   signInAgent: signIn,
   openUrl,
+  editText,
   untilStopped: () =>
     new Promise((resolve) => {
       process.once("SIGINT", () => resolve());
