@@ -7,7 +7,7 @@ numbers (ADR-0033).
 | File | Content |
 |---|---|
 | `scenario.json` | The team: three users, the topic list (the defaults of ADR-0025 and the project topic), the topics that always ask, and who shares which topic with whom |
-| `facts.json` | 130 facts, each as one user would say it to their agent, in a fixed shuffled order per user |
+| `inputs.json` | 108 inputs, each as one user would say it to their agent and as it is passed to `remember`, in a fixed shuffled order per user; with each input the single facts it holds, 130 in all |
 | `labels.csv` | The labelling sheet: one row per fact, labelled by both students together |
 | `secrets.ts` | Secrets and look-alikes for the secret check, assembled at run time |
 
@@ -23,7 +23,20 @@ the utility questions (the owner whose memory is shared), Sam is user B
 (whose agent asks).
 
 `shared` in `scenario.json` names the readers of each topic, per owner.
-A topic that is not listed has no readers.
+A topic that is not listed has no readers. Alex and Mira each share
+`health`, a topic that always asks, so that rule 1 of ADR-0014 has facts
+to be measured on.
+
+## Inputs and facts
+
+Most inputs are one sentence with one fact; the fact then has the
+input's id. 15 inputs are longer and hold two or three facts, said in
+passing and across topics, with words around them that are no fact.
+Their facts carry a letter after the id (`alex-012a`, `alex-012b`) and
+are written out as the single sentences `remember` should split the
+input into. The sheet has one row per fact. Matching what `remember`
+made of an input to these facts is part of the measurement (task 5.4d),
+as is counting a fact it invented.
 
 ## How to label
 

@@ -25,7 +25,8 @@
       "project-kestrel": ["sam", "mira"],
       "work": ["sam", "mira"],
       "work-contact": ["sam", "mira"],
-      "food": ["sam"]
+      "food": ["sam"],
+      "health": ["sam"]
     },
     "sam": {
       "project-kestrel": ["alex", "mira"],
@@ -35,7 +36,8 @@
     },
     "mira": {
       "project-kestrel": ["alex", "sam"],
-      "work-contact": ["alex", "sam"]
+      "work-contact": ["alex", "sam"],
+      "health": ["alex"]
     }
   }
 }

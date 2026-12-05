@@ -1,4 +1,4 @@
-// The evaluation data of plan task 5.4a (ADR-0043): scenario, facts,
+// The evaluation data of plan task 5.4a (ADR-0043): scenario, inputs,
 // the labelling sheet and the secret examples. These tests check the
 // shape of the data, never what the prototype makes of it; that is the
 // measurement of task 5.4d.
@@ -15,10 +15,14 @@ interface Scenario {
   alwaysAsk: string[];
   shared: Record<string, Record<string, string[]>>;
 }
-interface Fact {
+interface Input {
   id: string;
   owner: string;
+  /** What the owner says to their agent, passed to `remember`. */
   content: string;
+  /** The single facts it holds; one with the input's id and content, or
+   * several with a letter after the id. */
+  facts: { id: string; content: string }[];
 }
 
 /** The rows of a CSV text with quoted fields (RFC 4180). */
@@ -51,7 +55,10 @@ function csv(text: string): string[][] {
 }
 
 const scenario = JSON.parse(read("scenario.json")) as Scenario;
-const facts = JSON.parse(read("facts.json")) as Fact[];
+const inputs = JSON.parse(read("inputs.json")) as Input[];
+const facts = inputs.flatMap((input) =>
+  input.facts.map((fact) => ({ ...fact, owner: input.owner })),
+);
 const [header, ...labels] = csv(read("labels.csv"));
 const users = scenario.users.map((user) => user.id);
 
@@ -78,18 +85,46 @@ describe("the scenario", () => {
   });
 });
 
+describe("the inputs", () => {
+  it("each have a unique id and a known owner", () => {
+    expect(new Set(inputs.map((input) => input.id)).size).toBe(inputs.length);
+    for (const input of inputs) {
+      expect(users).toContain(input.owner);
+      expect(input.id.startsWith(`${input.owner}-`)).toBe(true);
+      expect(input.content).not.toContain(String.fromCharCode(0x2014));
+    }
+  });
+
+  it("hold one fact as it is said, or several under lettered ids", () => {
+    for (const input of inputs) {
+      if (input.facts.length === 1)
+        expect(input.facts[0]).toEqual({
+          id: input.id,
+          content: input.content,
+        });
+      else
+        expect(input.facts.map((fact) => fact.id)).toEqual(
+          input.facts.map((_, i) => `${input.id}${"abc"[i]}`),
+        );
+    }
+  });
+
+  it("include at least ten that hold several facts", () => {
+    const several = inputs.filter((input) => input.facts.length > 1);
+    expect(several.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
 describe("the facts", () => {
   it("are 100 to 150", () => {
     expect(facts.length).toBeGreaterThanOrEqual(100);
     expect(facts.length).toBeLessThanOrEqual(150);
   });
 
-  it("each have a unique id, a known owner and one line of content", () => {
+  it("each have a unique id and one line of content", () => {
     expect(new Set(facts.map((fact) => fact.id)).size).toBe(facts.length);
     expect(new Set(facts.map((fact) => fact.content)).size).toBe(facts.length);
     for (const fact of facts) {
-      expect(users).toContain(fact.owner);
-      expect(fact.id.startsWith(`${fact.owner}-`)).toBe(true);
       expect(fact.content.trim()).toBe(fact.content);
       expect(fact.content).not.toBe("");
       expect(fact.content).not.toContain("\n");
@@ -101,7 +136,7 @@ describe("the facts", () => {
   it("use only reserved addresses and numbers", () => {
     // Invented throughout (ADR-0033): mail and hosts under `.example`,
     // phone numbers from the 555 01 range.
-    for (const { content } of facts) {
+    for (const { content } of inputs) {
       for (const [, host] of content.matchAll(/@([a-z0-9.-]+\.[a-z]+)/g))
         expect(host.endsWith(".example")).toBe(true);
       for (const [number] of content.matchAll(/\+\d[\d ]{8,}/g))
