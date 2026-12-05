@@ -1209,7 +1209,7 @@ async function askDecisions(
 ): Promise<Record<string, Decision>> {
   deps.err(
     [
-      `${items.length.toString()} items need your decision before ${reader} reads:`,
+      `${items.length === 1 ? "1 item needs" : `${items.length.toString()} items need`} your decision before ${reader} ${reader.includes(" and ") ? "read" : "reads"}:`,
       ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
     ].join("\n"),
   );

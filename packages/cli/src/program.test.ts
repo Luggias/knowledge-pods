@@ -2261,8 +2261,9 @@ const shareBob = [
 ];
 
 test("kp share add in a terminal, continuing a review with another reader, offers a second look and names every reader", async () => {
-  // A second look kept private, then one answer for the rest.
-  const { h } = await ownerWithContact({ answers: ["k", "y"] });
+  // An answer that is none is asked again; then kept private, and one
+  // answer for the rest.
+  const { h } = await ownerWithContact({ answers: ["x", "k", "y"] });
   const { released } = await reviewStoppedForAmelia(h);
 
   expect(await run(shareBob, h.deps)).toBe(0);
@@ -2271,8 +2272,10 @@ test("kp share add in a terminal, continuing a review with another reader, offer
     released: 1,
     keptPrivate: 1,
   });
-  expect(h.err.join("\n")).toContain(
-    "1 item was released while the review named amelia:",
+  const said = h.err.join("\n");
+  expect(said).toContain("1 item was released while the review named amelia:");
+  expect(said).toContain(
+    "1 item needs your decision before amelia and bob read:",
   );
   expect(h.asked.slice(-2)).toEqual([
     `plain: ${released}: [s]tays released, [k]eep private? `,

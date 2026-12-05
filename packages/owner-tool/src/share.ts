@@ -1062,8 +1062,14 @@ export async function shareAdd(
   // stopped, possibly in a review whose own step 1 put the topic on the
   // list (specification 1.5, "A first reader").
   let stoppedBefore = false;
-  // New to the record: a reader a review not finished did not name.
-  let newGrant = false;
+  // A reader the topic's entry did not name when this run began: new to
+  // the record, or counted by no entry yet, since a run that entered the
+  // grant may have stopped before the entry (specification 1.5).
+  let unnamed = false;
+  const entryBefore =
+    listedBefore.status === "ok"
+      ? listedBefore.entries.find((e) => e.topic === target.topic)
+      : undefined;
   // An agent another grant of the topic names would be taken from both
   // people by a removal of either: such a contact is refused.
   let claimed = false;
@@ -1071,7 +1077,11 @@ export async function shareAdd(
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
-    newGrant = own === undefined;
+    unnamed =
+      own === undefined ||
+      (entryBefore?.individual != null &&
+        entryBefore.individual <
+          all.filter((g) => g.topic === target.topic).length);
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1170,7 +1180,7 @@ export async function shareAdd(
       }
       // A review not finished that goes on with a reader it did not
       // name: a second look at what it released (specification 1.5).
-      if (newGrant && earlier.length > 0) {
+      if (unnamed && earlier.length > 0) {
         const looked = await secondLook(fetchFn, target, earlier, result);
         if (looked !== null) return looked;
       }

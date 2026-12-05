@@ -2288,3 +2288,46 @@ test("the reader the review was for gets no second look when the review goes on 
   ).toMatchObject({ status: "shared" });
   expect(looks).toBe(0);
 });
+
+test("a continued review whose first run for the new reader stopped before its entry offers the second look on the next run", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  const offered: string[][] = [];
+
+  // Bob's grant is in the record, the entry does not name him yet.
+  expect(
+    await shareAdd(
+      stoppingAt(sessions.owner.fetch, put("settings/shared-topics.ttl")()),
+      target(kp, bob),
+    ),
+  ).toMatchObject({ status: "stopped" });
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+      recheck: (items) => {
+        offered.push(items.map((i) => i.identifier));
+        return Promise.resolve({});
+      },
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(offered).toEqual([[released]]);
+});
+
+test("an addition to a topic another reader reads offers no second look", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp));
+  await item(kp, "food", { sensitivity: "high", content: "Later." });
+  let looks = 0;
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      recheck: () => {
+        looks += 1;
+        return Promise.resolve({});
+      },
+    }),
+  ).toMatchObject({ status: "shared", firstReader: false });
+  expect(looks).toBe(0);
+});
