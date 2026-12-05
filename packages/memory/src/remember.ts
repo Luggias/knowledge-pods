@@ -7,7 +7,8 @@ import {
   checkItem,
   itemContext,
   itemFileName,
-  meetsRule as meetsAnyRule,
+  ruleNames,
+  rulesMet,
   parsePrivacy,
   parseSharedTopics,
   parseTopicList,
@@ -41,6 +42,20 @@ export interface RememberContext {
   classifierMismatch: boolean;
 }
 
+/**
+ * Why a fact was held back (specification 1.4, `reasons`; #150): a rule
+ * of ADR-0014, or one of this write only.
+ */
+export const heldReasons = [
+  "no-topic-chosen",
+  "procedural",
+  "classifier-mismatch",
+  "uncertain-classification",
+  ...ruleNames,
+  "topic-folder-missing",
+] as const;
+export type HeldReason = (typeof heldReasons)[number];
+
 export interface RememberedFact {
   identifier: string;
   content: string;
@@ -50,6 +65,8 @@ export interface RememberedFact {
   state: "stored" | "released" | "waiting" | "declined";
   replaces: string | null;
   proposedTopic: string | null;
+  /** Why the fact was held back; empty when it was not. */
+  reasons: HeldReason[];
   /**
    * Why the fact carries the cautious values, for the text rendering of
    * the tool (specification 1.4); null when they are the classifier's.
@@ -197,13 +214,23 @@ export async function remember(
 
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
   if (context.classifierMismatch) warnings.push("classifier-mismatch");
-  // The four rules of ADR-0014 (core), and two of this write only: a
-  // classification that differs from the Pod's, and one whose values
-  // are not the classifier's.
-  const meetsRule = (fact: ClassifiedFact, topic: string) =>
-    context.classifierMismatch ||
-    fact.uncertain !== null ||
-    meetsAnyRule(fact, topic, privacy);
+  // Why a fact is held back: without a topic nothing else is asked; a
+  // procedural item always; in a shared topic the four rules of
+  // ADR-0014 (core), and two of this write only, a classification that
+  // differs from the Pod's and one whose values are not the
+  // classifier's.
+  const reasonsOf = (fact: ClassifiedFact): HeldReason[] => {
+    const { topic } = fact;
+    if (topic === null) return ["no-topic-chosen"];
+    const reasons: HeldReason[] = [];
+    if (fact.memoryType === "procedural") reasons.push("procedural");
+    if (isShared(topic)) {
+      if (context.classifierMismatch) reasons.push("classifier-mismatch");
+      if (fact.uncertain !== null) reasons.push("uncertain-classification");
+      reasons.push(...rulesMet(fact, topic, privacy));
+    }
+    return reasons;
+  };
 
   // A topic on the list whose container is missing: writing into it
   // would let the server make the container without an ACL of its own,
@@ -226,11 +253,12 @@ export async function remember(
   const written: RememberedFact[] = [];
   for (const fact of facts) {
     const { topic } = fact;
-    const held =
-      topic === null ||
-      fact.memoryType === "procedural" ||
-      (isShared(topic) && meetsRule(fact, topic)) ||
-      (await missing(topic));
+    const reasons = reasonsOf(fact);
+    // The container is asked about only when nothing else holds the
+    // fact back.
+    if (reasons.length === 0 && topic !== null && (await missing(topic)))
+      reasons.push("topic-folder-missing");
+    const held = reasons.length > 0;
     const identifier = `urn:uuid:${crypto.randomUUID()}`;
     const item: MemoryItem = {
       "@context": itemContext,
@@ -282,6 +310,7 @@ export async function remember(
       state: held ? "waiting" : "stored",
       replaces: null,
       proposedTopic: fact.proposedTopic,
+      reasons,
       uncertain: unreadable ? "topic-list-unreadable" : fact.uncertain,
     });
   }

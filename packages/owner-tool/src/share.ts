@@ -12,6 +12,7 @@ import {
   itemFileName,
   list,
   meetsRule,
+  rulesMet,
   parseItem,
   parsePrivacy,
   parseTopicList,
@@ -21,6 +22,8 @@ import {
   webId,
   write,
   type MemoryItem,
+  type PrivacyResult,
+  type Rule,
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { writeGrantDirectory } from "./grants.js";
@@ -64,6 +67,8 @@ export interface ReviewItem {
   identifier: string;
   content: string;
   sensitivity: MemoryItem["sensitivity"];
+  /** The rules of ADR-0014 the item meets, at least one (#150). */
+  rules: Rule[];
 }
 
 export type Decision = "release" | "keep-private";
@@ -593,7 +598,9 @@ async function pendingItems(
   kp: string,
   topic: string,
   owner: string,
-): Promise<{ pending: StoredItem[]; strays: Stray[] } | ShareStop> {
+): Promise<
+  { pending: StoredItem[]; strays: Stray[]; privacy: PrivacyResult } | ShareStop
+> {
   const found = await itemsOf(fetchFn, kp, topic);
   if ("status" in found) return found;
   const privacy = await privacyOf(fetchFn, kp);
@@ -604,6 +611,7 @@ async function pendingItems(
         meetsRule(s.item, topic, privacy, owner),
     ),
     strays: found.strays,
+    privacy,
   };
 }
 
@@ -913,6 +921,7 @@ async function review(
         identifier: p.item.identifier,
         content: p.item.content,
         sensitivity: p.item.sensitivity,
+        rules: rulesMet(p.item, target.topic, found.privacy, target.owner),
       })),
     );
     const decided = (p: StoredItem, decision: Decision) =>

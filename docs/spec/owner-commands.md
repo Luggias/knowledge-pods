@@ -579,7 +579,14 @@ it:
    1.1), and asks first whether to release them all; if not, it asks
    for each: release, keep private, or release this one and all the
    rest (decided by Lukas and Amelia, 2026-11-29). The question names
-   who will read; an answer that is none of these is asked again.
+   who will read, and per item the rules it met, in this order:
+   `always-ask` (its topic is in `always_ask`, or `privacy.md` or the
+   topic list cannot be used), `sensitivity` (medium or high),
+   `confidence` (below the threshold; not named without a usable
+   `privacy.md`, whose threshold is then unknown),
+   `about-other-person` (#150). Only what the stored item holds can be
+   named: why `remember` held an item back besides is not stored with
+   it (#195). An answer that is none of these is asked again.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
