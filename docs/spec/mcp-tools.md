@@ -88,8 +88,9 @@ specification 1.3.
     target has none;
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
-    document names none, so every topic counted as in `always_ask`
-    (below).
+    document names none, so `remember` called no model and held the
+    content back as one item, and `promote` counted every topic as in
+    `always_ask` (below).
 - Every successful result also has `notes`, an array of strings: the
   sentences the text rendering gives for the warnings and, in
   `recall`, for omitted items, in the same order. A client may hand
@@ -136,10 +137,10 @@ as the owner's rules.
 The preferences document also names the classification endpoint and
 model (ADR-0039). When the memory server starts, it compares
 them with its start values. If they differ, or the document names
-none, `remember` and `promote` hold items back as if every topic were
-in `always_ask` (ADR-0014), and every result of `remember` and
-`promote` carries the warning `classifier-mismatch`, until the owner
-tool has made both agree.
+none, `promote` holds items back as if every topic were in
+`always_ask` (ADR-0014), `remember` as below, and every result of
+`remember` and `promote` carries the warning `classifier-mismatch`,
+until the owner tool has made both agree.
 Until task 5.2 the memory server always classifies with the
 placeholder; a preferences document that names no endpoint, as `kp
 init` writes it without one, counts as a difference too, so every
