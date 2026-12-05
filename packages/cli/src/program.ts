@@ -37,6 +37,7 @@ import {
   shareRemove,
   type Decision,
   type ReviewItem,
+  type SecondLook,
   type ShareStop,
   type StoppedDone,
   isHandle,
@@ -1200,12 +1201,12 @@ function reportAnyRun(
 // The review before the first reader in a terminal (ADR-0014): the
 // items listed, then one answer for all of them, and else item by item,
 // with "release all the rest" (decided by Lukas and Amelia, 2026-11-29).
+// `reader` names every reader of the topic (specification 1.5, step 1).
 async function askDecisions(
   deps: Deps,
   items: ReviewItem[],
   reader: string,
 ): Promise<Record<string, Decision>> {
-  const short = (i: ReviewItem) => printable(i.content).slice(0, 80);
   deps.err(
     [
       `${items.length.toString()} items need your decision before ${reader} reads:`,
@@ -1243,6 +1244,54 @@ async function askDecisions(
     decisions[i.identifier] = answer === "r" ? "release" : "keep-private";
   }
   return decisions;
+}
+
+const short = (i: ReviewItem) => printable(i.content).slice(0, 80);
+
+// Readers as a person says them: "amelia", "amelia and bob",
+// "amelia, bob and carol".
+const spoken = (names: string[]) =>
+  names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+
+// The second look of a review continued with another reader
+// (specification 1.5, "A review that stopped"): the items released while
+// the review named others, then in a terminal "stays released" or "keep
+// private" for each; an empty answer leaves the item released. Without a
+// terminal the items are named and the run goes on.
+async function secondLook(
+  deps: Deps,
+  items: ReviewItem[],
+  readers: string,
+): Promise<Record<string, SecondLook>> {
+  const count =
+    items.length === 1 ? "1 item was" : `${items.length.toString()} items were`;
+  deps.err(
+    [
+      `${count} released while the review named ${readers}:`,
+      ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
+      ...(deps.interactive
+        ? []
+        : ["They stay released; kp item keep-private <id> declines one."]),
+    ].join("\n"),
+  );
+  const answers: Record<string, SecondLook> = {};
+  if (!deps.interactive) return answers;
+  for (const i of items) {
+    let answer = "x";
+    while (!["", "s", "k"].includes(answer))
+      answer = (
+        await deps.ask(
+          `${i.identifier}: [s]tays released, [k]eep private? `,
+          false,
+        )
+      )
+        .trim()
+        .toLowerCase();
+    answers[i.identifier] = answer === "k" ? "keep-private" : "stays-released";
+  }
+  return answers;
 }
 
 // The handles of the address book by WebID, for the reports; empty when
@@ -1348,6 +1397,7 @@ async function shareAddCommand(
         "no-default-agent",
         `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
       );
+    const handles = await handlesOf(session, kp);
     reportAnyRun(
       deps,
       await completeStopped(session.fetch, {
@@ -1355,17 +1405,30 @@ async function shareAddCommand(
         owner: session.webId,
         except: [{ topic, person: contact.person }],
       }),
-      await handlesOf(session, kp),
+      handles,
     );
+    // Readers by handle, in the order of their handles; the contact by
+    // the handle given here.
+    const named = (webIds: string[]) =>
+      spoken(
+        webIds
+          .map((w) =>
+            w === contact.person
+              ? options.contact
+              : (handles.get(w) ?? printable(w)),
+          )
+          .sort(),
+      );
     const added = await shareAdd(session.fetch, {
       kp,
       owner: session.webId,
       topic,
       contact,
+      recheck: (items, readers) => secondLook(deps, items, named(readers)),
       ...(deps.interactive
         ? {
-            decide: (items: ReviewItem[]) =>
-              askDecisions(deps, items, options.contact),
+            decide: (items: ReviewItem[], readers: string[]) =>
+              askDecisions(deps, items, named(readers)),
           }
         : {}),
     });

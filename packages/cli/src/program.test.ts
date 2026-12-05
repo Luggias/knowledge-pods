@@ -2216,6 +2216,85 @@ test.each([
   },
 );
 
+// A review for amelia run from a script, stopped on two items, one of
+// which the owner then released; bob entered as a second contact
+// (specification 1.5, "A review that stopped").
+async function reviewStoppedForAmelia(h: Harness) {
+  const bob = await contactPerson("Bob Example");
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        bob.webId,
+        "--confirm-default-agent",
+        bob.agent,
+        "--handle",
+        "bob",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  const released = await itemIn(h, "food");
+  const open = await itemIn(h, "food");
+  const interactive = h.deps.interactive;
+  h.deps.interactive = false;
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(await run(["item", "release", released], h.deps)).toBe(0);
+  h.deps.interactive = interactive;
+  return { released, open };
+}
+
+const shareBob = [
+  "share",
+  "add",
+  "food",
+  "--contact",
+  "bob",
+  "--every-role",
+  "--json",
+];
+
+test("kp share add in a terminal, continuing a review with another reader, offers a second look and names every reader", async () => {
+  // A second look kept private, then one answer for the rest.
+  const { h } = await ownerWithContact({ answers: ["k", "y"] });
+  const { released } = await reviewStoppedForAmelia(h);
+
+  expect(await run(shareBob, h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    status: "shared",
+    released: 1,
+    keptPrivate: 1,
+  });
+  expect(h.err.join("\n")).toContain(
+    "1 item was released while the review named amelia:",
+  );
+  expect(h.asked.slice(-2)).toEqual([
+    `plain: ${released}: [s]tays released, [k]eep private? `,
+    "plain: Release all 1 to amelia and bob? [y/N] ",
+  ]);
+  await revoke(stored(h));
+});
+
+test("kp share add without a terminal, continuing a review with another reader, names what was released and goes on", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const { released, open } = await reviewStoppedForAmelia(h);
+
+  expect(await run(shareBob, h.deps)).toBe(2);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "decision-needed", items: [open] },
+  });
+  const said = h.err.join("\n");
+  expect(said).toContain("1 item was released while the review named amelia:");
+  expect(said).toContain(released);
+  await revoke(stored(h));
+});
+
 test("kp share add refuses role agents, a missing choice, an unknown contact and an unknown topic", async () => {
   const { h } = await ownerWithContact();
   const add = (...rest: string[]) =>

@@ -68,6 +68,35 @@ export interface ReviewItem {
 
 export type Decision = "release" | "keep-private";
 
+/**
+ * The owner's second look at an item released while the review named
+ * other readers (specification 1.5, "A review that stopped"): it stays
+ * released, or it is declined and kept private.
+ */
+export type SecondLook = "stays-released" | "keep-private";
+
+/** The questions of the review before the first reader, in a terminal. */
+export interface ReviewQuestions {
+  /**
+   * The items that meet a rule, and the WebIDs of every reader the
+   * sharing record names for the topic, so that the question names them
+   * all.
+   */
+  decide?: (
+    items: ReviewItem[],
+    readers: string[],
+  ) => Promise<Record<string, Decision>>;
+  /**
+   * The items released while the review named other readers, and those
+   * readers: asked when a review not finished goes on with a reader it
+   * did not name. Without an answer an item keeps its release.
+   */
+  recheck?: (
+    items: ReviewItem[],
+    readers: string[],
+  ) => Promise<Record<string, SecondLook>>;
+}
+
 export type { ShareStop } from "./stops.js";
 
 export type ShareAddResult =
@@ -879,15 +908,48 @@ async function sweep(
   return withoutSources(fetchFn, kp, topic);
 }
 
+const asReviewItem = (p: StoredItem): ReviewItem => ({
+  identifier: p.item.identifier,
+  content: p.item.content,
+  sensitivity: p.item.sensitivity,
+});
+
+// The second look of a review continued with another reader
+// (specification 1.5, "A review that stopped"; Lukas, 2026-11-25): the
+// items of the topic released while the review named `earlier` go to
+// `recheck`; one kept private moves to `/memory/private/` as declined
+// (step 3), every other keeps its release, since a release covers the
+// topic (ADR-0014). Without `recheck` nothing is asked.
+async function secondLook(
+  fetchFn: typeof fetch,
+  target: ShareTarget & ReviewQuestions,
+  earlier: string[],
+  result: { keptPrivate: number },
+): Promise<ShareStop | null> {
+  if (target.recheck === undefined) return null;
+  const found = await itemsOf(fetchFn, target.kp, target.topic);
+  if ("status" in found) return found;
+  const released = found.items.filter((s) => s.item.releasedAt !== undefined);
+  if (released.length === 0) return null;
+  const answers = await target.recheck(released.map(asReviewItem), earlier);
+  for (const s of released.filter(
+    (s) => answers[s.item.identifier] === "keep-private",
+  )) {
+    const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
+    if (moved.status !== "moved") return moved;
+    result.keptPrivate += 1;
+  }
+  return null;
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
 // `adding`. Null when it is done and the ACL may grant the contact.
 async function review(
   fetchFn: typeof fetch,
-  target: ShareTarget & {
-    decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>;
-  },
+  target: ShareTarget & ReviewQuestions,
+  readers: string[],
   result: { released: number; keptPrivate: number },
 ): Promise<ShareAddResult | null> {
   // Review steps 2 to 4: items that meet a rule and are not released.
@@ -909,11 +971,8 @@ async function review(
         items: pending.map((p) => p.item.identifier).sort(),
       };
     const decisions = await target.decide(
-      pending.map((p) => ({
-        identifier: p.item.identifier,
-        content: p.item.content,
-        sensitivity: p.item.sensitivity,
-      })),
+      pending.map((p) => asReviewItem(p)),
+      readers,
     );
     const decided = (p: StoredItem, decision: Decision) =>
       decisions[p.item.identifier] === decision;
@@ -977,9 +1036,7 @@ async function review(
  */
 export async function shareAdd(
   fetchFn: typeof fetch,
-  target: ShareTarget & {
-    decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>;
-  },
+  target: ShareTarget & ReviewQuestions,
 ): Promise<ShareAddResult> {
   checkTarget(target);
   const result = { released: 0, keptPrivate: 0, movedAway: 0 };
@@ -1005,6 +1062,8 @@ export async function shareAdd(
   // stopped, possibly in a review whose own step 1 put the topic on the
   // list (specification 1.5, "A first reader").
   let stoppedBefore = false;
+  // New to the record: a reader a review not finished did not name.
+  let newGrant = false;
   // An agent another grant of the topic names would be taken from both
   // people by a removal of either: such a contact is refused.
   let claimed = false;
@@ -1012,6 +1071,7 @@ export async function shareAdd(
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
+    newGrant = own === undefined;
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1065,6 +1125,16 @@ export async function shareAdd(
   const firstReader =
     isFirstReader(grants, target, before, onList) ||
     (stoppedBefore && !before.readers.includes(target.contact.person));
+  // Every reader the record names for the topic, for the question; and
+  // those a review not finished named before this reader.
+  const ofTopic = grants.filter(
+    (g) => g.topic === target.topic && g.state !== "removing",
+  );
+  const readers = ofTopic.map((g) => g.person).sort();
+  const earlier = ofTopic
+    .filter((g) => !sameGrant(g, target) && g.state === "adding")
+    .map((g) => g.person)
+    .sort();
 
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
@@ -1098,7 +1168,13 @@ export async function shareAdd(
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
       }
-      const reviewed = await review(fetchFn, target, result);
+      // A review not finished that goes on with a reader it did not
+      // name: a second look at what it released (specification 1.5).
+      if (newGrant && earlier.length > 0) {
+        const looked = await secondLook(fetchFn, target, earlier, result);
+        if (looked !== null) return looked;
+      }
+      const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
     }
 
@@ -1134,7 +1210,7 @@ export async function shareAdd(
     if (aclGrants) {
       if (target.decide === undefined)
         return stopped("review", { status: "review-unfinished" });
-      const reviewed = await review(fetchFn, target, result);
+      const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
     }
   }
