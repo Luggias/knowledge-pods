@@ -2622,8 +2622,7 @@ test("kp app signs in with the keychain credentials, serves the page and the int
     "default-src 'self'",
   );
   expect(seen.without).toBe(401);
-  // Behind the token; the interface's requests come with task A.2.
-  expect(seen.withToken).toBe(404);
+  expect(seen.withToken).toBe(200);
   // Stopped: the port is free again.
   await expect(fetch(`http://127.0.0.1:${port.toString()}/`)).rejects.toThrow();
   await revoke(stored(h));
@@ -2662,4 +2661,193 @@ test("kp app without the owner's sign-in, or on a Pod not set up, does not start
   expect(await run(["app", "--no-open"], bare.deps)).toBe(1);
   expect(bare.err.at(-1)).toContain("Run `kp init`");
   await revoke(stored(bare));
+});
+
+// ---- the app's interface (task A.2)
+
+type Call = (
+  path: string,
+  payload?: unknown,
+) => Promise<{ status: number; body: unknown }>;
+
+// Runs `kp app` for the harness's person and calls the interface with
+// the token, until `body` is done.
+async function withApp(h: Harness, body: (call: Call) => Promise<void>) {
+  const port = await freePort();
+  // Set by the callback, so it is read through an object.
+  const outcome: { failed?: Error } = {};
+  h.deps.untilStopped = async () => {
+    const line = h.err.findLast((l) => l.startsWith("The app runs at ")) ?? "";
+    const token = new URL(line.slice("The app runs at ".length)).hash.slice(
+      "#token=".length,
+    );
+    const call: Call = async (path, payload) => {
+      const response = await fetch(
+        `http://127.0.0.1:${port.toString()}${path}`,
+        {
+          method: payload === undefined ? "GET" : "POST",
+          headers: {
+            "x-kp-token": token,
+            ...(payload === undefined
+              ? {}
+              : { "content-type": "application/json" }),
+          },
+          ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+        },
+      );
+      return {
+        status: response.status,
+        body: (await response.json()) as unknown,
+      };
+    };
+    try {
+      await body(call);
+    } catch (error) {
+      outcome.failed =
+        error instanceof Error ? error : new Error("not an Error");
+    }
+  };
+  expect(
+    await run(["app", "--port", port.toString(), "--no-open"], h.deps),
+  ).toBe(0);
+  if (outcome.failed !== undefined) throw outcome.failed;
+}
+
+test("the app runs share add and item release as the command line does, a decision needed included", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const id = await itemIn(h, "food");
+  const share = {
+    command: ["share", "add"],
+    args: { topic: "food", contact: "amelia", "every-role": true },
+  };
+
+  await withApp(h, async (call) => {
+    expect(await call("/api/command", share)).toEqual({
+      status: 400,
+      body: {
+        error: expect.objectContaining({
+          code: "decision-needed",
+          items: [id],
+        }) as unknown,
+      },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["item", "release"],
+        args: { id },
+      }),
+    ).toEqual({
+      status: 200,
+      body: { status: "released", identifier: id, topic: "food", marked: true },
+    });
+    const shared = await call("/api/command", share);
+    expect(shared.status).toBe(200);
+    expect(shared.body).toMatchObject({ status: "shared", topic: "food" });
+    // The same object the command line prints with --json.
+    const listed = await call("/api/command", { command: ["contact", "list"] });
+    expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+    expect(listed).toEqual({ status: 200, body: lastJson(h) });
+  });
+  await revoke(stored(h));
+});
+
+test("the app adds a contact, and answers a failure with the command line's code and message", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+
+  await withApp(h, async (call) => {
+    // Without a terminal: the default agent the owner checked is needed.
+    const needed = await call("/api/command", {
+      command: ["contact", "add"],
+      args: { webid: amelia.webId },
+    });
+    expect(needed.status).toBe(400);
+    expect(needed.body).toMatchObject({ error: { code: "decision-needed" } });
+
+    expect(
+      await call("/api/command", {
+        command: ["contact", "add"],
+        args: {
+          webid: amelia.webId,
+          "confirm-default-agent": amelia.agent,
+          handle: "amelia",
+          pod: amelia.pod,
+        },
+      }),
+    ).toEqual({
+      status: 200,
+      body: {
+        status: "added",
+        handle: "amelia",
+        name: "Amelia Example",
+        person: amelia.webId,
+        defaultAgent: amelia.agent,
+        pod: amelia.pod,
+      },
+    });
+
+    const app = await call("/api/command", {
+      command: ["share", "remove"],
+      args: { topic: "food", contact: "nobody" },
+    });
+    expect(
+      await run(
+        ["share", "remove", "food", "--contact", "nobody", "--json"],
+        h.deps,
+      ),
+    ).toBe(1);
+    expect(app).toEqual({ status: 500, body: lastJson(h) });
+
+    expect(await call("/api/me")).toEqual({
+      status: 200,
+      body: {
+        webId: member.webId,
+        name: null,
+        pod: podOf(h).replace(/\/?$/, "/"),
+        defaultAgent: null,
+      },
+    });
+    // No default agent: nothing is read from others.
+    expect((await call("/api/shared")).body).toMatchObject({
+      error: { code: "no-default-agent" },
+    });
+  });
+  await revoke(stored(h));
+});
+
+test("the app refuses a command it does not offer and arguments the command does not take", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  await withApp(h, async (call) => {
+    const refused = async (payload: unknown) =>
+      (
+        (await call("/api/command", payload)).body as {
+          error: { code: string };
+        }
+      ).error.code;
+    expect(await refused({ command: ["agent", "add"] })).toBe(
+      "command-unknown",
+    );
+    expect(await refused({ command: ["constructor"] })).toBe("command-unknown");
+    expect(await refused({ command: "contact list" })).toBe("usage");
+    expect(
+      await refused({ command: ["contact", "list"], args: { all: true } }),
+    ).toBe("usage");
+    expect(
+      await refused({ command: ["item", "release"], args: { id: 5 } }),
+    ).toBe("usage");
+    expect(await refused({ command: ["item", "release"], args: {} })).toBe(
+      "usage",
+    );
+    expect(
+      await refused({
+        command: ["contact", "add"],
+        args: {
+          webid: "https://x.example/#me",
+          pod: "https://x.example/",
+          "no-pod": true,
+        },
+      }),
+    ).toBe("usage");
+  });
+  await revoke(stored(h));
 });

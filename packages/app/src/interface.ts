@@ -1,0 +1,279 @@
+// The app's interface (specification of the app, "The interface"; task
+// A.2): every owner command the app offers runs the function the command
+// line runs for it, with the same result and error codes (ADR-0028), one
+// at a time; the reads run beside them. A command that needs a decision
+// answers `decision-needed`, as without a terminal.
+import {
+  checkContactOptions,
+  checkItemIdentifier,
+  CommandError,
+  contactAdd,
+  contactList,
+  contactProfile,
+  itemDecisionCommand,
+  notAWebId,
+  ownPodOf,
+  readContactProfile,
+  refusalCode,
+  shareAddCommand,
+  sharedWithMe,
+  shareRemoveCommand,
+  type CommandResult,
+  type OwnerCommandContext,
+} from "@knowledge-pods/owner-tool";
+import {
+  checkAddress,
+  SignInError,
+  StartValuesError,
+} from "@knowledge-pods/signin";
+import type { Route, RouteAnswer } from "./server.js";
+
+/** What the interface runs with: the person's sign-in, and a fetch without. */
+export interface InterfaceContext {
+  fetch: typeof fetch;
+  owner: string;
+  kp: string;
+  publicFetch: typeof fetch;
+}
+
+type Args = Record<string, string | boolean>;
+
+interface Offered {
+  /** The arguments and flags it takes, by the command line's names. */
+  args: Record<string, { type: "string" | "boolean"; required?: true }>;
+  run: (
+    ctx: OwnerCommandContext,
+    args: Args,
+    c: InterfaceContext,
+  ) => Promise<CommandResult>;
+}
+
+const text = (args: Args, key: string) =>
+  typeof args[key] === "string" ? args[key] : undefined;
+
+// The commands the app offers so far: the ones the owner tool has. Each
+// task that adds an owner command (O.1 to O.4) adds it here.
+const offered: Record<string, Offered> = {
+  "contact add": {
+    args: {
+      webid: { type: "string", required: true },
+      handle: { type: "string" },
+      "confirm-default-agent": { type: "string" },
+      pod: { type: "string" },
+      "no-pod": { type: "boolean" },
+    },
+    run: async (ctx, args, c) => {
+      const pod = text(args, "pod");
+      if (pod !== undefined && args["no-pod"] === true)
+        throw new CommandError("usage", "Give pod or no-pod, not both.", 2);
+      const handle = text(args, "handle");
+      const confirm = text(args, "confirm-default-agent");
+      const options = checkContactOptions({
+        ...(handle === undefined ? {} : { handle }),
+        ...(confirm === undefined ? {} : { confirmDefaultAgent: confirm }),
+      });
+      let person: string;
+      try {
+        person = checkAddress("webid", String(args.webid));
+      } catch (error) {
+        if (error instanceof TypeError || error instanceof StartValuesError)
+          throw notAWebId();
+        throw error;
+      }
+      const shown = await contactProfile(
+        c.publicFetch,
+        person,
+        options.confirmDefaultAgent,
+      );
+      return contactAdd(
+        ctx,
+        shown,
+        {
+          ...(options.handle === undefined ? {} : { handle: options.handle }),
+          ...(pod === undefined ? {} : { pod }),
+          ...(args["no-pod"] === true ? { noPod: true } : {}),
+          publicFetch: c.publicFetch,
+        },
+        undefined,
+      );
+    },
+  },
+  "contact list": { args: {}, run: (ctx) => contactList(ctx) },
+  "share add": {
+    args: {
+      topic: { type: "string", required: true },
+      contact: { type: "string", required: true },
+      "every-role": { type: "boolean" },
+      role: { type: "string" },
+    },
+    run: (ctx, args) => {
+      const role = text(args, "role");
+      return shareAddCommand(
+        ctx,
+        String(args.topic),
+        {
+          contact: String(args.contact),
+          everyRole: args["every-role"] === true,
+          ...(role === undefined ? {} : { role }),
+        },
+        undefined,
+      );
+    },
+  },
+  "share remove": {
+    args: {
+      topic: { type: "string", required: true },
+      contact: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      shareRemoveCommand(ctx, String(args.topic), String(args.contact)),
+  },
+  "item release": {
+    args: { id: { type: "string", required: true } },
+    run: (ctx, args) =>
+      itemDecisionCommand(ctx, checkItemIdentifier(String(args.id)), "release"),
+  },
+  "item keep-private": {
+    args: { id: { type: "string", required: true } },
+    run: (ctx, args) =>
+      itemDecisionCommand(
+        ctx,
+        checkItemIdentifier(String(args.id)),
+        "keep-private",
+      ),
+  },
+};
+
+const errorAnswer = (
+  status: number,
+  code: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+): RouteAnswer => ({ status, body: { error: { code, message, ...extra } } });
+
+// The HTTP status of an exit code (specification of the app).
+const statusOf = (exit: number) =>
+  exit === 0 ? 200 : exit === 2 ? 400 : exit === 3 ? 409 : 500;
+
+// A failure as the command line reports it with --json; anything else
+// is `failed`, without its message, which could name internals.
+function failure(error: unknown): RouteAnswer {
+  if (error instanceof CommandError)
+    return errorAnswer(
+      statusOf(error.exit),
+      error.code,
+      error.message,
+      error.extra,
+    );
+  if (error instanceof SignInError)
+    return errorAnswer(500, error.code, error.message);
+  if (error instanceof StartValuesError)
+    return errorAnswer(500, "start-value-invalid", error.message);
+  return errorAnswer(500, "failed", "The command failed.");
+}
+
+// The request checked against what the command takes; null if it holds
+// anything else.
+function parse(
+  body: unknown,
+): { name: string; command: Offered; args: Args } | RouteAnswer {
+  const usage = (message: string) => errorAnswer(400, "usage", message);
+  if (typeof body !== "object" || body === null)
+    return usage("The request is no object.");
+  const { command, args = {} } = body as { command?: unknown; args?: unknown };
+  if (!Array.isArray(command) || !command.every((w) => typeof w === "string"))
+    return usage("command is a list of words.");
+  const name = command.join(" ");
+  const found = Object.hasOwn(offered, name) ? offered[name] : undefined;
+  if (found === undefined)
+    return errorAnswer(
+      400,
+      "command-unknown",
+      "The app does not offer this command.",
+    );
+  if (typeof args !== "object" || args === null || Array.isArray(args))
+    return usage("args is an object.");
+  const given = args as Record<string, unknown>;
+  for (const [key, value] of Object.entries(given)) {
+    const rule = Object.hasOwn(found.args, key) ? found.args[key] : undefined;
+    if (rule === undefined) return usage(`${name} takes no ${key}.`);
+    if (typeof value !== rule.type)
+      return usage(`${key} takes a ${rule.type}.`);
+  }
+  for (const [key, rule] of Object.entries(found.args))
+    if (rule.required === true && given[key] === undefined)
+      return usage(`${name} needs ${key}.`);
+  return { name, command: found, args: given as Args };
+}
+
+/** The requests of the interface, for the app's server. */
+export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
+  // One owner command at a time, in the order the requests came.
+  let queue: Promise<unknown> = Promise.resolve();
+  const own = ownPodOf(c.owner, c.kp);
+
+  const profile = async () => {
+    const read = await readContactProfile(c.publicFetch, c.owner);
+    return read.status === "ok" ? read : null;
+  };
+
+  return {
+    "POST /api/command": (body) => {
+      const parsed = parse(body);
+      if ("status" in parsed) return Promise.resolve(parsed);
+      // The reports are the command line's standard error; the answer
+      // is the object --json prints, as the specification has it.
+      const ctx: OwnerCommandContext = {
+        fetch: c.fetch,
+        owner: c.owner,
+        kp: c.kp,
+        report: () => {},
+      };
+      const run = queue.then(async (): Promise<RouteAnswer> => {
+        try {
+          const done = await parsed.command.run(ctx, parsed.args, c);
+          return { status: statusOf(done.exit), body: done.result };
+        } catch (error) {
+          return failure(error);
+        }
+      });
+      queue = run;
+      return run;
+    },
+    "GET /api/me": async () => {
+      const me = await profile();
+      return {
+        status: 200,
+        body: {
+          webId: c.owner,
+          name: me?.name ?? null,
+          pod: own.pod,
+          defaultAgent: me?.defaultAgent ?? null,
+        },
+      };
+    },
+    "GET /api/shared": async () => {
+      const me = await profile();
+      if (me === null)
+        return errorAnswer(
+          409,
+          "no-default-agent",
+          "Your profile names no default agent that acts for you; run kp setup.",
+        );
+      const shared = await sharedWithMe(c.fetch, c.kp, own, me.defaultAgent);
+      if (shared.status === "unusable")
+        return errorAnswer(
+          500,
+          "sources-invalid",
+          "The source list is not in the form of specification 1.2.",
+        );
+      if (shared.status === "unreadable")
+        return errorAnswer(
+          500,
+          refusalCode(shared.reason),
+          "The source list cannot be read.",
+        );
+      return { status: 200, body: { pods: shared.pods } };
+    },
+  };
+}

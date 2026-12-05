@@ -19,6 +19,7 @@ import {
   type Refusal,
   checkSourceEntry,
   type OwnPod,
+  validItems,
 } from "@knowledge-pods/core";
 import { z } from "zod";
 import { maxQueryTerms, queryTerms, search } from "./search.js";
@@ -350,39 +351,6 @@ function oncePerIdentifier(
   return [...kept.values()];
 }
 
-// Valid items only (ADR-0016): not withdrawn, and not named in
-// `supersedes` by an item that replaces. A withdrawn new version
-// replaces nothing, so the version before it is valid again; neither
-// does one that waits or was declined: "a new version passes the normal
-// check while the old one holds", and a declined one leaves the old one
-// in place. Otherwise a `remember` could take a confirmed rule out of
-// effect without the owner (ADR-0029). For the same reason only a
-// procedural item replaces a procedural one (ADR-0052), whoever wrote
-// the link.
-function valid(found: Found[]): Found[] {
-  const live = found.filter((entry) => entry.item.invalidatedAt === undefined);
-  const procedural = new Set(
-    live
-      .filter((entry) => entry.item.memoryType === "procedural")
-      .map((entry) => entry.item.identifier),
-  );
-  // Nothing in `private` replaces: what lies there waits or was
-  // declined, also when its `confirmation` is missing against
-  // invariant 5 of specification 1.1.
-  const replaced = new Set(
-    live.flatMap((entry) =>
-      entry.item.supersedes === undefined ||
-      entry.item.confirmation !== undefined ||
-      entry.container === "private" ||
-      (procedural.has(entry.item.supersedes) &&
-        entry.item.memoryType !== "procedural")
-        ? []
-        : [entry.item.supersedes],
-    ),
-  );
-  return live.filter((entry) => !replaced.has(entry.item.identifier));
-}
-
 // Every item of the containers, with `gate` deciding what a refusal
 // means: for the own Pod that it cannot be read, for the Pod of someone
 // else that the resource is not shared.
@@ -463,7 +431,7 @@ async function readOther(
         entry.item["prov:wasAttributedTo"].length <= otherBounds.authorChars &&
         date(entry.item).length <= otherBounds.dateChars,
     );
-    return valid(oncePerIdentifier(found, new Map())).map((entry) => ({
+    return validItems(oncePerIdentifier(found, new Map())).map((entry) => ({
       ...entry,
       from: other,
     }));
@@ -618,7 +586,9 @@ export async function recall(
     (container === "private"
       ? item.topic !== undefined && wanted.has(item.topic)
       : wanted.has(container));
-  const candidates = valid(oncePerIdentifier(found, renames)).filter(named);
+  const candidates = validItems(oncePerIdentifier(found, renames)).filter(
+    named,
+  );
 
   // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
   // topic container and are rules; waiting ones in `private` are

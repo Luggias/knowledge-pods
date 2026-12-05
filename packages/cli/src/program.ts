@@ -799,7 +799,13 @@ async function appCommand(
   const values = readStartValues(deps);
   const owner = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
-  const app = await startApp({ keychain: deps.keychain, owner, kp, port });
+  const app = await startApp({
+    keychain: deps.keychain,
+    owner,
+    kp,
+    port,
+    publicFetch: deps.fetch,
+  });
   try {
     deps.err(`The app runs at ${app.server.url}`);
     deps.err("Stop it with Ctrl-C.");
