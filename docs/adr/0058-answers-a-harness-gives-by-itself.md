@@ -1,5 +1,5 @@
 ---
-summary: A no from the elicitation form (decline, cancel or "keep private") is never final - the item keeps waiting and only the owner tool declines it for good; an accept still counts, except for a topic in always_ask, where it only marks the waiting item as ready and the owner tool gives the release; Claude Code keeps the question in the conversation; the project's permission rules forbid agents to write Claude Code's settings files, and a hook in the user's own settings stays a limit; amends ADR-0015 and ADR-0011.
+summary: A no from the elicitation form (decline, cancel or "keep private") is never final - the item keeps waiting and only the owner tool declines it for good; an accept still counts, except for a topic in always_ask, where it only marks the waiting item as ready and the owner tool gives the release; Claude Code keeps the question in the conversation; the project's permission rules forbid agents to write Claude Code's settings files and `.mcp.json`, and a hook in the user's own settings stays a limit, as does a model that asks again after a no; amends ADR-0015 and ADR-0011.
 read_when:
   - Changing what an answer to the confirmation question does (tasks 3.4, 3.5), or the owner commands that release or decline a waiting item.
   - Deciding whether the question in the conversation stays on for a harness, or checking what a harness or a hook answers by itself.
@@ -67,9 +67,10 @@ Hooks that answer by themselves:
 
 - a. A Limit only: hooks are the user's own configuration
 - b. A Limit, and the project's permission rules forbid agents to
-  write Claude Code's settings files (`.claude/settings*.json`), so
-  that an agent cannot add a hook there unnoticed; hooks in the user's
-  own settings stay possible
+  write Claude Code's settings files (`.claude/settings*.json`) and
+  `.mcp.json`, so that an agent cannot add a hook or change the memory
+  server's launch command there unnoticed; hooks in the user's own
+  settings stay possible
 - c. Switch the first way off (as Option 1)
 
 The topics in `always_ask` (proposed by Amelia in #145):
@@ -177,8 +178,9 @@ The rules that hold instead:
   does, the rule switches the first way off for Claude Code.
 - **Agents do not write Claude Code's settings files.** The project's
   permission rules (`.claude/settings.json`) forbid agents to write
-  `.claude/settings*.json`, so that an agent working in this
-  repository cannot add an `Elicitation` hook there unnoticed. Hooks
+  `.claude/settings*.json` and `.mcp.json`, so that an agent working in
+  this repository cannot add an `Elicitation` hook there, or start a
+  session with another memory server, unnoticed. Hooks
   in the user's own settings stay possible. The rule is made in a pull
   request of its own (Later steps).
 - **The same table for the terminal question.** The question that
@@ -366,6 +368,10 @@ Each on the condition that this ADR is accepted:
   only once (task 2.3, #26); a `decline` or `cancel` there would do no
   harm under the rules above. The switch-off rule rests on it
   (Assumption under "When the first way is switched off").
+- Whether Claude Code asks before an agent writes
+  `.claude/settings*.json`, and whether a hook added during a session
+  acts without a restart; both are tested with the permission rule
+  (Later steps, #26).
 - What Codex and Gemini CLI answer by themselves stays as ADR-0015
   lists it (#26); the rule above on when the first way is switched off
   applies to them once tested.
@@ -462,7 +468,7 @@ Each on the condition that this ADR is accepted:
 - Good: after one no, `promote` does not ask about the item again until
   the owner tool decides; cheap in code.
 - Bad: one more state of an item beside the ready mark (specification
-  1.1, its checks), and code in task 3.4, for a case the person sees
+  1.1, its checks), and code in tasks 3.4 and 3.5, for a case the person sees
   rather than a silent release.
 - Bad: does not stop `remember` from storing the same content as a new
   item, which asks again.

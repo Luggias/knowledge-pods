@@ -686,14 +686,19 @@ levels, worked out in ADR-0006:
   Code settings files; Amelia agreed and proposed that an accept for a
   topic in `always_ask` counts only as ready, with the release in the
   owner tool, which Lukas took. It amends ADR-0015 and ADR-0011 (a
-  ready mark). Weighed: switching the question off for Claude Code, a
-  setting per harness, and a limit only for hooks and for `always_ask`.
-  Limits to state: the permission rule covers the project's settings
-  only, not `~/.claude/settings.json`, another harness or a process
-  the agent starts; outside `always_ask` a hook's accept still
-  releases without a person, and `always_ask` protects the topic, not
-  the content, which a model can `promote` or store again elsewhere;
-  an agent with a shell can run `kp item release` itself (ADR-0031).
+  ready mark). Amelia's review found that a no that is never final lets
+  a misled model ask again and again; Lukas (2026-12-05) kept it as a
+  Limit rather than a mark "answered no in the conversation", since
+  the person sees every question. Weighed: switching the question off
+  for Claude Code, a setting per harness, a limit only for hooks and
+  for `always_ask`, and that mark. Limits to state: the permission rule
+  covers the project's settings only, not `~/.claude/settings.json`,
+  another harness or a process the agent starts; outside `always_ask` a
+  hook's accept still releases without a person, and `always_ask`
+  protects the topic, not the content, which a model can `promote` or
+  store again elsewhere; an agent with a shell can run `kp item
+  release` itself (ADR-0031) or write into an `always_ask` topic
+  directly (ADR-0005); a model can ask again after a no.
   A case where a manual test of a harness changed an accepted
   decision.
 

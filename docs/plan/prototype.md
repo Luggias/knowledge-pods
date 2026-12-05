@@ -92,7 +92,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
 | Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, accepted | Nothing in M3 |
 | Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, accepted | Specification 1.5; the topic commands and runs of the owner tool |
-| Answers a harness gives by itself | #145 | No answer from the form declines; an accept for a topic in `always_ask` only marks the item ready; agents may not write the project's Claude Code settings files | ADR-0058, proposed | Task 3.4 (its "Tests first"), specifications 1.1, 1.4, 1.5; the permission rule (a PR of its own) |
+| Answers a harness gives by itself | #145 | No answer from the form declines; an accept for a topic in `always_ask` only marks the item ready; agents may not write the project's Claude Code settings files and `.mcp.json` | ADR-0058, proposed | Tasks 3.4 (its "Tests first"), 3.5 (a declined item is one the owner tool declined) and 5.4c (the state "ready"), specifications 1.1, 1.4, 1.5; the permission rule (a PR of its own) |
 | Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, accepted | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
@@ -239,7 +239,7 @@ written, not added afterwards.
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
 | The core flow live and its animation (D.2, D.2b) | The parts of task 4.1 that D.2 uses (sharing with the review before the first reader, `kp share add` and `remove`) are not on main: the specification (#192) and the library (#193) are under review, the remaining commands (#197) a draft stacked on them; the row goes when all three are merged. Everything else D.2 rests on is accepted and specified (readiness, 2026-11-29): task 4.4's library part is on main (#184), and the demo passes the Pods of others to it by hand (ADR-0004), so #182 and ADR-0055 do not block it | #94 |
 | Recording of the video (D.4) | Task 5.2 | #115 |
-| Answers of the confirmation question (3.4), the ready mark (1.1, 3.4), ready items in `kp item` | ADR-0058 proposed | #145 |
+| Answers of the confirmation question (3.4), the ready mark (1.1, 3.4), ready items in `kp item`, the test of a declined item in `promote` (3.5), the state "ready" in the enforcement matrix (5.4c) | ADR-0058 proposed | #145 |
 
 ## From plan to work
 
