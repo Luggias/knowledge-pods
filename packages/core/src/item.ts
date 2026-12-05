@@ -42,6 +42,8 @@ export interface MemoryItem {
   confidence: number;
   onwardSharing: "allowed" | "ask" | "forbidden";
   aboutOtherPerson: boolean;
+  /** Why `remember` did not trust the classification (ADR-0059). */
+  uncertainty?: string[];
   confirmation?: "waiting" | "declined";
   releasedAt?: string;
   supersedes?: string;
@@ -148,6 +150,7 @@ const values = {
   confidence: z.number().min(0).max(1),
   onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
   aboutOtherPerson: z.boolean(),
+  uncertainty: z.array(z.string()),
   confirmation: z.enum(["waiting", "declined"]),
   releasedAt: dateTime,
   supersedes: identifier,
