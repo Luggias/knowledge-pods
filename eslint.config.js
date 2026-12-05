@@ -78,36 +78,51 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
 // Outside core, a fetch is called only through noRedirect or with
 // redirect "manual" written in its own options, so that a foreign
 // server cannot send a signed-in request to the user's own Pod
-// (ADR-0048, ADR-0061). A fetch is known by its name, also behind `!`,
-// `as` or a computed key; any name that contains "fetch" counts.
-const manual = 'Property[key.name="redirect"][value.value="manual"]';
-const message =
-  'Call a fetch through noRedirect from core, or with redirect: "manual" in its options (ADR-0061).';
-const callees = [
-  "name",
-  "property.name",
-  "property.value",
-  "expression.name",
-  "expression.property.name",
+// (ADR-0048, ADR-0061). A fetch is known by its name: any name that
+// contains "fetch". It may be called only by that plain name, so any
+// other way of reaching it is refused outright.
+const manual =
+  'Property[computed=false][key.name="redirect"][value.value="manual"]';
+const named = (field) => [
+  `Identifier.${field}[name=/fetch/i]`,
+  `MemberExpression.${field}[property.name=/fetch/i]`,
+  `MemberExpression.${field}[property.value=/fetch/i]`,
+];
+const directCall = ["name", "property.name"].flatMap((callee) => {
+  const call = `CallExpression[callee.${callee}=/fetch/i]`;
+  const options = `${call} > ObjectExpression.arguments:nth-child(2)`;
+  return [
+    `${call}:not([arguments.1.type="ObjectExpression"])`,
+    `${options}:not(:has(> ${manual}))`,
+    // A spread after the flag can set it back.
+    `${options}:has(> ${manual} ~ SpreadElement)`,
+  ];
+});
+const typeWrapper =
+  ":matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)";
+const otherWay = [
+  ...named("expression").map((fetch) => `${typeWrapper} > ${fetch}`),
+  ...named("object").map(
+    (fetch) =>
+      `MemberExpression[property.name=/^(call|apply|bind)$/] > ${fetch}`,
+  ),
+  "MemberExpression[computed=true][property.value=/fetch/i]",
+  "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
+  'CallExpression[callee.object.name="Reflect"] Identifier[name=/fetch/i]',
+  ...named("expressions").map((fetch) => `SequenceExpression > ${fetch}`),
 ];
 const noRedirectRule = [
-  ...callees.flatMap((callee) => {
-    const call = `CallExpression[callee.${callee}=/fetch/i]`;
-    const options = `${call} > ObjectExpression.arguments:nth-child(2)`;
-    return [
-      `${call}:not([arguments.1.type="ObjectExpression"])`,
-      `${options}:not(:has(> ${manual}))`,
-      // A spread after the flag can set it back.
-      `${options}:has(> ${manual} ~ SpreadElement)`,
-    ];
-  }),
-  // Calling a fetch by call, apply or bind hides its options.
-  ...["object.name", "object.property.name"].map(
-    (object) =>
-      `CallExpression[callee.${object}=/fetch/i][callee.property.name=/^(call|apply|bind)$/]`,
-  ),
-  'CallExpression[callee.object.name="Reflect"][arguments.0.name=/fetch/i]',
-].map((selector) => ({ selector, message }));
+  ...directCall.map((selector) => ({
+    selector,
+    message:
+      'Call a fetch through noRedirect from core, or with redirect: "manual" in its options (ADR-0061).',
+  })),
+  ...otherWay.map((selector) => ({
+    selector,
+    message:
+      "Reach a fetch only by its plain name, not behind !, as, a computed key, call, apply, bind, Reflect or a comma (ADR-0061).",
+  })),
+];
 
 export default tseslint.config(
   // The demo keeps lint rules of its own (ADR-0038).

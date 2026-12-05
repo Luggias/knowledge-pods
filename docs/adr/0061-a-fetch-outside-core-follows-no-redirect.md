@@ -68,14 +68,16 @@ at each direct call).
   wraps it with `noRedirect` first. Handing it to `core` or to another
   package of ours needs no wrapper: their direct calls follow these
   rules too.
-- A lint rule (`no-restricted-syntax` in `eslint.config.js`) refuses
-  a call outside `core` whose callee is named `fetch` or a name that
-  contains it (`fetchFn`, `session.fetch`, `globalThis["fetch"]`, also
-  behind `!` or `as`) unless its second argument is an object written
-  in the call that holds `redirect: "manual"` itself, with no spread
-  after it. It refuses calling such a fetch through `call`, `apply`,
-  `bind` or `Reflect.apply`. A call through `noRedirect(…)` is not
-  such a call. The rule covers the packages' source, not their tests
+- A lint rule (`no-restricted-syntax` in `eslint.config.js`) knows a
+  fetch by its name: any name that contains "fetch" (`fetchFn`,
+  `session.fetch`, `globalThis.fetch`). Outside `core` it refuses a
+  call of a fetch by its plain name unless its second argument is an
+  object written in the call that holds `redirect: "manual"` itself,
+  with no spread after it. It refuses outright any other way of
+  reaching a fetch: behind `!`, `as`, `satisfies` or a type assertion,
+  through a computed key, `call`, `apply`, `bind`, `Reflect` or a
+  comma expression. A call through `noRedirect(…)` is not a call of a
+  fetch by its name. The rule covers the packages' source, not their tests
   (which reach only the local test server) and not the demo, whose
   lint runs in `demo/` (ADR-0049).
 - The one exception is where the sign-in module creates its raw
@@ -96,9 +98,11 @@ at each direct call).
   another name (`const get = fetchFn; get(url)`, `(0, fetchFn)(url)`)
   and a `fetch` handed to a library outside this repository are not
   seen; they rely on the rules above and on review.
-- Bad: the rule also refuses a function that only has "fetch" in its
-  name and sends no request (`prefetch(…)`); such a function needs
-  another name. It fails closed rather than open.
+- Bad: the rule fails closed rather than open. It also refuses a
+  function that only has "fetch" in its name and sends no request
+  (`prefetch(…)`), a fetch behind `!` or `as` even with the flag, and
+  the flag written as a string key or with `as const`; such code needs
+  another name or the plain form.
 
 ### Limits
 

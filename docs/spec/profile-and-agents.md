@@ -352,7 +352,8 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   `redirect: "manual"` in the options object of the call, and wraps a
   fetch with it before handing it to a library outside this
   repository; a lint rule refuses any other direct call of a fetch it
-  knows by name (ADR-0061, proposed, #141).
+  knows by name, and any way of reaching one other than its plain name
+  (ADR-0061, proposed, #141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body

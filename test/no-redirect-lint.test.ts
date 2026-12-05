@@ -53,8 +53,26 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["fetchFn.bind(null);", true],
     ["session.fetch.call(session, url);", true],
     ["Reflect.apply(fetchFn, null, [url]);", true],
-    ['fetchFn!(url, { redirect: "manual" });', false],
-    ['(fetchFn as typeof fetch)(url, { redirect: "manual" });', false],
+    // Behind a type, a computed key, a comma or Reflect: refused outright.
+    ["fetchFn!.call(null, url);", true],
+    ["(fetchFn as typeof fetch).call(null, url);", true],
+    ['globalThis["fetch"].call(null, url);', true],
+    ["context.fetch!.bind(context);", true],
+    ["Reflect.apply(session.fetch, session, [url]);", true],
+    ["Reflect.apply(globalThis.fetch, null, [url]);", true],
+    ["Reflect.apply(fetchFn!, null, [url]);", true],
+    ["(fetchFn as any as typeof fetch)(url);", true],
+    ["context[`fetch`](url);", true],
+    ['context["fetchFn"](url);', true],
+    ["(0, fetchFn)(url);", true],
+    ['fetchFn(url, { [redirect]: "manual" });', true],
+    ['fetchFn!(url, { redirect: "manual" });', true],
+    ['(fetchFn as typeof fetch)(url, { redirect: "manual" });', true],
+    // Handing a fetch on, and naming its type, is no call.
+    ["read(fetchFn, url);", false],
+    ["list(session.fetch, url);", false],
+    ["recall(input, { fetch: fetchFn });", false],
+    ["const f: typeof fetch = x as typeof fetch;", false],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
