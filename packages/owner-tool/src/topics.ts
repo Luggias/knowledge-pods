@@ -736,3 +736,21 @@ export async function replaceInPrivacy(
   });
   return written.status === "written" ? null : stopped("privacy", written);
 }
+
+/**
+ * The pending rename `topic` is the old or the new name of, if any: no
+ * reader is added to either and neither is removed or renamed again
+ * until it is completed, and a reader removed from one is removed from
+ * both, so that the copy of an ACL cannot keep a reader taken away.
+ */
+export async function pendingRenameOf(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<{ from: string; to: string } | null | ShareStop> {
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return listed;
+  for (const [from, to] of listed.renamedTo)
+    if (from === topic || to === topic) return { from, to };
+  return null;
+}

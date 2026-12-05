@@ -3869,3 +3869,36 @@ test("the app offers topic add, rename and remove and contact remove, with the r
   });
   await revoke(stored(h));
 });
+
+test("while a rename is pending, a reader removed from one name leaves both, and no reader is added", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  // A reader entered by hand; the rename copies the ACL, then stops.
+  await turtleIn(
+    h,
+    "memory/food/.acl",
+    `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
+<#owner> a acl:Authorization; acl:agent <${member.webId}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read, acl:Write, acl:Control.
+<#hand> a acl:Authorization; acl:agent <${amelia.agent}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read.
+`,
+  );
+  await documentIn(h, "memory/food/sub/x.jsonld", "{}");
+  expect(await run(["topic", "rename", "food", "meals"], h.deps)).toBe(3);
+  expect(await aclOf(h, "meals")).toContain(amelia.agent);
+
+  expect(
+    await run(["share", "remove", "food", "--contact", "amelia"], h.deps),
+  ).toBe(0);
+  expect(await aclOf(h, "food")).not.toContain(amelia.agent);
+  expect(await aclOf(h, "meals")).not.toContain(amelia.agent);
+
+  for (const argv of [
+    ["share", "add", "meals", "--contact", "amelia", "--every-role"],
+    ["share", "add", "food", "--contact", "amelia", "--every-role"],
+    ["topic", "remove", "meals"],
+    ["topic", "rename", "meals", "dishes"],
+  ]) {
+    expect(await run([...argv, "--json"], h.deps), argv.join(" ")).toBe(1);
+    expect(lastJson(h)).toMatchObject({ error: { code: "rename-pending" } });
+  }
+  await revoke(stored(h));
+});

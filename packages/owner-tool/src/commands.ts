@@ -66,6 +66,7 @@ import {
   addTopic,
   completePendingRenames,
   nameUses,
+  pendingRenameOf,
   readTopicList,
   removeTopic,
   renameTopic,
@@ -892,6 +893,7 @@ export async function topicRemoveCommand(
     await handlesOf(ctx),
   );
   await completeRenames(ctx);
+  await refusePendingRename(ctx, topic);
   const removed = await removeTopic(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -943,6 +945,30 @@ async function completeRenames(
 }
 
 /**
+ * Refuses a change of `topic` while a rename of it, or to it, is not
+ * completed (a removal of a reader excepted, which takes both names).
+ */
+async function refusePendingRename(
+  ctx: OwnerCommandContext,
+  topic: string,
+  same?: { from: string; to: string },
+): Promise<void> {
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending === null) return;
+  if ("status" in pending) throw stopError(pending);
+  if (
+    same !== undefined &&
+    pending.from === same.from &&
+    pending.to === same.to
+  )
+    return;
+  throw new CommandError(
+    "rename-pending",
+    `The rename of ${pending.from} to ${pending.to} is not finished; run kp topic rename ${pending.from} ${pending.to} to complete it first.`,
+  );
+}
+
+/**
  * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
  * first, then the seven steps. Afterwards it names the tags and lines
  * of privacy.md that keep the old name; with `confirm` (a terminal) it
@@ -967,6 +993,7 @@ export async function topicRenameCommand(
     await handlesOf(ctx),
   );
   await completeRenames(ctx, from);
+  await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -1158,6 +1185,7 @@ export async function shareAddCommand(
     await handlesOf(ctx),
   );
   await completeRenames(ctx);
+  await refusePendingRename(ctx, topic);
   const added = await shareAdd(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -1212,6 +1240,21 @@ export async function shareRemoveCommand(
     await handlesOf(ctx),
   );
   await completeRenames(ctx);
+  // While a rename is pending, either name's container may hold the
+  // ACL, the new one a copy: the reader leaves both, where they exist.
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending !== null && "status" in pending) throw stopError(pending);
+  if (pending !== null) {
+    const other = pending.from === topic ? pending.to : pending.from;
+    const also = await shareRemove(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic: other,
+      contact,
+    });
+    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
+      throw stopError(also);
+  }
   const removed = await shareRemove(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
