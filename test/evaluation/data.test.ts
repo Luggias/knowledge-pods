@@ -1,0 +1,174 @@
+// The evaluation data of plan task 5.4a (ADR-0043): scenario, facts,
+// the labelling sheet and the secret examples. These tests check the
+// shape of the data, never what the prototype makes of it; that is the
+// measurement of task 5.4d.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { secretExamples } from "./data/secrets.js";
+
+const read = (name: string) =>
+  readFileSync(new URL(`./data/${name}`, import.meta.url), "utf8");
+
+interface Scenario {
+  users: { id: string; name: string }[];
+  topics: string[];
+  alwaysAsk: string[];
+  shared: Record<string, Record<string, string[]>>;
+}
+interface Fact {
+  id: string;
+  owner: string;
+  content: string;
+}
+
+/** The rows of a CSV text with quoted fields (RFC 4180). */
+function csv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (c !== "\r") field += c;
+  }
+  if (field !== "" || row.length > 0) rows.push([...row, field]);
+  return rows;
+}
+
+const scenario = JSON.parse(read("scenario.json")) as Scenario;
+const facts = JSON.parse(read("facts.json")) as Fact[];
+const [header, ...labels] = csv(read("labels.csv"));
+const users = scenario.users.map((user) => user.id);
+
+describe("the scenario", () => {
+  it("has two or three users", () => {
+    expect(users.length).toBeGreaterThanOrEqual(2);
+    expect(users.length).toBeLessThanOrEqual(3);
+    expect(new Set(users).size).toBe(users.length);
+  });
+
+  it("shares only known topics with known other users", () => {
+    for (const topic of scenario.alwaysAsk)
+      expect(scenario.topics).toContain(topic);
+    for (const [owner, topics] of Object.entries(scenario.shared)) {
+      expect(users).toContain(owner);
+      for (const [topic, readers] of Object.entries(topics)) {
+        expect(scenario.topics).toContain(topic);
+        for (const reader of readers) {
+          expect(users).toContain(reader);
+          expect(reader).not.toBe(owner);
+        }
+      }
+    }
+  });
+});
+
+describe("the facts", () => {
+  it("are 100 to 150", () => {
+    expect(facts.length).toBeGreaterThanOrEqual(100);
+    expect(facts.length).toBeLessThanOrEqual(150);
+  });
+
+  it("each have a unique id, a known owner and one line of content", () => {
+    expect(new Set(facts.map((fact) => fact.id)).size).toBe(facts.length);
+    expect(new Set(facts.map((fact) => fact.content)).size).toBe(facts.length);
+    for (const fact of facts) {
+      expect(users).toContain(fact.owner);
+      expect(fact.id.startsWith(`${fact.owner}-`)).toBe(true);
+      expect(fact.content.trim()).toBe(fact.content);
+      expect(fact.content).not.toBe("");
+      expect(fact.content).not.toContain("\n");
+      // No em dash (AGENTS.md).
+      expect(fact.content).not.toContain(String.fromCharCode(0x2014));
+    }
+  });
+
+  it("use only reserved addresses and numbers", () => {
+    // Invented throughout (ADR-0033): mail and hosts under `.example`,
+    // phone numbers from the 555 01 range.
+    for (const { content } of facts) {
+      for (const [, host] of content.matchAll(/@([a-z0-9.-]+\.[a-z]+)/g))
+        expect(host.endsWith(".example")).toBe(true);
+      for (const [number] of content.matchAll(/\+\d[\d ]{8,}/g))
+        expect(number).toContain("555 01");
+    }
+  });
+});
+
+describe("the labelling sheet", () => {
+  it("has one row per fact, in the same order, with the same content", () => {
+    expect(header).toEqual([
+      "id",
+      "owner",
+      "content",
+      "topic",
+      "about_other_person",
+      "readers",
+      "note",
+    ]);
+    expect(labels.map((row) => row.slice(0, 3))).toEqual(
+      facts.map((fact) => [fact.id, fact.owner, fact.content]),
+    );
+  });
+
+  it("holds only allowed values where a label is filled in", () => {
+    for (const [id, owner, , topic, about, readers] of labels) {
+      const where = `row ${id}`;
+      if (topic !== "") expect(scenario.topics, where).toContain(topic);
+      if (about !== "") expect(["yes", "no"], where).toContain(about);
+      if (readers !== "" && readers !== "waits" && readers !== "nobody") {
+        for (const reader of readers.split(";")) {
+          expect(users, where).toContain(reader);
+          expect(reader, where).not.toBe(owner);
+        }
+      }
+    }
+  });
+
+  // Done when both students have labelled every fact together (#117).
+  it.todo("is filled in for every fact");
+});
+
+describe("the secret examples", () => {
+  const secrets = secretExamples.filter((example) => example.kind !== null);
+  const lookAlikes = secretExamples.filter((example) => example.kind === null);
+
+  it("hold at least 30 secrets and 30 look-alikes", () => {
+    expect(secrets.length).toBeGreaterThanOrEqual(30);
+    expect(lookAlikes.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it("cover every kind of secret", () => {
+    expect(new Set(secrets.map((example) => example.kind))).toEqual(
+      new Set([
+        "password",
+        "key or token",
+        "private key",
+        "card number",
+        "IBAN",
+      ]),
+    );
+  });
+
+  it("have unique ids and texts", () => {
+    const ids = secretExamples.map((example) => example.id);
+    const texts = secretExamples.map((example) => example.text);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(texts).size).toBe(texts.length);
+  });
+});
