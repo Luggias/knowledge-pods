@@ -907,3 +907,31 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   start values name, and serves `remember` and `recall`; `remember`
   wrote a held-back item into `memory/private/`, and `recall` returned
   it with the agent as its author.
+- Which Pods a reader asks (ADR-0055, accepted 2026-12-05): ADR-0004
+  left them "entered by hand". They are now named in a source list in
+  the reader's own Pod, written by the owner tool when a contact is
+  added and the owner confirmed the contact's Pod. Weighed and not
+  taken: a start value on the machine (a variable in a project's MCP
+  configuration could point the agent at a foreign Pod) and the Pod
+  from the contact's profile at every start (a profile someone else
+  writes would decide where the agent's requests go). Also not taken:
+  an entry for every contact whose Pod the owner confirmed (every
+  agent would learn contacts that share nothing, and every `recall`
+  would ask their Pods), and the entries in the preferences document
+  (read only at the start, and one bad entry would reset every limit
+  of `recall`). The price: the owner's agents learn the contacts that
+  have an entry, so ADR-0044, ADR-0035 and ADR-0039 are amended.
+  How it was decided: both students chose a source list on 2026-11-28
+  in #182, there with one entry per contact. A review of the ADR then
+  showed the conflict with ADR-0044, and Amelia narrowed it the same
+  day to the contacts the owner chose to read from; Lukas confirmed
+  that in his review of the pull request (2026-11-29), together with
+  reading the list on every `recall`. His two points in #182 ("could
+  propose" the Pod from the profile; removing a contact removes its
+  entry) became rules, which Amelia agreed to. His review also added
+  the security rules for a Pod root (no dot segments, no encoded
+  slashes, comparison after parsing, no entry that names the owner).
+  Measured on a local Community Solid Server 7.3.0 (2026-11-29): a
+  private Pod root answers a request without sign-in with 401 and
+  without the header that marks a Pod root, so the check in `kp
+  contact add` reports such a Pod as not checked.

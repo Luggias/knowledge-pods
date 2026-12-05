@@ -316,6 +316,7 @@ in the text; they decide which line is used:
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
+| `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
 
@@ -649,11 +650,14 @@ session's agents list, ADR-0004); keep those named in `topics`; fetch
 every item; drop items that are not valid (ADR-0016); select; build
 the result; keep nothing.
 
-The Pods of others (task 4.4): for each Pod the session was given, with
-its owner's WebID (ADR-0004: entered by hand; where the memory server
-learns them is an open point below), `recall` reads the grant directory
+The Pods of others (task 4.4): the memory server reads them, with
+their owners' WebIDs, from the source list in the own Pod
+(`<kp>settings/sources.ttl`, specification 1.2; ADR-0055)
+on every `recall`, so that a contact removed from the list is not read
+on the next call. For each Pod in it, `recall` reads the grant directory
 of the session's agent in that Pod (specification 1.2) and then the
-containers it lists. A container or an item that answers 403 or 404 is
+containers it lists, each at the address built from its topic
+identifier as specification 1.2, "The source list", says. A container or an item that answers 403 or 404 is
 not shared with the session and is skipped, also when the directory
 still lists it: the Solid server decides, the directory decides nothing
 (ADR-0004). Which item is valid is settled within one Pod: a
@@ -665,8 +669,10 @@ characters `remember` takes, or whose author is longer than 2048
 characters or whose date is longer than 40, is left out and not
 counted: it is its owner's to repair. No check of specification 1.1
 bounds the length of `content`, and author and date reach the result
-outside `recall.maxResultChars`. An entry that names the
-caller's own Pod is skipped (invariant 4 below).
+outside `recall.maxResultChars`. A source list with an entry inside
+or around the caller's own Pod, or one that names the owner, is
+unusable as a whole (specification 1.2), so no own item comes back
+as someone else's (invariant 4 below).
 
 The server of someone else decides what it answers, so what `recall`
 reads there is bounded: reading one Pod takes at most 10 seconds as a
@@ -1241,17 +1247,28 @@ recall(query: "how do we merge", topics: ["work"])
   agent's own document names (Lukas, 2026-11-30, review of #193): a
   project's MCP configuration may set the start value, and a wrong one
   would let items about that person pass.
-- **Decided by both** (2026-11-28, #182), not built yet: the memory
+- **Closed by ADR-0055** (specification 1.2, "The source
+  list"; the checks of the Pod roots of others in one core function,
+  #204), decided by both (2026-11-28, #182), not built yet: the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
   with `kp contact add` and removes an entry from when a contact is
   removed, and which the owner's agents read (alternatives: a start
   value on the machine, which a variable in a project's MCP
   configuration could point at a foreign Pod; the Pod taken from the
-  contact's profile at every start). ADR-0004 says "entered by hand";
-  the ADR that amends it and the format in specification 1.2 follow.
-  Until then the library takes the list as an input and the memory
-  server passes none, so `others` stays empty in a harness.
+  contact's profile at every start). ADR-0055 amends
+  ADR-0004, which said "entered by hand"; the format is specification
+  1.2, "The source list", and the list is read on every `recall`
+  (Lukas, 2026-11-29, review of the pull request of ADR-0055). Until
+  the memory server's side is built (#97), the library takes the list
+  as an input and the memory server passes none, so `others` stays
+  empty in a harness.
+- **Assumption** (task 4.4, #97, to confirm in the review of its
+  pull request): the `owner` and `pod` of an `unreachable` entry come
+  from the source list, so they get the bound of an author (2048
+  characters) and only the characters of an IRI, and an entry beyond
+  them makes the list unusable (`sources-unusable`), so that no text
+  of a list written by hand reaches the model.
 - **Assumption** (task 4.4, #97, to confirm in the review of its pull
   request): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,

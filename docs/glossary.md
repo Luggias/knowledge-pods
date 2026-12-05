@@ -42,6 +42,7 @@ Terms are in alphabetical order.
 | Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing. The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
+| Source list | A document in a user's own Pod that names the Pods of the contacts the user chose to read from, each with its owner's WebID. Written by the owner tool; decides nothing about access. Proposed | ADR-0055 |
 | Start values | What the memory server and the command line need before they can reach the Pod: the owner's WebID and Pod, the classification endpoint and model, the name of the default agent, the name of this machine's owner credentials. Kept on the machine, never a secret; the agent of a memory server is named when it starts | ADR-0039 |
 | Topic | A subject such as health or a project. One container per topic; an item has exactly one | ADR-0002 |
 | Topic list | The owner's list of topics, kept by the owner tool and read by the memory server, which chooses a topic only from it. Starts from the default list | ADR-0002, ADR-0025 |

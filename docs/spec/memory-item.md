@@ -518,6 +518,7 @@ every term of the vocabulary findable in one place.
 | `kp:recallReturnAllUpTo`, `kp:recallDefaultLimit`, `kp:recallMaxLimit`, `kp:recallMaxResultChars`, `kp:classificationEndpoint`, `kp:classificationModel` | Pod layout and documents (`pod-layout.md`, PR #84) | The preferences document (ADR-0039) |
 | `kp:Grant`, `kp:person`, `kp:grantedAgent`, `kp:grantState`, `kp:adding`, `kp:granted`, `kp:removing` | Pod layout and documents (`pod-layout.md`) | The sharing record (ADR-0054), which also uses `kp:topic`, the item term `topic` above |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
+| `kp:source`, `kp:sourceOwner`, `kp:sourcePod` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0055) | The source list |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 
 `kp:` is the default namespace above. The file names become links once
