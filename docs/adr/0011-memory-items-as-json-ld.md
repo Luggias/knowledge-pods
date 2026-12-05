@@ -8,7 +8,7 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045 and ADR-0046
+- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045, ADR-0046 and ADR-0059
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -68,6 +68,9 @@ What the policy reads:
 | `sensitivity` | `low`, `medium`, `high` | The classifier's estimate (ADR-0013) |
 | `confidence` | 0 to 1 | The classifier's confidence when the item was written |
 | `onwardSharing` | `allowed`, `ask`, `forbidden` | Whether a reader may pass the item on. Returned with every recalled item (ADR-0012). Not enforceable against a reader |
+
+(Amended by ADR-0059: the policy also reads the mark of an uncertain
+classification that `remember` saw.)
 
 Which of these lead to a question to the owner is ADR-0014.
 
@@ -250,6 +253,7 @@ now in scope, ADR-0029):
 - Amended by ADR-0037 (`@id` is written as the empty string)
 - Amended by ADR-0045 (`topic` absent on an item that waits without a topic)
 - Amended by ADR-0046 (`subject` a WebID only; `aboutOtherPerson`)
+- Amended by ADR-0059 (the mark of an uncertain classification that `remember` saw)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016

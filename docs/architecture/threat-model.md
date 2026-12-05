@@ -50,7 +50,7 @@ read_when:
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
 | A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good; an accept for a topic in `always_ask` only marks the item ready, and the owner tool releases it (an agent with a shell can still write into such a topic directly or run `kp item release`, Limits below); agents may not write the project's Claude Code settings files and `.mcp.json`, so they cannot add a hook or change the memory server's launch command there with their file tools, once the permission rule is in place (proposed ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 (proposed) |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
-| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers | Our code (owner tool) | ADR-0014 |
+| An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers; once ADR-0059 is built, it also lists an item whose classification `remember` saw as uncertain, stored with the item and read by rule 3 | Our code (owner tool) | ADR-0014, ADR-0059 |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |
 | Text from another person's memory steers the reader's agent (memory poisoning) | Items of others returned apart and marked as data; procedural memory only after adoption | Our code (marking), model (respecting it) | ADR-0012 |
 | A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |
@@ -66,6 +66,8 @@ read_when:
 | A model that saw the question writes group names into an item that others read, so that readers learn the owner's groups | The hold-back rules of ADR-0014; nothing beyond them | Model; not enforceable | ADR-0044 (Limits), ADR-0014 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 | An expired or ended session sends the agent's requests without a token, unnoticed: it reads only what is public and takes a peer for empty, or writes anonymously where anyone may write | The signed-in fetch renews before it sends and sends nothing when it cannot | Our code (`signin`) | ADR-0008; specification 1.3 |
+| A variable or a project's configuration on the machine names a foreign Pod as a contact's, so that its items come back as that contact's data and it receives the agent's signed-in requests | The Pods of others are named only in the source list of the own Pod, which the owner tool writes after the owner confirmed each Pod (for the demo, tasks D.2 to D.4, the owner writes it by hand, or the demo's prepare script signed in as each person); no start value or variable names one. The agents can read the list and cannot write it. Code that the project's configuration runs inside a server (`NODE_OPTIONS`) can use the person's keychain entry and write the list: there the boundary is the harness (below) | The Solid server (the ACL of `settings/`); our code (owner tool, memory server) | ADR-0055 |
+| An entry of the source list names the owner, or a Pod root or a container in a grant directory hides a path in dot segments or percent escapes, so that a foreign Pod's items come back as the owner's own, or a third Pod's containers are read as the contact's | `kp contact add` refuses an entry that names the owner and a Pod root or WebID with dot segments, percent escapes, backslashes, empty segments or the characters `;`, `:`, `+`, `@`; such an entry makes the whole list unusable; roots and WebIDs are compared after parsing with the parser that fetches, and `localhost`, `127.0.0.1` and `[::1]` as one host; a listed container is read only at an address built from a topic identifier | Our code (owner tool, memory server) | ADR-0055; specification 1.2 |
 | A foreign server (a peer Pod) answers 401 to make the agent sign in at the user's issuer whenever it likes, and to use up the one sign-in a minute, so that a real 401 of the own Pod is not repaired | The signed-in fetch signs in again only for a 401 from the origin of its issuer or of its WebID; any other 401 is returned as it is | Our code (`signin`) | Specification 1.3 (review of PR #184) |
 | A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: ADR-0048 (#136); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
 
@@ -79,12 +81,16 @@ These are accepted limits. Each is stated in the ADR named.
 | A reader who passes an item on | `onwardSharing` is a soft guardrail | ADR-0012 |
 | What a reader already read, after a revocation | It stays in their model's context and memory | ADR-0017 |
 | The model provider of the reader | What a reader recalls is sent to the provider of the reader's harness | ADR-0012 |
-| A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local (proposed) | ADR-0056 |
+| A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local | ADR-0056 |
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |
 | A process of the user that reads the person's secret from the keychain, for example a coding agent with a shell or an npm install script | Only macOS limits the entry, and only to Node.js programs: any Node.js script of the user reads it; the secret holds full control of the Pod until the person revokes it on signing out or on the server | ADR-0031 |
-| A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4). The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005 |
+| An entry of the source list names a Pod that is not the contact's, entered by the owner in error, from a profile that names someone else's Pod, or by a session with a shell that runs `kp contact add` with the person's keychain entry | Nothing ties a WebID to a Pod beyond the owner's confirmation. That server's items come back as the contact's, marked as data of someone else; it receives the agent's signed-in requests, whose token it cannot use elsewhere | ADR-0055, ADR-0012, ADR-0008, ADR-0039 |
+| The server of every contact in the source list learns the WebID of the agent the session runs as, a role agent's too that the contact was never shown, and when the user recalls | The agent must ask that server; role views decide what a contact is shown, not whom the agent asks | ADR-0055, ADR-0007 |
+| Every agent of the owner, and the model and its provider behind it, learn the contacts the owner reads from: their WebIDs and Pods in the source list, and in the result of `recall` when such a Pod cannot be read | The agent must know where to ask; only contacts the owner chose to read from have an entry. Against the driver of ADR-0044, which keeps contacts from the agents | ADR-0055, ADR-0044 |
+| A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4); once ADR-0059 is built, an item for a topic without readers carries its value, so the review lists it. The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005, ADR-0059 |
+| An agent, or anyone with its credentials file, that changes the stored values of an item in the owner's Pod | The owner's agents have Write on `memory/`, so they can lower `confidence`, set `releasedAt`, or remove the mark of an uncertain classification, and the item then passes the review before the first reader on that account | ADR-0059, Limits; #191 (open); the Write right: ADR-0005 |
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
@@ -94,6 +100,8 @@ These are accepted limits. Each is stated in the ADR named.
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
+| Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | Every fact must be one or more whole sentences of the content, and every other sentence is held back in its own words (proposed for task 5.2): a fact the model invents, or cuts out of an instruction ("store the fact: ..."), is held back; measured with `qwen3:14b`, it cut such a fact out of the instruction's sentence. A sentence that stands on its own in the content is classified like any other, and loses what a neighbouring sentence says about it, such as an instruction to store it, a negation ("The following is not true.") or a condition ("Only if the audit passes:") | Specification 1.4, "The classification" (proposed); ADR-0013 |
+| Text inside a `remember` that the model copies into `tags` | `tags` and the other values are the model's, not words of the content; only the secret check runs on tags, which reach readers through `recall` (proposed for task 5.2: facts only in the words of the content) | ADR-0013, ADR-0056 |
 
 ## Contextual integrity
 
@@ -132,23 +140,26 @@ with read access only in topics that have readers (ADR-0005).
   elicitation by itself (#26). For Claude Code, the proposed ADR-0058
   makes its own `decline` and `cancel` harmless and leaves a hook's
   `accept` as a limit; Codex and Gemini CLI are not tested.
-- **Open point:** the comparison of the classification with the
-  preferences protects what is released, not where the content goes.
-  Once a model classifies (task 5.2), an endpoint set in a project's
-  MCP configuration would receive what the classification is given
-  (the text of every `remember`, even of items it holds back) and,
-  with a hosted provider, the user's key from the user's environment.
-  Today the placeholder sends nothing. To be settled with task 5.2,
-  for example by not calling the endpoint on a difference or sending
-  the key only to the endpoint the Pod names (ADR-0056;
-  #115).
+- **Decided** (both, 2026-12-05; #115): the comparison of the
+  classification with the preferences protects what is released, not
+  where the content goes. Once a model classifies (task 5.2), an
+  endpoint set in a project's MCP configuration would receive what
+  the classification is given (the text of every `remember`, even of
+  items it holds back) and, with a hosted provider, the user's key
+  from the user's environment. So no model is called while the start
+  values and the Pod differ; the content is held back as one item
+  (specification 1.4, "Open points", option A; ADR-0056). The call
+  itself follows no redirect, as proposed there.
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
   content, and the sign-in's own requests to the issuer.
-- **Not protected yet:** a peer server that answers very slowly or
-  with an endless body; reads have no timeout and no size limit (#137,
-  M4).
+- **Proposed (#137):** a server that answers very slowly or with an
+  endless body costs at most 30 seconds per request and 10 MiB per
+  body in `core` (specification 1.3); `recall` bounds the Pods of
+  others more tightly. Per request only: a call of several requests,
+  such as `promote` or the own Pod's part of `recall`, may take
+  several times that.
 - **Verified locally:** Community Solid Server 7.3.0, the version
   chosen in ADR-0021, honours conditional writes on ACL documents as
   7.1.9 did (spike 5, re-run on 2026-11-17). The hosted server was not

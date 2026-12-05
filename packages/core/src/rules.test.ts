@@ -5,7 +5,7 @@
 // memory server (remember) and the owner tool (the review before the
 // first reader), on the values stored with the item.
 import { expect, test } from "vitest";
-import { meetsRule } from "./rules.js";
+import { meetsRule, rulesMet } from "./rules.js";
 import type { PrivacyResult } from "./settings.js";
 
 const privacy: PrivacyResult = {
@@ -86,4 +86,43 @@ test("an item whose subject is the owner meets no rule for that", () => {
 
 test("without the owner's WebID every subject counts as someone else", () => {
   expect(meetsRule({ ...plain, subject: owner }, "work", privacy)).toBe(true);
+});
+
+test("rulesMet names no rule for an item that meets none", () => {
+  expect(rulesMet(plain, "work", privacy)).toEqual([]);
+});
+
+test("rulesMet names every rule an item meets, in a fixed order", () => {
+  const item = {
+    sensitivity: "high" as const,
+    confidence: 0.1,
+    aboutOtherPerson: true,
+  };
+  expect(rulesMet(item, "health", privacy)).toEqual([
+    "always-ask",
+    "sensitivity",
+    "confidence",
+    "about-other-person",
+  ]);
+});
+
+test("rulesMet names always-ask for every topic without a usable privacy.md, and no threshold", () => {
+  expect(
+    rulesMet({ ...plain, confidence: 0 }, "work", { status: "invalid" }),
+  ).toEqual(["always-ask"]);
+});
+
+test("rulesMet counts a subject other than the owner as about another person", () => {
+  const owner = "https://pod.example/amelia/profile/card#me";
+  expect(
+    rulesMet(
+      { ...plain, subject: "https://pod.example/jonas/profile/card#me" },
+      "work",
+      privacy,
+      owner,
+    ),
+  ).toEqual(["about-other-person"]);
+  expect(
+    rulesMet({ ...plain, subject: owner }, "work", privacy, owner),
+  ).toEqual([]);
 });

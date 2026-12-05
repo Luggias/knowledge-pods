@@ -135,6 +135,7 @@ describe("remember, where an item goes", () => {
           topic: null,
           state: "waiting",
           outcome: "added",
+          reasons: ["no-topic-chosen"],
           uncertain: "no-topic",
         },
       ],
@@ -156,7 +157,9 @@ describe("remember, where an item goes", () => {
 
     expect(result).toMatchObject({
       status: "ok",
-      facts: [{ topic: "work", state: "waiting" }],
+      facts: [
+        { topic: "work", state: "waiting", reasons: ["about-other-person"] },
+      ],
     });
     expect(await items(kp, "private")).toMatchObject([
       { topic: "work", confirmation: "waiting", aboutOtherPerson: true },
@@ -182,7 +185,7 @@ describe("remember, where an item goes", () => {
       );
 
       expect(result).toMatchObject({
-        facts: [{ topic: "work", state: "waiting" }],
+        facts: [{ topic: "work", state: "waiting", reasons: ["sensitivity"] }],
       });
       expect(await items(kp, "private")).toHaveLength(1);
       expect(await items(kp, "work")).toEqual([]);
@@ -198,7 +201,7 @@ describe("remember, where an item goes", () => {
     );
 
     expect(result).toMatchObject({
-      facts: [{ topic: "work", state: "stored" }],
+      facts: [{ topic: "work", state: "stored", reasons: [] }],
     });
     const [stored] = await items(kp, "work");
     expect(stored).toMatchObject({ topic: "work", content: fact.content });
@@ -216,16 +219,34 @@ describe("remember, where an item goes", () => {
   });
 
   it.each([
-    ["the topic is in always_ask", { privacyMd: privacy(["work"]) }, fact],
-    ["the confidence is below the threshold", {}, { ...fact, confidence: 0.5 }],
-  ])("holds back a fact in a shared topic when %s", async (_, pod, given) => {
-    const kp = await setUp({ sharedTopics: shared("work"), ...pod });
-    const result = await remember(context(kp, answering(given)), fact.content);
+    [
+      "the topic is in always_ask",
+      { privacyMd: privacy(["work"]) },
+      fact,
+      "always-ask",
+    ],
+    [
+      "the confidence is below the threshold",
+      {},
+      { ...fact, confidence: 0.5 },
+      "confidence",
+    ],
+  ])(
+    "holds back a fact in a shared topic when %s",
+    async (_, pod, given, rule) => {
+      const kp = await setUp({ sharedTopics: shared("work"), ...pod });
+      const result = await remember(
+        context(kp, answering(given)),
+        fact.content,
+      );
 
-    expect(result).toMatchObject({ facts: [{ state: "waiting" }] });
-    expect(await items(kp, "private")).toHaveLength(1);
-    expect(await items(kp, "work")).toEqual([]);
-  });
+      expect(result).toMatchObject({
+        facts: [{ state: "waiting", reasons: [rule] }],
+      });
+      expect(await items(kp, "private")).toHaveLength(1);
+      expect(await items(kp, "work")).toEqual([]);
+    },
+  );
 
   it("holds back a procedural fact also in a topic without readers", async () => {
     const kp = await setUp();
@@ -237,11 +258,45 @@ describe("remember, where an item goes", () => {
     const result = await remember(context(kp, answering(rule)), rule.content);
 
     expect(result).toMatchObject({
-      facts: [{ topic: "work", state: "waiting" }],
+      facts: [{ topic: "work", state: "waiting", reasons: ["procedural"] }],
     });
     expect(await items(kp, "private")).toMatchObject([
       { memoryType: "procedural", topic: "work", confirmation: "waiting" },
     ]);
+  });
+
+  it("names every reason a fact was held back for, in a fixed order", async () => {
+    const kp = await setUp({
+      sharedTopics: shared("work"),
+      privacyMd: privacy(["work"]),
+    });
+    const many = {
+      ...fact,
+      memoryType: "procedural",
+      sensitivity: "high",
+      confidence: 0.5,
+      aboutOtherPerson: true,
+    };
+    const result = await remember(
+      { ...context(kp, answering(many)), classifierMismatch: true },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [
+        {
+          state: "waiting",
+          reasons: [
+            "procedural",
+            "classifier-mismatch",
+            "always-ask",
+            "sensitivity",
+            "confidence",
+            "about-other-person",
+          ],
+        },
+      ],
+    });
   });
 
   it("writes an episodic fact with the time of writing when it names none", async () => {
@@ -289,7 +344,10 @@ describe("remember, where an item goes", () => {
     const result = await remember(context(kp, answering(fact, lena)), "both");
 
     expect(result).toMatchObject({
-      facts: [{ state: "stored" }, { state: "waiting" }],
+      facts: [
+        { state: "stored", reasons: [] },
+        { state: "waiting", reasons: ["about-other-person"] },
+      ],
     });
     expect(await items(kp, "work")).toHaveLength(1);
     expect(await items(kp, "private")).toHaveLength(1);
@@ -305,7 +363,9 @@ describe("remember, what it reads", () => {
     );
 
     expect(result).toMatchObject({
-      facts: [{ topic: "work", state: "waiting" }],
+      facts: [
+        { topic: "work", state: "waiting", reasons: ["classifier-mismatch"] },
+      ],
       warnings: ["classifier-mismatch"],
     });
   });
@@ -327,6 +387,7 @@ describe("remember, what it reads", () => {
           content: fact.content,
           topic: null,
           state: "waiting",
+          reasons: ["no-topic-chosen"],
           uncertain: "topic-list-unreadable",
         },
       ],
@@ -344,7 +405,7 @@ describe("remember, what it reads", () => {
       const result = await remember(context(kp, answering(fact)), fact.content);
 
       expect(result).toMatchObject({
-        facts: [{ state: "waiting" }],
+        facts: [{ state: "waiting", reasons: ["always-ask"] }],
         warnings: ["privacy-unusable"],
       });
     },
@@ -562,12 +623,35 @@ describe("remember, what it refuses", () => {
 
     expect(result).toMatchObject({
       status: "ok",
-      facts: [{ topic: "work", state: "waiting" }],
+      facts: [
+        { topic: "work", state: "waiting", reasons: ["topic-folder-missing"] },
+      ],
       warnings: ["topic-folder-missing"],
     });
     expect(await items(kp, "private")).toHaveLength(1);
     const folder = await session.fetch(`${kp}memory/work/`, { method: "HEAD" });
     expect(folder.status).toBe(404);
+  });
+
+  it("asks for no container and names no missing folder when another reason holds the fact back", async () => {
+    const kp = await setUp({ folders: ["health"] });
+    const rule = { ...fact, memoryType: "procedural" };
+    const heads: string[] = [];
+    const watching: typeof fetch = (input, init) => {
+      if (init?.method === "HEAD")
+        heads.push(input instanceof Request ? input.url : input.toString());
+      return session.fetch(input, init);
+    };
+    const result = await remember(
+      { ...context(kp, answering(rule)), fetch: watching },
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ state: "waiting", reasons: ["procedural"] }],
+      warnings: [],
+    });
+    expect(heads).toEqual([]);
   });
 
   it("reports an unreachable Pod and writes nothing", async () => {

@@ -114,16 +114,16 @@ capitals for labels.
 | Block | Look | Draft |
 |---|---|---|
 | Agent orb | Iridescent sphere of slowly turning colour patches, a fine light rim, only a hint of glow around it (7 %). Two states: at rest a very slow drift; working (from the start of a call until its result) faster turning and a brighter glow. In the build: the Orb of React Bits with `ogl` (ADR-0038) | all |
-| Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; small chips show what the stored item says: its topic, from the result of `remember`, and, if `aboutOtherPerson` is true, "about another person", read from the stored item by its identifier right after `remember` returns (the result of `remember` does not carry it); then the drop flows on. No rule is evaluated here (ADR-0038). Jonas has his own between the Pod and him; his request and the copies pass through it, and it glows in the colour of what passes. The node is opaque (its glass on the card colour), so lines and drops run behind it, not through it. Where both agents are on the stage, the stage is 1080 px wide so that the same pill fits on both sides | `10`, `05` |
+| Memory server | A small glass node on the axis between an agent and the Pod, labelled "Memory server". A drop pauses there while the item is classified; small chips show what the stored item says: its topic, from the result of `remember`, and, if `aboutOtherPerson` is true, "about another person", read from the stored item by its identifier right after `remember` returns (the result of `remember` does not carry it); for a held-back memory also why it was held back, from the result of `remember` (`reasons`, specification 1.4); then the drop flows on. No rule is evaluated here (ADR-0038). Jonas has his own between the Pod and him; his request and the copies pass through it, and it glows in the colour of what passes. The node is opaque (its glass on the card colour), so lines and drops run behind it, not through it. Where both agents are on the stage, the stage is 1080 px wide so that the same pill fits on both sides | `10`, `05` |
 | Share popover | Opened from a topic row ("Share Product with…"): the contacts as avatars with names, one chosen, then "Share"; mirrors the stop-sharing popover. If it is the topic's first reader, the review sheet follows beside the Pod, flush with its top (as tall as its content needs) | `11` |
 | Pod | Glass card with one row per topic: name, the memory dots, a separator, the reader avatars | `05`, `08` |
 | Memory dot | 9 px, in the memory's tone. A thin ring while it waits for review. Badges: an eye when others can read it, a lock when it is private | `05`, `06` |
 | Reader avatar | 18 px circle with the initials of first and last name (RB, JG, LH), in the person's colour; overlapping when several | `05`, `06` |
 | Hairline | 1.25 px, straight; brighter while something flows | `06` |
 | Drop | See "The flow" below | `04`, `06`, `07` |
-| Review sheet | Strong glass. The memories the owner tool's review returns (specification 1.5), each with its content, the chip "about another person" where the stored item says so, and the buttons "Include" and "Keep private"; the topic's other memories are listed above them, muted, as needing no review. The review returns no reason, so the sheet shows none beyond stored values | `05` |
+| Review sheet | Strong glass. The memories the owner tool's review returns (specification 1.5), each with its content, a chip per rule the review names for it (`rules`, specification 1.5; for example "about another person", "sensitive"), and the buttons "Include" and "Keep private"; the topic's other memories are listed above them, muted, as needing no review | `05` |
 | Memory list | The topic row opens in place into one line per memory: dot, content, eye or "only you" with a lock, the chip "shared after review" | `08` |
-| Memory card | Opens beside the list. Chips (topic, type), the dot before the title, then sections in plain words: "Who can read it"; "In the review", which says whether the review listed the item and shows its stored values ("about another person", the sensitivity), never a rule; "Your decision"; "Passing it on"; "Details" folded (written by, type, sensitivity, the classifier's confidence in the whole classification, source). In the demo it is a display only, without actions: the prototype has no command that makes a shared item private again. The product proposal adds "Replace" and "Make private" | `08` |
+| Memory card | Opens beside the list. Chips (topic, type), the dot before the title, then sections in plain words: "Who can read it"; "In the review", which says whether the review listed the item and the rules it named for it ("about another person", "sensitive"), which the card takes by calling `rulesMet` of `core` for the stored item, as the review does, since the review's result is not stored (a library call, so no second implementation under ADR-0038); "Your decision"; "Passing it on"; "Details" folded (written by, type, sensitivity, the classifier's confidence in the whole classification, source). In the demo it is a display only, without actions: the prototype has no command that makes a shared item private again. The product proposal adds "Replace" and "Make private" | `08` |
 | Context card | Under a reader's agent: "Context of Jonas's agent", one entry per memory with its dot, content and the chip "from Richard" | `07` |
 | Popover | Strong glass with a pointer, opened from an avatar; states the consequence before the action | `09` |
 | Chat bubbles | Float above the agent's orb; the person's bubble warm, the agent's grey; ticks under the person's bubble | `01` |
@@ -396,10 +396,12 @@ harness (Open points).
   of the design language carry over.
 - **Topic overview** (which topics exist and who reads each): not yet
   designed; part of task D.3 (#127).
-- **Which rules an item met** is returned neither by `remember` nor by
-  the owner tool's review; the demo shows only stored values (the
-  topic, `aboutOtherPerson`). Returning the rules would let the owner
-  see why an item was held back (#150).
+- **Which rules an item met** is returned by `remember` (`reasons`,
+  specification 1.4) and the owner tool's review (specification 1.5)
+  since #150. How the chips word each rule, and whether the memory
+  server shows it in the demo's flow (the prepared memories land in a
+  topic before it is shared, so `remember` held nothing back), is not
+  yet designed.
 
 ## Not verified
 
