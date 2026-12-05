@@ -177,7 +177,9 @@ in the colours of the agent's orb** when the agent has read it. The
 agent's reply carries a memory chip (dot and content) when it stored
 something. The demo's chat stands in for any harness (Principle 4); in
 the prototype the conversation belongs to Claude Code, the Claude app
-or another harness.
+or another harness. The stage says so in one quiet line at its foot,
+muted: "The chats stand in for any agent harness: no model reads them,
+each message calls the memory library directly." (Lukas, 2026-12-05.)
 
 There is no model behind the demo's chat (ADR-0051): a thin
 adapter takes the person's message and calls the library directly.
@@ -327,8 +329,10 @@ As ADR-0051 decides:
   list of shared topics (the access and the entry through the owner
   tool, as `kp share remove` does, since only the owner tool writes
   access, ADR-0009), keeps everything else (profiles, agents,
-  topics, `privacy.md` with Product not in `always_ask`, contacts), and
-  stores the prepared memories again through the library. It runs only
+  topics, `privacy.md` with Product not in `always_ask`, contacts),
+  putting the story's topics, `privacy.md` and the contacts back in
+  place where a rehearsal changed them and taking away a share of
+  Investors or Health as well, and stores the prepared memories again through the library. It runs only
   against the local Solid server, signed in with the demo's test
   accounts (ADR-0051).
 - **Signed in before, off camera.** The three sign-ins of the core flow

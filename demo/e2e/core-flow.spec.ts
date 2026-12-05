@@ -53,6 +53,10 @@ test.describe("core flow", () => {
     await signInAs(page, "Richard", richard, personId("richard"));
     await signInAs(page, "Jonas's agent", jonas, agentId("jonas"));
 
+    // The chat says that it stands in for a harness (ADR-0051).
+    await expect(
+      page.getByText("The chats stand in for any agent harness"),
+    ).toBeVisible();
     // The memory server says that no model classifies.
     await expect(page.getByText("Classification: placeholder.")).toBeVisible();
 

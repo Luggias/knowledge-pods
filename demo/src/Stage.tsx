@@ -125,6 +125,7 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
     const read = ++latestRead.current;
     if (!ownerSignedIn) {
       setPod(null);
+      setPodError(undefined);
       return null;
     }
     try {
@@ -442,6 +443,11 @@ export function Stage({ signedIn }: { signedIn: Record<string, boolean> }) {
         disabled={signedIn[readerRole.name] !== true || readerWorking}
         onSend={(text) => void ask(text)}
       />
+      {/* The chat stands in for a harness and says so (ADR-0051). */}
+      <p className="stand-in">
+        The chats stand in for any agent harness: no model reads them, each
+        message calls the memory library directly.
+      </p>
       {context !== null && (
         <ContextCard
           reader={readerPerson}
