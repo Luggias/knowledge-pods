@@ -685,20 +685,24 @@ levels, worked out in ADR-0006:
   owner tool does) and that agents may not write the project's Claude
   Code settings files; Amelia agreed and proposed that an accept for a
   topic in `always_ask` counts only as ready, with the release in the
-  owner tool, which Lukas took. It amends ADR-0015 and ADR-0011 (a
-  ready mark). Amelia's review found that a no that is never final lets
-  a misled model ask again and again; Lukas (2026-12-05) kept it as a
-  Limit rather than a mark "answered no in the conversation", since
-  the person sees every question. Weighed: switching the question off
-  for Claude Code, a setting per harness, a limit only for hooks and
-  for `always_ask`, and that mark. Limits to state: the permission rule
-  covers the project's settings only, not `~/.claude/settings.json`,
-  another harness or a process the agent starts; outside `always_ask` a
-  hook's accept still releases without a person, and `always_ask`
-  protects the topic, not the content, which a model can `promote` or
-  store again elsewhere; an agent with a shell can run `kp item
-  release` itself (ADR-0031) or write into an `always_ask` topic
-  directly (ADR-0005); a model can ask again after a no.
+  owner tool, which Lukas took. In her review of #207 (2026-12-05) she
+  withdrew it: confirming once should be enough, and the second step
+  guarded against a hook only, while an agent with a shell can run `kp
+  item release` itself or `promote` the item into another topic; Lukas
+  agreed, so an accept releases in every topic and ADR-0011 is not
+  amended. It amends ADR-0015. Amelia's review found that a no that is
+  never final lets a misled model ask again and again; Lukas
+  (2026-12-05) kept it as a Limit rather than a mark "answered no in
+  the conversation", since the person sees every question. Weighed:
+  switching the question off for Claude Code, a setting per harness, a
+  limit only for hooks, an accept in `always_ask` that counts only as
+  ready, and that mark. Limits to state: the permission rule covers
+  the project's settings only, not `~/.claude/settings.json`, another
+  harness or a process the agent starts; a hook's accept releases
+  without a person in every topic, also in `always_ask`; an agent with
+  a shell can run `kp item release` or `kp item keep-private` itself
+  (ADR-0031) or write into a topic directly (ADR-0005); a model can
+  ask again after a no.
   A case where a manual test of a harness changed an accepted
   decision.
 

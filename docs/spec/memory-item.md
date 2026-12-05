@@ -148,7 +148,7 @@ The state of the item:
 
 | Key | JSON | RDF | Req. | Value |
 |---|---|---|---|---|
-| `confirmation` | string | string | no | `waiting` or `declined` (the proposed ADR-0058 adds a ready mark on a waiting item; this row follows once it is accepted) |
+| `confirmation` | string | string | no | `waiting` or `declined` |
 | `releasedAt` | string | `xsd:dateTime` | no | When the owner released the item |
 | `supersedes` | string | IRI | no | The `identifier` of the item this one replaces |
 | `invalidatedAt` | string | `xsd:dateTime` | no | When the owner withdrew the item |

@@ -33,7 +33,6 @@ Terms are in alphabetical order.
 | Preferences | The user's settings that bound what a tool does, such as the limits of `recall`. They lie in the Pod, in `settings/`; the agents read them and cannot change them. Not to be confused with start values | ADR-0039 |
 | `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals. Front matter with the confidence threshold and the topics that always ask, four sections of free text | ADR-0010, ADR-0024 |
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
-| Ready | A waiting item of a topic in `always_ask` that was answered release or adopt as rule within an accept to the question in the conversation. It stays waiting; only the owner tool releases it. Applies to every topic while all count as in `always_ask` (an unusable `privacy.md`, or a classification that differs from the preferences). Proposed | ADR-0058 (proposed), ADR-0024, ADR-0039 |
 | Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
 | Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |

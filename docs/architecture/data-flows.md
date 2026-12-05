@@ -49,9 +49,8 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    the item to its topic container and marks it as released; on `decline`
    it marks it as declined; otherwise the item keeps waiting. The
    proposed ADR-0058 replaces this: no answer from the form declines
-   (the item keeps waiting, and only the owner tool declines), and an
-   `accept` for a topic in `always_ask` only marks the item ready for
-   the owner tool's release; this flow follows once it is accepted.
+   (the item keeps waiting, and only the owner tool declines); this
+   flow follows once it is accepted.
 8. The tool returns, per fact, the identifier, what happened and whether
    the item was held back.
 
@@ -134,12 +133,6 @@ Decided in ADR-0015.
 2. The owner confirms or declines each.
 3. Owner tool: moves confirmed items to their topic container and marks
    them released; marks declined items.
-
-The proposed ADR-0058 adds ready items: waiting items of a topic in
-`always_ask` that were accepted in the conversation. The owner tool
-shows them apart, as accepted in the conversation and not checked, and
-releases or declines each as any waiting item; this flow follows once
-it is accepted.
 
 ## Replacing, withdrawing, deleting
 

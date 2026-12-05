@@ -1,5 +1,5 @@
 ---
-summary: A no from the elicitation form (decline, cancel or "keep private") is never final - the item keeps waiting and only the owner tool declines it for good; an accept still counts, except for a topic in always_ask, where it only marks the waiting item as ready and the owner tool gives the release; Claude Code keeps the question in the conversation; the project's permission rules forbid agents to write Claude Code's settings files and `.mcp.json`, and a hook in the user's own settings stays a limit, as does a model that asks again after a no; amends ADR-0015 and ADR-0011.
+summary: A no from the elicitation form (decline, cancel or "keep private") is never final - the item keeps waiting and only the owner tool declines it for good; an accept still counts, in every topic, also in always_ask; Claude Code keeps the question in the conversation; the project's permission rules forbid agents to write Claude Code's settings files and `.mcp.json`, and a hook in the user's own settings stays a limit, also for topics in always_ask, as does a model that asks again after a no; amends ADR-0015.
 read_when:
   - Changing what an answer to the confirmation question does (tasks 3.4, 3.5), or the owner commands that release or decline a waiting item.
   - Deciding whether the question in the conversation stays on for a harness, or checking what a harness or a hook answers by itself.
@@ -51,6 +51,8 @@ off for Claude Code as a whole, also in the terminal where it works.
 - Marking a topic in `privacy.md` is the dependable rule (ADR-0014,
   rule 1), so the topics the owner marked deserve the strongest
   protection
+- One confirmation by the owner is enough; a further step is worth it
+  only where it stops what it is meant to stop (Amelia, review of #207)
 - Little to build for the prototype
 
 ## Considered options
@@ -90,21 +92,22 @@ of #207):
 
 ## Decision outcome
 
-Chosen options: "Option 2", "Option b", "Option A" and "Option i",
+Chosen options: "Option 2", "Option b", "Option B" and "Option i",
 because they keep the question in the conversation for the terminal,
-make the desktop app's own decline harmless, close the settings files and `.mcp.json`, the known path inside
-this repository by which an agent could add a hook unnoticed, and take
-the topics the owner marked as sensitive off the one path that is left
-where an item could be released without the owner. A model that asks
+make the desktop app's own decline harmless, and close the settings
+files and `.mcp.json`, the known path inside this repository by which
+an agent could add a hook unnoticed. An accept releases in every
+topic, also in `always_ask` (Amelia, review of #207, withdrawing her
+proposal from #145; Lukas, 2026-12-05): one confirmation by the owner
+is enough, and a second step in the owner tool would guard against a
+hook only, while an agent with a shell can run `kp item release`
+itself or `promote` the item into another topic. A model that asks
 again after a no is stated as a Limit (Lukas, 2026-12-05): the person
-sees every question, and no answer in the conversation releases an
-item of a topic in `always_ask`.
+sees every question.
 
 Amendment of ADR-0015. This ADR replaces, under "Decision outcome",
-two answers of the first way:
+one answer of the first way:
 
-> - `accept`: the item is moved to its topic container and marked as
->   released (ADR-0014).
 > - `decline`: the item stays in `/memory/private/`, is marked as
 >   declined and is not asked about again.
 
@@ -119,15 +122,6 @@ and, under "Not verified", in the point on unattended answers:
 > What follows for the rule that switches the first way off is open
 > (#26).
 
-Amendment of ADR-0011. This ADR adds a mark to the state of a waiting
-item, which the row of `confirmation` under "The state of the item"
-does not hold:
-
-> | `confirmation` | `waiting`, `declined` | Optional. On an item in
-> `/memory/private/` that was held back: it waits for the owner's
-> confirmation, or the owner declined it. An item there without this
-> field is simply private (ADR-0014, ADR-0015) |
-
 The rules that hold instead:
 
 - **A no from the form is never final.** `decline`, `cancel`, the call
@@ -140,28 +134,11 @@ The rules that hold instead:
   (`kp item keep-private` and the review before the first reader,
   specification 1.5). A person's no in the conversation is therefore
   asked again in the owner tool.
-- **An accept still counts, outside `always_ask`.** An `accept` that
-  answers an item "release" or "adopt as rule" has the effect ADR-0015
-  and ADR-0029 give it, if the item's topic is not in `always_ask`.
-- **In `always_ask`, an accept counts only as ready.** For an item
-  whose topic is in `always_ask` (ADR-0024; ADR-0014, rule 1), an
-  `accept` that answers it "release" or "adopt as rule" moves and
-  releases nothing: the item stays in `/memory/private/`, waiting, and
-  is marked as ready. The release is given in the owner tool, one item
-  at a time, as for any waiting item (`kp item release`, specification
-  1.5). A topic counts as in `always_ask` also where ADR-0024 and
-  ADR-0039 make every topic count so (an unusable `privacy.md`, or a
-  classification that differs from the preferences).
-- **The ready mark.** It is new: `confirmation` holds only `waiting`
-  and `declined`, and no other field of an item says that the form was
-  answered. Without the mark the question would change nothing for
-  these items. The mark lies only on a waiting item in
-  `/memory/private/`, never on a declined or released one, and gives
-  no access. Any writer with the agent's rights can set it, so the
-  owner tool shows it as "accepted in the conversation" and never takes
-  it as the owner's decision. Whether it is a third value of
-  `confirmation` or a key of its own, and its name, is for
-  specification 1.1.
+- **An accept still counts, in every topic.** An `accept` that answers
+  an item "release" or "adopt as rule" has the effect ADR-0015 and
+  ADR-0029 give it, also for an item whose topic is in `always_ask`
+  (ADR-0024; ADR-0014, rule 1). A hook's `accept` therefore releases
+  such an item as well (Limits).
 - **When the first way is switched off.** A harness that answers
   `decline` or `cancel` by itself keeps the first way, since neither
   answer is final. The first way is switched off for a harness only if
@@ -191,22 +168,15 @@ The rules that hold instead:
 Everything else in ADR-0015 holds: the item is written before the
 question is sent, the tools have no parameter for a confirmation, the
 second way through the owner tool, and the URL mode as the later step.
-Everything else in ADR-0011 holds.
 
 On acceptance of this ADR, the status of ADR-0015 becomes `accepted,
-amended by ADR-0058`, that of ADR-0011 `accepted, amended by ADR-0030,
-ADR-0037, ADR-0045, ADR-0046 and ADR-0058` (with ADR-0059 in the list
-once it is accepted), and each passage quoted
-above gets a one-line note pointing here (`docs/agents/adr-workflow.md`,
-rule 7), and an "Amended by ADR-0058" line is added under "Links" of
-ADR-0011 and of ADR-0015. The notes: the `accept` answer (an accept
-for a topic in `always_ask` only marks the item ready), the `decline`
-answer (the item keeps
-waiting; only the owner tool declines), the rule that switches the
-first way off (only for a harness that may answer `accept` by itself),
-the open sentence under "Not verified" (settled by ADR-0058), and the
-`confirmation` row of ADR-0011 (a waiting item may carry the ready
-mark).
+amended by ADR-0058`, each passage quoted above gets a one-line note
+pointing here (`docs/agents/adr-workflow.md`, rule 7), and an "Amended
+by ADR-0058" line is added under "Links" of ADR-0015. The notes: the
+`decline` answer (the item keeps waiting; only the owner tool
+declines), the rule that switches the first way off (only for a
+harness that may answer `accept` by itself), and the open sentence
+under "Not verified" (settled by ADR-0058).
 
 ### Consequences
 
@@ -218,11 +188,9 @@ mark).
   for good; a decline nobody gave cannot, through the form, keep an
   item from its readers for ever (an agent with a shell still can,
   Limits).
-- Good: an item of a topic the owner marked in `privacy.md` is never
-  released by an answer that passes through the client while it stays
-  in that topic; a hook in the user's settings that accepts everything,
-  set up by the user for convenience or by an agent, releases nothing
-  there. The protection is the topic's, not the content's (Limits).
+- Good: one confirmation in the conversation is enough, in every
+  topic; no item needs a second trip to the owner tool after the owner
+  answered "release", and no item gains a new state.
 - Good: in this repository, an agent cannot add a hook to the
   project's settings with its file tools without the person seeing the
   change.
@@ -235,14 +203,10 @@ mark).
 - Bad: a procedural item answered "keep private" in the conversation
   stays waiting, so `recall` keeps returning it in `proposedRules`
   until the owner tool declines it.
-- Bad: for topics in `always_ask`, the confirmation in the
-  conversation only prepares the release; every such item needs a
-  trip to the owner tool. While `privacy.md` is unusable or the
-  classification differs from the preferences, this holds for every
-  topic, so no answer in the conversation releases anything.
-- Bad: the ready mark is a new state of an item: specification 1.1
-  gains a value or a key and its checks, and the owner tool shows one
-  more kind of waiting item.
+- Bad: a hook in the user's settings that accepts everything, set up
+  by the user for convenience or by an agent, releases items of the
+  topics the owner marked in `always_ask` as well; on this path those
+  topics are protected no more than any other (Limits).
 - Bad: after the permission rule, an agent cannot change Claude Code's
   project settings even when the person asks it to; the person edits
   them by hand.
@@ -262,37 +226,30 @@ mark).
   harness, or any process the agent starts, is not bound by it
   (Amelia, #145). Nor does it reach a user of the published memory
   server who works in a repository of their own.
-- Outside `always_ask`, an `accept` from a hook still releases an item
-  without a person, and the memory server cannot tell. On Claude Code,
+- An `accept` from a hook still releases an item without a person, in
+  every topic, also in a topic in `always_ask`, and the memory server
+  cannot tell. On Claude Code,
   "a confirmation is never given without a person" therefore holds
   against the model, not against an agent that was talked into
   changing the user's settings, and not against a hook the user set up.
   This holds for an `Elicitation` hook, which answers in the person's
   place, and for an `ElicitationResult` hook, which can rewrite a
   person's real answer before it reaches the memory server.
-- `always_ask` protects the topic, not the content. A model can
-  `promote` a waiting item of an `always_ask` topic into a topic
-  outside `always_ask`, or store its content again with `remember`;
-  there an `accept` from a hook releases it. This ADR adds no rule to
-  `promote` for it (Lukas, 2026-11-29); as before, `promote` out of
-  `/memory/private/` into a topic with readers always asks (ADR-0013).
 - The release and the decline in the owner tool are a person's only as
   far as ADR-0031 holds: a harness with a shell can run owner
   commands, `kp item release` and `kp item keep-private` among them,
   with the person's credentials from the keychain (ADR-0031, Limits),
-  so it can also decline an item for good. The ready rule moves the
-  release of an `always_ask` item off the hook path, not out of reach
-  of an agent with a shell on a machine where the person is signed in.
+  so it can also release or decline an item for good.
 - The Solid server accepts a direct write of any of the owner's agents
   into a topic with readers (ADR-0005). An agent with a shell and its
   credentials file can therefore put an item into a topic in
   `always_ask` without any question, or mark a waiting item declined,
-  past the memory server and its ready rule; only our code, not the
+  past the memory server; only our code, not the
   Solid server, keeps declining for good in the owner tool.
 - A model that asks again. A no in the conversation leaves the item
   waiting, so a misled model can `promote` it, or `remember` its
-  content again, as often as it likes; in every topic outside
-  `always_ask`, without a hook, the item is released once a person
+  content again, as often as it likes; in every topic, without a hook,
+  the item is released once a person
   tired of the question answers "release". The person sees every
   question, and the owner tool lists every waiting item (Option i).
 - The memory server still cannot tell the three variants of Claude
@@ -318,38 +275,23 @@ Each on the condition that this ADR is accepted:
   unnoticed.
 - Specification 1.4 (`docs/spec/mcp-tools.md`) follows: the table of
   answers under "The confirmation question" (`decline`, `cancel` and
-  "keep private" leave the item waiting; an accept for a topic in
-  `always_ask` leaves it waiting and marks it ready), the wording of
-  the question and of its choices for such an item, the lines and
+  "keep private" leave the item waiting), the lines and
   `facts[].state` of `remember`, the result of `promote` and the
   `state` of own items in `recall` (no `declined` from the question
-  any more; how a ready item is shown is for the specification), the
-  example, the open point of task 3.4
-  (#91) and the point under "Not verified".
-- Specification 1.1 (`docs/spec/memory-item.md`) follows: the ready
-  mark, its form and name, the JSON-LD context, and its checks (only
-  with `confirmation` `waiting`, only in `/memory/private/`, never
-  with `releasedAt`); all for the specification.
+  any more), the example, the open point of task 3.4 (#91) and the
+  point under "Not verified".
 - Specification 1.5 (`docs/spec/owner-commands.md`) follows: `kp item
-  list` and `kp status` show ready items apart from other waiting ones
-  (how is for the specification); `kp item release` and `kp item
-  keep-private` act on a ready item as on any waiting item, one
-  identifier each; the ready mark is shown as "accepted in the
-  conversation (not checked)"; since any writer with the agent's
-  rights can set it, a ready item is shown no more prominently than
-  other waiting items, nothing is preselected, and ready items are not
-  released as one batch; `kp item release` names the topic's readers
-  in full (ADR-0044); the question of `kp remember` and `kp promote` on
-  the terminal takes the table of specification 1.4.
+  keep-private` and the review before the first reader are the only
+  places that mark an item declined; the question of `kp remember` and
+  `kp promote` on the terminal takes the table of specification 1.4.
 - The plan (`docs/plan/prototype.md`): the "Tests first" of task 3.4
-  ("decline marks declined") follows; a test for an accept in an
-  `always_ask` topic is added. The test of task 3.5 ("a declined item
-  cannot be promoted") holds for an item the owner tool declined, and
-  task 5.4c gains the state "ready".
+  ("decline marks declined") follows. The test of task 3.5 ("a
+  declined item cannot be promoted") holds for an item the owner tool
+  declined.
 - Option ii, the mark "answered no in the conversation", if the
   evaluation or use shows models asking again. Condition: such a
   case observed.
-- The status changes and notes in ADR-0015 and ADR-0011 named above,
+- The status change and notes in ADR-0015 named above,
   and the architecture documents and the glossary drop "proposed".
 
 ### Not verified
@@ -447,10 +389,19 @@ Each on the condition that this ADR is accepted:
 - Bad: needs a new mark on the item (ADR-0011, specification 1.1).
 - Bad: protects against a hook, not against an agent with a shell that
   runs `kp item release` itself (ADR-0031, Limits).
+- Bad: protects the topic, not the content: a model can `promote` a
+  waiting item of an `always_ask` topic into a topic outside
+  `always_ask`, or store its content again with `remember`, and there
+  a hook's `accept` releases it.
+- Rejected (Amelia, review of #207, withdrawing her proposal from
+  #145; Lukas, 2026-12-05): confirming once should be enough, and the
+  second step guards against a hook only, while an agent with a shell
+  can release the item itself or move it into another topic.
 
 ### Option B: a Limit only
 
-- Good: nothing to build; an accept releases in every topic.
+- Good: nothing to build; an accept releases in every topic, so one
+  confirmation by the owner is enough, and no item gains a new state.
 - Bad: a hook in the user's settings can release items of the most
   sensitive topics without the owner, and the memory server cannot
   tell.
@@ -458,17 +409,16 @@ Each on the condition that this ADR is accepted:
 ### Option i: a Limit only, for a model that asks again
 
 - Good: nothing to build; no further state of an item.
-- Good: the person sees every question and can answer no again; no
-  answer in the conversation releases an item of a topic in
-  `always_ask`, and the owner tool lists every waiting item.
+- Good: the person sees every question and can answer no again, and
+  the owner tool lists every waiting item.
 - Bad: a misled model can wear the person down with the same question
-  until they answer "release", in every topic outside `always_ask`.
+  until they answer "release", in every topic.
 
 ### Option ii: a mark "answered no in the conversation"
 
 - Good: after one no, `promote` does not ask about the item again until
   the owner tool decides; cheap in code.
-- Bad: one more state of an item beside the ready mark (specification
+- Bad: one more state of an item (specification
   1.1, its checks), and code in tasks 3.4 and 3.5, for a case the person sees
   rather than a silent release.
 - Bad: does not stop `remember` from storing the same content as a new
@@ -480,7 +430,7 @@ Each on the condition that this ADR is accepted:
 ## Links
 
 - Amends ADR-0015 (the answers of the first way; when it is switched
-  off) and ADR-0011 (the state of a waiting item)
+  off)
 - Issue #145; related #26 (harness research), #91 (task 3.4), #37
   (confirmation modes); PR #144 (task 2.3, the spike in
   `spikes/elicitation/`)

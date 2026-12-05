@@ -665,9 +665,8 @@ declines one.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
-The proposed ADR-0058 adds ready items (waiting, accepted in the
-conversation, released only here) and makes the owner tool the only
-place that declines for good; this section and the terminal question of
+The proposed ADR-0058 makes the owner tool the only place that
+declines for good; this section and the terminal question of
 `kp remember` and `kp promote` follow once it is accepted.
 
 | Command | Does |
