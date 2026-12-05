@@ -674,6 +674,33 @@ levels, worked out in ADR-0006:
   tested; a hosted provider receives what the classification is given
   and may keep it.
 
+- An uncertain classification is stored with the item (ADR-0059,
+  proposed; #195, 2026-11-29): `remember` holds an item back in a shared
+  topic also when its classification did not pass validation, was a
+  close call or came from a classifier the Pod disagrees with, but
+  stored only the confidence. In a topic without readers, such an item
+  became readable to the first reader without a question, since the
+  review judges stored values only. Amelia found it in her review of the
+  sharing code (#193). Weighed: a Limit of ADR-0014 (an item the memory
+  server would hold back becomes readable unasked), listing every item
+  written while the topic had no readers (asks about nearly everything),
+  and confidence 0 on such an item (hides a fact in another value, which
+  the evaluation and the memory card read as the classifier's estimate).
+  Lukas chose to store the value and, after a fresh review of the ADR,
+  to put it inside rule 3 of ADR-0014, so that every "meets a rule"
+  elsewhere holds without an edit; Amelia agreed with it in her review
+  (option 1 with option a). Earlier
+  items are not migrated (no live users; the demo data is reset), and an
+  item without the value counts as not uncertain. Lukas also confirmed
+  the rules the author had derived: the value is stored in topics
+  without readers too, stays with a moved item, and is counted by
+  `promote`. Limits to state: the value records only what `remember`
+  saw, a classifier that errs without failing the validation leaves
+  none, and a reader of a released item sees that its classification was
+  uncertain; an agent with Write on `memory/` can remove the mark (#191);
+  until the key is built, #210 (proposed) has specification 1.4 store a close call and an
+  item written during a `classifier-mismatch` as confidence 0.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
