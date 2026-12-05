@@ -224,7 +224,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    `topic-list-unreadable` for a content held back whole without a
    call (user settings; step 2).
    Then every text the classification returned is checked for secrets
-   once more: the `content` of every fact, each tag and the tags
+   once more: the `content` of every fact, as the model wrote it
+   (a fact is stored in the words of `content`, step 4 of the check,
+   but a key the model joined shows that the content holds one) and
+   as it is stored, each tag and the tags
    together with and without spaces, and a proposed topic, since a model may join what step 1
    saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
    the call is written.
