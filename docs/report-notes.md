@@ -756,12 +756,7 @@ Current list:
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
   differs between the web app and the local app (ADR-0009, ADR-0028,
   #65).
-- The project film: ADR-0038 and ADR-0051 still describe it as cut
-  from recordings, and ADR-0038 says Amelia's condition holds, which
-  the submitted film does not meet. An ADR that amends their film
-  parts records the joint decision (`/adr`); task D.4 of the plan and
-  the film part of the demo specification follow it. The licence of
-  its music is still to be confirmed.
+- The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
