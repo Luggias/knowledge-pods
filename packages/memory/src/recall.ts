@@ -17,6 +17,8 @@ import {
   type MemoryItem,
   type RecallSettings,
   type Refusal,
+  checkSourceEntry,
+  type OwnPod,
 } from "@knowledge-pods/core";
 import { z } from "zod";
 import { maxQueryTerms, queryTerms, search } from "./search.js";
@@ -58,10 +60,17 @@ export interface RecallContext {
   agent?: string;
   /**
    * The Pods of others the session asks, each with its owner's WebID
-   * and its root, ending with a slash (ADR-0004: which Pods a reader
-   * asks is entered by hand). None when left out.
+   * and its root, ending with a slash: the source list of ADR-0055.
+   * None when left out. One entry the rules of specification 1.2 ("The
+   * source list") refuse makes all of them unusable (#204).
    */
   others?: readonly OtherPod[];
+  /**
+   * The owner's WebID, as the agent's own document names it, and the
+   * own Pod's root, as the `pod` start value writes it: what an entry of
+   * `others` must not name. Needed when `others` names a Pod.
+   */
+  own?: OwnPod;
   /**
    * How long reading the Pod of someone else may take as a whole before
    * the Pod counts as not answering; 10 seconds when left out.
@@ -503,18 +512,28 @@ export async function recall(
     };
   }
   const { query, topics, limit } = parsed.data;
-  // The Pods of others, each once, as app folders. An address that is
-  // no Pod root, or a missing agent, is a bug of the caller, thrown
-  // before anything is sent. The own Pod is no Pod of someone else.
+  // The Pods of others, as app folders, checked by the rules of the
+  // source list (specification 1.2, #204): one entry that names the
+  // owner, lies in or around the own Pod or another entry's, or breaks
+  // the address rules makes them all unusable, so that no own item ever
+  // comes back as someone else's. A missing agent or owner is a bug of
+  // the caller, thrown before anything is sent.
   const otherPods = new Map<string, OtherPod>();
+  let sourcesUnusable = false;
+  const checked: OtherPod[] = [];
   for (const other of context.others ?? []) {
-    if (context.agent === undefined)
-      throw new TypeError("recall across Pods needs the agent's WebID");
+    if (context.agent === undefined || context.own === undefined)
+      throw new TypeError(
+        "recall across Pods needs the agent's WebID and the own Pod",
+      );
     webId(context.agent);
-    webId(other.owner);
-    const kp = appFolder(`${other.pod}knowledge-pods/`);
-    if (`${kp}memory/` !== context.memory && !otherPods.has(kp))
-      otherPods.set(kp, other);
+    if (checkSourceEntry(other, context.own, checked) !== null) {
+      sourcesUnusable = true;
+      otherPods.clear();
+      break;
+    }
+    checked.push(other);
+    otherPods.set(appFolder(`${other.pod}knowledge-pods/`), other);
   }
   const renames = context.pendingRenames ?? new Map<string, string>();
   // During a pending rename the old and the new name are one topic
@@ -661,6 +680,8 @@ export async function recall(
     unreachable,
     warnings: [...(context.warnings ?? [])],
   };
+  if (sourcesUnusable && !output.warnings.includes("sources-unusable"))
+    output.warnings.push("sources-unusable");
   if (invalidItems > 0) output.warnings.push("invalid-items");
   let left = settings.maxResultChars;
   let cut = false;

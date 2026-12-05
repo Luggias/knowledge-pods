@@ -179,6 +179,7 @@ async function ok(
     memory,
     settings: defaultRecallSettings,
     agent: readerId,
+    own: { webId: readerId, pod: `${base}reader/` },
     others,
     ...values,
   });
@@ -308,7 +309,7 @@ test("a Pod that answers too late is unreachable", async () => {
   ]);
 });
 
-test("an entry that names the own Pod is skipped: others never holds an own item", async () => {
+test("an entry that names the own Pod makes the list unusable: others never holds an own item", async () => {
   const pod = `${base}reader/knowledge-pods/recall-${crypto.randomUUID()}/`;
   const kp = `${pod}knowledge-pods/`;
   const memory = `${kp}memory/`;
@@ -322,11 +323,50 @@ test("an entry that names the own Pod is skipped: others never holds an own item
     turtle,
   );
 
-  const output = await ok(memory, [{ owner: readerId, pod }]);
+  const output = await ok(memory, [{ owner: memberId, pod }]);
 
   expect(output.own.facts).toHaveLength(1);
   expect(output.others).toEqual([]);
   expect(output.unreachable).toEqual([]);
+  expect(output.warnings).toContain("sources-unusable");
+});
+
+test("one entry the rules refuse makes the whole list unusable, the good entries too (#204)", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const good = { owner: ownerId, pod: theirs.pod };
+  const refused: RecallContext["others"][] = [
+    // names the owner
+    [good, { owner: readerId, pod: `${base}member/x-${crypto.randomUUID()}/` }],
+    // a second entry for one WebID
+    [good, { owner: ownerId, pod: `${base}member/y-${crypto.randomUUID()}/` }],
+    // a percent escape, which the Solid server may read as another path
+    [good, { owner: memberId, pod: `${base}%6Dember/` }],
+    // a Pod inside another entry's
+    [good, { owner: memberId, pod: `${theirs.pod}inner/` }],
+  ];
+  for (const others of refused) {
+    const output = await ok(ownMemory(), others);
+    expect(output.others).toEqual([]);
+    expect(output.unreachable).toEqual([]);
+    expect(output.warnings).toContain("sources-unusable");
+  }
+});
+
+test("recall across Pods without the own Pod is a bug of the caller", async () => {
+  await expect(
+    recall(
+      { query: "fact" },
+      {
+        fetch: reader.fetch,
+        memory: ownMemory(),
+        settings: defaultRecallSettings,
+        agent: readerId,
+        others: [{ owner: ownerId, pod: `${base}owner/` }],
+      },
+    ),
+  ).rejects.toThrow(TypeError);
 });
 
 test("topics narrows the items of others by the name of their container", async () => {
@@ -543,7 +583,7 @@ test("an answer the session cannot use makes the Pod unreachable: no Turtle, too
   }
 });
 
-test("one Pod that cannot be read takes nothing from another; others keeps the order given; a Pod given twice is read once", async () => {
+test("one Pod that cannot be read takes nothing from another; others keeps the order given", async () => {
   const first = await ownerPod(member, memberId, "member");
   const second = await ownerPod();
   const a = await store(member, first.memory, "project-x");
@@ -551,12 +591,12 @@ test("one Pod that cannot be read takes nothing from another; others keeps the o
   await first.share(["project-x"]);
   await second.share(["project-x"]);
   const dead = "http://127.0.0.1:1/";
+  const nobody = `${base}nobody/profile/card#me`;
 
   const output = await ok(ownMemory(), [
     { owner: memberId, pod: first.pod },
-    { owner: ownerId, pod: dead },
+    { owner: nobody, pod: dead },
     { owner: ownerId, pod: second.pod },
-    { owner: memberId, pod: first.pod },
   ]);
 
   expect(
@@ -569,7 +609,7 @@ test("one Pod that cannot be read takes nothing from another; others keeps the o
     [ownerId, [b]],
   ]);
   expect(output.unreachable).toEqual([
-    { owner: ownerId, pod: dead, status: "no answer" },
+    { owner: nobody, pod: dead, status: "no answer" },
   ]);
 });
 

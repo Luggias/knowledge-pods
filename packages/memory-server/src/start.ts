@@ -10,6 +10,7 @@ import {
   readPreferences,
   recall,
   remember,
+  sourcesOf,
   type RecallInput,
 } from "@knowledge-pods/memory";
 import {
@@ -153,18 +154,29 @@ async function afterSignIn(
       ),
     // recall checks the arguments itself and carries the warnings of
     // the start in its result.
+    // The Pods of others come from the source list, read on every call,
+    // so that a contact removed from it is not read on the next one
+    // (ADR-0055; specification 1.4).
     recall: (args) =>
       track(
-        recall(args as unknown as RecallInput, {
-          fetch: session.fetch,
-          memory: `${appFolder}memory/`,
-          settings: preferences.settings,
-          warnings: preferences.warnings,
-          // The Pods of others: where the memory server learns them is
-          // not decided yet (#97, ADR-0004 "entered by hand"), so none.
-          agent: session.webId,
-          others: [],
-        }),
+        (async () => {
+          const sources = await sourcesOf(
+            session.fetch,
+            appFolder,
+            session.webId,
+          );
+          return recall(args as unknown as RecallInput, {
+            fetch: session.fetch,
+            memory: `${appFolder}memory/`,
+            settings: preferences.settings,
+            warnings: sources.unusable
+              ? [...preferences.warnings, "sources-unusable"]
+              : preferences.warnings,
+            agent: session.webId,
+            own: sources.own,
+            others: sources.others,
+          });
+        })(),
       ),
     promote: (args) =>
       track(
