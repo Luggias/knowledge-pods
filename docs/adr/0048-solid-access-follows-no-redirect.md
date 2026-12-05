@@ -104,13 +104,22 @@ the prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 
 ### Not verified
 
-- That the hosted server never redirects a resource (#141). Tested
-  locally on Community Solid Server 7.3.0 with the configuration of
-  the automated tests (`test/memory-pod.json`) on 2026-11-25: `GET` and
-  `HEAD`, signed in and anonymous, on a container and a document with
-  and without the trailing slash, and on a Pod root without it. No
-  answer was a `3xx`; an address with the wrong trailing slash answers
-  `404`, although the Solid Protocol would allow a `301` there.
+- That the hosted server never redirects a resource after an update,
+  whose version is not visible (#70). Tested locally on Community
+  Solid Server 7.3.0 with the configuration of the automated tests
+  (`test/memory-pod.json`) on 2026-11-25: `GET` and `HEAD`, signed in
+  and anonymous, on a container and a document with and without the
+  trailing slash, and on a Pod root without it. No answer was a `3xx`;
+  an address with the wrong trailing slash answers `404`, although the
+  Solid Protocol would allow a `301` there. Tested on the hosted server
+  on 2026-12-02 (spike 10 in `spikes/css`, 51 requests): the cases
+  above, `PUT`, `PATCH` and `DELETE` on a document or container at the
+  wrong address, `POST` to an inbox without its slash, the account
+  interface and the token endpoint. No answer was a `3xx`. A resource
+  with the wrong trailing slash answers `401` anonymous and `403` or
+  `404` signed in; `http` is refused rather than redirected. A `POST`
+  to an inbox without its slash creates the item in the inbox (`201`),
+  so the server accepts that address without a redirect.
 
 ### Later steps
 

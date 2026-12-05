@@ -280,8 +280,9 @@ function shared<T extends { status: string }>(
   return result as Exclude<T, Refusal>;
 }
 
-// Runs `task` on every value, a few at a time. Nothing bounds how many
-// items a Pod holds or how long it takes to answer (#137).
+// Runs `task` on every value, a few at a time. Each request of the own
+// Pod is bounded by core's limits (30 seconds, 10 MiB); nothing bounds
+// how many items it holds or how long all of them take.
 async function each<T, R>(
   values: readonly T[],
   task: (value: T) => Promise<R>,
