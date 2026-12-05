@@ -568,7 +568,7 @@ describe("recall as a tool", () => {
 
     expect(result.structuredContent).toMatchObject({
       notes: [
-        "3 more items matched but did not fit into the result.",
+        "3 more items did not fit into the result.",
         "The preferences of the Pod could not be used, so the defaults apply.",
         "2 items in your Pod are no valid memory items and were left out; the owner tool lists them.",
         "One item was cut to fit the result; it ends with [cut].",
@@ -577,7 +577,7 @@ describe("recall as a tool", () => {
     expect(text(result)).toBe(
       [
         "Your memory holds nothing that matches.",
-        "3 more items matched but did not fit into the result.",
+        "3 more items did not fit into the result.",
         "The preferences of the Pod could not be used, so the defaults apply.",
         "2 items in your Pod are no valid memory items and were left out; the owner tool lists them.",
         "One item was cut to fit the result; it ends with [cut].",

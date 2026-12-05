@@ -806,6 +806,94 @@ test("an item of someone else with more content than remember takes is left out"
   ]);
 });
 
+test("an item of someone else with more or longer tags than remember takes is left out, and takes nothing from the cap of another Pod", async () => {
+  const hostile = await ownerPod();
+  const honest = await ownerPod(member, memberId, "member");
+  const good = await store(owner, hostile.memory, "project-x", {
+    tags: Array.from({ length: 10 }, (_, i) => `${i}`.padEnd(40, "t")),
+  });
+  await store(owner, hostile.memory, "project-x", {
+    tags: Array.from({ length: 11 }, (_, i) => `${i}`),
+  });
+  await store(owner, hostile.memory, "project-x", { tags: ["a".repeat(41)] });
+  // Newest of all, so it would take the first turn, and alone nearly the
+  // whole cap of the call.
+  await store(owner, hostile.memory, "project-x", {
+    tags: ["h".repeat(995_000)],
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  // 8000 characters each: after the big tag not even one would fit.
+  const first = await store(member, honest.memory, "project-x", {
+    content: "f".repeat(8000),
+  });
+  const second = await store(member, honest.memory, "project-x", {
+    content: "f".repeat(8000),
+  });
+  await hostile.share(["project-x"]);
+  await honest.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: hostile.pod },
+      { owner: memberId, pod: honest.pod },
+    ],
+    undefined,
+    { settings: { ...defaultRecallSettings, maxResultChars: 100000 } },
+  );
+
+  expect(
+    output.others.map(({ items }) => items.map((i) => i.identifier)),
+  ).toEqual([[good], expect.arrayContaining([first, second])]);
+  expect(output.omitted).toBe(0);
+});
+
+test("an answer no Response can hold, such as a status outside 200 to 599, makes that Pod unreachable instead of failing the call", async () => {
+  const odd = await ownerPod();
+  await store(owner, odd.memory, "project-x");
+  await odd.share(["project-x"]);
+  const plain = await ownerPod(member, memberId, "member");
+  const theirs = await store(member, plain.memory, "project-x");
+  await plain.share(["project-x"]);
+  const memory = ownMemory();
+  const mine = await store(reader, memory, "work");
+  // Node's fetch hands such answers on as they came; `new Response`
+  // refuses them. The second Pod sends a status text that is no reason
+  // phrase.
+  const answers: typeof fetch = async (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const response = await reader.fetch(input, init);
+    if (url.startsWith(odd.pod))
+      Object.defineProperty(response, "status", { value: 600 });
+    if (url.startsWith(plain.pod))
+      Object.defineProperty(response, "statusText", { value: "�" });
+    return response;
+  };
+
+  const output = await ok(
+    memory,
+    [
+      { owner: ownerId, pod: odd.pod },
+      { owner: memberId, pod: plain.pod },
+    ],
+    { query: "fact" },
+    { fetch: answers },
+  );
+
+  expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);
+  expect(output.others.map(({ items }) => items[0]?.identifier)).toEqual([
+    theirs,
+  ]);
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: odd.pod, status: "invalid answer" },
+  ]);
+});
+
 // Bounds of one call over all Pods of others together, and each Pod in
 // turn (#220, Lukas's review of #184).
 

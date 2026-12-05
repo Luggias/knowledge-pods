@@ -253,8 +253,8 @@ function recallNotes(
   if (omitted > 0)
     notes.push(
       omitted === 1
-        ? "1 more item matched but did not fit into the result."
-        : `${omitted} more items matched but did not fit into the result.`,
+        ? "1 more item did not fit into the result."
+        : `${omitted} more items did not fit into the result.`,
     );
   for (const warning of warnings) {
     if (warning === "invalid-items")

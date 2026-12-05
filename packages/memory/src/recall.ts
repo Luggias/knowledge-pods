@@ -233,7 +233,10 @@ const otherBounds = {
   charsPerCall: 1_000_000,
   /** Items over all Pods of others in one call. */
   itemsPerCall: 2000,
+  /** As much as `remember` takes (specification 1.4). */
   contentChars: 8000,
+  tags: 10,
+  tagChars: 40,
   /** `author` and `date` reach the result outside the budget. */
   authorChars: 2048,
   dateChars: 40,
@@ -241,12 +244,15 @@ const otherBounds = {
 
 // An answer whose body ends with an error once it is longer than
 // `max`, or once `budget`, which all answers of one Pod share, is used
-// up.
+// up. A status no Response can hold is no usable answer; it must not
+// throw, since what someone else's server sends costs that Pod only.
 function capped(
   response: Response,
   max: number,
   budget: { left: number },
 ): Response {
+  if (response.status < 200 || response.status > 599)
+    throw new OtherUnreachable("invalid answer");
   if (response.body === null) return response;
   let seen = 0;
   const body = response.body.pipeThrough(
@@ -262,7 +268,6 @@ function capped(
   );
   return new Response(body, {
     status: response.status,
-    statusText: response.statusText,
     headers: response.headers,
   });
 }
@@ -479,6 +484,8 @@ async function readOther(
         entry !== "invalid" &&
         entry.item.confirmation === undefined &&
         entry.item.content.length <= otherBounds.contentChars &&
+        entry.item.tags.length <= otherBounds.tags &&
+        entry.item.tags.every((tag) => tag.length <= otherBounds.tagChars) &&
         entry.item["prov:wasAttributedTo"].length <= otherBounds.authorChars &&
         date(entry.item).length <= otherBounds.dateChars,
     );
@@ -696,7 +703,8 @@ export async function recall(
     }
   }
 
-  // Few items: all of them, newest first. Otherwise the search selects
+  // Few items: all of them, the own newest first, those of others newest
+  // first per Pod, the Pods in turn. Otherwise the search selects
   // at most `limit`, by relevance; equal relevance keeps the order by
   // date the items are given in. By position, not by identifier: two
   // Pods may hold an item under the same identifier.

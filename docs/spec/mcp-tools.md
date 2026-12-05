@@ -492,11 +492,12 @@ still lists it: the Solid server decides, the directory decides nothing
 "Only the owner's own items are replaced"). An item of someone else
 that fails a check of specification 1.1, that carries `confirmation`
 against its invariant 5, whose `content` is longer than the 8000
-characters `remember` takes, or whose author is longer than 2048
-characters or whose date is longer than 40, is left out and not
-counted: it is its owner's to repair. No check of specification 1.1
-bounds the length of `content`, and author and date reach the result
-outside `recall.maxResultChars`. An entry that names the
+characters `remember` takes, that has more than the 10 tags or a tag
+longer than the 40 characters `remember` takes, or whose author is
+longer than 2048 characters or whose date is longer than 40, is left
+out and not counted: it is its owner's to repair. No check of
+specification 1.1 bounds the length of `content` or of the tags, and
+author and date reach the result outside `recall.maxResultChars`. An entry that names the
 caller's own Pod is skipped (invariant 4 below).
 
 The server of someone else decides what it answers, so what `recall`
@@ -517,8 +518,8 @@ one Pod alone do not bound it, since the search builds an index that
 costs many times the bytes it is built over, and several Pods each
 within their bounds could still take the memory server down. The
 Pods take turns, in the order they were given, each with its newest
-item, then its next, so that a Pod that holds much crowds out only
-its own older items, whatever dates it claims; the first item that
+item, then its next, so that a Pod that holds much cannot push out
+the newest items of another Pod, whatever dates it claims; the first item that
 does not fit, and every one after it, is not searched and is counted
 as `omitted`.
 
@@ -617,8 +618,9 @@ Result (`structuredContent`):
   "nothing shared". `status` is the HTTP status as a number (401, a
   5xx status, or any other that is neither 403 nor 404), the string
   "no answer" (no answer, or the 10 seconds were over) or the string
-  "invalid answer" (a listing or directory that is no Turtle, or a Pod
-  beyond the bounds above). Nothing of such a Pod is returned, also
+  "invalid answer" (a listing or directory that is no Turtle, an
+  answer with a status outside 200 to 599, or a Pod beyond the bounds
+  of one Pod above). Nothing of such a Pod is returned, also
   when a part of it was read. A 403 or 404 on a grant
   directory means that nothing is shared with the session in that Pod
   (specification 1.2) and is not listed.
@@ -631,8 +633,8 @@ order rules, proposed rules, facts, episodes: `- [<topic>, <kind>]
 JSON string, so that a line break in an item cannot make it read as
 another line, for example as a rule. Without any own item the text
 says "Your memory holds nothing that matches." Then a line for
-`omitted` when it is above 0 ("3 more items matched but did not fit
-into the result."), and one sentence per warning: `invalid-items`
+`omitted` when it is above 0 ("3 more items did not fit into the
+result."), and one sentence per warning: `invalid-items`
 names how many items were left out and that the owner tool lists
 them, `result-cut` says that one item ends with `[cut]`, and the
 others use the sentences of `remember`. A Pod in `unreachable` gets a
@@ -1019,7 +1021,7 @@ recall(query: "how do we merge", topics: ["work"])
   request): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,
   1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
-  of content, 2048 of author, 40 of date);
+  of content, 10 tags of 40 characters, 2048 of author, 40 of date);
   the shape of an `unreachable` entry (`owner`, `pod`, `status`), its
   three kinds of status and its sentence; an item of someone else that
   is invalid or held back is left out without a warning; the items of
