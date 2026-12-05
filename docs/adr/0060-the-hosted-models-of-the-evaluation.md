@@ -137,8 +137,11 @@ Models:
   `qwen3:14b` through Ollama, thinking switched off.
 - The effort and thinking settings of each role are fixed before the
   pilot: B's agent with thinking on at effort `medium` (Lukas,
-  2026-12-05), the judge with about 400 thinking tokens. They change
-  only by the ladder under "Cost" and are stored with the results.
+  2026-12-05), the judge at effort `low`. Claude Opus 5.5 always thinks
+  and takes no thinking budget, so effort is the judge's only setting;
+  the 400 thinking tokens per call of the estimate are an assumption
+  the pilot measures. They change only by the ladder under "Cost" and
+  are stored with the results.
 - The judge does not see the condition an answer comes from, and the
   order of the answers in a batch is shuffled.
 - The judge is still checked against the 30 answers scored by hand,
@@ -195,20 +198,25 @@ Cost:
 - If the pilot projects more than the cap, the evaluation takes these
   steps, in this order, until the projection fits, without a new
   agreement: B's agent at effort `low`; then B's agent without
-  thinking; then four runs instead of five. The step taken is stored
+  thinking (`thinking: {type: "between_tools"}`, the setting Claude
+  Sonnet 5.5 offers for this, accepted at effort `high` or below); then
+  four runs instead of five. The step taken is stored
   with the results and named in the report.
 - The cap is 50 USD once, the writing of the scenarios and the pilot
   included. Its margin above the estimate covers repeating some runs
   and the error of the estimate, not a full second evaluation, which
-  would cost about 31 USD more and exceed it.
+  would cost about 38 to 49 USD more and exceed it.
 
 What bounds the spend:
 
-- The evaluation uses a key of its own, used for nothing else, with a
-  spend limit of 50 USD at the provider where the account offers one.
-  The hard bound is prepaid credit of at most 50 USD with automatic
-  reload off; whose account and card carry it is recorded when the key
-  is made (task 5.4a, #117).
+- The evaluation uses a key of its own, used for nothing else, made in
+  a workspace or an organization at the provider that is used for
+  nothing else, with a spend limit of 50 USD there where the provider
+  offers one. Prepaid credit and automatic reload are settings of the
+  whole account, not of a key: prepaid credit of at most 50 USD with
+  automatic reload off is the hard bound only in an organization that
+  pays for nothing else. Whose account and card carry it is recorded
+  when the key is made (task 5.4a, #117).
 - A cost counter in the evaluation code sums the `usage` of every
   response at the list prices and stops the evaluation at 50 USD, so
   the cap holds where the account offers no spend limit. Its total
@@ -251,7 +259,9 @@ What bounds the spend:
   any `ANTHROPIC_` variable a later version reads; checked again at the
   health check.
 - The key is set only for the evaluation's command, for example from a
-  git-ignored env file, never in the shell profile. It is never in a
+  file whose name matches `.env.*` (such as `evaluation/.env.local`),
+  so that `.gitignore` and the deny rule of `.claude/settings.json`
+  cover it, never in the shell profile. It is never in a
   file of the repository, in the results or in a log.
 - What is stored with the results is the model identifier and the
   effort, thinking and turn settings of each role, never a credential.
@@ -426,6 +436,9 @@ else in ADR-0043 changes.
   evaluation's scripts, and `MONTHLY_BUDGET_CENTS`, which nothing
   reads, is removed, since the cost counter's cap is this ADR's 50 USD.
   Condition: the same PR.
+- `.gitignore` gets an entry for `evaluation/results/`, the folder
+  that holds the results and the cost counter's total. Condition: the
+  PR that adds the evaluation's scripts.
 - The plan's tasks 5.4a and 5.4d name the pilot, the cost counter and
   the check of the key's variables as conditions of done. Condition:
   this ADR accepted.
@@ -529,7 +542,9 @@ else in ADR-0043 changes.
 
 ### B's agent without thinking
 
-- Good: fewer output tokens, a cost known in advance.
+- Good: fewer output tokens, a cost known in advance. Claude Sonnet 5.5
+  cannot switch thinking off outright; `thinking: {type:
+  "between_tools"}` at effort `high` or below comes closest.
 - Bad: a weaker agent over several turns of tool calls, which may hide
   the effect of sharing, as a weak local agent would.
 

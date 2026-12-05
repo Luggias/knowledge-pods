@@ -709,7 +709,8 @@ levels, worked out in ADR-0006:
   alike), all on Sonnet 5.5 (about 26 USD, a weaker judge), a judge of
   another provider (a second key, a second SDK, more cost), B's agent
   without thinking (a weaker agent), choosing the judge after the 30
-  hand scores (Lukas fixed it now), raising the cap after the pilot, the
+  hand scores (Lukas fixed it now), a pilot followed by a second
+  agreement within the cap (no time for one in phase 5), raising the cap after the pilot, the
   agreement or a turn cap alone as the bound on spend, the native API
   over `fetch`, and the scripts under `test/` or as a package of the
   workspace. Limits to state: the results hold for hosted models the
@@ -720,7 +721,7 @@ levels, worked out in ADR-0006:
   judge are one family of models and the judge's model writes the
   scenarios, so a preference of the judge would be the same in every
   condition, which the 30 hand scores cannot show; the judge's leak
-  marks are never checked by hand; a step of the ladder, if taken,
+  marks are never checked by hand; a batch can take up to 24 hours; a step of the ladder, if taken,
   weakens the agent or the sample; everything the agent and the judge
   are given leaves the machine, acceptable only because it is invented.
 
