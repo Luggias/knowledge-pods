@@ -6,6 +6,7 @@ import { Parser } from "n3";
 import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
+  editTopicAcl,
   readTopicAcl,
   topicAcl,
   writeTopicAcl,
@@ -510,4 +511,39 @@ test("an ACL the server names outside the topic container is not written", async
   expect(await readTopicAcl(sessions.owner.fetch, url)).toEqual({
     status: "none",
   });
+});
+
+test("an edit never takes the owner out of the ACL, and writes nothing then", async () => {
+  const url = await topic();
+  await writeTopicAcl(
+    sessions.owner.fetch,
+    url,
+    access([agents.reader.webId]),
+    {
+      basedOn: "none",
+    },
+  );
+  const current = await readTopicAcl(sessions.owner.fetch, url);
+  if (current.status !== "ok" || current.etag === null)
+    throw new Error(`no version: ${JSON.stringify(current)}`);
+  // Refused as a stop, not thrown, so that a run of the owner tool goes
+  // on with its other grants; compared in the normal form of a WebID.
+  expect(
+    await editTopicAcl(
+      sessions.owner.fetch,
+      url,
+      {
+        owner: accounts.owner.webId,
+        add: [],
+        remove: [
+          accounts.owner.webId.replace(/^https?:\/\/[^/]+/, (o) =>
+            o.toUpperCase(),
+          ),
+        ],
+      },
+      { basedOn: { etag: current.etag } },
+    ),
+  ).toEqual({ status: "removes-owner" });
+  expect(await status(sessions.owner, `${url}.acl`)).toBe(200);
+  expect(await status(sessions.readerAgent, `${url}item.txt`)).toBe(200);
 });

@@ -10,6 +10,8 @@ import {
   isTopicIdentifier,
   itemFileName,
   list,
+  meetsRule as meetsAnyRule,
+  ownerOfAgent,
   parseItem,
   parsePrivacy,
   parseSharedTopics,
@@ -34,6 +36,15 @@ export interface PromoteContext {
    * "User settings"; ADR-0039), as for `remember`.
    */
   classifierMismatch: boolean;
+  /**
+   * The agent's WebID, from its token. The owner is the person its
+   * document names (`ownerOfAgent`), never a start value, which a
+   * project's MCP configuration may set; so an item whose `subject` is
+   * the owner is not taken as about someone else. Without it, or with
+   * no owner in the document, every `subject` counts as someone else
+   * (#203).
+   */
+  agent?: string | undefined;
 }
 
 export interface PromoteOutput {
@@ -294,18 +305,24 @@ export async function promote(
       : ({ status: "invalid" } as const);
   if (privacy.status !== "ok") warnings.push("privacy-unusable");
 
-  // The rules of ADR-0014 on the values the item holds.
+  // The rules of ADR-0014 on the values the item holds (core, as for
+  // `remember` and the review), and a classification that differs from
+  // the Pod's, as for `remember`.
+  // The owner, only where the rules decide something (a shared target
+  // and an item with a subject), and only from an agent of this Pod: an
+  // agent elsewhere could name anyone (#203).
+  const agent = context.agent;
+  const owner =
+    shared &&
+    item.subject !== undefined &&
+    agent !== undefined &&
+    URL.canParse(agent) &&
+    new URL(agent).href === agent &&
+    agent.startsWith(`${kp}agents/`)
+      ? await ownerOfAgent(fetchFn, agent)
+      : undefined;
   const meetsRule =
-    context.classifierMismatch ||
-    privacy.status !== "ok" ||
-    privacy.alwaysAsk.includes(target) ||
-    item.sensitivity !== "low" ||
-    item.confidence < privacy.confidenceThreshold ||
-    item.aboutOtherPerson ||
-    // Invariant 11 of specification 1.1: a `subject` that is not the
-    // owner makes the item about another person. Without the owner's
-    // WebID it cannot be told apart, so a `subject` counts as one.
-    item.subject !== undefined;
+    context.classifierMismatch || meetsAnyRule(item, target, privacy, owner);
   // A topic on the list without its container: the server would make
   // it without an ACL of its own (as in `remember`).
   const folder = await aclAddress(fetchFn, `${memory}${target}/`);
