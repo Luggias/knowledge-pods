@@ -8,6 +8,7 @@ import { promote, type PromoteContext } from "./promote.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
+const agents = inject("solidAgents");
 type Session = Awaited<ReturnType<typeof signedIn>>;
 let session: Session;
 
@@ -344,6 +345,77 @@ describe("promote, where an item goes", () => {
 
     expect(result).toMatchObject({ output: { state: "waiting" } });
     expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  // The owner is the person the agent's own document names (#203), not
+  // a start value. An agent document in agents/ of the test Pod, as the
+  // owner tool writes it (specification 1.3).
+  async function agentOf(kp: string, person: string): Promise<string> {
+    const url = `${kp}agents/${crypto.randomUUID()}`;
+    const done = await write(
+      session.fetch,
+      url,
+      `@prefix prov: <http://www.w3.org/ns/prov#> .\n<#id> prov:actedOnBehalfOf <${person}> .`,
+      { contentType: "text/turtle" },
+    );
+    expect(done.status).toBe("written");
+    return `${url}#id`;
+  }
+
+  it("an item about the owner is not held for its subject, the owner read from the agent's document (#203)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      subject: owner.webId,
+      aboutOtherPerson: false,
+    });
+    const agent = await agentOf(kp, owner.webId);
+
+    const result = await promote(context(kp, { agent }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("an item is held for its subject when the agent's document names another person (#203)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      subject: owner.webId,
+      aboutOtherPerson: false,
+    });
+    const agent = await agentOf(
+      kp,
+      "https://pod.example/jonas/profile/card#me",
+    );
+
+    const result = await promote(context(kp, { agent }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
+  });
+
+  // An agent outside agents/ of this Pod is not asked whom it acts for:
+  // a value such as a webid start value could name the agent of the
+  // person the item is about.
+  it("an agent outside agents/ of the Pod names no owner, so the subject holds the item (#203)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      subject: owner.webId,
+      aboutOtherPerson: false,
+    });
+
+    // The owner's default agent of the test server acts for the owner,
+    // but lies outside this test's app folder.
+    const result = await promote(context(kp, { agent: agents.owner.webId }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { state: "waiting" } });
   });
 
   it("a held item keeps its provenance link until the owner decides", async () => {

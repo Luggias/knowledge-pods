@@ -7,6 +7,7 @@ import {
   checkItem,
   itemContext,
   itemFileName,
+  meetsRule as meetsAnyRule,
   parsePrivacy,
   parseSharedTopics,
   parseTopicList,
@@ -196,14 +197,13 @@ export async function remember(
 
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
   if (context.classifierMismatch) warnings.push("classifier-mismatch");
+  // The four rules of ADR-0014 (core), and two of this write only: a
+  // classification that differs from the Pod's, and one whose values
+  // are not the classifier's.
   const meetsRule = (fact: ClassifiedFact, topic: string) =>
     context.classifierMismatch ||
-    privacy.status !== "ok" ||
-    privacy.alwaysAsk.includes(topic) ||
-    fact.sensitivity !== "low" ||
     fact.uncertain !== null ||
-    fact.confidence < privacy.confidenceThreshold ||
-    fact.aboutOtherPerson;
+    meetsAnyRule(fact, topic, privacy);
 
   // A topic on the list whose container is missing: writing into it
   // would let the server make the container without an ACL of its own,
