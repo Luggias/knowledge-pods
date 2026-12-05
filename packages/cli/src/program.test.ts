@@ -3480,12 +3480,17 @@ async function textOf(h: Harness, path: string): Promise<string> {
   }
 }
 
-async function turtleIn(h: Harness, path: string, body: string) {
+async function turtleIn(
+  h: Harness,
+  path: string,
+  body: string,
+  type = "text/turtle",
+) {
   const session = await signInWith(stored(h), "the test");
   try {
     const response = await session.fetch(`${kpOf(h)}${path}`, {
       method: "PUT",
-      headers: { "content-type": "text/turtle" },
+      headers: { "content-type": type },
       body,
     });
     await response.body?.cancel();
@@ -3645,5 +3650,222 @@ test("kp contact remove refuses while the contact reads a topic, by the sharing 
 
   expect(await run(["contact", "remove", "amelia", "--json"], h.deps)).toBe(1);
   expect(lastJson(h)).toMatchObject({ error: { code: "contact-unknown" } });
+  await revoke(stored(h));
+});
+
+async function deleteIn(h: Harness, path: string) {
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(`${kpOf(h)}${path}`, {
+      method: "DELETE",
+    });
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+}
+
+test("kp topic rename moves the items into a new container, rewrites topic in private too, keeps their release and always_ask", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const released = await itemIn(h, "health", {
+    sensitivity: "low",
+    fields: { topic: "health", releasedAt: "2026-11-30T10:00:00Z" },
+  });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { topic: "health" },
+  });
+  expect(
+    await run(["topic", "rename", "health", "medical", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "renamed",
+    from: "health",
+    to: "medical",
+    tags: 0,
+    privacyLines: 0,
+    replaced: { tags: false, privacy: false },
+  });
+  const items = await listed(h);
+  expect(items.find((i) => i.identifier === released)).toMatchObject({
+    topic: "medical",
+    state: "released",
+  });
+  expect(items.find((i) => i.identifier === waiting)).toMatchObject({
+    topic: "medical",
+    state: "waiting",
+  });
+  expect(await textOf(h, "memory/health/")).toBe("(404)");
+  const privacy = await textOf(h, "settings/privacy.md");
+  expect(privacy).toContain("- medical");
+  expect(privacy).not.toContain("health");
+  const topics = (await topicsOf(h)) as {
+    identifier: string;
+    renamed: boolean;
+  }[];
+  expect(topics.map((t) => t.identifier)).not.toContain("health");
+  expect(topics.find((t) => t.identifier === "medical")).toMatchObject({
+    renamed: false,
+  });
+  await revoke(stored(h));
+});
+
+test("kp topic rename refuses a topic with a grant, a name taken and a topic it does not know", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "hobbies", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const code = async (argv: string[]) => {
+    expect(await run([...argv, "--json"], h.deps)).toBe(1);
+    return (lastJson(h) as { error: { code: string; message: string } }).error;
+  };
+  expect(await code(["topic", "rename", "hobbies", "games"])).toEqual({
+    code: "rename-has-grants",
+    message:
+      "hobbies is shared with single people; remove them with kp share remove before renaming it.",
+  });
+  expect((await code(["topic", "rename", "food", "work"])).code).toBe(
+    "topic-exists",
+  );
+  expect((await code(["topic", "rename", "nope", "games"])).code).toBe(
+    "topic-unknown",
+  );
+  expect(await run(["topic", "rename", "food", "Food"], h.deps)).toBe(2);
+  expect(await textOf(h, "settings/topics.ttl")).not.toContain("renamedTo");
+  await revoke(stored(h));
+});
+
+test("a rename that stopped half-way exits 3, and the next command that changes access completes it forward", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  // Something that is no item stops the copy.
+  await documentIn(h, "memory/food/sub/x.jsonld", "{}");
+  expect(
+    await run(["topic", "rename", "food", "meals", "--json"], h.deps),
+  ).toBe(3);
+  expect(lastJson(h)).toMatchObject({
+    status: "stopped",
+    from: "food",
+    to: "meals",
+  });
+  expect(await textOf(h, "settings/topics.ttl")).toContain("renamedTo");
+  // While it is pending, the old name is no target.
+  const other = await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work" },
+  });
+  expect(await run(["item", "move", other, "food", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+
+  await deleteIn(h, "memory/food/sub/x.jsonld");
+  await deleteIn(h, "memory/food/sub/");
+  expect(await run(["topic", "add", "spare"], h.deps)).toBe(0);
+  expect(await run(["topic", "remove", "spare"], h.deps)).toBe(0);
+  expect(h.err.join("\n")).toContain("Completed the rename of food to meals");
+  expect((await listed(h)).find((i) => i.identifier === id)).toMatchObject({
+    topic: "meals",
+  });
+  expect(await textOf(h, "memory/food/")).toBe("(404)");
+  expect(await textOf(h, "settings/topics.ttl")).not.toContain("renamedTo");
+  expect((await topicsOf(h)).map((t) => t.identifier)).not.toContain("food");
+  await revoke(stored(h));
+});
+
+test("kp topic rename reports the tags and lines of privacy.md that keep the old name, and replaces them after a yes each", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const food = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { tags: ["food", "nuts"] },
+  });
+  const work = await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work", tags: ["work"] },
+  });
+  const privacy = (await textOf(h, "settings/privacy.md")).replace(
+    "## In general",
+    "Share food with family; seafood is fine.\n\n## In general",
+  );
+  await turtleIn(h, "settings/privacy.md", privacy, "text/markdown");
+  const tagsOf = async (id: string) => {
+    expect(await run(["item", "show", id, "--json"], h.deps)).toBe(0);
+    return (lastJson(h) as { item: { tags: string[] } }).item.tags;
+  };
+
+  // Without a terminal: only reported.
+  expect(await run(["topic", "rename", "work", "jobs", "--json"], h.deps)).toBe(
+    0,
+  );
+  // The template's comment under Contexts names work.
+  expect(lastJson(h)).toMatchObject({ tags: 1, privacyLines: 1 });
+  expect(h.err.join("\n")).toContain("1 tag and 1 line");
+  expect(await tagsOf(work)).toEqual(["work"]);
+
+  // In a terminal: one yes for the tags, one for privacy.md.
+  h.deps.interactive = true;
+  h.answers.push("y", "y");
+  expect(
+    await run(["topic", "rename", "food", "meals", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    tags: 1,
+    privacyLines: 1,
+    replaced: { tags: true, privacy: true },
+  });
+  expect(h.asked.slice(-2).join("\n")).toMatch(
+    /1 tag.*food.*meals.*\n.*privacy\.md/s,
+  );
+  expect(await tagsOf(food)).toEqual(["meals", "nuts"]);
+  expect(await textOf(h, "settings/privacy.md")).toContain(
+    "Share meals with family; seafood is fine.",
+  );
+  await revoke(stored(h));
+});
+
+test("the app offers topic add, rename and remove and contact remove, with the results of the command line", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  await withApp(h, async (call) => {
+    expect(
+      await call("/api/command", {
+        command: ["topic", "add"],
+        args: { id: "garden", label: "Garden" },
+      }),
+    ).toEqual({
+      status: 200,
+      body: { status: "added", topic: "garden", label: "Garden" },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["topic", "rename"],
+        args: { old: "garden", new: "yard" },
+      }),
+    ).toEqual({
+      status: 200,
+      body: {
+        status: "renamed",
+        from: "garden",
+        to: "yard",
+        tags: 0,
+        privacyLines: 0,
+        replaced: { tags: false, privacy: false },
+      },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["topic", "remove"],
+        args: { id: "yard" },
+      }),
+    ).toEqual({ status: 200, body: { status: "removed", topic: "yard" } });
+    expect(
+      await call("/api/command", {
+        command: ["contact", "remove"],
+        args: { handle: "amelia" },
+      }),
+    ).toEqual({ status: 200, body: { status: "removed", handle: "amelia" } });
+  });
   await revoke(stored(h));
 });

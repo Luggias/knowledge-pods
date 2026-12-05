@@ -4,6 +4,7 @@
 // Every write is conditional on the version read and read back; a
 // change elsewhere stops at once (specification 1.5, Errors).
 import {
+  aclAddress,
   list,
   parsePrivacy,
   parseTopicList,
@@ -14,7 +15,13 @@ import {
   type ListedTopic,
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
-import { dropSharedEntry, removeTopicGrants } from "./share.js";
+import {
+  dropSharedEntry,
+  enterRenamedEntry,
+  removeTopicGrants,
+} from "./share.js";
+import { readSharingRecord } from "./sharing.js";
+import { readTopicAcl } from "./topic-acl.js";
 import { stopped, type ShareStop } from "./stops.js";
 
 const turtleType = "text/turtle";
@@ -316,4 +323,416 @@ export async function removeTopic(
   );
   if (stop !== null) return stop;
   return (await dropSharedEntry(fetchFn, kp, topic)) ?? { status: "removed" };
+}
+
+// ------------------------------------------------------------ rename
+
+export type RenameResult =
+  | { status: "renamed" }
+  | { status: "topic-unknown" }
+  | { status: "topic-exists" }
+  | { status: "rename-has-grants" }
+  /** Stopped after the rename was recorded: completed on the next run. */
+  | { status: "half-way"; stop: ShareStop }
+  | ShareStop;
+
+/**
+ * `kp topic rename <from> <to>` (ADR-0041; specification 1.5). A topic
+ * with a grant in the sharing record is refused until task 5.6. Step 1
+ * records the rename as pending on the old topic, with the new name
+ * entered in the same write (ADR-0024); the rest is `completeRename`.
+ * A rename of `from` to `to` that is pending already is completed.
+ */
+export async function renameTopic(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; from: string; to: string },
+): Promise<RenameResult> {
+  const { kp, from, to } = options;
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return listed;
+  const pending = listed.renamedTo.get(from);
+  if (pending !== undefined && pending !== to)
+    return { status: "topic-unknown" };
+  if (pending === undefined) {
+    if (!listed.topics.some((t) => t.identifier === from))
+      return { status: "topic-unknown" };
+    if (
+      listed.topics.some((t) => t.identifier === to) ||
+      [...listed.renamedTo.values()].includes(to)
+    )
+      return { status: "topic-exists" };
+    const record = await readSharingRecord(fetchFn, kp);
+    if (record.status === "invalid")
+      return stopped("record", { status: "record-invalid" });
+    if (record.status !== "ok" && record.status !== "none")
+      return stopped("record", record);
+    if (record.status === "ok" && record.grants.some((g) => g.topic === from))
+      return { status: "rename-has-grants" };
+    // privacy.md is checked before anything is written, so that an
+    // invalid file cannot stop the rename half-way.
+    const privacy = await readAlwaysAsk(
+      fetchFn,
+      kp,
+      listed.topics.map((t) => t.identifier),
+    );
+    if (privacy !== null && "status" in privacy) return privacy;
+    const subject = `${topicListUrl(kp)}#${from}`;
+    const stop = await writeTopicList(
+      fetchFn,
+      kp,
+      [
+        ...listed.quads,
+        quad(
+          namedNode(subject),
+          namedNode(`${ns.kp}renamedTo`),
+          namedNode(`${topicListUrl(kp)}#${to}`),
+        ),
+        ...topicQuads(kp, to, null),
+      ],
+      listed.etag,
+    );
+    if (stop !== null) return stop;
+  }
+  const stop = await completeRename(fetchFn, options);
+  return stop === null ? { status: "renamed" } : { status: "half-way", stop };
+}
+
+/**
+ * Completes every rename the topic list records as pending, except
+ * that of `except` (ADR-0041: on the next run). Returns each with its
+ * stop, or null where it was completed.
+ */
+export async function completePendingRenames(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; except?: string },
+): Promise<{ from: string; to: string; stop: ShareStop | null }[] | ShareStop> {
+  const listed = await readTopicList(fetchFn, options.kp);
+  if ("status" in listed) return listed;
+  const done = [];
+  for (const [from, to] of listed.renamedTo) {
+    if (from === options.except) continue;
+    const stop = await completeRename(fetchFn, {
+      kp: options.kp,
+      owner: options.owner,
+      from,
+      to,
+    });
+    done.push({ from, to, stop });
+  }
+  return done;
+}
+
+// Steps 1 (its other half) to 7 of ADR-0041, each one done again
+// without harm, so that a run that stopped goes on from where it was.
+async function completeRename(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; from: string; to: string },
+): Promise<ShareStop | null> {
+  const { kp, from, to } = options;
+  const oldFolder = folderOf(kp, from);
+  const newFolder = folderOf(kp, to);
+  const ids = async () => {
+    const listed = await readTopicList(fetchFn, kp);
+    return "status" in listed ? listed : listed.topics.map((t) => t.identifier);
+  };
+
+  // 1. The entry in the list of shared topics, and always_ask: the new
+  // identifier enters while the old is still there (ADR-0024).
+  const entry = await enterRenamedEntry(fetchFn, options);
+  if (entry !== null) return entry;
+  const topics = await ids();
+  if (!Array.isArray(topics)) return topics;
+  const asked = await changeAlwaysAsk(fetchFn, kp, topics, (a) =>
+    a.includes(from) && !a.includes(to) ? [...a, to] : a,
+  );
+  if (asked !== null) return asked;
+
+  // 2. The new container, with the old one's ACL and so its readers.
+  const made = await ensureFolder(fetchFn, newFolder);
+  if (made !== null) return made;
+  const members = await list(fetchFn, oldFolder);
+  const oldThere = members.status === "ok";
+  if (!oldThere && members.status !== "not-found")
+    return stopped("copy", members);
+  if (oldThere) {
+    const acl = await copyAcl(fetchFn, oldFolder, newFolder);
+    if (acl !== null) return acl;
+  }
+
+  // 3. Every member copied, `topic` rewritten; a copy under the new name
+  // that is there already is the one kept.
+  const copied: string[] = [];
+  if (oldThere) {
+    if (members.dropped.length > 0)
+      return stopped("copy", { status: "not-an-item" });
+    for (const member of members.members) {
+      const name = member.slice(oldFolder.length);
+      if (name.endsWith("/")) return stopped("copy", { status: "not-an-item" });
+      const got = await read(fetchFn, member);
+      if (got.status !== "ok") return stopped("copy", got);
+      const body = retopic(got.body, from, to) ?? got.body;
+      const written = await write(fetchFn, `${newFolder}${name}`, body, {
+        contentType: got.contentType,
+        ifNoneMatch: "*",
+      });
+      if (
+        written.status !== "written" &&
+        written.status !== "changed-elsewhere"
+      )
+        return stopped("copy", written);
+      copied.push(member);
+    }
+  }
+
+  // 4. The items in /memory/private/ that name the old topic.
+  const privateStop = await rewritePrivate(fetchFn, kp, from, to);
+  if (privateStop !== null) return privateStop;
+
+  // 5. The grant directories name no topic without a grant, and a topic
+  // with one is refused before step 1 (until task 5.6).
+
+  // 6. The copied members, then the old container with its ACL.
+  if (oldThere) {
+    for (const member of copied) {
+      const gone = await remove(fetchFn, member);
+      if (gone.status !== "deleted" && gone.status !== "not-found")
+        return stopped("delete", gone);
+    }
+    const gone = await remove(fetchFn, oldFolder);
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      return stopped("delete", gone);
+  }
+
+  // 7. The old name leaves always_ask, then the topic list with the
+  // pending record, then the list of shared topics.
+  const before = await ids();
+  if (!Array.isArray(before)) return before;
+  const unasked = await changeAlwaysAsk(fetchFn, kp, before, (a) =>
+    a.filter((t) => t !== from),
+  );
+  if (unasked !== null) return unasked;
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return listed;
+  if (listed.topics.some((t) => t.identifier === from)) {
+    const stop = await writeTopicList(
+      fetchFn,
+      kp,
+      withoutTopic(kp, listed.quads, from),
+      listed.etag,
+    );
+    if (stop !== null) return stop;
+  }
+  return dropSharedEntry(fetchFn, kp, from);
+}
+
+// A JSON-LD document whose `topic` is `from`, with `to` in its place;
+// null for anything else, which is copied as it is.
+function retopic(body: string, from: string, to: string): string | null {
+  try {
+    const value = JSON.parse(body) as unknown;
+    if (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      (value as { topic?: unknown }).topic !== from
+    )
+      return null;
+    return JSON.stringify({ ...value, topic: to });
+  } catch {
+    return null;
+  }
+}
+
+async function rewritePrivate(
+  fetchFn: typeof fetch,
+  kp: string,
+  from: string,
+  to: string,
+): Promise<ShareStop | null> {
+  const members = await list(fetchFn, `${kp}memory/private/`);
+  if (members.status === "not-found") return null;
+  if (members.status !== "ok") return stopped("private", members);
+  for (const member of members.members) {
+    if (member.endsWith("/")) continue;
+    const got = await read(fetchFn, member);
+    if (got.status !== "ok") return stopped("private", got);
+    const body = retopic(got.body, from, to);
+    if (body === null) continue;
+    if (got.etag === null) return stopped("private", { status: "no-version" });
+    const written = await write(fetchFn, member, body, {
+      contentType: got.contentType,
+      ifMatch: got.etag,
+    });
+    if (written.status !== "written") return stopped("private", written);
+  }
+  return null;
+}
+
+// The old container's own ACL, written for the new one with its
+// addresses moved; nothing when it has none (both inherit memory/.acl)
+// or the new one has its own already (a run that stopped after it).
+async function copyAcl(
+  fetchFn: typeof fetch,
+  oldFolder: string,
+  newFolder: string,
+): Promise<ShareStop | null> {
+  const old = await readTopicAcl(fetchFn, oldFolder);
+  if (old.status === "none") return null;
+  if (old.status === "not-turtle")
+    return stopped("acl", { status: "acl-invalid" });
+  if (old.status !== "ok") return stopped("acl", old);
+  const address = await aclAddress(fetchFn, newFolder);
+  if (address.status !== "ok") return stopped("acl", address);
+  const rest = address.url.slice(newFolder.length);
+  if (!address.url.startsWith(newFolder) || rest === "" || /[/?#]/.test(rest))
+    return stopped("acl", { status: "no-acl" });
+  let quads: Quad[];
+  try {
+    quads = new Parser({ baseIRI: old.url }).parse(old.turtle);
+  } catch {
+    return stopped("acl", { status: "acl-invalid" });
+  }
+  const moved = (term: Quad["subject"] | Quad["object"]) => {
+    if (term.termType !== "NamedNode") return term;
+    if (term.value === oldFolder) return namedNode(newFolder);
+    if (term.value.startsWith(`${old.url}#`))
+      return namedNode(`${address.url}${term.value.slice(old.url.length)}`);
+    return term;
+  };
+  const rebased = quads.map((q) =>
+    DataFactory.quad(
+      moved(q.subject) as Quad["subject"],
+      q.predicate,
+      moved(q.object),
+    ),
+  );
+  const writer = new Writer({
+    baseIRI: address.url,
+    prefixes: { acl: "http://www.w3.org/ns/auth/acl#" },
+  });
+  writer.addQuads(rebased);
+  const body = await new Promise<string>((resolve, reject) => {
+    writer.end((error, result: string) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+  const written = await write(fetchFn, address.url, body, {
+    contentType: turtleType,
+    ifNoneMatch: "*",
+  });
+  return written.status === "written" || written.status === "changed-elsewhere"
+    ? null
+    : stopped("acl", written);
+}
+
+// ------------------------------------------- tags and privacy.md
+
+/** The old name as a whole word: not inside another identifier. */
+const word = (name: string) =>
+  new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`, "g");
+
+export interface NameUses {
+  /** Items in the new topic and in /memory/private/ tagged with it. */
+  tags: { url: string; etag: string; body: string }[];
+  /** The lines below the front matter of privacy.md that name it. */
+  lines: string[];
+  privacy: { markdown: string; etag: string } | null;
+}
+
+/**
+ * What still holds the old name after a rename (ADR-0041): the tags of
+ * the items of the renamed topic and of /memory/private/, and the
+ * lines of privacy.md below its front matter.
+ */
+export async function nameUses(
+  fetchFn: typeof fetch,
+  kp: string,
+  from: string,
+  to: string,
+): Promise<NameUses | ShareStop> {
+  const tags: NameUses["tags"] = [];
+  for (const folder of [folderOf(kp, to), `${kp}memory/private/`]) {
+    const members = await list(fetchFn, folder);
+    if (members.status === "not-found") continue;
+    if (members.status !== "ok") return stopped("tags", members);
+    for (const member of members.members) {
+      if (member.endsWith("/")) continue;
+      const got = await read(fetchFn, member);
+      if (got.status !== "ok") return stopped("tags", got);
+      let value: unknown;
+      try {
+        value = JSON.parse(got.body);
+      } catch {
+        continue;
+      }
+      const t = (value as { tags?: unknown } | null)?.tags;
+      if (Array.isArray(t) && t.includes(from) && got.etag !== null)
+        tags.push({ url: member, etag: got.etag, body: got.body });
+    }
+  }
+  const got = await read(fetchFn, privacyUrl(kp));
+  if (got.status === "not-found") return { tags, lines: [], privacy: null };
+  if (got.status !== "ok") return stopped("privacy", got);
+  const front = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(got.body);
+  const below = front === null ? got.body : got.body.slice(front[0].length);
+  const lines = below.split("\n").filter((l) => word(from).test(l));
+  return {
+    tags,
+    lines,
+    privacy: got.etag === null ? null : { markdown: got.body, etag: got.etag },
+  };
+}
+
+/** Replaces the old name in each tag, in place, on the version read. */
+export async function replaceTags(
+  fetchFn: typeof fetch,
+  uses: NameUses["tags"],
+  from: string,
+  to: string,
+): Promise<ShareStop | null> {
+  for (const use of uses) {
+    const value = JSON.parse(use.body) as { tags: unknown[] };
+    const body = JSON.stringify({
+      ...value,
+      tags: value.tags.map((t) => (t === from ? to : t)),
+    });
+    const written = await write(fetchFn, use.url, body, {
+      contentType: "application/ld+json",
+      ifMatch: use.etag,
+    });
+    if (written.status !== "written") return stopped("tags", written);
+  }
+  return null;
+}
+
+/**
+ * Replaces the old name below the front matter of privacy.md, on the
+ * version read, and only if the file is still valid (ADR-0024).
+ */
+export async function replaceInPrivacy(
+  fetchFn: typeof fetch,
+  kp: string,
+  privacy: { markdown: string; etag: string },
+  from: string,
+  to: string,
+): Promise<ShareStop | null> {
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return listed;
+  const front = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(privacy.markdown);
+  if (front === null) return stopped("privacy", { status: "privacy-invalid" });
+  const body =
+    front[0] + privacy.markdown.slice(front[0].length).replace(word(from), to);
+  if (
+    parsePrivacy(
+      body,
+      listed.topics.map((t) => t.identifier),
+    ).status !== "ok"
+  )
+    return stopped("privacy", { status: "privacy-invalid" });
+  const written = await write(fetchFn, privacyUrl(kp), body, {
+    contentType: "text/markdown",
+    ifMatch: privacy.etag,
+  });
+  return written.status === "written" ? null : stopped("privacy", written);
 }

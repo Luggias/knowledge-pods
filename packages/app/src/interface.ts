@@ -9,6 +9,7 @@ import {
   CommandError,
   contactAdd,
   contactList,
+  contactRemoveCommand,
   contactProfile,
   itemAssignTopicCommand,
   itemDecisionCommand,
@@ -24,6 +25,9 @@ import {
   sharedWithMe,
   shareList,
   shareRemoveCommand,
+  topicAddCommand,
+  topicRemoveCommand,
+  topicRenameCommand,
   topicList,
   type CommandResult,
   type OwnerCommandContext,
@@ -109,6 +113,32 @@ const offered: Record<string, Offered> = {
     },
   },
   "contact list": { args: {}, run: (ctx) => contactList(ctx) },
+  "contact remove": {
+    args: { handle: { type: "string", required: true } },
+    run: (ctx, args) => contactRemoveCommand(ctx, String(args.handle)),
+  },
+  "topic add": {
+    args: {
+      id: { type: "string", required: true },
+      label: { type: "string" },
+    },
+    run: (ctx, args) =>
+      topicAddCommand(ctx, String(args.id), text(args, "label") ?? null),
+  },
+  // As without a terminal: the tags and lines of privacy.md that keep
+  // the old name are only reported.
+  "topic rename": {
+    args: {
+      old: { type: "string", required: true },
+      new: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      topicRenameCommand(ctx, String(args.old), String(args.new), undefined),
+  },
+  "topic remove": {
+    args: { id: { type: "string", required: true } },
+    run: (ctx, args) => topicRemoveCommand(ctx, String(args.id)),
+  },
   "share add": {
     args: {
       topic: { type: "string", required: true },

@@ -1703,3 +1703,43 @@ export async function dropSharedEntry(
   );
   return Array.isArray(done) ? null : done;
 }
+
+/**
+ * Step 1 of a rename (ADR-0041; specification 1.5): when the topic has
+ * readers or a review not finished, the new name enters the list of
+ * shared topics with the old one's entry; a topic with neither stays
+ * off the list. Nothing is written once the new name has an entry.
+ */
+export async function enterRenamedEntry(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; from: string; to: string },
+): Promise<ShareStop | null> {
+  const { kp, from, to } = options;
+  const listed = await readSharedTopicsList(fetchFn, kp);
+  if (listed.status === "invalid" || listed.status === "none")
+    return stopped("list", { status: `list-${listed.status}` });
+  if (listed.status !== "ok") return stopped("list", listed);
+  if (listed.entries.some((e) => e.topic === to)) return null;
+  const old = listed.entries.find((e) => e.topic === from);
+  if (old === undefined) {
+    const reads = await topicHasReader(fetchFn, {
+      kp,
+      owner: options.owner,
+      topic: from,
+    });
+    // The old container is gone: the rename is past its step 6.
+    if (typeof reads !== "boolean" && reads.reason.startsWith("not-found"))
+      return null;
+    if (typeof reads !== "boolean") return reads;
+    if (!reads) return null;
+  }
+  const done = await updateList(fetchFn, kp, "list", (entries) => [
+    ...entries,
+    {
+      topic: to,
+      groups: old?.groups ?? [],
+      individual: old === undefined ? null : old.individual,
+    },
+  ]);
+  return Array.isArray(done) ? null : done;
+}

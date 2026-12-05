@@ -62,7 +62,16 @@ import {
   type ShareStop,
   type StoppedDone,
 } from "./share.js";
-import { addTopic, readTopicList, removeTopic } from "./topics.js";
+import {
+  addTopic,
+  completePendingRenames,
+  nameUses,
+  readTopicList,
+  removeTopic,
+  renameTopic,
+  replaceInPrivacy,
+  replaceTags,
+} from "./topics.js";
 
 /** A failure an owner command reports with its code (specification 1.5). */
 export class CommandError extends Error {
@@ -882,6 +891,7 @@ export async function topicRemoveCommand(
     }),
     await handlesOf(ctx),
   );
+  await completeRenames(ctx);
   const removed = await removeTopic(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -902,6 +912,145 @@ export async function topicRemoveCommand(
   }
   ctx.report(`Removed the topic ${topic}.`);
   return { result: { status: "removed", topic }, exit: 0 };
+}
+
+/**
+ * The renames the topic list records as pending, completed forward
+ * (ADR-0041): part of the any run of every command that changes access
+ * (Lukas, 2026-12-05), `except` the one the command itself renames.
+ */
+async function completeRenames(
+  ctx: OwnerCommandContext,
+  except?: string,
+): Promise<void> {
+  const done = await completePendingRenames(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    ...(except === undefined ? {} : { except }),
+  });
+  if (!Array.isArray(done)) {
+    ctx.report(
+      `Pending renames could not be checked (${printable(done.reason)}).`,
+    );
+    return;
+  }
+  for (const r of done)
+    ctx.report(
+      r.stop === null
+        ? `Completed the rename of ${r.from} to ${r.to}.`
+        : `The rename of ${r.from} to ${r.to} is not finished (${printable(r.stop.reason)}); it is completed on the next run.`,
+    );
+}
+
+/**
+ * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
+ * first, then the seven steps. Afterwards it names the tags and lines
+ * of privacy.md that keep the old name; with `confirm` (a terminal) it
+ * offers to replace them, one yes each.
+ */
+export async function topicRenameCommand(
+  ctx: OwnerCommandContext,
+  from: string,
+  to: string,
+  confirm?: (question: string) => Promise<boolean>,
+): Promise<CommandResult> {
+  checkTopicIdentifier(from);
+  checkTopicIdentifier(to);
+  await placeReady(ctx.fetch, ctx.kp);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [],
+    }),
+    await handlesOf(ctx),
+  );
+  await completeRenames(ctx, from);
+  const renamed = await renameTopic(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    from,
+    to,
+  });
+  if (renamed.status === "stopped") throw stopError(renamed);
+  if (renamed.status === "topic-unknown")
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${from}. See kp topic list.`,
+    );
+  if (renamed.status === "topic-exists")
+    throw new CommandError(
+      "topic-exists",
+      `There is a topic ${to} already. See kp topic list.`,
+    );
+  if (renamed.status === "rename-has-grants")
+    throw new CommandError(
+      "rename-has-grants",
+      `${from} is shared with single people; remove them with kp share remove before renaming it.`,
+    );
+  if (renamed.status === "half-way") {
+    const reason = renamed.stop.reason.split(" ")[0] ?? renamed.stop.reason;
+    ctx.report(
+      `The rename of ${from} to ${to} stopped at ${renamed.stop.at} (${printable(renamed.stop.reason)}); run kp topic rename ${from} ${to} again, or any command that changes access, to complete it.`,
+    );
+    return {
+      result: { status: "stopped", from, to, at: renamed.stop.at, reason },
+      exit: 3,
+    };
+  }
+  ctx.report(`Renamed ${from} to ${to}.`);
+
+  const uses = await nameUses(ctx.fetch, ctx.kp, from, to);
+  if ("status" in uses) throw stopError(uses);
+  const replaced = { tags: false, privacy: false };
+  const n = (count: number, one: string, many: string) =>
+    `${count.toString()} ${count === 1 ? one : many}`;
+  if (uses.tags.length > 0 || uses.lines.length > 0)
+    ctx.report(
+      `Tags and privacy.md are not rewritten: ${n(uses.tags.length, "tag", "tags")} and ${n(uses.lines.length, "line", "lines")} of privacy.md still name ${from}.`,
+    );
+  if (confirm !== undefined && uses.tags.length > 0) {
+    for (const t of uses.tags) ctx.report(`  ${printable(t.url)}`);
+    if (
+      await confirm(
+        `${n(uses.tags.length, "tag still names", "tags still name")} ${from}; replace ${uses.tags.length === 1 ? "it" : "them"} with ${to}? [y/N] `,
+      )
+    ) {
+      const stop = await replaceTags(ctx.fetch, uses.tags, from, to);
+      if (stop !== null) throw stopError(stop);
+      replaced.tags = true;
+    }
+  }
+  if (confirm !== undefined && uses.lines.length > 0 && uses.privacy !== null) {
+    for (const l of uses.lines) ctx.report(`  ${printable(l)}`);
+    if (
+      await confirm(
+        `${n(uses.lines.length, "line", "lines")} of privacy.md still ${uses.lines.length === 1 ? "names" : "name"} ${from}; replace it with ${to}? [y/N] `,
+      )
+    ) {
+      const stop = await replaceInPrivacy(
+        ctx.fetch,
+        ctx.kp,
+        uses.privacy,
+        from,
+        to,
+      );
+      if (stop !== null) throw stopError(stop);
+      replaced.privacy = true;
+    }
+  }
+  return {
+    result: {
+      status: "renamed",
+      from,
+      to,
+      tags: uses.tags.length,
+      privacyLines: uses.lines.length,
+      replaced,
+    },
+    exit: 0,
+  };
 }
 
 /**
@@ -1008,6 +1157,7 @@ export async function shareAddCommand(
     }),
     await handlesOf(ctx),
   );
+  await completeRenames(ctx);
   const added = await shareAdd(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -1061,6 +1211,7 @@ export async function shareRemoveCommand(
     }),
     await handlesOf(ctx),
   );
+  await completeRenames(ctx);
   const removed = await shareRemove(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,

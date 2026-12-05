@@ -57,6 +57,7 @@ import {
   topicAddCommand,
   topicList,
   topicRemoveCommand,
+  topicRenameCommand,
   type OwnerCommandContext,
   shareAddCommand,
   podRootVerdict,
@@ -1784,6 +1785,35 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
               typeof options.label === "string" ? options.label : null,
             ),
           () => checkTopicIdentifier(id),
+        ),
+      )(options),
+    );
+  topic
+    .command("rename")
+    .description(
+      "Rename a topic: its items move to a new container with the same readers",
+    )
+    .argument("<old>")
+    .argument("<new>")
+    .option("--json", "print one JSON object")
+    .action((from: string, to: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            topicRenameCommand(
+              ctx,
+              from,
+              to,
+              deps.interactive
+                ? async (question) =>
+                    /^y(es)?$/i.test((await deps.ask(question, false)).trim())
+                : undefined,
+            ),
+          () => {
+            checkTopicIdentifier(from);
+            checkTopicIdentifier(to);
+          },
         ),
       )(options),
     );
