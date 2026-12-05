@@ -382,8 +382,17 @@ The check, in this order:
    out of a sentence can lose a "not" or an "if". So every fact must
    be one or more whole sentences of `content`, word for word.
    - `content` is cut into sentences as it stands: after `.`, `!` or
-     `?` followed by white space or the end, except after a number or
-     a word of at most three letters (`3.`, `Dr.`, `z. B.`), and at a
+     `?` followed by white space or the end, except after a number
+     (`3.`, `5. Dezember`), a single letter (`A.`, the parts of
+     `z. B.`, `d. h.`, `e.g.`) or a word of a fixed list of
+     abbreviations, compared without case: `bzw`, `ca`, `dr`, `etc`,
+     `evtl`, `fr`, `ggf`, `hr`, `inkl`, `mr`, `mrs`, `ms`, `nr`, `prof`,
+     `st`, `usw`, `vgl`, `vs`. Any other word ends the sentence, a short
+     one too: "We are in. Lea agrees." are two sentences (review of
+     Lukas; a rule "a word of at most three letters" kept them as one,
+     so neither fact of the answer was found and both were held back).
+     A sentence that ends in a single letter (`option A.`) stays joined
+     to the next one, which only holds more back. And at a
      line break (`\n`, `\r`, U+0085, U+2028, U+2029) only where the
      line ends with `.`, `!`, `?` or `:`, an empty line follows, or the
      next line begins with a list marker (`-`, `*`, `•`, or a number
@@ -471,11 +480,16 @@ ADR-0014, ADR-0038).
 **Proposed** (task 5.2, Open points). The classifier of task 5.2
 sends one `POST` to `<classification.endpoint>/chat/completions` of
 the OpenAI-compatible API, with the model of `classification.model`,
-`temperature` 0, `response_format` `{"type": "json_object"}` and
-`reasoning_effort` `"none"`; the system prompt ends with `/no_think`,
-and a `<think>` block at the start of the answer is removed before the
-answer is parsed (ADR-0056, measured on #67). It sends `KP_CLASSIFICATION_KEY`
-as `Authorization: Bearer <key>` only when the variable is set and
+`temperature` 0 and `response_format` `{"type": "json_object"}`. Only
+to an endpoint on this machine (`localhost`, `127.0.0.1`, `[::1]`, the
+setup ADR-0056 documents) it also sends `reasoning_effort` `"none"`
+and ends the system prompt with `/no_think`; a hosted endpoint gets
+neither, since OpenAI's API answers 400 for `reasoning_effort` on a
+model that does not reason, and every `remember` there would hold its
+content back as no answer (review of Lukas). A `<think>` block at the
+start of the answer is removed before the answer is parsed, on every
+endpoint (ADR-0056, measured on #67). It sends
+`KP_CLASSIFICATION_KEY` as `Authorization: Bearer <key>` only when the variable is set and
 not empty, as specification 1.5 reads a variable. The endpoint holds
 no user, password, query or fragment, as `pod` (specification 1.5);
 an endpoint that breaks this is not called, which counts as no
@@ -1069,11 +1083,13 @@ recall(query: "how do we merge", topics: ["work"])
     `fact-invalid` instead of a close call); an item written during
     `classifier-mismatch` is treated alike (alternatives: hold it back
     in every topic during the transition; rely on option A);
-  - `reasoning_effort` and `/no_think` are sent on every call, as
-    measured with Ollama. **Not verified:** whether a hosted
-    OpenAI-compatible provider refuses an unknown parameter; if one
-    does, every `remember` there holds its content back as no answer
-    (alternative: send them only when the model is one that thinks).
+  - `reasoning_effort` and `/no_think` are sent only to an endpoint
+    on this machine, as measured with Ollama; a hosted endpoint gets
+    neither (review of Lukas: OpenAI answers 400 for
+    `reasoning_effort` on a model that does not reason). Alternative:
+    send them on every call, which holds back every `remember` on such
+    a hosted model. **Not verified:** whether a hosted model that
+    thinks does so unasked; its `<think>` block is removed either way.
 - **Open, to decide by both** (task 5.2, #115; ADR-0056, Open points):
   an endpoint from a project's MCP configuration receives the content
   and the user's key, while the comparison with the Pod only holds the
@@ -1146,7 +1162,8 @@ recall(query: "how do we merge", topics: ["work"])
   out is held back as a fact of its own (step 5 of the check).
 - **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
   thinking of `qwen3:14b` (ADR-0056) is switched off with `/no_think`
-  in the system prompt and `reasoning_effort: "none"` in the request,
+  in the system prompt and `reasoning_effort: "none"` in the request
+  (on an endpoint on this machine only, see "The call of a model"),
   and a `<think>` block that comes all the same is removed before the
   answer is checked. The classifier of task 5.2 does the same, so that
   such a block never reaches the check of the answer.
