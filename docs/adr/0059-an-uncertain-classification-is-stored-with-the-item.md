@@ -26,7 +26,8 @@ is stored with the item; that the validation failed, and that the
 classifier and the Pod disagreed, are not.
 
 In a topic without readers, `remember` holds back no item on account
-of the four rules (ADR-0014).
+of the four rules (ADR-0014), apart from a procedural item, which
+always waits (ADR-0029).
 The review before the topic's first reader then judges the rules on
 the stored values only, and so does its last step. An item whose
 classification `remember` saw as uncertain and that kept its topic (a
@@ -91,7 +92,9 @@ written.
   before a topic's first reader and its last step (ADR-0014, ADR-0057).
 - The value stays with the item when the item is moved (`promote`, a
   release, a move in the owner tool, the rename of a topic of
-  ADR-0041), as `sensitivity` and `confidence` do.
+  ADR-0041), as `sensitivity` and `confidence` do. No tool takes the
+  value as input; only `remember` sets it; `promote`, a move and a
+  rename carry it; no tool clears it.
 - The key is optional. An item without it counts as not uncertain.
   Items written before this ADR carry none and are not migrated. Items
   entered by hand are not classified and carry none either.
@@ -141,7 +144,9 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 - Good: the review and its last step see what `remember` saw. An item
   that `remember` would have held back in a shared topic does not
-  become readable through a later grant without the owner seeing it.
+  become readable through a later grant without the owner seeing it,
+  also for a grant that ADR-0054 completes or ADR-0057 (proposed)
+  handles as a first reader.
 - Good: a session or variable that points the memory server at a
   classifier rating everything harmless (ADR-0039) can fill a topic
   without readers with such items, but a later grant no longer shows
@@ -173,10 +178,16 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   the Pod, leaves no value; rules 2 to 4 still rest on its estimate
   (ADR-0014, Limits).
 - That `remember` writes the value is enforced by the memory server's
-  code, not by the Pod. A writer that leaves the value out, or an agent
-  with file access that removes it, lets an item pass the review on
-  this account, as such a writer can write into a shared topic directly
-  (ADR-0014, Limits).
+  code, not by the Pod. The owner's agents have Write on `memory/`
+  (ADR-0005), so an agent, or anyone with its credentials file, can
+  leave the value out or remove it from a stored item, as it can lower
+  `confidence` or set `releasedAt` (#191); the item then passes the
+  review on this account. This is a bypass of the stored values, apart
+  from writing into a shared topic directly (ADR-0014, Limits).
+- Until the key is specified, written and read (task 5.2, #115), an
+  item written during a `classifier-mismatch` into a topic without
+  readers carries no mark and passes the review for the first reader;
+  #210 (proposed) closes this for specification 1.4.
 - Items written before this ADR carry no value and count as not
   uncertain. This holds only because no live data exists; with live
   users, option c would be needed.
@@ -191,7 +202,12 @@ Condition for each: this ADR accepted.
   "Who does what").
 - Specification 1.4: `remember` writes the value (steps 3 and 5), rule
   3 as amended for `remember` and `promote`, and the reasons of the
-  check.
+  check; the transition that stores a close call as confidence 0
+  (Option 4, #210) is removed.
+- Specification 1.1, invariant 2: a move and a rename carry the value,
+  as they carry `sensitivity`; the owner tool's moves (`kp item move`,
+  the rename of ADR-0041) keep it, and an unknown key is handled as
+  ADR-0047 says.
 - Specification 1.5 and `docs/architecture/data-flows.md` ("Sharing a
   topic for the first time") select by "meets a rule" and need no
   change of their steps; whether the review's list tells the owner why
@@ -203,7 +219,9 @@ Condition for each: this ADR accepted.
   close call from a stub classifier, and a `classifier-mismatch`) is
   listed by the review and moved by its last step; an item without
   the value is not listed on its account; `promote` into a topic with
-  readers holds such an item back.
+  readers holds such an item back. The comment at the top of
+  `packages/core/src/rules.ts` that calls the question open (#195)
+  follows.
 - The demo reset (ADR-0051) writes the endpoint and model of task 5.2
   into the Pod, and its `remember` calls take `classifierMismatch`
   from the same comparison as the memory server's start
@@ -212,8 +230,9 @@ Condition for each: this ADR accepted.
   5.2 (#115) done.
 - ADR-0057 (proposed) names this gap in its Limits. Its Limit "The
   rules reach only what the items store" stays; its example "(an
-  uncertain classification)" points to this ADR. Best done in ADR-0057
-  while it is proposed.
+  uncertain classification)" points to this ADR (done in #202).
+- The plan (`docs/plan/prototype.md`) lists the work resting on this
+  ADR under "Blocked by" (#195) until it is accepted.
 
 ### Open points
 
@@ -221,7 +240,9 @@ Condition for each: this ADR accepted.
   so that the check sets the value, with a test: tracked in #115 (task
   5.2). Until task 5.2 every item from `remember` is held back without
   a topic (the placeholder never answers), so the gap appears only
-  with 5.2.
+  with 5.2. #210 (proposed) answers it with `secondTopic` and the
+  reason `close-call`; whichever of #208 and #210 merges second updates
+  this point.
 
 ## Pros and cons of the options
 
@@ -234,6 +255,8 @@ Condition for each: this ADR accepted.
 - Bad: changes the memory item format (specification 1.1), `remember`,
   `promote` and the review; earlier items carry no value and need a
   rule (options a to c).
+- Bad: an agent with Write on `memory/` can remove the value, as it can
+  change the other stored values (#191; Limits).
 
 ### Option 2: A Limit of ADR-0014
 
@@ -243,6 +266,8 @@ Condition for each: this ADR accepted.
 - Bad: the dependable protection would again be marking the topic in
   `privacy.md` beforehand, which the owner cannot know to do for an
   uncertain classification.
+
+Rejected because it accepts the gap that the review exists to close.
 
 ### Option 3: List every item written while the topic had no readers
 
@@ -255,6 +280,8 @@ Condition for each: this ADR accepted.
   written while it had no readers, so this lists in effect every item
   that is not released.
 
+Rejected because a review that lists everything is read by nobody.
+
 ### Option 4: Encode uncertainty in the stored confidence
 
 - Good: no new key and no change to the item format; rule 3 already
@@ -264,7 +291,10 @@ Condition for each: this ADR accepted.
   and the memory card read.
 - Bad: it cannot tell the cause (a close call, a mismatch).
 
-Rejected because it hides a fact in another value.
+Rejected because it hides a fact in another value. Specification 1.4
+uses it as a transition for a close call until the key is specified,
+written and read (task 5.2, #115; #210); items written then keep
+confidence 0 and still meet rule 3.
 
 ### Option a: an item without the value counts as not uncertain
 
@@ -279,12 +309,17 @@ Rejected because it hides a fact in another value.
   so the review asks about them all; needs the key on every new item
   from `remember`.
 
+Rejected because it asks about every item the key does not reach,
+which with no live data is only hand-entered items.
+
 ### Option c: migrate earlier items
 
 - Good: every item carries the value; no rule for its absence.
 - Bad: needs code that is used once, for data that does not exist:
   there are no live users, and the demo data is reset before each run
   (ADR-0051).
+
+Rejected because there is nothing to migrate.
 
 ## Links
 
@@ -293,10 +328,13 @@ Rejected because it hides a fact in another value.
 - ADR-0013 (classification and its validation), ADR-0029 (memory
   types), ADR-0039 (classifier and Pod disagree), ADR-0041 (renaming
   a topic), ADR-0046 (a yes or no on the item, which rule 4 reads),
-  ADR-0051 (demo data reset), ADR-0057 (proposed; the last step
-  selects as step 2 does)
+  ADR-0047 (unknown keys), ADR-0051 (demo data reset), ADR-0054 (the
+  sharing record, completing a grant), ADR-0057 (proposed; the last
+  step selects as step 2 does)
 - `docs/architecture/threat-model.md`, `docs/architecture/data-flows.md`
 - Specification 1.1 (`docs/spec/memory-item.md`), 1.4
   (`docs/spec/mcp-tools.md`), 1.5 (`docs/spec/owner-commands.md`)
 - #195 (decision), #193 (the owner tool, Amelia's review), #203 (one
-  rule function), #115 (task 5.2, the close call), #202 (ADR-0057)
+  rule function), #115 (task 5.2, the close call), #202 (ADR-0057),
+  #210 (specification of task 5.2), #191 (stored values an agent can
+  change)
