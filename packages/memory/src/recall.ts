@@ -757,6 +757,13 @@ export async function recall(
   ) => {
     for (const { item, container, from } of entries) {
       let content = item.content;
+      // An item of others that does not fit is skipped, not cut, and the
+      // next is still tried, so that one contact's long item cannot push
+      // out another contact's items (#220).
+      if (from !== undefined && !cut && content.length > left) {
+        output.omitted++;
+        continue;
+      }
       if (!cut && content.length > left) {
         // The first item that does not fit whole ends the result. The
         // marker counts, so the cut item stays within the budget; with

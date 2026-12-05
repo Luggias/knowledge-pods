@@ -467,6 +467,45 @@ test("the budget of characters goes to the own items first, whatever date an ite
   expect(output.omitted).toBe(1);
 });
 
+test("an item of others that does not fit the characters left is skipped, not cut, and another Pod's items still come back", async () => {
+  const memory = ownMemory();
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  await store(reader, memory, "work", { content: "a".repeat(2000) });
+  await store(owner, large.memory, "project-x", {
+    content: "b".repeat(8000),
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  const fits: string[] = [];
+  for (let i = 0; i < 5; i++)
+    fits.push(
+      await store(member, short.memory, "project-x", {
+        content: `The release moves to week ${i}.`,
+      }),
+    );
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  // Own 2000 of 8000; the large Pod's item comes first in the turns and
+  // does not fit the 6000 left.
+  const output = await ok(
+    memory,
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(output.own.facts).toHaveLength(1);
+  expect(output.others).toEqual([expect.objectContaining({ pod: short.pod })]);
+  expect(output.others[0]?.items.map((item) => item.identifier).sort()).toEqual(
+    [...fits].sort(),
+  );
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
 // A fetch that answers the requests `match` names itself, and passes
 // every other one on as the reader.
 const answering =

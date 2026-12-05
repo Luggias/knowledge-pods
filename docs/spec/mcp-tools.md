@@ -713,7 +713,10 @@ Selection:
   `result-cut`; every item after it is counted as `omitted`. So an
   item longer than the whole budget still comes back, in part. When
   five characters or fewer are left, that item is omitted instead and
-  nothing is cut.
+  nothing is cut. An item of others that does not fit whole is never
+  cut: it is counted as `omitted` and the next item is still tried, so
+  that one contact's long item cannot push out another contact's items
+  either (Amelia's review of #223).
 - Procedural items of the own Pod: confirmed ones in a topic container
   are `rules`; waiting ones in `/memory/private/` are `proposedRules`;
   declined ones are never returned. A declined item of another type
