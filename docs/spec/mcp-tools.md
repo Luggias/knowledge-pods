@@ -144,16 +144,10 @@ Until task 5.2 the memory server always classifies with the
 placeholder; a preferences document that names no endpoint, as `kp
 init` writes it without one, counts as a difference too, so every
 result carries `classifier-mismatch` (Lukas, 2026-11-26).
-If a model is called while the two differ (option B of the Open
-points, or until that choice is made; under option A there is no
-call), an item written then is an uncertain classification as well,
-in every topic: the classification that gave its values is not the
-one the Pod agrees with. `remember` stores this with the item, as for
-a close call (step 6 of "The classification"; ADR-0059, proposed,
-#195), so that the review before a first reader lists it. The same
-transition holds: until ADR-0059 is accepted, its key is in
-specification 1.1, `remember` writes it and the rule function reads
-it, such an item takes `confidence` 0 instead (**proposed**, task 5.2).
+While the two differ, no model is called (option A, decided by both;
+Open points): `remember` holds the whole `content` back as one item,
+as when the endpoint does not answer, so neither the content nor the
+key leaves the machine.
 
 ## `remember`
 
@@ -225,9 +219,7 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    that check exists (task 5.3), facts of one call with the same
    `content` are written once, the first.
 5. Per fact: choose the container by the rules of ADR-0014 and
-   ADR-0029; write the item. An item written during
-   `classifier-mismatch` is stored as uncertain (User settings, above).
-   A topic on the list whose container does
+   ADR-0029; write the item. A topic on the list whose container does
    not exist (a `HEAD` answers 404, asked once per topic and call) is
    not written into: the server would make the container on the way,
    without an ACL of its own, so that the layout of specification 1.2
@@ -301,7 +293,7 @@ in the text; they decide which line is used:
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
 | `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
-| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back, and every other item is listed in the review before a topic's first reader.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 
 ## The classification (ADR-0013)
@@ -427,10 +419,10 @@ The check, in this order:
    confirmed as 20 below, becomes 41, for Lukas to confirm),
    nothing the user said is lost, and no fact text the model wrote is
    stored; the other values, `tags` among them, are the model's
-   (Limit in the threat model). A sentence without a letter or a digit is
-   no fact. This changes the condition of task 5.2 confirmed below
-   (the fact not found is replaced by its sentences), for Lukas to
-   confirm.
+   (Limit in the threat model). A sentence without a letter or a
+   digit is no fact. This changes the condition of task 5.2 confirmed
+   below (the fact not found is replaced by its sentences), for Lukas
+   to confirm.
 6. **A close call.** A valid fact whose `secondTopic` is not null
    keeps its `topic` and all its values, `confidence` included (see
    the transition below), and is an uncertain classification
@@ -452,8 +444,7 @@ The check, in this order:
    written during the transition keep confidence 0 and so still meet
    rule 3.
 7. **Every other valid fact** keeps the values the classifier gave.
-   A fact of step 6, and one written during `classifier-mismatch`
-   (User settings), takes `confidence` 0 during the transition
+   A fact of step 6 takes `confidence` 0 during the transition
    instead.
 
 The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
@@ -489,9 +480,10 @@ model that does not reason, and every `remember` there would hold its
 content back as no answer (review of Lukas). A `<think>` block at the
 start of the answer is removed before the answer is parsed, on every
 endpoint (ADR-0056, measured on #67). It sends
-`KP_CLASSIFICATION_KEY` as `Authorization: Bearer <key>` only when the variable is set and
-not empty, as specification 1.5 reads a variable. The endpoint holds
-no user, password, query or fragment, as `pod` (specification 1.5);
+`KP_CLASSIFICATION_KEY` as `Authorization: Bearer <key>` only when
+the variable is set and not empty, as specification 1.5 reads a
+variable. The endpoint holds no user, password, query or fragment,
+as `pod` (specification 1.5);
 an endpoint that breaks this is not called, which counts as no
 answer, so that no secret stands in the configuration. An
 endpoint that is not `https` is called only on this machine
@@ -1080,9 +1072,7 @@ recall(query: "how do we merge", topics: ["work"])
     its key specified, written and read), so that rule 3 of ADR-0014
     holds for it meanwhile (alternatives: hold it back without a topic
     during the transition; an invalid `secondTopic` as
-    `fact-invalid` instead of a close call); an item written during
-    `classifier-mismatch` is treated alike (alternatives: hold it back
-    in every topic during the transition; rely on option A);
+    `fact-invalid` instead of a close call);
   - `reasoning_effort` and `/no_think` are sent only to an endpoint
     on this machine, as measured with Ollama; a hosted endpoint gets
     neither (review of Lukas: OpenAI answers 400 for
@@ -1090,16 +1080,16 @@ recall(query: "how do we merge", topics: ["work"])
     send them on every call, which holds back every `remember` on such
     a hosted model. **Not verified:** whether a hosted model that
     thinks does so unasked; its `<think>` block is removed either way.
-- **Open, to decide by both** (task 5.2, #115; ADR-0056, Open points):
-  an endpoint from a project's MCP configuration receives the content
-  and the user's key, while the comparison with the Pod only holds the
-  items back (`classifier-mismatch`). Options:
-  - A. No call while the start values and the Pod differ: the whole
-    `content` is held back as one item, as when the endpoint does not
-    answer, and the result carries `classifier-mismatch`. Neither the
-    content nor the key leaves the machine; a machine set up wrongly
-    classifies nothing until the owner tool makes both agree.
-    Recommended.
+- **Decided by both** (Lukas and Amelia, 2026-12-05; task 5.2, #115;
+  ADR-0056, Open points): an endpoint from a project's MCP
+  configuration would receive the content and the user's key, while
+  the comparison with the Pod only holds the items back. Chosen:
+  option A, no call while the start values and the Pod differ: the
+  whole `content` is held back as one item, as when the endpoint does
+  not answer, and the result carries `classifier-mismatch`. Neither
+  the content nor the key leaves the machine; a machine set up wrongly
+  classifies nothing until the owner tool makes both agree.
+  Alternatives:
   - B. The key only to the endpoint the Pod names: the call still
     goes to the endpoint of the start values, without the key when it
     differs. The key is safe, the content is not, and a hosted
