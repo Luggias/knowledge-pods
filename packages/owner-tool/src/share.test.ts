@@ -2355,6 +2355,73 @@ test("a continued review that goes on for the earlier reader after the new reade
   ]);
 });
 
+test("a keep private of the second look that stops before the item leaves the topic is offered again, and the reader never reads the item", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  let looks = 0;
+  const recheck = () => {
+    looks += 1;
+    return Promise.resolve({ [released]: "keep-private" as const });
+  };
+
+  // The declined copy is written, the copy in the topic not deleted.
+  expect(
+    await shareAdd(
+      stoppingAt(
+        sessions.owner.fetch,
+        deleting(`memory/food/${itemFileName(released)}`)(),
+      ),
+      { ...target(kp, bob), recheck },
+    ),
+  ).toMatchObject({ status: "stopped" });
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+      recheck,
+    }),
+  ).toMatchObject({ status: "shared", keptPrivate: 1 });
+  expect(looks).toBe(2);
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(404);
+  const moved = await sessions.owner.fetch(
+    `${kp}memory/private/${itemFileName(released)}`,
+  );
+  const body = (await moved.json()) as Record<string, unknown>;
+  expect(body.confirmation).toBe("declined");
+});
+
+test("a new reader whose topic entry already misses another reader gets the look naming every reader", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  const carol = { person: "https://carol.example/profile/card#me", agents: [] };
+  const offered: { readers: string[]; known: boolean }[] = [];
+
+  // Carol's grant is in the record, the entry does not count her.
+  expect(
+    await shareAdd(
+      stoppingAt(sessions.owner.fetch, put("settings/shared-topics.ttl")()),
+      target(kp, carol),
+    ),
+  ).toMatchObject({ status: "stopped" });
+  await shareAdd(sessions.owner.fetch, {
+    ...target(kp, bob),
+    decide: () => Promise.resolve({ [open]: "release" as const }),
+    recheck: (items, readers, known) => {
+      expect(items.map((i) => i.identifier)).toEqual([released]);
+      offered.push({ readers, known });
+      return Promise.resolve({});
+    },
+  });
+  expect(offered).toEqual([
+    {
+      readers: [amelia.person, bob.person, carol.person].sort(),
+      known: false,
+    },
+  ]);
+});
+
 test("an addition to a topic another reader reads offers no second look", async () => {
   const kp = await appFolder();
   await shareAdd(sessions.owner.fetch, target(kp));

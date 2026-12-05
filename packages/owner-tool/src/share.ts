@@ -1075,9 +1075,9 @@ export async function shareAdd(
   // the record, or counted by no entry yet, since a run that entered the
   // grant may have stopped before the entry (specification 1.5).
   let unnamed = false;
-  // The grant is new to the record: the readers the review named before
-  // it are known then.
-  let newGrant = false;
+  // The grant is new to the record and the entry counted every grant
+  // before it: the readers the review named before it are known then.
+  let known = false;
   const entryBefore =
     listedBefore.status === "ok"
       ? listedBefore.entries.find((e) => e.topic === target.topic)
@@ -1089,14 +1089,14 @@ export async function shareAdd(
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
-    newGrant = own === undefined;
     // `null`: the entry does not know its readers (ADR-0044).
     const counted = entryBefore?.individual;
-    unnamed =
-      own === undefined ||
+    const short =
       counted === null ||
       (counted !== undefined &&
         counted < all.filter((g) => g.topic === target.topic).length);
+    unnamed = own === undefined || short;
+    known = own === undefined && !short;
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1166,6 +1166,21 @@ export async function shareAdd(
     .map((g) => g.person)
     .sort();
 
+  // A review not finished that goes on with a reader it did not name: a
+  // second look at what it released (specification 1.5). Before the
+  // entry names the reader, so that a run stopped in the look offers it
+  // again: a keep private whose move stopped is never lost to the ACL.
+  if (!aclGrants && firstReader && unnamed && earlier.length > 0) {
+    const looked = await secondLook(
+      fetchFn,
+      target,
+      known ? earlier : readers,
+      known,
+      result,
+    );
+    if (looked !== null) return looked;
+  }
+
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
   // already (a stopped run, a hand edit), since the grant is new to the
@@ -1197,18 +1212,6 @@ export async function shareAdd(
         );
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
-      }
-      // A review not finished that goes on with a reader it did not
-      // name: a second look at what it released (specification 1.5).
-      if (unnamed && earlier.length > 0) {
-        const looked = await secondLook(
-          fetchFn,
-          target,
-          newGrant ? earlier : readers,
-          newGrant,
-          result,
-        );
-        if (looked !== null) return looked;
       }
       const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
