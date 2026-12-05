@@ -1,5 +1,5 @@
 ---
-summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; B's agent thinks at effort `medium`, fixed before the pilot; estimated at about 38 to 49 USD once with that thinking assumed (about 31 USD without it), capped at 50 USD once, which accepting this ADR agrees to; a pilot measures the token counts, and if it projects more than the cap, a ladder agreed now (effort `low`, then no thinking, then four runs instead of five) fits the spend in without a new agreement; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
+summary: In the evaluation of ADR-0043, B's agent answers on Claude Sonnet 5.5 (`claude-sonnet-5-5`), the same model in every condition with no fallback, and the judge (through the Message Batches API) and the writing of the scenarios run on Claude Opus 5.5 (`claude-opus-5-5`), while the classifier stays the local model of ADR-0056; B's agent thinks at effort `medium`, fixed before the pilot; estimated at about 38 to 49 USD once with that thinking assumed (about 32 USD without it), capped at 50 USD once, which accepting this ADR agrees to; a pilot measures the token counts, and if it projects more than 45 USD (the cap less a reserve of 5 USD), a ladder agreed now (effort `low`, then no thinking, then four runs instead of five) fits the spend in without a new agreement; spend bounded by a key of the evaluation's own in `KP_EVALUATION_KEY` only, a spend limit at the provider, a cost counter in code and a turn cap per answer; an answer cut off or refused counts as incorrect; called through the official Anthropic TypeScript SDK in a folder of its own outside the npm workspace; the evaluation's models say nothing about the model a user configures; amends ADR-0043.
 read_when:
   - Building or running the evaluation (plan task 5.4), its scenarios, the answers of B's agent or the judge.
   - Spending money on a model for the evaluation, or checking its cost.
@@ -166,19 +166,19 @@ Cost:
 - Estimated at about 38 to 49 USD once, at the list prices of
   2026-11-03 (Claude Opus 5.5 4 USD per million input tokens and 20
   USD per million output tokens, Claude Sonnet 5.5 2 and 10, the
-  Message Batches API half of that); about 31 USD without B's agent's
+  Message Batches API half of that); about 32 USD without B's agent's
   thinking:
   - B's agent about 21 USD at full price: about 1,100 answers of about
     8,000 input and 300 output tokens each, over several calls.
   - B's agent's thinking, billed as output, at effort `medium`: about
     500 to 1,500 thinking tokens per answer assumed, about 6 to 17 USD.
     At the default effort `high`, 1,000 to 3,000 would add 11 to 33
-    USD, 42 to 64 USD in all (Amelia, review of #209).
+    USD, 43 to 65 USD in all (Amelia, review of #209).
   - The condition with the full history (about 250 of the 1,100
     answers) sends A's history of 100 to 150 facts, about 5,000 to
     7,500 tokens at about 50 tokens a fact, with every call: about 4
     to 6 million input tokens over about three calls per answer, about
-    1 USD when the history is cached at 0.1 times the input price, 8
+    0.5 USD when the history is cached at 0.05 times the input price, 8
     to 11 USD when it is not. Both counts per fact and calls per
     answer are assumptions the pilot measures.
   - The judge about 10 USD through the Message Batches API: about
@@ -195,8 +195,8 @@ Cost:
   B's agent and the size of the condition with the full history among
   them, and projects the full spend; the prices are checked again
   before spending.
-- If the pilot projects more than the cap, the evaluation takes these
-  steps, in this order, until the projection fits, without a new
+- If the pilot projects more than 45 USD, the cap less a reserve of 5
+  USD for calls and runs done again, the evaluation takes these steps, in this order, until the projection fits under 45 USD, without a new
   agreement: B's agent at effort `low`; then B's agent without
   thinking (`thinking: {type: "between_tools"}`, the setting Claude
   Sonnet 5.5 offers for this, accepted at effort `high` or below); then
@@ -484,7 +484,7 @@ else in ADR-0043 changes.
 
 - Good: the strongest answers and scores; fast enough for five runs;
   the classifier stays the documented local one.
-- Bad: a cost of about 31 USD once before B's agent's thinking, and
+- Bad: a cost of about 32 USD once before B's agent's thinking, and
   more with it; everything the agent and
   the judge are given leaves the machine; the results depend on hosted
   models the project does not control.
@@ -503,7 +503,7 @@ else in ADR-0043 changes.
 
 - Good: the strongest model where an error falls on the measurement
   (the judge) and on the data (the scenarios); a cheaper model where
-  the answers are many (B's agent); about 31 USD before B's agent's
+  the answers are many (B's agent); about 32 USD before B's agent's
   thinking.
 - Bad: B's agent is not the strongest model; the agent and the judge
   are different models of one family.
@@ -519,7 +519,7 @@ else in ADR-0043 changes.
 
 ### Option C: all on Claude Sonnet 5.5
 
-- Good: the cheapest hosted mix, about 26 USD.
+- Good: the cheapest hosted mix, about 27 USD.
 - Bad: a weaker judge, whose errors are the measurement's errors; it
   saves about 5 USD against Option A.
 
@@ -543,8 +543,8 @@ else in ADR-0043 changes.
 ### B's agent without thinking
 
 - Good: fewer output tokens, a cost known in advance. Claude Sonnet 5.5
-  cannot switch thinking off outright; `thinking: {type:
-  "between_tools"}` at effort `high` or below comes closest.
+  rejects `disabled` and turns thinking off with `thinking: {type:
+  "between_tools"}`, accepted at effort `high` or below.
 - Bad: a weaker agent over several turns of tool calls, which may hide
   the effect of sharing, as a weak local agent would.
 

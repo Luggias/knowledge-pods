@@ -684,12 +684,12 @@ levels, worked out in ADR-0006:
   model a user configures. Cost: about 38 to 49 USD once at the list
   prices of 2026-11-03 (B's agent about 21 USD, its thinking at effort
   `medium` about 6 to 17 USD, the condition with the full history about
-  1 USD when cached, the judge about 10 USD, the scenarios under 1 USD);
+  0.5 USD when cached, the judge about 10 USD, the scenarios under 1 USD);
   Amelia's review found that at the default effort `high` the thinking
-  alone would push it to 42 to 64 USD. A cap of 50 USD once, agreed by
+  alone would push it to 43 to 65 USD. A cap of 50 USD once, agreed by
   accepting the ADR; a pilot measures the real token counts (the pilot
   and the scenarios together under 2 USD), and if it projects more than
-  the cap, a ladder fixed in advance takes over (effort `low`, then no
+  45 USD (the cap less a reserve of 5 USD), a ladder fixed in advance takes over (effort `low`, then no
   thinking, then four runs instead of five), so that no second
   agreement is needed during phase 5. Spend is also bounded by a key of the
   evaluation's own with a spend limit at the provider (the scripts stop
@@ -706,7 +706,7 @@ levels, worked out in ADR-0006:
   may hide the effect of sharing), a hosted free tier (rate limits,
   terms and models that may change between runs), all on Opus 5.5 (about
   53 USD, above the cap, while a stronger agent lifts every condition
-  alike), all on Sonnet 5.5 (about 26 USD, a weaker judge), a judge of
+  alike), all on Sonnet 5.5 (about 27 USD, a weaker judge), a judge of
   another provider (a second key, a second SDK, more cost), B's agent
   without thinking (a weaker agent), choosing the judge after the 30
   hand scores (Lukas fixed it now), a pilot followed by a second
