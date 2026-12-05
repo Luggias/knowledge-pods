@@ -3,9 +3,10 @@
 // agent is chosen at the consent page; one page holds the three
 // sign-ins of the core flow, with Jonas's agent as the reader or, for
 // the film run, Lea's (specification "Demo and interface design").
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
+import { region, signIns, signInAs } from "./signing-in.ts";
 
 const [richard, jonas, lea] = people;
 const pod = (name: string) => `${solidServer}${name}/`;
@@ -15,53 +16,6 @@ const agentDocument = (name: string) =>
 const agentId = (name: string) => `${agentDocument(name)}#id`;
 // The app folder: private to the owner, unlike the Pod's public root.
 const folder = (name: string) => `${pod(name)}knowledge-pods/`;
-
-interface Person {
-  email: string;
-  password: string;
-}
-
-// Signs one role in through the server's own pages, which open in a
-// window of their own, and chooses the WebID at the consent page.
-async function signInAs(
-  page: Page,
-  role: string,
-  person: Person,
-  webId: string,
-): Promise<void> {
-  const region = page.getByRole("region", { name: role, exact: true });
-  const opened = page.waitForEvent("popup");
-  await region.getByRole("button", { name: "Sign in" }).click();
-  const popup = await opened;
-
-  // The server remembers the last account in this browser: switch when
-  // it is another one, sign in when none is signed in.
-  const choice = popup.getByLabel(webId, { exact: true });
-  const email = popup.getByLabel("Email");
-  const listed = popup.locator("#webIdList input").first();
-  await expect(email.or(listed)).toBeVisible();
-  if ((await listed.isVisible()) && !(await choice.isVisible())) {
-    await popup
-      .getByRole("button", { name: "Use a different account" })
-      .click();
-    await expect(email).toBeVisible();
-  }
-  if (await email.isVisible()) {
-    await email.fill(person.email);
-    await popup.getByLabel("Password").fill(person.password);
-    await popup.getByRole("button", { name: "Log in" }).click();
-  }
-
-  // The consent page lists every WebID linked to the account.
-  await choice.check();
-  const closed = popup.waitForEvent("close");
-  await popup.getByRole("button", { name: "Authorize" }).click();
-  await closed;
-  await expect(region.getByTestId("webid")).toHaveText(webId);
-}
-
-const region = (page: Page, role: string) =>
-  page.getByRole("region", { name: role, exact: true });
 
 test.describe("sign-in", () => {
   test("a person signs in and the page reads their Pod", async ({ page }) => {
@@ -184,13 +138,13 @@ test.describe("sign-in", () => {
     page,
   }) => {
     await page.goto("/?reader=%20Lea%20");
-    await expect(page.getByRole("region")).toHaveCount(3);
+    await expect(signIns(page).getByRole("region")).toHaveCount(3);
     await expect(region(page, "Lea's agent")).toBeVisible();
   });
 
   test("any other reader keeps Jonas", async ({ page }) => {
     await page.goto("/?reader=x");
-    await expect(page.getByRole("region")).toHaveCount(3);
+    await expect(signIns(page).getByRole("region")).toHaveCount(3);
     await expect(region(page, "Jonas's agent")).toBeVisible();
   });
 
@@ -204,7 +158,7 @@ test.describe("sign-in", () => {
     }) => {
       await page.goto(reader.path);
       // Never more than three sign-ins on the page (ADR-0038).
-      await expect(page.getByRole("region")).toHaveCount(3);
+      await expect(signIns(page).getByRole("region")).toHaveCount(3);
       const readerRole = `${reader.name}'s agent`;
       await signInAs(page, "Richard's agent", richard, agentId("richard"));
       await signInAs(page, "Richard", richard, personId("richard"));

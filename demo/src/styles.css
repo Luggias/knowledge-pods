@@ -1,0 +1,793 @@
+/* The design language of the specification "Demo and interface design":
+   a dark stage, colour per person, glass, English text. Values are the
+   specification's tokens. */
+:root {
+  --bg: #000;
+  --card: #0c0c0e;
+  --ink: #f5f5f7;
+  --ink-2: rgba(245, 245, 247, 0.86);
+  --muted: #8e8e93;
+  --edge: rgba(255, 255, 255, 0.09);
+  --hairline: rgba(245, 245, 247, 0.12);
+  --hairline-active: rgba(245, 245, 247, 0.26);
+  --glass: rgba(255, 255, 255, 0.07);
+  --glass-strong: rgba(26, 26, 30, 0.84);
+  --row: rgba(255, 255, 255, 0.075);
+  --amber: #ffb347;
+  --coral: #ff7a59;
+  --rose: #ff9fb6;
+  --warm-a: #ffb347;
+  --warm-b: #ff6f61;
+  --cool-a: #5ec8c0;
+  --cool-b: #8fe3b0;
+  --violet-a: #b9a2ff;
+  --violet-b: #8fb8ff;
+  --destructive: #ff5f57;
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The sign-ins: made before a run, off camera. */
+.sign-ins {
+  border-bottom: 1px solid var(--edge);
+  padding: 8px 24px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sign-ins summary {
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.sign-ins h1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.sign-ins .panels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 8px 0;
+}
+.sign-ins section {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 8px 12px;
+  overflow: hidden;
+}
+.sign-ins h2 {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.sign-ins p,
+.sign-ins ul {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.sign-ins ul {
+  padding: 0;
+  list-style: none;
+}
+.sign-ins pre {
+  max-height: 80px;
+  overflow: auto;
+  font-size: 11px;
+}
+.sign-ins button {
+  border: 1px solid var(--edge);
+  background: transparent;
+  border-radius: 999px;
+  padding: 3px 12px;
+  cursor: pointer;
+  margin-right: 6px;
+}
+
+/* The stage: black, a card surface and two soft colour fields. */
+.demo {
+  min-width: 1100px;
+}
+.stage {
+  position: relative;
+  width: 1080px;
+  margin: 24px auto;
+  border-radius: 22px;
+  background-color: var(--card);
+  border: 1px solid var(--edge);
+  background-image:
+    radial-gradient(
+      520px 220px at 14% 30%,
+      rgba(255, 150, 90, 0.12),
+      transparent 70%
+    ),
+    radial-gradient(
+      520px 220px at 86% 70%,
+      rgba(90, 170, 200, 0.11),
+      transparent 70%
+    );
+}
+.lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lines line {
+  stroke: var(--hairline);
+  stroke-width: 1.25;
+}
+.lines line.active {
+  stroke: var(--hairline-active);
+}
+
+/* Something appears: fade and rise by 6 px. A badge: a small spring. */
+.appear {
+  animation: appear 0.3s ease-out both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.pop {
+  animation: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.3);
+  }
+}
+
+/* The agent orb: iridescent, a fine rim, a hint of glow. At rest a very
+   slow drift; working, faster. The orb of task D.2b replaces it. */
+.orb {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 18px rgba(200, 180, 255, 0.07);
+  transition: box-shadow 0.9s;
+}
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 35% 28%,
+      rgba(255, 255, 255, 0.55),
+      transparent 38%
+    ),
+    radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.45), transparent 60%);
+}
+.orb-core {
+  position: absolute;
+  inset: -20%;
+  background: conic-gradient(
+    #ffb3c7,
+    #9fd8ff,
+    #b9a2ff,
+    #8fe3b0,
+    #ffd59e,
+    #ffb3c7
+  );
+  filter: blur(6px) saturate(1.1);
+  animation:
+    turn 40s linear infinite,
+    hue 60s linear infinite;
+}
+.orb.working {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 0 26px rgba(200, 180, 255, 0.3);
+}
+.orb.working .orb-core {
+  animation-duration: 5s, 20s;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes hue {
+  to {
+    filter: blur(6px) saturate(1.1) hue-rotate(1turn);
+  }
+}
+
+/* Labels: the name in bold, the role quietly below, or what happens. */
+.actor-label {
+  width: 200px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.actor-label.placed {
+  position: absolute;
+}
+.actor-label b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.actor-label .action {
+  color: var(--ink-2);
+}
+.pod-place > .actor-label {
+  margin: 12px auto 0;
+}
+
+/* The memory server: an opaque glass pill on the axis. */
+.memory-server {
+  position: absolute;
+  width: 160px;
+  height: 34px;
+  border-radius: 17px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)),
+    var(--card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.3);
+  z-index: 1;
+}
+.memory-server svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+.memory-server svg circle {
+  fill: var(--ink);
+  stroke: none;
+}
+.classified {
+  position: absolute;
+  width: 240px;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.placeholder-note {
+  position: absolute;
+  width: 240px;
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.09);
+  padding: 2px 9px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.chip.warm {
+  color: #ffcf9e;
+  background: rgba(255, 160, 90, 0.14);
+}
+
+/* The Pod: a glass card, one row per topic. */
+.pod-place {
+  position: absolute;
+  z-index: 2;
+}
+.pod {
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--glass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 10px 30px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(20px) saturate(140%);
+  display: grid;
+  gap: 7px;
+}
+.pod-empty {
+  margin: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 14px;
+  border-radius: 15px;
+  background: var(--row);
+  height: 38px;
+}
+.row.simple {
+  height: 32px;
+}
+.topic {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.dots {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dot {
+  position: relative;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  outline: 1.2px solid transparent;
+  outline-offset: 2.5px;
+}
+.dot.amber {
+  background: var(--amber);
+}
+.dot.coral {
+  background: var(--coral);
+}
+.dot.rose {
+  background: var(--rose);
+}
+.dot.cool {
+  background: linear-gradient(135deg, var(--cool-a), var(--cool-b));
+}
+.dot.violet {
+  background: linear-gradient(135deg, var(--violet-a), var(--violet-b));
+}
+.dot.warm {
+  background: linear-gradient(135deg, var(--warm-a), var(--warm-b));
+}
+/* A thin ring while it waits for review. */
+.dot.ring {
+  outline-color: rgba(245, 245, 247, 0.55);
+}
+.badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #1c1c1f;
+  background: #2a2a2e center no-repeat;
+}
+.badge.lock {
+  background-size: 6px 7px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Crect x='1' y='5' width='8' height='6.5' rx='1.6' fill='%23f5f5f7'/%3E%3Cpath d='M2.8 5V3.6a2.2 2.2 0 0 1 4.4 0V5' fill='none' stroke='%23f5f5f7' stroke-width='1.3'/%3E%3C/svg%3E");
+}
+.badge.eye {
+  background-size: 7px 7px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 4c1.4-2 3-3 5-3s3.6 1 5 3c-1.4 2-3 3-5 3S2.4 6 1 4z' fill='none' stroke='%23f5f5f7' stroke-width='1.2'/%3E%3Ccircle cx='6' cy='4' r='1.5' fill='%23f5f5f7'/%3E%3C/svg%3E");
+}
+.sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.avatars {
+  display: flex;
+  align-items: center;
+}
+.avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #1b0e06;
+  box-shadow: 0 0 0 2px #1d1d20;
+  flex: none;
+}
+.avatars .avatar + .avatar {
+  margin-left: -5px;
+}
+.avatar.warm {
+  background: linear-gradient(135deg, var(--warm-a), var(--warm-b));
+}
+.avatar.cool {
+  background: linear-gradient(135deg, var(--cool-a), var(--cool-b));
+}
+.avatar.violet {
+  background: linear-gradient(135deg, var(--violet-a), var(--violet-b));
+}
+.share-button {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.share-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+/* Strong glass: sheets, cards, popovers. */
+.popover,
+.sheet,
+.context {
+  background: var(--glass-strong);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.popover h4,
+.sheet h4,
+.context h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.primary,
+.secondary {
+  border: 0;
+  border-radius: 12px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primary {
+  background: linear-gradient(135deg, var(--warm-a), var(--coral));
+  color: #2a1408;
+}
+.secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.popover {
+  position: absolute;
+  right: -10px;
+  top: 52px;
+  width: 260px;
+  padding: 14px;
+  border-radius: 18px;
+  z-index: 3;
+}
+.popover .contacts {
+  display: grid;
+  gap: 4px;
+}
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.contact:has(input:checked) {
+  background: rgba(255, 255, 255, 0.09);
+}
+.contact input {
+  margin: 0;
+  accent-color: var(--amber);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sheet {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 0;
+  width: 400px;
+  padding: 16px 18px 12px;
+  border-radius: 24px;
+  z-index: 3;
+}
+.sheet .sub {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.review-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.item .text {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.item.through .text {
+  font-weight: 400;
+  color: var(--muted);
+}
+.item .act {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 150px;
+}
+.item .chip {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 10.5px;
+}
+.note-pass {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.state {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sheet-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+.sheet-end p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* Chat: bubbles float above the agent's orb. */
+.chat {
+  position: absolute;
+  top: 0;
+  width: 320px;
+  height: 340px;
+}
+.chat.left {
+  left: 20px;
+}
+.chat.right {
+  right: 20px;
+}
+.bubbles {
+  position: absolute;
+  bottom: 158px;
+  left: 0;
+  right: 0;
+  max-height: 172px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  overflow: hidden;
+}
+.bubble-line {
+  display: flex;
+  flex-direction: column;
+}
+.bubble-line.person {
+  align-items: flex-end;
+}
+.bubble-line.agent {
+  align-items: flex-start;
+}
+.bubble {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 18px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.bubble.warm {
+  background: linear-gradient(135deg, #ffb347, #ff8a5c);
+  color: #2a1408;
+  border-bottom-right-radius: 6px;
+}
+.bubble.cool {
+  background: linear-gradient(135deg, var(--cool-a), var(--cool-b));
+  color: #06201c;
+  border-bottom-right-radius: 6px;
+}
+.bubble.violet {
+  background: linear-gradient(135deg, var(--violet-a), var(--violet-b));
+  color: #150b2e;
+  border-bottom-right-radius: 6px;
+}
+.bubble.agent {
+  background: rgba(40, 40, 46, 0.85);
+  color: var(--ink);
+  border-bottom-left-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.memchip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 10px;
+  background: rgba(255, 179, 71, 0.14);
+  color: #ffcf9e;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.ticks {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.ticks b {
+  font-weight: 600;
+}
+.ticks .read {
+  background: linear-gradient(90deg, #ffb3c7, #9fd8ff, #b9a2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.composer {
+  position: absolute;
+  top: 330px;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+}
+.composer input {
+  flex: 1;
+  min-width: 0;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.composer .primary {
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+.chat.right .primary {
+  background: linear-gradient(135deg, var(--cool-a), var(--cool-b));
+  color: #06201c;
+}
+
+/* The context card under the reader's agent. */
+.context {
+  position: absolute;
+  right: 20px;
+  top: 380px;
+  width: 300px;
+  padding: 14px 14px 10px;
+  border-radius: 20px;
+}
+.context h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.context ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.context-item {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  font-weight: 500;
+}
+.context-item .chip {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 10.5px;
+}
+.context p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+/* "Reduce motion": every step in its end state. */
+@media (prefers-reduced-motion: reduce) {
+  .appear,
+  .pop,
+  .orb-core {
+    animation: none;
+  }
+}

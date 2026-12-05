@@ -2,10 +2,11 @@
 
 The demo web app for the presentation (ADR-0038). It lives outside the
 npm workspace and is deleted when the owner tool's web app exists.
-So far it holds task D.1: the browser sign-in against the local Solid
-server, for the three roles of the core flow (A's agent, A as the
-person, B's agent). A is Richard; B is Jonas, or Lea for the film run
-(specification "Demo and interface design").
+It holds task D.1, the browser sign-in against the local Solid server
+for the three roles of the core flow (A's agent, A as the person, B's
+agent), and task D.2, the core flow itself on one stage in the design
+language of the specification "Demo and interface design". A is
+Richard; B is Jonas, or Lea for the film run.
 
 It runs only on the presenter's machine, from the Vite development
 server on `127.0.0.1`, and is never built or deployed (ADR-0038,
@@ -61,22 +62,24 @@ people if they are missing, gives each Pod the layout of specification
 1.2 with the person's default agent entered in the ACLs and named in
 the profile (as `kp init` and steps 8 and 9 of `kp agent add --default`
 do), removes every item from the topic containers and `private/` of
-Richard's Pod, the ones of the last run among them, and stores the two
-prepared memories again through `remember`, as Richard's agent. Last it
+Richard's Pod, the ones of the last run among them, gives Richard the
+story's topics Product, Investors and Health (with `privacy.md` asking
+only for Health), enters Jonas and Lea as his contacts with the default
+agents their profiles name, takes their access to Product and its entry
+in the list of shared topics away (as `kp share remove` does), and
+stores the two prepared memories again through `remember`, as
+Richard's agent. Last it
 prints what each stored memory was given (where it lies, its topic, its
 type, whether it is about another person): the check after a reset
 (ADR-0051). The demo calls `core`, `memory` and `owner-tool` through
 `file:` dependencies, so a stale build of the libraries runs stale code:
 build them after every pull.
 
-Not in it yet: taking Jonas's and Lea's access to the topic away (task
-4.1), the film's topics Product, Investors and Health, Jonas and Lea as
-Richard's contacts, and the readers' source lists (ADR-0055, proposed).
-Until a model classifies (task 5.2) the placeholder holds both prepared
-memories back without a topic, so the story on the placeholder is what
-a run shows; the script then has to pass the model's classifier and
-the comparison of the classification with the preferences, which it
-fixes to the placeholder now. An item the owner cannot delete (an ACL
+Not in it yet: the readers' source lists (ADR-0055, proposed). Until a
+model classifies (task 5.2) the placeholder holds every memory back
+without a topic, so the story on the placeholder is what a run shows.
+The page and the script take the classification from one place,
+`src/classification.ts`; the model of task 5.2 goes there. An item the owner cannot delete (an ACL
 of its own without the owner) stops the script before it stores
 anything; a run that is stopped leaves the two temporary client
 credentials "demo prepare" in the account.
@@ -99,6 +102,32 @@ time; a refused sign-in or a window closed by hand shows why.
 person, and for an agent first its own document, which is public. The
 person reads the folder (200); an agent is refused (403) until the
 owner grants it access, which the seed does not do.
+
+## The core flow
+
+Once the three roles are signed in, the presenter folds the sign-ins
+away ("Sign-ins" at the top), and the stage shows the story
+(specification "Demo and interface design", "The demo story"). Every
+change on it follows the result of a call (`src/adapter.ts`, ADR-0051):
+
+1. Richard writes to his agent; sending calls `remember` as his agent,
+   and the reply and the chips at the memory server are filled from its
+   result and the stored item.
+2. The share button on a topic row opens "Share … with…"; sharing calls
+   `shareAdd` as Richard. For the topic's first reader the review
+   before the first reader opens as a sheet beside the Pod (ADR-0050):
+   "Include" or "Keep private" for each memory it returns, the topic's
+   other memories listed above them as needing no review. "Close"
+   folds the sheet away.
+3. The reader writes to their agent; sending calls `recall` as their
+   agent for Product in Richard's Pod, passed by hand (ADR-0004), and
+   the context card shows what it returned.
+
+On the placeholder, a label under the memory server says so, the
+memories wait in a row "Held back", the review finds nothing in
+Product, and the reader gets "Nothing in Product yet". Steps 8 and 9 of
+the story (the memory card, stopping sharing), the drops and the orbs'
+motion come with task D.2b.
 
 ## Tests
 
@@ -124,10 +153,16 @@ Jonas; that each agent's panel, Lea's included, refuses the person's
 WebID; and that a sign-in refused, closed by hand or started while
 another runs is handled; and that `npm run prepare-run` leaves exactly
 the prepared memories on every run, also after a run added one, gives
-every Pod its layout and its named default agent, and reads back what
-the classification gave (`e2e/prepare.spec.ts`, run with `npm run
-test:prepare`, no browser and no Vite). They are not part of the root `npm test` and do not run in
-CI.
+every Pod its layout and its named default agent, reads back what the
+classification gave, enters the story's topics and contacts, and takes
+a reader's access to Product away (`e2e/prepare.spec.ts`, run with `npm
+run test:prepare`, no browser and no Vite). The core flow runs twice
+(`e2e/core-flow.spec.ts`): on the placeholder, as the page runs it now,
+and as the story tells it, with the prepared memories classified by a
+stand-in for the model (`e2e/story-classifier.ts`, never used by the
+page), so that the review, the decisions in the Pod and the reader's
+recall are checked before task 5.2. They are not part of the root `npm
+test` and do not run in CI.
 
 ```bash
 npm run typecheck
