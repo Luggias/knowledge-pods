@@ -8,7 +8,7 @@ read_when:
 
 # 0004. Discovery through a grant directory
 
-- Status: accepted
+- Status: accepted, amended by ADR-0055
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32
@@ -44,7 +44,7 @@ was added or revoked.
 ## Decision outcome
 
 Chosen option: "Option 3". Which Pods a reader asks is entered by hand
-in the prototype.
+in the prototype. (Amended by ADR-0055: named in the reader's source list.)
 
 Rules:
 
@@ -68,7 +68,8 @@ Rules:
 - A reader learns of a new grant or of a revocation the next time it
   reads the directory.
 - The Pods of the collaborators are given to the reader's memory
-  server by hand.
+  server by hand. (Amended by ADR-0055: named in the reader's source
+  list, written by the owner tool.)
 
 ### Consequences
 
@@ -158,6 +159,7 @@ Rules:
 ## Links
 
 - Issue #32; related #12 (Solid server)
+- Amended by ADR-0055 (the Pods a reader asks, in a source list)
 - ADR-0003 (ACLs), ADR-0005 (agents of a session), ADR-0006 (who is
   entered as a reader), ADR-0009 (owner tool), ADR-0017 (reading),
   ADR-0018 (inbox of the contact agent)

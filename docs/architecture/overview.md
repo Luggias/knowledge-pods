@@ -62,7 +62,7 @@ principle is called context boundaries (`docs/glossary.md`).
 | Component | Responsibility | Owns | Identity | Does not |
 |---|---|---|---|---|
 | Solid server | Hosts Pods and enforces their ACLs on every request | Nothing of ours; runs the Pods | (server) | Read group documents; know about roles or items |
-| Pod | Holds a person's memory and the documents that describe access | Topic containers, `/memory/private/`, ACLs, group documents, grant directories, role views, address book, sharing record (ADR-0054), list of shared topics, `privacy.md` | (owned by the person) | Contain anything of another person |
+| Pod | Holds a person's memory and the documents that describe access | Topic containers, `/memory/private/`, ACLs, group documents, grant directories, role views, address book, sharing record (ADR-0054), list of shared topics, `privacy.md`, the source list (ADR-0055) | (owned by the person) | Contain anything of another person |
 | Harness | The agent application the user works in; calls tools | The conversation and the model's context | (none towards Solid) | Reach a Pod except through the memory server |
 | Memory server | Our MCP server. Classifies, checks, writes and reads memory for one user, once per session | Nothing persistent; holds credentials of the default agent and at most one role agent while it runs | Default agent, role agent of the session | Change access; keep anything between requests; take a confirmation from the model |
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
@@ -146,6 +146,7 @@ The exact contracts belong to the specifications (`docs/spec/README.md`).
 | Role views | The person | Owner tool | The contact it is written for | ADR-0007 |
 | Address book | The person | Owner tool | The person | ADR-0007 |
 | List of shared topics | The person | Owner tool | The person's agents | ADR-0014 |
+| Source list | The person | Owner tool | The person's agents | ADR-0055 |
 | `privacy.md` | The person | The person | The person, their agents, the contact agent later | ADR-0010 |
 | Credentials of agents | The person | Owner tool creates them | The agent they belong to | ADR-0008; where they are stored: ADR-0023 |
 
