@@ -2355,7 +2355,7 @@ test("a continued review that goes on for the earlier reader after the new reade
   ]);
 });
 
-test("a keep private of the second look that stops before the item leaves the topic is offered again, and the reader never reads the item", async () => {
+test("a keep private of the second look that stops before the item leaves the topic leaves it for the review, never for the reader", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);
   let looks = 0;
@@ -2374,14 +2374,22 @@ test("a keep private of the second look that stops before the item leaves the to
       { ...target(kp, bob), recheck },
     ),
   ).toMatchObject({ status: "stopped" });
+  // The entry names bob now, so no look; the item is no longer released
+  // and the review asks about it (here without a terminal).
+  expect(
+    await shareAdd(sessions.owner.fetch, { ...target(kp, bob), recheck }),
+  ).toEqual({ status: "decision-needed", items: [open, released].sort() });
+  expect(looks).toBe(1);
   expect(
     await shareAdd(sessions.owner.fetch, {
       ...target(kp, bob),
-      decide: () => Promise.resolve({ [open]: "release" as const }),
-      recheck,
+      decide: () =>
+        Promise.resolve({
+          [open]: "release" as const,
+          [released]: "keep-private" as const,
+        }),
     }),
   ).toMatchObject({ status: "shared", keptPrivate: 1 });
-  expect(looks).toBe(2);
   expect(
     await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
   ).toBe(404);

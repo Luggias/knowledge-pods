@@ -921,8 +921,9 @@ const asReviewItem = (p: StoredItem): ReviewItem => ({
 // The second look of a review continued with another reader
 // (specification 1.5, "A review that stopped"; Lukas, 2026-11-25): the
 // items of the topic released before the review named every reader go
-// to `recheck` with `readers` (see `ReviewQuestions`); one kept private moves to `/memory/private/` as declined
-// (step 3), every other keeps its release, since a release covers the
+// to `recheck` with `readers` (see `ReviewQuestions`); one kept private
+// moves to `/memory/private/` as declined (step 3), its release taken
+// back first; every other keeps its release, since a release covers the
 // topic (ADR-0014). Without `recheck` nothing is asked.
 async function secondLook(
   fetchFn: typeof fetch,
@@ -944,11 +945,43 @@ async function secondLook(
   for (const s of released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
   )) {
-    const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
+    // The release is taken back first: a run that stops in the move
+    // below leaves an item the review asks about again, never a released
+    // one the ACL would grant (fail closed).
+    const unreleased = await unrelease(fetchFn, s);
+    if ("status" in unreleased) return unreleased;
+    const moved = await moveToPrivate(
+      fetchFn,
+      target.kp,
+      unreleased,
+      "declined",
+    );
     if (moved.status !== "moved") return moved;
     result.keptPrivate += 1;
   }
   return null;
+}
+
+async function unrelease(
+  fetchFn: typeof fetch,
+  stored: StoredItem,
+): Promise<StoredItem | ShareStop> {
+  if (stored.etag === null)
+    return stopped("keep-private", { status: "no-version" });
+  const item: MemoryItem = { ...stored.item };
+  delete item.releasedAt;
+  const written = await write(fetchFn, stored.url, JSON.stringify(item), {
+    contentType: jsonLd,
+    ifMatch: stored.etag,
+  });
+  if (written.status !== "written") return stopped("keep-private", written);
+  // Read back for its version (the server need not send one on a PUT),
+  // as it is now: the move must not delete a newer one.
+  const back = await read(fetchFn, stored.url, { accept: jsonLd });
+  if (back.status !== "ok") return stopped("keep-private", back);
+  const parsed = parseItem(back.body, stored.url);
+  if (!parsed.ok) return stopped("keep-private", { status: "not-an-item" });
+  return { url: stored.url, item: parsed.item, etag: back.etag };
 }
 
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
@@ -1075,8 +1108,9 @@ export async function shareAdd(
   // the record, or counted by no entry yet, since a run that entered the
   // grant may have stopped before the entry (specification 1.5).
   let unnamed = false;
-  // The grant is new to the record and the entry counted every grant
-  // before it: the readers the review named before it are known then.
+  // The grant is new to the record and the topic's entry counted every
+  // grant before it: the readers the review named before it are known
+  // then.
   let known = false;
   const entryBefore =
     listedBefore.status === "ok"
@@ -1096,7 +1130,7 @@ export async function shareAdd(
       (counted !== undefined &&
         counted < all.filter((g) => g.topic === target.topic).length);
     unnamed = own === undefined || short;
-    known = own === undefined && !short;
+    known = own === undefined && counted !== undefined && !short;
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1166,21 +1200,6 @@ export async function shareAdd(
     .map((g) => g.person)
     .sort();
 
-  // A review not finished that goes on with a reader it did not name: a
-  // second look at what it released (specification 1.5). Before the
-  // entry names the reader, so that a run stopped in the look offers it
-  // again: a keep private whose move stopped is never lost to the ACL.
-  if (!aclGrants && firstReader && unnamed && earlier.length > 0) {
-    const looked = await secondLook(
-      fetchFn,
-      target,
-      known ? earlier : readers,
-      known,
-      result,
-    );
-    if (looked !== null) return looked;
-  }
-
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
   // already (a stopped run, a hand edit), since the grant is new to the
@@ -1212,6 +1231,18 @@ export async function shareAdd(
         );
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
+      }
+      // A review not finished that goes on with a reader it did not
+      // name: a second look at what it released (specification 1.5).
+      if (unnamed && earlier.length > 0) {
+        const looked = await secondLook(
+          fetchFn,
+          target,
+          known ? earlier : readers,
+          known,
+          result,
+        );
+        if (looked !== null) return looked;
       }
       const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
