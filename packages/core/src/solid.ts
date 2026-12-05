@@ -46,7 +46,17 @@ export type RemoveResult =
   | Refusal;
 
 export type ListResult =
-  { status: "ok"; members: string[] } | { status: "not-container" } | Refusal;
+  | {
+      status: "ok";
+      members: string[];
+      /**
+       * Members the server named that are not counted (see `list`): a
+       * check that must see everything stops on them (fail closed).
+       */
+      dropped: string[];
+    }
+  | { status: "not-container" }
+  | Refusal;
 
 export type AclAddressResult =
   /** `url`: the ACL the server links to the resource. */
@@ -270,16 +280,20 @@ export async function list(
     } catch {
       return { status: "failed", httpStatus: response.status };
     }
-    const members = quads
+    const named = quads
       .filter(
         (quad) =>
           quad.subject.value === container.href &&
-          quad.predicate.value === ldpContains &&
-          quad.object.termType === "NamedNode" &&
-          inside(quad.object.value),
+          quad.predicate.value === ldpContains,
       )
-      .map((quad) => quad.object.value);
-    return { status: "ok", members };
+      .map((quad) => quad.object);
+    const members = named
+      .filter((term) => term.termType === "NamedNode" && inside(term.value))
+      .map((term) => term.value);
+    const dropped = named
+      .filter((term) => term.termType !== "NamedNode" || !inside(term.value))
+      .map((term) => term.value);
+    return { status: "ok", members, dropped };
   });
 }
 

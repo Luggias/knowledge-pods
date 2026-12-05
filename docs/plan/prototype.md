@@ -162,7 +162,7 @@ errors, examples.
 | 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
 | 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016, ADR-0052 | A replaced item is not returned; the old resource still exists; a `supersedes` link from a semantic or episodic item to a procedural one has no effect, so that no fact takes a rule out of effect | Tests pass |
 | 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.4, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
-| 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks; a declined item cannot be promoted | Tests pass |
+| 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks (until task 3.4 brings the question, it holds the item back without asking); a declined item and one the owner put into `/memory/private/` cannot be promoted | Tests pass |
 | 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
 
 ### Phase 4: Sharing a topic with one reader (2026-11-24 to 2026-11-27, M3)
@@ -236,6 +236,7 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
+| The core flow live and its animation (D.2, D.2b) | The parts of task 4.1 that D.2 uses (sharing with the review before the first reader, `kp share add` and `remove`) are not on main: the specification (#192) and the library (#193) are under review, the remaining commands (#197) a draft stacked on them; the row goes when all three are merged. Everything else D.2 rests on is accepted and specified (readiness, 2026-11-29): task 4.4's library part is on main (#184), and the demo passes the Pods of others to it by hand (ADR-0004), so #182 and ADR-0055 do not block it | #94 |
 | Recording of the video (D.4) | Task 5.2 | #115 |
 
 ## From plan to work
