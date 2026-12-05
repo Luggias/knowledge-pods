@@ -190,7 +190,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 - Until the key is specified, written and read (task 5.2, #115), an
   item written during a `classifier-mismatch` into a topic without
   readers carries no mark and passes the review for the first reader;
-  #210 (proposed) closes this for specification 1.4.
+  #210 closes this for specification 1.4.
 - Items written before this ADR carry no value and count as not
   uncertain. This holds only because no live data exists; with live
   users, option c would be needed.

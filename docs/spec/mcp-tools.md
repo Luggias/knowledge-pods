@@ -148,7 +148,11 @@ result carries `classifier-mismatch` (Lukas, 2026-11-26).
 While the two differ, no model is called (option A, decided by both;
 Open points): `remember` holds the whole `content` back as one item,
 as when the endpoint does not answer, so neither the content nor the
-key leaves the machine.
+key leaves the machine. The start values and the Pod differ when the
+two endpoints, each parsed as a WHATWG URL, have a different `href`,
+or the two models differ as strings; a value that cannot be parsed
+counts as differing (review of Lukas: a looser comparison would let a
+project's endpoint receive the content and the key).
 The comparison runs only when the memory server starts: after `kp
 config set classification.endpoint` or `classification.model`, the
 harness must restart the memory server before a model is called; the
@@ -435,7 +439,7 @@ The check, in this order:
    keeps its `topic` and all its values, `confidence` included (see
    the transition below), and is an uncertain classification
    (ADR-0013). `remember` stores this with the item, as ADR-0059
-   (proposed, #195) proposes, so that rule 3 of
+   decides, so that rule 3 of
    ADR-0014 holds for it now and in every later review, also before a
    topic's first reader; the key and its values belong to
    specification 1.1 (ADR-0059). It is held back where others read
@@ -443,7 +447,7 @@ The check, in this order:
    that meets a rule, with the reason `close-call`. A `secondTopic`
    that names no topic of `topics`, or the same as `topic`, counts as
    a close call too: the model was unsure.
-   **Transition, until ADR-0059 is accepted, its key is in
+   **Transition, until the key of ADR-0059 is in
    specification 1.1, `remember` writes it and the rule function reads
    it:** `confidence` becomes 0 instead, so that rule 3 holds from the
    values the item keeps. ADR-0059 rejects this as the lasting rule
@@ -1080,8 +1084,8 @@ recall(query: "how do we merge", topics: ["work"])
     without the key, which still sends the content in clear text; call
     it with the key, as before); a close call keeps its values and is
     stored as uncertain with the key of ADR-0059, and takes confidence
-    0 only during the transition of step 6 (until ADR-0059 is accepted,
-    its key specified, written and read), so that rule 3 of ADR-0014
+    0 only during the transition of step 6 (until the key of
+    ADR-0059 is specified, written and read), so that rule 3 of ADR-0014
     holds for it meanwhile (alternatives: hold it back without a topic
     during the transition; an invalid `secondTopic` as
     `fact-invalid` instead of a close call);
