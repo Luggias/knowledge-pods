@@ -423,9 +423,10 @@ async function readOther(
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
   const budget = { left: otherBounds.bytesPerPod };
+  const safe = noRedirect(fetchFn);
   const bounded: typeof fetch = async (input, init) =>
     capped(
-      await noRedirect(fetchFn)(input, { ...init, signal }),
+      await safe(input, { ...init, signal }),
       otherBounds.bytesPerAnswer,
       budget,
     );

@@ -70,14 +70,16 @@ at each direct call).
   rules too.
 - A lint rule (`no-restricted-syntax` in `eslint.config.js`) knows a
   fetch by its name: any name that contains "fetch" (`fetchFn`,
-  `session.fetch`, `globalThis.fetch`). Outside `core` it refuses a
-  call of a fetch by its plain name unless its second argument is an
-  object written in the call that holds `redirect: "manual"` itself,
-  with no spread after it. It refuses outright any other way of
-  reaching a fetch: behind `!`, `as`, `satisfies` or a type assertion,
-  through a computed key, `call`, `apply`, `bind`, `Reflect` or a
-  comma expression. A call through `noRedirect(…)` is not a call of a
-  fetch by its name. The rule covers the packages' source, not their tests
+  `session.fetch`, `globalThis.fetch`). Outside Solid access in
+  `core` it refuses a call of a fetch by its plain name unless its
+  second argument is an object written in the call that holds
+  `redirect: "manual"` itself, with no spread after it. It refuses
+  outright any other way of reaching a fetch: behind `!`, `as`,
+  `satisfies` or a type assertion, through a computed key, `call`,
+  `apply`, `bind` or `Reflect`, and as part of a callee that is
+  neither a name, a member nor a call (`??`, `||`, `?:`, `await`, a
+  comma). A call through `noRedirect(…)` is not a call of a fetch by
+  its name. The rule covers the packages' source, not their tests
   (which reach only the local test server) and not the demo, whose
   lint runs in `demo/` (ADR-0049).
 - The one exception is where the sign-in module creates its raw
@@ -95,9 +97,11 @@ at each direct call).
 - Good: no package gains a dependency; `kp` and the memory server call
   only the sign-in module's connection, with the flag in the call.
 - Bad: the rule knows a `fetch` only by its name. A `fetch` under
-  another name (`const get = fetchFn; get(url)`, `(0, fetchFn)(url)`)
-  and a `fetch` handed to a library outside this repository are not
-  seen; they rely on the rules above and on review.
+  another name (`const get = fetchFn; get(url)`,
+  `const { fetch: get } = session`), one returned by a call
+  (`makeFetch()(url)`), and a `fetch` handed to a library outside this
+  repository are not seen; they rely on the rules above and on
+  review.
 - Bad: the rule fails closed rather than open. It also refuses a
   function that only has "fetch" in its name and sends no request
   (`prefetch(…)`), a fetch behind `!` or `as` even with the flag, and
@@ -106,6 +110,9 @@ at each direct call).
 
 ### Limits
 
+- In `core`, only `solid.ts` is left out of the rule, since Solid
+  access there sets the flag itself; a new call of a fetch in another
+  file of `core` is checked.
 - The rule does not cover the demo app (ADR-0038, ADR-0049), whose
   own sign-in in the browser follows redirects on a request outside
   `core`; that stays the Limit of ADR-0048 (the demo runs against the

@@ -71,16 +71,23 @@ test("a redirect is not followed, so a foreign server cannot send the agent to t
 });
 
 test("noRedirect sends every request with redirect manual, whatever the caller asks, and keeps the rest of the request (ADR-0061)", async () => {
-  const methods: string[] = [];
+  const seen: string[] = [];
   const foreign = await localServer((request, response) => {
-    methods.push(request.method ?? "");
-    response.writeHead(307, { location: `${base}owner/` });
-    response.end();
+    let body = "";
+    request.on("data", (chunk: Buffer) => (body += chunk.toString()));
+    request.on("end", () => {
+      seen.push(
+        `${request.method ?? ""} ${String(request.headers["x-kp"])} ${body}`,
+      );
+      response.writeHead(307, { location: `${base}owner/` });
+      response.end();
+    });
   });
   try {
     const safe = noRedirect(globalThis.fetch);
     const asked = await safe(`${foreign.url}a`, {
       method: "PUT",
+      headers: { "x-kp": "kept" },
       body: "x",
       redirect: "follow",
     });
@@ -88,7 +95,7 @@ test("noRedirect sends every request with redirect manual, whatever the caller a
       new Request(`${foreign.url}b`, { redirect: "follow" }),
     );
     expect([asked.status, fromRequest.status]).toEqual([307, 307]);
-    expect(methods).toEqual(["PUT", "GET"]);
+    expect(seen).toEqual(["PUT kept x", "GET undefined "]);
   } finally {
     await foreign.close();
   }

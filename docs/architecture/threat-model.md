@@ -142,10 +142,9 @@ with read access only in topics that have readers (ADR-0005).
 - **Proposed (ADR-0061, #141):** outside `core`, a `fetch` is called
   only through `noRedirect` from `core` or with `redirect: "manual"`
   in the call, and a lint rule fails the build on any other direct
-  call in the packages, a spread after the flag included, and on any
-  other way of reaching a fetch (behind `!` or `as`, a computed key,
-  `call`, `apply`, `bind`, `Reflect`, a comma). Not covered:
-  a `fetch` under another name, or handed to a library outside this
+  call in the packages and on the other ways of reaching a fetch that
+  ADR-0061 lists. Not covered (its Limits): a `fetch` under another
+  name or returned by a call, one handed to a library outside this
   repository, and the demo, whose lint runs in `demo/` (ADR-0049).
 - **Proposed (#137):** a server that answers very slowly or with an
   endless body costs at most 30 seconds per request and 10 MiB per

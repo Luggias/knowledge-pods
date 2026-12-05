@@ -68,7 +68,14 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ['fetchFn(url, { [redirect]: "manual" });', true],
     ['fetchFn!(url, { redirect: "manual" });', true],
     ['(fetchFn as typeof fetch)(url, { redirect: "manual" });', true],
+    ['(fetchFn ?? globalThis.fetch)(url, { method: "PUT" });', true],
+    ["(c ? a.fetch : fetchFn)(url);", true],
+    ["(session?.fetch ?? fetch)(url, {});", true],
+    ["(await getFetch())(url);", true],
+    ["globalThis.Reflect.apply(fetchFn, null, [url]);", true],
+    ['Reflect.get(globalThis, "fetch")(url);', true],
     // Handing a fetch on, and naming its type, is no call.
+    ["read(a.fetch ?? fetch, url);", false],
     ["read(fetchFn, url);", false],
     ["list(session.fetch, url);", false],
     ["recall(input, { fetch: fetchFn });", false],
@@ -82,6 +89,7 @@ test("the rule covers the source of every package but core, and no test", async 
   for (const name of ["memory", "owner-tool", "cli", "memory-server", "signin"])
     expect(await ruleFor(`packages/${name}/src/x.ts`)).toBeDefined();
   expect(await ruleFor("packages/core/src/solid.ts")).toBeUndefined();
+  expect(await ruleFor("packages/core/src/grants.ts")).toBeDefined();
   expect(
     await ruleFor("packages/owner-tool/src/share.test.ts"),
   ).toBeUndefined();

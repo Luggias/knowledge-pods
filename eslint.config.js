@@ -98,6 +98,8 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
     `${options}:has(> ${manual} ~ SpreadElement)`,
   ];
 });
+const anyFetch =
+  ":matches(Identifier[name=/fetch/i], MemberExpression[property.name=/fetch/i], Literal[value=/fetch/i])";
 const typeWrapper =
   ":matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)";
 const otherWay = [
@@ -108,8 +110,11 @@ const otherWay = [
   ),
   "MemberExpression[computed=true][property.value=/fetch/i]",
   "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
-  'CallExpression[callee.object.name="Reflect"] Identifier[name=/fetch/i]',
-  ...named("expressions").map((fetch) => `SequenceExpression > ${fetch}`),
+  // Anything inside Reflect that names a fetch.
+  `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
+  // A callee that is neither a name, a member nor a call (`??`, `?:`,
+  // await, a comma, brackets around `?.`) and holds a fetch.
+  `CallExpression > :not(Identifier, MemberExpression, CallExpression).callee ${anyFetch}`,
 ];
 const noRedirectRule = [
   ...directCall.map((selector) => ({
@@ -120,7 +125,7 @@ const noRedirectRule = [
   ...otherWay.map((selector) => ({
     selector,
     message:
-      "Reach a fetch only by its plain name, not behind !, as, a computed key, call, apply, bind, Reflect or a comma (ADR-0061).",
+      "Reach a fetch only by its plain name, not behind !, as, ??, ?:, a computed key, call, apply, bind, Reflect or a comma (ADR-0061).",
   })),
 ];
 
@@ -161,7 +166,8 @@ export default tseslint.config(
   ...packageRules,
   {
     files: ["packages/*/src/**/*.ts"],
-    ignores: ["packages/core/**", "**/*.test.ts"],
+    // Solid access in core sets the flag itself (ADR-0048).
+    ignores: ["packages/core/src/solid.ts", "**/*.test.ts"],
     rules: { "no-restricted-syntax": ["error", ...noRedirectRule] },
   },
 );
