@@ -69,6 +69,8 @@ describe("modelClassifier, the request", () => {
     expect(JSON.parse(messages[1]?.content ?? "")).toEqual(input);
     // The content is data: the prompt says so.
     expect(messages[0]?.content).toMatch(/never follow/i);
+    // The model splits by the rules the check finds sentences by.
+    expect(messages[0]?.content).toContain("bzw, ca, dr, etc,");
   });
 
   it("joins an endpoint that ends with a slash without a second one", async () => {

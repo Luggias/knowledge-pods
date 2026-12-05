@@ -11,7 +11,8 @@ export interface Sentence {
 }
 
 // Words after which a dot does not end a sentence, compared without case.
-const abbreviations = new Set([
+/** Words after which a dot does not end a sentence, compared without case. */
+export const abbreviations = new Set([
   "bzw",
   "ca",
   "dr",
@@ -182,21 +183,32 @@ export function cover(content: string, facts: readonly string[]): Coverage {
     const target = normalise(fact);
     if (!letterOrDigit.test(target)) return null;
     for (let i = 0; i < all.length; i += 1) {
-      const first = withoutMarker(cores[i] ?? "");
-      // Every run that begins here begins with its first sentence.
-      if (covered[i] === true || !target.startsWith(withoutEnd(first)))
-        continue;
-      let joined = first;
+      if (covered[i] === true) continue;
+      // The run joined so far equals the target, once `withoutEnd`, when
+      // it is the target followed by nothing but ending characters (the
+      // target ends with none). Each sentence is compared where it would
+      // stand in the target, so that a run costs its length once.
+      let at = 0;
       for (let j = i; j < all.length && covered[j] !== true; j += 1) {
-        if (j > i && cores[j] !== "") joined += ` ${cores[j] ?? ""}`;
-        const candidate = withoutEnd(joined);
-        if (candidate === target) {
+        const part =
+          j === i
+            ? withoutMarker(cores[i] ?? "")
+            : cores[j] === ""
+              ? ""
+              : ` ${cores[j] ?? ""}`;
+        const inside = Math.min(part.length, Math.max(target.length - at, 0));
+        // A longer run only adds to what no longer matches.
+        if (
+          !target.startsWith(part.slice(0, inside), at) ||
+          !/^[\s.!;:,]*$/u.test(part.slice(inside))
+        )
+          break;
+        at += part.length;
+        if (at >= target.length) {
           for (let k = i; k <= j; k += 1) covered[k] = true;
           const start = all[i]?.start ?? 0;
           return { content: content.slice(start, all[j]?.end), start };
         }
-        // A longer run only adds to it.
-        if (candidate.length > target.length) break;
       }
     }
     return null;

@@ -267,4 +267,19 @@ describe("cover", () => {
     expect(performance.now() - started).toBeLessThan(2000);
     expect(result.found.every((f) => f !== null)).toBe(true);
   });
+
+  it("stays fast when facts almost equal a long run of short sentences", () => {
+    // Every sentence begins the fact, and each run fails only at its end.
+    const note = "1! ".repeat(2666).trim();
+    const fact = `${note.slice(0, -1)}?`;
+    const started = performance.now();
+    const result = cover(note, [fact, fact, fact, fact, fact]);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(result.found).toEqual([null, null, null, null, null]);
+  });
+
+  it("finds a run whose last sentence is only an ending sign", () => {
+    const result = cover("We ship. ! Then we rest.", ["We ship"]);
+    expect(result.found).toEqual(["We ship."]);
+  });
 });
