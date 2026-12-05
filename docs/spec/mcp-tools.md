@@ -621,7 +621,7 @@ Input:
 |---|---|---|---|
 | `query` | string, 1 to 1000 characters, at most 64 distinct terms | yes | What to look for. Terms are counted as the search splits them: lower case, diacritics removed, a repeated term once |
 | `topics` | array of topic identifiers, 1 to 20 | no | Narrows to these topics in every Pod the session reads, by the name of the container; an own item in `/memory/private/`, which is no topic, counts by its own `topic`, so that what waits for a named topic stays visible to the owner's agent; a pending rename of the owner's (ADR-0041) joins the old and the new name for the own items only; never widens. A name that is no topic anywhere finds nothing; it is no error (ADR-0017) |
-| `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored |
+| `limit` | integer, 1 to `recall.maxLimit` | no | Default `recall.defaultLimit`. Applies only when the search selects; when all items are returned, it is ignored. For the items of others it applies unless every Pod gives all its items ("Selection") |
 
 Steps (ADR-0017): work out the containers (own topics and
 `/memory/private/`; the containers the grant directories of the
@@ -694,16 +694,16 @@ Selection:
   waiting ones would otherwise fill the result.
 - Otherwise the search interface (below) selects at most `limit` of
   them, ordered by relevance, then date (ADR-0012).
-- The items of others are selected the same way, among themselves and
-  after the own ones: all of them when they number at most
-  `recall.returnAllUpTo`, else at most `limit`. Then each Pod with
-  items gets an equal part of `recall.returnAllUpTo`, rounded down: a
-  Pod with at most that many items gives all of them, newest first,
-  and a Pod with more is searched (Lukas, 2026-12-05, review of #223).
-  Each Pod is ranked on its own, and the Pods take turns, in the order
-  they were given: the best item of each, then the next of each, until
-  `limit`, so that one contact's words, dates or number of items
-  cannot push out another contact's items. So
+- The items of others are selected among themselves and after the own
+  ones. Each Pod with items gets an equal part of
+  `recall.returnAllUpTo`, rounded down: a Pod with at most that many
+  items gives all of them, newest first, and a Pod with more is
+  searched (Lukas, 2026-12-05, review of #223). Each Pod is ranked on
+  its own, and the Pods take turns, in the order they were given: the
+  best item of each, then the next of each, until `limit`, unless
+  every Pod gives all its items. So one contact's words, dates or
+  number of items cannot push out another contact's items; how many
+  Pods have items, which the reader decides, sets the part. So
   `limit` holds for the own items and for the items of others each: a
   result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
@@ -1325,10 +1325,16 @@ recall(query: "how do we merge", topics: ["work"])
   contact; skip an item that does not fit, by which an item that
   fills the characters left exactly still does; record it as a
   limit); whether a Pod's items are searched depends on its own number
-  against an equal part of `recall.returnAllUpTo` (alternative: the
-  number of all Pods together, by which one contact's many items make
-  another contact's few searched away; record it as a limit).
-  Drawbacks: the characters no Pod used go first to the Pods given
+  against an equal part of `recall.returnAllUpTo`, whatever the others
+  hold (alternatives: the number of all Pods together, by which one
+  contact's many items make another contact's few searched away; the
+  part only when all Pods together hold more than
+  `recall.returnAllUpTo`, by which a Pod above its part still flips
+  between all its items and a search when another contact adds one
+  item; record it as a limit). Drawbacks: Pods that hold few items in
+  all but unevenly are searched where all their items would have fit,
+  for example 25 and 1 of 30; the characters no Pod used go first to
+  the Pods given
   first, so the order of the Pods decides which large item gets them;
   a small Pod gives all its items, matching or not, and they take
   places of `limit` that a better match of a larger Pod might have

@@ -608,6 +608,44 @@ test("each Pod gets an equal part of returnAllUpTo: one Pod's many items do not 
   expect(output.others[1]?.items[0]?.identifier).toBe(quiet);
 });
 
+test("whether a Pod is searched does not depend on how many items another Pod shares", async () => {
+  const growing = await ownerPod();
+  const steady = await ownerPod(member, memberId, "member");
+  await store(owner, growing.memory, "project-x", {
+    content: "The pipeline deploys.",
+  });
+  const match = await store(member, steady.memory, "project-x", {
+    content: "The pipeline is green.",
+  });
+  for (let i = 0; i < 2; i++)
+    await store(member, steady.memory, "project-x", {
+      content: `Lunch is at noon ${i}.`,
+    });
+  await growing.share(["project-x"]);
+  await steady.share(["project-x"]);
+  const pods = [
+    { owner: ownerId, pod: growing.pod },
+    { owner: memberId, pod: steady.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (await ok(ownMemory(), pods, { query: "pipeline" }, { settings })).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // A part is 4 / 2 = 2: the Pod with 3 is searched, whether the other
+  // shares 1 item (4 in all) or 3 (6 in all).
+  const before = await steadyItems();
+  for (let i = 0; i < 2; i++)
+    await store(owner, growing.memory, "project-x", {
+      content: `The pipeline deploys again ${i}.`,
+    });
+  const after = await steadyItems();
+
+  expect(before).toEqual([match]);
+  expect(after).toEqual([match]);
+});
+
 test("three Pods share the characters rounded down, and the second round goes in the order the Pods were given", async () => {
   const first = await ownerPod();
   const second = await ownerPod(member, memberId, "member");

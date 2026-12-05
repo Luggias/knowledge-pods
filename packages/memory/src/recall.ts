@@ -755,21 +755,19 @@ export async function recall(
   // ranked on its own and the Pods take turns, the best item of each,
   // then the next of each, so that one contact's words or dates cannot
   // push out the others (#220). `limit` holds for all of them together.
-  const few =
-    kept.reduce((sum, pod) => sum + pod.length, 0) <= settings.returnAllUpTo;
-  // Otherwise each Pod with items gets an equal part of `returnAllUpTo`:
-  // a Pod within its part gives all its items, a larger one is searched,
-  // so that the number of one contact's items cannot decide whether
+  // Each Pod with items gets an equal part of `returnAllUpTo`: a Pod
+  // within its part gives all its items, a larger one is searched, so
+  // that the number of one contact's items never decides whether
   // another contact's are searched away (Lukas, 2026-12-05, review of
-  // #223).
+  // #223). Only when every Pod is within its part does `limit` not cut.
   const part = Math.floor(
     settings.returnAllUpTo /
       Math.max(kept.filter((pod) => pod.length > 0).length, 1),
   );
   const theirsInTurn = inTurn(
-    kept.map((pod) => (few || pod.length <= part ? pod : searched(pod))),
+    kept.map((pod) => (pod.length <= part ? pod : searched(pod))),
   ).map(({ entry }) => entry);
-  const theirsSelected = few
+  const theirsSelected = kept.every((pod) => pod.length <= part)
     ? theirsInTurn
     : theirsInTurn.slice(0, limit ?? settings.defaultLimit);
 
