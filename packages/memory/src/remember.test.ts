@@ -1,5 +1,6 @@
-// `remember` against the local Solid server (task 3.1; specification
-// 1.4, "remember"; ADR-0013, ADR-0014, ADR-0029, ADR-0032).
+// `remember` against the local Solid server (tasks 3.1 and 5.2;
+// specification 1.4, "remember"; ADR-0013, ADR-0014, ADR-0029, ADR-0032,
+// ADR-0059).
 import { checkItem, list, read, write } from "@knowledge-pods/core";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
@@ -146,6 +147,7 @@ describe("remember, where an item goes", () => {
     expect(held).toMatchObject({
       confirmation: "waiting",
       content: fact.content,
+      uncertainty: ["no-topic"],
     });
     expect(held).not.toHaveProperty("topic");
   });
@@ -215,7 +217,74 @@ describe("remember, where an item goes", () => {
     expect(result).toMatchObject({
       facts: [{ topic: "work", state: "stored" }],
     });
-    expect(await items(kp, "work")).toHaveLength(1);
+    const stored = await items(kp, "work");
+    expect(stored).toHaveLength(1);
+    // A classification remember trusted leaves no mark (ADR-0059).
+    expect(stored[0]).not.toHaveProperty("uncertainty");
+  });
+
+  it("holds back a close call in a topic with readers, and stores the reason", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const close = { ...fact, secondTopic: "health" };
+    const result = await remember(context(kp, answering(close)), fact.content);
+
+    expect(result).toMatchObject({
+      facts: [
+        {
+          topic: "work",
+          state: "waiting",
+          reasons: ["uncertain-classification"],
+          uncertain: "close-call",
+        },
+      ],
+    });
+    expect(await items(kp, "private")).toMatchObject([
+      {
+        topic: "work",
+        confidence: 0.9,
+        uncertainty: ["close-call"],
+        confirmation: "waiting",
+      },
+    ]);
+  });
+
+  it("writes a close call into a topic without readers, with its reason", async () => {
+    const kp = await setUp();
+    const close = { ...fact, secondTopic: "health" };
+    const result = await remember(context(kp, answering(close)), fact.content);
+
+    expect(result).toMatchObject({
+      facts: [{ topic: "work", state: "stored", reasons: [] }],
+    });
+    // Rule 3 holds for it later, before the topic's first reader.
+    expect(await items(kp, "work")).toMatchObject([
+      { uncertainty: ["close-call"] },
+    ]);
+  });
+
+  it("holds back a sentence the split left out, in the words of the content", async () => {
+    const kp = await setUp();
+    const lena = "Lena takes over the frontend from Monday.";
+    const result = await remember(
+      context(kp, answering(fact)),
+      `${fact.content} ${lena}`,
+    );
+
+    expect(result).toMatchObject({
+      facts: [
+        { content: fact.content, state: "stored" },
+        {
+          content: lena,
+          topic: null,
+          state: "waiting",
+          reasons: ["no-topic-chosen"],
+          uncertain: "left-out",
+        },
+      ],
+    });
+    expect(await items(kp, "private")).toMatchObject([
+      { content: lena, sensitivity: "high", uncertainty: ["left-out"] },
+    ]);
   });
 
   it.each([
@@ -276,11 +345,9 @@ describe("remember, where an item goes", () => {
       sensitivity: "high",
       confidence: 0.5,
       aboutOtherPerson: true,
+      secondTopic: "health",
     };
-    const result = await remember(
-      { ...context(kp, answering(many)), classifierMismatch: true },
-      fact.content,
-    );
+    const result = await remember(context(kp, answering(many)), fact.content);
 
     expect(result).toMatchObject({
       facts: [
@@ -288,10 +355,10 @@ describe("remember, where an item goes", () => {
           state: "waiting",
           reasons: [
             "procedural",
-            "classifier-mismatch",
             "always-ask",
             "sensitivity",
             "confidence",
+            "uncertain-classification",
             "about-other-person",
           ],
         },
@@ -341,7 +408,10 @@ describe("remember, where an item goes", () => {
       content: "Lena takes over the frontend.",
       aboutOtherPerson: true,
     };
-    const result = await remember(context(kp, answering(fact, lena)), "both");
+    const result = await remember(
+      context(kp, answering(fact, lena)),
+      `${fact.content} ${lena.content}`,
+    );
 
     expect(result).toMatchObject({
       facts: [
@@ -355,19 +425,35 @@ describe("remember, where an item goes", () => {
 });
 
 describe("remember, what it reads", () => {
-  it("holds back everything in a topic with readers when the classifier does not match", async () => {
-    const kp = await setUp({ sharedTopics: shared("work") });
+  it("holds back the whole content without asking the classifier when it does not match", async () => {
+    const kp = await setUp();
+    let asked = false;
+    const classifier: Classifier = () => {
+      asked = true;
+      return Promise.resolve({ facts: [fact] });
+    };
     const result = await remember(
-      { ...context(kp, answering(fact)), classifierMismatch: true },
+      { ...context(kp, classifier), classifierMismatch: true },
       fact.content,
     );
 
+    // Neither the content nor the key leaves the machine (option A).
+    expect(asked).toBe(false);
     expect(result).toMatchObject({
       facts: [
-        { topic: "work", state: "waiting", reasons: ["classifier-mismatch"] },
+        {
+          content: fact.content,
+          topic: null,
+          state: "waiting",
+          reasons: ["no-topic-chosen"],
+          uncertain: "classifier-mismatch",
+        },
       ],
       warnings: ["classifier-mismatch"],
     });
+    expect(await items(kp, "private")).toMatchObject([
+      { content: fact.content, uncertainty: ["classifier-mismatch"] },
+    ]);
   });
 
   it("holds back the whole content without asking the classifier when the topic list cannot be read", async () => {
@@ -393,6 +479,9 @@ describe("remember, what it reads", () => {
       ],
       warnings: ["topic-list-unreadable"],
     });
+    expect(await items(kp, "private")).toMatchObject([
+      { uncertainty: ["topic-list-unreadable"] },
+    ]);
   });
 
   it.each([
@@ -552,7 +641,7 @@ describe("remember, what it refuses", () => {
     const second = { ...fact, content: "Lena takes over the frontend." };
     const result = await remember(
       { ...context(kp, answering(fact, second)), fetch: failingWrites(1, 500) },
-      "both",
+      `${fact.content} ${second.content}`,
     );
 
     expect(result).toMatchObject({ status: "error", code: "write-incomplete" });

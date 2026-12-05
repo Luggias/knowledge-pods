@@ -11,6 +11,7 @@ export {
   type TopicOffer,
   type Uncertainty,
 } from "./classification.js";
+export { modelClassifier, type ModelOptions } from "./model.js";
 export {
   remember,
   heldReasons,
