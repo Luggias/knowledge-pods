@@ -11,6 +11,7 @@ import {
   list,
   oncePerIdentifier,
   parseItem,
+  remove,
   parseTopicList,
   read,
   validItems,
@@ -28,14 +29,26 @@ import {
   readAddressBook,
   readContactProfile,
 } from "./contacts.js";
-import { isOwnersTopic, keepPrivateById, releaseById } from "./items.js";
+import {
+  assignTopicById,
+  isOwnersTopic,
+  keepPrivateById,
+  moveById,
+  releaseById,
+  withdrawAt,
+  withdrawById,
+} from "./items.js";
 import {
   checkContactPod,
   ownPodOf,
   setSourceEntry,
   sourcePods,
 } from "./sources.js";
-import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+import {
+  readSharedTopicsList,
+  readSharingRecord,
+  type SharedEntry,
+} from "./sharing.js";
 import { stopped } from "./stops.js";
 import {
   completeStopped,
@@ -1004,6 +1017,7 @@ interface OwnDocument {
   container: string;
   check: { ok: true; item: MemoryItem } | { ok: false; error: string };
   body: string;
+  etag: string | null;
 }
 
 const jsonLd = "application/ld+json";
@@ -1040,6 +1054,7 @@ async function ownDocuments(ctx: OwnerCommandContext): Promise<OwnDocument[]> {
               container: name,
               check: parseItem(got.body, address),
               body: got.body,
+              etag: got.etag,
             };
           }),
       );
@@ -1384,4 +1399,264 @@ export async function agentList(
       credentialsValid: true,
     });
   return { result: { agents }, exit: 0 };
+}
+
+// ---------------------------------------------- the item commands (O.2)
+
+// The refusals the item commands share, with the Errors table's codes.
+function itemRefusal(
+  identifier: string,
+  done:
+    | { status: "not-found" }
+    | { status: "item-without-topic" }
+    | { status: "item-invalid"; error: string }
+    | ShareStop,
+): CommandError {
+  if (done.status === "not-found")
+    return new CommandError("item-not-found", `No item ${identifier}.`);
+  if (done.status === "item-without-topic")
+    return new CommandError(
+      "item-without-topic",
+      `${identifier} has no topic. Run kp item assign-topic ${identifier} <topic> first.`,
+    );
+  if (done.status === "item-invalid")
+    return new CommandError(
+      "item-invalid",
+      `${identifier} fails a check of specification 1.1 (${done.error}). Show it with kp item show, or delete it.`,
+    );
+  return stopError(done);
+}
+
+/** The question `kp item move` asks in a terminal before an item waits. */
+export interface MoveQuestion {
+  identifier: string;
+  content: string;
+  topic: string;
+  /** Who reads the target, as the list of shared topics names them; null if nobody is on it. */
+  readers: SharedEntry | null;
+  /** A rule, which takes effect for the owner's agents once released. */
+  rule: boolean;
+}
+
+/**
+ * `kp item move <id> <topic>` (specification 1.5, "Items"). Where the
+ * item would wait for release, `decide` (a terminal) is asked at once,
+ * naming who reads the target (ADR-0044), and its answer is the
+ * release or the decline; without it the item waits and the report
+ * names `kp item release` (Lukas, 2026-12-05).
+ */
+export async function itemMoveCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  topic: string,
+  decide?: (question: MoveQuestion) => Promise<Decision>,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  await checkTopic(ctx, topic);
+  const done = await moveById(ctx.fetch, ctx.kp, ctx.owner, identifier, topic);
+  if (done.status !== "moved" && done.status !== "unchanged")
+    throw itemRefusal(identifier, done);
+  const result = (state: string) => ({
+    result: { status: "moved", identifier, topic, state },
+    exit: 0,
+  });
+  if (done.status === "unchanged")
+    return result(done.item.releasedAt === undefined ? "stored" : "released");
+  if (!done.held) {
+    ctx.report(`Moved ${identifier} into ${topic}.`);
+    return result("stored");
+  }
+  if (decide === undefined) {
+    ctx.report(
+      `Moved ${identifier}; it waits for your decision before it goes into ${topic}. Run kp item release ${identifier} or kp item keep-private ${identifier}.`,
+    );
+    return result("waiting");
+  }
+  let readers: SharedEntry | null = null;
+  if (done.shared) {
+    const list_ = await readSharedTopicsList(ctx.fetch, ctx.kp);
+    readers =
+      list_.status === "ok"
+        ? (list_.entries.find((e) => e.topic === topic) ?? null)
+        : null;
+    // On the list, but its entry could not be read: readers not known.
+    readers ??= { topic, groups: [], individual: null };
+  }
+  const decision = await decide({
+    identifier,
+    content: done.item.content,
+    topic,
+    readers,
+    rule: done.item.memoryType === "procedural",
+  });
+  const answered = await itemDecisionCommand(ctx, identifier, decision);
+  const status = (answered.result as { status: string; marked?: boolean })
+    .status;
+  return result(
+    status === "kept-private"
+      ? "declined"
+      : (answered.result as { marked?: boolean }).marked === true
+        ? "released"
+        : "stored",
+  );
+}
+
+/** `kp item assign-topic <id> <topic>` (specification 1.5, "Items"). */
+export async function itemAssignTopicCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  topic: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  await checkTopic(ctx, topic);
+  const done = await assignTopicById(ctx.fetch, ctx.kp, identifier, topic);
+  if (done.status === "item-has-topic")
+    throw new CommandError(
+      "item-has-topic",
+      `${identifier} is in ${done.topic}. Use kp item move.`,
+    );
+  if (done.status !== "assigned") throw itemRefusal(identifier, done);
+  ctx.report(
+    `${identifier} is in ${topic} now and waits for your decision: kp item release or kp item keep-private.`,
+  );
+  return { result: { status: "assigned", identifier, topic }, exit: 0 };
+}
+
+/** `kp item withdraw <id>` (specification 1.5, "Items"; ADR-0016). */
+export async function itemWithdrawCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  const done = await withdrawById(ctx.fetch, ctx.kp, identifier);
+  if (done.status !== "withdrawn") throw itemRefusal(identifier, done);
+  ctx.report(
+    `Withdrew ${identifier}: it is kept as an earlier version and no longer used.`,
+  );
+  return { result: { status: "withdrawn", identifier }, exit: 0 };
+}
+
+/** How `kp item delete` is confirmed: asked in a terminal, or repeated by a flag. */
+export type DeleteConfirmation =
+  | {
+      ask: (question: {
+        identifier: string;
+        earlier: number;
+        keepEarlier: boolean;
+      }) => Promise<boolean>;
+    }
+  | { repeated: string | undefined };
+
+/**
+ * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
+ * ADR-0016): deletes the item for good, also an invalid one, by default
+ * with its earlier versions (the items it supersedes, back to the
+ * first), which `keepEarlier` withdraws instead. The earlier versions go
+ * first: deleted after the item, a stop would leave the version before
+ * it valid again.
+ */
+export async function itemDeleteCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  options: { keepEarlier: boolean; confirmation: DeleteConfirmation },
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  const { confirmation } = options;
+  if ("repeated" in confirmation) {
+    if (confirmation.repeated === undefined)
+      throw new CommandError(
+        "flag-missing",
+        "No --confirm-delete given; without a terminal it repeats the identifier of the item to delete.",
+        2,
+        { flag: "--confirm-delete" },
+      );
+    if (confirmation.repeated !== identifier)
+      throw new CommandError(
+        "usage",
+        "--confirm-delete must repeat the identifier of the item to delete.",
+        2,
+      );
+  }
+  await placeReady(ctx.fetch, ctx.kp);
+  const documents = await ownDocuments(ctx);
+  const file = `/${itemFileName(identifier)}`;
+  const copies = documents.filter(
+    (d) =>
+      (d.check.ok && d.check.item.identifier === identifier) ||
+      (!d.check.ok && d.address.endsWith(file)),
+  );
+  if (copies.length === 0)
+    throw new CommandError("item-not-found", `No item ${identifier}.`);
+  // The earlier versions, newest first, each once.
+  const byId = new Map(
+    documents.flatMap((d) =>
+      d.check.ok ? [[d.check.item.identifier, d] as const] : [],
+    ),
+  );
+  const earlier: OwnDocument[] = [];
+  const seen = new Set([identifier]);
+  const start = copies.find((d) => d.check.ok);
+  for (
+    let back =
+      start?.check.ok === true
+        ? byId.get(start.check.item.supersedes ?? "")
+        : undefined;
+    back?.check.ok === true && !seen.has(back.check.item.identifier);
+    back = back.check.ok
+      ? byId.get(back.check.item.supersedes ?? "")
+      : undefined
+  ) {
+    seen.add(back.check.item.identifier);
+    earlier.push(back);
+  }
+  if (
+    "ask" in confirmation &&
+    !(await confirmation.ask({
+      identifier,
+      earlier: earlier.length,
+      keepEarlier: options.keepEarlier,
+    }))
+  )
+    return { result: { status: "not-deleted", identifier }, exit: 0 };
+
+  const idOf = (d: OwnDocument) =>
+    d.check.ok ? d.check.item.identifier : identifier;
+  const deleteOne = async (d: OwnDocument) => {
+    if (d.etag === null)
+      throw stopError(stopped("delete", { status: "no-version" }));
+    const gone = await remove(ctx.fetch, d.address, { ifMatch: d.etag });
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      throw stopError(stopped("delete", gone));
+  };
+  const deleted: string[] = [];
+  const withdrawn: string[] = [];
+  // Oldest first, then the item itself.
+  for (const d of [...earlier].reverse()) {
+    if (!options.keepEarlier) {
+      await deleteOne(d);
+      deleted.push(idOf(d));
+    } else if (d.check.ok && d.check.item.invalidatedAt === undefined) {
+      const done = await withdrawAt(ctx.fetch, d.address, d.check.item, d.etag);
+      if (done.status !== "withdrawn") throw stopError(done);
+      withdrawn.push(idOf(d));
+    } else withdrawn.push(idOf(d));
+  }
+  for (const d of copies) await deleteOne(d);
+  deleted.push(identifier);
+  ctx.report(
+    `Deleted ${identifier} for good${
+      earlier.length === 0
+        ? ""
+        : options.keepEarlier
+          ? `; ${earlier.length.toString()} earlier versions withdrawn`
+          : ` with ${earlier.length.toString()} earlier versions`
+    }.`,
+  );
+  return {
+    result: { status: "deleted", identifier, deleted, withdrawn },
+    exit: 0,
+  };
 }

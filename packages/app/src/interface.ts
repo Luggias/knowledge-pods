@@ -10,8 +10,12 @@ import {
   contactAdd,
   contactList,
   contactProfile,
+  itemAssignTopicCommand,
   itemDecisionCommand,
+  itemDeleteCommand,
   itemList,
+  itemMoveCommand,
+  itemWithdrawCommand,
   notAWebId,
   ownPodOf,
   readContactProfile,
@@ -147,6 +151,42 @@ const offered: Record<string, Offered> = {
         checkItemIdentifier(String(args.id)),
         "keep-private",
       ),
+  },
+  // As without a terminal: an item that would wait waits, and the page
+  // shows it in the Review.
+  "item move": {
+    args: {
+      id: { type: "string", required: true },
+      topic: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      itemMoveCommand(ctx, String(args.id), String(args.topic), undefined),
+  },
+  "item assign-topic": {
+    args: {
+      id: { type: "string", required: true },
+      topic: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      itemAssignTopicCommand(ctx, String(args.id), String(args.topic)),
+  },
+  "item withdraw": {
+    args: { id: { type: "string", required: true } },
+    run: (ctx, args) => itemWithdrawCommand(ctx, String(args.id)),
+  },
+  // The page asks first and repeats the identifier, as a person without
+  // a terminal does.
+  "item delete": {
+    args: {
+      id: { type: "string", required: true },
+      "keep-earlier": { type: "boolean" },
+      "confirm-delete": { type: "string" },
+    },
+    run: (ctx, args) =>
+      itemDeleteCommand(ctx, String(args.id), {
+        keepEarlier: args["keep-earlier"] === true,
+        confirmation: { repeated: text(args, "confirm-delete") },
+      }),
   },
 };
 

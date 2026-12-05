@@ -591,7 +591,8 @@ async function itemsOf(
   return { items, strays };
 }
 
-async function privacyOf(fetchFn: typeof fetch, kp: string) {
+/** The front matter of `privacy.md`, read as the rules of ADR-0014 need it. */
+export async function privacyOf(fetchFn: typeof fetch, kp: string) {
   const topics = await read(fetchFn, `${kp}settings/topics.ttl`, {
     accept: turtleType,
   });

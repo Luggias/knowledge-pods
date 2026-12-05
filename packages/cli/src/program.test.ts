@@ -49,6 +49,8 @@ interface Harness {
   out: string[];
   err: string[];
   asked: string[];
+  /** The answers still to give, in order; a test may add more. */
+  answers: string[];
 }
 
 // Everything the command line touches, in memory, with the answers the
@@ -106,6 +108,7 @@ function harness(
     out,
     err,
     asked,
+    answers,
     deps: {
       env: options.env ?? {},
       platform: "linux",
@@ -3182,6 +3185,283 @@ test("GET /api/pod gives what kp topic list, kp share list and kp item list give
     const pod = await call("/api/pod");
     expect(pod).toEqual({ status: 200, body: expected });
     expect(JSON.stringify(pod.body)).toContain(id);
+  });
+  await revoke(stored(h));
+});
+
+// ---------------------------------------------- the item commands (O.2)
+
+// The items of the owner's Pod as `kp item list --json` gives them.
+async function listed(h: Harness): Promise<Listed[]> {
+  expect(await run(["item", "list", "--json"], h.deps)).toBe(0);
+  return (lastJson(h) as { items: Listed[] }).items;
+}
+
+test("kp item move files an item under another topic, without its release; into a topic others read it waits, or asks in a terminal", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const id = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { releasedAt: "2026-11-30T10:00:00Z" },
+  });
+  expect(await run(["item", "move", id, "work", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "moved",
+    identifier: id,
+    topic: "work",
+    state: "stored",
+  });
+  expect((await listed(h)).find((i) => i.identifier === id)).toMatchObject({
+    topic: "work",
+    state: "stored",
+  });
+
+  // Into a topic others read, an item that meets no rule of ADR-0014
+  // goes in as for promote; one that meets a rule is held back and
+  // waits, without a terminal.
+  expect(
+    await run(
+      ["share", "add", "hobbies", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await run(["item", "move", id, "hobbies", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ topic: "hobbies", state: "stored" });
+  const sensitive = await itemIn(h, "food");
+  expect(
+    await run(["item", "move", sensitive, "hobbies", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ topic: "hobbies", state: "waiting" });
+  expect(h.err.at(-1)).toContain(`kp item release ${sensitive}`);
+  expect(
+    (await listed(h)).find((i) => i.identifier === sensitive),
+  ).toMatchObject({ topic: "hobbies", state: "waiting" });
+  // Again, while it waits: it waits on.
+  expect(
+    await run(["item", "move", sensitive, "hobbies", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ state: "waiting" });
+
+  // In a terminal it asks, naming who reads, and releases on the answer.
+  h.deps.interactive = true;
+  h.answers.push("r");
+  const other = await itemIn(h, "food");
+  expect(await run(["item", "move", other, "hobbies", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(h.asked.at(-1)).toContain("1 person");
+  expect(lastJson(h)).toMatchObject({ topic: "hobbies", state: "released" });
+
+  // A rule always asks, also into a topic nobody reads; kept private, it
+  // is declined.
+  h.answers.push("k");
+  const rule = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { memoryType: "procedural" },
+  });
+  expect(await run(["item", "move", rule, "work", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ topic: "work", state: "declined" });
+  await revoke(stored(h));
+});
+
+test("kp item move and assign-topic refuse what the error table names", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  const bare = await itemIn(h, "private", {
+    sensitivity: "low",
+    confirmation: "waiting",
+    fields: { topic: undefined },
+  });
+  const broken = `urn:uuid:${crypto.randomUUID()}`;
+  await documentIn(
+    h,
+    `memory/food/${itemFileName(broken)}`,
+    `{"identifier":"${broken}"}`,
+  );
+  const none = `urn:uuid:${crypto.randomUUID()}`;
+  const code = async (argv: string[]) => {
+    expect(await run([...argv, "--json"], h.deps)).toBe(1);
+    return (lastJson(h) as { error: { code: string } }).error.code;
+  };
+  expect(await code(["item", "move", id, "garden"])).toBe("topic-unknown");
+  expect(await code(["item", "move", bare, "work"])).toBe("item-without-topic");
+  expect(await code(["item", "move", broken, "work"])).toBe("item-invalid");
+  expect(await code(["item", "move", none, "work"])).toBe("item-not-found");
+  expect(await code(["item", "assign-topic", id, "work"])).toBe(
+    "item-has-topic",
+  );
+  expect(await code(["item", "assign-topic", bare, "garden"])).toBe(
+    "topic-unknown",
+  );
+  expect(await code(["item", "withdraw", broken])).toBe("item-invalid");
+  expect(await run(["item", "move", "nope", "work"], h.deps)).toBe(2);
+  await revoke(stored(h));
+});
+
+test("kp item assign-topic gives an item without a topic its topic, and it still waits", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const bare = await itemIn(h, "private", {
+    sensitivity: "low",
+    confirmation: "waiting",
+    fields: { topic: undefined },
+  });
+  expect(
+    await run(["item", "assign-topic", bare, "work", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "assigned",
+    identifier: bare,
+    topic: "work",
+  });
+  expect((await listed(h)).find((i) => i.identifier === bare)).toMatchObject({
+    topic: "work",
+    state: "waiting",
+  });
+  // Now it can be released.
+  expect(await run(["item", "release", bare, "--json"], h.deps)).toBe(0);
+  await revoke(stored(h));
+});
+
+test("kp item withdraw marks an item withdrawn, and the version before it is valid again", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const old = await itemIn(h, "food", { sensitivity: "low" });
+  const current = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: old, content: "Newer." },
+  });
+  expect(await run(["item", "withdraw", current, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "withdrawn", identifier: current });
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([old]);
+  expect(await run(["item", "show", current, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    valid: false,
+    item: { invalidatedAt: expect.any(String) as unknown },
+  });
+  await revoke(stored(h));
+});
+
+test("kp item delete deletes an item for good with its earlier versions, or withdraws them, after a confirmation", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const old = await itemIn(h, "food", { sensitivity: "low" });
+  const current = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: old, content: "Newer." },
+  });
+
+  // Without a terminal it needs the identifier repeated.
+  expect(await run(["item", "delete", current, "--json"], h.deps)).toBe(2);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "flag-missing", flag: "--confirm-delete" },
+  });
+  expect(
+    await run(
+      ["item", "delete", current, "--confirm-delete", old, "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([current]);
+
+  expect(
+    await run(
+      [
+        "item",
+        "delete",
+        current,
+        "--keep-earlier",
+        "--confirm-delete",
+        current,
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "deleted",
+    identifier: current,
+    deleted: [current],
+    withdrawn: [old],
+  });
+  expect(await listed(h)).toEqual([]);
+  expect(await run(["item", "show", current, "--json"], h.deps)).toBe(1);
+
+  // In a terminal it asks; by default the earlier versions go too.
+  const first = await itemIn(h, "food", { sensitivity: "low" });
+  const second = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: first },
+  });
+  h.deps.interactive = true;
+  h.answers.push("n");
+  expect(await run(["item", "delete", second, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "not-deleted", identifier: second });
+  h.answers.push("y");
+  expect(await run(["item", "delete", second, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    deleted: [first, second],
+    withdrawn: [],
+  });
+  expect(h.asked.at(-1)).toContain("cannot be undone");
+  for (const id of [first, second]) {
+    expect(await run(["item", "show", id, "--json"], h.deps)).toBe(1);
+  }
+
+  // An invalid item can be deleted too.
+  const broken = `urn:uuid:${crypto.randomUUID()}`;
+  await documentIn(
+    h,
+    `memory/food/${itemFileName(broken)}`,
+    `{"identifier":"${broken}"}`,
+  );
+  h.answers.push("y");
+  expect(await run(["item", "delete", broken, "--json"], h.deps)).toBe(0);
+  expect(await run(["item", "list", "--invalid", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ invalid: [] });
+  await revoke(stored(h));
+});
+
+test("the app offers item move, assign-topic, withdraw and delete, with the results of the command line", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  await withApp(h, async (call) => {
+    expect(
+      await call("/api/command", {
+        command: ["item", "move"],
+        args: { id, topic: "work" },
+      }),
+    ).toEqual({
+      status: 200,
+      body: { status: "moved", identifier: id, topic: "work", state: "stored" },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["item", "withdraw"],
+        args: { id },
+      }),
+    ).toEqual({ status: 200, body: { status: "withdrawn", identifier: id } });
+    expect(
+      (
+        await call("/api/command", {
+          command: ["item", "delete"],
+          args: { id },
+        })
+      ).body,
+    ).toMatchObject({ error: { code: "flag-missing" } });
+    expect(
+      await call("/api/command", {
+        command: ["item", "delete"],
+        args: { id, "confirm-delete": id },
+      }),
+    ).toEqual({
+      status: 200,
+      body: { status: "deleted", identifier: id, deleted: [id], withdrawn: [] },
+    });
+    expect(
+      (
+        await call("/api/command", {
+          command: ["item", "assign-topic"],
+          args: { id, topic: "work" },
+        })
+      ).body,
+    ).toMatchObject({ error: { code: "item-not-found" } });
   });
   await revoke(stored(h));
 });

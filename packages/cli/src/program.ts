@@ -41,8 +41,13 @@ import {
   contactList,
   contactProfile,
   agentList,
+  itemAssignTopicCommand,
   itemDecisionCommand,
+  itemDeleteCommand,
   itemList,
+  itemMoveCommand,
+  itemWithdrawCommand,
+  type MoveQuestion,
   itemShow,
   notAWebId,
   shareList,
@@ -1370,6 +1375,46 @@ async function agentListCommand(
   return done;
 }
 
+// ---------------------------------------------- the item commands (O.2)
+
+// The question of `kp item move` before an item waits: who reads the
+// target (ADR-0044), and release or keep private, asked until answered.
+async function askMove(deps: Deps, q: MoveQuestion): Promise<Decision> {
+  const where =
+    q.readers === null
+      ? `${q.topic}, where it becomes a rule for your agents`
+      : `${q.topic}, read by ${readersText(q.readers)}`;
+  let answer = "";
+  while (!["r", "k"].includes(answer))
+    answer = (
+      await deps.ask(
+        `Move ${q.identifier} (${printable(q.content).slice(0, 80)}) into ${printable(where)}: [r]elease or [k]eep private? `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+  return answer === "r" ? "release" : "keep-private";
+}
+
+// The question of `kp item delete`: what goes, and that it is for good.
+async function askDelete(
+  deps: Deps,
+  q: { identifier: string; earlier: number; keepEarlier: boolean },
+): Promise<boolean> {
+  const also =
+    q.earlier === 0
+      ? ""
+      : q.keepEarlier
+        ? ` and withdraw its ${q.earlier.toString()} earlier versions`
+        : ` with its ${q.earlier.toString()} earlier versions`;
+  const answer = await deps.ask(
+    `Delete ${q.identifier}${also} for good? This cannot be undone. [y/N] `,
+    false,
+  );
+  return /^y(es)?$/i.test(answer.trim());
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -1599,6 +1644,92 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--topic <id>", "only the items of one topic")
     .option("--json", "print one JSON object")
     .action(action((options) => itemListCommand(deps, options)));
+  item
+    .command("move")
+    .description(
+      "Move an item into another topic; into one others read it waits for your release",
+    )
+    .argument("<id>")
+    .argument("<topic>")
+    .option("--json", "print one JSON object")
+    .action((id: string, topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            itemMoveCommand(
+              ctx,
+              id,
+              topic,
+              deps.interactive ? (q) => askMove(deps, q) : undefined,
+            ),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("assign-topic")
+    .description("Give an item without a topic its topic")
+    .argument("<id>")
+    .argument("<topic>")
+    .option("--json", "print one JSON object")
+    .action((id: string, topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => itemAssignTopicCommand(ctx, id, topic),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("withdraw")
+    .description(
+      "Mark an item withdrawn: kept as an earlier version, no longer used",
+    )
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => itemWithdrawCommand(ctx, id),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("delete")
+    .description(
+      "Delete an item for good, with its earlier versions; asks first",
+    )
+    .argument("<id>")
+    .option("--keep-earlier", "withdraw the earlier versions instead")
+    .option(
+      "--confirm-delete <id>",
+      "repeats the identifier (needed without a terminal)",
+    )
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            itemDeleteCommand(ctx, id, {
+              keepEarlier: options.keepEarlier === true,
+              confirmation: deps.interactive
+                ? { ask: (q) => askDelete(deps, q) }
+                : {
+                    repeated:
+                      typeof options.confirmDelete === "string"
+                        ? options.confirmDelete
+                        : undefined,
+                  },
+            }),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
   item
     .command("show")
     .description("One item in full, with its chain of versions")
