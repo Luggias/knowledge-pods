@@ -258,10 +258,11 @@ What bounds the spend:
   elsewhere. Stopping on every `ANTHROPIC_` variable closes these and
   any `ANTHROPIC_` variable a later version reads; checked again at the
   health check.
-- The key is set only for the evaluation's command, for example from a
-  file whose name matches `.env.*` (such as `evaluation/.env.local`),
-  so that `.gitignore` and the deny rule of `.claude/settings.json`
-  cover it, never in the shell profile. It is never in a
+- The key is set only for the evaluation's command, for example from
+  `evaluation/.env.local`, which `.gitignore`, the deny rule of
+  `.claude/settings.json` and `.claude/hooks/block-env.sh` cover (the
+  deny rule lists only some names that match `.env.*`), never in the
+  shell profile. It is never in a
   file of the repository, in the results or in a log.
 - What is stored with the results is the model identifier and the
   effort, thinking and turn settings of each role, never a credential.
