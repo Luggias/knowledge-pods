@@ -78,14 +78,26 @@ The topics in `always_ask` (proposed by Amelia in #145):
   topic is in `always_ask`; the owner tool gives the release
 - B. A Limit only: an accept counts in every topic
 
+A model that asks again after a no in the conversation (Amelia, review
+of #207):
+
+- i. A Limit only: the item keeps waiting, and the person sees every
+  question
+- ii. A mark "answered no in the conversation" on the waiting item, so
+  that `promote` does not ask about it again until the owner tool
+  decides
+
 ## Decision outcome
 
-Chosen options: "Option 2", "Option b" and "Option A", because they
-keep the question in the conversation for the terminal, make the
-desktop app's own decline harmless, close the one path inside this
-repository by which an agent could add a hook unnoticed, and take the
-topics the owner marked as sensitive off the one path that is left
-where an item could be released without the owner.
+Chosen options: "Option 2", "Option b", "Option A" and "Option i",
+because they keep the question in the conversation for the terminal,
+make the desktop app's own decline harmless, close the one path inside
+this repository by which an agent could add a hook unnoticed, and take
+the topics the owner marked as sensitive off the one path that is left
+where an item could be released without the owner. A model that asks
+again after a no is stated as a Limit (Lukas, 2026-12-05): the person
+sees every question, and no answer in the conversation releases an
+item of a topic in `always_ask`.
 
 Amendment of ADR-0015. This ADR replaces, under "Decision outcome",
 two answers of the first way:
@@ -181,7 +193,8 @@ Everything else in ADR-0011 holds.
 
 On acceptance of this ADR, the status of ADR-0015 becomes `accepted,
 amended by ADR-0058`, that of ADR-0011 `accepted, amended by ADR-0030,
-ADR-0037, ADR-0045, ADR-0046 and ADR-0058`, and each passage quoted
+ADR-0037, ADR-0045, ADR-0046 and ADR-0058` (with ADR-0059 in the list
+once it is accepted), and each passage quoted
 above gets a one-line note pointing here (`docs/agents/adr-workflow.md`,
 rule 7), and an "Amended by ADR-0058" line is added under "Links" of
 ADR-0011 and of ADR-0015. The notes: the `accept` answer (an accept
@@ -217,6 +230,9 @@ mark).
   is waiting, not declined, so a model may `promote` it and the owner
   is asked again; only after the owner tool's decline does `promote`
   refuse it (`item-declined`, ADR-0013).
+- Bad: a procedural item answered "keep private" in the conversation
+  stays waiting, so `recall` keeps returning it in `proposedRules`
+  until the owner tool declines it.
 - Bad: for topics in `always_ask`, the confirmation in the
   conversation only prepares the release; every such item needs a
   trip to the owner tool. While `privacy.md` is unusable or the
@@ -265,6 +281,17 @@ mark).
   so it can also decline an item for good. The ready rule moves the
   release of an `always_ask` item off the hook path, not out of reach
   of an agent with a shell on a machine where the person is signed in.
+- The Solid server accepts a direct write of any of the owner's agents
+  into a topic with readers (ADR-0005). An agent with a shell and its
+  credentials file can therefore put an item into a topic in
+  `always_ask` without any question, past the memory server and its
+  ready rule.
+- A model that asks again. A no in the conversation leaves the item
+  waiting, so a misled model can `promote` it, or `remember` its
+  content again, as often as it likes; in every topic outside
+  `always_ask`, without a hook, the item is released once a person
+  tired of the question answers "release". The person sees every
+  question, and the owner tool lists every waiting item (Option i).
 - The memory server still cannot tell the three variants of Claude
   Code apart; the rules above make that unnecessary, not possible.
 
@@ -282,7 +309,10 @@ Each on the condition that this ADR is accepted:
   is the wording in `AGENTS.md` and `CLAUDE.md`. That pull request also
   decides whether `.claude/agents/`, `.claude/skills/` and
   `.claude/commands/` are covered too, since files there may carry
-  hooks (Not verified).
+  hooks (Not verified). The rule covers `.mcp.json` as well, which
+  holds the memory server's launch command, so that an agent cannot
+  start a session with another memory server or other arguments
+  unnoticed.
 - Specification 1.4 (`docs/spec/mcp-tools.md`) follows: the table of
   answers under "The confirmation question" (`decline`, `cancel` and
   "keep private" leave the item waiting; an accept for a topic in
@@ -302,11 +332,20 @@ Each on the condition that this ADR is accepted:
   (how is for the specification); `kp item release` and `kp item
   keep-private` act on a ready item as on any waiting item, one
   identifier each; the ready mark is shown as "accepted in the
-  conversation (not checked)"; the question of `kp remember` and `kp
-  promote` on the terminal takes the table of specification 1.4.
+  conversation (not checked)"; since any writer with the agent's
+  rights can set it, a ready item is shown no more prominently than
+  other waiting items, nothing is preselected, and ready items are not
+  released as one batch; `kp item release` names the topic's readers
+  in full (ADR-0044); the question of `kp remember` and `kp promote` on
+  the terminal takes the table of specification 1.4.
 - The plan (`docs/plan/prototype.md`): the "Tests first" of task 3.4
   ("decline marks declined") follows; a test for an accept in an
-  `always_ask` topic is added.
+  `always_ask` topic is added. The test of task 3.5 ("a declined item
+  cannot be promoted") holds for an item the owner tool declined, and
+  task 5.4c gains the state "ready".
+- Option ii, the mark "answered no in the conversation", if the
+  evaluation or use shows models asking again. Condition: such a
+  case observed.
 - The status changes and notes in ADR-0015 and ADR-0011 named above,
   and the architecture documents and the glossary drop "proposed".
 
@@ -409,6 +448,28 @@ Each on the condition that this ADR is accepted:
   sensitive topics without the owner, and the memory server cannot
   tell.
 
+### Option i: a Limit only, for a model that asks again
+
+- Good: nothing to build; no further state of an item.
+- Good: the person sees every question and can answer no again; no
+  answer in the conversation releases an item of a topic in
+  `always_ask`, and the owner tool lists every waiting item.
+- Bad: a misled model can wear the person down with the same question
+  until they answer "release", in every topic outside `always_ask`.
+
+### Option ii: a mark "answered no in the conversation"
+
+- Good: after one no, `promote` does not ask about the item again until
+  the owner tool decides; cheap in code.
+- Bad: one more state of an item beside the ready mark (specification
+  1.1, its checks), and code in task 3.4, for a case the person sees
+  rather than a silent release.
+- Bad: does not stop `remember` from storing the same content as a new
+  item, which asks again.
+- Rejected for now because the case is visible to the person and the
+  owner tool decides every waiting item anyway; a Later step if it is
+  observed.
+
 ## Links
 
 - Amends ADR-0015 (the answers of the first way; when it is switched
@@ -416,6 +477,8 @@ Each on the condition that this ADR is accepted:
 - Issue #145; related #26 (harness research), #91 (task 3.4), #37
   (confirmation modes); PR #144 (task 2.3, the spike in
   `spikes/elicitation/`)
+- ADR-0005 (agents write `memory/` directly), ADR-0044 (the readers
+  the owner tool names)
 - ADR-0013 (`promote` refuses a declined item), ADR-0014 (rule 1, the
   review before the first reader), ADR-0024 (`always_ask`; every topic
   counts as in it when `privacy.md` is unusable), ADR-0029 (procedural
