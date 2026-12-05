@@ -279,7 +279,7 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`, also after any no to the question; `declined`: only for `unchanged`, the item that holds the fact was declined in the owner tool. No answer to the question declines (ADR-0058) |
+| `facts[].state` | `stored`, `released`, `waiting` | `stored`: in its topic container, nobody else reads it or no rule met, also a procedural item answered "adopt as rule" (in effect, not marked released, ADR-0029); `released`: released for the readers of its topic in this call; `waiting`: held back in `/memory/private/`, also after any no to the question. No answer to the question declines (ADR-0058), and the check before a write compares within one topic container only (ADR-0016), so `remember` never reports an item the owner tool declined |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) `classifier-mismatch` (user settings, below), `uncertain-classification` (a close call that kept its topic, step 3; not returned until the classification detects close calls, task 5.2) and the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `about-other-person`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` in this call, or left waiting by the answer, keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
@@ -296,9 +296,7 @@ in the text; they decide which line is used:
 |---|---|
 | In its topic container (`stored`) | `Stored (work, semantic): "..."` |
 | Released in this call (`released`) | `Released (work, semantic): "..." - the readers of work can read it.` |
-| Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` |
-| Declined (`declined`, only `unchanged`) | `Stored (health, semantic): "..." - declined by the owner in the owner tool; it stays private.` |
-| Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
+| Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` || Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
 | Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
 
@@ -614,11 +612,11 @@ mode, after the items are written to `/memory/private/`, inside the
 | `accept` with `keep private` | Stays in `/memory/private/`, waiting (ADR-0058) |
 | `decline` | Every item of the question: stays waiting (ADR-0058) |
 | `cancel`, time-out, error, the call ending before an answer | Every item: stays waiting |
-| `accept` whose content does not match `requestedSchema` (a value outside an item's `enum`, a missing `itemN`, a key the schema does not name) | Counts as an error: every item of the question stays waiting |
+| `accept` whose content does not match `requestedSchema` (a value outside an item's `enum`, a missing `itemN`, a key the schema does not name) | Treated as the row above: a normal result, every item of the question `waiting`, `asked` `true`; nothing of the answer goes into an error or a log |
 
-The effect of an answer comes from the item's own `enum`, never from
-the answer string alone (ADR-0015: the write path fails closed;
-Lukas, 2026-12-05). An accept releases in every topic, also in one in
+A value counts only if it is in that item's own `enum`: `release` for
+an item that was offered `adopt as rule` is a mismatch (ADR-0015: the
+write path fails closed; Lukas, 2026-12-05). An accept releases in every topic, also in one in
 `always_ask` (ADR-0058).
 
 No answer marks an item declined, and whether the harness, a hook or a
@@ -919,7 +917,8 @@ that already lies in the target's container is left as it is, with its
 state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
 only an item that lands in a topic on the list of shared topics loses it.
 The text rendering is one sentence for where the item lies now ("Filed
-under product.", "Released into product - its readers can read it.",
+under product.", also for a rule adopted in a topic nobody reads,
+"Released into product - its readers can read it.",
 "Held back for product - waiting for your confirmation in the owner
 tool.", "Already in product, where it was
 released."), then the sentences of the warnings; the structured
@@ -1239,10 +1238,8 @@ recall(query: "how do we merge", topics: ["work"])
   since ADR-0015's write path fails closed (alternative: judge each
   item on its own, so that a half broken answer still acts).
 - **Assumption** (agent, for task 3.4, #91; to confirm in the review
-  of its pull request): the lines of a fact that is `released` or
-  `declined`, and the sentence of `promote` for `released`; that
-  `facts[].state` keeps `declined` only for an `unchanged` fact whose
-  item the owner tool declined.
+  of its pull request): the line of a fact that is `released`, and the
+  sentence of `promote` for `released`.
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back

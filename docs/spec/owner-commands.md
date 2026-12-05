@@ -670,7 +670,7 @@ declines one.
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state and the first 80 characters; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
 | `kp item show <id>` | One item in full, with its chain of versions; for an invalid item, the document as stored and the check it fails |
-| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and it loses `prov:wasDerivedFrom` there, as it does where the list of shared topics cannot be read (ADR-0030), and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies; one in a topic nobody reads and no review lists is not marked (exit 0, said so), since a release covers the topic's readers, and the review before its first reader asks about it then. Before it releases into a topic with readers, it names them in full on standard error, from the same sources as `kp share list` and the review (the sharing record and the group documents): the reading groups with their members, and every individual reader by the handle of the address book; a reader it cannot name is shown as "readers not known" (ADR-0044; Lukas, 2026-12-05). An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
+| `kp item release <id>` | Confirms an item (ADR-0015). A waiting item in `/memory/private/` moves to its topic; it is marked released only if the topic has readers, and it loses `prov:wasDerivedFrom` there, as it does where the list of shared topics cannot be read (ADR-0030), and a procedural item is in effect either way (ADR-0029; specification 1.4). An item listed in the review before the first reader is marked released where it lies; one in a topic nobody reads and no review lists is not marked (exit 0, said so), since a release covers the topic's readers, and the review before its first reader asks about it then. Before it releases into a topic with readers, it names them in full on standard error, from the same sources as `kp share list` and the review (the sharing record and the group documents): the reading groups with their members, and every individual reader by the handle of the address book; it adds "readers not known" for a reader it cannot name, and also when the topic's entry on the list of shared topics says so or the topic's ACL grants someone the record and the group documents do not name, since then more may read than it names (ADR-0044, invariants 1 and 3; Lukas, 2026-12-05). An agent with a shell that runs it learns these names, as with `kp share list` (ADR-0031, Limits). An item without a topic is refused with `item-without-topic`: `kp item assign-topic` first (ADR-0045) |
 | `kp item keep-private <id>` | Declines an item, marked declined: a waiting item stays in `/memory/private/`; an item listed in the review is moved there (step 3 above). An item without a topic is refused with `item-without-topic`: a declined item must have a topic (ADR-0045), so `kp item assign-topic` first |
 | `kp item assign-topic <id> <topic>` | Gives an item without topic its topic, written into `topic`; then the rules of ADR-0014 apply. Refused with `item-has-topic` for an item that has one (`kp item move` instead) and with `topic-unknown` for a topic not on the owner's list |
 | `kp item add <topic> --type <semantic\|episodic\|procedural> <text>` | Enters an item by hand, attributed to the person; a procedural item is confirmed by entering it (ADR-0029); `--occurred-at` for an episode. The keys the policy reads (specification 1.1) are asked one by one, unless a flag gives them: `--sensitivity <low\|medium\|high>`, `--onward-sharing <allowed\|ask\|forbidden>`, `--tag <tag>` (repeatable) or `--no-tags`, and one of `--about-me` (`aboutOtherPerson` `false`, `subject` the owner's WebID), `--about-others` (`aboutOtherPerson` `true`, no `subject`) or `--about-no-one` (`aboutOtherPerson` `false`, no `subject`, for things such as a project, ADR-0046). Without a terminal every one of the four must be given by a flag; a missing one exits 2 with `flag-missing`, naming it. `confidence` is 1, since the owner states it. The secret check does not run: the owner chose to store it (ADR-0032, Limits). Into a topic with readers it shows who reads (ADR-0044) and asks before releasing; without a terminal it needs `--release`. Answered with "keep private", the item is written to `/memory/private/`, marked declined, as any declined item (ADR-0014) |
@@ -706,7 +706,9 @@ specification 1.4 with `--json`. The confirmation question of `remember`
 and `promote` is asked on the terminal instead of through elicitation,
 with the table of answers of specification 1.4 (ADR-0058): "keep
 private" and an answer that never comes leave the item waiting, and
-only `kp item keep-private` declines it.
+only the owner tool declines it ("Items", above). A typed answer that
+is none of the choices is asked again, as in the review before the
+first reader.
 
 ## Other
 
@@ -857,8 +859,8 @@ urn:uuid:2b8d...  health  semantic    waiting  "Lukas is training for a half mar
 $ kp item keep-private urn:uuid:9e27...
 Kept urn:uuid:9e27... private (declined).
 $ kp item release urn:uuid:2b8d...
-health is read by Family (amelia, bob) and carol.
-Released urn:uuid:2b8d... into health.
+health is read by Family (amelia, bob) and carol.     # standard error
+Released urn:uuid:2b8d... into health.                 # exit 0
 ```
 
 ## Open points
@@ -900,12 +902,19 @@ Released urn:uuid:2b8d... into health.
   from the sharing record and the group documents, as `kp share list`
   and the review do, with "readers not known" for any it cannot name
   (alternative: the entry of the list of shared topics, which holds
-  only names of groups and a count).
+  only names of groups and a count). That it also says "readers not
+  known" when the entry or the ACL shows more than the record follows
+  from ADR-0044 (when in doubt, name more), from the second agent
+  review.
 - **Assumption** (agent, for task 3.4, #91; to confirm in the review
   of its pull request): `kp item release` names the readers on
   standard error and does not ask again, since the command is the
   owner's decision (alternative: ask on a terminal, which `--json`
-  scripts would then need a flag for).
+  scripts would then need a flag for); a typed answer to the terminal
+  question of `kp remember` and `kp promote` that is none of the
+  choices is asked again, as the review does (alternative: count it as
+  an error, as specification 1.4 does for the form, so the item
+  waits).
 - **Open point**: how a command other than `kp contact add` and
   `kp contact list` treats an address book not in the form of
   specification 1.2 (removals, the comparison of every run); it
