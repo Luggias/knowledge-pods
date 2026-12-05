@@ -22,13 +22,15 @@ Terms are in alphabetical order.
 | Default agent | The agent every user has. Every session signs in as it. Sharing "in every role" names it | ADR-0005, ADR-0006 |
 | Grant directory | A document in the owner's Pod, one per reading agent, that lists the containers granted to that agent. Derived from the ACLs; decides nothing | ADR-0004 |
 | Group document | A document in the owner's Pod that states who is a member of a group. Readable by the owner only; the Solid server never reads it | ADR-0003 |
-| Harness | The agent application a user works in, for example Claude Code or Codex. It calls the memory server's tools | ADR-0012 |
+| App | The owner tool's local app with the product's chat, started by `kp app`: a server of ours on 127.0.0.1 that signs in as the person and starts the memory server for the chat; the page in the browser holds no token | ADR-0062, ADR-0063 |
+| Chat | The app's harness: a loop in which a model chooses the memory server's tools; it reaches memory only through the memory server over MCP and keeps nothing beyond the open window | ADR-0062 |
+| Harness | The agent application a user works in, for example Claude Code, Codex or the app's chat. It calls the memory server's tools | ADR-0012, ADR-0062 |
 | Item | One memory item: one JSON-LD resource with natural-language content and metadata | ADR-0011 |
 | List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |
 | Memory type | The CoALA kind of an item: semantic (a fact), episodic (an event at a time, only ever added) or procedural (a rule the agent follows, in effect only once the owner confirmed it) | ADR-0011, ADR-0029 |
 | Memory server | Our MCP server. Runs once per session of a harness, acts for one user, signs in as that user's agents | ADR-0005, ADR-0012 |
 | Owner | The person whose Pod an item lies in | ADR-0001 |
-| Owner tool | The person's tool for everything that changes access: the command line, and after the prototype a web app and a local app. Signed in as the user; the only writer of access | ADR-0009, ADR-0028 |
+| Owner tool | The person's tool for everything that changes access: the command line, the local app (the app) and, after the prototype, a web app. Signed in as the user; the only writer of access | ADR-0009, ADR-0028, ADR-0063 |
 | Pod | A user's personal data store on a Solid server. Memory lives in the owner's Pod | ADR-0001 |
 | Preferences | The user's settings that bound what a tool does, such as the limits of `recall`. They lie in the Pod, in `settings/`; the agents read them and cannot change them. Not to be confused with start values | ADR-0039 |
 | `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals. Front matter with the confidence threshold and the topics that always ask, four sections of free text | ADR-0010, ADR-0024 |
@@ -38,7 +40,7 @@ Terms are in alphabetical order.
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
 | Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
-| Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent | ADR-0005 |
+| Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent; in the app, the chat's run from the start of `kp app` to its end | ADR-0005, ADR-0062 |
 | Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing. The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |

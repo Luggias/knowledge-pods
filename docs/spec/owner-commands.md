@@ -198,6 +198,9 @@ its key. The memory server reads the same file (specification 1.4).
 | `classification.model` | `KP_CLASSIFICATION_MODEL` | Name of the model; the documented one is `qwen3:14b` (ADR-0056) | As above |
 | `machine` | (none) | A random UUID naming this machine's owner credentials and agent credentials on the server (specification 1.3, step 6); written by the first `kp owner login` or `kp agent add`, kept after `logout` | `kp owner login`, `logout --revoke`, `kp agent add` |
 | (none) | `KP_CLASSIFICATION_KEY` | The key of the classification; a variable only, never in the file (ADR-0013) | As above |
+| `chat.endpoint` | `KP_CHAT_ENDPOINT` | Base URL of the chat's model, an OpenAI-compatible API with tool calling (ADR-0062); the documented setup is `http://localhost:11434/v1` | `kp app` (specification of the app) |
+| `chat.model` | `KP_CHAT_MODEL` | Name of the chat's model; the documented one is `qwen3:14b` (ADR-0062) | As above |
+| (none) | `KP_CHAT_KEY` | The key of the chat's model; a variable only, never in the file (ADR-0062) | As above |
 
 `kp config set` refuses any key not in this table.
 
@@ -699,6 +702,7 @@ and `promote` is asked on the terminal instead of through elicitation.
 |---|---|
 | `kp sync` | The owner tool's run (ADR-0009): compares and corrects group blocks, grant directories, the list of shared topics with its reading groups and counts, entered agents against profiles and role views; reports what it did |
 | `kp status` | Signed in as whom, which Pod, unfinished changes, waiting items |
+| `kp app [--port <n>] [--no-open]` | Starts the local app (ADR-0063); its server, interface and chat are in [the specification of the app](app.md) |
 
 ## Errors
 
@@ -718,7 +722,7 @@ content. Examples:
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | A start value that cannot be used (a broken file, a machine that is no UUID, an agent name that is no local name, an empty model, a WebID, Pod or classification endpoint that is no https address, http only on this machine, or one that holds a user name or a password; a Pod or endpoint with a query or fragment) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
-| `kp config set` with a key not in the table of start values | `config-key-unknown` | "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY)." Names neither the key nor the value typed | 1 |
+| `kp config set` with a key not in the table of start values | `config-key-unknown` | "Unknown key. Run kp config show to see the keys; the keys of the classification and of the chat are variables only (KP_CLASSIFICATION_KEY, KP_CHAT_KEY)." Names neither the key nor the value typed | 1 |
 | `kp config set classification.*` on a Pod without the preferences document | `preferences-missing` | "The Pod has no preferences document. Run kp init first." Nothing is written, neither in the Pod nor in the file | 1 |
 | `kp config set classification.*` on a preferences document that is no Turtle | `preferences-invalid` | "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init." | 1 |
 | `kp config set classification.*` refused by the Pod (401, 403, 404, another status), or the document sent without a version | `preferences-unwritable` | Names the status; nothing was changed | 1 |

@@ -189,20 +189,25 @@ errors, examples.
 | 5.4e Overhead: latency (median, 95th percentile) by number of items and Pods, requests per `recall`, tokens; local and hosted server | ADR-0043, 5.4b, #70 | Results recorded |
 | 5.4f Results and their limits into the report | ADR-0043, 5.4c to 5.4e | Tables and limits in `docs/report-notes.md` |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
-| 5.6 Groups (after the presentation, ADR-0038): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
+| 5.6 Groups (shown at the presentation if done by then, ADR-0064): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
-### Demo app for the presentation (in parallel, recordings for the video by 2026-11-30, presentation on 2026-12-08)
+### The app, shown live at the presentation (in parallel with phases 4 and 5, presentation on 2026-12-08)
 
-Rests on ADR-0038 (accepted 2026-11-25). Built by
-Lukas, who also takes the evaluation (ADR-0038, "Who").
+Rests on ADR-0062, ADR-0063 and ADR-0064 (proposed 2026-12-05), which
+replace the demo stage of ADR-0038 (tasks D.1 to D.3 dropped) and
+amend ADR-0028 so that the local app is built now, in parallel with the
+remaining tasks of the core prototype. The app shows what those tasks
+have built by the day (ADR-0064).
 
 | Task | Rests on | Done when |
 |---|---|---|
-| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021, ADR-0049 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
-| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038, ADR-0051 (the adapter); tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
-| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038, ADR-0051 (the reset script, prepared memories stored through `remember`); specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
+| A.0 The sequence of an owner command (the comparison of ADR-0009 first, a decision needed, the result and its errors) moved from `cli` into `owner-tool`, so that `cli` and `app` run the same steps | ADR-0027 as amended by ADR-0062, ADR-0028 | The tests of the command line pass unchanged; `cli` holds no step of an owner command of its own |
+| A.1 The package `app` and `kp app`: the server on 127.0.0.1 with token, host check and the headers of the specification (the Content-Security-Policy among them), signed in as the person, the built page served | A.0; ADR-0063; specification of the app | Tests: a request without the token is refused, one with a foreign `Host` is refused, no file outside the page's folder is served, every answer carries the policy, `kp app` signs in with the keychain credentials |
+| A.2 The interface: every offered owner command as `POST /api/command`, the same function as the command line, the same results and error codes; `GET /api/pod` and `/api/shared` | ADR-0009, ADR-0028, ADR-0063; specifications 1.5 and of the app | Tests per command against the local Solid server: the result equals the command's `--json` output; a decision needed answers `decision-needed` |
+| A.3 The chat: the memory server started over MCP stdio, the loop with the chat's model and the tools, the events, questions of the memory server as forms the model never sees | ADR-0062, ADR-0015; specifications 1.4 and of the app | Tests with a scripted model: a `remember` call stores an item, a `recall` call returns it; a question reaches the page and not the model; at most 6 rounds |
+| A.4 The page: Chat, Pod, Review, Shared with me, People, Agents, Privacy, in the design of the specification | ADR-0062, ADR-0063; specification of the app | End-to-end in a browser (Playwright): a message is remembered, a topic is shared with the review before the first reader, the reader's chat recalls it; markup and script put into an item, a reply and a name run in no view; the lint rule against writing HTML passes |
+| A.5 The stand: CSS on the presenting machine in a network of our own, passwords made at setup and kept out of the repository, `kp setup` on both laptops, the reset through the owner tool's functions with its check | ADR-0064, ADR-0021, ADR-0009 | A reset after a visitor leaves the prepared state and the check passes; no password of the stand is in the repository |
+| A.6 Run-through and the recorded fallback (issue #128) | A.1 to A.5 | A full run on both laptops; one full run recorded on 2026-12-07 |
 
 5.4a can start in phase 3; labelling needs both students. The
 measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
@@ -236,8 +241,7 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
-| The core flow live and its animation (D.2, D.2b) | The parts of task 4.1 that D.2 uses (sharing with the review before the first reader, `kp share add` and `remove`) are not on main: the specification (#192) and the library (#193) are under review, the remaining commands (#197) a draft stacked on them; the row goes when all three are merged. Everything else D.2 rests on is accepted and specified (readiness, 2026-11-29): task 4.4's library part is on main (#184), and the demo passes the Pods of others to it by hand (ADR-0004), so #182 and ADR-0055 do not block it | #94 |
-| Recording of the video (D.4) | Task 5.2 | #115 |
+| The app's Shared with me and the reader's `recall` (A.2, A.3) | Where the memory server and the app learn the Pods of others: ADR-0055 accepted and built | #182 |
 | The mark of an uncertain classification: written by `remember` (5.2), read by rule 3 in `remember`, `promote`, the review and its last step (4.1), carried by moves | The key's name and values in specification 1.1 (ADR-0059) | #115 |
 
 ## From plan to work

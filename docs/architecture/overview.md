@@ -66,12 +66,14 @@ principle is called context boundaries (`docs/glossary.md`).
 | Harness | The agent application the user works in; calls tools | The conversation and the model's context | (none towards Solid) | Reach a Pod except through the memory server |
 | Memory server | Our MCP server. Classifies, checks, writes and reads memory for one user, once per session | Nothing persistent; holds credentials of the default agent and at most one role agent while it runs | Default agent, role agent of the session | Change access; keep anything between requests; take a confirmation from the model |
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
+| App (proposed, ADR-0062, ADR-0063) | The owner tool as a local app (`kp app`): a server on 127.0.0.1 that runs the owner tool's functions for its page, and a chat that is a harness of its own, reaching memory only through the memory server | Nothing persistent; the conversation only while the window is open | The person's own WebID for the owner's actions and for reading what others share; the chat's memory server signs in as the agent | Give its page a token; pass what the person reads to the chat's model; reach memory except through the memory server |
 | Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056) | Nothing | (configured by the user) | Decide where an item goes by itself |
 
 Our components are written in TypeScript on Node.js (ADR-0026), in one
 npm workspace: the libraries `core`, `memory` and `owner-tool`, which
 run in Node and in a browser and receive an authenticated `fetch`, and
-the entry packages `memory-server` and `cli`. The memory server does
+the entry packages `memory-server` and `cli`, and `app` once ADR-0062
+is accepted. The memory server does
 not contain the code that writes ACLs (ADR-0027). Both entry packages
 sign in through a Node-only package `signin`, the one sign-in module
 of ADR-0008 (ADR-0034). Everything of ours in a Pod lies in
@@ -125,6 +127,9 @@ Agents sign in with client credentials, never through a browser
 | From | To | Interface | Decided in |
 |---|---|---|---|
 | Harness | Memory server | MCP tools `remember(content)`, `recall(query, topics)`, `promote(item, target)`; MCP elicitation for questions to the user | ADR-0012, ADR-0015 |
+| App's page | App's server | HTTP on 127.0.0.1 with the token of this start; every action an owner command of specification 1.5 (proposed) | ADR-0063 |
+| App's chat | Memory server | As a harness: MCP over stdio, the memory server a child process of the app (proposed) | ADR-0062, ADR-0022 |
+| App's chat | Chat model | OpenAI-compatible chat with tool calling; the documented one local (proposed) | ADR-0062 |
 | Memory server | Solid server | HTTP with a token of an agent WebID | ADR-0005, ADR-0008 |
 | Memory server | Classification endpoint | One LLM call per `remember` for splitting and classifying, one per fact for the check before a write | ADR-0013, ADR-0016 |
 | Owner tool | Solid server | HTTP with the person's own token; conditional writes | ADR-0009 |
@@ -173,7 +178,7 @@ flowchart LR
 
 | Stage | Contains | Decided in |
 |---|---|---|
-| Prototype | Per-user Pods, read grants per topic, memory server on existing harnesses, owner tool as CLI | ADR-0001, ADR-0012 |
+| Prototype | Per-user Pods, read grants per topic, memory server on existing harnesses, owner tool as CLI; the owner tool as a local app with a chat of its own, built in parallel (proposed) | ADR-0001, ADR-0012, ADR-0062, ADR-0063 |
 | After the prototype | Contact agent and inbox, invitations, Project Pod, URL-mode elicitation, signed messages, an index for own items | ADR-0001, ADR-0015, ADR-0017, ADR-0018, ADR-0019 |
 
 ## Open points

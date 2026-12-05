@@ -701,6 +701,27 @@ levels, worked out in ADR-0006:
   until the key is built, #210 (proposed) has specification 1.4 store a close call and an
   item written during a `classifier-mismatch` as confidence 0.
 
+- The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
+  2026-12-05, #149, #65): the product gets a chat of its own, a small
+  harness in a local app started by `kp app`, whose model chooses the
+  memory tools and reaches memory only through the memory server over
+  MCP, so that every guarantee given for harnesses (no owner action
+  through a tool, confirmation by a person, agent without
+  `acl:Control`) holds for it unchanged; the page holds no token. The
+  app was built before the core prototype was complete, a deliberate
+  change of the order ADR-0028 had set, so that the presentation shows
+  the product itself; the demo stage of ADR-0038 was dropped for it.
+  Worth explaining: a first version on 2026-12-05 ran the memory
+  library in the browser page with the agent signed in there; an
+  architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
+  and switched off the check of ADR-0039, and it was rebuilt on MCP
+  (Lukas: no second-rate version for the presentation). At the stand
+  nothing typed into the app leaves the two laptops (local model),
+  but Claude Code, shown beside it, sends its conversation and what
+  `recall` returns to Anthropic; this is said at the stand, as the
+  limitation "sharing with a person means sharing with that person's
+  tools" applies to the presenters' own harness too (ADR-0064).
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
@@ -710,6 +731,11 @@ levels, worked out in ADR-0006:
 - A `share(item, recipient)` tool: ADR-0012.
 - Always writing to the own Pod first and promoting afterwards:
   ADR-0013.
+
+- A chat in the browser page that calls the memory library directly,
+  with the agent signed in in the page: ADR-0062 (Option 4).
+- A hosted web app first, and a desktop window: ADR-0063.
+- The animated stage of the core flow: ADR-0064.
 
 ## Deviations from the proposal
 
@@ -787,6 +813,11 @@ Current list:
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
+
+- The stand at the presentation shows the app as far as the core
+  prototype is built by 2026-12-08 (ADR-0064); the project film also
+  showed teams and a role choice, which come with task 5.6 and after
+  the prototype.
 
 Remove an entry when the point is decided.
 

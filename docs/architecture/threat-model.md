@@ -32,9 +32,13 @@ read_when:
 3. **Memory server.** Runs as an agent. Receives text written by other
    people, so it is treated as possibly misled: it can read and write
    memory and cannot change access (ADR-0005).
-4. **Model and harness.** Outside our control. Their output is never
+4. **The app's page (proposed, ADR-0063).** Runs in the user's
+   browser and shows text written by others and by a model next to
+   the controls that change access. It holds no token; it reaches the
+   app's server only with the token of this start.
+5. **Model and harness.** Outside our control. Their output is never
    taken as the owner's decision (ADR-0012, ADR-0015).
-5. **Reader's side.** Software and machine of another person. The owner
+6. **Reader's side.** Software and machine of another person. The owner
    controls nothing there (ADR-0002, ADR-0012).
 
 ## Who the design protects against
@@ -61,6 +65,9 @@ read_when:
 | A stopped change leaves access half-done unnoticed | Desired state, read-back, status shown; on the next run a removal is completed and a change that gives access is asked again, except an individual grant stopped before its ACL write, which only `kp share add` completes; an individual grant is recorded with its state in the sharing record before the ACL changes | Our code (owner tool) | ADR-0009, ADR-0042, ADR-0054 |
 | The owner's agents, and whatever sees what they see (the client that shows the question, the model and its provider if the client passes the question on, a process holding an agent's credentials), learn the names of the owner's groups and which topics each reads | The list of shared topics names groups by name and individual people only as a number, never a member or a contact; the owner tool warns when a group is named; the entries stay out of tool results, errors and logs | Our code (owner tool, memory server); the owner (choice of names) | ADR-0044 |
 | A model that saw the question writes group names into an item that others read, so that readers learn the owner's groups | The hold-back rules of ADR-0014; nothing beyond them | Model; not enforceable | ADR-0044 (Limits), ADR-0014 |
+| Another web page or a rebound host name calls the app's local interface, which runs owner commands as the person | The server listens on 127.0.0.1 only, refuses a request without the token of this start or with a foreign `Host`, and sends no CORS headers | Our code (`app`) | ADR-0063 (proposed) |
+| Text from another person's memory, or from a model, runs as script in the app's page and changes access through its interface | The page writes text, never HTML; a Content-Security-Policy without inline scripts or `eval`; a lint rule and a test with markup in every view | Our code (`app`), the browser | ADR-0063 (proposed) |
+| The chat's model is steered by another person's memory into an owner action | The chat has only the memory server's tools; what the person reads in the app is never passed to the model | Our code (`app`, memory server) | ADR-0062 (proposed), ADR-0005 |
 | Two devices of the owner overwrite each other | Conditional writes | Solid server (tested on CSS 7.1.9 and 7.3.0) | ADR-0009 |
 | An expired or ended session sends the agent's requests without a token, unnoticed: it reads only what is public and takes a peer for empty, or writes anonymously where anyone may write | The signed-in fetch renews before it sends and sends nothing when it cannot | Our code (`signin`) | ADR-0008; specification 1.3 |
 | A foreign server (a peer Pod) answers 401 to make the agent sign in at the user's issuer whenever it likes, and to use up the one sign-in a minute, so that a real 401 of the own Pod is not repaired | The signed-in fetch signs in again only for a 401 from the origin of its issuer or of its WebID; any other 401 is returned as it is | Our code (`signin`) | Specification 1.3 (review of PR #184) |
@@ -84,6 +91,8 @@ These are accepted limits. Each is stated in the ADR named.
 | A session or a variable that changes the start values on the machine, a project's MCP configuration among them | The classification endpoint and model are compared with the preferences document in the Pod; on a difference every topic counts as in `always_ask`, so every item for a topic others read is held back (specification 1.4); once ADR-0059 is built, an item for a topic without readers carries its value, so the review lists it. The memory server starts only if the agent's WebID, from the token of its credentials file, lies in the Pod that `pod` names (specification 1.4), so a changed `pod` alone stops it. A changed credentials file as well points it at another Pod, which then receives every fact and can give its items as the owner's rules. The server takes its home folder from the user account, not from `HOME`, so a plain variable no longer points it at another file; on Windows `APPDATA` still decides. Whoever sets the variables or the command of an MCP server, for example through `NODE_OPTIONS`, can still run code inside it: the boundary is the harness, which asks before it starts a server from a project's configuration. The memory server does not read `webid` | ADR-0039, ADR-0005, ADR-0059 |
 | An agent, or anyone with its credentials file, that changes the stored values of an item in the owner's Pod | The owner's agents have Write on `memory/`, so they can lower `confidence`, set `releasedAt`, or remove the mark of an uncertain classification, and the item then passes the review before the first reader on that account | ADR-0059, Limits; #191 (open); the Write right: ADR-0005 |
 | Two runs of the owner tool that change access at once, for example on two devices | A topic can be readable while it is off the list of shared topics, or a reader missing from its entry, until the next run repairs it; items written in between may have been readable without a question. In the prototype the owner changes access from one device at a time | ADR-0044 |
+| Another program of the user that reads the app's token (from the browser's arguments or history) | It can call the interface as the person while the app runs; such a program can read the keychain entry anyway | ADR-0063 (proposed), ADR-0031 |
+| A hosted chat model the user chooses | It receives the conversation and every memory `recall` returns, others' memories included; the app says so before the first message; the documented setup is local | ADR-0062 (proposed) |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
