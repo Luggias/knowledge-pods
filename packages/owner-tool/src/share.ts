@@ -87,13 +87,17 @@ export interface ReviewQuestions {
     readers: string[],
   ) => Promise<Record<string, Decision>>;
   /**
-   * The items released while the review named other readers, and those
-   * readers: asked when a review not finished goes on with a reader it
-   * did not name. Without an answer an item keeps its release.
+   * The items released before the review named every reader: asked when
+   * a review not finished goes on with a reader it did not name. With
+   * `known`, `readers` are those the review named when the items were
+   * released; without, those are not known (a run stopped before the
+   * entry counted its reader) and `readers` are every reader of the
+   * topic. Without an answer an item keeps its release.
    */
   recheck?: (
     items: ReviewItem[],
     readers: string[],
+    known: boolean,
   ) => Promise<Record<string, SecondLook>>;
 }
 
@@ -916,14 +920,15 @@ const asReviewItem = (p: StoredItem): ReviewItem => ({
 
 // The second look of a review continued with another reader
 // (specification 1.5, "A review that stopped"; Lukas, 2026-11-25): the
-// items of the topic released while the review named `earlier` go to
-// `recheck`; one kept private moves to `/memory/private/` as declined
+// items of the topic released before the review named every reader go
+// to `recheck` with `readers` (see `ReviewQuestions`); one kept private moves to `/memory/private/` as declined
 // (step 3), every other keeps its release, since a release covers the
 // topic (ADR-0014). Without `recheck` nothing is asked.
 async function secondLook(
   fetchFn: typeof fetch,
   target: ShareTarget & ReviewQuestions,
-  earlier: string[],
+  readers: string[],
+  known: boolean,
   result: { keptPrivate: number },
 ): Promise<ShareStop | null> {
   if (target.recheck === undefined) return null;
@@ -931,7 +936,11 @@ async function secondLook(
   if ("status" in found) return found;
   const released = found.items.filter((s) => s.item.releasedAt !== undefined);
   if (released.length === 0) return null;
-  const answers = await target.recheck(released.map(asReviewItem), earlier);
+  const answers = await target.recheck(
+    released.map(asReviewItem),
+    readers,
+    known,
+  );
   for (const s of released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
   )) {
@@ -1066,6 +1075,9 @@ export async function shareAdd(
   // the record, or counted by no entry yet, since a run that entered the
   // grant may have stopped before the entry (specification 1.5).
   let unnamed = false;
+  // The grant is new to the record: the readers the review named before
+  // it are known then.
+  let newGrant = false;
   const entryBefore =
     listedBefore.status === "ok"
       ? listedBefore.entries.find((e) => e.topic === target.topic)
@@ -1077,11 +1089,14 @@ export async function shareAdd(
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
+    newGrant = own === undefined;
+    // `null`: the entry does not know its readers (ADR-0044).
+    const counted = entryBefore?.individual;
     unnamed =
       own === undefined ||
-      (entryBefore?.individual != null &&
-        entryBefore.individual <
-          all.filter((g) => g.topic === target.topic).length);
+      counted === null ||
+      (counted !== undefined &&
+        counted < all.filter((g) => g.topic === target.topic).length);
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1142,7 +1157,12 @@ export async function shareAdd(
   );
   const readers = ofTopic.map((g) => g.person).sort();
   const earlier = ofTopic
-    .filter((g) => !sameGrant(g, target) && g.state === "adding")
+    .filter(
+      (g) =>
+        !sameGrant(g, target) &&
+        g.state === "adding" &&
+        !before.readers.includes(g.person),
+    )
     .map((g) => g.person)
     .sort();
 
@@ -1181,7 +1201,13 @@ export async function shareAdd(
       // A review not finished that goes on with a reader it did not
       // name: a second look at what it released (specification 1.5).
       if (unnamed && earlier.length > 0) {
-        const looked = await secondLook(fetchFn, target, earlier, result);
+        const looked = await secondLook(
+          fetchFn,
+          target,
+          newGrant ? earlier : readers,
+          newGrant,
+          result,
+        );
         if (looked !== null) return looked;
       }
       const reviewed = await review(fetchFn, target, readers, result);

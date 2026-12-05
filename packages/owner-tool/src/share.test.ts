@@ -2218,19 +2218,21 @@ test("the question of a review continued with another reader names every reader 
 test("a review continued with another reader offers a second look at what was released, and keep private declines it", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);
-  const offered: { items: string[]; readers: string[] }[] = [];
+  const offered: { items: string[]; readers: string[]; known: boolean }[] = [];
 
   expect(
     await shareAdd(sessions.owner.fetch, {
       ...target(kp, bob),
       decide: () => Promise.resolve({ [open]: "release" as const }),
-      recheck: (items, readers) => {
-        offered.push({ items: items.map((i) => i.identifier), readers });
+      recheck: (items, readers, known) => {
+        offered.push({ items: items.map((i) => i.identifier), readers, known });
         return Promise.resolve({ [released]: "keep-private" as const });
       },
     }),
   ).toMatchObject({ status: "shared", keptPrivate: 1 });
-  expect(offered).toEqual([{ items: [released], readers: [amelia.person] }]);
+  expect(offered).toEqual([
+    { items: [released], readers: [amelia.person], known: true },
+  ]);
   expect(
     await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
   ).toBe(404);
@@ -2292,7 +2294,7 @@ test("the reader the review was for gets no second look when the review goes on 
 test("a continued review whose first run for the new reader stopped before its entry offers the second look on the next run", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);
-  const offered: string[][] = [];
+  const offered: { items: string[]; readers: string[]; known: boolean }[] = [];
 
   // Bob's grant is in the record, the entry does not name him yet.
   expect(
@@ -2305,13 +2307,52 @@ test("a continued review whose first run for the new reader stopped before its e
     await shareAdd(sessions.owner.fetch, {
       ...target(kp, bob),
       decide: () => Promise.resolve({ [open]: "release" as const }),
-      recheck: (items) => {
-        offered.push(items.map((i) => i.identifier));
+      recheck: (items, readers, known) => {
+        offered.push({ items: items.map((i) => i.identifier), readers, known });
         return Promise.resolve({});
       },
     }),
   ).toMatchObject({ status: "shared" });
-  expect(offered).toEqual([[released]]);
+  // Which reader the entry counted is not known: the look names all.
+  expect(offered).toEqual([
+    {
+      items: [released],
+      readers: [amelia.person, bob.person].sort(),
+      known: false,
+    },
+  ]);
+});
+
+test("a continued review that goes on for the earlier reader after the new reader's run stopped before its entry offers the look without naming who it was for", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  const offered: { items: string[]; readers: string[]; known: boolean }[] = [];
+
+  expect(
+    await shareAdd(
+      stoppingAt(sessions.owner.fetch, put("settings/shared-topics.ttl")()),
+      target(kp, bob),
+    ),
+  ).toMatchObject({ status: "stopped" });
+  // Amelia's run goes on: bob is the reader the entry does not name, so
+  // the items cannot be said to be released "while the review named bob".
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+      recheck: (items, readers, known) => {
+        offered.push({ items: items.map((i) => i.identifier), readers, known });
+        return Promise.resolve({});
+      },
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(offered).toEqual([
+    {
+      items: [released],
+      readers: [amelia.person, bob.person].sort(),
+      known: false,
+    },
+  ]);
 });
 
 test("an addition to a topic another reader reads offers no second look", async () => {

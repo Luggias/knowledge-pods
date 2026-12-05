@@ -1257,19 +1257,21 @@ const spoken = (names: string[]) =>
 
 // The second look of a review continued with another reader
 // (specification 1.5, "A review that stopped"): the items released while
-// the review named others, then in a terminal "stays released" or "keep
+// the review named others (or, when those are not known, before it named
+// every reader), then in a terminal "stays released" or "keep
 // private" for each; an empty answer leaves the item released. Without a
 // terminal the items are named and the run goes on.
 async function secondLook(
   deps: Deps,
   items: ReviewItem[],
   readers: string,
+  known: boolean,
 ): Promise<Record<string, SecondLook>> {
   const count =
     items.length === 1 ? "1 item was" : `${items.length.toString()} items were`;
   deps.err(
     [
-      `${count} released while the review named ${readers}:`,
+      `${count} released ${known ? "while" : "before"} the review named ${readers}:`,
       ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
       ...(deps.interactive
         ? []
@@ -1424,7 +1426,8 @@ async function shareAddCommand(
       owner: session.webId,
       topic,
       contact,
-      recheck: (items, readers) => secondLook(deps, items, named(readers)),
+      recheck: (items, readers, known) =>
+        secondLook(deps, items, named(readers), known),
       ...(deps.interactive
         ? {
             decide: (items: ReviewItem[], readers: string[]) =>
