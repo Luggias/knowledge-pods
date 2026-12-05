@@ -10,7 +10,9 @@
     }
   },
   "dependencies": {
+    "@knowledge-pods/memory-server": "*",
     "@knowledge-pods/owner-tool": "*",
-    "@knowledge-pods/signin": "*"
+    "@knowledge-pods/signin": "*",
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }

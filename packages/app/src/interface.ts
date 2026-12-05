@@ -26,6 +26,7 @@ import {
   SignInError,
   StartValuesError,
 } from "@knowledge-pods/signin";
+import { isLocalEndpoint, type ChatModel } from "./chat.js";
 import type { Route, RouteAnswer } from "./server.js";
 
 /** What the interface runs with: the person's sign-in, and a fetch without. */
@@ -34,6 +35,8 @@ export interface InterfaceContext {
   owner: string;
   kp: string;
   publicFetch: typeof fetch;
+  /** The chat's model, for whether it is configured. */
+  chat: ChatModel;
 }
 
 type Args = Record<string, string | boolean>;
@@ -249,6 +252,12 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
           name: me?.name ?? null,
           pod: own.pod,
           defaultAgent: me?.defaultAgent ?? null,
+          chat: {
+            configured:
+              c.chat.endpoint !== undefined && c.chat.model !== undefined,
+            local:
+              c.chat.endpoint !== undefined && isLocalEndpoint(c.chat.endpoint),
+          },
         },
       };
     },

@@ -6,7 +6,7 @@
 // --json, standard output holds one JSON object and nothing else,
 // except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
-import { startApp } from "@knowledge-pods/app";
+import { startApp, type AppStart } from "@knowledge-pods/app";
 import {
   accountLogin,
   accountLogout,
@@ -102,6 +102,8 @@ export interface Deps {
   openUrl?: (url: string) => void;
   /** Resolves when `kp app` is to stop: on an interrupt. */
   untilStopped?: () => Promise<void>;
+  /** For tests: the memory server and the model `kp app` talks to. */
+  appStart?: Pick<AppStart, "memoryTransport" | "modelFetch">;
 }
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
@@ -804,7 +806,15 @@ async function appCommand(
     owner,
     kp,
     port,
+    agent: values.agent,
+    chat: {
+      ...values.chat,
+      ...(deps.env.KP_CHAT_KEY === undefined || deps.env.KP_CHAT_KEY === ""
+        ? {}
+        : { key: deps.env.KP_CHAT_KEY }),
+    },
     publicFetch: deps.fetch,
+    ...deps.appStart,
   });
   try {
     deps.err(`The app runs at ${app.server.url}`);

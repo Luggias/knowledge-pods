@@ -18,6 +18,8 @@ export interface StartValues {
   /** The agent's credentials file (ADR-0023). */
   credentials: string;
   classification: { endpoint?: string; model?: string };
+  /** The chat's model for `kp app` (ADR-0062); its key is a variable only. */
+  chat: { endpoint?: string; model?: string };
 }
 
 /** A configuration the memory server cannot start with. */
@@ -51,6 +53,8 @@ const keys = [
   ["agent", "KP_AGENT"],
   ["classification.endpoint", "KP_CLASSIFICATION_ENDPOINT"],
   ["classification.model", "KP_CLASSIFICATION_MODEL"],
+  ["chat.endpoint", "KP_CHAT_ENDPOINT"],
+  ["chat.model", "KP_CHAT_MODEL"],
 ] as const;
 
 // The machine becomes part of a name on the server and of the names
@@ -149,7 +153,12 @@ export function readStartValues(source: StartValuesSource): StartValues {
   // The WebID, the Pod and the endpoint as the URL parser writes them,
   // the form the profile, the token, the keychain and the preferences in
   // the Pod use; a value that is no URL is left for the reader to report.
-  for (const key of ["webid", "pod", "classification.endpoint"] as const) {
+  for (const key of [
+    "webid",
+    "pod",
+    "classification.endpoint",
+    "chat.endpoint",
+  ] as const) {
     const value = values[key];
     if (value !== undefined && URL.canParse(value))
       values[key] = new URL(value).href;
@@ -180,6 +189,14 @@ export function readStartValues(source: StartValuesSource): StartValues {
       ...(values["classification.model"] === undefined
         ? {}
         : { model: values["classification.model"] }),
+    },
+    chat: {
+      ...(values["chat.endpoint"] === undefined
+        ? {}
+        : { endpoint: values["chat.endpoint"] }),
+      ...(values["chat.model"] === undefined
+        ? {}
+        : { model: values["chat.model"] }),
     },
   };
 }
@@ -218,6 +235,8 @@ export const startValueKeys = [
   "agent",
   "classification.endpoint",
   "classification.model",
+  "chat.endpoint",
+  "chat.model",
   "machine",
 ] as const;
 export type StartValueKey = (typeof startValueKeys)[number];
@@ -228,6 +247,8 @@ const variableOf: Record<StartValueKey, string | null> = {
   agent: "KP_AGENT",
   "classification.endpoint": "KP_CLASSIFICATION_ENDPOINT",
   "classification.model": "KP_CLASSIFICATION_MODEL",
+  "chat.endpoint": "KP_CHAT_ENDPOINT",
+  "chat.model": "KP_CHAT_MODEL",
   machine: null,
 };
 
@@ -240,6 +261,7 @@ const addressName = {
   webid: "The WebID",
   pod: "The Pod",
   "classification.endpoint": "The classification endpoint",
+  "chat.endpoint": "The chat's endpoint",
 } as const;
 
 /**
@@ -318,6 +340,8 @@ export function describeStartValues(source: StartValuesSource): {
     agent: used.agent,
     "classification.endpoint": used.classification.endpoint,
     "classification.model": used.classification.model,
+    "chat.endpoint": used.chat.endpoint,
+    "chat.model": used.chat.model,
     machine: used.machine,
   };
   const values: StartValueReport[] = startValueKeys.map((key) => {
@@ -335,7 +359,7 @@ export function describeStartValues(source: StartValuesSource): {
     if (
       from !== "missing" &&
       value !== undefined &&
-      key === "classification.model"
+      (key === "classification.model" || key === "chat.model")
     ) {
       try {
         checkStartValue(key, value);
@@ -346,7 +370,10 @@ export function describeStartValues(source: StartValuesSource): {
     if (
       from !== "missing" &&
       value !== undefined &&
-      (key === "webid" || key === "pod" || key === "classification.endpoint")
+      (key === "webid" ||
+        key === "pod" ||
+        key === "classification.endpoint" ||
+        key === "chat.endpoint")
     ) {
       try {
         checkAddress(key, value);
@@ -365,6 +392,12 @@ export function describeStartValues(source: StartValuesSource): {
     key: null,
     variable: "KP_CLASSIFICATION_KEY",
     from: set("KP_CLASSIFICATION_KEY") ? "variable" : "missing",
+    value: null,
+  });
+  values.push({
+    key: null,
+    variable: "KP_CHAT_KEY",
+    from: set("KP_CHAT_KEY") ? "variable" : "missing",
     value: null,
   });
   return { file: path, values };
@@ -422,6 +455,7 @@ export function checkStartValue(key: string, value: string): string {
     case "webid":
     case "pod":
     case "classification.endpoint":
+    case "chat.endpoint":
       return checkAddress(key, value);
     case "agent":
       if (!localName.test(value) || reserved.test(value))
@@ -433,7 +467,8 @@ export function checkStartValue(key: string, value: string): string {
       if (!uuid.test(value))
         throw new StartValuesError("The machine is no UUID.");
       return value;
-    case "classification.model": {
+    case "classification.model":
+    case "chat.model": {
       const model = value.trim();
       if (model === "" || control.test(model))
         throw new StartValuesError(

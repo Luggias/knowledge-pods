@@ -5,6 +5,7 @@
 // the keychain is a test double, as CI has none.
 import { expect, inject, test } from "vitest";
 import { freePort } from "../../../test/free-port.js";
+import { fakeMemoryServer } from "../../../test/fake-memory-server.js";
 import { localServer } from "../../../test/local-server.js";
 import {
   accountLogin,
@@ -1220,8 +1221,11 @@ test("kp config show names every start value and where it comes from", async () 
     ["agent", "default"],
     ["classification.endpoint", "missing"],
     ["classification.model", "file"],
+    ["chat.endpoint", "missing"],
+    ["chat.model", "missing"],
     ["machine", "missing"],
     ["KP_CLASSIFICATION_KEY", "variable"],
+    ["KP_CHAT_KEY", "missing"],
   ]);
   expect(h.out.join("\n")).not.toContain("k-123");
 
@@ -2593,6 +2597,7 @@ test("kp app signs in with the keychain credentials, serves the page and the int
   const port = await freePort();
   const opened: string[] = [];
   const seen: { page?: Response; without?: number; withToken?: number } = {};
+  h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
   h.deps.openUrl = (url) => opened.push(url);
   h.deps.untilStopped = async () => {
     const url = (
@@ -2631,6 +2636,7 @@ test("kp app signs in with the keychain credentials, serves the page and the int
 test("kp app --no-open opens nothing, and a port in use stops it", async () => {
   const h = await ownerWithPod();
   const opened: string[] = [];
+  h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
   h.deps.openUrl = (url) => opened.push(url);
   h.deps.untilStopped = () => Promise.resolve();
   const port = await freePort();
@@ -2652,11 +2658,13 @@ test("kp app --no-open opens nothing, and a port in use stops it", async () => {
 
 test("kp app without the owner's sign-in, or on a Pod not set up, does not start", async () => {
   const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
   h.deps.untilStopped = () => Promise.resolve();
   expect(await run(["app", "--no-open"], h.deps)).toBe(1);
   expect(h.err.at(-1)).toContain("Not signed in as the owner");
 
   const bare = await ownerWithPod({ init: false });
+  bare.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
   bare.deps.untilStopped = () => Promise.resolve();
   expect(await run(["app", "--no-open"], bare.deps)).toBe(1);
   expect(bare.err.at(-1)).toContain("Run `kp init`");
@@ -2674,6 +2682,7 @@ type Call = (
 // the token, until `body` is done.
 async function withApp(h: Harness, body: (call: Call) => Promise<void>) {
   const port = await freePort();
+  h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
   // Set by the callback, so it is read through an object.
   const outcome: { failed?: Error } = {};
   h.deps.untilStopped = async () => {
@@ -2805,6 +2814,7 @@ test("the app adds a contact, and answers a failure with the command line's code
         name: null,
         pod: podOf(h).replace(/\/?$/, "/"),
         defaultAgent: null,
+        chat: { configured: false, local: false },
       },
     });
     // No default agent: nothing is read from others.

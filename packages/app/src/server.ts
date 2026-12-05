@@ -19,7 +19,19 @@ export interface RouteAnswer {
 }
 
 /** A request of the interface, by `"<METHOD> <path>"`; gets the JSON sent. */
-export type Route = (body: unknown) => Promise<RouteAnswer>;
+/**
+ * An answer as a stream of events in the format of server-sent events
+ * (the chat): `events` sends them until it resolves; `signal` aborts
+ * when the page goes away.
+ */
+export interface StreamAnswer {
+  events: (
+    send: (event: string, data: unknown) => void,
+    signal: AbortSignal,
+  ) => Promise<void>;
+}
+
+export type Route = (body: unknown) => Promise<RouteAnswer | StreamAnswer>;
 
 export interface AppServerOptions {
   /** 0 picks a free port (for tests). */
@@ -111,6 +123,26 @@ function sendJson(response: ServerResponse, status: number, body: unknown) {
 
 const error = (code: string, message: string) => ({ error: { code, message } });
 
+async function stream(response: ServerResponse, answer: StreamAnswer) {
+  response.writeHead(200, {
+    ...baseHeaders,
+    "content-type": "text/event-stream",
+    "cache-control": "no-store",
+  });
+  const gone = new AbortController();
+  response.on("close", () => gone.abort());
+  // One line of JSON per event: JSON holds no line break of its own.
+  const send = (event: string, data: unknown) => {
+    if (!gone.signal.aborted)
+      response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  try {
+    await answer.events(send, gone.signal);
+  } finally {
+    response.end();
+  }
+}
+
 // The body, at most `maxBody` bytes; null when it is larger.
 async function readBody(request: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = [];
@@ -172,6 +204,7 @@ export async function startAppServer(
       }
     }
     const answer = await route(body);
+    if ("events" in answer) return stream(response, answer);
     sendJson(response, answer.status, answer.body);
   }
 
