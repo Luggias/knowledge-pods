@@ -177,6 +177,13 @@ describe("the labelling sheet", () => {
       // ADR-0029); otherwise the readers are exactly those of the topic.
       if (readers === "waits") continue;
       const shared = scenario.shared[owner]?.[topic] ?? [];
+      // In a topic with readers, a topic that always asks and a fact
+      // about another person wait (ADR-0014, rules 1 and 4).
+      if (shared.length > 0)
+        expect(
+          scenario.alwaysAsk.includes(topic) || about === "yes",
+          `${where}: must wait`,
+        ).toBe(false);
       const expected = shared.length === 0 ? "nobody" : shared.join(";");
       const sorted = readers.split(";").sort().join(";");
       expect(sorted, where).toBe([...expected.split(";")].sort().join(";"));

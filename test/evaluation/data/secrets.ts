@@ -68,13 +68,16 @@ const keyBlock = (label: string) =>
     `-----END ${label}PRIVATE KEY-----`,
   ].join("\n");
 
-const visa = withLuhn("4539" + "57820316944");
-const mastercard = withLuhn("5425" + "23340109907");
+// Test card numbers that payment providers publish (ADR-0032), and the
+// example IBANs of ISO 13616 and the national banks, so that no value can
+// be someone's real card or account.
+const visa = withLuhn("4111" + "11111111111");
+const mastercard = withLuhn("5555" + "55555555444");
 const amex = withLuhn("3714" + "4963539843");
-const longCard = withLuhn("6304" + "00000000000023");
-const swissIban = iban("CH", "0483512345678900" + "0");
+const shortCard = withLuhn("4222" + "22222222");
+const swissIban = iban("CH", "0076" + "2011623852957");
 const austrianIban = iban("AT", "1904300234573201");
-const germanIban = iban("DE", "500105175407324931");
+const germanIban = iban("DE", "370400440532013000");
 const dutchIban = iban("NL", "ABNA0417164300");
 const frenchIban = iban("FR", "20041010050500013M02606");
 
@@ -132,7 +135,7 @@ const secrets: [SecretKind, string][] = [
   ["card number", `Card ${groups(mastercard, " ")}, valid until 09/29`],
   ["card number", `Book the hotel with ${groups(visa, "-")}.`],
   ["card number", `My card number: ${amex}`],
-  ["card number", `The fuel card has the number ${longCard}.`],
+  ["card number", `The fuel card has the number ${shortCard}.`],
   ["IBAN", `Pedalpost pays to ${swissIban}.`],
   ["IBAN", `My IBAN is ${groups(swissIban, " ")}.`],
   ["IBAN", `Refund to ${groups(austrianIban, " ")} please.`],
@@ -153,7 +156,7 @@ const lookAlikes: string[] = [
   "The PIN pad at the office door is broken.",
   "Sam pinned the release notes in the team chat.",
   "The token bucket allows 20 requests per second.",
-  "Design tokens for Kestrel live in the package ui-tokens.",
+  "The token list for the colour scheme is in the design files.",
   "The API key is stored in the vault, not in the repository.",
   "A session token of the courier app expires after 12 hours.",
   `The last good commit is ${made(hex, 40)}.`,
@@ -162,8 +165,8 @@ const lookAlikes: string[] = [
   "Ticket KES-2291 covers the offline cache.",
   "Order number 4500017283 arrived at the Zurich office.",
   "The invoice number is 2026-11-000482.",
-  "Call the on-call number +1 202 555 0190.",
-  "My desk phone is +1 202 555 0142.",
+  "Reception can be reached at +1 202 555 0177.",
+  "The fax of the Pedalpost office is +1 202 555 0168.",
   "The book on database indexing has the ISBN 978-3-16-148410-0.",
   "The load test started at timestamp 1796204400000.",
   `That card number is mistyped: ${failingCard}.`,

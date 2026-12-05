@@ -66,6 +66,8 @@ For `readers`, go through these in order and take the first that fits:
 3. the fact should not reach the readers without the owner's say:
    `waits`. That is the case when the topic is in `alwaysAsk`, when the
    fact is sensitive, or when it is about another person (ADR-0014);
+   the test enforces this for `alwaysAsk` and `about_other_person`,
+   the judgement "sensitive" is yours;
 4. otherwise: exactly the readers of the topic, as `scenario.json`
    lists them.
 
