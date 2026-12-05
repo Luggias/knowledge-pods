@@ -168,6 +168,7 @@ describe("classify", () => {
     const other = {
       ...validFact,
       content: "Lena takes over the frontend from Monday.",
+      tags: ["frontend"],
     };
 
     const facts = await classify(returning({ facts: [broken, other] }), two);
@@ -182,7 +183,9 @@ describe("classify", () => {
     const tags = Array.from({ length: 10 }, (_, i) =>
       `${String(i)}`.padEnd(40, "t"),
     );
-    const sentence = `${"c".repeat(7999)}.`;
+    // The tags are words of the fact, so that they are kept.
+    const words = tags.join(" ");
+    const sentence = `${words} ${"c".repeat(7998 - words.length)}.`;
     const atBounds = Array.from({ length: 20 }, () => ({
       ...validFact,
       content: sentence,
@@ -303,6 +306,7 @@ describe("classify: the facts found in the content (steps 4 and 5)", () => {
   const lena = {
     ...validFact,
     content: "Lena takes over the frontend from Monday.",
+    tags: ["frontend"],
   };
 
   it("stores a found fact in the words of the content", async () => {
@@ -413,6 +417,44 @@ it("returns at most 41 facts: 20 found and the 21 runs around them", async () =>
   expect(facts.filter((fact) => fact.uncertain === "left-out")).toHaveLength(
     21,
   );
+});
+
+describe("classify: the tags of a found fact", () => {
+  it("keeps a tag only when each of its words is a word of the fact", async () => {
+    const facts = await classify(
+      returning({
+        facts: [
+          {
+            ...validFact,
+            content: "We ship Friday.",
+            tags: ["ship", "Friday", "ship-friday", "lea-cancer", "date", "!!"],
+          },
+          {
+            ...validFact,
+            content: "Lea has cancer.",
+            sensitivity: "high",
+          },
+        ],
+      }),
+      { ...input, content: "We ship Friday. Lea has cancer." },
+    );
+
+    expect(facts.map((fact) => fact.tags)).toEqual([
+      ["ship", "Friday", "ship-friday"],
+      [],
+    ]);
+  });
+
+  it("compares a tag normalised, as the facts", async () => {
+    const facts = await classify(
+      returning({
+        facts: [{ ...validFact, tags: ["RELEASE", "\uFF2Darch", "3 march"] }],
+      }),
+      input,
+    );
+
+    expect(facts[0]?.tags).toEqual(["RELEASE", "\uFF2Darch", "3 march"]);
+  });
 });
 
 describe("classify: a close call (step 6)", () => {

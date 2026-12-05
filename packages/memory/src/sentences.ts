@@ -38,6 +38,9 @@ const lineBreak = /[\n\r\u0085\u2028\u2029]/u;
 const marker = /^(?:[-*\u2022]|\d+[.)])\s/u;
 const letterOrDigit = /[\p{L}\p{N}]/u;
 
+// What may close a quote or a bracket after the end sign of a sentence.
+const closing = /["')\]}\u2019\u201D\u00BB]/u;
+
 /** Whether the word right before `index` keeps a sentence open. */
 function keepsOpen(content: string, index: number): boolean {
   let start = index;
@@ -61,11 +64,12 @@ function lineAt(content: string, start: number): string {
 }
 
 /**
- * Cuts `content` into sentences as it stands: after `.`, `!` or `?`
- * followed by white space or the end, except after a number, a single
- * letter or a word of the list; and at a line break where the line ends
- * with `.`, `!`, `?` or `:`, an empty line follows, or the next line
- * begins with a list marker.
+ * Cuts `content` into sentences as it stands: after `.`, `!` or `?`,
+ * and any closing quotes or brackets right after it, followed by white
+ * space or the end, except a dot after a number, a single letter or a
+ * word of the list; and at a line break where the line ends with `.`,
+ * `!`, `?` or `:`, an empty line follows, or the next line begins with
+ * a list marker.
  */
 export function sentences(content: string): Sentence[] {
   const cuts: number[] = [];
@@ -73,9 +77,14 @@ export function sentences(content: string): Sentence[] {
   for (let i = 0; i < content.length; i += 1) {
     const char = content.charAt(i);
     if (/[.!?]/.test(char)) {
-      const next = content.charAt(i + 1);
-      if ((next === "" || space.test(next)) && !keepsOpen(content, i))
-        cuts.push(i + 1);
+      let end = i + 1;
+      while (closing.test(content.charAt(end))) end += 1;
+      const next = content.charAt(end);
+      if (
+        (next === "" || space.test(next)) &&
+        (char !== "." || !keepsOpen(content, i))
+      )
+        cuts.push(end);
     } else if (lineBreak.test(char)) {
       const line = content.slice(lineStart, i).trimEnd();
       // \r\n is one line break.
@@ -130,6 +139,12 @@ const withoutEnd = (text: string) => text.replace(/[\s.!;:,]+$/u, "");
  */
 export const normalise = (text: string): string =>
   withoutEnd(withoutMarker(core(text)));
+
+/** The words of a text, compared as `normalise` compares. */
+export const wordsOf = (text: string): string[] =>
+  core(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "");
 
 /** A run of sentences: its words as they stand in the content, and where. */
 export interface Run {

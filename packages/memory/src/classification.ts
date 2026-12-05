@@ -4,7 +4,7 @@
 // classification"; ADR-0013, ADR-0014, ADR-0045, ADR-0046 and ADR-0059.
 import { isTopicIdentifier } from "@knowledge-pods/core";
 import { z } from "zod";
-import { cover } from "./sentences.js";
+import { cover, wordsOf } from "./sentences.js";
 
 /** A topic the classification may choose (specification 1.2). */
 export interface TopicOffer {
@@ -186,8 +186,19 @@ export async function classify(
   const kept: { start: number; fact: ClassifiedFact }[] = [];
   found.forEach((run, index) => {
     const fact = checked[index];
-    if (run !== null && fact !== undefined)
-      kept.push({ start: run.start, fact: { ...fact, content: run.content } });
+    if (run === null || fact === undefined) return;
+    // A tag is the model's own words: kept only when each of its words
+    // is a word of the fact as stored, so that it cannot carry what was
+    // held back to the readers of the topic.
+    const words = new Set(wordsOf(run.content));
+    const tags = fact.tags.filter((tag) => {
+      const own = wordsOf(tag);
+      return own.length > 0 && own.every((word) => words.has(word));
+    });
+    kept.push({
+      start: run.start,
+      fact: { ...fact, content: run.content, tags },
+    });
   });
   if (kept.length === 0) return [cautiousFact(input.content, "not-in-content")];
   for (const run of rest)
@@ -204,7 +215,8 @@ export async function classify(
 /**
  * The placeholder of task 3.2, which the model of task 5.2 replaced in
  * the memory server: it never answers, so every content is held back
- * as one fact without a topic. The demo's preparation still uses it.
+ * as one fact without a topic. The demo's preparation still passes
+ * it, with a mismatch, so it is never called.
  */
 export const placeholderClassifier: Classifier = () =>
   Promise.resolve(undefined);

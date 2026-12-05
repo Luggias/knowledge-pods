@@ -22,6 +22,30 @@ describe("sentences", () => {
     ]);
   });
 
+  it("lets a number or a single letter keep only a dot open, not ! or ?", () => {
+    expect(cut("Is it 3? Yes. Did you mean A? No! We go.")).toEqual([
+      "Is it 3?",
+      "Yes.",
+      "Did you mean A?",
+      "No!",
+      "We go.",
+    ]);
+  });
+
+  it("cuts after a closing quote or bracket that follows the end sign", () => {
+    expect(
+      cut(
+        'He said "stop." Then he left. (It was late.) She said \u201Cgo!\u201D Fine.',
+      ),
+    ).toEqual([
+      'He said "stop."',
+      "Then he left.",
+      "(It was late.)",
+      "She said \u201Cgo!\u201D",
+      "Fine.",
+    ]);
+  });
+
   it("cuts after a contraction, whose last letter is no word of its own", () => {
     expect(cut("We can't. Lea agrees. It\u2019s late. Go.")).toEqual([
       "We can't.",

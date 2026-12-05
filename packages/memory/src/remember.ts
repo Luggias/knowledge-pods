@@ -196,22 +196,33 @@ export async function remember(
   }
   if (privacyRead !== null && privacy.status !== "ok")
     warnings.push("privacy-unusable");
-  // Every text the classification returns is checked: the content of
-  // every fact as the model wrote it, each tag and the tags together,
-  // and a proposed topic, which reaches the result.
+  // Every text the classification returns is checked: the content and
+  // the tags of every fact as the model wrote them and as they are
+  // stored, each tag and the tags together, and a proposed topic, which
+  // reaches the result.
   const said = answers.flatMap((answer) => {
     const list: unknown = (answer as { facts?: unknown } | null)?.facts;
-    return Array.isArray(list)
-      ? list.map(
-          (fact: unknown) => (fact as { content?: unknown } | null)?.content,
-        )
-      : [];
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((fact: unknown) => {
+      const { content: text, tags } = (fact ?? {}) as {
+        content?: unknown;
+        tags?: unknown;
+      };
+      const words = Array.isArray(tags)
+        ? tags.filter((tag): tag is string => typeof tag === "string")
+        : [];
+      return [
+        typeof text === "string" ? text : "",
+        ...words,
+        words.join(" "),
+        words.join(""),
+      ];
+    });
   });
-  for (const text of said)
-    if (typeof text === "string") {
-      const joined = findSecret(text);
-      if (joined !== null) return secretFound(joined);
-    }
+  for (const text of said) {
+    const joined = findSecret(text);
+    if (joined !== null) return secretFound(joined);
+  }
   for (const fact of facts) {
     const texts = [
       fact.content,

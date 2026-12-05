@@ -224,11 +224,11 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    `topic-list-unreadable` for a content held back whole without a
    call (user settings; step 2).
    Then every text the classification returned is checked for secrets
-   once more: the `content` of every fact, as the model wrote it
-   (a fact is stored in the words of `content`, step 4 of the check,
-   but a key the model joined shows that the content holds one) and
-   as it is stored, each tag and the tags
-   together with and without spaces, and a proposed topic, since a model may join what step 1
+   once more: the `content` of every fact and its tags, each tag and
+   the tags together with and without spaces, as the model wrote them
+   (a fact is stored in the words of `content` and keeps only some of
+   its tags, step 4 of the check, but a key the model joined shows
+   that the content holds one) and as they are stored, and a proposed topic, since a model may join what step 1
    saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
@@ -365,7 +365,7 @@ Output, as the classifier returns it:
 | `secondTopic` | Optional: null, or the identifier of another topic of `topics` that fits the fact about as well as `topic`, a close call (ADR-0013). Read only on a fact whose values are valid and whose `topic` is not null (step 6 of the check). **Proposed** (task 5.2, Open points) |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not on the topic list, offered or not: a topic with a pending rename is not offered but exists; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content` |
+| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content`. Of a found fact only the tags are kept each of whose words is a word of the fact as stored, compared as in step 4 (words: runs of letters and digits); the others are dropped without failing the fact (step 4) |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
@@ -395,15 +395,22 @@ The check, in this order:
    out of a sentence can lose a "not" or an "if". So every fact must
    be one or more whole sentences of `content`, word for word.
    - `content` is cut into sentences as it stands: after `.`, `!` or
-     `?` followed by white space or the end, except after a number
-     (`3.`, `5. Dezember`), a single letter (`A.`, the parts of
-     `z. B.`, `d. h.`, `e.g.`) or a word of a fixed list of
+     `?`, and any closing quotes or brackets right after it (`"`, `'`,
+     `’`, `”`, `»`, `)`, `]`, `}`), followed by white space or the end;
+     a dot does not end a sentence after a number (`3.`, `5. Dezember`),
+     a single letter (`A.`, the parts of `z. B.`, `d. h.`, `e.g.`; not
+     the last letter of a contraction such as `can't.`) or a word of a
+     fixed list of
      abbreviations, compared without case: `bzw`, `ca`, `dr`, `etc`,
      `evtl`, `fr`, `ggf`, `hr`, `inkl`, `mr`, `mrs`, `ms`, `nr`, `prof`,
      `st`, `usw`, `vgl`, `vs`. Any other word ends the sentence, a short
      one too: "We are in. Lea agrees." are two sentences (review of
      Lukas; a rule "a word of at most three letters" kept them as one,
      so neither fact of the answer was found and both were held back).
+     `!` and `?` end a sentence after any word, so "Is it 3? Yes." are
+     two (Lukas, 2026-12-05, from the first agent review; read
+     literally, the exceptions held back correct facts after a number
+     or a closing quote).
      A sentence that ends in a single letter (`option A.`) stays joined
      to the next one, which only holds more back. And at a
      line break (`\n`, `\r`, U+0085, U+2028, U+2029) only where the
@@ -425,7 +432,13 @@ The check, in this order:
      found either.
      A found fact is stored in the words of the run as they stand in
      `content`, never in the model's, so that no character the model
-     added (an invisible one among them) is stored.
+     added (an invisible one among them) is stored. Its tags are the
+     model's own words: a tag is kept only when each of its words is a
+     word of the fact as stored, so that a tag cannot carry what was
+     held back, a word of another sentence among it, to the readers of
+     the topic (Lukas, 2026-12-05, from the first agent review;
+     alternatives: no tags from the model at all; the risk as a Limit
+     only).
 5. **Sentences not covered.** If no fact is found, the whole `content`
    becomes one fact with the cautious values, as in step 2 (reason
    `not-in-content`). Otherwise every run of neighbouring sentences
@@ -475,7 +488,8 @@ classifier's output, which may repeat the content.
 
 The placeholder classifier never answers, so every call of
 `remember` with it holds back its whole content as one fact (task
-3.2, ADR-0014, ADR-0038); the demo's preparation still uses it.
+3.2, ADR-0014, ADR-0038). The demo's preparation still passes it,
+with a mismatch, so it is never called.
 
 ### The call of a model (task 5.2, ADR-0056)
 
@@ -517,6 +531,13 @@ never to be followed.
   counts as no answer, so with the one retry the classification of a
   `remember` waits at most about four minutes before it holds the
   content back (the check before a write of task 5.3 comes on top).
+  Limit: a client that gives up before then, many after 60 seconds,
+  and calls `remember` again gets the facts written twice, since the
+  first call still writes; the check before a write of task 5.3 closes
+  this (Lukas, 2026-12-05, from the first agent review; alternatives:
+  one limit of 60 seconds for both attempts, which leaves the local
+  `qwen3:14b`, 25 to 45 seconds per call, rarely room for the retry;
+  writing nothing after the client cancelled the call).
 - **A size bound.** The answer is read as it arrives and at most
   1,048,576 bytes of it; a longer answer is aborted and counts as no
   answer. The facts repeat `content` (8000 characters at most), and
