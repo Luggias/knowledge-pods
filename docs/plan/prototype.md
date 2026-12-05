@@ -199,10 +199,19 @@ amend ADR-0028 so that the local app is built now, in parallel with the
 remaining tasks of the core prototype. The app shows what those tasks
 have built by the day (ADR-0064).
 
+Order: A.0, then the source list of ADR-0055 (#182), A.1 to A.3, task
+3.4, O.1 to O.4, A.4 to A.6. The owner commands O.1 to O.4 are those
+of specification 1.5 that the app's views need and no earlier task
+builds; a view offers an action once its command is built (ADR-0064).
+
 | Task | Rests on | Done when |
 |---|---|---|
 | A.0 The sequence of an owner command (the comparison of ADR-0009 first, a decision needed, the result and its errors) moved from `cli` into `owner-tool`, so that `cli` and `app` run the same steps | ADR-0027 as amended by ADR-0062, ADR-0028 | The tests of the command line pass unchanged; `cli` holds no step of an owner command of its own |
 | A.1 The package `app` and `kp app`: the server on 127.0.0.1 with token, host check and the headers of the specification (the Content-Security-Policy among them), signed in as the person, the built page served | A.0; ADR-0063; specification of the app | Tests: a request without the token is refused, one with a foreign `Host` is refused, no file outside the page's folder is served, every answer carries the policy, `kp app` signs in with the keychain credentials |
+| O.1 The reading owner commands: `kp item list`, `kp item show`, `kp share list`, `kp topic list`, `kp agent list` | A.0; ADR-0009, ADR-0016; specification 1.5 | Tests per command against the local Solid server; the `--json` output in the form of the specification; a superseded item is not listed |
+| O.2 The item commands: `kp item move`, `kp item assign-topic`, `kp item withdraw`, `kp item delete` | O.1; ADR-0013, ADR-0014, ADR-0016; specification 1.5 | Tests per command, with the stops and errors of the specification; a move into a shared topic asks as the review does |
+| O.3 `kp topic rename`, `kp topic remove`, `kp contact remove` | O.1; ADR-0002, ADR-0007, ADR-0009; specification 1.5 | Tests per command; a topic with readers or items is refused as the specification says; a stopped rename is completed on the next run |
+| O.4 `kp privacy show`, `kp privacy edit`, `kp privacy ask add`, `kp privacy threshold` | O.1; ADR-0010, ADR-0024; specification 1.5 | Tests per command; a file that is not valid is not written and the error names what is wrong |
 | A.2 The interface: every offered owner command as `POST /api/command`, the same function as the command line, the same results and error codes; `GET /api/pod` and `/api/shared` | ADR-0009, ADR-0028, ADR-0063; specifications 1.5 and of the app | Tests per command against the local Solid server: the result equals the command's `--json` output; a decision needed answers `decision-needed` |
 | A.3 The chat: the memory server started over MCP stdio, the loop with the chat's model and the tools, the events, questions of the memory server as forms the model never sees | ADR-0062, ADR-0015; specifications 1.4 and of the app | Tests with a scripted model: a `remember` call stores an item, a `recall` call returns it; a question reaches the page and not the model; at most 6 rounds |
 | A.4 The page: Chat, Pod, Review, Shared with me, People, Agents, Privacy, in the design of the specification | ADR-0062, ADR-0063; specification of the app | End-to-end in a browser (Playwright): a message is remembered, a topic is shared with the review before the first reader, the reader's chat recalls it; markup and script put into an item, a reply and a name run in no view; the lint rule against writing HTML passes |
