@@ -149,6 +149,11 @@ While the two differ, no model is called (option A, decided by both;
 Open points): `remember` holds the whole `content` back as one item,
 as when the endpoint does not answer, so neither the content nor the
 key leaves the machine.
+The comparison runs only when the memory server starts: after `kp
+config set classification.endpoint` or `classification.model`, the
+harness must restart the memory server before a model is called; the
+command says so (alternative: read the preferences document again on
+every `remember`, one more request per call; later).
 
 ## `remember`
 
