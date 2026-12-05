@@ -578,6 +578,103 @@ test("what one Pod leaves of its part goes to another Pod's item that did not fi
   expect(output.omitted).toBe(0);
 });
 
+test("each Pod gets an equal part of returnAllUpTo: one Pod's many items do not make another Pod's few items searched away", async () => {
+  const many = await ownerPod();
+  const few = await ownerPod(member, memberId, "member");
+  for (let i = 0; i < 3; i++)
+    await store(owner, many.memory, "project-x", {
+      content: `The pipeline deploys ${i}.`,
+    });
+  // No word of the query: the search would not return it.
+  const quiet = await store(member, few.memory, "project-x", {
+    content: "Lunch is at noon.",
+  });
+  await many.share(["project-x"]);
+  await few.share(["project-x"]);
+
+  // 4 items are more than 3; each of the two Pods has a part of 1, so
+  // the Pod with 3 is searched and the Pod with 1 gives all of its own.
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: many.pod },
+      { owner: memberId, pod: few.pod },
+    ],
+    { query: "pipeline" },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 3 } },
+  );
+
+  expect(output.others.map(({ items }) => items.length)).toEqual([3, 1]);
+  expect(output.others[1]?.items[0]?.identifier).toBe(quiet);
+});
+
+test("three Pods share the characters rounded down, and the second round goes in the order the Pods were given", async () => {
+  const first = await ownerPod();
+  const second = await ownerPod(member, memberId, "member");
+  const third = await ownerPod();
+  // A part is 1000 / 3 = 333. The 450 of the first two do not fit it;
+  // the 200 of the third does. 800 are left for the second round: the
+  // first Pod's 450 fits, the second Pod's then does not.
+  const a = await store(owner, first.memory, "project-x", {
+    content: "a".repeat(450),
+  });
+  await store(member, second.memory, "project-x", {
+    content: "b".repeat(450),
+  });
+  const c = await store(owner, third.memory, "project-x", {
+    content: "c".repeat(200),
+  });
+  await first.share(["project-x"]);
+  await second.share(["project-x"]);
+  await third.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: first.pod },
+      { owner: memberId, pod: second.pod },
+      { owner: ownerId, pod: third.pod },
+    ],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(
+    output.others.map(({ pod, items }) => [
+      pod,
+      items.map((item) => item.identifier),
+    ]),
+  ).toEqual([
+    [first.pod, [a]],
+    [third.pod, [c]],
+  ]);
+  expect(output.omitted).toBe(1);
+});
+
+test("an own item omitted with five characters or fewer left omits every item of others too, and nothing is cut", async () => {
+  const memory = ownMemory();
+  const theirs = await ownerPod();
+  await store(reader, memory, "work", {
+    content: "a".repeat(995),
+    "prov:generatedAtTime": "2026-11-21T09:30:00Z",
+  });
+  await store(reader, memory, "work", { content: "b".repeat(10) });
+  await store(owner, theirs.memory, "project-x", { content: "Short." });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(output.own.facts).toHaveLength(1);
+  expect(output.others).toEqual([]);
+  expect(output.omitted).toBe(2);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
 test("once an own item is cut, every item of others is omitted and none is cut", async () => {
   const memory = ownMemory();
   const theirs = await ownerPod();

@@ -696,11 +696,14 @@ Selection:
   them, ordered by relevance, then date (ADR-0012).
 - The items of others are selected the same way, among themselves and
   after the own ones: all of them when they number at most
-  `recall.returnAllUpTo`, else at most `limit` by the search. Each Pod
-  is ranked on its own, and the Pods take turns, in the order they
-  were given: the best item of each, then the next of each, until
-  `limit`, so that one contact's words or dates cannot push out
-  another contact's items. So
+  `recall.returnAllUpTo`, else at most `limit`. Then each Pod with
+  items gets an equal part of `recall.returnAllUpTo`, rounded down: a
+  Pod with at most that many items gives all of them, newest first,
+  and a Pod with more is searched (Lukas, 2026-12-05, review of #223).
+  Each Pod is ranked on its own, and the Pods take turns, in the order
+  they were given: the best item of each, then the next of each, until
+  `limit`, so that one contact's words, dates or number of items
+  cannot push out another contact's items. So
   `limit` holds for the own items and for the items of others each: a
   result can hold up to twice `limit` items besides the rules. What the
   Pod of someone else holds, and the dates and words its owner chose,
@@ -717,10 +720,11 @@ Selection:
 - The items of others share the characters the own items left, and
   none of them is ever cut (#220; Amelia's review of #223, Lukas,
   2026-12-05). Each Pod with selected items first gets an equal part
-  of them, rounded down: its items, in their turns, are added while
-  they fit what is left of its part. Then the characters no Pod used
-  go to the items that did not fit their Pod's part, in the same
-  order, while they fit. Every item that fits neither is counted as
+  of them, rounded down: of its items, in their turns, each one that
+  fits what is left of its part is added, and the next is still tried.
+  Then the characters no Pod used go to the items that did not fit
+  their Pod's part, in the same order, each one that fits what is left
+  of them. Every item that fits neither is counted as
   `omitted`. So one contact's items, many or long, cannot push out
   another contact's items, also not with an item that fills the
   budget exactly. Within a Pod the items come back in the order of
@@ -1313,6 +1317,23 @@ recall(query: "how do we merge", topics: ["work"])
   its failure. The Pod-root rule of ADR-0055 (proposed, #188) as one
   function in `core` (#204) is still to come before the memory server
   passes a Pod of someone else.
+- **Decided by Lukas** (2026-12-05, from Amelia's review of #223 and
+  two agent reviews): the items of others share the characters the own
+  items left, each Pod first an equal part, and an item of others is
+  never cut (alternatives: cut the first that does not fit and omit
+  the rest, by which one contact's long item pushes out every other
+  contact; skip an item that does not fit, by which an item that
+  fills the characters left exactly still does; record it as a
+  limit); whether a Pod's items are searched depends on its own number
+  against an equal part of `recall.returnAllUpTo` (alternative: the
+  number of all Pods together, by which one contact's many items make
+  another contact's few searched away; record it as a limit).
+  Drawbacks: the characters no Pod used go first to the Pods given
+  first, so the order of the Pods decides which large item gets them;
+  a small Pod gives all its items, matching or not, and they take
+  places of `limit` that a better match of a larger Pod might have
+  had; an item of others longer than what is left never comes back,
+  not even in part.
 - **Open, before the memory server passes a Pod of someone else**
   (found by the agent review of task 4.4): closed for the sign-in
   (review of PR #186): the signed-in fetch signs in again only for a

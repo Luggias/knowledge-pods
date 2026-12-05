@@ -757,8 +757,17 @@ export async function recall(
   // push out the others (#220). `limit` holds for all of them together.
   const few =
     kept.reduce((sum, pod) => sum + pod.length, 0) <= settings.returnAllUpTo;
+  // Otherwise each Pod with items gets an equal part of `returnAllUpTo`:
+  // a Pod within its part gives all its items, a larger one is searched,
+  // so that the number of one contact's items cannot decide whether
+  // another contact's are searched away (Lukas, 2026-12-05, review of
+  // #223).
+  const part = Math.floor(
+    settings.returnAllUpTo /
+      Math.max(kept.filter((pod) => pod.length > 0).length, 1),
+  );
   const theirsInTurn = inTurn(
-    kept.map((pod) => (few ? pod : searched(pod))),
+    kept.map((pod) => (few || pod.length <= part ? pod : searched(pod))),
   ).map(({ entry }) => entry);
   const theirsSelected = few
     ? theirsInTurn
