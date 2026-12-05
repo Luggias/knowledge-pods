@@ -2225,7 +2225,10 @@ const kpOf = (h: Harness) => `${podOf(h).replace(/\/?$/, "/")}knowledge-pods/`;
 // the person gives after the login's two.
 async function ownerWithContact(
   options: { answers?: string[]; interactive?: false } = {},
-): Promise<{ h: Harness; amelia: { webId: string; agent: string } }> {
+): Promise<{
+  h: Harness;
+  amelia: { webId: string; agent: string; pod: string };
+}> {
   const amelia = await contactPerson("Amelia Example");
   const h = await ownerWithPod(options);
   expect(
@@ -3463,5 +3466,184 @@ test("the app offers item move, assign-topic, withdraw and delete, with the resu
       ).body,
     ).toMatchObject({ error: { code: "item-not-found" } });
   });
+  await revoke(stored(h));
+});
+
+// A document of the owner's Pod as text, or its status in brackets.
+async function textOf(h: Harness, path: string): Promise<string> {
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(`${kpOf(h)}${path}`);
+    return response.ok ? await response.text() : `(${response.status})`;
+  } finally {
+    await session.close();
+  }
+}
+
+async function turtleIn(h: Harness, path: string, body: string) {
+  const session = await signInWith(stored(h), "the test");
+  try {
+    const response = await session.fetch(`${kpOf(h)}${path}`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body,
+    });
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+}
+
+async function topicsOf(h: Harness): Promise<{ identifier: string }[]> {
+  expect(await run(["topic", "list", "--json"], h.deps)).toBe(0);
+  return (lastJson(h) as { topics: { identifier: string }[] }).topics;
+}
+
+test("kp topic add creates the container, then the entry; refuses a taken name and one that is no identifier", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  expect(
+    await run(
+      ["topic", "add", "garden", "--label", "My garden", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "added",
+    topic: "garden",
+    label: "My garden",
+  });
+  expect((await topicsOf(h)).find((t) => t.identifier === "garden")).toEqual(
+    expect.objectContaining({ label: "My garden", items: 0 }),
+  );
+  expect(await textOf(h, "memory/garden/")).not.toMatch(/^\(/);
+  // An item can go there now.
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  expect(await run(["item", "move", id, "garden"], h.deps)).toBe(0);
+
+  expect(await run(["topic", "add", "garden", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-exists" } });
+  expect(await run(["topic", "add", "Garden"], h.deps)).toBe(2);
+  expect(await run(["topic", "add", "private"], h.deps)).toBe(2);
+  await revoke(stored(h));
+});
+
+test("kp topic remove refuses a topic that holds items, withdrawn ones too, and removes an empty one in the order of ADR-0024", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const id = await itemIn(h, "health", {
+    sensitivity: "low",
+    fields: { topic: "health", invalidatedAt: "2026-11-30T10:00:00Z" },
+  });
+  expect(await run(["topic", "remove", "health", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: {
+      code: "topic-not-empty",
+      message: expect.stringContaining("health holds 1 item") as unknown,
+    },
+  });
+  expect(
+    await run(["item", "delete", id, "--confirm-delete", id], h.deps),
+  ).toBe(0);
+
+  // health is in always_ask: it leaves privacy.md before the topic list.
+  expect(await textOf(h, "settings/privacy.md")).toContain("- health");
+  expect(await run(["topic", "remove", "health", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "removed", topic: "health" });
+  expect(await textOf(h, "memory/health/")).toBe("(404)");
+  expect(await textOf(h, "settings/privacy.md")).not.toContain("health");
+  expect((await topicsOf(h)).map((t) => t.identifier)).not.toContain("health");
+  // The rest of privacy.md is kept as it was.
+  expect(await textOf(h, "settings/privacy.md")).toContain("## In general");
+
+  expect(await run(["topic", "remove", "health", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "topic-unknown" } });
+  await revoke(stored(h));
+});
+
+test("kp topic remove takes every grant of the topic out first, and its entry off the list of shared topics last", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "hobbies", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await run(["topic", "remove", "hobbies", "--json"], h.deps)).toBe(0);
+  expect(await run(["share", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ topics: [] });
+  expect(await textOf(h, "owner/sharing.ttl")).not.toContain("hobbies");
+  expect(await textOf(h, "settings/shared-topics.ttl")).not.toContain(
+    "hobbies",
+  );
+  expect(await textOf(h, "memory/hobbies/")).toBe("(404)");
+  // amelia reads nothing any more, so she can be removed.
+  expect(await run(["contact", "remove", "amelia"], h.deps)).toBe(0);
+  await revoke(stored(h));
+});
+
+test("kp contact remove refuses while the contact reads a topic, by the sharing record or by an ACL, then removes the entry and the contact", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--pod",
+        amelia.pod,
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await textOf(h, "settings/sources.ttl")).toContain(amelia.pod);
+
+  expect(
+    await run(
+      ["share", "add", "work", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await run(["contact", "remove", "amelia", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: {
+      code: "contact-in-use",
+      message: expect.stringContaining("amelia reads work") as unknown,
+    },
+  });
+  expect(
+    await run(["share", "remove", "work", "--contact", "amelia"], h.deps),
+  ).toBe(0);
+
+  // A reader entered by hand in an ACL counts too.
+  await turtleIn(
+    h,
+    "memory/food/.acl",
+    `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
+<#owner> a acl:Authorization; acl:agent <${member.webId}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read, acl:Write, acl:Control.
+<#hand> a acl:Authorization; acl:agent <${amelia.agent}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read.
+`,
+  );
+  expect(await run(["contact", "remove", "amelia", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "contact-in-use" },
+  });
+  await turtleIn(
+    h,
+    "memory/food/.acl",
+    `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
+<#owner> a acl:Authorization; acl:agent <${member.webId}>; acl:accessTo <./>; acl:default <./>; acl:mode acl:Read, acl:Write, acl:Control.
+`,
+  );
+
+  expect(await run(["contact", "remove", "amelia", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({ status: "removed", handle: "amelia" });
+  expect(await textOf(h, "settings/sources.ttl")).not.toContain(amelia.pod);
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [] });
+
+  expect(await run(["contact", "remove", "amelia", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "contact-unknown" } });
   await revoke(stored(h));
 });

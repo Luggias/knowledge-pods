@@ -1611,3 +1611,95 @@ export async function completeStopped(
   }
   return done;
 }
+
+// ------------------------------------------------------ topics, contacts
+
+/**
+ * The first topic the contact reads, or null (`kp contact remove`,
+ * specification 1.5): a grant of theirs in the sharing record, in any
+ * state, or their WebID or an agent of theirs named by memory/.acl or a
+ * topic's own ACL, a hand edit included. An ACL that cannot be read
+ * stops the check (fail closed).
+ */
+export async function contactReads(
+  fetchFn: typeof fetch,
+  options: { kp: string; person: string; agents: string[]; topics: string[] },
+): Promise<string | null | ShareStop> {
+  const { kp, person } = options;
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status !== "ok" && record.status !== "none")
+    return stopped("record", record);
+  const grant = (record.status === "ok" ? record.grants : []).find(
+    (g) => g.person === person,
+  );
+  if (grant !== undefined) return grant.topic;
+  const theirs = new Set([person, ...options.agents]);
+  const names = (quads: Quad[]) =>
+    quads.some(
+      (q) =>
+        q.predicate.value === aclTerm("agent") && theirs.has(q.object.value),
+    );
+  const memoryAcl = `${kp}memory/.acl`;
+  const memory = await read(fetchFn, memoryAcl, { accept: turtleType });
+  if (memory.status !== "ok") return stopped("acl", memory);
+  const memoryQuads = parseAcl(memory.body, memoryAcl);
+  if (memoryQuads === null) return stopped("acl", { status: "acl-invalid" });
+  if (names(memoryQuads)) return "memory";
+  for (const topic of options.topics) {
+    const acl = await readTopicAcl(fetchFn, topicFolder(kp, topic));
+    if (acl.status === "none" || acl.status === "not-found") continue;
+    if (acl.status === "not-turtle")
+      return stopped("acl", { status: "acl-invalid" });
+    if (acl.status !== "ok") return stopped("acl", acl);
+    const quads = parseAcl(acl.turtle, acl.url);
+    if (quads === null) return stopped("acl", { status: "acl-invalid" });
+    if (names(quads)) return topic;
+  }
+  return null;
+}
+
+/**
+ * Takes every grant of the topic out of the sharing record as a removal
+ * does, steps 1 to 5 (`kp topic remove`, specification 1.5): the
+ * contact leaves the ACL, the grant directories and the entry, then the
+ * record. Returns the people whose grant was removed.
+ */
+export async function removeTopicGrants(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; topic: string },
+): Promise<string[] | ShareStop> {
+  const record = await readSharingRecord(fetchFn, options.kp);
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status === "none") return [];
+  if (record.status !== "ok") return stopped("record", record);
+  const removed: string[] = [];
+  for (const grant of record.grants.filter((g) => g.topic === options.topic)) {
+    const done = await shareRemove(fetchFn, {
+      ...options,
+      contact: { person: grant.person, agents: grant.agents },
+    });
+    if (done.status === "stopped") return done;
+    removed.push(grant.person);
+  }
+  return removed;
+}
+
+/**
+ * Takes the topic's entry off the list of shared topics, if it has one
+ * (`kp topic remove`: last, after its container and ACL are gone).
+ */
+export async function dropSharedEntry(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<ShareStop | null> {
+  const listed = await readSharedTopicsList(fetchFn, kp);
+  if (listed.status === "none") return null;
+  const done = await updateList(fetchFn, kp, "list", (entries) =>
+    entries.filter((e) => e.topic !== topic),
+  );
+  return Array.isArray(done) ? null : done;
+}

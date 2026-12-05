@@ -34,12 +34,15 @@ import {
   type AccountFailure,
   type AddressBookEntry,
   checkContactOptions,
+  checkHandle,
   checkItemIdentifier,
+  checkTopicIdentifier,
   CommandError,
   type CommandResult,
   contactAdd,
   contactList,
   contactProfile,
+  contactRemoveCommand,
   agentList,
   itemAssignTopicCommand,
   itemDecisionCommand,
@@ -51,7 +54,9 @@ import {
   itemShow,
   notAWebId,
   shareList,
+  topicAddCommand,
   topicList,
+  topicRemoveCommand,
   type OwnerCommandContext,
   shareAddCommand,
   podRootVerdict,
@@ -1571,6 +1576,22 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .action(
       action((options) => contactListCommand(deps, options.json === true)),
     );
+  contact
+    .command("remove")
+    .description(
+      "Remove a contact who reads nothing; their Pod leaves the source list first",
+    )
+    .argument("<handle>")
+    .option("--json", "print one JSON object")
+    .action((handle: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => contactRemoveCommand(ctx, handle),
+          () => checkHandle(handle),
+        ),
+      )(options),
+    );
 
   const share = program
     .command("share")
@@ -1738,13 +1759,50 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .action((id: string, options: Record<string, unknown>) =>
       action(() => itemShowCommand(deps, id, options))(options),
     );
-  program
+  const topic = program
     .command("topic")
-    .description("The owner's topics (specification 1.5, Topics)")
+    .description("The owner's topics (specification 1.5, Topics)");
+  topic
     .command("list")
     .description("Topics with label, readers and number of items")
     .option("--json", "print one JSON object")
     .action(action((options) => topicListCommand(deps, options)));
+  topic
+    .command("add")
+    .description("Add a topic: its container, then its entry in the list")
+    .argument("<id>")
+    .option("--label <text>", "the name shown for it")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            topicAddCommand(
+              ctx,
+              id,
+              typeof options.label === "string" ? options.label : null,
+            ),
+          () => checkTopicIdentifier(id),
+        ),
+      )(options),
+    );
+  topic
+    .command("remove")
+    .description(
+      "Remove an empty topic; its readers are taken out first (kp share remove)",
+    )
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => topicRemoveCommand(ctx, id),
+          () => checkTopicIdentifier(id),
+        ),
+      )(options),
+    );
   for (const [name, decision, about] of [
     [
       "release",

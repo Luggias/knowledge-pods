@@ -28,6 +28,7 @@ import {
   proposeHandle,
   readAddressBook,
   readContactProfile,
+  removeContact,
 } from "./contacts.js";
 import {
   assignTopicById,
@@ -52,6 +53,7 @@ import {
 import { stopped } from "./stops.js";
 import {
   completeStopped,
+  contactReads,
   shareAdd,
   shareRemove,
   topicHasReader,
@@ -60,6 +62,7 @@ import {
   type ShareStop,
   type StoppedDone,
 } from "./share.js";
+import { addTopic, readTopicList, removeTopic } from "./topics.js";
 
 /** A failure an owner command reports with its code (specification 1.5). */
 export class CommandError extends Error {
@@ -656,6 +659,8 @@ const failedMessages: Record<string, string> = {
     "The server's ACL for the topic is not the topic's own, so the owner tool cannot write it; nothing is written.",
   "topics-invalid":
     "Your topic list is not in the form of specification 1.2; nothing is changed.",
+  "privacy-invalid":
+    "privacy.md is not valid (ADR-0024), so always_ask cannot be changed; correct it first. Nothing is changed.",
 };
 
 function stopError(stop: ShareStop, retry?: string): CommandError {
@@ -810,6 +815,159 @@ async function shareTarget(
       `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with kp contact add --handle.`,
     );
   return { person: found.contact.person, agents };
+}
+
+// ------------------------------------------------------------ topics
+
+/** Whether a value is a topic identifier (specification 1.2). */
+export function checkTopicIdentifier(topic: string): string {
+  if (!isTopicIdentifier(topic))
+    throw new CommandError(
+      "usage",
+      "A topic identifier has 1 to 40 characters, a to z, 0 to 9 and -, starts with a letter, and is not private.",
+      2,
+    );
+  return topic;
+}
+
+/** Whether a value is a contact's handle. */
+export function checkHandle(handle: string): string {
+  if (!isHandle(handle))
+    throw new CommandError(
+      "usage",
+      "A handle has the characters of a topic.",
+      2,
+    );
+  return handle;
+}
+
+/** `kp topic add <id> [--label <text>]` (specification 1.5). */
+export async function topicAddCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  label: string | null,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  const added = await addTopic(ctx.fetch, { kp: ctx.kp, topic, label });
+  if (added.status === "stopped") throw stopError(added);
+  if (added.status === "exists")
+    throw new CommandError(
+      "topic-exists",
+      `There is a topic ${topic} already. See kp topic list.`,
+    );
+  ctx.report(`Added the topic ${topic}.`);
+  return {
+    result: { status: "added", topic, label: label ?? topic },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp topic remove <id>` (specification 1.5): any run first, then the
+ * removal of an empty topic, its grants first.
+ */
+export async function topicRemoveCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [],
+    }),
+    await handlesOf(ctx),
+  );
+  const removed = await removeTopic(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+  });
+  if (removed.status === "stopped") throw stopError(removed);
+  if (removed.status === "topic-unknown")
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  if (removed.status === "topic-not-empty") {
+    const n = removed.members;
+    throw new CommandError(
+      "topic-not-empty",
+      `${topic} holds ${n.toString()} item${n === 1 ? "" : "s"}. Move them with kp item move <id> <topic> or delete them with kp item delete <id> first.`,
+    );
+  }
+  ctx.report(`Removed the topic ${topic}.`);
+  return { result: { status: "removed", topic }, exit: 0 };
+}
+
+/**
+ * `kp contact remove <handle>` (specification 1.5): refused while the
+ * contact reads a topic; the source list entry leaves first, read back,
+ * then the contact leaves the address book (ADR-0055).
+ */
+export async function contactRemoveCommand(
+  ctx: OwnerCommandContext,
+  handle: string,
+): Promise<CommandResult> {
+  checkHandle(handle);
+  await placeReady(ctx.fetch, ctx.kp);
+  const found = await contactOf(ctx.fetch, ctx.kp, handle);
+  if (found.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (found.status === "not-found" || found.status === "none")
+    throw new CommandError("contact-unknown", `No contact ${handle}.`);
+  if (!("contact" in found))
+    throw new CommandError(
+      refusalCode(found.status),
+      "The address book cannot be read.",
+    );
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  const reads = await contactReads(ctx.fetch, {
+    kp: ctx.kp,
+    person: found.contact.person,
+    agents:
+      found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent],
+    topics: listed.topics.map((t) => t.identifier),
+  });
+  if (typeof reads === "object" && reads !== null) throw stopError(reads);
+  if (reads !== null)
+    throw new CommandError(
+      "contact-in-use",
+      reads === "memory"
+        ? `${handle} reads memory/ as a whole; take them out of memory/.acl first.`
+        : `${handle} reads ${reads}; remove them with kp share remove ${reads} --contact ${handle} first.`,
+    );
+  const entry = await setSourceEntry(ctx.fetch, {
+    kp: ctx.kp,
+    own: ownPodOf(ctx.owner, ctx.kp),
+    owner: found.contact.person,
+    pod: null,
+  });
+  if (entry.status === "stopped") throw sourceStop(entry.reason, "");
+  const removed = await removeContact(ctx.fetch, { kp: ctx.kp, handle });
+  if (removed.status === "not-found")
+    throw new CommandError("contact-unknown", `No contact ${handle}.`);
+  if (removed.status === "stopped")
+    throw new CommandError(
+      removed.reason === "not-confirmed" ||
+        removed.reason === "changed-elsewhere" ||
+        removed.reason === "address-book-invalid"
+        ? removed.reason
+        : refusalCode(removed.reason),
+      removed.reason === "not-confirmed"
+        ? "The address book may have been written but could not be read back; run kp contact list to see."
+        : `${handle} was not removed (${removed.reason}); run kp contact remove again.`,
+    );
+  ctx.report(`Removed ${handle}.`);
+  return { result: { status: "removed", handle }, exit: 0 };
 }
 
 /**

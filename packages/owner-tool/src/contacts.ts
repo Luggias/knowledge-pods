@@ -559,3 +559,52 @@ export async function addContact(
   }
   return { status: "stopped", reason: "changed-elsewhere" };
 }
+
+export type RemoveContactResult =
+  | { status: "removed" }
+  | { status: "not-found" }
+  | { status: "stopped"; reason: string };
+
+/**
+ * Takes the contact with `handle` out of the address book, on the
+ * version read, and reads it back (`kp contact remove`, specification
+ * 1.5). The caller checks first that the contact reads nothing and
+ * removes the source list entry before.
+ */
+export async function removeContact(
+  fetchFn: typeof fetch,
+  options: { kp: string; handle: string },
+): Promise<RemoveContactResult> {
+  const url = bookUrl(options.kp);
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const book = await readAddressBook(fetchFn, options.kp);
+    if (book.status === "none") return { status: "not-found" };
+    if (book.status === "invalid")
+      return { status: "stopped", reason: "address-book-invalid" };
+    if (book.status !== "ok") return { status: "stopped", reason: book.status };
+    if (!book.contacts.some((c) => c.handle === options.handle))
+      return { status: "not-found" };
+    if (book.etag === null) return { status: "stopped", reason: "no-version" };
+    const current = await read(fetchFn, url, { accept: turtleType });
+    if (current.status === "not-found") return { status: "not-found" };
+    if (current.status !== "ok")
+      return { status: "stopped", reason: current.status };
+    const body = await serialise(
+      book.contacts.filter((c) => c.handle !== options.handle),
+      url,
+    );
+    const written = await write(fetchFn, url, body, {
+      contentType: turtleType,
+      ifMatch: book.etag,
+    });
+    if (written.status === "changed-elsewhere") continue;
+    if (written.status !== "written")
+      return { status: "stopped", reason: written.status };
+    const back = await readAddressBook(fetchFn, options.kp);
+    return back.status === "ok" &&
+      !back.contacts.some((c) => c.handle === options.handle)
+      ? { status: "removed" }
+      : { status: "stopped", reason: "not-confirmed" };
+  }
+  return { status: "stopped", reason: "changed-elsewhere" };
+}

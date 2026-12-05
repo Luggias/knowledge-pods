@@ -8,6 +8,7 @@ import {
   parsePrivacy,
   parseSharedTopics,
   parseTopicList,
+  withAlwaysAsk,
 } from "./settings.js";
 
 const settings = "https://pod.example/julia/knowledge-pods/settings/";
@@ -186,5 +187,47 @@ describe("parsePreferences", () => {
     ["an endpoint given as text", doc('<> kp:classificationEndpoint "x" .')],
   ])("calls a document with %s invalid", (_, turtle) => {
     expect(parsePreferences(turtle, url)).toEqual({ status: "invalid" });
+  });
+});
+
+describe("withAlwaysAsk", () => {
+  const file = `---
+# kept
+confidence_threshold: 0.7
+always_ask:
+  - health
+---
+
+## My data
+
+Free text about health.
+`;
+
+  it("sets always_ask and keeps everything else as it was", () => {
+    const changed = withAlwaysAsk(
+      file,
+      ["work", "health", "medical"],
+      ["medical"],
+    );
+    expect(changed).toBe(`---
+# kept
+confidence_threshold: 0.7
+always_ask:
+  - medical
+---
+
+## My data
+
+Free text about health.
+`);
+    expect(withAlwaysAsk(file, ["work", "health"], [])).toContain(
+      "always_ask: []",
+    );
+  });
+
+  it("writes nothing over a file that is not valid, before or after", () => {
+    expect(withAlwaysAsk("no front matter", ["health"], [])).toBeNull();
+    expect(withAlwaysAsk(file, ["work"], [])).toBeNull();
+    expect(withAlwaysAsk(file, ["work", "health"], ["food"])).toBeNull();
   });
 });

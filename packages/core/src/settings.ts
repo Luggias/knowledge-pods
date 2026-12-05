@@ -2,7 +2,7 @@
 // list and the list of shared topics (specification 1.2) and the front
 // matter of `privacy.md` (ADR-0024).
 import { Parser, type Quad } from "n3";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, parseDocument } from "yaml";
 import { isTopicIdentifier } from "./item.js";
 
 export interface ListedTopic {
@@ -138,6 +138,26 @@ export function parsePrivacy(
     confidenceThreshold: threshold,
     alwaysAsk: alwaysAsk as string[],
   };
+}
+
+/**
+ * `privacy.md` with `always_ask` set to `ask`, everything else as it
+ * was (ADR-0024: the owner tool changes it when a topic is renamed or
+ * removed). Null when the file is not valid against `topics`, before or
+ * after: nothing is written over a file that is not.
+ */
+export function withAlwaysAsk(
+  markdown: string,
+  topics: readonly string[],
+  ask: readonly string[],
+): string | null {
+  if (parsePrivacy(markdown, topics).status !== "ok") return null;
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown);
+  if (match === null) return null;
+  const front = parseDocument(match[1] ?? "");
+  front.set("always_ask", front.createNode([...ask]));
+  const changed = `---\n${front.toString().replace(/\n$/, "")}\n---\n${markdown.slice(match[0].length)}`;
+  return parsePrivacy(changed, topics).status === "ok" ? changed : null;
 }
 
 /** The user settings of specification 1.4 that bound `recall`. */
