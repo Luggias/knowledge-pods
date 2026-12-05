@@ -673,6 +673,57 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
+- The hosted models of the evaluation (ADR-0060, proposed; #198; Lukas,
+  2026-11-29, 2026-11-30 and 2026-12-05, Amelia's agreement on the cost
+  still needed): B's agent answers on Claude Sonnet 5.5, the same model in
+  every condition with no fallback, so that the differences between
+  conditions stay fair; the judge, through the Message Batches API at
+  half the price, and the writing of the scenarios run on Claude Opus
+  5.5; the classifier stays the local model of ADR-0056. The evaluation
+  is the students' own experiment, so its models say nothing about the
+  model a user configures. Cost: about 38 to 49 USD once at the list
+  prices of 2026-11-03 (B's agent about 21 USD, its thinking at effort
+  `medium` about 6 to 17 USD, the condition with the full history about
+  0.5 USD when cached, the judge about 10 USD, the scenarios under 1 USD);
+  Amelia's review found that at the default effort `high` the thinking
+  alone would push it to 43 to 65 USD. A cap of 50 USD once, agreed by
+  accepting the ADR; a pilot measures the real token counts (the pilot
+  and the scenarios together under 2 USD), and if it projects more than
+  45 USD (the cap less a reserve of 5 USD), a ladder fixed in advance takes over (effort `low`, then no
+  thinking, then four runs instead of five), so that no second
+  agreement is needed during phase 5. Spend is also bounded by a key of the
+  evaluation's own with a spend limit at the provider (the scripts stop
+  if any `ANTHROPIC_` variable is set), a cost counter in code on the
+  one machine that makes every paid call, which sends nothing whose
+  worst case would pass 50 USD, and a cap on the turns per answer; an
+  answer cut off by the turn cap or the output limit, or refused, counts
+  as incorrect, while a call that fails at the provider is run again and
+  never scored. The models are called through the official Anthropic
+  TypeScript SDK, in a folder of its own outside the npm workspace,
+  while the product stays on ADR-0026. Weighed: all local (no cost, but
+  a 14B judge may not agree with the hand scores, and hours per run), a
+  local agent with a hosted judge (slow on long histories; a weak agent
+  may hide the effect of sharing), a hosted free tier (rate limits,
+  terms and models that may change between runs), all on Opus 5.5 (about
+  53 USD, above the cap, while a stronger agent lifts every condition
+  alike), all on Sonnet 5.5 (about 27 USD, a weaker judge), a judge of
+  another provider (a second key, a second SDK, more cost), B's agent
+  without thinking (a weaker agent), choosing the judge after the 30
+  hand scores (Lukas fixed it now), a pilot followed by a second
+  agreement within the cap (no time for one in phase 5), raising the cap after the pilot, the
+  agreement or a turn cap alone as the bound on spend, the native API
+  over `fetch`, and the scripts under `test/` or as a package of the
+  workspace. Limits to state: the results hold for hosted models the
+  provider can change or retire; the utility result is that of a strong
+  hosted agent; the judge is fixed before its agreement is known, and if
+  it agrees poorly with the 30 hand scores, both students decide again
+  what follows, with no threshold set in advance; the agent and the
+  judge are one family of models and the judge's model writes the
+  scenarios, so a preference of the judge would be the same in every
+  condition, which the 30 hand scores cannot show; the judge's leak
+  marks are never checked by hand; a batch can take up to 24 hours; a step of the ladder, if taken,
+  weakens the agent or the sample; everything the agent and the judge
+  are given leaves the machine, acceptable only because it is invented.
 
 ## Rejected alternatives worth a sentence
 
@@ -702,16 +753,15 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42); the documented classification (ADR-0056, #67).
-  Discovery through the grant directory (ADR-0004) is accepted for
-  the prototype; whether it is the fitting way in Solid is still to
-  ask the supervisors (#32).
+  ADR-0019, #42); the hosted models of the evaluation (ADR-0060,
+  #198). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid
+  is still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67; proposed as
-  ADR-0056); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); what differs between the web
-  app and the local app (ADR-0009, ADR-0028, #65).
+  reading a `privacy.md` back into the web form (ADR-0024, #65); what
+  differs between the web app and the local app (ADR-0009, ADR-0028,
+  #65).
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
