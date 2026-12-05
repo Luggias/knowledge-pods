@@ -209,7 +209,10 @@ export async function remember(
   // Every text the classification returns is checked: the content and
   // the tags of every fact as the model wrote them and as they are
   // stored, each tag and the tags together, and a proposed topic, which
-  // reaches the result.
+  // reaches the result. The tags together only for what is not a
+  // number: numbers of the content joined can pass a check by chance,
+  // and a tag kept holds only words of its fact, which step 1 checked.
+  const joinedOf = (tags: readonly string[]) => [tags.join(" "), tags.join("")];
   const said = answers.flatMap((answer) => {
     const list: unknown = (answer as { facts?: unknown } | null)?.facts;
     if (!Array.isArray(list)) return [];
@@ -222,28 +225,25 @@ export async function remember(
         ? tags.filter((tag): tag is string => typeof tag === "string")
         : [];
       return [
-        typeof text === "string" ? text : "",
-        ...words,
-        words.join(" "),
-        words.join(""),
+        { texts: [typeof text === "string" ? text : "", ...words], words },
       ];
     });
   });
-  for (const text of said) {
-    const joined = findSecret(text);
-    if (joined !== null) return secretReturned(joined);
-  }
-  for (const fact of facts) {
-    const texts = [
-      fact.content,
-      ...fact.tags,
-      fact.tags.join(" "),
-      fact.tags.join(""),
-      fact.proposedTopic ?? "",
-    ];
+  const returned = [
+    ...said,
+    ...facts.map((fact) => ({
+      texts: [fact.content, ...fact.tags, fact.proposedTopic ?? ""],
+      words: fact.tags,
+    })),
+  ];
+  for (const { texts, words } of returned) {
     for (const text of texts) {
-      const joined = findSecret(text);
-      if (joined !== null) return secretReturned(joined);
+      const kind = findSecret(text);
+      if (kind !== null) return secretReturned(kind);
+    }
+    for (const text of joinedOf(words)) {
+      const kind = findSecret(text, { numbers: false });
+      if (kind !== null) return secretReturned(kind);
     }
   }
 

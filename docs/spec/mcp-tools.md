@@ -229,7 +229,11 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    (a fact is stored in the words of `content` and keeps only some of
    its tags, step 4 of the check, but a key the model joined shows
    that the content holds one) and as they are stored, and a proposed topic, since a model may join what step 1
-   saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
+   saw apart, for example a key split by spaces. The tags together
+   are not checked for a card number or an IBAN: numbers of the
+   content joined (a year, amounts) can pass those checks by chance,
+   and a tag kept holds only words of its fact, which the first check
+   saw in the content. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
@@ -557,7 +561,7 @@ of the text rendering that fits where the fact lies.
 `remember` runs the check on the whole `content` before step 2, and
 again on every text the classification returned after step 3 (the
 `content` of every fact, each tag, its tags together with and without
-spaces, and a proposed topic). One match anywhere
+spaces except for card numbers and IBANs, and a proposed topic). One match anywhere
 refuses the call with `secret-found`: nothing of it is written, and the
 message names the kind of secret, never the value.
 

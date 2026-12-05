@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import { placeholderClassifier, type Classifier } from "./classification.js";
 import { remember, type RememberContext } from "./remember.js";
+import { findSecret } from "./secrets.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -575,6 +576,22 @@ describe("remember, what it refuses", () => {
         "The classification returned a key or token, perhaps joined from parts of the content. Nothing was stored; call remember again without it.",
     });
     expect(await items(kp, "work")).toEqual([]);
+  });
+
+  it("stores a fact whose number tags joined would pass the card check", async () => {
+    const kp = await setUp();
+    const note =
+      "Budget 2026: 3200 travel, 1500 hardware, 2400 rent, 3100 pay.";
+    // "3200150024003100" passes the Luhn check, as a card number would.
+    const tags = ["3200", "1500", "2400", "3100"];
+    expect(findSecret(tags.join(""))).toBe("card number");
+    const result = await remember(
+      context(kp, answering({ ...fact, content: note, tags })),
+      note,
+    );
+
+    expect(result).toMatchObject({ status: "ok" });
+    expect(await items(kp, "work")).toHaveLength(1);
   });
 
   it.each([
