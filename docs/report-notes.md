@@ -673,6 +673,51 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
+- How the model's answer is checked (task 5.2, proposed by Amelia on
+  2026-11-30, specification 1.4): ten contents of one to ten facts,
+  seven runs with three prompts, with `qwen3:14b` told to copy the
+  words exactly.
+  Every fact stood word for word in the content, so a fact must be
+  one or more whole sentences of it (after case and white space are
+  evened out), and every other sentence is held back in its own
+  words: a fact cut out of a sentence could lose a "not" or an "if".
+  An agent review of the first draft (any part of the content) found
+  "secure" passing for "insecure". 25 of 28 sentences per run were
+  whole facts; the other three (a sentence with two facts, a heading
+  left out, an instruction inside the content) are held back. A close
+  call is the model naming a second topic, an uncertain
+  classification; with a strict prompt about one fact in five did,
+  all plausibly. Calls took 5 to 60 seconds, so the limit is 120
+  seconds per call. Limit to state: a sentence that stands on its own
+  is stored without what a neighbouring sentence says about it, such
+  as an instruction to store it, a negation or a condition.
+
+- An uncertain classification is stored with the item (ADR-0059,
+  proposed; #195, 2026-11-29): `remember` holds an item back in a shared
+  topic also when its classification did not pass validation, was a
+  close call or came from a classifier the Pod disagrees with, but
+  stored only the confidence. In a topic without readers, such an item
+  became readable to the first reader without a question, since the
+  review judges stored values only. Amelia found it in her review of the
+  sharing code (#193). Weighed: a Limit of ADR-0014 (an item the memory
+  server would hold back becomes readable unasked), listing every item
+  written while the topic had no readers (asks about nearly everything),
+  and confidence 0 on such an item (hides a fact in another value, which
+  the evaluation and the memory card read as the classifier's estimate).
+  Lukas chose to store the value and, after a fresh review of the ADR,
+  to put it inside rule 3 of ADR-0014, so that every "meets a rule"
+  elsewhere holds without an edit; Amelia agreed with it in her review
+  (option 1 with option a). Earlier
+  items are not migrated (no live users; the demo data is reset), and an
+  item without the value counts as not uncertain. Lukas also confirmed
+  the rules the author had derived: the value is stored in topics
+  without readers too, stays with a moved item, and is counted by
+  `promote`. Limits to state: the value records only what `remember`
+  saw, a classifier that errs without failing the validation leaves
+  none, and a reader of a released item sees that its classification was
+  uncertain; an agent with Write on `memory/` can remove the mark (#191);
+  until the key is built, #210 (proposed) has specification 1.4 store a close call and an
+  item written during a `classifier-mismatch` as confidence 0.
 
 ## Rejected alternatives worth a sentence
 
@@ -695,6 +740,52 @@ levels, worked out in ADR-0006:
 - The proposal cites Collaborative Memory with the wrong authors. The
   correct reference is Rezazadeh et al. 2025, arXiv:2505.18279.
 
+## The project film (submitted 2026-12-02)
+
+The 90-second film for the Student Conference runs ahead of the
+prototype on purpose. ADR-0038 had planned it as cut from recordings
+of the live demo, with no prepared screen showing a function the
+prototype lacks (Amelia's condition for showing prepared parts without
+a label), and left it to both students to decide together what the
+video shows if the core flow did not run in the browser by
+2026-11-30. ADR-0051 asked the same if task 5.2 was not done that day,
+as a choice between two prepared stories. Neither was ready, and Lukas
+and Amelia decided together that the film shows the vision, beyond
+both prepared stories. The report and the presentation separate what
+it shows from what is built.
+
+- Agent to agent: the film shows Jonas's agent asking Richard's agent
+  directly, and Richard's agent answering only with what Richard shared.
+  In the prototype an agent reads the other person's Pod through a read
+  grant that the Solid server enforces (ADR-0001, ADR-0003); direct
+  exchange between agents is proposed for after the prototype
+  (ADR-0018, not yet accepted; see "Decisions worth explaining",
+  contact agents). The narration was
+  chosen as the vision, knowingly.
+- Also shown but not built at the time: the classification by a model
+  ("Remembered in Product"; the prototype ran the placeholder,
+  ADR-0013, ADR-0056 accepted, task 5.2 not done), the review before
+  the first reader as a command (its library was built, ADR-0014,
+  ADR-0044; the `kp share` commands came on 2026-12-05), and teams as
+  groups in the topic ACL (ADR-0003, task 5.6). Built, and shown as an
+  outcome in the animation: `remember` into the own Pod (ADR-0013),
+  that a private topic has no readers, and that a reader gets only
+  what was shared, which the prototype's library does by `recall`
+  across Pods through the grant directories (ADR-0004, ADR-0017;
+  #184), not agent to agent. The memory server did not yet pass the
+  Pods of others (#182; task 4.4, #97, open).
+- The interface is animated from our design, not recorded; the opening
+  shows a generic assistant, not our system.
+- All people and the company (Merrin Technologies) are fictional and
+  AI-generated.
+- Tools: Higgsfield (Seedance 2.5 clips, Nano Banana Pro and GPT Image
+  stills), ElevenLabs (the voice of the shared team agent; the narrator
+  is Lukas), Epidemic Sound (effects, paid subscription), Remotion
+  (interface and graphics), Palmier (edit). The licence of the music
+  (a track by "atlasaudio", by its file name from Pixabay) is still to
+  be confirmed. Prompts, job IDs and the cut are kept locally, not in
+  the repository.
+
 ## Open at the time of writing
 
 The report has to say what was not built or not decided. An accepted
@@ -702,16 +793,15 @@ ADR can still leave a point open; such points are listed here too.
 Current list:
 
 - Still proposed: the contact agent and invitations (ADR-0018,
-  ADR-0019, #42); the documented classification (ADR-0056, #67).
-  Discovery through the grant directory (ADR-0004) is accepted for
-  the prototype; whether it is the fitting way in Solid is still to
-  ask the supervisors (#32).
+  ADR-0019, #42). Discovery through the grant directory (ADR-0004) is
+  accepted for the prototype; whether it is the fitting way in Solid is
+  still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
-  the classification provider (ADR-0013, #67; proposed as
-  ADR-0056); reading a `privacy.md`
-  back into the web form (ADR-0024, #65); what differs between the web
-  app and the local app (ADR-0009, ADR-0028, #65).
+  reading a `privacy.md` back into the web form (ADR-0024, #65); what
+  differs between the web app and the local app (ADR-0009, ADR-0028,
+  #65).
+- The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
@@ -817,3 +907,31 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   start values name, and serves `remember` and `recall`; `remember`
   wrote a held-back item into `memory/private/`, and `recall` returned
   it with the agent as its author.
+- Which Pods a reader asks (ADR-0055, accepted 2026-12-05): ADR-0004
+  left them "entered by hand". They are now named in a source list in
+  the reader's own Pod, written by the owner tool when a contact is
+  added and the owner confirmed the contact's Pod. Weighed and not
+  taken: a start value on the machine (a variable in a project's MCP
+  configuration could point the agent at a foreign Pod) and the Pod
+  from the contact's profile at every start (a profile someone else
+  writes would decide where the agent's requests go). Also not taken:
+  an entry for every contact whose Pod the owner confirmed (every
+  agent would learn contacts that share nothing, and every `recall`
+  would ask their Pods), and the entries in the preferences document
+  (read only at the start, and one bad entry would reset every limit
+  of `recall`). The price: the owner's agents learn the contacts that
+  have an entry, so ADR-0044, ADR-0035 and ADR-0039 are amended.
+  How it was decided: both students chose a source list on 2026-11-28
+  in #182, there with one entry per contact. A review of the ADR then
+  showed the conflict with ADR-0044, and Amelia narrowed it the same
+  day to the contacts the owner chose to read from; Lukas confirmed
+  that in his review of the pull request (2026-11-29), together with
+  reading the list on every `recall`. His two points in #182 ("could
+  propose" the Pod from the profile; removing a contact removes its
+  entry) became rules, which Amelia agreed to. His review also added
+  the security rules for a Pod root (no dot segments, no encoded
+  slashes, comparison after parsing, no entry that names the owner).
+  Measured on a local Community Solid Server 7.3.0 (2026-11-29): a
+  private Pod root answers a request without sign-in with 401 and
+  without the header that marks a Pod root, so the check in `kp
+  contact add` reports such a Pod as not checked.

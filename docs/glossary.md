@@ -42,8 +42,10 @@ Terms are in alphabetical order.
 | Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing. The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
+| Source list | A document in a user's own Pod that names the Pods of the contacts the user chose to read from, each with its owner's WebID. Written by the owner tool; decides nothing about access. Proposed | ADR-0055 |
 | Start values | What the memory server and the command line need before they can reach the Pod: the owner's WebID and Pod, the classification endpoint and model, the name of the default agent, the name of this machine's owner credentials. Kept on the machine, never a secret; the agent of a memory server is named when it starts | ADR-0039 |
 | Topic | A subject such as health or a project. One container per topic; an item has exactly one | ADR-0002 |
 | Topic list | The owner's list of topics, kept by the owner tool and read by the memory server, which chooses a topic only from it. Starts from the default list | ADR-0002, ADR-0025 |
+| Uncertain classification | A classification `remember` cannot trust: its confidence is below the threshold, or its result did not pass validation (a close call between two topics among them). Rule 3 of the hold-back rules. A classifier that differs from the one the Pod names is handled today as if every topic were in `always_ask` (rule 1, ADR-0039); under ADR-0059 it counts under rule 3 too, through a mark stored with the item | ADR-0013, ADR-0014, ADR-0039, ADR-0059 |
 | WebID | An identifier for a person or an agent, a URL that leads to a profile | ADR-0005 |
 | Withdraw | Marking an item as no longer valid (`invalidatedAt`). Deleting for good is separate | ADR-0016 |
