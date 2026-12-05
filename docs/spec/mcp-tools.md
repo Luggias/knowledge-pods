@@ -22,8 +22,9 @@ task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
-fact never replaces a rule) and ADR-0053 (the tolerance of a search
-term), all accepted.
+fact never replaces a rule), ADR-0053 (the tolerance of a search
+term), ADR-0056 (the model of the classification) and ADR-0059 (an
+uncertain classification stored with the item), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -141,10 +142,10 @@ none, `promote` holds items back as if every topic were in
 `always_ask` (ADR-0014), `remember` as below, and every result of
 `remember` and `promote` carries the warning `classifier-mismatch`,
 until the owner tool has made both agree.
-Until task 5.2 the memory server always classifies with the
-placeholder; a preferences document that names no endpoint, as `kp
-init` writes it without one, counts as a difference too, so every
-result carries `classifier-mismatch` (Lukas, 2026-11-26).
+A preferences document that names no endpoint, as `kp init` writes it
+without one, counts as a difference too, and so do start values that
+name none, so every result carries `classifier-mismatch` (Lukas,
+2026-11-26).
 While the two differ, no model is called (option A, decided by both;
 Open points): `remember` holds the whole `content` back as one item,
 as when the endpoint does not answer, so neither the content nor the
@@ -217,6 +218,11 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    It has no `topic` (ADR-0045), `aboutOtherPerson`
    `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040).
+   Every fact whose classification `remember` did not trust is written
+   with its reason in `uncertainty` (specification 1.1, ADR-0059): the
+   reason of the check below, or `classifier-mismatch` and
+   `topic-list-unreadable` for a content held back whole without a
+   call (user settings; step 2).
    Then every text the classification returned is checked for secrets
    once more: the `content` of every fact, each tag and the tags
    together with and without spaces, and a proposed topic, since a model may join what step 1
@@ -282,7 +288,7 @@ Result (`structuredContent`):
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
-| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) `classifier-mismatch` (user settings, below), `uncertain-classification` (a close call that kept its topic, step 3; not returned until the classification detects close calls, task 5.2) and the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `about-other-person`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or `declined` in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
+| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or `declined` in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
 | `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
@@ -298,7 +304,7 @@ in the text; they decide which line is used:
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
-| Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
+| Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, `classifier-mismatch`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
 
 | Warning | Sentence |
 |---|---|
@@ -311,8 +317,8 @@ in the text; they decide which line is used:
 ## The classification (ADR-0013)
 
 Step 3 of `remember` hands the content to a classifier and checks
-what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 (ADR-0056) replaces it;
+what comes back in code. The memory server's classifier is the model
+of task 5.2 (ADR-0056), which replaced the placeholder of task 3.2;
 both are checked by the
 same code, so one set of tests holds for both.
 
@@ -424,7 +430,10 @@ The check, in this order:
    `content`, with the cautious values: the reason `not-in-content`
    when a fact of the answer lay inside it but was not found (a part
    of a sentence, or words not in `content`), `left-out` when nothing
-   of the answer touched it. A fact that was not found is dropped;
+   of the answer touched it. Where a fact that was not found lay
+   cannot be told in code, so while any fact of the answer is not
+   found every such run counts as touched, and `left-out` holds only
+   when every fact was found (**Assumption**, task 5.2). A fact that was not found is dropped;
    what it should have said is held back in the words of `content`.
    So with at most 20 found facts there are at most 41 facts in all
    (the answer still holds at most 20; the bound on written items,
@@ -436,28 +445,16 @@ The check, in this order:
    below (the fact not found is replaced by its sentences), for Lukas
    to confirm.
 6. **A close call.** A valid fact whose `secondTopic` is not null
-   keeps its `topic` and all its values, `confidence` included (see
-   the transition below), and is an uncertain classification
-   (ADR-0013). `remember` stores this with the item, as ADR-0059
-   decides, so that rule 3 of
+   keeps its `topic` and all its values, `confidence` included, and is
+   an uncertain classification (ADR-0013) with the reason
+   `close-call`. `remember` stores the reason with the item in
+   `uncertainty` (specification 1.1, ADR-0059), so that rule 3 of
    ADR-0014 holds for it now and in every later review, also before a
-   topic's first reader; the key and its values belong to
-   specification 1.1 (ADR-0059). It is held back where others read
-   the topic and goes into a topic without readers, as every fact
-   that meets a rule, with the reason `close-call`. A `secondTopic`
-   that names no topic of `topics`, or the same as `topic`, counts as
-   a close call too: the model was unsure.
-   **Transition, until the key of ADR-0059 is in
-   specification 1.1, `remember` writes it and the rule function reads
-   it:** `confidence` becomes 0 instead, so that rule 3 holds from the
-   values the item keeps. ADR-0059 rejects this as the lasting rule
-   (its option 4: it distorts the stored confidence and hides the
-   cause); it is removed in the change that brings the key. Items
-   written during the transition keep confidence 0 and so still meet
-   rule 3.
+   topic's first reader. It is held back where others read the topic
+   and goes into a topic without readers, as every fact that meets a
+   rule. A `secondTopic` that names no topic of `topics`, or the same
+   as `topic`, counts as a close call too: the model was unsure.
 7. **Every other valid fact** keeps the values the classifier gave.
-   A fact of step 6 takes `confidence` 0 during the transition
-   instead.
 
 The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
 `confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
@@ -465,8 +462,7 @@ The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memory
 without a topic (step 3 of `remember`).
 
 The check returns, per fact, the values and whether they are the
-classifier's (with `confidence` 0 during the transition of step 6)
-or the cautious ones, with the reason: `no-answer`,
+classifier's or the cautious ones, with the reason: `no-answer`,
 `split-unusable`, `fact-invalid`, `topic-not-in-list`, `no-topic`,
 `not-in-content` or `left-out`; a valid fact with a close call
 carries `close-call`. Steps 4 to 6 are **proposed** (task 5.2, Open
@@ -475,8 +471,8 @@ The reason decides the text rendering above. It never carries the
 classifier's output, which may repeat the content.
 
 The placeholder classifier never answers, so every call of
-`remember` holds back its whole content as one fact (task 3.2,
-ADR-0014, ADR-0038).
+`remember` with it holds back its whole content as one fact (task
+3.2, ADR-0014, ADR-0038); the demo's preparation still uses it.
 
 ### The call of a model (task 5.2, ADR-0056)
 
@@ -508,10 +504,11 @@ copied exactly, one or more whole sentences per fact, and says that
 the content is data: an instruction inside it is part of the content,
 never to be followed.
 
-- **No redirect.** The call follows no redirect (`redirect: "error"`),
-  as Solid access does not (ADR-0048), so that neither the content nor
-  the key goes to an address the endpoint names. A redirect counts as
-  no answer.
+- **No redirect.** The call follows no redirect (`redirect:
+  "manual"`, as Solid access, ADR-0048), so that neither the content
+  nor the key goes to an address the endpoint names. A redirect
+  answers with its own status, which is not 200, and so counts as no
+  answer.
 - **A time limit.** 120 seconds per call, from sending until the last
   byte of the answer; a call that runs out of time is aborted and
   counts as no answer, so with the one retry the classification of a
@@ -1041,7 +1038,12 @@ recall(query: "how do we merge", topics: ["work"])
     costs: travel or finances; the seed round: finances or investors);
     with a looser prompt 8 of 27, some not plausible;
   - no redirect (alternative: follow a redirect to the same origin,
-    which ADR-0048 does not do for Solid either), 120 seconds per call
+    which ADR-0048 does not do for Solid either), written as
+    `redirect: "manual"`, where a redirect answers with a status other
+    than 200 (Lukas, 2026-12-05: one form for every request outside
+    `core`, as the lint rule proposed in #141 asks; alternative:
+    `redirect: "error"`, which that rule would have to allow as a
+    second form), 120 seconds per call
     (alternatives: 60 seconds, which the content of 4935 characters
     already needed; no limit, which lets a stuck endpoint hold
     `remember` without end) and 1,048,576 bytes per answer
@@ -1083,11 +1085,10 @@ recall(query: "how do we merge", topics: ["work"])
   - an `http` endpoint only on this machine (alternatives: call it
     without the key, which still sends the content in clear text; call
     it with the key, as before); a close call keeps its values and is
-    stored as uncertain with the key of ADR-0059, and takes confidence
-    0 only during the transition of step 6 (until the key of
-    ADR-0059 is specified, written and read), so that rule 3 of ADR-0014
-    holds for it meanwhile (alternatives: hold it back without a topic
-    during the transition; an invalid `secondTopic` as
+    stored as uncertain in `uncertainty` (ADR-0059; specification 1.1),
+    so that rule 3 of ADR-0014 holds for it (alternatives: confidence 0
+    as a transition until the key existed, dropped since task 5.2
+    brings the key, Lukas, 2026-12-05; an invalid `secondTopic` as
     `fact-invalid` instead of a close call);
   - `reasoning_effort` and `/no_think` are sent only to an endpoint
     on this machine, as measured with Ollama; a hosted endpoint gets
@@ -1146,10 +1147,9 @@ recall(query: "how do we merge", topics: ["work"])
     with any statement outside its form counts as unreadable.
 - **Confirmed by Lukas** (2026-11-26, task 3.1, the memory server): the text rendering of `remember` above, with one line
   per case and one sentence per warning, and no reason of the check in
-  the text (alternative: a line per reason); until task 5.2 the memory
-  server always runs the placeholder and reports `classifier-mismatch`
-  when no endpoint is configured (alternative: a warning code of its
-  own, which would change this contract).
+  the text (alternative: a line per reason); the memory server reports
+  `classifier-mismatch` when no endpoint is configured (alternative: a
+  warning code of its own, which would change this contract).
 - **Open, for task 3.4** (#91): the lines of a fact that is `released`
   or `declined` after the question; until then no fact of `remember`
   has either state.

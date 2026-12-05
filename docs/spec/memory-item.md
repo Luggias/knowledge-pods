@@ -1,5 +1,5 @@
 ---
-summary: The memory item vocabulary - the namespace, the JSON-LD context embedded in every item, every term with its type and whether it is required, the invariants, the checks with their errors, and five example items.
+summary: The memory item vocabulary - the namespace, the JSON-LD context embedded in every item, every term with its type and whether it is required, the invariants, the checks with their errors, and six example items.
 read_when:
   - Reading, writing or validating a memory item.
   - Adding a field to an item or a term to the vocabulary.
@@ -31,6 +31,8 @@ read_when:
 - ADR-0046: `subject` is a WebID; `aboutOtherPerson`.
 - ADR-0047: unknown keys refused on writing, ignored on
   reading.
+- ADR-0059: `uncertainty`, an uncertain classification stored with
+  the item.
 - `docs/architecture/data-flows.md`: who writes which field, and when.
 
 This document decides nothing. Where the ADRs leave a detail open, it
@@ -139,6 +141,7 @@ What the policy reads:
 | `confidence` | number | `xsd:double`; `xsd:integer` for 0 and 1 | yes | From 0 to 1, both included |
 | `onwardSharing` | string | string | yes | `allowed`, `ask` or `forbidden` |
 | `aboutOtherPerson` | boolean | `xsd:boolean` | yes | `true` if the item is about a person other than the owner, with or without a WebID; rule 4 of ADR-0014 reads it (ADR-0046) |
+| `uncertainty` | array of strings | strings, unordered | no | Why `remember` did not trust the classification of the item (ADR-0059): `no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `no-topic`, `not-in-content`, `left-out` or `close-call` (specification 1.4, "The classification"), `classifier-mismatch` or `topic-list-unreadable` (specification 1.4, `remember`). Absent when the classification was trusted, and on an item that was not classified. Rule 3 of ADR-0014 reads it: an item that has the key meets the rule, also when the list is empty or names a reason not listed here |
 
 A JSON `true` or `false` is read by a JSON-LD processor as
 `xsd:boolean` without an entry in the context, so the context stays
@@ -174,7 +177,8 @@ fractions of a second.
    address (ADR-0037). A move into another topic (`promote`, `kp item
    move`) sets `topic` to the target and leaves out `releasedAt` and
    `confirmation`; a rename of the topic rewrites `topic` only and
-   keeps both (ADR-0037 as amended by ADR-0041).
+   keeps both (ADR-0037 as amended by ADR-0041). A move and a rename
+   keep `uncertainty`, as they keep `sensitivity` (ADR-0059).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
    (ADR-0011, ADR-0029).
@@ -196,6 +200,9 @@ fractions of a second.
     (`meetsRule`, #203).
 12. An item our code creates has no key the tables above do not name
     (ADR-0047). A moved item keeps the keys it was read with.
+13. Only `remember` sets `uncertainty`, when it writes the item, and
+    then with the reasons listed above only; no tool takes it as input
+    or removes it (ADR-0059).
 
 Which item is valid is not stored on the item; it follows from
 `supersedes` and `invalidatedAt` (ADR-0016). A `supersedes` link from
@@ -229,7 +236,10 @@ address. Invariant 2 is covered by check 5: any `@id` but the empty
 string gives `item-value:@id`. Invariant 12 is check 10. Invariants 5,
 7, 9 and 11 need the container, the list of shared topics, other items
 or the owner's WebID and are checked by the code that writes;
-invariant 10 follows from check 4 and invariant 5.
+invariant 10 follows from check 4 and invariant 5. Invariant 13 is kept
+by the code that writes and moves: check 5 asks only for an array of
+strings, so that a reason not listed reads as uncertain instead of
+making the item invalid (ADR-0059).
 
 What a tool does with an item that fails a check, and how it reports
 the error, belongs to the MCP tools specification and the owner tool
@@ -429,6 +439,47 @@ is `true` (ADR-0046). It lies at
 }
 ```
 
+A semantic item from `remember` whose classification was a close
+call between two topics (specification 1.4, step 6 of the check). It
+keeps its topic and the values the classifier gave, carries the reason
+in `uncertainty`, and, since others read `work`, waits for the owner
+(rule 3 of ADR-0014 as amended by ADR-0059). It lies at
+`https://pod.example/amelia/knowledge-pods/memory/private/7d2b9e40-5c18-4a63-9f07-1e8c3a6d4b52.jsonld`:
+
+```json
+{
+  "@context": {
+    "@vocab": "https://knowledge-pods.example/vocab#",
+    "prov": "http://www.w3.org/ns/prov#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "identifier": { "@type": "@id" },
+    "subject": { "@type": "@id" },
+    "supersedes": { "@type": "@id" },
+    "prov:wasAttributedTo": { "@type": "@id" },
+    "prov:wasDerivedFrom": { "@type": "@id" },
+    "prov:generatedAtTime": { "@type": "xsd:dateTime" },
+    "occurredAt": { "@type": "xsd:dateTime" },
+    "releasedAt": { "@type": "xsd:dateTime" },
+    "invalidatedAt": { "@type": "xsd:dateTime" }
+  },
+  "@id": "",
+  "@type": "MemoryItem",
+  "identifier": "urn:uuid:7d2b9e40-5c18-4a63-9f07-1e8c3a6d4b52",
+  "memoryType": "semantic",
+  "topic": "work",
+  "content": "The offsite in Lisbon costs 4000 francs.",
+  "tags": ["offsite", "budget"],
+  "sensitivity": "low",
+  "confidence": 0.9,
+  "onwardSharing": "allowed",
+  "aboutOtherPerson": false,
+  "uncertainty": ["close-call"],
+  "confirmation": "waiting",
+  "prov:wasAttributedTo": "https://pod.example/amelia/knowledge-pods/agents/default#id",
+  "prov:generatedAtTime": "2026-12-05T18:40:00Z"
+}
+```
+
 Items that fail a check, each the first example with one change:
 
 | Change | Error |
@@ -441,6 +492,7 @@ Items that fail a check, each the first example with one change:
 | `"aboutOtherPerson": "no"` | `item-value:aboutOtherPerson` |
 | `"sensitivity": "very high"` | `item-value:sensitivity` |
 | `"confidence": 1.2` | `item-value:confidence` |
+| `"uncertainty": "close-call"` added (a string, not an array) | `item-value:uncertainty` |
 | `"occurredAt": "2026-11-05T10:00:00Z"` added | `item-occurred-at` |
 | `"confirmation": "waiting"` added | `item-state` |
 | `identifier` with another UUID than the file name | `item-identifier` |
@@ -531,6 +583,23 @@ step of ADR-0047, taken with the stable namespace (#130).
   the third and the fifth example are new, the other three are those
   of ADR-0011 with the topic `work`, and without `subject` where
   ADR-0011 names a project.
+- **Chosen by Lukas** (2026-12-05, task 5.2, #115): the uncertain
+  classification of ADR-0059 is stored as a list of reasons, so that
+  the cause stays readable and both causes can hold at once
+  (alternatives the ADR names: one yes or no, which hides the cause as
+  confidence 0 did; two yes or no values, one for a failed validation
+  and one for a mismatch).
+- **Assumption** (task 5.2, #115; ADR-0059 leaves it to this
+  specification), until a student settles it:
+  - the key name `uncertainty`, and its reasons: those of the check of
+    specification 1.4 and `close-call`, as named there, with
+    `classifier-mismatch` and `topic-list-unreadable`, for which
+    `remember` holds the whole content back without a classification;
+  - an empty list or a reason not listed counts as uncertain (ADR-0059:
+    "a value that is not recognised"), while a value that is no array
+    of strings fails check 5 (`item-value:uncertainty`), as every other
+    key of the tables does;
+  - the sixth example, with an invented content.
 
 ## Not verified
 
@@ -545,6 +614,10 @@ step of ADR-0047, taken with the stable namespace (#130).
   the text gives it: every item yields statements about that address
   only, `aboutOtherPerson` becomes an `xsd:boolean` without an entry
   in the context, and no example names a `subject` other than a WebID.
+- The sixth example was read with the same processor on 2026-12-05,
+  with the address the text gives it: every statement is about that
+  address, and `uncertainty` becomes one plain string per reason
+  without an entry in the context.
 - Checked on 2026-11-22 against Community Solid Server 7.3.0 in
   memory: an item is stored and returned byte for byte, context
   included (review of PR #83). The same bytes with `"@id": ""`, written
