@@ -190,7 +190,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 - Until the key is specified, written and read (task 5.2, #115), an
   item written during a `classifier-mismatch` into a topic without
   readers carries no mark and passes the review for the first reader;
-  #210 (proposed) closes this for specification 1.4.
+  #210 closes this for specification 1.4.
 - Items written before this ADR carry no value and count as not
   uncertain. This holds only because no live data exists; with live
   users, option c would be needed.
@@ -246,9 +246,9 @@ Condition for each: this ADR accepted.
   so that the check sets the value, with a test: tracked in #115 (task
   5.2). Until task 5.2 every item from `remember` is held back without
   a topic (the placeholder never answers), so the gap appears only
-  with 5.2. #210 (proposed) answers it with `secondTopic` and the
-  reason `close-call`; whichever of #208 and #210 merges second updates
-  this point.
+  with 5.2. Answered by specification 1.4 (#210): the classifier
+  reports it as `secondTopic`, and the check gives the reason
+  `close-call`.
 
 ### Not verified
 
@@ -303,7 +303,7 @@ Rejected because a review that lists everything is read by nobody.
   and the memory card read.
 - Bad: it cannot tell the cause (a close call, a mismatch).
 
-Rejected because it hides a fact in another value. #210 (proposed) has specification 1.4
+Rejected because it hides a fact in another value. #210 has specification 1.4
 use it as a transition for a close call, and for an item written
 during a `classifier-mismatch`, until the key is specified,
 written and read (task 5.2, #115); items written then would keep
