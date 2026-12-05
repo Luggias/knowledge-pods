@@ -187,6 +187,37 @@ interface Found {
   from?: OtherPod;
 }
 
+// The items of others that fit `budget` characters of content, in the
+// order given (#220; Amelia's review of #223). Each of the `pods` Pods
+// given first gets an equal part, so that no contact's items change
+// another's part; of its items, in their turns, each that fits what is
+// left of it is added. What the Pods did not use then goes to the items
+// that did not fit their part, in the same order. An item is never cut.
+// So one contact's items, many or long, cannot push out another's.
+function fairShare(entries: Found[], budget: number, pods: number): Found[] {
+  const part = Math.floor(budget / Math.max(pods, 1));
+  const room = new Map<OtherPod | undefined, number>();
+  for (const { from } of entries) room.set(from, part);
+  const taken = new Set<Found>();
+  let left = budget;
+  for (const entry of entries) {
+    const size = entry.item.content.length;
+    if (size <= room.get(entry.from)!) {
+      room.set(entry.from, room.get(entry.from)! - size);
+      left -= size;
+      taken.add(entry);
+    }
+  }
+  for (const entry of entries) {
+    const size = entry.item.content.length;
+    if (!taken.has(entry) && size <= left) {
+      left -= size;
+      taken.add(entry);
+    }
+  }
+  return entries.filter((entry) => taken.has(entry));
+}
+
 class Unreachable extends Error {}
 
 // A refusal in the own Pod that is not "does not exist" means the Pod
@@ -215,18 +246,28 @@ class OtherUnreachable extends Error {
 }
 
 // What is read from the Pod of someone else at most. Its server decides
-// what it answers, so nothing it sends may make the call long or large,
-// nor what is searched afterwards: a grant directory names topics (the
-// own Pod has ten by default). `remember` takes at most 8000 characters
-// of content (specification 1.4), but nothing checks an item when it is
-// read, so a longer one of someone else is left out here.
+// what it answers, so nothing it sends may make the call long or large:
+// a grant directory names topics (the own Pod has ten by default).
+// `remember` takes at most 8000 characters of content (specification
+// 1.4), but nothing checks an item when it is read, so a longer one of
+// someone else is left out here. What is searched afterwards is bounded
+// per call over all Pods together, since the index costs many times the
+// bytes it is built over and several Pods within their bounds could
+// still take the memory server down (#220).
 const otherBounds = {
   containers: 100,
   itemsPerContainer: 1000,
   bytesPerAnswer: 1_000_000,
   /** Over all answers of one Pod in one call. */
   bytesPerPod: 10_000_000,
+  /** Content and tags over all Pods of others in one call. */
+  charsPerCall: 1_000_000,
+  /** Items over all Pods of others in one call. */
+  itemsPerCall: 2000,
+  /** As much as `remember` takes (specification 1.4). */
   contentChars: 8000,
+  tags: 10,
+  tagChars: 40,
   /** `author` and `date` reach the result outside the budget. */
   authorChars: 2048,
   dateChars: 40,
@@ -234,12 +275,15 @@ const otherBounds = {
 
 // An answer whose body ends with an error once it is longer than
 // `max`, or once `budget`, which all answers of one Pod share, is used
-// up.
+// up. A status no Response can hold is no usable answer; it must not
+// throw, since what someone else's server sends costs that Pod only.
 function capped(
   response: Response,
   max: number,
   budget: { left: number },
 ): Response {
+  if (response.status < 200 || response.status > 599)
+    throw new OtherUnreachable("invalid answer");
   if (response.body === null) return response;
   let seen = 0;
   const body = response.body.pipeThrough(
@@ -255,7 +299,6 @@ function capped(
   );
   return new Response(body, {
     status: response.status,
-    statusText: response.statusText,
     headers: response.headers,
   });
 }
@@ -316,6 +359,18 @@ const date = (item: MemoryItem) =>
 const newestFirst = (a: MemoryItem, b: MemoryItem) =>
   Date.parse(date(b)) - Date.parse(date(a)) ||
   a.identifier.localeCompare(b.identifier);
+
+// The entries of several lists in turn: the first of each list, then
+// the second of each, and so on, each with the index of its list.
+function inTurn<T>(lists: readonly T[][]): { entry: T; pod: number }[] {
+  const turns: { entry: T; pod: number }[] = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let turn = 0; turn < longest; turn++)
+    lists.forEach((list, pod) => {
+      if (turn < list.length) turns.push({ entry: list[turn], pod });
+    });
+  return turns;
+}
 
 // One copy per identifier (ADR-0041): of two, the one under the new
 // name of a pending rename, else the one in `private` (the copy
@@ -408,8 +463,8 @@ async function readContainers(
 // that fails a check, that is held back against invariant 5 of
 // specification 1.1, or whose content, author or date is longer than
 // any real one, is left out; it is its owner's to repair, so it is
-// not counted. Whatever goes wrong while that Pod is read costs that
-// Pod only, never the call.
+// not counted. Whatever that Pod answers, or not in time, costs that
+// Pod only, never the call; an error of our own is thrown.
 async function readOther(
   fetchFn: typeof fetch,
   other: OtherPod,
@@ -421,6 +476,15 @@ async function readOther(
   // given up when the reading ends, however it ends.
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
+  // The whole read is raced against it too: a fetch that does not honour
+  // the signal everywhere (a renewal of the signed-in fetch ignores it)
+  // would otherwise hold the call past the deadline, up to core's limit
+  // per request.
+  const deadline = new Promise<never>((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason as Error), {
+      once: true,
+    }),
+  );
   const budget = { left: otherBounds.bytesPerPod };
   const bounded: typeof fetch = async (input, init) =>
     capped(
@@ -428,7 +492,7 @@ async function readOther(
       otherBounds.bytesPerAnswer,
       budget,
     );
-  try {
+  const read_ = async (): Promise<Found[]> => {
     const directory = shared(
       await readGrantDirectory(bounded, kp, agent, { asReader: true }),
     );
@@ -451,6 +515,8 @@ async function readOther(
         entry !== "invalid" &&
         entry.item.confirmation === undefined &&
         entry.item.content.length <= otherBounds.contentChars &&
+        entry.item.tags.length <= otherBounds.tags &&
+        entry.item.tags.every((tag) => tag.length <= otherBounds.tagChars) &&
         entry.item["prov:wasAttributedTo"].length <= otherBounds.authorChars &&
         date(entry.item).length <= otherBounds.dateChars,
     );
@@ -458,11 +524,16 @@ async function readOther(
       ...entry,
       from: other,
     }));
+  };
+  try {
+    return await Promise.race([read_(), deadline]);
   } catch (error) {
     if (error instanceof OtherUnreachable) return { status: error.status };
-    // Given up at the deadline, or anything else an answer of that Pod
-    // caused: no usable answer.
-    return { status: "no answer" };
+    // Given up at the deadline: no usable answer. A network failure of
+    // that Pod already is a status (core); anything else is a bug of
+    // ours and must not pass for a Pod that does not answer.
+    if (signal.aborted) return { status: "no answer" };
+    throw error;
   } finally {
     stop.abort();
   }
@@ -472,8 +543,8 @@ async function readOther(
  * Returns what the own Pod holds for `input.query`, and what the Pods
  * of others share with the session: the own rules, then all other own
  * valid items if they are few, else those the search selects, then the
- * items of others, selected the same way among themselves. Nothing is
- * kept between calls.
+ * items of others, within one cap per call and selected the same way
+ * among themselves, each Pod in turn. Nothing is kept between calls.
  */
 export async function recall(
   input: RecallInput,
@@ -573,7 +644,7 @@ export async function recall(
   // The Pods of others, each on its own: one that cannot be read is
   // listed as unreachable and takes nothing from the rest.
   const unreachable: RecallOutput["unreachable"] = [];
-  const theirs: Found[] = [];
+  const theirs: Found[][] = [];
   const answers = await Promise.all(
     [...otherPods].map(([kp, other]) =>
       readOther(
@@ -587,18 +658,20 @@ export async function recall(
   );
   [...otherPods.values()].forEach((other, index) => {
     const answer = answers[index];
-    if (Array.isArray(answer)) theirs.push(...answer);
+    if (Array.isArray(answer)) theirs.push(answer);
     else unreachable.push({ ...other, status: answer.status });
   });
 
-  // Narrowed to the named topics: a topic container by its name, in
-  // every Pod; an own item in `private`, which is no topic, by its own
-  // `topic`.
+  // Narrowed to the named topics: a topic container by its name; an own
+  // item in `private`, which is no topic, by its own `topic`. A pending
+  // rename joins two own topics, never a topic of someone else: for
+  // their items `topics` never widens (specification 1.4).
   const named = ({ item, container }: Found) =>
     wanted === null ||
     (container === "private"
       ? item.topic !== undefined && wanted.has(item.topic)
       : wanted.has(container));
+  const asked = topics === undefined ? null : new Set(topics);
   const candidates = valid(oncePerIdentifier(found, renames)).filter(named);
 
   // Procedural items of the own Pod (ADR-0029): confirmed ones lie in a
@@ -627,29 +700,75 @@ export async function recall(
       item.memoryType !== "procedural" ||
       (container === "private" && item.confirmation === "waiting"),
   );
-  const shared_ = theirs.filter(named);
   const byDate = (a: Found, b: Found) => newestFirst(a.item, b.item);
   rules.sort(byDate);
   others.sort(byDate);
-  shared_.sort(byDate);
+  const perPod = theirs.map((items) =>
+    items
+      .filter(({ container }) => asked === null || asked.has(container))
+      .sort(byDate),
+  );
 
-  // Few items: all of them, newest first. Otherwise the search selects
+  // One cap per call over the items of all Pods of others together,
+  // before anything is searched (#220). The Pods take turns, each with
+  // its newest item, then its next, whatever dates they claim: equal
+  // turns, not equal room. The first item that does not fit, and every
+  // one after it of every Pod, is omitted.
+  const kept = perPod.map((): Found[] => []);
+  let capOmitted = 0;
+  let chars = 0;
+  let items = 0;
+  let full = false;
+  for (const { entry, pod } of inTurn(perPod)) {
+    const size =
+      entry.item.content.length +
+      entry.item.tags.reduce((sum, tag) => sum + tag.length, 0);
+    full ||=
+      items >= otherBounds.itemsPerCall ||
+      chars + size > otherBounds.charsPerCall;
+    if (full) capOmitted++;
+    else {
+      kept[pod].push(entry);
+      chars += size;
+      items++;
+    }
+  }
+
+  // Few items: all of them, the own newest first, those of others newest
+  // first per Pod, the Pods in turn. Otherwise the search selects
   // at most `limit`, by relevance; equal relevance keeps the order by
   // date the items are given in. By position, not by identifier: two
   // Pods may hold an item under the same identifier.
+  const searched = (entries: Found[]) =>
+    search(
+      entries.map(({ item }, index) => ({
+        identifier: String(index),
+        content: item.content,
+        tags: item.tags,
+      })),
+      query,
+      limit ?? settings.defaultLimit,
+    ).map((index) => entries[Number(index)]);
   const select = (entries: Found[]) =>
-    entries.length <= settings.returnAllUpTo
-      ? entries
-      : search(
-          entries.map(({ item }, index) => ({
-            identifier: String(index),
-            content: item.content,
-            tags: item.tags,
-          })),
-          query,
-          limit ?? settings.defaultLimit,
-        ).map((index) => entries[Number(index)]);
-  const selected = [...select(others), ...select(shared_)];
+    entries.length <= settings.returnAllUpTo ? entries : searched(entries);
+  // The items of others the same way, among themselves, but each Pod is
+  // ranked on its own and the Pods take turns, the best item of each,
+  // then the next of each, so that one contact's words or dates cannot
+  // push out the others (#220). `limit` holds for all of them together.
+  // Each Pod given gets an equal part of `returnAllUpTo`, whether it has
+  // items or not: a Pod within its part gives all its items, a larger
+  // one is searched, so that the number of one contact's items, none
+  // included, never decides whether another contact's are searched away
+  // (Lukas, 2026-12-05, review of #223). Only when every Pod is within
+  // its part does `limit` not cut; so one Pod above its part makes
+  // `limit` cut the others too, a limit recorded in specification 1.4.
+  const part = Math.floor(settings.returnAllUpTo / Math.max(otherPods.size, 1));
+  const theirsInTurn = inTurn(
+    kept.map((pod) => (pod.length <= part ? pod : searched(pod))),
+  ).map(({ entry }) => entry);
+  const theirsSelected = kept.every((pod) => pod.length <= part)
+    ? theirsInTurn
+    : theirsInTurn.slice(0, limit ?? settings.defaultLimit);
 
   // The budget of characters, rules first: a rule cut from the result
   // would silently not be followed. Then the other own items, then the
@@ -657,7 +776,7 @@ export async function recall(
   const output: RecallOutput = {
     own: { facts: [], episodes: [], rules: [], proposedRules: [] },
     others: [],
-    omitted: 0,
+    omitted: capOmitted,
     unreachable,
     warnings: [...(context.warnings ?? [])],
   };
@@ -731,13 +850,18 @@ export async function recall(
   };
   add(rules, () => output.own.rules);
   // In the order of the selection, whatever the type.
-  add(selected, (item) =>
+  const ownKind = (item: MemoryItem) =>
     item.memoryType === "procedural"
       ? output.own.proposedRules
       : item.memoryType === "episodic"
         ? output.own.episodes
-        : output.own.facts,
-  );
+        : output.own.facts;
+  add(select(others), ownKind);
+  // The items of others share what the own items left, never cut: after
+  // a cut own item none of them comes back.
+  const fitting = cut ? [] : fairShare(theirsSelected, left, otherPods.size);
+  output.omitted += theirsSelected.length - fitting.length;
+  add(fitting, ownKind);
   // One entry per Pod, in the order the Pods were given.
   for (const other of otherPods.values()) {
     const items = groups.get(other);
