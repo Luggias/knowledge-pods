@@ -56,7 +56,7 @@ function keepsOpen(content: string, index: number): boolean {
   const alone =
     start === 0 ||
     space.test(before) ||
-    /[(["'\u2018\u201C\u201E\u00AB]/u.test(before);
+    /[(["'\u2018\u201A\u201C\u201E\u00AB\u00BB]/u.test(before);
   return (
     (/^\p{Nd}{1,2}$/u.test(word) && alone) ||
     (/^\p{L}$/u.test(word) && !contraction) ||
