@@ -902,8 +902,10 @@ levels, worked out in ADR-0006:
   again; a sentence against that made it ignore the list. Lukas chose
   to take `topics` away from the chat's model, so that its behaviour
   no longer rests on how a small model reads a prompt; other harnesses
-  keep it. Limit: the chat never narrows, and with many items the
-  `limit` the model sets cuts what comes back. To report as a lesson:
+  keep it. Limits: the chat never narrows, so items of unrelated
+  topics reach its model, also a hosted one, until a chat context
+  narrows on the server (ADR-0071); and with many items the `limit`
+  the model sets cuts what comes back. To report as a lesson:
   tests checked the text the model gets; only a probe against the
   model showed what it does with it.
 

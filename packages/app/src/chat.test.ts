@@ -250,23 +250,31 @@ describe("the app's chat", () => {
       { reply: "Nothing." },
     ]);
     const events = await chat("Was hat Jonas zum Thema Essen geteilt?");
-    const recall = (
-      model.requests[0]?.body.tools as {
-        function: {
-          name: string;
-          parameters: { properties: Record<string, unknown> };
-        };
-      }[]
-    ).find((t) => t.function.name === "recall");
-    expect(Object.keys(recall?.function.parameters.properties ?? {})).toEqual([
-      "content",
-      "query",
-    ]);
+    const tools = model.requests[0]?.body.tools as {
+      function: {
+        name: string;
+        parameters: { properties: Record<string, unknown> };
+      };
+    }[];
+    const properties = (name: string) =>
+      Object.keys(
+        tools.find((t) => t.function.name === name)?.function.parameters
+          .properties ?? {},
+      );
+    expect(properties("recall")).toEqual(["content", "query"]);
+    // Only recall loses topics.
+    expect(properties("remember")).toEqual(["content", "query", "topics"]);
     expect(fake.recalled).toEqual([{ query: "Jonas" }]);
     expect(events[0]?.data).toMatchObject({
       name: "recall",
       arguments: { query: "Jonas" },
     });
+    // The model's history shows the call as it was made.
+    const history = JSON.stringify(model.requests[1]?.body.messages);
+    expect(history).not.toContain("topics");
+    expect(history).toContain(
+      JSON.stringify(JSON.stringify({ query: "Jonas" })),
+    );
   });
 
   it("switches thinking off on this machine only, and sends the key only when set", async () => {

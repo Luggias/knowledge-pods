@@ -1,6 +1,6 @@
 // The app's chat (ADR-0062; specification of the app, "The chat loop"):
 // a small harness. The conversation goes to the chat's model with the
-// tools the memory server lists; each tool call goes to the memory
+// tools the memory server lists, recall without topics; each tool call goes to the memory
 // server over MCP. A question of the memory server goes to the page as
 // a form, never to the model. Nothing of the conversation is logged or
 // written.
@@ -50,6 +50,24 @@ const recallSchema = (schema: Record<string, unknown>) => ({
   ...schema,
   properties: withoutTopics(schema.properties ?? {}),
 });
+function recallWithoutTopics(call: ModelToolCall): ModelToolCall {
+  if (call.function.name !== "recall") return call;
+  let args: unknown;
+  try {
+    args = JSON.parse(call.function.arguments);
+  } catch {
+    return call;
+  }
+  if (typeof args !== "object" || args === null || Array.isArray(args))
+    return call;
+  return {
+    ...call,
+    function: {
+      ...call.function,
+      arguments: JSON.stringify(withoutTopics(args)),
+    },
+  };
+}
 
 const thisMachine = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -470,12 +488,15 @@ export async function runChat(
       });
       return;
     }
+    // The calls as they are made, so that the model's history does not
+    // show a narrowing that never happened.
+    const calls = reply.tool_calls.map((t) => recallWithoutTopics(t));
     conversation.push({
       role: "assistant",
       content: reply.content ?? "",
-      tool_calls: reply.tool_calls.map((t) => ({ ...t, type: "function" })),
+      tool_calls: calls.map((t) => ({ ...t, type: "function" })),
     });
-    for (const call of reply.tool_calls) {
+    for (const call of calls) {
       // Stopped: no call after this point reaches the Pod.
       if (signal.aborted) return;
       let args: unknown;
@@ -490,7 +511,6 @@ export async function runChat(
       else if (typeof args !== "object" || args === null || Array.isArray(args))
         text = "The arguments are no JSON object.";
       else {
-        if (call.function.name === "recall") args = withoutTopics(args);
         let outcome: Awaited<ReturnType<MemoryConnection["call"]>>;
         try {
           outcome = await memory.call(

@@ -103,10 +103,12 @@ The chat:
   signed in as the person (ADR-0009, ADR-0028).
 - The chat's `recall` has no `topics` (Option r). The chat leaves the
   parameter out of the schema the model gets, and out of a call that
-  names it all the same; `recall` then searches everything the agent
-  may read (ADR-0017). The memory server is unchanged: other harnesses
-  keep `topics`, and the chat context still narrows every call on the
-  server (ADR-0071).
+  names it all the same, also in the history the model reads;
+  `recall` then searches everything the agent may read (ADR-0017). The
+  memory server is unchanged: other harnesses keep `topics`, the
+  description of `recall` still says it can be narrowed to topics, and
+  a chat context, once built, narrows every call on the server
+  (ADR-0071).
 - The chat reaches memory only through the memory server, over MCP.
   It never calls the `memory` library itself, and it never holds a
   connection signed in as an agent. Where the memory server runs and
@@ -271,6 +273,11 @@ after the prototype. Every other rule of ADR-0028 stays in force.
 - Bad: the chat never narrows. With more items than `recall` returns
   whole, it searches all of them, and the `limit` the model sets cuts
   what comes back.
+- Bad: every `recall` can pass items of topics unrelated to the
+  question to the chat's model, also to a hosted one, where a
+  well-chosen topic would have kept them out, until a chat context
+  narrows it on the server (ADR-0071). Who may read what does not
+  change.
 
 ### Limits
 
@@ -416,6 +423,8 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   found what it should.
 - Bad: the chat never narrows, and the tool differs from the one the
   memory server lists (see Consequences).
+- Bad: items of unrelated topics reach the chat's model, also a hosted
+  one (see Consequences).
 
 ### s. `recall` reports an unknown topic
 
