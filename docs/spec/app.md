@@ -45,11 +45,13 @@ Start values added to the table of specification 1.5:
 | `chat.endpoint` | `KP_CHAT_ENDPOINT` | Base URL of the chat's model, an OpenAI-compatible API with tool calling (ADR-0062); the documented setup is Ollama on this machine, `http://localhost:11434/v1` | `kp app` |
 | `chat.model` | `KP_CHAT_MODEL` | Name of the chat's model; the documented one is `qwen3:14b` | `kp app` |
 | (none) | `KP_CHAT_KEY` | The key of the chat's model; a variable only, never in the file | `kp app` |
+| `speech.endpoint` | `KP_SPEECH_ENDPOINT` | Base URL of the speech recognizer (ADR-0066); the documented setup is whisper.cpp's server on this machine, `http://127.0.0.1:8178` | `kp app` |
 
 The rules of specification 1.5 for start values apply to these too
 (https, or http only on this machine; no user name or password in the
 address). Without a chat endpoint or model the app starts, and the chat
-says which key is missing and how to set it.
+says which key is missing and how to set it; without a speech endpoint
+the microphone does the same.
 
 ## The server
 
@@ -67,11 +69,14 @@ says which key is missing and how to set it.
   name; any other path under `/` serves `index.html`. No listing, no
   path outside the folder.
 - No CORS header is sent. Every answer carries
-  `Content-Security-Policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+  `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+  (inline styles for the composer's effects, ADR-0065),
   `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`;
   answers of the interface also `Cache-Control: no-store`.
 - The interface takes and gives JSON only (`Content-Type:
-  application/json`; anything else is answered 415).
+  application/json`; anything else is answered 415). A body is at most
+  1 MiB, except `POST /api/speech`, at most 8 MiB; a larger one is
+  answered 413.
 - The server runs one owner command at a time, in the order the
   requests came; the chat and the reads run beside them. Two tabs of
   the same app, or the app and the command line, can still change
@@ -82,7 +87,10 @@ says which key is missing and how to set it.
 
 - Text from a Pod, a model or the memory server (memory, replies,
   labels, names, questions) is put into the page as text, never as
-  HTML (ADR-0063). Links are not made from it.
+  HTML (ADR-0063). Markdown in it is rendered as React elements
+  (ADR-0069); a link is made only to an `http`, `https` or `mailto`
+  address, opens in a new tab with `rel="noopener noreferrer"` and
+  shows its address on hover; any other address is shown as text.
 - A lint rule in `app` forbids `dangerouslySetInnerHTML`,
   `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and
   `eval`.
@@ -97,9 +105,10 @@ Reads:
 
 | Request | Answers with |
 |---|---|
-| `GET /api/me` | The person's WebID, name (from the profile), Pod, the default agent's WebID, and whether the chat is configured and whether its endpoint is on this machine |
-| `GET /api/pod` | What the Pod view shows (below), read as the person |
+| `GET /api/me` | The person's WebID, name, organisation and role (from the profile: `foaf:name` or `vcard:fn`, `vcard:organization-name`, `vcard:role`; each null when the profile has none), Pod, the default agent's WebID, and whether the chat is configured and whether its endpoint is on this machine |
+| `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`; none for an item without a topic), as `item list --full` gives them |
 | `GET /api/shared` | What others share with the person (below) |
+| `GET /api/privacy-template` | The free text `kp init` writes below the front matter of privacy.md, for the Privacy view's "Start from the full template" |
 
 Actions:
 
@@ -113,6 +122,11 @@ Actions:
   object of specification 1.5 and the status 400 (exit 2), 409 (exit 3)
   or 500 (exit 1). Item content is passed in `args` and never in the
   address.
+- `POST /api/logout` does what `kp owner logout` does without
+  `--revoke`: it deletes the person's sign-in from this machine's
+  keychain, answers `{"webId", "revoked": false}`, and then stops the
+  app; the command line prints "Signed out.". The Pod and its memories
+  stay as they are.
 - A command that needs a decision (the review before the first reader,
   the question of ADR-0042, an `always_ask` release) answers
   `decision-needed` with the items, as without a terminal. The page
@@ -126,8 +140,10 @@ Actions:
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
   remove`, `share add`, `share remove`, `share cancel`, `item release`,
   `item keep-private`, `item withdraw`, `item delete`, `item move`,
-  `item assign-topic`, `item add`, `privacy show`, `privacy edit`,
-  `privacy ask add`, `privacy threshold`, and, once task 5.6 is built, the
+  `item assign-topic`, `item add`, `item edit`, `privacy show`, `privacy edit`,
+  `privacy ask remove`, `privacy threshold`, `contact list`, `agent
+  list` (the credentials
+  file read once when the app starts), and, once task 5.6 is built, the
   `group` commands. Any other command is answered 400 with
   `command-unknown`.
 
@@ -136,8 +152,9 @@ The chat:
 | Request | What it does |
 |---|---|
 | `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it. Runs the loop (below) and answers as a stream of events in the
-format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `reply` (the model's text) and `done` or `error` |
+format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error` |
 | `POST /api/chat/answer` | `{"question": <id>, "answer": {...}}`, the person's answer to a `question` event, passed to the memory server as the elicitation result |
+| `POST /api/speech` | `{"audio": <base64>}`, a WAV recording of the microphone. Passed as the form field `file` (with `response_format=json`, `temperature=0`) to `<speech.endpoint>/inference`, no redirect followed, at most 120 seconds; answers `{"text"}`, trimmed. The audio is kept nowhere (ADR-0066) |
 
 ## The views
 
@@ -155,29 +172,82 @@ seen (below).
   supersedes is not shown, ADR-0016); per topic: share, stop sharing,
   rename, remove when empty; per item: move, keep private, "Withdraw"
   (explained as: no longer used, kept as an earlier version) and
-  "Delete for good" (explained as: cannot be undone; asks first).
+  "Delete for good" (explained as: cannot be undone; asks first). A
+  new topic is added from a + in the head of the topic column (or the
+  key N): a row at the top of the column takes one name, shows the
+  identifier the name gives (small letters, umlauts spelled out, any
+  other character a hyphen, a letter first, at most 40) and says when
+  it exists already or is `private`; Enter runs `topic add` with the
+  name as label, Esc closes the row. A view that sends the person to
+  the Pod may name the topic to open.
 - **Sharing a topic.** The person picks a contact. If the contact has a
   role shown (ADR-0007), the dialog asks "in every role" or "in one
   role", with nothing preselected (ADR-0006); otherwise it says that
   the contact reads in every role and asks nothing. Then `share add`,
   with the review before the first reader as above.
-- **Review.** Waiting items, items without a topic, and an unfinished
-  review before the first reader, with release, keep private and
-  assign topic.
-- **Shared with me.** Per owner, the items in the containers the grant
+- **Review.** An unfinished review before the first reader first (the
+  topic, the new reader, the items to decide), then waiting items by
+  topic, then items without a topic. Each item is a card with its
+  text, its date and why it waits (the rules it meets, as chips:
+  "Always asks", "Sensitive", "N% sure", "About someone else"), its
+  readers, and Include, Keep private and a menu (edit, move, delete
+  for good). A topic's items can be decided at once, after a
+  confirmation. An item without a topic gets one from a list
+  (`item assign-topic`). Keys: up and down (or J and K) move, I
+  includes, P keeps private, E edits. When nothing waits, the view
+  says that all is decided.
+- **Shared with me.** A list of the owners beside their memories:
+  first "Everyone" (all memories, newest first, each with its owner),
+  then each owner with their number of memories or "Cannot be reached"
+  (with "Try again"); an owner's memories by topic; a search over
+  text and topic. Per owner, the items in the containers the grant
   directory of the person's default agent names in each Pod of the
   source list (ADR-0055), read signed in as the person (ADR-0006,
   ADR-0063). Shown only: none of it is passed to the chat's model
   (ADR-0062). Unseen ones are marked; which were seen is kept in the
   browser's storage under the person's WebID, by item identifier only.
-- **People.** The address book, add by WebID (`contact add`), remove
-  (`contact remove`); groups once task 5.6 is built.
-- **Agents.** The person's agents as `kp agent list` gives them.
+- **People.** The address book as a list beside the chosen person: a
+  search, and per person what they read from the person (with "Stop
+  sharing", `share remove`, confirmed by typing the handle), what they
+  share with the person (a link into Shared with me), "Share a topic"
+  (`share add`), their WebID, default agent and Pod, and remove
+  (`contact remove`, refused while they read a topic). Adding takes a
+  WebID, looks it up (`contact add`), shows the profile's name and
+  checked default agent, then a handle, whether to read what they
+  share and their Pod. Groups once task 5.6 is built.
+- **Agents.** The person's agents as `kp agent list` gives them: the
+  default agent with whether its credentials file on this machine is
+  valid; the memories it wrote (attributed to its WebID) with the date
+  of the last, how many wait, its activity over the last 30 days, the
+  topics it wrote into and its latest five memories (each leads to
+  its topic, or to Review when it waits or has no topic); what its
+  access lets it do (write in `memory/` and the topics, read
+  `settings/`, read what others share, never change who reads); its
+  WebID and the person it acts for.
 - **Privacy.** The web form of ADR-0024: the four sections of free
   text, the topics that always ask and the confidence threshold, read
   with `privacy show` and written with `privacy edit`, `privacy ask
-  add` and `privacy threshold`; a file that is not valid is shown with
-  what is wrong and not written (ADR-0024).
+  add`, `privacy ask remove` and `privacy threshold`; a file that is
+  not valid is shown with what is wrong and not written (ADR-0024).
+  "Always ask" is a switch per topic with its readers. The threshold
+  is a slider over a histogram of the confidences of the person's
+  items, with how many fall below it; it is written 600 ms after the
+  slider stops. privacy.md is shown as its four sections; a click on
+  one opens the Markdown editor of the Pod view at that section, and
+  saving runs `privacy edit` with the whole file. A guide explains
+  what the file is, why it matters, what goes in each section, how to
+  go about it, what happens with it (only "Always ask" and the
+  threshold take effect in the prototype; the free text is read by
+  nothing yet) and how it is updated; it opens the first time the
+  person edits the file, and from a button. A file without free text
+  can start from the full template (`GET /api/privacy-template`).
+- **The person's menu.** The person's avatar and name at the foot of
+  the sidebar open a menu upwards: Settings (name, WebID, Pod, default
+  agent and the chat's model, each to copy), Privacy, Keyboard
+  shortcuts, and Log out. Logging out asks twice (first what it does,
+  then how to come back with `kp owner login` and `kp app`) and then
+  calls `POST /api/logout`; the page then says that the person is
+  signed out.
 
 ## Design
 
@@ -193,15 +263,18 @@ carries over; its stage, its drop and its window frame do not (Lukas,
   ground (`#0e0e11`). Glass surfaces (`rgba(255, 255, 255, 0.07)`,
   blur 24 to 30 px) with hairline edges (`rgba(255, 255, 255, 0.09)`).
 - **Few fixed words.** The page writes only what a control or a title
-  needs; it explains nothing in fixed sentences. What it shows comes
-  from the Pod, the model and the memory server. Where an icon says it,
-  a control is an icon, with its name as label and tooltip.
+  needs. Explanations stand behind an (i) beside a title or a control,
+  opened on click, and in the guide to privacy.md, never in the view
+  itself (Lukas, 2026-12-06). What it shows comes from the Pod, the
+  model and the memory server. Where an icon says it, a control is an
+  icon, with its name as label and tooltip.
 - **The sidebar folds** to its icons with a button at its top, and
   opens again with the same button.
 - **Type.** The system font (SF Pro on macOS, `-apple-system`), text
   `#f5f5f7`, secondary `#8e8e93`. Sentences, not labels in capitals.
-- **Sidebar.** The person (avatar and name) at the top; then Chat, Pod,
-  Review, Shared with me, People, Agents; Privacy at the foot. Review
+- **Sidebar.** The brand at the top; then Chat, Pod, Review, Shared
+  with me, People, Agents; Privacy and the person (avatar and name,
+  opening the person's menu) at the foot. Review
   carries the number of items that wait; Shared with me the number of
   unseen memories, in the sharer's colour.
 - **Colour per person.** Each person has one gradient from a fixed set
@@ -219,7 +292,9 @@ carries over; its stage, its drop and its window frame do not (Lukas,
   card in place, with its answers as buttons.
 - **Activity** shows in the orb alone, which turns faster while a tool
   runs; no sentence says what the agents do.
-- **Empty views** show their title and nothing else.
+- **Empty views** show their title, one icon, one line ("No one yet",
+  "All caught up") and at most the one action that fills them ("Add a
+  person").
 - **Motion** is short and quiet; with "reduce motion" the orb stands
   still and nothing slides.
 - **Access.** Every control has a label a screen reader reads; every
@@ -257,11 +332,11 @@ Added to the error table of specification 1.5:
 | The memory server cannot be started or lists other tools | `memory-server-unusable` | Names the agent and that `kp setup` sets it up | 1 |
 | An interface request names a command the app does not offer | `command-unknown` | "The app does not offer this command." | (HTTP 400) |
 | The chat's model asked for more than 6 rounds of tool calls | `too-many-tool-calls` | "The model kept calling tools; nothing more was done." | (event) |
+| The microphone is used without `speech.endpoint` | `speech-not-configured` | Names `kp config set speech.endpoint <value>` | (HTTP 400) |
+| The speech recognizer fails or answers no text | `speech-failed` | Names the recognizer's host, never what was said | (HTTP 502) |
 
 ## Open points
 
-- The source list of ADR-0055 is to be accepted and built (#182)
-  before "Shared with me" and the reader's `recall` show anything.
 - The question inside the call (task 3.4, #91) is not built yet; until
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
@@ -269,4 +344,6 @@ Added to the error table of specification 1.5:
 
 ## Links
 
-- ADR-0062, ADR-0063, ADR-0064; specifications 1.2, 1.4, 1.5.
+- ADR-0062, ADR-0063, ADR-0064, ADR-0065, ADR-0066, ADR-0067,
+  ADR-0068, ADR-0069, ADR-0070, ADR-0071; specifications
+  1.2, 1.4, 1.5.
