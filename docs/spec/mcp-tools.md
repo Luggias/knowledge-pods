@@ -233,7 +233,11 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    are not checked for a card number or an IBAN: numbers of the
    content joined (a year, amounts) can pass those checks by chance,
    and a tag kept holds only words of its fact, which the first check
-   saw in the content. On a match: error `secret-found`, and nothing of
+   saw in the content. A card number or an IBAN in a form the first
+   check does not know, for example with dots between its groups
+   (`4111.1111.1111.1111`), is therefore no longer caught when the
+   model splits it into tags, and is stored with its sentence (a
+   limit of the secret check, ADR-0032). On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
