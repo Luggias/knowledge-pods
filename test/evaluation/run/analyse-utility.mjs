@@ -180,7 +180,7 @@ lines.push(
   `Context size (characters, mean): ${conditions.map((c) => `${c} ${ctx(c)}`).join(", ")}`,
 );
 lines.push(
-  `Judge answers not parsed: ${rows.filter((r) => r.unparsed).length} of ${rows.length}`,
+  `Judge said correct to an answer that does not know (set to wrong): ${overridden}; judge answers not parsed: ${rows.filter((r) => r.unparsed).length} of ${rows.length}`,
 );
 const text = lines.join("\n");
 console.log(text);

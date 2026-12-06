@@ -27,4 +27,4 @@ Described only:
 - history vs own: 100.0 pp [85.6, 100.0]
 
 Context size (characters, mean): none 72, own 1601, shared 3856, history 7447
-Judge answers not parsed: 0 of 448
+Judge said correct to an answer that does not know (set to wrong): 6; judge answers not parsed: 0 of 448
