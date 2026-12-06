@@ -1,9 +1,9 @@
 // The app's chat (ADR-0062; specification of the app, "The chat loop"):
 // a small harness. The conversation goes to the chat's model with the
-// tools the memory server lists, recall without topics; each tool call goes to the memory
-// server over MCP. A question of the memory server goes to the page as
-// a form, never to the model. Nothing of the conversation is logged or
-// written.
+// tools the memory server lists, recall without topics; each tool call
+// goes to the memory server over MCP. A question of the memory server
+// goes to the page as a form, never to the model. Nothing of the
+// conversation is logged or written.
 import { randomUUID } from "node:crypto";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { MemoryConnection, Question } from "./memory.js";

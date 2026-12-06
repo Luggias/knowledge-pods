@@ -22,7 +22,9 @@ what is held back and what is shared, and the final presentation on
 2026-12-08 is to show it live as a user would work with it, in the app
 the project film showed. That needs a chat of the product's own: a
 harness that we build, and a rule for how it reaches memory, which
-model drives it, what it keeps, and when it is built.
+model drives it, what it keeps, and when it is built. The run on two
+laptops (task A.6) added one more: whether the chat's model narrows
+`recall` to topics, after a small model's guessed topic found nothing.
 
 ## Decision drivers
 
@@ -89,7 +91,7 @@ give for harnesses: the chat is one more MCP client of the memory
 server and gets no path to memory or access that Claude Code does not
 have. "r", because a wrong topic finds nothing without the model
 noticing (ADR-0017), and the small model the chat runs on guesses
-topics: no wording of the prompt kept it from it.
+topics: no wording the probe tried kept it from it.
 
 The chat:
 
@@ -451,4 +453,6 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   ADR-0009 (owner tool), ADR-0015 (confirmation), ADR-0022 (memory
   server runs locally), ADR-0056 (local
   model), ADR-0063 (the local app), ADR-0064 (the presentation).
+- ADR-0017 (retrieval; a wrong topic finds nothing), ADR-0071 (the
+  chat context, narrowing on the server); specification 1.4 (`recall`).
 - Issue #149; #26 (harness support for elicitation); task 3.4 (#91).

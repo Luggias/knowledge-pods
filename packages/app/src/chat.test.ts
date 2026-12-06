@@ -277,6 +277,27 @@ describe("the app's chat", () => {
     );
   });
 
+  it("refuses recall arguments that are no object instead of turning them into one", async () => {
+    const { fake, model, chat } = await app([
+      {
+        calls: [
+          { name: "recall", arguments: ["Jonas"] },
+          { name: "recall", arguments: "Jonas" },
+        ],
+      },
+      { reply: "Nothing." },
+    ]);
+    await chat("Was hat Jonas geteilt?");
+    expect(fake.recalled).toEqual([]);
+    const answers = (
+      model.requests[1]?.body.messages as { role: string; content: string }[]
+    ).filter((m) => m.role === "tool");
+    expect(answers.map((m) => m.content)).toEqual([
+      "The arguments are no JSON object.",
+      "The arguments are no JSON object.",
+    ]);
+  });
+
   it("switches thinking off on this machine only, and sends the key only when set", async () => {
     const near = await app([{ reply: "Hi." }]);
     await near.chat("Hi.");
