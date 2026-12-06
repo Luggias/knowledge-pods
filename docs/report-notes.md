@@ -722,6 +722,38 @@ levels, worked out in ADR-0006:
   limitation "sharing with a person means sharing with that person's
   tools" applies to the presenters' own harness too (ADR-0064).
 
+- The composer's effects and the microphone (ADR-0065, ADR-0066,
+  proposed 2026-12-06, #149): the chat shows the film's beam while the
+  agent works and a glow while the microphone listens, with the two
+  packages the film used; because they write styles with names per
+  instance, the page's policy allows inline styles, while scripts stay
+  limited to its own files. Speech becomes text in whisper.cpp on the
+  same machine, so a spoken message stays as local as a typed one; the
+  browser's own recognition was not taken because Chrome sends the
+  audio to Google.
+
+- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
+  proposed 2026-12-06, #149): after the first Pod view was judged too
+  weak, four variants were drafted as a mockup and the column view of
+  the Finder chosen, so that a topic with many memories stays easy to
+  use (search, filters, grouping by state, multi-select, drag to move).
+  Menus, dialogs and popovers build on Radix primitives, unstyled; a
+  memory's raw Markdown is edited in CodeMirror with GitHub's toolbar
+  and keys; Markdown is rendered with `react-markdown`, which builds
+  React elements, so the rule that the page writes no HTML holds.
+  Editing writes a new version, since an item's content is never
+  changed (ADR-0016); a new version the owner writes of a released
+  item is released at once (ADR-0070, amending ADR-0016), while what a
+  model writes is still reviewed.
+
+- The chat works in a chat context (ADR-0071, proposed 2026-12-06,
+  #149): the film's chip "Richard · Founder" became a choice of a
+  named set of topics, so that what the agent recalls as a founder
+  does not come from private topics and what it remembers there does
+  not land in them; contextual integrity applied to the chat, not only
+  to sharing. The app's chat enforces it in code first; the memory
+  server enforcing it for every harness is a later step.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
@@ -736,6 +768,16 @@ levels, worked out in ADR-0006:
   with the agent signed in in the page: ADR-0062 (Option 4).
 - A hosted web app first, and a desktop window: ADR-0063.
 - The animated stage of the core flow: ADR-0064.
+- The browser's speech recognition and hosted speech services:
+  ADR-0066.
+- Controls of our own and a styled component library: ADR-0067.
+- A plain text field and a WYSIWYG editor for memories: ADR-0068.
+- Extending the page's own Markdown renderer, and rendering to
+  sanitized HTML: ADR-0069.
+- Putting the owner's edit of a shared memory back into review:
+  ADR-0070.
+- A chip that only shows the role, and chat contexts kept in the app
+  instead of the Pod: ADR-0071.
 
 ## Deviations from the proposal
 

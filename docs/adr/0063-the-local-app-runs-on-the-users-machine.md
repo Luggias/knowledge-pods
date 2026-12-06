@@ -106,7 +106,7 @@ The local app:
 - The page never renders text from a Pod, a model or the memory server
   as HTML: memory, replies, names and labels are text. It runs only
   scripts of its own origin, under a Content-Security-Policy without
-  inline scripts or `eval`. A lint rule forbids writing HTML into the
+  inline scripts or `eval` (inline styles: ADR-0065). A lint rule forbids writing HTML into the
   page in `app`, and a test puts markup and script into items, replies
   and names in every view and checks that none of it runs. Other
   people's memory, and anything a model wrote, is shown in the same
@@ -278,5 +278,7 @@ Building the page:
   ADR-0022 (memory server local), ADR-0023 (agent credentials),
   ADR-0031 (person's sign-in), ADR-0034 (`signin`), ADR-0039 (start
   values), ADR-0038 and ADR-0049 (the page's dependencies, for
-  `demo/`), ADR-0062 (the chat), ADR-0064 (the presentation).
+  `demo/`), ADR-0062 (the chat), ADR-0064 (the presentation),
+  ADR-0065 (the composer's effects and inline styles), ADR-0066 (the
+  microphone).
 - Issue #65.
