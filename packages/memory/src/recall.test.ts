@@ -213,6 +213,10 @@ test("topics narrows to the named topics and returns nothing else", async () => 
   expect(
     contents(await ok(memory, { query: "fact", topics: ["travel"] })),
   ).toEqual([]);
+  // An empty list, as a small model sends it, narrows nothing.
+  expect(
+    contents(await ok(memory, { query: "fact", topics: [] })).sort(),
+  ).toEqual(contents(await ok(memory, { query: "fact" })).sort());
 });
 
 test("an empty memory, or none at all, returns nothing", async () => {
@@ -473,7 +477,6 @@ test("input outside its bounds is invalid-input, naming the parameter and never 
     [{ query: "" }, "query"],
     [{ query: "q".repeat(1001) }, "query"],
     [{}, "query"],
-    [{ query: "x", topics: [] }, "topics"],
     [{ query: "x", topics: ["Not A Topic"] }, "topics"],
     [
       { query: "x", topics: Array.from({ length: 21 }, () => "work") },

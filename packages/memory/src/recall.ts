@@ -168,7 +168,13 @@ export const recallInputSchema = (settings: RecallSettings) =>
       .describe(
         `What to look for: at most ${maxQueryTerms} distinct terms; a repeated term counts once.`,
       ),
-    topics: z.array(topicIdentifier).min(1).max(20).optional(),
+    topics: z
+      .array(topicIdentifier)
+      .max(20)
+      .optional()
+      .describe(
+        "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, also what others shared.",
+      ),
     limit: z.number().int().min(1).max(settings.maxLimit).optional(),
   });
 
@@ -186,7 +192,7 @@ const recallSettingsSchema = z
 
 const bounds = (settings: RecallSettings): Record<string, string> => ({
   query: `a string of 1 to 1000 characters, with at most ${maxQueryTerms} distinct terms`,
-  topics: "1 to 20 topic identifiers",
+  topics: "at most 20 topic identifiers",
   limit: `an integer from 1 to ${settings.maxLimit}`,
 });
 
@@ -327,7 +333,11 @@ export async function recall(
       message: `${parameter} must be ${bound}`,
     };
   }
-  const { query, topics, limit } = parsed.data;
+  const { query, limit } = parsed.data;
+  // An empty list, as a small model sends it for "no topic", narrows
+  // nothing (specification 1.4).
+  const topics =
+    parsed.data.topics?.length === 0 ? undefined : parsed.data.topics;
   // The Pods of others, as app folders, checked by the rules of the
   // source list (specification 1.2, #204): one entry that names the
   // owner, lies in or around the own Pod or another entry's, or breaks
