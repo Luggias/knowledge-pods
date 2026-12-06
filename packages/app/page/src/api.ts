@@ -66,7 +66,7 @@ export async function get<T>(path: string): Promise<Answer<T>> {
 /** An owner command, as `POST /api/command` takes it. */
 export async function command<T = Record<string, unknown>>(
   words: string,
-  args: Record<string, string | boolean> = {},
+  args: Record<string, string | boolean | string[]> = {},
 ): Promise<Answer<T>> {
   return answer<T>(
     await fetch("/api/command", {
@@ -170,7 +170,7 @@ export async function chat(
 export async function answerQuestion(
   id: string,
   answer:
-    | { action: "accept"; content: Record<string, string | boolean> }
+    | { action: "accept"; content: Record<string, string | boolean | string[]> }
     | { action: "decline" | "cancel" },
 ): Promise<void> {
   await fetch("/api/chat/answer", {

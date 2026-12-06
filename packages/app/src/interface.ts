@@ -63,30 +63,19 @@ export interface InterfaceContext {
   localAgent: () => Promise<string | null>;
 }
 
-type Args = Record<string, string | boolean>;
+type Args = Record<string, string | boolean | string[]>;
 
 interface Offered {
   /** The arguments and flags it takes, by the command line's names. */
-  args: Record<string, { type: "string" | "boolean"; required?: true }>;
+  args: Record<
+    string,
+    { type: "string" | "boolean" | "list"; required?: true }
+  >;
   run: (
     ctx: OwnerCommandContext,
     args: Args,
     c: InterfaceContext,
   ) => Promise<CommandResult>;
-}
-
-// A list of readers the page sends as JSON; anything else is a usage
-// error, never a list that releases to someone.
-function readerList(value: string): string[] {
-  let list: unknown;
-  try {
-    list = JSON.parse(value);
-  } catch {
-    list = null;
-  }
-  if (!Array.isArray(list) || !list.every((r) => typeof r === "string"))
-    throw new CommandError("usage", "readers is a JSON list of names.", 2);
-  return list;
 }
 
 const text = (args: Args, key: string) =>
@@ -262,17 +251,15 @@ const offered: Record<string, Offered> = {
       id: { type: "string", required: true },
       text: { type: "string", required: true },
       // The page names the readers first and asks (ADR-0070), and
-      // sends those it named, as a JSON list, so that no other reader
-      // gets the text.
+      // sends those it named, as `--reader` does, so that no other
+      // reader gets the text.
       release: { type: "boolean" },
-      readers: { type: "string" },
+      reader: { type: "list" },
     },
     run: (ctx, args) =>
       itemEditCommand(ctx, String(args.id), String(args.text), {
         release: args.release === true,
-        ...(typeof args.readers === "string"
-          ? { readers: readerList(args.readers) }
-          : {}),
+        ...(Array.isArray(args.reader) ? { readers: args.reader } : {}),
       }),
   },
   "item withdraw": {
@@ -348,8 +335,16 @@ function parse(
   for (const [key, value] of Object.entries(given)) {
     const rule = Object.hasOwn(found.args, key) ? found.args[key] : undefined;
     if (rule === undefined) return usage(`${name} takes no ${key}.`);
-    if (typeof value !== rule.type)
-      return usage(`${key} takes a ${rule.type}.`);
+    const fits =
+      rule.type === "list"
+        ? Array.isArray(value) && value.every((v) => typeof v === "string")
+        : typeof value === rule.type;
+    if (!fits)
+      return usage(
+        rule.type === "list"
+          ? `${key} takes a list of texts.`
+          : `${key} takes a ${rule.type}.`,
+      );
   }
   for (const [key, rule] of Object.entries(found.args))
     if (rule.required === true && given[key] === undefined)

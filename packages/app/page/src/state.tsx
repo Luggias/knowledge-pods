@@ -55,7 +55,7 @@ interface AppState {
   /** Runs an owner command one at a time; its error is shown. */
   run: <T = Record<string, unknown>>(
     words: string,
-    args?: Record<string, string | boolean>,
+    args?: Record<string, string | boolean | string[]>,
   ) => Promise<Answer<T>>;
   pending: PendingShare[];
   /**
@@ -124,7 +124,7 @@ export function useSaveEdit() {
         id,
         text,
         release: true,
-        readers: JSON.stringify(readers),
+        reader: readers,
       });
     }
     return answer;
@@ -205,7 +205,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const run = useCallback(
-    async <T,>(words: string, args: Record<string, string | boolean> = {}) => {
+    async <T,>(
+      words: string,
+      args: Record<string, string | boolean | string[]> = {},
+    ) => {
       setRunning((n) => n + 1);
       try {
         const answer = await command<T>(words, args);

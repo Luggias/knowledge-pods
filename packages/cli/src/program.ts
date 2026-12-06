@@ -1820,6 +1820,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       "--release",
       "save it in a topic with readers without asking; they see it at once",
     )
+    .option(
+      "--reader <name>",
+      "with --release: a reader you were shown; another set of readers asks again (repeat for each)",
+      (name: string, names: string[] = []) => [...names, name],
+    )
     .option("--json", "print one JSON object")
     .action(
       (
@@ -1836,7 +1841,12 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
                 ctx,
                 id,
                 content,
-                { release: options.release === true },
+                {
+                  release: options.release === true,
+                  ...(Array.isArray(options.reader)
+                    ? { readers: options.reader as string[] }
+                    : {}),
+                },
                 deps.interactive
                   ? async (topic, readers) =>
                       /^y(es)?$/i.test(

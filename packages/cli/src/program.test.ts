@@ -3544,6 +3544,7 @@ test("kp item edit writes a new version by the owner that supersedes the old one
       "prov:wasAttributedTo": agentWebId,
       tags: ["diet"],
       subject: member.webId,
+      confidence: 0.4,
     },
   });
   expect(
@@ -3572,7 +3573,9 @@ test("kp item edit writes a new version by the owner that supersedes the old one
       tags: ["diet"],
       subject: member.webId,
       sensitivity: "low",
-      confidence: 1,
+      // The classification stays as uncertain as it was: the edit does
+      // not classify again.
+      confidence: 0.4,
       supersedes: old,
       "prov:wasAttributedTo": member.webId,
     },
@@ -3688,8 +3691,21 @@ test("kp item edit in a topic with readers names them and needs --release withou
   });
   expect((await listed(h)).map((i) => i.content)).toEqual(["An allergy."]);
 
+  // Released only to the readers named: another set is asked again.
   expect(
-    await run(["item", "edit", id, "New.", "--release", "--json"], h.deps),
+    await run(
+      ["item", "edit", id, "New.", "--release", "--reader", "bob", "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({
+    error: { code: "decision-needed", readers: ["amelia"] },
+  });
+  expect(
+    await run(
+      ["item", "edit", id, "New.", "--release", "--reader", "amelia", "--json"],
+      h.deps,
+    ),
   ).toBe(0);
   expect(lastJson(h)).toMatchObject({ status: "edited", state: "released" });
   expect((await listed(h)).map((i) => [i.content, i.state])).toEqual([
@@ -3722,7 +3738,7 @@ test("POST /api/command releases an edit only to the readers the page named", as
     expect(
       await call("/api/command", {
         command: ["item", "edit"],
-        args: { id, text: "New.", release: true, readers: '["bob"]' },
+        args: { id, text: "New.", release: true, reader: ["bob"] },
       }),
     ).toMatchObject({
       status: 400,
@@ -3733,7 +3749,7 @@ test("POST /api/command releases an edit only to the readers the page named", as
     expect(
       await call("/api/command", {
         command: ["item", "edit"],
-        args: { id, text: "New.", release: true, readers: '["amelia"]' },
+        args: { id, text: "New.", release: true, reader: ["amelia"] },
       }),
     ).toMatchObject({ status: 200, body: { state: "released" } });
   });

@@ -441,8 +441,9 @@ export type EditByIdResult =
 
 /**
  * Writes a new version of an item with new content (`kp item edit`,
- * specification 1.5; ADR-0016, ADR-0070): by the owner, `confidence` 1,
- * in the old item's container, with its topic, type and the keys the
+ * specification 1.5; ADR-0016, ADR-0070): by the owner, with the old
+ * item's `confidence` (the edit does not classify again), in the old
+ * item's container, with its topic, type and the keys the
  * policy reads. A released item's new version is released at once.
  * A semantic or procedural one supersedes the old one, which is not
  * changed; an episodic one is added and the old one withdrawn
@@ -470,7 +471,6 @@ export async function editById(
     ...old,
     identifier: `urn:uuid:${crypto.randomUUID()}`,
     content,
-    confidence: 1,
     "prov:wasAttributedTo": owner,
     "prov:generatedAtTime": now,
   };
