@@ -60,9 +60,17 @@ the demo runs"), and can run again before every run: it seeds the
 people if they are missing, gives each Pod the layout of specification
 1.2 with the person's default agent entered in the ACLs and named in
 the profile (as `kp init` and steps 8 and 9 of `kp agent add --default`
-do), removes every item from the topic containers and `private/` of
+do) and the documented classification, `http://localhost:11434/v1` and
+`qwen3:14b` (ADR-0056), in its preferences document (as `kp config set`
+does), removes every item from the topic containers and `private/` of
 Richard's Pod, the ones of the last run among them, and stores the two
-prepared memories again through `remember`, as Richard's agent. Last it
+prepared memories again through `remember`, as Richard's agent,
+classified by that model (task 5.2). Ollama must run with `qwen3:14b`
+pulled; without it the model gives no answer and both memories are held
+back without a topic. The memory server of a run needs the same
+classification in its start values (`kp config set
+classification.endpoint` and `classification.model`, or the variables),
+or it holds every memory back as a mismatch. Last it
 prints what each stored memory was given (where it lies, its topic, its
 type, whether it is about another person): the check after a reset
 (ADR-0051). The demo calls `core`, `memory` and `owner-tool` through
@@ -71,12 +79,7 @@ build them after every pull.
 
 Not in it yet: taking Jonas's and Lea's access to the topic away (task
 4.1), the film's topics Product, Investors and Health, Jonas and Lea as
-Richard's contacts, and the readers' source lists (ADR-0055, proposed).
-Until a model classifies (task 5.2) the placeholder holds both prepared
-memories back without a topic, so the story on the placeholder is what
-a run shows; the script then has to pass the model's classifier and
-the comparison of the classification with the preferences, which it
-fixes to the placeholder now. An item the owner cannot delete (an ACL
+Richard's contacts, and the readers' source lists (ADR-0055). An item the owner cannot delete (an ACL
 of its own without the owner) stops the script before it stores
 anything; a run that is stopped leaves the two temporary client
 credentials "demo prepare" in the account.

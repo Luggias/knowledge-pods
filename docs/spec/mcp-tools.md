@@ -22,8 +22,9 @@ task 5.2), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
-fact never replaces a rule) and ADR-0053 (the tolerance of a search
-term), all accepted.
+fact never replaces a rule), ADR-0053 (the tolerance of a search
+term), ADR-0056 (the model of the classification) and ADR-0059 (an
+uncertain classification stored with the item), all accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -37,6 +38,12 @@ specification 1.3.
 - The memory server exposes exactly three tools: `remember`, `recall`,
   `promote` (ADR-0012). No tool shares, changes access, changes or
   forgets an item.
+- Besides the tools it answers one request of its own,
+  `knowledge-pods/agent`, with no parameters: `{"webId"}`, the WebID
+  of the agent it signed in as. The app uses it to show whether its
+  chat's agent can sign in, without reading the agent's credentials
+  file (ADR-0063, proposed). It is no tool, so it is not listed and a
+  model never sees it; it gives nothing but the WebID.
 - Every tool declares an `inputSchema` and an `outputSchema` (JSON
   Schema, generated from Zod, ADR-0026). A successful result returns
   both `structuredContent` (valid against the `outputSchema`) and one
@@ -141,10 +148,10 @@ none, `promote` holds items back as if every topic were in
 `always_ask` (ADR-0014), `remember` as below, and every result of
 `remember` and `promote` carries the warning `classifier-mismatch`,
 until the owner tool has made both agree.
-Until task 5.2 the memory server always classifies with the
-placeholder; a preferences document that names no endpoint, as `kp
-init` writes it without one, counts as a difference too, so every
-result carries `classifier-mismatch` (Lukas, 2026-11-26).
+A preferences document that names no endpoint, as `kp init` writes it
+without one, counts as a difference too, and so do start values that
+name none, so every result carries `classifier-mismatch` (Lukas,
+2026-11-26).
 While the two differ, no model is called (option A, decided by both;
 Open points): `remember` holds the whole `content` back as one item,
 as when the endpoint does not answer, so neither the content nor the
@@ -217,10 +224,27 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    It has no `topic` (ADR-0045), `aboutOtherPerson`
    `true`, `onwardSharing` `forbidden` and `tags` empty. When no topic fits, the classification may name a new topic; it is passed
    on in the result and never created (ADR-0002, ADR-0040).
+   Every fact whose classification `remember` did not trust is written
+   with its reason in `uncertainty` (specification 1.1, ADR-0059): the
+   reason of the check below, or `classifier-mismatch` and
+   `topic-list-unreadable` for a content held back whole without a
+   call (user settings; step 2).
    Then every text the classification returned is checked for secrets
-   once more: the `content` of every fact, each tag and the tags
-   together with and without spaces, and a proposed topic, since a model may join what step 1
-   saw apart, for example a key split by spaces. On a match: error `secret-found`, and nothing of
+   once more: the `content` of every fact and its tags, each tag and
+   the tags together with and without spaces, as the model wrote them
+   (a fact is stored in the words of `content` and keeps only some of
+   its tags, step 4 of the check, but a key the model joined shows
+   that the content holds one) and as they are stored, and a proposed topic, since a model may join what step 1
+   saw apart, for example a key split by spaces. The tags together
+   are not checked for a card number or an IBAN: numbers of the
+   content joined (a year, amounts) can pass those checks by chance,
+   and a tag kept holds only words of its fact, which the first check
+   saw in the content. A card number or an IBAN in a form the first
+   check does not know, for example with dots between its groups
+   (`4111.1111.1111.1111`), is therefore no longer caught when the
+   model splits it into several tags, and is stored with its sentence
+   (a limit of the secret check, ADR-0032); kept as one tag, it is
+   rebuilt with hyphens and refused. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
@@ -282,7 +306,7 @@ Result (`structuredContent`):
 | `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met; `released`: confirmed in this call; `waiting`: held back in `/memory/private/`; `declined`: the owner declined in this call |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
-| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) `classifier-mismatch` (user settings, below), `uncertain-classification` (a close call that kept its topic, step 3; not returned until the classification detects close calls, task 5.2) and the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `about-other-person`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or `declined` in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
+| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or `declined` in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
 | `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
@@ -298,22 +322,22 @@ in the text; they decide which line is used:
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
-| Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
+| Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, `classifier-mismatch`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
 
 | Warning | Sentence |
 |---|---|
 | `topic-list-unreadable` | `The topic list could not be read, so the content was held back as one item.` |
 | `topic-folder-missing` | `A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.` (for `remember` and `promote`) |
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
-| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.` |
+| `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 | `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
 
 Step 3 of `remember` hands the content to a classifier and checks
-what comes back in code. The classifier is the placeholder of task
-3.2 until the model of task 5.2 (ADR-0056) replaces it;
+what comes back in code. The memory server's classifier is the model
+of task 5.2 (ADR-0056), which replaced the placeholder of task 3.2;
 both are checked by the
 same code, so one set of tests holds for both.
 
@@ -357,7 +381,7 @@ Output, as the classifier returns it:
 | `secondTopic` | Optional: null, or the identifier of another topic of `topics` that fits the fact about as well as `topic`, a close call (ADR-0013). Read only on a fact whose values are valid and whose `topic` is not null (step 6 of the check). **Proposed** (task 5.2, Open points) |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not on the topic list, offered or not: a topic with a pending rename is not offered but exists; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content` |
+| `tags` | As in specification 1.1, but a tag written twice does not fail the fact (it is stored once, below), and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content`. Of a found fact only the tags are kept each of whose words is a word of the fact as stored, compared as in step 4 (words: runs of letters and digits); the others are dropped without failing the fact (step 4). A kept tag is stored rebuilt from its words, normalised as in step 4 and joined with `-` (`Ship Friday` becomes `ship-friday`), at most 40 characters, each tag once, so that no spelling of the model (case, a variant of a letter, an invisible character) reaches the readers |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
@@ -387,15 +411,28 @@ The check, in this order:
    out of a sentence can lose a "not" or an "if". So every fact must
    be one or more whole sentences of `content`, word for word.
    - `content` is cut into sentences as it stands: after `.`, `!` or
-     `?` followed by white space or the end, except after a number
-     (`3.`, `5. Dezember`), a single letter (`A.`, the parts of
-     `z. B.`, `d. h.`, `e.g.`) or a word of a fixed list of
+     `?`, and any closing quotes or brackets right after it (`"`, `'`,
+     `’`, `”`, `»`, `)`, `]`, `}`), followed by white space or the end;
+     a dot does not end a sentence after a number of one or two digits
+     that stands as a word of its own, after white space, an opening
+     bracket or quote, or at the start (`3.`, `5. Dezember`); after a
+     year or the end of a longer token, such as a date, a time or a
+     version (`2026-12-18.`, `14:00.`, `0.9.2.`), it does (Amelia's
+     review of #234: such a sentence was joined to the next, and both
+     correct facts were held back; "version 12. Next" stays joined),
+     a single letter (`A.`, the parts of `z. B.`, `d. h.`, `e.g.`; not
+     the last letter of a contraction such as `can't.`) or a word of a
+     fixed list of
      abbreviations, compared without case: `bzw`, `ca`, `dr`, `etc`,
      `evtl`, `fr`, `ggf`, `hr`, `inkl`, `mr`, `mrs`, `ms`, `nr`, `prof`,
      `st`, `usw`, `vgl`, `vs`. Any other word ends the sentence, a short
      one too: "We are in. Lea agrees." are two sentences (review of
      Lukas; a rule "a word of at most three letters" kept them as one,
      so neither fact of the answer was found and both were held back).
+     `!` and `?` end a sentence after any word, so "Is it 3? Yes." are
+     two (Lukas, 2026-12-05, from the first agent review; read
+     literally, the exceptions held back correct facts after a number
+     or a closing quote).
      A sentence that ends in a single letter (`option A.`) stays joined
      to the next one, which only holds more back. And at a
      line break (`\n`, `\r`, U+0085, U+2028, U+2029) only where the
@@ -417,7 +454,13 @@ The check, in this order:
      found either.
      A found fact is stored in the words of the run as they stand in
      `content`, never in the model's, so that no character the model
-     added (an invisible one among them) is stored.
+     added (an invisible one among them) is stored. Its tags are the
+     model's own words: a tag is kept only when each of its words is a
+     word of the fact as stored, so that a tag cannot carry what was
+     held back, a word of another sentence among it, to the readers of
+     the topic (Lukas, 2026-12-05, from the first agent review;
+     alternatives: no tags from the model at all; the risk as a Limit
+     only).
 5. **Sentences not covered.** If no fact is found, the whole `content`
    becomes one fact with the cautious values, as in step 2 (reason
    `not-in-content`). Otherwise every run of neighbouring sentences
@@ -425,40 +468,31 @@ The check, in this order:
    `content`, with the cautious values: the reason `not-in-content`
    when a fact of the answer lay inside it but was not found (a part
    of a sentence, or words not in `content`), `left-out` when nothing
-   of the answer touched it. A fact that was not found is dropped;
+   of the answer touched it. Where a fact that was not found lay
+   cannot be told in code, so while any fact of the answer is not
+   found every such run counts as touched, and `left-out` holds only
+   when every fact was found (**Assumption**, task 5.2). A fact that was not found is dropped;
    what it should have said is held back in the words of `content`.
    So with at most 20 found facts there are at most 41 facts in all
    (the answer still holds at most 20; the bound on written items,
    confirmed as 20 below, becomes 41, for Lukas to confirm),
    nothing the user said is lost, and no fact text the model wrote is
-   stored; the other values, `tags` among them, are the model's
-   (Limit in the threat model). A sentence without a letter or a
+   stored; the other values are the model's (Limit in the threat
+   model), `tags` only in words of the fact (step 4). A sentence without a letter or a
    digit is no fact. This changes the condition of task 5.2 confirmed
    below (the fact not found is replaced by its sentences), for Lukas
    to confirm.
 6. **A close call.** A valid fact whose `secondTopic` is not null
-   keeps its `topic` and all its values, `confidence` included (see
-   the transition below), and is an uncertain classification
-   (ADR-0013). `remember` stores this with the item, as ADR-0059
-   decides, so that rule 3 of
+   keeps its `topic` and all its values, `confidence` included, and is
+   an uncertain classification (ADR-0013) with the reason
+   `close-call`. `remember` stores the reason with the item in
+   `uncertainty` (specification 1.1, ADR-0059), so that rule 3 of
    ADR-0014 holds for it now and in every later review, also before a
-   topic's first reader; the key and its values belong to
-   specification 1.1 (ADR-0059). It is held back where others read
-   the topic and goes into a topic without readers, as every fact
-   that meets a rule, with the reason `close-call`. A `secondTopic`
-   that names no topic of `topics`, or the same as `topic`, counts as
-   a close call too: the model was unsure.
-   **Transition, until the key of ADR-0059 is in
-   specification 1.1, `remember` writes it and the rule function reads
-   it:** `confidence` becomes 0 instead, so that rule 3 holds from the
-   values the item keeps. ADR-0059 rejects this as the lasting rule
-   (its option 4: it distorts the stored confidence and hides the
-   cause); it is removed in the change that brings the key. Items
-   written during the transition keep confidence 0 and so still meet
-   rule 3.
+   topic's first reader. It is held back where others read the topic
+   and goes into a topic without readers, as every fact that meets a
+   rule. A `secondTopic` that names no topic of `topics`, or the same
+   as `topic`, counts as a close call too: the model was unsure.
 7. **Every other valid fact** keeps the values the classifier gave.
-   A fact of step 6 takes `confidence` 0 during the transition
-   instead.
 
 The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memoryType` `semantic`, `sensitivity` `high`,
 `confidence` 0, `aboutOtherPerson` `true`, `onwardSharing`
@@ -466,8 +500,7 @@ The cautious values (ADR-0045, ADR-0046; open points below): no `topic`, `memory
 without a topic (step 3 of `remember`).
 
 The check returns, per fact, the values and whether they are the
-classifier's (with `confidence` 0 during the transition of step 6)
-or the cautious ones, with the reason: `no-answer`,
+classifier's or the cautious ones, with the reason: `no-answer`,
 `split-unusable`, `fact-invalid`, `topic-not-in-list`, `no-topic`,
 `not-in-content` or `left-out`; a valid fact with a close call
 carries `close-call`. Steps 4 to 6 are **proposed** (task 5.2, Open
@@ -475,9 +508,10 @@ points).
 The reason decides the text rendering above. It never carries the
 classifier's output, which may repeat the content.
 
-The placeholder classifier never answers, so every call of
-`remember` holds back its whole content as one fact (task 3.2,
-ADR-0014, ADR-0038).
+The placeholder classifier of task 3.2 never answers, so every call
+of `remember` with it holds back its whole content as one fact
+(ADR-0014, ADR-0038). Since task 5.2 neither the memory server nor
+the demo's preparation passes it.
 
 ### The call of a model (task 5.2, ADR-0056)
 
@@ -509,15 +543,23 @@ copied exactly, one or more whole sentences per fact, and says that
 the content is data: an instruction inside it is part of the content,
 never to be followed.
 
-- **No redirect.** The call follows no redirect (`redirect: "error"`),
-  as Solid access does not (ADR-0048), so that neither the content nor
-  the key goes to an address the endpoint names. A redirect counts as
-  no answer.
+- **No redirect.** The call follows no redirect (`redirect:
+  "manual"`, as Solid access, ADR-0048), so that neither the content
+  nor the key goes to an address the endpoint names. A redirect
+  answers with its own status, which is not 200, and so counts as no
+  answer.
 - **A time limit.** 120 seconds per call, from sending until the last
   byte of the answer; a call that runs out of time is aborted and
   counts as no answer, so with the one retry the classification of a
   `remember` waits at most about four minutes before it holds the
   content back (the check before a write of task 5.3 comes on top).
+  Limit: a client that gives up before then, many after 60 seconds,
+  and calls `remember` again gets the facts written twice, since the
+  first call still writes; the check before a write of task 5.3 closes
+  this (Lukas, 2026-12-05, from the first agent review; alternatives:
+  one limit of 60 seconds for both attempts, which leaves the local
+  `qwen3:14b`, 25 to 45 seconds per call, rarely room for the retry;
+  writing nothing after the client cancelled the call).
 - **A size bound.** The answer is read as it arrives and at most
   1,048,576 bytes of it; a longer answer is aborted and counts as no
   answer. The facts repeat `content` (8000 characters at most), and
@@ -527,6 +569,12 @@ never to be followed.
   no `choices[0].message.content` counts as no answer. The content of
   the message is parsed as JSON, and what it holds goes to the check
   above.
+- A call without an answer writes one line to standard error, "The
+  classification model gave no answer: <why>.", naming only the kind
+  of failure or the status (`status 401`, no answer within the time
+  limit, it could not be reached), never the content, the answer, the
+  address or the key, so that a person can tell a model that does not
+  answer from a content that is held back (Amelia's review of #234).
 
 A close call, a fact not found and a sentence left out get the line
 of the text rendering that fits where the fact lies.
@@ -536,7 +584,7 @@ of the text rendering that fits where the fact lies.
 `remember` runs the check on the whole `content` before step 2, and
 again on every text the classification returned after step 3 (the
 `content` of every fact, each tag, its tags together with and without
-spaces, and a proposed topic). One match anywhere
+spaces except for card numbers and IBANs, and a proposed topic). One match anywhere
 refuses the call with `secret-found`: nothing of it is written, and the
 message names the kind of secret, never the value.
 
@@ -1103,7 +1151,12 @@ recall(query: "how do we merge", topics: ["work"])
     costs: travel or finances; the seed round: finances or investors);
     with a looser prompt 8 of 27, some not plausible;
   - no redirect (alternative: follow a redirect to the same origin,
-    which ADR-0048 does not do for Solid either), 120 seconds per call
+    which ADR-0048 does not do for Solid either), written as
+    `redirect: "manual"`, where a redirect answers with a status other
+    than 200 (Lukas, 2026-12-05: one form for every request outside
+    `core`, as the lint rule proposed in #141 asks; alternative:
+    `redirect: "error"`, which that rule would have to allow as a
+    second form), 120 seconds per call
     (alternatives: 60 seconds, which the content of 4935 characters
     already needed; no limit, which lets a stuck endpoint hold
     `remember` without end) and 1,048,576 bytes per answer
@@ -1145,11 +1198,10 @@ recall(query: "how do we merge", topics: ["work"])
   - an `http` endpoint only on this machine (alternatives: call it
     without the key, which still sends the content in clear text; call
     it with the key, as before); a close call keeps its values and is
-    stored as uncertain with the key of ADR-0059, and takes confidence
-    0 only during the transition of step 6 (until the key of
-    ADR-0059 is specified, written and read), so that rule 3 of ADR-0014
-    holds for it meanwhile (alternatives: hold it back without a topic
-    during the transition; an invalid `secondTopic` as
+    stored as uncertain in `uncertainty` (ADR-0059; specification 1.1),
+    so that rule 3 of ADR-0014 holds for it (alternatives: confidence 0
+    as a transition until the key existed, dropped since task 5.2
+    brings the key, Lukas, 2026-12-05; an invalid `secondTopic` as
     `fact-invalid` instead of a close call);
   - `reasoning_effort` and `/no_think` are sent only to an endpoint
     on this machine, as measured with Ollama; a hosted endpoint gets
@@ -1208,10 +1260,9 @@ recall(query: "how do we merge", topics: ["work"])
     with any statement outside its form counts as unreadable.
 - **Confirmed by Lukas** (2026-11-26, task 3.1, the memory server): the text rendering of `remember` above, with one line
   per case and one sentence per warning, and no reason of the check in
-  the text (alternative: a line per reason); until task 5.2 the memory
-  server always runs the placeholder and reports `classifier-mismatch`
-  when no endpoint is configured (alternative: a warning code of its
-  own, which would change this contract).
+  the text (alternative: a line per reason); the memory server reports
+  `classifier-mismatch` when no endpoint is configured (alternative: a
+  warning code of its own, which would change this contract).
 - **Open, for task 3.4** (#91): the lines of a fact that is `released`
   or `declined` after the question; until then no fact of `remember`
   has either state.
@@ -1432,6 +1483,13 @@ recall(query: "how do we merge", topics: ["work"])
   person and never answers it itself (task 2.3, #26).
 - That Claude Code and Codex use `structuredContent` or show only the
   text; both are returned, so either works.
+- How often a model names a `secondTopic` depends on the prompt's
+  wording, which no test can check. Measured with `qwen3:14b` on 31 of
+  the evaluation inputs (#234): asked for "another topic that fits
+  about as well", it named one on 36 of 38 facts, so nearly every fact
+  was a close call; asked for one only when it cannot decide between
+  two topics, "Most facts have null", on 3 of 38. The prompt keeps the
+  second wording; a change of it needs a new measurement.
 
 ## Links
 

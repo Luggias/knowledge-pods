@@ -755,6 +755,143 @@ levels, worked out in ADR-0006:
   until the key is built, #210 (proposed) has specification 1.4 store a close call and an
   item written during a `classifier-mismatch` as confidence 0.
 
+- The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
+  2026-12-05, #149, #65): the product gets a chat of its own, a small
+  harness in a local app started by `kp app`, whose model chooses the
+  memory tools and reaches memory only through the memory server over
+  MCP, so that every guarantee given for harnesses (no owner action
+  through a tool, confirmation by a person, agent without
+  `acl:Control`) holds for it unchanged; the page holds no token. The
+  app was built before the core prototype was complete, a deliberate
+  change of the order ADR-0028 had set, so that the presentation shows
+  the product itself; the demo stage of ADR-0038 was dropped for it.
+  Worth explaining: a first version on 2026-12-05 ran the memory
+  library in the browser page with the agent signed in there; an
+  architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
+  and switched off the check of ADR-0039, and it was rebuilt on MCP
+  (Lukas: no second-rate version for the presentation). At the stand
+  nothing typed into the app leaves the two laptops (local model),
+  but Claude Code, shown beside it, sends its conversation and what
+  `recall` returns to Anthropic; this is said at the stand, as the
+  limitation "sharing with a person means sharing with that person's
+  tools" applies to the presenters' own harness too (ADR-0064).
+
+- The composer's effects and the microphone (ADR-0065, ADR-0066,
+  proposed 2026-12-06, #149): the chat shows the film's beam while the
+  agent works and a glow while the microphone listens, with the two
+  packages the film used; because they write styles with names per
+  instance, the page's policy allows inline styles, while scripts stay
+  limited to its own files. Speech becomes text in whisper.cpp on the
+  same machine, so a spoken message stays as local as a typed one; the
+  browser's own recognition was not taken because Chrome sends the
+  audio to Google.
+
+- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
+  proposed 2026-12-06, #149): after the first Pod view was judged too
+  weak, four variants were drafted as a mockup and the column view of
+  the Finder chosen, so that a topic with many memories stays easy to
+  use (search, filters, grouping by state, multi-select, drag to move).
+  Menus, dialogs and popovers build on Radix primitives, unstyled; a
+  memory's raw Markdown is edited in CodeMirror with GitHub's toolbar
+  and keys; Markdown is rendered with `react-markdown`, which builds
+  React elements, so the rule that the page writes no HTML holds.
+  Editing writes a new version, since an item's content is never
+  changed (ADR-0016); a new version the owner writes of an item in a
+  topic with readers is released at once once the owner has seen the
+  readers' names and said yes (ADR-0070, amending ADR-0016), while what
+  a model writes is still reviewed. The review of the branch showed
+  that releasing without naming the readers would let readers added
+  since the last release see an edit unasked, so the names are shown
+  first; the rules of ADR-0014 do not run over the owner's own text,
+  which is stated as a limit.
+
+- The chat works in a chat context (ADR-0071, proposed 2026-12-06,
+  #149): the film's chip "Richard · Founder" became a choice of a
+  named set of topics, so that what the agent recalls as a founder
+  does not come from private topics and what it remembers there does
+  not land in them; contextual integrity applied to the chat, not only
+  to sharing. The chat context is set for the session when the memory
+  server starts, by the app or a harness, and the memory server narrows
+  every call to it; a first draft had the app pass the topics as a
+  tool argument on every call, which the review rejected because the
+  model fills tool arguments (ADR-0012).
+
+- How the app knows its agent (ADR-0063, 2026-12-06): the first build
+  read the agent's credentials file to show whether the agent can sign
+  in, against ADR-0063's rule that the app never reads it. The memory
+  server now answers a request of its own over MCP with the WebID it
+  signed in as; it is no tool, so the model never sees it.
+
+- The second fresh review (2026-12-06) found that the plan built the
+  app on proposed ADRs against `docs/agents/documentation.md`. The
+  students kept the rule: the app's tasks stay blocked and the demo's
+  rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
+  ahead on `feat/app` merges only after them. The same review bound the
+  owner's yes to the readers it named (an edit asks again if they
+  change), named as a Limit that an edited item keeps the old keys the
+  policy reads, and closed three gaps of the chat context: `promote`
+  out of it is refused, an empty intersection finds nothing, and a
+  classification fitted into an offered topic is a Limit.
+
+- The third fresh review (2026-12-06) found that an owner's edit set
+  `confidence` to 1, which no classification had given; Lukas chose
+  that the edit keeps the old item's confidence. The readers the yes
+  is bound to can now be passed on the command line too
+  (`--reader <name>`, repeated), not only by the app. That Shared with
+  me reads only the default agent's grant directory stays a stated
+  Limit until role agents exist (ADR-0005, the plan).
+
+- Trying the app with the classification of task 5.2 (2026-12-06)
+  showed two steps the person should not have to take. Lukas chose
+  that a topic nobody reads, given to an item in the Review, files the
+  item at once, since no rule of ADR-0014 holds it back there (the
+  server reads who reads the topic, never the page); the alternative
+  was to keep the second question for every topic. It was first built
+  as an argument of the app's interface alone, to leave specification
+  1.5 untouched; the fourth review found that this gave the app a step
+  the command line lacks (ADR-0028), and Lukas moved it into the owner
+  tool as `kp item assign-topic --move-if-unread`, the two existing
+  commands in one call. And a new topic the classification proposes is
+  offered by a button in the chat, since ADR-0040 keeps the proposal
+  nowhere else; the alternative was the agent's text alone, with the
+  topic created by hand.
+
+- The fourth fresh review (2026-12-06) read the app's documents
+  against the code built ahead. Lukas decided four findings.
+  (1) ADR-0062 says the app tells the person before the first message
+  that a hosted chat model gets the conversation and every recalled
+  memory; the app only said "At a remote service" in the settings. It
+  is now a card in the empty chat that names the host and must be
+  confirmed before anything is sent. Not taken: weakening the texts
+  to "the settings show it" (the protection the threat model names
+  would be weaker), keeping the notice as an open point (the app would
+  not match the ADR until then), and for its look a line under the
+  message field (can be overlooked) or a chip in the chat's head (the
+  explanation only in a tooltip); the card costs one click per start.
+  (2) `kp item edit --release` without `--reader` released to whoever
+  read the topic when the command ran; it is refused now, on the
+  command line and in the app, so the yes always names its readers.
+  Not taken: requiring `reader` in the app only (app and command line
+  would differ, against ADR-0028), and stating in ADR-0070 that
+  `--release` alone accepts the readers of the moment (the binding
+  would hold only when someone names them). (3) An edit in a topic
+  that lost its readers inherited the old item's release, so the next
+  first reader got the new text unasked; the new version is now
+  written without it, and the review before that reader lists it. Not
+  taken: naming it as a Limit, which would leave the gap. (4) The step
+  that files an item into a topic nobody reads moved from the app into
+  the owner tool (above). Not taken: an exception from ADR-0028 named
+  in ADR-0062, and going back to two steps in the Review. The review
+  also found rules of proposed ADRs written into specification 1.5 as
+  if accepted; they are marked now. Left open, each with #149: how the
+  second laptop at the stand reaches the Solid server over HTTPS
+  (ADR-0064), what happens to the conversation when the chat context
+  changes (ADR-0071), and a command of the command line for what
+  others share. Stated as Limits: the chat's loop runs in the process
+  signed in as the person, the list of seen memories stays in the
+  browser, the notice is shown by the page and not enforced by the
+  server, and a visitor can log the stand's person out.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
@@ -764,6 +901,21 @@ levels, worked out in ADR-0006:
 - A `share(item, recipient)` tool: ADR-0012.
 - Always writing to the own Pod first and promoting afterwards:
   ADR-0013.
+
+- A chat in the browser page that calls the memory library directly,
+  with the agent signed in in the page: ADR-0062 (Option 4).
+- A hosted web app first, and a desktop window: ADR-0063.
+- The animated stage of the core flow: ADR-0064.
+- The browser's speech recognition and hosted speech services:
+  ADR-0066.
+- Controls of our own and a styled component library: ADR-0067.
+- A plain text field and a WYSIWYG editor for memories: ADR-0068.
+- Extending the page's own Markdown renderer, and rendering to
+  sanitized HTML: ADR-0069.
+- Putting the owner's edit of a shared memory back into review, and
+  releasing it without naming the readers: ADR-0070.
+- A chip that only shows the role, chat contexts kept in the app
+  instead of the Pod, and the topics as a tool argument: ADR-0071.
 
 ## Deviations from the proposal
 
@@ -841,6 +993,11 @@ Current list:
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
+
+- The stand at the presentation shows the app as far as the core
+  prototype is built by 2026-12-08 (ADR-0064); the project film also
+  showed teams and a role choice, which come with task 5.6 and after
+  the prototype.
 
 Remove an entry when the point is decided.
 
