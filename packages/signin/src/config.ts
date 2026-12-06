@@ -20,6 +20,8 @@ export interface StartValues {
   classification: { endpoint?: string; model?: string };
   /** The chat's model for `kp app` (ADR-0062); its key is a variable only. */
   chat: { endpoint?: string; model?: string };
+  /** The local speech recognition for the app's microphone. */
+  speech: { endpoint?: string };
 }
 
 /** A configuration the memory server cannot start with. */
@@ -55,6 +57,7 @@ const keys = [
   ["classification.model", "KP_CLASSIFICATION_MODEL"],
   ["chat.endpoint", "KP_CHAT_ENDPOINT"],
   ["chat.model", "KP_CHAT_MODEL"],
+  ["speech.endpoint", "KP_SPEECH_ENDPOINT"],
 ] as const;
 
 // The machine becomes part of a name on the server and of the names
@@ -158,6 +161,7 @@ export function readStartValues(source: StartValuesSource): StartValues {
     "pod",
     "classification.endpoint",
     "chat.endpoint",
+    "speech.endpoint",
   ] as const) {
     const value = values[key];
     if (value !== undefined && URL.canParse(value))
@@ -198,6 +202,10 @@ export function readStartValues(source: StartValuesSource): StartValues {
         ? {}
         : { model: values["chat.model"] }),
     },
+    speech:
+      values["speech.endpoint"] === undefined
+        ? {}
+        : { endpoint: values["speech.endpoint"] },
   };
 }
 
@@ -237,6 +245,7 @@ export const startValueKeys = [
   "classification.model",
   "chat.endpoint",
   "chat.model",
+  "speech.endpoint",
   "machine",
 ] as const;
 export type StartValueKey = (typeof startValueKeys)[number];
@@ -249,6 +258,7 @@ const variableOf: Record<StartValueKey, string | null> = {
   "classification.model": "KP_CLASSIFICATION_MODEL",
   "chat.endpoint": "KP_CHAT_ENDPOINT",
   "chat.model": "KP_CHAT_MODEL",
+  "speech.endpoint": "KP_SPEECH_ENDPOINT",
   machine: null,
 };
 
@@ -262,6 +272,7 @@ const addressName = {
   pod: "The Pod",
   "classification.endpoint": "The classification endpoint",
   "chat.endpoint": "The chat's endpoint",
+  "speech.endpoint": "The speech recognition's endpoint",
 } as const;
 
 /**
@@ -342,6 +353,7 @@ export function describeStartValues(source: StartValuesSource): {
     "classification.model": used.classification.model,
     "chat.endpoint": used.chat.endpoint,
     "chat.model": used.chat.model,
+    "speech.endpoint": used.speech.endpoint,
     machine: used.machine,
   };
   const values: StartValueReport[] = startValueKeys.map((key) => {
@@ -373,7 +385,8 @@ export function describeStartValues(source: StartValuesSource): {
       (key === "webid" ||
         key === "pod" ||
         key === "classification.endpoint" ||
-        key === "chat.endpoint")
+        key === "chat.endpoint" ||
+        key === "speech.endpoint")
     ) {
       try {
         checkAddress(key, value);
@@ -456,6 +469,7 @@ export function checkStartValue(key: string, value: string): string {
     case "pod":
     case "classification.endpoint":
     case "chat.endpoint":
+    case "speech.endpoint":
       return checkAddress(key, value);
     case "agent":
       if (!localName.test(value) || reserved.test(value))

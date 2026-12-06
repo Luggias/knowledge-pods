@@ -31,6 +31,7 @@ describe("readStartValues", () => {
         "classification.model": "example-model-1",
         "chat.endpoint": "HTTP://localhost:11434/v1",
         "chat.model": "qwen3:14b",
+        "speech.endpoint": "HTTP://127.0.0.1:8178",
         machine: "0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
       }),
     });
@@ -47,6 +48,7 @@ describe("readStartValues", () => {
       },
       // The chat's endpoint as the URL parser writes it.
       chat: { endpoint: "http://localhost:11434/v1", model: "qwen3:14b" },
+      speech: { endpoint: "http://127.0.0.1:8178/" },
     });
   });
 
@@ -354,6 +356,12 @@ describe("describeStartValues", () => {
       {
         key: "chat.model",
         variable: "KP_CHAT_MODEL",
+        from: "missing",
+        value: null,
+      },
+      {
+        key: "speech.endpoint",
+        variable: "KP_SPEECH_ENDPOINT",
         from: "missing",
         value: null,
       },
