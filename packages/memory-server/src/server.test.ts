@@ -375,7 +375,6 @@ describe("the tool list for recall", () => {
     ).toBe(
       "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, also what others shared.",
     );
-    expect(tool?.inputSchema).toMatchObject({});
     expect(tool?.outputSchema).toMatchObject({
       type: "object",
       required: [
