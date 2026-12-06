@@ -75,6 +75,60 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
   };
 });
 
+// Outside core, a fetch is called only through noRedirect or with
+// redirect "manual" written in its own options, so that a foreign
+// server cannot send a signed-in request to the user's own Pod
+// (ADR-0048, ADR-0061). A fetch is known by its name: any name that
+// contains "fetch". It may be called only by that plain name, so any
+// other way of reaching it is refused outright.
+const manual =
+  'Property[computed=false][key.name="redirect"][value.value="manual"]';
+const named = (field) => [
+  `Identifier.${field}[name=/fetch/i]`,
+  `MemberExpression.${field}[property.name=/fetch/i]`,
+  `MemberExpression.${field}[property.value=/fetch/i]`,
+];
+const directCall = ["name", "property.name"].flatMap((callee) => {
+  const call = `CallExpression[callee.${callee}=/fetch/i]`;
+  const options = `${call} > ObjectExpression.arguments:nth-child(2)`;
+  return [
+    `${call}:not([arguments.1.type="ObjectExpression"])`,
+    `${options}:not(:has(> ${manual}))`,
+    // A spread after the flag can set it back.
+    `${options}:has(> ${manual} ~ SpreadElement)`,
+  ];
+});
+const anyFetch =
+  ":matches(Identifier[name=/fetch/i], MemberExpression[property.name=/fetch/i], Literal[value=/fetch/i])";
+const typeWrapper =
+  ":matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)";
+const otherWay = [
+  ...named("expression").map((fetch) => `${typeWrapper} > ${fetch}`),
+  ...named("object").map(
+    (fetch) =>
+      `MemberExpression[property.name=/^(call|apply|bind)$/] > ${fetch}`,
+  ),
+  "MemberExpression[computed=true][property.value=/fetch/i]",
+  "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
+  // Anything inside Reflect that names a fetch.
+  `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
+  // A callee that is neither a name, a member nor a call (`??`, `?:`,
+  // await, a comma, brackets around `?.`) and holds a fetch.
+  `CallExpression > :not(Identifier, MemberExpression, CallExpression).callee ${anyFetch}`,
+];
+const noRedirectRule = [
+  ...directCall.map((selector) => ({
+    selector,
+    message:
+      'Call a fetch through noRedirect from core, or with redirect: "manual" in its options (ADR-0061).',
+  })),
+  ...otherWay.map((selector) => ({
+    selector,
+    message:
+      "Reach a fetch only by its plain name, not behind !, as, ??, ?:, a computed key, call, apply, bind, Reflect or a comma (ADR-0061).",
+  })),
+];
+
 export default tseslint.config(
   // The demo keeps lint rules of its own (ADR-0038).
   {
@@ -110,4 +164,10 @@ export default tseslint.config(
     },
   },
   ...packageRules,
+  {
+    files: ["packages/*/src/**/*.ts"],
+    // Solid access in core sets the flag itself (ADR-0048).
+    ignores: ["packages/core/src/solid.ts", "**/*.test.ts"],
+    rules: { "no-restricted-syntax": ["error", ...noRedirectRule] },
+  },
 );

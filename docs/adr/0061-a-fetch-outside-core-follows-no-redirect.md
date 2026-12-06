@@ -1,0 +1,190 @@
+---
+summary: Outside core, a fetch is called only through noRedirect from core or with redirect "manual" written in the call, and a lint rule fails the build on any other direct call; core offering every Solid method and forbidding fetch outside it is a later step.
+read_when:
+  - Calling a fetch outside Solid access in core (read, write, remove, list, aclAddress), in any package.
+  - Handing a fetch to a library outside this repository.
+  - Changing the lint rules in eslint.config.js.
+---
+
+# 0061. A fetch outside core follows no redirect either
+
+- Status: proposed
+- Date: 2026-12-05
+- Deciders: Lukas Kapferer, Amelia Gasser
+- Issue: #141
+
+## Context and problem statement
+
+ADR-0048 has Solid access follow no redirect: the connection of the
+sign-in module and Solid access in `core` (`read`, `write`, `remove`,
+`list`, `aclAddress`, specification 1.3) send every request with
+`redirect: "manual"`. A request that a package sends
+with a `fetch` directly, outside `core`, follows redirects unless it
+sets the flag itself, and a `fetch` the module did not hand out (a
+browser sign-in, `globalThis.fetch`) does not set it. Today every such
+request sets it (#141 lists them), but nothing keeps a new one from
+forgetting it, and the next tasks add requests to Pods of others
+(#204, task 5.1). ADR-0048 leaves this as an Open point.
+
+## Decision drivers
+
+- A foreign server must not send an agent's signed-in request to the
+  user's own Pod (ADR-0048, `docs/architecture/threat-model.md`)
+- A rule a machine checks, rather than one every author and reviewer
+  has to remember
+- Effort before M4
+
+## Considered options
+
+1. A lint rule against a `fetch` call without `redirect: "manual"`
+2. A wrapper in `core` around every `fetch` a package receives
+3. `core` offers every Solid method, and no `fetch` outside `core` and
+   the sign-in module
+4. Leave it to review
+5. Options 1 and 2 together, with the wrapper at each direct call of
+   a `fetch` outside `core`
+6. Options 1 and 2 together, with the wrapper at every entry point of
+   a library that receives a `fetch`
+
+## Decision outcome
+
+Chosen option: "Option 5", because the lint rule fails the build on a
+direct call that forgets the flag, so no author or reviewer has to
+remember it; because the wrapper covers a call whose options come
+from elsewhere, which the rule cannot read; because a `fetch` that
+reaches the network through `core` needs neither, as `core` sets the
+flag itself; and because it is little work (Lukas, 2026-12-05,
+choosing options 2 and 1 as Amelia proposed in #141, and the wrapper
+at each direct call).
+
+- `core` exports `noRedirect(fetch)`, which returns a `fetch` that
+  sends every request with `redirect: "manual"`, whatever the caller
+  asks.
+- Outside `core`, a package calls a `fetch` it holds only through
+  `noRedirect(fetch)(…)`, or with `redirect: "manual"` written in the
+  options object of the call. This holds in every package, the
+  sign-in module and the libraries alike.
+- A package that hands a `fetch` to a library outside this repository
+  wraps it with `noRedirect` first. Handing it to `core` or to another
+  package of ours needs no wrapper: their direct calls follow these
+  rules too.
+- A lint rule (`no-restricted-syntax` in `eslint.config.js`) knows a
+  fetch by its name: any name that contains "fetch" (`fetchFn`,
+  `session.fetch`, `globalThis.fetch`). Outside Solid access in
+  `core` it refuses a call of a fetch by its plain name unless its
+  second argument is an object written in the call that holds
+  `redirect: "manual"` itself, with no spread after it. It refuses
+  outright any other way of reaching a fetch: behind `!`, `as`,
+  `satisfies` or a type assertion, through a computed key, `call`,
+  `apply`, `bind` or `Reflect`, and as part of a callee that is
+  neither a name, a member nor a call (`??`, `||`, `?:`, `await`, a
+  comma). A call through `noRedirect(…)` is not a call of a fetch by
+  its name. The rule covers the packages' source, not their tests
+  (which reach only the local test server) and not the demo, whose
+  lint runs in `demo/` (ADR-0049).
+- The one exception is where the sign-in module creates its raw
+  connection, which leaves the module only inside the connection that
+  sets the flag on every request (ADR-0048); the line says so.
+- This adds a rule to ADR-0048 and replaces none. When this ADR is
+  accepted, ADR-0048's Open point gets a note pointing here.
+
+### Consequences
+
+- Good: a direct call that forgets the flag fails `npm run lint`, the
+  pre-commit hook and CI.
+- Good: a call whose options come from elsewhere, such as a `fetch`
+  that only passes a request on, is safe through the wrapper.
+- Good: no package gains a dependency; `kp` and the memory server call
+  only the sign-in module's connection, with the flag in the call.
+- Bad: the rule knows a `fetch` only by its name. A `fetch` under
+  another name (`const get = fetchFn; get(url)`,
+  `const { fetch: get } = session`), one returned by a call
+  (`makeFetch()(url)`), and a `fetch` handed to a library outside this
+  repository are not seen; they rely on the rules above and on
+  review.
+- Bad: the rule fails closed rather than open. It also refuses a
+  function that only has "fetch" in its name and sends no request
+  (`prefetch(…)`), a fetch behind `!` or `as` even with the flag, and
+  the flag written as a string key or with `as const`; such code needs
+  another name or the plain form.
+
+### Limits
+
+- In `core`, only `solid.ts` is left out of the rule, since Solid
+  access there sets the flag itself; a new call of a fetch in another
+  file of `core` is checked.
+- The rule does not cover the demo app (ADR-0038, ADR-0049), whose
+  own sign-in in the browser follows redirects on a request outside
+  `core`; that stays the Limit of ADR-0048 (the demo runs against the
+  local server only). A `fetch` the demo hands to `core` or to a
+  library is covered by `core` or by the library's direct calls.
+- Tests send requests without the flag; they reach only the local
+  test server.
+- Signing in (discovery of the issuer, the token request) stays inside
+  Inrupt's library, the accepted Limit of ADR-0048.
+
+### Later steps
+
+- Option 3: `core` offers the Solid methods that packages now send
+  themselves (`HEAD`, `POST`, the delete of an ACL), and a lint rule
+  forbids any `fetch` outside `core` and the sign-in module. Cost: the
+  most work of all options, and the account interface of the owner
+  tool, which is not Solid access, needs an exception or methods of
+  its own. Condition: a request outside `core` is found that follows a
+  redirect despite the wrapper and the rule, or the owner tool needs
+  more Solid methods than `core` offers anyway (task 5.1).
+
+## Pros and cons of the options
+
+### Option 1: a lint rule only
+
+- Good: cheap; a new direct call that forgets the flag fails the
+  build.
+- Bad: misses a `fetch` passed on as a value whose options come from
+  elsewhere, as in `recall`, which passes each request of `core` on.
+
+### Option 2: a wrapper only
+
+- Good: covers a `fetch` passed on as a value.
+- Bad: a new call site can skip the wrapper, and nothing notices.
+
+### Option 3: `core` offers every Solid method
+
+- Good: the strongest; no `fetch` outside `core` and the sign-in
+  module at all.
+- Bad: the most work; the account interface is not Solid access and
+  needs an exception or methods of its own.
+
+### Option 4: leave it to review
+
+- Good: no work.
+- Bad: relies on every author and reviewer; the gap of ADR-0048 opens
+  again with the first call that forgets the flag.
+
+### Option 5: lint rule and wrapper at each direct call
+
+- Good: every direct call is checked by the build; the wrapper covers
+  options from elsewhere; about fifteen direct calls are checked, and
+  six had to change.
+- Bad: a `fetch` under another name, or handed to another library, is
+  not checked by the rule.
+
+### Option 6: lint rule and wrapper at every entry point
+
+- Good: everything a library function does with its `fetch` after the
+  first line is covered, a hand-over to another library included.
+- Bad: 39 exported functions of `memory` and the owner tool take a
+  `fetch` today; a new one can forget the line, and nothing notices,
+  which is the weakness this ADR removes. Letting `kp` and the memory
+  server wrap their own `fetch` as well gains nothing, since theirs
+  comes from the sign-in module, which sets the flag already.
+
+## Links
+
+- ADR-0048 (Solid access follows no redirect), given a rule; ADR-0027
+  (packages and lint rules); ADR-0038 (the demo) and ADR-0049 (its
+  own lint rules); ADR-0008 and ADR-0034 (the sign-in module and its `fetch`)
+- Issue #141 (the list of requests outside `core`, the options, the
+  choice); issue #70 (the hosted server after an update)
+- Fetch standard, `redirect` mode:
+  https://fetch.spec.whatwg.org/#concept-request-redirect-mode

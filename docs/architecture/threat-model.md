@@ -70,7 +70,7 @@ read_when:
 | A variable or a project's configuration on the machine names a foreign Pod as a contact's, so that its items come back as that contact's data and it receives the agent's signed-in requests | The Pods of others are named only in the source list of the own Pod, which the owner tool writes after the owner confirmed each Pod (for the demo, tasks D.2 to D.4, the owner writes it by hand, or the demo's prepare script signed in as each person); no start value or variable names one. The agents can read the list and cannot write it. Code that the project's configuration runs inside a server (`NODE_OPTIONS`) can use the person's keychain entry and write the list: there the boundary is the harness (below) | The Solid server (the ACL of `settings/`); our code (owner tool, memory server) | ADR-0055 |
 | An entry of the source list names the owner, or a Pod root or a container in a grant directory hides a path in dot segments or percent escapes, so that a foreign Pod's items come back as the owner's own, or a third Pod's containers are read as the contact's | `kp contact add` refuses an entry that names the owner and a Pod root or WebID with dot segments, percent escapes, backslashes, empty segments or the characters `;`, `:`, `+`, `@`; such an entry makes the whole list unusable; roots and WebIDs are compared after parsing with the parser that fetches, and `localhost`, `127.0.0.1` and `[::1]` as one host; a listed container is read only at an address built from a topic identifier | Our code (owner tool, memory server) | ADR-0055; specification 1.2 |
 | A foreign server (a peer Pod) answers 401 to make the agent sign in at the user's issuer whenever it likes, and to use up the one sign-in a minute, so that a real 401 of the own Pod is not repaired | The signed-in fetch signs in again only for a 401 from the origin of its issuer or of its WebID; any other 401 is returned as it is | Our code (`signin`) | Specification 1.3 (review of PR #184) |
-| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect; `list` returns only members inside the container | Our code (`signin`, `core`) | No redirect: ADR-0048 (#136); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
+| A foreign server (a peer Pod, the host of a Project Pod) redirects a request of the agent to the user's own Pod, where the signed-in fetch repeats it: the agent reads the user's data as the peer's, or overwrites an item | The signed-in fetch and Solid access follow no redirect, and outside `core` a `fetch` is called only through `noRedirect` or with the flag in the call, checked by a lint rule; `list` returns only members inside the container | Our code (`signin`, `core`, the lint rules) | No redirect: ADR-0048 (#136); outside `core`: ADR-0061, proposed (#141); the `list` filter: confirmed by Lukas, to confirm by Amelia (specification 1.3) |
 
 ## Who the design does not protect against
 
@@ -155,6 +155,13 @@ with read access only in topics that have readers (ADR-0005).
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
   content, and the sign-in's own requests to the issuer.
+- **Proposed (ADR-0061, #141):** outside `core`, a `fetch` is called
+  only through `noRedirect` from `core` or with `redirect: "manual"`
+  in the call, and a lint rule fails the build on any other direct
+  call in the packages and on the other ways of reaching a fetch that
+  ADR-0061 lists. Not covered (its Limits): a `fetch` under another
+  name or returned by a call, one handed to a library outside this
+  repository, and the demo, whose lint runs in `demo/` (ADR-0049).
 - **Proposed (#137):** a server that answers very slowly or with an
   endless body costs at most 30 seconds per request and 10 MiB per
   body in `core` (specification 1.3); `recall` bounds the Pods of

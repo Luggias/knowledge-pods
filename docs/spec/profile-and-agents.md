@@ -17,7 +17,7 @@ views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
 agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
 ADR-0034 (the `signin` package) and ADR-0035 (the app folder), all
-accepted.
+accepted; and ADR-0061 (a fetch outside `core`), proposed.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -346,6 +346,14 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
   Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+- `noRedirect(fetch)` in `core` returns a fetch that sends every
+  request with `redirect: "manual"`, whatever the caller asks. Outside
+  `core`, a package calls a fetch only through it or with
+  `redirect: "manual"` in the options object of the call, and wraps a
+  fetch with it before handing it to a library outside this
+  repository; a lint rule refuses any other direct call of a fetch it
+  knows by name, and the other ways of reaching one that ADR-0061
+  lists, with its Limits (proposed, #141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body

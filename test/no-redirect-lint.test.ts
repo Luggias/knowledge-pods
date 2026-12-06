@@ -1,0 +1,96 @@
+// The lint rule of ADR-0061: outside core, a fetch is called only
+// through noRedirect or with redirect "manual" written in the call.
+import { fileURLToPath } from "node:url";
+import { ESLint, Linter } from "eslint";
+import tseslint from "typescript-eslint";
+import { expect, test } from "vitest";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const eslint = new ESLint({ cwd: root });
+
+// The rule as the repository's configuration gives it for `file`.
+async function ruleFor(file: string): Promise<Linter.RuleEntry | undefined> {
+  const config = (await eslint.calculateConfigForFile(file)) as Linter.Config;
+  return config.rules?.["no-restricted-syntax"];
+}
+
+async function refused(code: string): Promise<boolean> {
+  const rule = await ruleFor("packages/owner-tool/src/share.ts");
+  // Parsed as TypeScript, as the packages are.
+  const messages = new Linter({ configType: "flat" }).verify(code, [
+    {
+      languageOptions: { parser: tseslint.parser },
+      rules: { "no-restricted-syntax": rule ?? "off" },
+    },
+  ]);
+  return messages.some((m) => m.ruleId === "no-restricted-syntax");
+}
+
+test("a direct fetch call outside core needs redirect manual in its own options", async () => {
+  const cases: [string, boolean][] = [
+    ["fetchFn(url);", true],
+    ['fetchFn(url, { method: "GET" });', true],
+    ['fetchFn(url, { redirect: "follow" });', true],
+    ["fetchFn(url, { ...init, signal });", true],
+    ['fetchFn(url, { body: f({ redirect: "manual" }) });', true],
+    ['fetchFn(url, f({ redirect: "manual" }));', true],
+    ['session.fetch(url, { method: "HEAD" });', true],
+    ["globalThis.fetch(url);", true],
+    ['fetchFn(url, { method: "GET", redirect: "manual" });', false],
+    ['session.fetch(url, { method: "HEAD", redirect: "manual" });', false],
+    ['globalThis.fetch(url, { redirect: "manual" });', false],
+    ["noRedirect(fetchFn)(url, { ...init, signal });", false],
+    // A spread after the flag can set it back.
+    ['fetchFn(url, { redirect: "manual", ...init });', true],
+    ['fetchFn(url, { ...init, redirect: "manual" });', false],
+    // The same fetch by other ways of calling it.
+    ['fetchFn!(url, { method: "PUT" });', true],
+    ['(fetchFn as typeof fetch)(url, { method: "PUT" });', true],
+    ['context.fetch!(url, { method: "PUT" });', true],
+    ['globalThis["fetch"](url);', true],
+    ['fetchFn.call(null, url, { redirect: "manual" });', true],
+    ["fetchFn.apply(null, [url]);", true],
+    ["fetchFn.bind(null);", true],
+    ["session.fetch.call(session, url);", true],
+    ["Reflect.apply(fetchFn, null, [url]);", true],
+    // Behind a type, a computed key, a comma or Reflect: refused outright.
+    ["fetchFn!.call(null, url);", true],
+    ["(fetchFn as typeof fetch).call(null, url);", true],
+    ['globalThis["fetch"].call(null, url);', true],
+    ["context.fetch!.bind(context);", true],
+    ["Reflect.apply(session.fetch, session, [url]);", true],
+    ["Reflect.apply(globalThis.fetch, null, [url]);", true],
+    ["Reflect.apply(fetchFn!, null, [url]);", true],
+    ["(fetchFn as any as typeof fetch)(url);", true],
+    ["context[`fetch`](url);", true],
+    ['context["fetchFn"](url);', true],
+    ["(0, fetchFn)(url);", true],
+    ['fetchFn(url, { [redirect]: "manual" });', true],
+    ['fetchFn!(url, { redirect: "manual" });', true],
+    ['(fetchFn as typeof fetch)(url, { redirect: "manual" });', true],
+    ['(fetchFn ?? globalThis.fetch)(url, { method: "PUT" });', true],
+    ["(c ? a.fetch : fetchFn)(url);", true],
+    ["(session?.fetch ?? fetch)(url, {});", true],
+    ["(await getFetch())(url);", true],
+    ["globalThis.Reflect.apply(fetchFn, null, [url]);", true],
+    ['Reflect.get(globalThis, "fetch")(url);', true],
+    // Handing a fetch on, and naming its type, is no call.
+    ["read(a.fetch ?? fetch, url);", false],
+    ["read(fetchFn, url);", false],
+    ["list(session.fetch, url);", false],
+    ["recall(input, { fetch: fetchFn });", false],
+    ["const f: typeof fetch = x as typeof fetch;", false],
+  ];
+  const results = await Promise.all(cases.map(([code]) => refused(code)));
+  expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
+});
+
+test("the rule covers the source of every package but core, and no test", async () => {
+  for (const name of ["memory", "owner-tool", "cli", "memory-server", "signin"])
+    expect(await ruleFor(`packages/${name}/src/x.ts`)).toBeDefined();
+  expect(await ruleFor("packages/core/src/solid.ts")).toBeUndefined();
+  expect(await ruleFor("packages/core/src/grants.ts")).toBeDefined();
+  expect(
+    await ruleFor("packages/owner-tool/src/share.test.ts"),
+  ).toBeUndefined();
+});

@@ -5,7 +5,15 @@ import { brokenServer } from "../../../test/broken-server.js";
 import { freePort } from "../../../test/free-port.js";
 import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
-import { aclAddress, list, read, remove, solidLimits, write } from "./solid.js";
+import {
+  aclAddress,
+  list,
+  noRedirect,
+  read,
+  remove,
+  solidLimits,
+  write,
+} from "./solid.js";
 
 const base = inject("solidServerUrl");
 const { owner, reader } = inject("solidAccounts");
@@ -60,6 +68,37 @@ test("a redirect is not followed, so a foreign server cannot send the agent to t
   }
   const after = await read(ownerFetch, target);
   expect(after.status === "ok" && after.body).toBe("private");
+});
+
+test("noRedirect sends every request with redirect manual, whatever the caller asks, and keeps the rest of the request (ADR-0061)", async () => {
+  const seen: string[] = [];
+  const foreign = await localServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk: Buffer) => (body += chunk.toString()));
+    request.on("end", () => {
+      seen.push(
+        `${request.method ?? ""} ${String(request.headers["x-kp"])} ${body}`,
+      );
+      response.writeHead(307, { location: `${base}owner/` });
+      response.end();
+    });
+  });
+  try {
+    const safe = noRedirect(globalThis.fetch);
+    const asked = await safe(`${foreign.url}a`, {
+      method: "PUT",
+      headers: { "x-kp": "kept" },
+      body: "x",
+      redirect: "follow",
+    });
+    const fromRequest = await safe(
+      new Request(`${foreign.url}b`, { redirect: "follow" }),
+    );
+    expect([asked.status, fromRequest.status]).toEqual([307, 307]);
+    expect(seen).toEqual(["PUT kept x", "GET undefined "]);
+  } finally {
+    await foreign.close();
+  }
 });
 
 test("list keeps only members directly inside the container", async () => {
