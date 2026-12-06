@@ -424,11 +424,13 @@ The check, in this order:
      Lukas; a rule "a word of at most three letters" kept them as one,
      so neither fact of the answer was found and both were held back).
      **Limit** (Lukas, 2026-12-06, from the sixth agent review): a
-     date without a year (`01.01.`, `5.12.`) ends a sentence too,
-     also inside one: "Ich arbeite ab 01.01. nicht mehr bei Acme." is
-     cut into "Ich arbeite ab 01.01." and "nicht mehr bei Acme.", so
-     the first part can be stored as a fact without the negation,
-     while the rest is held back as `left-out`.
+     number with a dot inside it, such as a date without a year
+     (`01.01.`, `5.12.`), a version (`2.1.`) or a section (`4.2.`),
+     ends a sentence too, also inside one: "Ich arbeite ab 01.01.
+     nicht mehr bei Acme." is cut into "Ich arbeite ab 01.01." and
+     "nicht mehr bei Acme.", so the first part can be stored as a fact
+     without the negation, while the rest is held back (`left-out`, or
+     `not-in-content` when a fact of the answer was not found).
      `!` and `?` end a sentence after any word, so "Is it 3? Yes." are
      two (Lukas, 2026-12-05, from the first agent review; read
      literally, the exceptions held back correct facts after a number
@@ -503,8 +505,9 @@ The check returns, per fact, the values and whether they are the
 classifier's or the cautious ones, with the reason: `no-answer`,
 `split-unusable`, `fact-invalid`, `topic-not-in-list`, `no-topic`,
 `not-in-content` or `left-out`; a valid fact with a close call
-carries `close-call`. Steps 4 to 6 are **proposed** (task 5.2, Open
-points).
+carries `close-call`. Steps 4 to 6 are **confirmed** by both
+students (Amelia in her review of PR #234, Lukas on 2026-12-06; task
+5.2, Open points).
 The reason decides the text rendering above. It never carries the
 classifier's output, which may repeat the content.
 
@@ -1134,7 +1137,10 @@ recall(query: "how do we merge", topics: ["work"])
   which says only "not empty" for `content` and nothing for a tag;
   `occurredAt` only in UTC with `Z` (alternative: accept an offset).
 - **Proposed** (Amelia, 2026-11-30, for task 5.2, #115; to confirm by
-  Lukas in the review of its pull request). Measured with `qwen3:14b`
+  Lukas in the review of its pull request). Of these, the close call
+  and the whole sentences (steps 4 to 6 of the check) are
+  **confirmed** (Lukas, 2026-12-06, after Amelia's review of PR #234);
+  the points on the call of the model stay proposed. Measured with `qwen3:14b`
   through Ollama on an M4 Pro, thinking off, on ten invented contents
   of one to ten facts in English and German (27 facts and 28
   sentences per run), in seven runs with three prompts, and on two long
@@ -1269,14 +1275,15 @@ recall(query: "how do we merge", topics: ["work"])
   checked against `content`, and a fact not found there is held back
   with the cautious values, since text inside `content` can steer a
   model to write a fact nobody said and rate it harmless. How a fact
-  counts as found: steps 4 and 5 of the check, proposed above. The
+  counts as found: steps 4 and 5 of the check, confirmed above. The
   placeholder makes no fact, so 3.2 has no case for it.
 - **Confirmed by Lukas** (2026-11-26, from Amelia's review of PR #153,
   point 2): until the check before a write of task
   5.3, the same `content` twice in one split is written once, the first
   (alternative: write both and leave it to 5.3).
-- **Proposed for task 5.2** (#115; above): a sentence the model leaves
-  out is held back as a fact of its own (step 5 of the check).
+- **Confirmed** (task 5.2, #115; Lukas, 2026-12-06, above): a
+  sentence the model leaves out is held back as a fact of its own
+  (step 5 of the check).
 - **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
   thinking of `qwen3:14b` (ADR-0056) is switched off with `/no_think`
   in the system prompt and `reasoning_effort: "none"` in the request
