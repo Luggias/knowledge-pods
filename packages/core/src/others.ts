@@ -38,7 +38,10 @@ const otherBounds = {
   bytesPerAnswer: 1_000_000,
   /** Over all answers of one Pod in one call. */
   bytesPerPod: 10_000_000,
+  /** As much as `remember` takes (specification 1.4). */
   contentChars: 8000,
+  tags: 10,
+  tagChars: 40,
   /** `author` and `date` reach the result outside the budget. */
   authorChars: 2048,
   dateChars: 40,
@@ -46,12 +49,15 @@ const otherBounds = {
 
 // An answer whose body ends with an error once it is longer than
 // `max`, or once `budget`, which all answers of one Pod share, is used
-// up.
+// up. A status no Response can hold is no usable answer; it must not
+// throw, since what someone else's server sends costs that Pod only.
 function capped(
   response: Response,
   max: number,
   budget: { left: number },
 ): Response {
+  if (response.status < 200 || response.status > 599)
+    throw new OtherUnreachable("invalid answer");
   if (response.body === null) return response;
   let seen = 0;
   const body = response.body.pipeThrough(
@@ -67,7 +73,6 @@ function capped(
   );
   return new Response(body, {
     status: response.status,
-    statusText: response.statusText,
     headers: response.headers,
   });
 }
@@ -185,8 +190,8 @@ export async function readContainers(
 // that fails a check, that is held back against invariant 5 of
 // specification 1.1, or whose content, author or date is longer than
 // any real one, is left out; it is its owner's to repair, so it is
-// not counted. Whatever goes wrong while that Pod is read costs that
-// Pod only, never the call.
+// not counted. Whatever that Pod answers, or not in time, costs that
+// Pod only, never the call; an error of our own is thrown.
 export async function readSharedPod(
   fetchFn: typeof fetch,
   kp: string,
@@ -197,6 +202,15 @@ export async function readSharedPod(
   // given up when the reading ends, however it ends.
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
+  // The whole read is raced against it too: a fetch that does not honour
+  // the signal everywhere (a renewal of the signed-in fetch ignores it)
+  // would otherwise hold the call past the deadline, up to core's limit
+  // per request.
+  const deadline = new Promise<never>((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason as Error), {
+      once: true,
+    }),
+  );
   const budget = { left: otherBounds.bytesPerPod };
   const bounded: typeof fetch = async (input, init) =>
     capped(
@@ -204,7 +218,7 @@ export async function readSharedPod(
       otherBounds.bytesPerAnswer,
       budget,
     );
-  try {
+  const readAll = async (): Promise<ContainedItem[]> => {
     const directory = shared(
       await readGrantDirectory(bounded, kp, agent, { asReader: true }),
     );
@@ -227,15 +241,22 @@ export async function readSharedPod(
         entry !== "invalid" &&
         entry.item.confirmation === undefined &&
         entry.item.content.length <= otherBounds.contentChars &&
+        entry.item.tags.length <= otherBounds.tags &&
+        entry.item.tags.every((tag) => tag.length <= otherBounds.tagChars) &&
         entry.item["prov:wasAttributedTo"].length <= otherBounds.authorChars &&
         itemDate(entry.item).length <= otherBounds.dateChars,
     );
     return validItems(oncePerIdentifier(found, new Map()));
+  };
+  try {
+    return await Promise.race([readAll(), deadline]);
   } catch (error) {
     if (error instanceof OtherUnreachable) return { status: error.status };
-    // Given up at the deadline, or anything else an answer of that Pod
-    // caused: no usable answer.
-    return { status: "no answer" };
+    // Given up at the deadline: no usable answer. A network failure of
+    // that Pod already is a status (core); anything else is a bug of
+    // ours and must not pass for a Pod that does not answer.
+    if (signal.aborted) return { status: "no answer" };
+    throw error;
   } finally {
     stop.abort();
   }
