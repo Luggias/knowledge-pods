@@ -175,6 +175,66 @@ describe("modelClassifier, the answer", () => {
   });
 });
 
+describe("modelClassifier, the log of a call without an answer", () => {
+  const logOf = async (
+    fetchFn: typeof fetch,
+    endpoint = "https://api.example/v1",
+  ) => {
+    const lines: string[] = [];
+    await modelClassifier({
+      endpoint,
+      model: "m",
+      key,
+      fetch: fetchFn,
+      log: (line) => lines.push(line),
+    })(input);
+    return lines;
+  };
+
+  it.each([
+    ["a status", fakeFetch(completion("{}"), 401).fetchFn, "status 401"],
+    [
+      "no message",
+      fakeFetch("not json").fetchFn,
+      "the answer holds no message",
+    ],
+    [
+      "a message that is no JSON",
+      fakeFetch(completion("The facts are: none")).fetchFn,
+      "the message is no JSON",
+    ],
+    [
+      "a refused connection",
+      () => Promise.reject(new TypeError(`fetch failed: ${key}`)),
+      "it could not be reached",
+    ],
+  ])(
+    "names %s in one line, never the key or the content",
+    async (_, fetchFn, why) => {
+      const lines = await logOf(fetchFn);
+      expect(lines).toEqual([
+        `The classification model gave no answer: ${why}.`,
+      ]);
+      expect(lines.join("")).not.toContain(key);
+      expect(lines.join("")).not.toContain(input.content);
+    },
+  );
+
+  it("names an endpoint that cannot be called", async () => {
+    expect(await logOf(fakeFetch("").fetchFn, "http://api.example/v1")).toEqual(
+      [
+        "The classification model gave no answer: its endpoint cannot be called.",
+      ],
+    );
+  });
+
+  it("logs nothing when the call gives an answer", async () => {
+    expect(
+      await logOf(fakeFetch(completion(JSON.stringify(output))).fetchFn),
+    ).toEqual([]);
+  });
+});
+
 it("counts a redirect as no answer, and asks fetch to follow none", async () => {
   const { sent, fetchFn } = fakeFetch("", 307);
   expect(

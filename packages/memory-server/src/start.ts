@@ -121,13 +121,14 @@ async function afterSignIn(
     !sameEndpoint(local.endpoint, pod.endpoint) ||
     local.model === undefined ||
     local.model !== pod.model;
-  // While the two differ, `remember` calls no model (option A), so the
-  // classifier is built only from values the Pod names too.
+  // Built from the values of this machine; while they differ from the
+  // Pod's, `remember` calls no model (option A), so it is never called.
   const classifier = modelClassifier({
     endpoint: local.endpoint ?? "",
     model: local.model ?? "",
     key: call?.key,
     fetch: call?.fetch ?? globalThis.fetch,
+    ...(log === undefined ? {} : { log }),
   });
 
   // The calls still running, so that a shutdown on the end of standard
