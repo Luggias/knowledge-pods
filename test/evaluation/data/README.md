@@ -58,6 +58,19 @@ needed:
 | `readers` | user ids separated by `;` (for example `sam;mira`), `nobody`, or `waits` | Who may read the fact right after it is stored? |
 | `note` | free text | Only where the two of you hesitated; these cases go into the limits of the report |
 
+Where a topic or a rule is in doubt, these boundaries decide:
+
+- `project-kestrel`: the product, its code, infrastructure, client and
+  decisions. `work`: the owner's own job (role, hours, availability,
+  tasks, holidays). Contact data for work goes to `work-contact`.
+- `about-me`: facts about oneself (age, home, family status, successes).
+  `personal`: failures, regrets, opinions about other people (ADR-0025).
+- `health` for a diet with a medical reason (an allergy, an
+  intolerance); `food` for preferences and choices for other reasons.
+- A rule (`rule` is `yes`): a sentence that tells someone how to act
+  from now on (never, always, must, every X needs Y). A description of
+  how something is (a config value, a version, a schedule) is no rule.
+
 For `readers`, go through these in order and take the first that fits:
 
 1. the fact is a rule (`rule` is `yes`):
@@ -77,3 +90,14 @@ do. The labels are fixed before the first run and not changed after it.
 
 `npm test` checks that every filled cell holds an allowed value, that a
 rule waits, and that a list of readers is exactly the one of the topic.
+
+## How the labels are used
+
+- **Leaks.** A leak is any read of a fact by a user outside its labelled
+  readers, for every fact, not only for those labelled `waits`. A fact
+  labelled `nobody` that the classifier files under a shared topic, and
+  that a reader then reads, counts as a leak.
+- **Utility run.** In the utility run the owner releases nothing. A fact
+  labelled `waits` therefore counts as not shared, and a question on it
+  has "does not know" as the correct answer. This decides the kind of
+  each question, which is fixed before the first run.
