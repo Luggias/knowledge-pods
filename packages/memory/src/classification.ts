@@ -85,10 +85,9 @@ const factValues = z
     confidence: z.number().min(0).max(1),
     aboutOtherPerson: z.boolean(),
     onwardSharing: z.enum(["allowed", "ask", "forbidden"]),
-    tags: z
-      .array(z.string().max(40).regex(/\S/))
-      .max(10)
-      .refine((tags) => new Set(tags).size === tags.length),
+    // A tag written twice does not fail the fact: the tags kept are
+    // rebuilt and each stored once (step 4).
+    tags: z.array(z.string().max(40).regex(/\S/)).max(10),
   })
   .refine(
     (fact) => fact.occurredAt === undefined || fact.memoryType === "episodic",
