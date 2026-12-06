@@ -832,6 +832,14 @@ levels, worked out in ADR-0006:
   out of it is refused, an empty intersection finds nothing, and a
   classification fitted into an offered topic is a Limit.
 
+- The third fresh review (2026-12-06) found that an owner's edit set
+  `confidence` to 1, which no classification had given; Lukas chose
+  that the edit keeps the old item's confidence. The readers the yes
+  is bound to can now be passed on the command line too
+  (`--reader <name>`, repeated), not only by the app. That Shared with
+  me reads only the default agent's grant directory stays a stated
+  Limit until role agents exist (ADR-0064).
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
