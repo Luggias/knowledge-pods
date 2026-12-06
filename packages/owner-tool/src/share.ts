@@ -71,7 +71,46 @@ export interface ReviewItem {
   rules: Rule[];
 }
 
+/**
+ * An item the second look lists (specification 1.5, "A review that
+ * stopped"): released already, so no rule is named for it.
+ */
+export type ReleasedItem = Omit<ReviewItem, "rules">;
+
 export type Decision = "release" | "keep-private";
+
+/**
+ * The owner's second look at an item released while the review named
+ * other readers (specification 1.5, "A review that stopped"): it stays
+ * released, or it is declined and kept private.
+ */
+export type SecondLook = "stays-released" | "keep-private";
+
+/** The questions of the review before the first reader, in a terminal. */
+export interface ReviewQuestions {
+  /**
+   * The items that meet a rule, and the WebIDs of every reader the
+   * sharing record names for the topic, so that the question names them
+   * all.
+   */
+  decide?: (
+    items: ReviewItem[],
+    readers: string[],
+  ) => Promise<Record<string, Decision>>;
+  /**
+   * The items released before the review named every reader: asked when
+   * a review not finished goes on with a reader it did not name. With
+   * `known`, `readers` are those the review named when the items were
+   * released; without, those are not known (a run stopped before the
+   * entry counted its reader) and `readers` are every reader of the
+   * topic. Without an answer an item keeps its release.
+   */
+  recheck?: (
+    items: ReleasedItem[],
+    readers: string[],
+    known: boolean,
+  ) => Promise<Record<string, SecondLook>>;
+}
 
 export type { ShareStop } from "./stops.js";
 
@@ -887,15 +926,92 @@ async function sweep(
   return withoutSources(fetchFn, kp, topic);
 }
 
+const asReleasedItem = (p: StoredItem): ReleasedItem => ({
+  identifier: p.item.identifier,
+  content: p.item.content,
+  sensitivity: p.item.sensitivity,
+});
+
+// The second look of a review continued with another reader
+// (specification 1.5, "A review that stopped"; Lukas, 2026-11-25): the
+// items of the topic released before the review named every reader go
+// to `recheck` with `readers` (see `ReviewQuestions`); one kept private
+// moves to `/memory/private/` as declined (step 3), its release taken
+// back first; every other keeps its release, since a release covers the
+// topic (ADR-0014). Without `recheck` nothing is asked.
+async function secondLook(
+  fetchFn: typeof fetch,
+  target: ShareTarget & ReviewQuestions,
+  readers: string[],
+  known: boolean,
+  result: { keptPrivate: number },
+): Promise<ShareStop | null> {
+  if (target.recheck === undefined) return null;
+  const found = await itemsOf(fetchFn, target.kp, target.topic);
+  if ("status" in found) return found;
+  const released = found.items.filter((s) => s.item.releasedAt !== undefined);
+  if (released.length === 0) return null;
+  const answers = await target.recheck(
+    released.map(asReleasedItem),
+    readers,
+    known,
+  );
+  // Every release is taken back before anything moves: a run that stops
+  // in a move leaves items the review asks about again, never a released
+  // one the ACL would grant (fail closed). A stop names every item whose
+  // keep private did not finish, since the next run may not ask again
+  // (an item that meets no rule, a stop before its release was taken).
+  const declined = released.filter(
+    (s) => answers[s.item.identifier] === "keep-private",
+  );
+  const unfinished = (stop: ShareStop, rest: StoredItem[]): ShareStop => ({
+    ...stop,
+    notKeptPrivate: rest.map((s) => s.item.identifier).sort(),
+  });
+  const unreleased: StoredItem[] = [];
+  for (const s of declined) {
+    const taken = await unrelease(fetchFn, s);
+    if ("status" in taken) return unfinished(taken, declined);
+    unreleased.push(taken);
+  }
+  for (const [i, s] of unreleased.entries()) {
+    const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
+    if (moved.status !== "moved") return unfinished(moved, unreleased.slice(i));
+    result.keptPrivate += 1;
+  }
+  return null;
+}
+
+async function unrelease(
+  fetchFn: typeof fetch,
+  stored: StoredItem,
+): Promise<StoredItem | ShareStop> {
+  if (stored.etag === null)
+    return stopped("keep-private", { status: "no-version" });
+  const item: MemoryItem = { ...stored.item };
+  delete item.releasedAt;
+  const written = await write(fetchFn, stored.url, JSON.stringify(item), {
+    contentType: jsonLd,
+    ifMatch: stored.etag,
+  });
+  if (written.status !== "written") return stopped("keep-private", written);
+  // Read back for its version (the server need not send one on a PUT),
+  // as it is now: the move must not delete a newer one.
+  const back = await read(fetchFn, stored.url, { accept: jsonLd });
+  if (back.status !== "ok") return stopped("keep-private", back);
+  const parsed = parseItem(back.body, stored.url);
+  if (!parsed.ok) return stopped("keep-private", { status: "not-an-item" });
+  return { url: stored.url, item: parsed.item, etag: back.etag };
+}
+
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
 // `adding`. Null when it is done and the ACL may grant the contact.
 async function review(
   fetchFn: typeof fetch,
-  target: ShareTarget & {
-    decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>;
-  },
+  target: ShareTarget & ReviewQuestions,
+  readers: string[],
   result: { released: number; keptPrivate: number },
 ): Promise<ShareAddResult | null> {
   // Review steps 2 to 4: items that meet a rule and are not released.
@@ -918,11 +1034,10 @@ async function review(
       };
     const decisions = await target.decide(
       pending.map((p) => ({
-        identifier: p.item.identifier,
-        content: p.item.content,
-        sensitivity: p.item.sensitivity,
+        ...asReleasedItem(p),
         rules: rulesMet(p.item, target.topic, found.privacy, target.owner),
       })),
+      readers,
     );
     const decided = (p: StoredItem, decision: Decision) =>
       decisions[p.item.identifier] === decision;
@@ -986,9 +1101,7 @@ async function review(
  */
 export async function shareAdd(
   fetchFn: typeof fetch,
-  target: ShareTarget & {
-    decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>;
-  },
+  target: ShareTarget & ReviewQuestions,
 ): Promise<ShareAddResult> {
   checkTarget(target);
   const result = { released: 0, keptPrivate: 0, movedAway: 0 };
@@ -1014,6 +1127,18 @@ export async function shareAdd(
   // stopped, possibly in a review whose own step 1 put the topic on the
   // list (specification 1.5, "A first reader").
   let stoppedBefore = false;
+  // A reader the topic's entry did not name when this run began: new to
+  // the record, or counted by no entry yet, since a run that entered the
+  // grant may have stopped before the entry (specification 1.5).
+  let unnamed = false;
+  // The grant is new to the record and the topic's entry counted every
+  // grant before it: the readers the review named before it are known
+  // then.
+  let known = false;
+  const entryBefore =
+    listedBefore.status === "ok"
+      ? listedBefore.entries.find((e) => e.topic === target.topic)
+      : undefined;
   // An agent another grant of the topic names would be taken from both
   // people by a removal of either: such a contact is refused.
   let claimed = false;
@@ -1021,6 +1146,14 @@ export async function shareAdd(
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
+    // `null`: the entry does not know its readers (ADR-0044).
+    const counted = entryBefore?.individual;
+    const short =
+      counted === null ||
+      (counted !== undefined &&
+        counted < all.filter((g) => g.topic === target.topic).length);
+    unnamed = own === undefined || short;
+    known = own === undefined && counted !== undefined && !short;
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1074,6 +1207,21 @@ export async function shareAdd(
   const firstReader =
     isFirstReader(grants, target, before, onList) ||
     (stoppedBefore && !before.readers.includes(target.contact.person));
+  // Every reader the record names for the topic, for the question; and
+  // those a review not finished named before this reader.
+  const ofTopic = grants.filter(
+    (g) => g.topic === target.topic && g.state !== "removing",
+  );
+  const readers = ofTopic.map((g) => g.person).sort();
+  const earlier = ofTopic
+    .filter(
+      (g) =>
+        !sameGrant(g, target) &&
+        g.state === "adding" &&
+        !before.readers.includes(g.person),
+    )
+    .map((g) => g.person)
+    .sort();
 
   // Step 2: the entry, and for a first reader the topic with it, in one
   // write (the review's step 1); also when the ACL grants the contact
@@ -1107,7 +1255,19 @@ export async function shareAdd(
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
       }
-      const reviewed = await review(fetchFn, target, result);
+      // A review not finished that goes on with a reader it did not
+      // name: a second look at what it released (specification 1.5).
+      if (unnamed && earlier.length > 0) {
+        const looked = await secondLook(
+          fetchFn,
+          target,
+          known ? earlier : readers,
+          known,
+          result,
+        );
+        if (looked !== null) return looked;
+      }
+      const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
     }
 
@@ -1143,7 +1303,7 @@ export async function shareAdd(
     if (aclGrants) {
       if (target.decide === undefined)
         return stopped("review", { status: "review-unfinished" });
-      const reviewed = await review(fetchFn, target, result);
+      const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
     }
   }

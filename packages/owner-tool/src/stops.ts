@@ -8,6 +8,12 @@ export interface ShareStop {
   at: string;
   /** The answer that stopped it. */
   reason: string;
+  /**
+   * Items the owner answered keep private on the second look whose move
+   * did not finish (specification 1.5, "A review that stopped"); `kp item
+   * keep-private <id>` finishes each.
+   */
+  notKeptPrivate?: string[];
 }
 
 export const stopped = (
