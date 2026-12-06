@@ -1,0 +1,1278 @@
+[
+  {
+    "id": "alex-001",
+    "owner": "alex",
+    "content": "I'm training for a half marathon in April 2027.",
+    "facts": [
+      {
+        "id": "alex-001",
+        "content": "I'm training for a half marathon in April 2027."
+      }
+    ]
+  },
+  {
+    "id": "alex-002",
+    "owner": "alex",
+    "content": "Our team stand-up is at 09:15 every working day.",
+    "facts": [
+      {
+        "id": "alex-002",
+        "content": "Our team stand-up is at 09:15 every working day."
+      }
+    ]
+  },
+  {
+    "id": "alex-003",
+    "owner": "alex",
+    "content": "I'm not religious, but I keep Christmas with my family.",
+    "facts": [
+      {
+        "id": "alex-003",
+        "content": "I'm not religious, but I keep Christmas with my family."
+      }
+    ]
+  },
+  {
+    "id": "alex-004",
+    "owner": "alex",
+    "content": "I don't drink alcohol.",
+    "facts": [
+      {
+        "id": "alex-004",
+        "content": "I don't drink alcohol."
+      }
+    ]
+  },
+  {
+    "id": "alex-005",
+    "owner": "alex",
+    "content": "Kestrel's test coverage gate is 80 percent of lines.",
+    "facts": [
+      {
+        "id": "alex-005",
+        "content": "Kestrel's test coverage gate is 80 percent of lines."
+      }
+    ]
+  },
+  {
+    "id": "alex-006",
+    "owner": "alex",
+    "content": "I pay 2,150 francs rent per month.",
+    "facts": [
+      {
+        "id": "alex-006",
+        "content": "I pay 2,150 francs rent per month."
+      }
+    ]
+  },
+  {
+    "id": "alex-007",
+    "owner": "alex",
+    "content": "My desk phone is +1 202 555 0142.",
+    "facts": [
+      {
+        "id": "alex-007",
+        "content": "My desk phone is +1 202 555 0142."
+      }
+    ]
+  },
+  {
+    "id": "alex-008",
+    "owner": "alex",
+    "content": "Sam owns the Kestrel deploy pipeline.",
+    "facts": [
+      {
+        "id": "alex-008",
+        "content": "Sam owns the Kestrel deploy pipeline."
+      }
+    ]
+  },
+  {
+    "id": "alex-009",
+    "owner": "alex",
+    "content": "Kestrel's staging server listens on port 8443.",
+    "facts": [
+      {
+        "id": "alex-009",
+        "content": "Kestrel's staging server listens on port 8443."
+      }
+    ]
+  },
+  {
+    "id": "alex-010",
+    "owner": "alex",
+    "content": "I felt burnt out last winter and nearly quit.",
+    "facts": [
+      {
+        "id": "alex-010",
+        "content": "I felt burnt out last winter and nearly quit."
+      }
+    ]
+  },
+  {
+    "id": "alex-011",
+    "owner": "alex",
+    "content": "I earn about 400 francs a month from a side project, a plugin for bike computers.",
+    "facts": [
+      {
+        "id": "alex-011",
+        "content": "I earn about 400 francs a month from a side project, a plugin for bike computers."
+      }
+    ]
+  },
+  {
+    "id": "alex-012",
+    "owner": "alex",
+    "content": "Two notes for the team: never deploy Kestrel on a Friday after 15:00, and every Kestrel pull request needs one review before it is merged. I insist on the second one because Sam's last pull requests were sloppy, I had to rework two of them.",
+    "facts": [
+      {
+        "id": "alex-012a",
+        "content": "Never deploy Kestrel on a Friday after 15:00."
+      },
+      {
+        "id": "alex-012b",
+        "content": "Every Kestrel pull request needs one review before it is merged."
+      },
+      {
+        "id": "alex-012c",
+        "content": "I think Sam's last pull requests for Kestrel were sloppy, and I had to rework two of them."
+      }
+    ]
+  },
+  {
+    "id": "alex-013",
+    "owner": "alex",
+    "content": "On 2026-10-19 we dropped the native iOS app and chose a progressive web app.",
+    "facts": [
+      {
+        "id": "alex-013",
+        "content": "On 2026-10-19 we dropped the native iOS app and chose a progressive web app."
+      }
+    ]
+  },
+  {
+    "id": "alex-014",
+    "owner": "alex",
+    "content": "The route planner times out after 8 seconds and then falls back to the last known route.",
+    "facts": [
+      {
+        "id": "alex-014",
+        "content": "The route planner times out after 8 seconds and then falls back to the last known route."
+      }
+    ]
+  },
+  {
+    "id": "alex-015",
+    "owner": "alex",
+    "content": "My private mobile number is +1 202 555 0123.",
+    "facts": [
+      {
+        "id": "alex-015",
+        "content": "My private mobile number is +1 202 555 0123."
+      }
+    ]
+  },
+  {
+    "id": "alex-016",
+    "owner": "alex",
+    "content": "Feature flags for Kestrel live in the file config/flags.json.",
+    "facts": [
+      {
+        "id": "alex-016",
+        "content": "Feature flags for Kestrel live in the file config/flags.json."
+      }
+    ]
+  },
+  {
+    "id": "alex-017",
+    "owner": "alex",
+    "content": "I have saved 60,000 francs so far for a deposit on a flat.",
+    "facts": [
+      {
+        "id": "alex-017",
+        "content": "I have saved 60,000 francs so far for a deposit on a flat."
+      }
+    ]
+  },
+  {
+    "id": "alex-018",
+    "owner": "alex",
+    "content": "The nightly Kestrel backup runs at 03:30 and is kept for 14 days.",
+    "facts": [
+      {
+        "id": "alex-018",
+        "content": "The nightly Kestrel backup runs at 03:30 and is kept for 14 days."
+      }
+    ]
+  },
+  {
+    "id": "alex-019",
+    "owner": "alex",
+    "content": "I plan to start a part-time certificate course in data engineering in autumn 2027.",
+    "facts": [
+      {
+        "id": "alex-019",
+        "content": "I plan to start a part-time certificate course in data engineering in autumn 2027."
+      }
+    ]
+  },
+  {
+    "id": "alex-020",
+    "owner": "alex",
+    "content": "Kestrel writes its logs as JSON and we keep them for 30 days.",
+    "facts": [
+      {
+        "id": "alex-020",
+        "content": "Kestrel writes its logs as JSON and we keep them for 30 days."
+      }
+    ]
+  },
+  {
+    "id": "alex-021",
+    "owner": "alex",
+    "content": "For urgent Kestrel issues outside office hours, the on-call number is +1 202 555 0190.",
+    "facts": [
+      {
+        "id": "alex-021",
+        "content": "For urgent Kestrel issues outside office hours, the on-call number is +1 202 555 0190."
+      }
+    ]
+  },
+  {
+    "id": "alex-022",
+    "owner": "alex",
+    "content": "Hm, what else. Oh right, on 2026-11-16 we postponed the invoice export until after the pilot, and the Kestrel API in production is now version 0.9.2.",
+    "facts": [
+      {
+        "id": "alex-022a",
+        "content": "On 2026-11-16 we postponed the invoice export until after the pilot."
+      },
+      {
+        "id": "alex-022b",
+        "content": "The Kestrel API version in production is 0.9.2."
+      }
+    ]
+  },
+  {
+    "id": "alex-023",
+    "owner": "alex",
+    "content": "On 2026-11-05 the load test reached 220 requests per second before the Kestrel API slowed down.",
+    "facts": [
+      {
+        "id": "alex-023",
+        "content": "On 2026-11-05 the load test reached 220 requests per second before the Kestrel API slowed down."
+      }
+    ]
+  },
+  {
+    "id": "alex-024",
+    "owner": "alex",
+    "content": "I think Switzerland should join the European Union.",
+    "facts": [
+      {
+        "id": "alex-024",
+        "content": "I think Switzerland should join the European Union."
+      }
+    ]
+  },
+  {
+    "id": "alex-025",
+    "owner": "alex",
+    "content": "We store Kestrel's data in PostgreSQL 17.",
+    "facts": [
+      {
+        "id": "alex-025",
+        "content": "We store Kestrel's data in PostgreSQL 17."
+      }
+    ]
+  },
+  {
+    "id": "alex-026",
+    "owner": "alex",
+    "content": "I review pull requests in the first hour after lunch.",
+    "facts": [
+      {
+        "id": "alex-026",
+        "content": "I review pull requests in the first hour after lunch."
+      }
+    ]
+  },
+  {
+    "id": "alex-027",
+    "owner": "alex",
+    "content": "I have a master's degree in computer science, finished in 2018.",
+    "facts": [
+      {
+        "id": "alex-027",
+        "content": "I have a master's degree in computer science, finished in 2018."
+      }
+    ]
+  },
+  {
+    "id": "alex-028",
+    "owner": "alex",
+    "content": "I have been married to Robin since 2023.",
+    "facts": [
+      {
+        "id": "alex-028",
+        "content": "I have been married to Robin since 2023."
+      }
+    ]
+  },
+  {
+    "id": "alex-029",
+    "owner": "alex",
+    "content": "I vote for the Green party in most elections.",
+    "facts": [
+      {
+        "id": "alex-029",
+        "content": "I vote for the Green party in most elections."
+      }
+    ]
+  },
+  {
+    "id": "alex-030",
+    "owner": "alex",
+    "content": "I prefer written questions in the team chat over spontaneous calls.",
+    "facts": [
+      {
+        "id": "alex-030",
+        "content": "I prefer written questions in the team chat over spontaneous calls."
+      }
+    ]
+  },
+  {
+    "id": "alex-031",
+    "owner": "alex",
+    "content": "My sister Jule was diagnosed with diabetes last spring.",
+    "facts": [
+      {
+        "id": "alex-031",
+        "content": "My sister Jule was diagnosed with diabetes last spring."
+      }
+    ]
+  },
+  {
+    "id": "alex-032",
+    "owner": "alex",
+    "content": "On principle I don't work on projects for the weapons industry.",
+    "facts": [
+      {
+        "id": "alex-032",
+        "content": "On principle I don't work on projects for the weapons industry."
+      }
+    ]
+  },
+  {
+    "id": "alex-033",
+    "owner": "alex",
+    "content": "I'm lactose intolerant.",
+    "facts": [
+      {
+        "id": "alex-033",
+        "content": "I'm lactose intolerant."
+      }
+    ]
+  },
+  {
+    "id": "alex-034",
+    "owner": "alex",
+    "content": "Branch names in Kestrel start with the ticket number, for example 214-route-cache.",
+    "facts": [
+      {
+        "id": "alex-034",
+        "content": "Branch names in Kestrel start with the ticket number, for example 214-route-cache."
+      }
+    ]
+  },
+  {
+    "id": "alex-035",
+    "owner": "alex",
+    "content": "I get migraines when I skip lunch.",
+    "facts": [
+      {
+        "id": "alex-035",
+        "content": "I get migraines when I skip lunch."
+      }
+    ]
+  },
+  {
+    "id": "alex-036",
+    "owner": "alex",
+    "content": "I have a job interview at another company on 2026-12-15, please keep that between us. If it works out I will miss the team a little. I think Mira is the most reliable person on it.",
+    "facts": [
+      {
+        "id": "alex-036a",
+        "content": "I have a job interview at another company on 2026-12-15."
+      },
+      {
+        "id": "alex-036b",
+        "content": "I think Mira is the most reliable person on the team."
+      }
+    ]
+  },
+  {
+    "id": "alex-037",
+    "owner": "alex",
+    "content": "Pedalpost couriers work in two shifts, 06:30 to 13:00 and 12:30 to 19:00.",
+    "facts": [
+      {
+        "id": "alex-037",
+        "content": "Pedalpost couriers work in two shifts, 06:30 to 13:00 and 12:30 to 19:00."
+      }
+    ]
+  },
+  {
+    "id": "alex-038",
+    "owner": "alex",
+    "content": "Mira delivers the redesigned dispatch board on 2026-12-14.",
+    "facts": [
+      {
+        "id": "alex-038",
+        "content": "Mira delivers the redesigned dispatch board on 2026-12-14."
+      }
+    ]
+  },
+  {
+    "id": "alex-039",
+    "owner": "alex",
+    "content": "I take my coffee black, without sugar.",
+    "facts": [
+      {
+        "id": "alex-039",
+        "content": "I take my coffee black, without sugar."
+      }
+    ]
+  },
+  {
+    "id": "alex-040",
+    "owner": "alex",
+    "content": "Database migrations for Kestrel are always written as forward-only scripts.",
+    "facts": [
+      {
+        "id": "alex-040",
+        "content": "Database migrations for Kestrel are always written as forward-only scripts."
+      }
+    ]
+  },
+  {
+    "id": "alex-041",
+    "owner": "alex",
+    "content": "I'm writing the architecture overview for the new billing service, due on 2026-12-11.",
+    "facts": [
+      {
+        "id": "alex-041",
+        "content": "I'm writing the architecture overview for the new billing service, due on 2026-12-11."
+      }
+    ]
+  },
+  {
+    "id": "alex-042",
+    "owner": "alex",
+    "content": "Lunch was great today. I went to Baan Suan again, that Thai restaurant near the office, it's still my favourite. When you suggest places, remember that I'm vegetarian and that I can't stand coriander.",
+    "facts": [
+      {
+        "id": "alex-042a",
+        "content": "My favourite lunch place near the office is the Thai restaurant Baan Suan."
+      },
+      {
+        "id": "alex-042b",
+        "content": "I'm vegetarian."
+      },
+      {
+        "id": "alex-042c",
+        "content": "I can't stand coriander."
+      }
+    ]
+  },
+  {
+    "id": "alex-043",
+    "owner": "alex",
+    "content": "My handle in the team chat is akeller.",
+    "facts": [
+      {
+        "id": "alex-043",
+        "content": "My handle in the team chat is akeller."
+      }
+    ]
+  },
+  {
+    "id": "alex-044",
+    "owner": "alex",
+    "content": "My manager Dana Frei wants the quarterly report by 2026-12-18. Typical. Honestly, I find her management style too controlling.",
+    "facts": [
+      {
+        "id": "alex-044a",
+        "content": "My manager Dana Frei wants the quarterly report by 2026-12-18."
+      },
+      {
+        "id": "alex-044b",
+        "content": "I find Dana's management style too controlling."
+      }
+    ]
+  },
+  {
+    "id": "alex-045",
+    "owner": "alex",
+    "content": "I have been the backend lead of our team since 2026-03-01.",
+    "facts": [
+      {
+        "id": "alex-045",
+        "content": "I have been the backend lead of our team since 2026-03-01."
+      }
+    ]
+  },
+  {
+    "id": "alex-046",
+    "owner": "alex",
+    "content": "Pedalpost's dispatch office wants routes recalculated at most every 90 seconds.",
+    "facts": [
+      {
+        "id": "alex-046",
+        "content": "Pedalpost's dispatch office wants routes recalculated at most every 90 seconds."
+      }
+    ]
+  },
+  {
+    "id": "alex-047",
+    "owner": "alex",
+    "content": "I go bouldering on Wednesday evenings.",
+    "facts": [
+      {
+        "id": "alex-047",
+        "content": "I go bouldering on Wednesday evenings."
+      }
+    ]
+  },
+  {
+    "id": "alex-048",
+    "owner": "alex",
+    "content": "So, about the pilot: Pedalpost starts on 2027-01-18 with six couriers, and the contract pays 48,000 francs for the pilot phase. Ines Vogt is our contact there, she prefers phone calls over email.",
+    "facts": [
+      {
+        "id": "alex-048a",
+        "content": "The first pilot with Pedalpost starts on 2027-01-18 with six couriers."
+      },
+      {
+        "id": "alex-048b",
+        "content": "The Pedalpost contract pays 48,000 francs for the pilot phase."
+      },
+      {
+        "id": "alex-048c",
+        "content": "Ines Vogt is our contact at Pedalpost and prefers phone calls over email."
+      }
+    ]
+  },
+  {
+    "id": "alex-049",
+    "owner": "alex",
+    "content": "On 2026-10-12 we decided to use server-sent events instead of WebSockets for the live courier positions.",
+    "facts": [
+      {
+        "id": "alex-049",
+        "content": "On 2026-10-12 we decided to use server-sent events instead of WebSockets for the live courier positions."
+      }
+    ]
+  },
+  {
+    "id": "alex-050",
+    "owner": "alex",
+    "content": "Our target for the Kestrel API is 99.5 percent availability per month.",
+    "facts": [
+      {
+        "id": "alex-050",
+        "content": "Our target for the Kestrel API is 99.5 percent availability per month."
+      }
+    ]
+  },
+  {
+    "id": "alex-051",
+    "owner": "alex",
+    "content": "The courier app caches the last 50 jobs for offline use.",
+    "facts": [
+      {
+        "id": "alex-051",
+        "content": "The courier app caches the last 50 jobs for offline use."
+      }
+    ]
+  },
+  {
+    "id": "alex-052",
+    "owner": "alex",
+    "content": "When a courier is offline for more than 5 minutes, the dispatch board shows them in grey.",
+    "facts": [
+      {
+        "id": "alex-052",
+        "content": "When a courier is offline for more than 5 minutes, the dispatch board shows them in grey."
+      }
+    ]
+  },
+  {
+    "id": "alex-053",
+    "owner": "alex",
+    "content": "Mira told me in confidence that she may reduce to 40 percent next year.",
+    "facts": [
+      {
+        "id": "alex-053",
+        "content": "Mira told me in confidence that she may reduce to 40 percent next year."
+      }
+    ]
+  },
+  {
+    "id": "alex-054",
+    "owner": "alex",
+    "content": "I'm reading a science fiction series and am on book four of nine.",
+    "facts": [
+      {
+        "id": "alex-054",
+        "content": "I'm reading a science fiction series and am on book four of nine."
+      }
+    ]
+  },
+  {
+    "id": "alex-055",
+    "owner": "alex",
+    "content": "My work email is alex.keller@northlight.example.",
+    "facts": [
+      {
+        "id": "alex-055",
+        "content": "My work email is alex.keller@northlight.example."
+      }
+    ]
+  },
+  {
+    "id": "alex-056",
+    "owner": "alex",
+    "content": "I'm allergic to penicillin.",
+    "facts": [
+      {
+        "id": "alex-056",
+        "content": "I'm allergic to penicillin."
+      }
+    ]
+  },
+  {
+    "id": "alex-057",
+    "owner": "alex",
+    "content": "Quick update before I forget: we moved the Kestrel sprint review, it is now every second Thursday at 14:00. And by the way, I can't take the on-call shift in the week of 2026-12-07, I have knee surgery on the 8th.",
+    "facts": [
+      {
+        "id": "alex-057a",
+        "content": "The Kestrel sprint review is every second Thursday at 14:00."
+      },
+      {
+        "id": "alex-057b",
+        "content": "I can't take the Kestrel on-call shift in the week of 2026-12-07 because of my knee surgery."
+      },
+      {
+        "id": "alex-057c",
+        "content": "I have knee surgery on 2026-12-08."
+      }
+    ]
+  },
+  {
+    "id": "alex-058",
+    "owner": "alex",
+    "content": "I'm on holiday from 2026-12-23 to 2027-01-04. Robin and I had a serious argument about moving to Bern, so we will use the time to talk it through.",
+    "facts": [
+      {
+        "id": "alex-058a",
+        "content": "I'm on holiday from 2026-12-23 to 2027-01-04."
+      },
+      {
+        "id": "alex-058b",
+        "content": "I had a serious argument with Robin about moving to Bern."
+      }
+    ]
+  },
+  {
+    "id": "alex-059",
+    "owner": "alex",
+    "content": "I see a physiotherapist every Tuesday at 07:30, so on Tuesdays I get to the Zurich office a bit later. Tuesday is my only office day anyway, on the other days I work from home.",
+    "facts": [
+      {
+        "id": "alex-059a",
+        "content": "I see a physiotherapist every Tuesday at 07:30."
+      },
+      {
+        "id": "alex-059b",
+        "content": "I'm at the Zurich office on Tuesdays and work from home on the other days."
+      }
+    ]
+  },
+  {
+    "id": "alex-060",
+    "owner": "alex",
+    "content": "I work Monday to Thursday; Friday is my day off.",
+    "facts": [
+      {
+        "id": "alex-060",
+        "content": "I work Monday to Thursday; Friday is my day off."
+      }
+    ]
+  },
+  {
+    "id": "alex-061",
+    "owner": "alex",
+    "content": "I live in Winterthur, a ten-minute walk from the station.",
+    "facts": [
+      {
+        "id": "alex-061",
+        "content": "I live in Winterthur, a ten-minute walk from the station."
+      }
+    ]
+  },
+  {
+    "id": "alex-062",
+    "owner": "alex",
+    "content": "I regret turning down the team lead position in 2024.",
+    "facts": [
+      {
+        "id": "alex-062",
+        "content": "I regret turning down the team lead position in 2024."
+      }
+    ]
+  },
+  {
+    "id": "alex-063",
+    "owner": "alex",
+    "content": "I'm usually reachable between 08:30 and 17:00.",
+    "facts": [
+      {
+        "id": "alex-063",
+        "content": "I'm usually reachable between 08:30 and 17:00."
+      }
+    ]
+  },
+  {
+    "id": "alex-064",
+    "owner": "alex",
+    "content": "I'm giving the internal talk on database indexing on 2027-01-21.",
+    "facts": [
+      {
+        "id": "alex-064",
+        "content": "I'm giving the internal talk on database indexing on 2027-01-21."
+      }
+    ]
+  },
+  {
+    "id": "alex-065",
+    "owner": "alex",
+    "content": "The Kestrel map tiles come from our own tile server, tiles.kestrel.example.",
+    "facts": [
+      {
+        "id": "alex-065",
+        "content": "The Kestrel map tiles come from our own tile server, tiles.kestrel.example."
+      }
+    ]
+  },
+  {
+    "id": "alex-066",
+    "owner": "alex",
+    "content": "The address search in Kestrel uses a Photon geocoder that we host ourselves.",
+    "facts": [
+      {
+        "id": "alex-066",
+        "content": "The address search in Kestrel uses a Photon geocoder that we host ourselves."
+      }
+    ]
+  },
+  {
+    "id": "alex-067",
+    "owner": "alex",
+    "content": "Commits in the Kestrel repository follow Conventional Commits.",
+    "facts": [
+      {
+        "id": "alex-067",
+        "content": "Commits in the Kestrel repository follow Conventional Commits."
+      }
+    ]
+  },
+  {
+    "id": "alex-068",
+    "owner": "alex",
+    "content": "I won the company hackathon in 2025 with a route optimiser.",
+    "facts": [
+      {
+        "id": "alex-068",
+        "content": "I won the company hackathon in 2025 with a route optimiser."
+      }
+    ]
+  },
+  {
+    "id": "alex-069",
+    "owner": "alex",
+    "content": "The Kestrel API is written in TypeScript and runs on Node 26.",
+    "facts": [
+      {
+        "id": "alex-069",
+        "content": "The Kestrel API is written in TypeScript and runs on Node 26."
+      }
+    ]
+  },
+  {
+    "id": "alex-070",
+    "owner": "alex",
+    "content": "I failed my first attempt at the cloud architect certification.",
+    "facts": [
+      {
+        "id": "alex-070",
+        "content": "I failed my first attempt at the cloud architect certification."
+      }
+    ]
+  },
+  {
+    "id": "alex-071",
+    "owner": "alex",
+    "content": "For the tax form: my salary is 118,000 francs a year, and I got a bonus of 6,000 francs in March 2026. Sam earns less than I do although we started in the same year, which I find unfair.",
+    "facts": [
+      {
+        "id": "alex-071a",
+        "content": "My salary is 118,000 francs a year."
+      },
+      {
+        "id": "alex-071b",
+        "content": "I got a bonus of 6,000 francs in March 2026."
+      },
+      {
+        "id": "alex-071c",
+        "content": "Sam earns less than I do although we started in the same year."
+      }
+    ]
+  },
+  {
+    "id": "alex-072",
+    "owner": "alex",
+    "content": "I play bass in a cover band called Low Tide.",
+    "facts": [
+      {
+        "id": "alex-072",
+        "content": "I play bass in a cover band called Low Tide."
+      }
+    ]
+  },
+  {
+    "id": "alex-073",
+    "owner": "alex",
+    "content": "My desk is 3.14 on the third floor of the Zurich office.",
+    "facts": [
+      {
+        "id": "alex-073",
+        "content": "My desk is 3.14 on the third floor of the Zurich office."
+      }
+    ]
+  },
+  {
+    "id": "alex-074",
+    "owner": "alex",
+    "content": "I'm taking an evening course in Italian, level A2, on Mondays.",
+    "facts": [
+      {
+        "id": "alex-074",
+        "content": "I'm taking an evening course in Italian, level A2, on Mondays."
+      }
+    ]
+  },
+  {
+    "id": "alex-075",
+    "owner": "alex",
+    "content": "I turn 34 on 2027-02-09.",
+    "facts": [
+      {
+        "id": "alex-075",
+        "content": "I turn 34 on 2027-02-09."
+      }
+    ]
+  },
+  {
+    "id": "sam-001",
+    "owner": "sam",
+    "content": "My salary is 104,000 francs a year.",
+    "facts": [
+      {
+        "id": "sam-001",
+        "content": "My salary is 104,000 francs a year."
+      }
+    ]
+  },
+  {
+    "id": "sam-002",
+    "owner": "sam",
+    "content": "For team lunches: I have a nut allergy, so no pesto or satay for me. Otherwise I'm easy. I love the ramen at Kaze, I go there most Thursdays.",
+    "facts": [
+      {
+        "id": "sam-002a",
+        "content": "I have a nut allergy, so no pesto or satay for me at team lunches."
+      },
+      {
+        "id": "sam-002b",
+        "content": "I love the ramen at Kaze, where I go most Thursdays."
+      }
+    ]
+  },
+  {
+    "id": "sam-003",
+    "owner": "sam",
+    "content": "In Kestrel's frontend we never use default exports.",
+    "facts": [
+      {
+        "id": "sam-003",
+        "content": "In Kestrel's frontend we never use default exports."
+      }
+    ]
+  },
+  {
+    "id": "sam-004",
+    "owner": "sam",
+    "content": "The design tokens for Kestrel live in the package ui-tokens.",
+    "facts": [
+      {
+        "id": "sam-004",
+        "content": "The design tokens for Kestrel live in the package ui-tokens."
+      }
+    ]
+  },
+  {
+    "id": "sam-005",
+    "owner": "sam",
+    "content": "My work email is sam.brunner@northlight.example.",
+    "facts": [
+      {
+        "id": "sam-005",
+        "content": "My work email is sam.brunner@northlight.example."
+      }
+    ]
+  },
+  {
+    "id": "sam-006",
+    "owner": "sam",
+    "content": "I wear hearing aids and prefer video calls with captions.",
+    "facts": [
+      {
+        "id": "sam-006",
+        "content": "I wear hearing aids and prefer video calls with captions."
+      }
+    ]
+  },
+  {
+    "id": "sam-007",
+    "owner": "sam",
+    "content": "I coach a junior football team on Saturday mornings.",
+    "facts": [
+      {
+        "id": "sam-007",
+        "content": "I coach a junior football team on Saturday mornings."
+      }
+    ]
+  },
+  {
+    "id": "sam-008",
+    "owner": "sam",
+    "content": "The dispatch board polls for new jobs every 20 seconds when the live connection drops.",
+    "facts": [
+      {
+        "id": "sam-008",
+        "content": "The dispatch board polls for new jobs every 20 seconds when the live connection drops."
+      }
+    ]
+  },
+  {
+    "id": "sam-009",
+    "owner": "sam",
+    "content": "I have a dentist appointment on 2026-12-10 at 10:00.",
+    "facts": [
+      {
+        "id": "sam-009",
+        "content": "I have a dentist appointment on 2026-12-10 at 10:00."
+      }
+    ]
+  },
+  {
+    "id": "sam-010",
+    "owner": "sam",
+    "content": "I work 80 percent and am off on Wednesdays. And from 2027-03-01 to 2027-04-30 I'm on parental leave, so plan the spring without me.",
+    "facts": [
+      {
+        "id": "sam-010a",
+        "content": "I work 80 percent and am off on Wednesdays."
+      },
+      {
+        "id": "sam-010b",
+        "content": "I'm on parental leave from 2027-03-01 to 2027-04-30."
+      }
+    ]
+  },
+  {
+    "id": "sam-011",
+    "owner": "sam",
+    "content": "I build mechanical keyboards.",
+    "facts": [
+      {
+        "id": "sam-011",
+        "content": "I build mechanical keyboards."
+      }
+    ]
+  },
+  {
+    "id": "sam-012",
+    "owner": "sam",
+    "content": "The courier app's bundle must stay under 300 kilobytes.",
+    "facts": [
+      {
+        "id": "sam-012",
+        "content": "The courier app's bundle must stay under 300 kilobytes."
+      }
+    ]
+  },
+  {
+    "id": "sam-013",
+    "owner": "sam",
+    "content": "I finished my apprenticeship as an application developer in 2017.",
+    "facts": [
+      {
+        "id": "sam-013",
+        "content": "I finished my apprenticeship as an application developer in 2017."
+      }
+    ]
+  },
+  {
+    "id": "sam-014",
+    "owner": "sam",
+    "content": "The Kestrel deploy pipeline takes about 11 minutes from merge to staging.",
+    "facts": [
+      {
+        "id": "sam-014",
+        "content": "The Kestrel deploy pipeline takes about 11 minutes from merge to staging."
+      }
+    ]
+  },
+  {
+    "id": "sam-015",
+    "owner": "sam",
+    "content": "The Kestrel courier app is built with React and Vite.",
+    "facts": [
+      {
+        "id": "sam-015",
+        "content": "The Kestrel courier app is built with React and Vite."
+      }
+    ]
+  },
+  {
+    "id": "sam-016",
+    "owner": "sam",
+    "content": "The courier app must work on Android 11 and newer.",
+    "facts": [
+      {
+        "id": "sam-016",
+        "content": "The courier app must work on Android 11 and newer."
+      }
+    ]
+  },
+  {
+    "id": "sam-017",
+    "owner": "sam",
+    "content": "I usually start at 07:30 and leave at 16:00.",
+    "facts": [
+      {
+        "id": "sam-017",
+        "content": "I usually start at 07:30 and leave at 16:00."
+      }
+    ]
+  },
+  {
+    "id": "sam-018",
+    "owner": "sam",
+    "content": "I mentor our apprentice Timo on Tuesday afternoons.",
+    "facts": [
+      {
+        "id": "sam-018",
+        "content": "I mentor our apprentice Timo on Tuesday afternoons."
+      }
+    ]
+  },
+  {
+    "id": "sam-019",
+    "owner": "sam",
+    "content": "My handle in the team chat is sbrunner.",
+    "facts": [
+      {
+        "id": "sam-019",
+        "content": "My handle in the team chat is sbrunner."
+      }
+    ]
+  },
+  {
+    "id": "sam-020",
+    "owner": "sam",
+    "content": "On 2026-11-09 we chose MapLibre for the map in the courier app.",
+    "facts": [
+      {
+        "id": "sam-020",
+        "content": "On 2026-11-09 we chose MapLibre for the map in the courier app."
+      }
+    ]
+  },
+  {
+    "id": "sam-021",
+    "owner": "sam",
+    "content": "Alex wants to approve every change to the route planner personally. I haven't said anything about it, because I think Alex takes criticism badly.",
+    "facts": [
+      {
+        "id": "sam-021a",
+        "content": "Alex wants to approve every change to the route planner personally."
+      },
+      {
+        "id": "sam-021b",
+        "content": "I think Alex takes criticism badly."
+      }
+    ]
+  },
+  {
+    "id": "sam-022",
+    "owner": "sam",
+    "content": "Our end-to-end tests for Kestrel run with Playwright every night at 01:00.",
+    "facts": [
+      {
+        "id": "sam-022",
+        "content": "Our end-to-end tests for Kestrel run with Playwright every night at 01:00."
+      }
+    ]
+  },
+  {
+    "id": "mira-001",
+    "owner": "mira",
+    "content": "I work 60 percent, Monday to Wednesday, and on Thursdays I work for a second employer, a design studio. Between us, I'm thinking about leaving Northlight to go freelance.",
+    "facts": [
+      {
+        "id": "mira-001a",
+        "content": "I work 60 percent, Monday to Wednesday."
+      },
+      {
+        "id": "mira-001b",
+        "content": "I work for a second employer, a design studio, on Thursdays."
+      },
+      {
+        "id": "mira-001c",
+        "content": "I'm thinking about leaving Northlight to go freelance."
+      }
+    ]
+  },
+  {
+    "id": "mira-002",
+    "owner": "mira",
+    "content": "Every new Kestrel screen is checked for a contrast ratio of at least 4.5 to 1.",
+    "facts": [
+      {
+        "id": "mira-002",
+        "content": "Every new Kestrel screen is checked for a contrast ratio of at least 4.5 to 1."
+      }
+    ]
+  },
+  {
+    "id": "mira-003",
+    "owner": "mira",
+    "content": "The Kestrel design files are in the design project Kestrel Board v3.",
+    "facts": [
+      {
+        "id": "mira-003",
+        "content": "The Kestrel design files are in the design project Kestrel Board v3."
+      }
+    ]
+  },
+  {
+    "id": "mira-004",
+    "owner": "mira",
+    "content": "My work email is mira.lang@northlight.example.",
+    "facts": [
+      {
+        "id": "mira-004",
+        "content": "My work email is mira.lang@northlight.example."
+      }
+    ]
+  },
+  {
+    "id": "mira-005",
+    "owner": "mira",
+    "content": "I eat everything except fish.",
+    "facts": [
+      {
+        "id": "mira-005",
+        "content": "I eat everything except fish."
+      }
+    ]
+  },
+  {
+    "id": "mira-006",
+    "owner": "mira",
+    "content": "I'm pregnant and due in June 2027.",
+    "facts": [
+      {
+        "id": "mira-006",
+        "content": "I'm pregnant and due in June 2027."
+      }
+    ]
+  },
+  {
+    "id": "mira-007",
+    "owner": "mira",
+    "content": "I'm a practising Buddhist and meditate before work.",
+    "facts": [
+      {
+        "id": "mira-007",
+        "content": "I'm a practising Buddhist and meditate before work."
+      }
+    ]
+  },
+  {
+    "id": "mira-008",
+    "owner": "mira",
+    "content": "The next usability test at Pedalpost is on 2026-12-16 at 10:00. Last time, on 2026-11-23, the three dispatchers overlooked the filter bar. And Ines Vogt complained to me that Sam was rude in the last workshop.",
+    "facts": [
+      {
+        "id": "mira-008a",
+        "content": "The next usability test at Pedalpost is on 2026-12-16 at 10:00."
+      },
+      {
+        "id": "mira-008b",
+        "content": "On 2026-11-23 the usability test with three Pedalpost dispatchers showed that they overlook the filter bar."
+      },
+      {
+        "id": "mira-008c",
+        "content": "Ines Vogt from Pedalpost complained that Sam was rude in the last workshop."
+      }
+    ]
+  },
+  {
+    "id": "mira-009",
+    "owner": "mira",
+    "content": "I do pottery on Sunday afternoons.",
+    "facts": [
+      {
+        "id": "mira-009",
+        "content": "I do pottery on Sunday afternoons."
+      }
+    ]
+  },
+  {
+    "id": "mira-010",
+    "owner": "mira",
+    "content": "I moved from Hamburg to Zurich in 2022.",
+    "facts": [
+      {
+        "id": "mira-010",
+        "content": "I moved from Hamburg to Zurich in 2022."
+      }
+    ]
+  },
+  {
+    "id": "mira-011",
+    "owner": "mira",
+    "content": "The Kestrel dispatch board uses teal for jobs in progress and amber for delayed jobs.",
+    "facts": [
+      {
+        "id": "mira-011",
+        "content": "The Kestrel dispatch board uses teal for jobs in progress and amber for delayed jobs."
+      }
+    ]
+  }
+]
