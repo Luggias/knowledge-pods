@@ -32,6 +32,8 @@ what the system does about each.
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+| The cap per `recall` on the items of all Pods of others ends at the first item that does not fit it: that item and every later one of every Pod is omitted, short ones that would still fit included | The Pods take turns under the cap, so one Pod cannot use it up before the others had their first turns; what is cut off is counted as `omitted` | Specification 1.4 (#220), Amelia's review of #223 |
+| Once one Pod of others is above its part of `returnAllUpTo`, `limit` holds for every Pod: a contact that adds one item can cut another contact's items from all of them to its turns of `limit`, for example from 15 to 10 with the defaults | The Pods take equal turns under `limit`, and whether a Pod is searched depends only on its own number of items; an equal part of `limit` per Pod was rejected for the places it loses to rounding | Specification 1.4 (#220), fifth agent review of #223 |
 | A harness with a memory of its own competes with the Pod: in the first run (2026-11-28) Claude Code stored "remember this" in its own memory and called `remember` only when asked to by name | Turn the harness's memory off per project and tell the model in `CLAUDE.md` to use `remember` and `recall` (README); both are soft, and no harness we know redirects its memory to an MCP tool | README, ADR-0012 |
 
 - The person's secret in the keychain (ADR-0031): on macOS any Node.js
@@ -673,6 +675,39 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
+- Answers a harness gives by itself (ADR-0058, accepted 2026-12-05;
+  #145, 2026-11-29): task 2.3 (PR #144) found that Claude Code shows the
+  elicitation form in the terminal, but `claude -p` answers `cancel`
+  and the desktop app `decline` by itself, and an `Elicitation` hook
+  answers `accept` without a person; the memory server cannot tell
+  these apart. Under ADR-0015 as written, the desktop app's decline
+  would have kept an item private for good, and the question in the
+  conversation would have been switched off for Claude Code as a
+  whole. Lukas chose that no answer from the form declines (only the
+  owner tool does) and that agents may not write the project's Claude
+  Code settings files; Amelia agreed and proposed that an accept for a
+  topic in `always_ask` counts only as ready, with the release in the
+  owner tool, which Lukas took. In her review of #207 (2026-12-05) she
+  withdrew it: confirming once should be enough, and the second step
+  guarded against a hook only, while an agent with a shell can run `kp
+  item release` itself or `promote` the item into another topic; Lukas
+  agreed, so an accept releases in every topic and ADR-0011 is not
+  amended. It amends ADR-0015. Amelia's review found that a no that is
+  never final lets a misled model ask again and again; Lukas
+  (2026-12-05) kept it as a Limit rather than a mark "answered no in
+  the conversation", since the person sees every question. Weighed:
+  switching the question off for Claude Code, a setting per harness, a
+  limit only for hooks, an accept in `always_ask` that counts only as
+  ready, and that mark. Limits to state: the permission rule covers
+  the project's settings only, not `~/.claude/settings.json`, another
+  harness or a process the agent starts; a hook's accept releases
+  without a person in every topic, also in `always_ask`; an agent with
+  a shell can run `kp item release` or `kp item keep-private` itself
+  (ADR-0031) or write into a topic directly (ADR-0005); a model can
+  ask again after a no.
+  A case where a manual test of a harness changed an accepted
+  decision.
+
 - How the model's answer is checked (task 5.2, proposed by Amelia on
   2026-11-30, specification 1.4): ten contents of one to ten facts,
   seven runs with three prompts, with `qwen3:14b` told to copy the

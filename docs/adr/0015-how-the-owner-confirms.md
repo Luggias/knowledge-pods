@@ -8,7 +8,7 @@ read_when:
 
 # 0015. How the owner confirms
 
-- Status: accepted
+- Status: accepted, amended by ADR-0058
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11
@@ -55,7 +55,8 @@ Two ways lead to a confirmation, and the tools offer no third:
    - `accept`: the item is moved to its topic container and marked as
      released (ADR-0014).
    - `decline`: the item stays in `/memory/private/`, is marked as
-     declined and is not asked about again.
+     declined and is not asked about again. (Amended by ADR-0058: the
+     item keeps waiting; only the owner tool declines for good.)
    - `cancel`, or the call ends before an answer came: the item stays
      there and waits.
 2. In the owner tool. Every waiting item appears in the owner tool, in
@@ -84,7 +85,8 @@ Rules:
   not reachable through a tool call (ADR-0012).
 - If it cannot be ruled out for a harness that it answers an
   elicitation request by itself, the first way is switched off for
-  that harness and only the owner tool confirms.
+  that harness and only the owner tool confirms. (Amended by
+  ADR-0058: only for a harness that may answer `accept` by itself.)
 
 ### Consequences
 
@@ -181,7 +183,8 @@ support it.
   `cancel` by itself; the desktop app showed no form and answered
   `decline` by itself (one call); an `Elicitation` hook in the
   settings answers `accept` without a person. What follows for the
-  rule that switches the first way off is open (#26).
+  rule that switches the first way off is open (#26). (Settled by
+  ADR-0058.)
 - Whether they support elicitation in URL mode (#26).
 - The statements about elicitation were read in the MCP specification
   in the versions of 2025-06-18 and 2025-11-25: elicitation is
@@ -230,6 +233,8 @@ support it.
 
 ## Links
 
+- Amended by ADR-0058 (the answers of the first way; when it is
+  switched off)
 - Issue #11; related #26 (harness research), #37 (confirmation modes),
   #25 (owner tool)
 - ADR-0009 (owner tool), ADR-0011 (fields `confirmation` and
