@@ -821,6 +821,17 @@ levels, worked out in ADR-0006:
   server now answers a request of its own over MCP with the WebID it
   signed in as; it is no tool, so the model never sees it.
 
+- The second fresh review (2026-12-06) found that the plan built the
+  app on proposed ADRs against `docs/agents/documentation.md`. The
+  students kept the rule: the app's tasks stay blocked and the demo's
+  rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
+  ahead on `feat/app` merges only after them. The same review bound the
+  owner's yes to the readers it named (an edit asks again if they
+  change), named as a Limit that an edited item keeps the old keys the
+  policy reads, and closed three gaps of the chat context: `promote`
+  out of it is refused, an empty intersection finds nothing, and a
+  classification fitted into an offered topic is a Limit.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.

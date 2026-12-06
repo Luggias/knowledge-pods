@@ -37,6 +37,12 @@ specification 1.3.
 - The memory server exposes exactly three tools: `remember`, `recall`,
   `promote` (ADR-0012). No tool shares, changes access, changes or
   forgets an item.
+- Besides the tools it answers one request of its own,
+  `knowledge-pods/agent`, with no parameters: `{"webId"}`, the WebID
+  of the agent it signed in as. The app uses it to show whether its
+  chat's agent can sign in, without reading the agent's credentials
+  file (ADR-0063, proposed). It is no tool, so it is not listed and a
+  model never sees it; it gives nothing but the WebID.
 - Every tool declares an `inputSchema` and an `outputSchema` (JSON
   Schema, generated from Zod, ADR-0026). A successful result returns
   both `structuredContent` (valid against the `outputSchema`) and one

@@ -85,6 +85,12 @@ the page still writes no HTML.
 
 ### Option 1: The film's packages, inline styles allowed
 
+- Health (AGENTS.md, section 6; checked 2026-12-06): both MIT, both at
+  their latest version, from one maintainer's repository.
+  `border-beam` 1.4.1, released September 2026, about 690,000
+  downloads a week; `voice-glow` 0.5.0, released November 2026, about
+  240,000 a week, still before 1.0, so a minor release may break it.
+
 - Good: the effects as filmed, at once; scripts stay limited.
 - Bad: inline styles allowed for the whole page, as above.
 

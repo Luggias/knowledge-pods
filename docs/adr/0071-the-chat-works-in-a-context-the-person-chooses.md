@@ -83,8 +83,8 @@ in a memory can widen it (ADR-0012).
   example "Founder at Merrin" with Work, Product and Investors, and
   "Private" with Health and Family. A topic may be in several.
 - The owner tool keeps the chat contexts in a document in the owner's
-  Pod, readable by the owner only, as it keeps the topic list
-  (ADR-0009). The command line and every device see the same ones.
+  Pod and writes it, as it writes the topic list (ADR-0009). The
+  command line and every device see the same ones.
 - The chip at the top of the chat shows the chosen chat context and
   opens the list of them.
 - In a chat context, the chat's `recall` reads only its topics, in the
@@ -100,8 +100,10 @@ in a memory can widen it (ADR-0012).
   chip starts a new session.
 - The memory server narrows every call of the session to the chat
   context: the `topics` a call of `recall` names are intersected with
-  it, and `remember` offers the classification only its topics. A
-  session without a chat context works as today, over every topic.
+  it, and `remember` offers the classification only its topics. An
+  intersection that is empty finds nothing; it never means "every
+  topic". `promote` into a topic outside the chat context is refused.
+  A session without a chat context works as today, over every topic.
 
 ### Consequences
 
@@ -121,6 +123,15 @@ in a memory can widen it (ADR-0012).
 - Bad: a fact said in the wrong chat context waits without a topic
   instead of landing where it belongs.
 
+### Limits
+
+- Offered only the chat context's topics, the classification may fit
+  a fact into one of them rather than answer "none": a private fact
+  said in a work context can land in a work topic that others read.
+  Only the rules of ADR-0014 stand behind it (the sensitivity, a
+  person not in the topic, an uncertain classification); the chat
+  context does not.
+
 ### Later steps
 
 - A chat context in the configuration of other harnesses (for example
@@ -136,8 +147,11 @@ in a memory can widen it (ADR-0012).
   (the role from the profile) (#149).
 - How a session is given its chat context (a start value of the memory
   server, an argument, or a request over MCP after the start, as the
-  agent's WebID is reported), and what the memory server answers when
-  the chat context names a topic the owner removed (#149).
+  agent's WebID is reported), and with it who reads the document: the
+  memory server, signed in as the agent, reads it like `settings/`
+  (specification 1.2), or the app or harness passes the topics
+  themselves and the agent never reads it. Also what the memory server
+  answers when the chat context names a topic the owner removed (#149).
 - How a chat context relates to the agent's role (ADR-0005): whether a
   role names the topics an agent may reach and a chat context narrows
   within them, or the two stay apart (#149).

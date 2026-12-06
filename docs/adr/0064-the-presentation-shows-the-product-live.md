@@ -10,7 +10,7 @@ read_when:
 - Status: proposed
 - Date: 2026-12-05
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: #128
+- Issue: #128 (closed), #149
 
 ## Context and problem statement
 
@@ -164,7 +164,7 @@ Superseded:
 
 - That the second laptop holds qwen3:14b with the app, the memory
   server and a browser running; to be checked when the stand is set
-  up (#128).
+  up (#149).
 
 ## Pros and cons of the options
 

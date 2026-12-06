@@ -32,11 +32,12 @@ error of specification 1.5 that the step has:
    agent of the start values (`agent`, default `default`), and connect
    as an MCP client that declares the elicitation capability. Its tools
    must be exactly `remember`, `recall` and `promote`; otherwise exit 1
-   with `memory-server-unusable`. If the memory server stops, the chat
-   says so and offers to start it again; the owner's views keep
-   working.
+   with `memory-server-unusable`. If the memory server stops, the next
+   message or `agent list` starts it again, one at a time; the owner's
+   views keep working meanwhile.
 5. Make the token, listen, print the page's address (with the token) on
-   standard error, and open it.
+   standard error, and open it. The address stays in the terminal's
+   scrollback for as long as the terminal keeps it.
 
 The app's start values (`chat.endpoint`, `chat.model`,
 `KP_CHAT_KEY`, `speech.endpoint`) stand in the table of specification
@@ -54,8 +55,11 @@ the microphone does the same.
 - The token is 32 random bytes in base64url, made at each start and
   kept in memory only. The page's address carries it in the fragment,
   `http://127.0.0.1:<port>/#token=<token>`, so that it is never sent in
-  a request line or a `Referer`. The page keeps it in memory and sends
-  it as `x-kp-token` on every request of the interface.
+  a request line or a `Referer`. When the page loads it takes the token
+  out of its address (`history.replaceState`), so it stays in no
+  history or bookmark, and keeps it in the tab's `sessionStorage`, so a
+  reload still works; it sends it as `x-kp-token` on every request of
+  the interface. The token ends with `kp app`.
 - Every request whose `Host` is not `127.0.0.1:<port>` or
   `localhost:<port>` is answered 421 and nothing else is done.
 - Every request under `/api/` without the right `x-kp-token` is answered
@@ -136,12 +140,14 @@ Actions:
   specification 1.5 names for it (`item release` or `item
   keep-private`), and then the command again, as a person without a
   terminal would. A question the person closes without answering
-  decides nothing; for `share add` the page offers `share cancel`.
+  decides nothing; a review of `share add` stays in the Review view
+  until it is decided, and `kp share cancel` ends it from the command
+  line.
 - The commands the app offers in the prototype: `topic add`, `topic
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
-  remove`, `share add`, `share remove`, `share cancel`, `item release`,
+  remove`, `share add`, `share remove`, `item release`,
   `item keep-private`, `item withdraw`, `item delete`, `item move`,
-  `item assign-topic`, `item add`, `item edit` (with `text` and
+  `item assign-topic`, `item edit` (with `text` and
   `release`), `privacy show`, `privacy edit` (with `content`, the whole
   file, and `version`, as `privacy show` gave it), `privacy ask
   remove`, `privacy threshold`, `contact list`, `agent list`, and, once
@@ -155,9 +161,9 @@ The chat:
 | Request | What it does |
 |---|---|
 | `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it. Runs the loop (below) and answers as a stream of events in the
-format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error` |
+format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error`. At most 100 messages of at most 20 000 characters each, in at most 1 MiB; the page sends the newest that fit, cutting a longer message and starting with one of the person's, so a long conversation goes on, and the model no longer sees what was left out |
 | `POST /api/chat/answer` | `{"question": <id>, "answer": {...}}`, the person's answer to a `question` event, passed to the memory server as the elicitation result |
-| `POST /api/speech` | `{"audio": <base64>}`, a WAV recording of the microphone. Passed as the form field `file` (with `response_format=json`, `temperature=0`) to `<speech.endpoint>/inference`, no redirect followed, at most 120 seconds; answers `{"text"}`, trimmed. The audio is kept nowhere (ADR-0066) |
+| `POST /api/speech` | `{"audio": <base64>}`, a WAV recording of the microphone; anything that does not start as a WAV file (`RIFF` … `WAVE`) is refused with `usage`. Passed as the form field `file` (with `response_format=json`, `temperature=0`) to `<speech.endpoint>/inference`, no redirect followed, at most 120 seconds; answers `{"text"}`, trimmed. The audio is kept nowhere (ADR-0066) |
 
 ## The views
 

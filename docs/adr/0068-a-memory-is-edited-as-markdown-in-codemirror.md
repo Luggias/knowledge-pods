@@ -64,8 +64,7 @@ continues lists on Enter by itself.
 - Cmd-S saves, Escape cancels; a draft that differs from the memory
   asks before it is dropped.
 - Saving runs `kp item edit` through the app's interface: a new
-  version of the item, released at once if the old one was released
-  (ADR-0070).
+  version of the item, released as ADR-0070 decides.
 - CodeMirror writes the editor's DOM itself, from text, and adds its
   styles as `<style>` elements or style sheets of the document;
   ADR-0065 allows inline styles. No script rule of ADR-0063 changes.

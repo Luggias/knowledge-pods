@@ -80,6 +80,10 @@ The owner's edit:
   and saves nothing. On a yes the new version is written into the same
   topic and released at once. Readers see it as soon as it is written;
   until then they see the old version. A no saves nothing.
+- The yes holds for the readers named, and only for them: if the
+  topic's readers change before the new version is written, the owner
+  tool names them again and asks again. The app sends the readers it
+  showed with the yes, and the owner tool compares them.
 - In a topic without readers, or in `private`, the new version takes
   the state of the old one, and nothing is asked.
 - The new content is at most 8000 characters, as much as `remember`
@@ -114,6 +118,13 @@ The owner's edit:
   a detail about another person, and the readers see it once the owner
   says yes. What protects them is the owner's look at the named
   readers, not a check of the text.
+- The new version keeps the keys the policy reads (`sensitivity`,
+  `aboutOtherPerson`, `onwardSharing`) and gets `releasedAt`. If the
+  edit adds something more sensitive, or about another person, those
+  keys no longer fit it, and every later review before a new reader
+  reads the old values (ADR-0054, #191): a reader added later gets the
+  new text without a question either. Option 3 would ask the keys
+  again; it was not taken for the steps it adds.
 
 ## Pros and cons of the options
 
@@ -123,6 +134,9 @@ The owner's edit:
   owner's own text and sees who will read it.
 - Bad: no check of the text before readers see an edit; an exception
   to ADR-0016.
+- Bad: the new version keeps the keys the policy reads of the old one,
+  so a detail the edit adds is judged by the old values in every later
+  review too.
 
 ### Option 2: The rules of ADR-0014, released as with `item add`
 
