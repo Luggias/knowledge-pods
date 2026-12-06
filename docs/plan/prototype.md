@@ -92,6 +92,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | What `remember` does when `privacy.md` cannot be read | #103 | Every topic counts as in `always_ask`, and it is reported | ADR-0024, accepted | Nothing |
 | Where topic proposals are kept | #104 | Only in the result of `remember`; a field on the waiting item later, with #79 | ADR-0040, accepted | Nothing in M3 |
 | Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, accepted | Specification 1.5; the topic commands and runs of the owner tool |
+| Answers a harness gives by itself | #145 | No answer from the form declines; an accept releases in every topic; agents may not write the project's Claude Code settings files and `.mcp.json` | ADR-0058, accepted 2026-12-05 | Tasks 3.4 (its "Tests first") and 3.5 (a declined item is one the owner tool declined), specifications 1.4, 1.5; the permission rule (a PR of its own) |
 | Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, accepted | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
 
 ### Stack candidates
@@ -250,7 +251,8 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
-| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader) and the app's Shared with me and the reader's `recall` (A.2, A.3) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97, #182 |
+| Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
+| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader) and the app's Shared with me and the reader's `recall` (A.2, A.3) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97 |
 | The mark of an uncertain classification: written by `remember` (5.2), read by rule 3 in `remember`, `promote`, the review and its last step (4.1), carried by moves | The key's name and values in specification 1.1 (ADR-0059) | #115 |
 
 ## From plan to work

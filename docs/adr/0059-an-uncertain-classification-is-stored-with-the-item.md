@@ -136,9 +136,8 @@ On acceptance of this ADR, the status of ADR-0014 becomes `accepted,
 amended by ADR-0029, ADR-0044 and ADR-0059` (with ADR-0057 in the list
 once it is accepted), and rule 3 there gets a one-line note pointing
 here; the status of ADR-0011 becomes `accepted, amended by ADR-0030,
-ADR-0037, ADR-0045, ADR-0046 and ADR-0059` (with ADR-0058 in the list
-once it is accepted), and its table "What the policy reads" gets a
-one-line note pointing here. Both get the line "Amended by ADR-0059"
+ADR-0037, ADR-0045, ADR-0046 and ADR-0059`, and its table "What the
+policy reads" gets a one-line note pointing here. Both get the line "Amended by ADR-0059"
 under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences

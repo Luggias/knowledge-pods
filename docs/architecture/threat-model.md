@@ -34,10 +34,13 @@ read_when:
    memory and cannot change access (ADR-0005).
 4. **The app's page (proposed, ADR-0063).** Runs in the user's
    browser and shows text written by others and by a model next to
-   the controls that change access. It holds no token; it reaches the
-   app's server only with the token of this start.
+   the controls that change access. It holds no Solid token; it reaches
+   the app's server only with the token of this start.
 5. **Model and harness.** Outside our control. Their output is never
-   taken as the owner's decision (ADR-0012, ADR-0015).
+   taken as the owner's decision (ADR-0012, ADR-0015), except an
+   `accept` that a harness or a hook gives through elicitation, which
+   the memory server cannot tell from a person's (Limit, ADR-0058,
+   proposed).
 6. **Reader's side.** Software and machine of another person. The owner
    controls nothing there (ADR-0002, ADR-0012).
 
@@ -49,7 +52,7 @@ read_when:
 | A session in one role reads what was shared for another role | Grant to the agent of that role; the session holds no credentials for it | Solid server | ADR-0005, ADR-0006 |
 | A misled model changes who reads what | Agents hold no `acl:Control`; access is changed only by the owner tool | Solid server | ADR-0005, ADR-0009 |
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
-| A harness answers a question to the user by itself | The question in the conversation is switched off for such a harness | Our code, per harness after #26 | ADR-0015 |
+| A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good (an agent with a shell can still run `kp item release` or `kp item keep-private`, Limits below); agents may not write the project's Claude Code settings files and `.mcp.json`, so they cannot add a hook or change the memory server's launch command there with their file tools, once the permission rule is in place (ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
 | An item becomes readable through a later grant without the owner seeing it | Review before a topic gets its first readers; once ADR-0059 is built, it also lists an item whose classification `remember` saw as uncertain, stored with the item and read by rule 3 | Our code (owner tool) | ADR-0014, ADR-0059 |
 | A model overwrites or deletes memory by mistake or under influence | Items are replaced, never overwritten; the check never withdraws or deletes; deleting only in the owner tool; a fact never replaces a rule, whoever wrote the link, so no fact takes a rule out of effect (a writer with the agent's rights can still place an unconfirmed rule, #168) | Our code | ADR-0016, ADR-0052 |
@@ -101,6 +104,8 @@ These are accepted limits. Each is stated in the ADR named.
 | A hosted chat model the user chooses | It receives the conversation and every memory `recall` returns, others' memories included; the app says so before the first message; the documented setup is local | ADR-0062 (proposed) |
 | A secret without a recognisable form | The pattern check of `remember` finds only known forms | ADR-0032 |
 | A misled model that re-stores private content | It can `recall` a private item and `remember` its content as a new fact | ADR-0014 |
+| A hook that answers the question by itself (`Elicitation`) or rewrites a person's real answer before it reaches the server (`ElicitationResult`), in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Its `accept` releases an item without a person, in every topic, also in a topic in `always_ask`, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. An agent with a shell can also run `kp item release` or `kp item keep-private` with the person's credentials (ADR-0031), so it can release an item or decline it for good, and write an item into a topic in `always_ask`, or mark a waiting item declined, directly with its own credentials file, past the memory server (ADR-0005) | ADR-0058 |
+| A misled model that asks again after a no in the conversation | The item keeps waiting, so the model can `promote` it or `remember` its content again as often as it likes; it is released once a tired person answers "release". The person sees every question | ADR-0058 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
 | The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
@@ -142,7 +147,9 @@ with read access only in topics that have readers (ADR-0005).
   separation between a user's roles is enforced by our code, not by
   the operating system, until the keychain (its later step) is used.
 - **Open point:** whether each harness can be kept from answering
-  elicitation by itself (#26).
+  elicitation by itself (#26). For Claude Code, ADR-0058 makes its
+  own `decline` and `cancel` harmless and leaves a hook's `accept` as
+  a limit; Codex and Gemini CLI are not tested.
 - **Decided** (both, 2026-12-05; #115): the comparison of the
   classification with the preferences protects what is released, not
   where the content goes. Once a model classifies (task 5.2), an

@@ -668,6 +668,10 @@ declines one.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
+ADR-0058 makes the owner tool the only place that declines for
+good; this section and the terminal question of `kp remember` and
+`kp promote` do not follow it yet (its Later steps).
+
 | Command | Does |
 |---|---|
 | `kp item list [--waiting \| --declined \| --invalid \| --topic <id>]` | Items with identifier, topic, type, state, the first 80 characters, `generatedAtTime` and `attributedTo` (the item's `prov:generatedAtTime` and `prov:wasAttributedTo`), newest first; a waiting item for which no topic could be chosen shows "without a topic" (ADR-0045). `--invalid` lists the items that fail a check of specification 1.1, with the error of the first check that fails |
