@@ -14,6 +14,16 @@ const rows = readFileSync(file, "utf8")
   .split("\n")
   .filter(Boolean)
   .map((l) => JSON.parse(l));
+// A judge slip fixed in code: an answer to an answerable question that
+// says it does not know is never correct. Counted and reported.
+const unknownAnswer =
+  /\b(do(es)? not|don't) (know|have)|not mention|no information/i;
+let overridden = 0;
+for (const r of rows)
+  if (r.kind !== "does-not-know" && r.correct && unknownAnswer.test(r.answer)) {
+    r.correct = false;
+    overridden += 1;
+  }
 const runs = [...new Set(rows.map((r) => r.run))].sort();
 const need = Math.ceil((runs.length + 1) / 2);
 const kinds = ["answerable", "does-not-know", "own-memory"];
