@@ -28,15 +28,18 @@ with a password), never the venue's.
 4. In the terminal that runs `kp`, here and in the one Claude Code is
    started from:
    `export NODE_EXTRA_CA_CERTS=<main checkout>/.data/stand/ca.crt`,
-   then the `kp config set` lines for Richard and `kp setup`.
+   then the lines `stand:people` printed for Richard, in their order:
+   the WebID and the Pod, `kp setup`, the classification and the chat's
+   model, `kp app`.
 
 ## On the second laptop
 
 1. Copy `.data/stand/ca.crt` over (it is the public half, no secret)
    and `export NODE_EXTRA_CA_CERTS=<where it lies>` in the terminal that
    runs `kp`.
-2. The `kp config set` lines for Jonas and `kp setup`, with the password
-   from `.data/stand/passwords.json` on the presenting machine.
+2. The lines `stand:people` printed for Jonas, in their order; `kp setup`
+   asks the password, which is in `.data/stand/passwords.json` on the
+   presenting machine.
 3. If the presenting machine's name does not resolve, enter it with its
    address in `/etc/hosts`.
 

@@ -22,9 +22,13 @@ if (address !== null) {
       "",
       `  kp config set webid ${base}${person.pod}/profile/card#me`,
       `  kp config set pod ${base}${person.pod}/`,
+      `  kp setup        (email ${person.email})`,
+      // After the sign-in: these write the Pod's preferences too.
       `  kp config set classification.endpoint ${prepared.classification.endpoint}`,
       `  kp config set classification.model ${prepared.classification.model}`,
-      `  kp setup        (email ${person.email})`,
+      `  kp config set chat.endpoint ${prepared.classification.endpoint}`,
+      `  kp config set chat.model ${prepared.classification.model}`,
+      "  kp app",
     );
   lines.push(
     "",
