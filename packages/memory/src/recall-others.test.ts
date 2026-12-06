@@ -315,7 +315,7 @@ test("a source list of 20 entries is read, one of 21 is unusable as a whole and 
   });
   await theirs.share(["project-x"]);
   // Pod roots on the test server that hold no Pod: their grant
-  // directory answers 404, so each is read and shares nothing.
+  // directory answers 404 or 403, so each is read and shares nothing.
   const empty = (count: number) =>
     Array.from({ length: count }, (_, i) => ({
       owner: `${base}nobody-${i}/profile/card#me`,
@@ -328,18 +328,35 @@ test("a source list of 20 entries is read, one of 21 is unusable as a whole and 
     { owner: ownerId, pod: theirs.pod },
     ...empty(19),
   ]);
-  const twentyOne = await ok(memory, [
-    { owner: ownerId, pod: theirs.pod },
-    ...empty(20),
-  ]);
+  // Every address the call with 21 entries asks for.
+  const asked: string[] = [];
+  const counting: typeof fetch = (input, init) => {
+    asked.push(input instanceof Request ? input.url : String(input));
+    return reader.fetch(input, init);
+  };
+  const twentyOne = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }, ...empty(20)],
+    undefined,
+    { fetch: counting },
+  );
 
   expect(
     twenty.others.flatMap(({ items }) => items.map((i) => i.identifier)),
   ).toEqual([shared]);
+  expect(twenty.unreachable).toEqual([]);
   expect(twenty.warnings).not.toContain("sources-unusable");
   expect(twentyOne.others).toEqual([]);
   expect(twentyOne.unreachable).toEqual([]);
-  expect(twentyOne.warnings).toContain("sources-unusable");
+  expect(
+    twentyOne.warnings.filter((warning) => warning === "sources-unusable"),
+  ).toHaveLength(1);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(
+    asked.filter(
+      (url) => url.startsWith(theirs.pod) || url.startsWith(`${base}nobody-`),
+    ),
+  ).toEqual([]);
   expect(twentyOne.own.facts.map((item) => item.identifier)).toEqual([mine]);
 });
 

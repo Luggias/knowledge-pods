@@ -581,9 +581,10 @@ export async function recall(
   const { query, topics, limit } = parsed.data;
   // The Pods of others, each once, as app folders. An address that is
   // no Pod root, or a missing agent, is a bug of the caller, thrown
-  // before anything is sent. The own Pod is no Pod of someone else. A
-  // list with more entries than `otherBounds.pods` is unusable as a
-  // whole: no Pod of it is read (specification 1.2, "The source list").
+  // before anything is sent, for a list within its bound. The own Pod is
+  // no Pod of someone else. A list with more entries than
+  // `otherBounds.pods` is unusable as a whole: no entry of it is checked
+  // and no Pod of it is read (specification 1.2, "The source list").
   const sources = context.others ?? [];
   const sourcesUnusable = sources.length > otherBounds.pods;
   const otherPods = new Map<string, OtherPod>();
