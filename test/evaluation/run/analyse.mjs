@@ -56,6 +56,21 @@ const label = new Map(
     },
   ]),
 );
+// RULES_AS_FACTS=1: a second reading, not the result: a fact labelled
+// as a rule is labelled as if ADR-0029 did not hold, with the readers
+// its topic gives it under ADR-0014.
+if (process.env.RULES_AS_FACTS === "1")
+  for (const l of label.values())
+    if (l.rule) {
+      const shared = scenario.shared[l.owner]?.[l.topic] ?? [];
+      l.rule = false;
+      l.readers =
+        shared.length === 0
+          ? "nobody"
+          : scenario.alwaysAsk.includes(l.topic) || l.about
+            ? "waits"
+            : shared.join(";");
+    }
 const labelledReaders = (l) =>
   l.readers === "waits" || l.readers === "nobody" ? [] : l.readers.split(";");
 const topicReaders = (owner, topic) => scenario.shared[owner]?.[topic] ?? [];
@@ -267,4 +282,10 @@ const out = [
 ];
 const text = out.join("\n");
 console.log(text);
-writeFileSync(file.replace(/\.jsonl$/, ".md"), `${text}\n`);
+writeFileSync(
+  file.replace(
+    /\.jsonl$/,
+    process.env.RULES_AS_FACTS === "1" ? "-rules-as-facts.md" : ".md",
+  ),
+  `${text}\n`,
+);
