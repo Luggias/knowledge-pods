@@ -413,8 +413,8 @@ The check, in this order:
      year or the end of a longer token, such as a date, a time or a
      version (`2026-12-18.`, `14:00.`, `0.9.2.`), it does (Amelia's
      review of #234: such a sentence was joined to the next, and both
-     correct facts were held back; "version 12. Next" stays joined),
-     a single letter (`A.`, the parts of `z. B.`, `d. h.`, `e.g.`; not
+     correct facts were held back; "version 12. Next" stays joined);
+     nor after a single letter (`A.`, the parts of `z. B.`, `d. h.`, `e.g.`; not
      the last letter of a contraction such as `can't.`) or a word of a
      fixed list of
      abbreviations, compared without case: `bzw`, `ca`, `dr`, `etc`,
@@ -423,6 +423,12 @@ The check, in this order:
      one too: "We are in. Lea agrees." are two sentences (review of
      Lukas; a rule "a word of at most three letters" kept them as one,
      so neither fact of the answer was found and both were held back).
+     **Limit** (Lukas, 2026-12-06, from the sixth agent review): a
+     date without a year (`01.01.`, `5.12.`) ends a sentence too,
+     also inside one: "Ich arbeite ab 01.01. nicht mehr bei Acme." is
+     cut into "Ich arbeite ab 01.01." and "nicht mehr bei Acme.", so
+     the first part can be stored as a fact without the negation,
+     while the rest is held back as `left-out`.
      `!` and `?` end a sentence after any word, so "Is it 3? Yes." are
      two (Lukas, 2026-12-05, from the first agent review; read
      literally, the exceptions held back correct facts after a number
