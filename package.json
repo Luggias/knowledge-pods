@@ -18,7 +18,10 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "vitest run -c test/e2e.config.ts",
-    "solid": "community-solid-server -c @css:config/file.json -f .data/css -p 3000"
+    "solid": "community-solid-server -c @css:config/file.json -f .data/css -p 3000",
+    "stand:server": "node stand/server.ts",
+    "stand:people": "node stand/people.ts",
+    "stand:reset": "node stand/reset.ts"
   },
   "devDependencies": {
     "@solid/community-server": "7.3.0",

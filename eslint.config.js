@@ -101,9 +101,10 @@ export default tseslint.config(
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
   // Tests of the packages belong to the project in test/, not to the
-  // package they test, since they import the test helpers.
+  // package they test, since they import the test helpers; the stand's
+  // scripts are checked there too.
   {
-    files: ["packages/*/src/**/*.test.ts"],
+    files: ["packages/*/src/**/*.test.ts", "stand/**/*.ts"],
     languageOptions: {
       parserOptions: {
         projectService: false,

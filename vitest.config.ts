@@ -18,7 +18,11 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/*/src/**/*.test.ts", "test/**/*.test.ts"],
+    include: [
+      "packages/*/src/**/*.test.ts",
+      "test/**/*.test.ts",
+      "stand/**/*.test.ts",
+    ],
     // One fresh Solid server per test run (ADR-0021).
     globalSetup: ["./test/solid-server.ts"],
     // Every test file shares that one server, so a test that sets up a
