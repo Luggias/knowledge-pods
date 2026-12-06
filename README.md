@@ -112,6 +112,27 @@ compared with, and your topic list.
 After you change either, restart the server, for example by starting
 a new Claude Code session.
 
+### The app (proposed, ADR-0062, ADR-0063)
+
+`kp app` starts the owner tool as a local app and opens it in your
+browser: a chat with your agent, your Pod, the review, what others
+share with you, your contacts, agents and privacy rules. It signs in
+with what `kp setup` made, listens on 127.0.0.1 only, and its chat
+reaches memory through the memory server, like any harness. The
+chat's model is a start value of its own; the documented one is the
+same local model:
+
+```sh
+kp config set chat.endpoint http://localhost:11434/v1
+kp config set chat.model qwen3:14b
+kp app
+```
+
+A hosted model works too, with its key in `KP_CHAT_KEY`; the app then
+says before the first message that the conversation and what `recall`
+returns, others' memories included, go to that provider, names its
+host, and sends nothing until you have confirmed it.
+
 ### Solid server
 
 We use Community Solid Server (CSS) 7.3.0 in two places (ADR-0021):
