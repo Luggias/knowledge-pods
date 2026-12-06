@@ -8,7 +8,7 @@ read_when:
 
 # 0039. Settings in the Pod, start values on the machine
 
-- Status: accepted
+- Status: accepted, amended by ADR-0055
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #102
@@ -69,7 +69,8 @@ Preferences:
   cannot change it, which the ACL of `settings/` enforces.
 - In the prototype they are the limits of `recall` of specification
   1.4. Every further preference that bounds what a tool reads or
-  releases is added there.
+  releases is added there. (Amended by ADR-0055: except the source
+  list, a document of its own.)
 - The memory server reads the document when it starts. A missing or
   invalid document means the defaults of specification 1.4, and the
   memory server reports it.
@@ -203,6 +204,7 @@ Start values:
 
 ## Links
 
+- Amended by ADR-0055 (the source list is a document of its own)
 - ADR-0012 (settings never reachable through a tool call), ADR-0013
   (classification endpoint, model and key), ADR-0023 (configuration
   folder), ADR-0024 (`privacy.md`, read the same way), ADR-0035 (app

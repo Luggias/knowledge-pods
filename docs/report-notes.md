@@ -32,6 +32,8 @@ what the system does about each.
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+| The cap per `recall` on the items of all Pods of others ends at the first item that does not fit it: that item and every later one of every Pod is omitted, short ones that would still fit included | The Pods take turns under the cap, so one Pod cannot use it up before the others had their first turns; what is cut off is counted as `omitted` | Specification 1.4 (#220), Amelia's review of #223 |
+| Once one Pod of others is above its part of `returnAllUpTo`, `limit` holds for every Pod: a contact that adds one item can cut another contact's items from all of them to its turns of `limit`, for example from 15 to 10 with the defaults | The Pods take equal turns under `limit`, and whether a Pod is searched depends only on its own number of items; an equal part of `limit` per Pod was rejected for the places it loses to rounding | Specification 1.4 (#220), fifth agent review of #223 |
 | A harness with a memory of its own competes with the Pod: in the first run (2026-11-28) Claude Code stored "remember this" in its own memory and called `remember` only when asked to by name | Turn the harness's memory off per project and tell the model in `CLAUDE.md` to use `remember` and `recall` (README); both are soft, and no harness we know redirects its memory to an MCP tool | README, ADR-0012 |
 
 - The person's secret in the keychain (ADR-0031): on macOS any Node.js
@@ -673,6 +675,24 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
+- How the model's answer is checked (task 5.2, proposed by Amelia on
+  2026-11-30, specification 1.4): ten contents of one to ten facts,
+  seven runs with three prompts, with `qwen3:14b` told to copy the
+  words exactly.
+  Every fact stood word for word in the content, so a fact must be
+  one or more whole sentences of it (after case and white space are
+  evened out), and every other sentence is held back in its own
+  words: a fact cut out of a sentence could lose a "not" or an "if".
+  An agent review of the first draft (any part of the content) found
+  "secure" passing for "insecure". 25 of 28 sentences per run were
+  whole facts; the other three (a sentence with two facts, a heading
+  left out, an instruction inside the content) are held back. A close
+  call is the model naming a second topic, an uncertain
+  classification; with a strict prompt about one fact in five did,
+  all plausibly. Calls took 5 to 60 seconds, so the limit is 120
+  seconds per call. Limit to state: a sentence that stands on its own
+  is stored without what a neighbouring sentence says about it, such
+  as an instruction to store it, a negation or a condition.
 
 - An uncertain classification is stored with the item (ADR-0059,
   proposed; #195, 2026-11-29): `remember` holds an item back in a shared
@@ -962,3 +982,31 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   start values name, and serves `remember` and `recall`; `remember`
   wrote a held-back item into `memory/private/`, and `recall` returned
   it with the agent as its author.
+- Which Pods a reader asks (ADR-0055, accepted 2026-12-05): ADR-0004
+  left them "entered by hand". They are now named in a source list in
+  the reader's own Pod, written by the owner tool when a contact is
+  added and the owner confirmed the contact's Pod. Weighed and not
+  taken: a start value on the machine (a variable in a project's MCP
+  configuration could point the agent at a foreign Pod) and the Pod
+  from the contact's profile at every start (a profile someone else
+  writes would decide where the agent's requests go). Also not taken:
+  an entry for every contact whose Pod the owner confirmed (every
+  agent would learn contacts that share nothing, and every `recall`
+  would ask their Pods), and the entries in the preferences document
+  (read only at the start, and one bad entry would reset every limit
+  of `recall`). The price: the owner's agents learn the contacts that
+  have an entry, so ADR-0044, ADR-0035 and ADR-0039 are amended.
+  How it was decided: both students chose a source list on 2026-11-28
+  in #182, there with one entry per contact. A review of the ADR then
+  showed the conflict with ADR-0044, and Amelia narrowed it the same
+  day to the contacts the owner chose to read from; Lukas confirmed
+  that in his review of the pull request (2026-11-29), together with
+  reading the list on every `recall`. His two points in #182 ("could
+  propose" the Pod from the profile; removing a contact removes its
+  entry) became rules, which Amelia agreed to. His review also added
+  the security rules for a Pod root (no dot segments, no encoded
+  slashes, comparison after parsing, no entry that names the owner).
+  Measured on a local Community Solid Server 7.3.0 (2026-11-29): a
+  private Pod root answers a request without sign-in with 401 and
+  without the header that marks a Pod root, so the check in `kp
+  contact add` reports such a Pod as not checked.

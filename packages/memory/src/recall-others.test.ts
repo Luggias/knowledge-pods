@@ -467,6 +467,358 @@ test("the budget of characters goes to the own items first, whatever date an ite
   expect(output.omitted).toBe(1);
 });
 
+test("an item of others that does not fit the characters left is skipped, not cut, and another Pod's items still come back", async () => {
+  const memory = ownMemory();
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  await store(reader, memory, "work", { content: "a".repeat(2000) });
+  await store(owner, large.memory, "project-x", {
+    content: "b".repeat(8000),
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  const fits: string[] = [];
+  for (let i = 0; i < 5; i++)
+    fits.push(
+      await store(member, short.memory, "project-x", {
+        content: `The release moves to week ${i}.`,
+      }),
+    );
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  // Own 2000 of 8000; the large Pod's item comes first in the turns and
+  // does not fit the 6000 left.
+  const output = await ok(
+    memory,
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(output.own.facts).toHaveLength(1);
+  expect(output.others).toEqual([expect.objectContaining({ pod: short.pod })]);
+  expect(output.others[0]?.items.map((item) => item.identifier).sort()).toEqual(
+    [...fits].sort(),
+  );
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
+test("each Pod gets an equal part of the characters left: an item that fits the whole budget exactly does not push out another Pod, and a later short item of its own Pod is still tried", async () => {
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  // Newest, so the large Pod's first turn; 8000 fills the whole budget.
+  await store(owner, large.memory, "project-x", {
+    content: "b".repeat(8000),
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  const later = await store(owner, large.memory, "project-x", {
+    content: "The release moves again.",
+  });
+  const fits: string[] = [];
+  for (let i = 0; i < 3; i++)
+    fits.push(
+      await store(member, short.memory, "project-x", {
+        content: `The release moves to week ${i}.`,
+      }),
+    );
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(
+    output.others.map(({ pod, items }) => [
+      pod,
+      items.map((item) => item.identifier).sort(),
+    ]),
+  ).toEqual([
+    [large.pod, [later]],
+    [short.pod, [...fits].sort()],
+  ]);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
+test("what one Pod leaves of its part goes to another Pod's item that did not fit its own part", async () => {
+  const large = await ownerPod();
+  const short = await ownerPod(member, memberId, "member");
+  // 6000 is more than the part of 4000, and fits once the other Pod
+  // used only a few characters of its part.
+  const big = await store(owner, large.memory, "project-x", {
+    content: "b".repeat(6000),
+  });
+  const small = await store(member, short.memory, "project-x", {
+    content: "The release moves to Friday.",
+  });
+  await large.share(["project-x"]);
+  await short.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: large.pod },
+      { owner: memberId, pod: short.pod },
+    ],
+    { query: "release" },
+  );
+
+  expect(
+    output.others.map(({ items }) => items.map((item) => item.identifier)),
+  ).toEqual([[big], [small]]);
+  expect(output.omitted).toBe(0);
+});
+
+test("each Pod gets an equal part of returnAllUpTo: one Pod's many items do not make another Pod's few items searched away", async () => {
+  const many = await ownerPod();
+  const few = await ownerPod(member, memberId, "member");
+  for (let i = 0; i < 3; i++)
+    await store(owner, many.memory, "project-x", {
+      content: `The pipeline deploys ${i}.`,
+    });
+  // No word of the query: the search would not return it.
+  const quiet = await store(member, few.memory, "project-x", {
+    content: "Lunch is at noon.",
+  });
+  await many.share(["project-x"]);
+  await few.share(["project-x"]);
+
+  // 4 items are more than 3; each of the two Pods has a part of 1, so
+  // the Pod with 3 is searched and the Pod with 1 gives all of its own.
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: many.pod },
+      { owner: memberId, pod: few.pod },
+    ],
+    { query: "pipeline" },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 3 } },
+  );
+
+  expect(output.others.map(({ items }) => items.length)).toEqual([3, 1]);
+  expect(output.others[1]?.items[0]?.identifier).toBe(quiet);
+});
+
+test("whether a Pod is searched does not depend on how many items another Pod shares", async () => {
+  const growing = await ownerPod();
+  const steady = await ownerPod(member, memberId, "member");
+  await store(owner, growing.memory, "project-x", {
+    content: "The pipeline deploys.",
+  });
+  const match = await store(member, steady.memory, "project-x", {
+    content: "The pipeline is green.",
+  });
+  for (let i = 0; i < 2; i++)
+    await store(member, steady.memory, "project-x", {
+      content: `Lunch is at noon ${i}.`,
+    });
+  await growing.share(["project-x"]);
+  await steady.share(["project-x"]);
+  const pods = [
+    { owner: ownerId, pod: growing.pod },
+    { owner: memberId, pod: steady.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (await ok(ownMemory(), pods, { query: "pipeline" }, { settings })).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // A part is 4 / 2 = 2: the Pod with 3 is searched, whether the other
+  // shares 1 item (4 in all) or 3 (6 in all).
+  const before = await steadyItems();
+  for (let i = 0; i < 2; i++)
+    await store(owner, growing.memory, "project-x", {
+      content: `The pipeline deploys again ${i}.`,
+    });
+  const after = await steadyItems();
+
+  expect(before).toEqual([match]);
+  expect(after).toEqual([match]);
+});
+
+test("the part is set by the Pods given, so a contact that goes from no item to one does not change another Pod's part", async () => {
+  const empty = await ownerPod();
+  const steady = await ownerPod(member, memberId, "member");
+  // Nothing of the empty Pod is in `work` yet.
+  await store(owner, empty.memory, "project-x", { content: "Elsewhere." });
+  await empty.share(["project-x"]);
+  const match = await store(member, steady.memory, "work", {
+    content: "The pipeline is green.",
+  });
+  for (let i = 0; i < 2; i++)
+    await store(member, steady.memory, "work", {
+      content: `Lunch is at noon ${i}.`,
+    });
+  await steady.share(["work"]);
+  const pods = [
+    { owner: ownerId, pod: empty.pod },
+    { owner: memberId, pod: steady.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (
+      await ok(
+        ownMemory(),
+        pods,
+        { query: "pipeline", topics: ["work"] },
+        { settings },
+      )
+    ).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // Two Pods given: a part of 2, so the Pod with 3 is searched, before
+  // and after the other Pod has an item in `work`.
+  const before = await steadyItems();
+  await store(owner, empty.memory, "work", { content: "Any item." });
+  await empty.share(["project-x", "work"]);
+  const after = await steadyItems();
+
+  expect(before).toEqual([match]);
+  expect(after).toEqual([match]);
+});
+
+// A limit recorded, not a rule (Lukas, 2026-12-05, fifth agent review
+// of #223): once one Pod is above its part, `limit` holds for all, so a
+// contact that adds one item cuts another Pod's items to its turns.
+test("a Pod within its part loses items to `limit` once another Pod grows above its part", async () => {
+  const steady = await ownerPod(member, memberId, "member");
+  const growing = await ownerPod();
+  const kept = [];
+  for (let i = 0; i < 2; i++)
+    kept.push(
+      await store(member, steady.memory, "project-x", {
+        content: `Lunch is at noon ${i}.`,
+      }),
+    );
+  for (let i = 0; i < 2; i++)
+    await store(owner, growing.memory, "project-x", {
+      content: `Unrelated words ${i}.`,
+    });
+  await steady.share(["project-x"]);
+  await growing.share(["project-x"]);
+  const pods = [
+    { owner: memberId, pod: steady.pod },
+    { owner: ownerId, pod: growing.pod },
+  ];
+  const settings = { ...defaultRecallSettings, returnAllUpTo: 4 };
+  const steadyItems = async () =>
+    (
+      await ok(ownMemory(), pods, { query: "pipeline", limit: 1 }, { settings })
+    ).others
+      .find(({ pod }) => pod === steady.pod)
+      ?.items.map((item) => item.identifier);
+
+  // A part of 2: both Pods give all their items, and `limit` does not
+  // cut. With a third item the growing Pod is searched and matches
+  // nothing, but `limit` now holds for the steady Pod too.
+  const before = await steadyItems();
+  await store(owner, growing.memory, "project-x", {
+    content: "Unrelated words 2.",
+  });
+  const after = await steadyItems();
+
+  expect(before?.sort()).toEqual(kept.sort());
+  expect(after).toHaveLength(1);
+});
+
+test("three Pods share the characters rounded down, and the second round goes in the order the Pods were given", async () => {
+  const first = await ownerPod();
+  const second = await ownerPod(member, memberId, "member");
+  const third = await ownerPod();
+  // A part is 1000 / 3 = 333. The 450 of the first two do not fit it;
+  // the 200 of the third does. 800 are left for the second round: the
+  // first Pod's 450 fits, the second Pod's then does not.
+  const a = await store(owner, first.memory, "project-x", {
+    content: "a".repeat(450),
+  });
+  await store(member, second.memory, "project-x", {
+    content: "b".repeat(450),
+  });
+  const c = await store(owner, third.memory, "project-x", {
+    content: "c".repeat(200),
+  });
+  await first.share(["project-x"]);
+  await second.share(["project-x"]);
+  await third.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: first.pod },
+      { owner: memberId, pod: second.pod },
+      { owner: ownerId, pod: third.pod },
+    ],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(
+    output.others.map(({ pod, items }) => [
+      pod,
+      items.map((item) => item.identifier),
+    ]),
+  ).toEqual([
+    [first.pod, [a]],
+    [third.pod, [c]],
+  ]);
+  expect(output.omitted).toBe(1);
+});
+
+test("an own item omitted with five characters or fewer left omits every item of others too, and nothing is cut", async () => {
+  const memory = ownMemory();
+  const theirs = await ownerPod();
+  await store(reader, memory, "work", {
+    content: "a".repeat(995),
+    "prov:generatedAtTime": "2026-11-21T09:30:00Z",
+  });
+  await store(reader, memory, "work", { content: "b".repeat(10) });
+  await store(owner, theirs.memory, "project-x", { content: "Short." });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(output.own.facts).toHaveLength(1);
+  expect(output.others).toEqual([]);
+  expect(output.omitted).toBe(2);
+  expect(output.warnings).not.toContain("result-cut");
+});
+
+test("once an own item is cut, every item of others is omitted and none is cut", async () => {
+  const memory = ownMemory();
+  const theirs = await ownerPod();
+  await store(reader, memory, "work", { content: "a".repeat(1500) });
+  await store(owner, theirs.memory, "project-x", { content: "Short." });
+  await theirs.share(["project-x"]);
+
+  const output = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "x" },
+    { settings: { ...defaultRecallSettings, maxResultChars: 1000 } },
+  );
+
+  expect(output.own.facts[0]?.content.endsWith("[cut]")).toBe(true);
+  expect(output.others).toEqual([]);
+  expect(output.omitted).toBe(1);
+  expect(output.warnings).toContain("result-cut");
+});
+
 // A fetch that answers the requests `match` names itself, and passes
 // every other one on as the reader.
 const answering =
@@ -699,13 +1051,26 @@ test("a redirect from the Pod of someone else to the own Pod is not followed: un
   const target = `${memory}private/`;
   const directory = await grantDirectoryUrl(theirs.kp, readerId);
   const requested: string[] = [];
-  const redirecting = answering(
+  const redirects: (RequestRedirect | undefined)[] = [];
+  const answered = answering(
     (url) => {
       requested.push(url);
       return url === directory;
     },
     () => new Response(null, { status: 302, headers: { location: target } }),
   );
+  // The stub answers 302 whatever the request says; the test can only
+  // fail if no redirect were followed because each request asks for it.
+  const redirecting: typeof fetch = (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    if (url.startsWith(theirs.pod)) redirects.push(init?.redirect);
+    return answered(input, init);
+  };
 
   const output = await ok(
     memory,
@@ -715,6 +1080,9 @@ test("a redirect from the Pod of someone else to the own Pod is not followed: un
       fetch: redirecting,
     },
   );
+
+  expect(redirects.length).toBeGreaterThan(0);
+  expect(redirects.every((redirect) => redirect === "manual")).toBe(true);
 
   expect(output.unreachable).toEqual([
     { owner: ownerId, pod: theirs.pod, status: 302 },
@@ -787,5 +1155,373 @@ test("an item of someone else with more content than remember takes is left out"
 
   expect(output.others[0]?.items.map((item) => item.identifier)).toEqual([
     good,
+  ]);
+});
+
+test("an item of someone else with more or longer tags than remember takes is left out, and takes nothing from the cap of another Pod", async () => {
+  const hostile = await ownerPod();
+  const honest = await ownerPod(member, memberId, "member");
+  const good = await store(owner, hostile.memory, "project-x", {
+    tags: Array.from({ length: 10 }, (_, i) => `${i}`.padEnd(40, "t")),
+  });
+  await store(owner, hostile.memory, "project-x", {
+    tags: Array.from({ length: 11 }, (_, i) => `${i}`),
+  });
+  await store(owner, hostile.memory, "project-x", { tags: ["a".repeat(41)] });
+  // Newest of all, so it would take the first turn, and alone nearly the
+  // whole cap of the call.
+  await store(owner, hostile.memory, "project-x", {
+    tags: ["h".repeat(995_000)],
+    "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+  });
+  // 8000 characters each: after the big tag not even one would fit.
+  const first = await store(member, honest.memory, "project-x", {
+    content: "f".repeat(8000),
+  });
+  const second = await store(member, honest.memory, "project-x", {
+    content: "f".repeat(8000),
+  });
+  await hostile.share(["project-x"]);
+  await honest.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: hostile.pod },
+      { owner: memberId, pod: honest.pod },
+    ],
+    undefined,
+    { settings: { ...defaultRecallSettings, maxResultChars: 100000 } },
+  );
+
+  expect(
+    output.others.map(({ items }) => items.map((i) => i.identifier)),
+  ).toEqual([[good], expect.arrayContaining([first, second])]);
+  expect(output.omitted).toBe(0);
+});
+
+test("an answer no Response can hold, such as a status outside 200 to 599, makes that Pod unreachable instead of failing the call", async () => {
+  const odd = await ownerPod();
+  await store(owner, odd.memory, "project-x");
+  await odd.share(["project-x"]);
+  const plain = await ownerPod(member, memberId, "member");
+  const theirs = await store(member, plain.memory, "project-x");
+  await plain.share(["project-x"]);
+  const memory = ownMemory();
+  const mine = await store(reader, memory, "work");
+  // Node's fetch hands such answers on as they came; `new Response`
+  // refuses them. The second Pod sends a status text that is no reason
+  // phrase.
+  const answers: typeof fetch = async (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const response = await reader.fetch(input, init);
+    if (url.startsWith(odd.pod))
+      Object.defineProperty(response, "status", { value: 600 });
+    if (url.startsWith(plain.pod))
+      Object.defineProperty(response, "statusText", { value: "�" });
+    return response;
+  };
+
+  const output = await ok(
+    memory,
+    [
+      { owner: ownerId, pod: odd.pod },
+      { owner: memberId, pod: plain.pod },
+    ],
+    { query: "fact" },
+    { fetch: answers },
+  );
+
+  expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);
+  expect(output.others.map(({ items }) => items[0]?.identifier)).toEqual([
+    theirs,
+  ]);
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: odd.pod, status: "invalid answer" },
+  ]);
+});
+
+// Bounds of one call over all Pods of others together, and each Pod in
+// turn (#220, Lukas's review of #184).
+
+test("the items of all other Pods together stay within one cap of characters per call; what is over it is omitted before the search", async () => {
+  const pods = [
+    await ownerPod(),
+    await ownerPod(member, memberId, "member"),
+    await ownerPod(),
+  ];
+  // In each Pod its oldest item matches the query, and 42 newer ones of
+  // 8000 characters fill the cap first: 126 of them are 1,008,000
+  // characters, so the cap of 1,000,000 takes 125 and reaches no needle.
+  for (const [p, pod] of pods.entries()) {
+    const session = p === 1 ? member : owner;
+    await store(session, pod.memory, "project-x", {
+      content: "The needle is here.",
+      "prov:generatedAtTime": "2026-01-01T00:00:00Z",
+    });
+    for (let i = 0; i < 42; i++)
+      await store(session, pod.memory, "project-x", {
+        content: "f".repeat(8000),
+        "prov:generatedAtTime": `2026-11-20T09:${String(i).padStart(2, "0")}:00Z`,
+      });
+    await pod.share(["project-x"]);
+  }
+
+  const output = await ok(
+    ownMemory(),
+    pods.map((pod, p) => ({
+      owner: p === 1 ? memberId : ownerId,
+      pod: pod.pod,
+    })),
+    { query: "needle" },
+  );
+
+  expect(output.others).toEqual([]);
+  expect(output.unreachable).toEqual([]);
+  // One filler and the three needles.
+  expect(output.omitted).toBe(4);
+}, 120_000);
+
+test("the Pods take turns under the cap: one Pod that holds more than the cap does not push out another Pod's item, whatever its dates", async () => {
+  const big = await ownerPod();
+  const small = await ownerPod(member, memberId, "member");
+  for (let i = 0; i < 126; i++)
+    await store(owner, big.memory, "project-x", {
+      content: "f".repeat(8000),
+      "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+    });
+  const needle = await store(member, small.memory, "project-x", {
+    content: "The needle is here.",
+  });
+  await big.share(["project-x"]);
+  await small.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: big.pod },
+      { owner: memberId, pod: small.pod },
+    ],
+    { query: "needle" },
+  );
+
+  expect(output.others).toEqual([
+    expect.objectContaining({
+      pod: small.pod,
+      items: [expect.objectContaining({ identifier: needle })],
+    }),
+  ]);
+  // The needle takes 19 characters in the first turn, so the cap holds
+  // 124 of the big Pod's 126 items of 8000.
+  expect(output.omitted).toBe(2);
+}, 120_000);
+
+// A JSON-LD item as the owner's server would answer it.
+const itemBody = (values: Record<string, unknown>) =>
+  JSON.stringify({
+    "@context": itemContext,
+    "@id": "",
+    "@type": "MemoryItem",
+    identifier: `urn:uuid:${crypto.randomUUID()}`,
+    memoryType: "semantic",
+    topic: "project-x",
+    content: "A fact.",
+    tags: [],
+    sensitivity: "low",
+    confidence: 1,
+    onwardSharing: "allowed",
+    aboutOtherPerson: false,
+    "prov:wasAttributedTo": `${base}owner/knowledge-pods/agents/default#id`,
+    "prov:generatedAtTime": "2026-11-20T09:30:00Z",
+    ...values,
+  });
+
+test("the items of all other Pods together stay within a cap of items per call", async () => {
+  const theirs = await ownerPod();
+  await theirs.share(["a-1", "a-2", "a-3"]);
+  // Two containers of 1000 items each, and a third with one more, the
+  // oldest, that matches the query: 2001 items, one over the cap of 2000.
+  // A file is named after its item's identifier (specification 1.1).
+  const containers = ["a-1", "a-2", "a-3"].map((t) => `${theirs.memory}${t}/`);
+  const bodies = new Map<string, string>();
+  const listings = new Map<string, string>();
+  containers.forEach((container, c) => {
+    const topic = container.slice(0, -1).split("/").pop();
+    const uuids = Array.from({ length: c === 2 ? 1 : 1000 }, () =>
+      crypto.randomUUID(),
+    );
+    for (const uuid of uuids)
+      bodies.set(
+        `${container}${uuid}.jsonld`,
+        itemBody({
+          identifier: `urn:uuid:${uuid}`,
+          topic,
+          ...(c === 2
+            ? {
+                content: "The needle is here.",
+                "prov:generatedAtTime": "2026-01-01T00:00:00Z",
+              }
+            : {}),
+        }),
+      );
+    listings.set(
+      container,
+      `<> <http://www.w3.org/ns/ldp#contains> ${uuids
+        .map((uuid) => `<${container}${uuid}.jsonld>`)
+        .join(", ")} .`,
+    );
+  });
+  const many: typeof fetch = (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const listing = listings.get(url);
+    if (listing !== undefined)
+      return Promise.resolve(
+        new Response(listing, { headers: { "content-type": turtle } }),
+      );
+    const body = bodies.get(url);
+    if (body !== undefined) return Promise.resolve(new Response(body));
+    return reader.fetch(input, init);
+  };
+
+  const output = await ok(
+    ownMemory(),
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "needle" },
+    { fetch: many },
+  );
+
+  expect(output.others).toEqual([]);
+  expect(output.unreachable).toEqual([]);
+  expect(output.omitted).toBe(1);
+}, 60_000);
+
+test("each Pod in turn: one Pod with many items that match better does not push out another Pod's best item", async () => {
+  const stuffed = await ownerPod();
+  const plain = await ownerPod(member, memberId, "member");
+  for (let i = 0; i < 5; i++)
+    await store(owner, stuffed.memory, "project-x", {
+      content: `Pipeline pipeline pipeline pipeline ${i}.`,
+      tags: ["pipeline"],
+      "prov:generatedAtTime": "9999-12-31T23:59:59Z",
+    });
+  const best = await store(member, plain.memory, "project-x", {
+    content: "The pipeline deploys on Fridays.",
+  });
+  await stuffed.share(["project-x"]);
+  await plain.share(["project-x"]);
+
+  const output = await ok(
+    ownMemory(),
+    [
+      { owner: ownerId, pod: stuffed.pod },
+      { owner: memberId, pod: plain.pod },
+    ],
+    { query: "pipeline", limit: 2 },
+    { settings: { ...defaultRecallSettings, returnAllUpTo: 1 } },
+  );
+
+  expect(output.others.map(({ items }) => items.length)).toEqual([1, 1]);
+  expect(output.others[1]?.items[0]?.identifier).toBe(best);
+});
+
+test("a read of a Pod that outlasts its deadline in a fetch that ignores the signal, as a renewal does, is cut off; the own items and the other Pods still come back", async () => {
+  const hanging = await ownerPod();
+  await store(owner, hanging.memory, "project-x");
+  await hanging.share(["project-x"]);
+  const answering_ = await ownerPod(member, memberId, "member");
+  const theirs = await store(member, answering_.memory, "project-x");
+  await answering_.share(["project-x"]);
+  const memory = ownMemory();
+  const mine = await store(reader, memory, "work");
+  // A request to the hanging Pod never settles, whatever its signal says.
+  const renewal: typeof fetch = (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    return url.startsWith(hanging.pod)
+      ? new Promise<Response>(() => {})
+      : reader.fetch(input, init);
+  };
+
+  const output = await ok(
+    memory,
+    [
+      { owner: ownerId, pod: hanging.pod },
+      { owner: memberId, pod: answering_.pod },
+    ],
+    { query: "fact" },
+    { fetch: renewal, othersTimeoutMs: 200 },
+  );
+
+  expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);
+  expect(output.others.map(({ items }) => items[0]?.identifier)).toEqual([
+    theirs,
+  ]);
+  expect(output.unreachable).toEqual([
+    { owner: ownerId, pod: hanging.pod, status: "no answer" },
+  ]);
+}, 10_000);
+
+test("an error of our own while a Pod of someone else is read is thrown, not taken for a Pod that does not answer", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+  const bug = new RangeError("a bug of ours");
+  const buggy: typeof fetch = (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    return url.startsWith(theirs.pod)
+      ? Promise.reject(bug)
+      : reader.fetch(input, init);
+  };
+
+  await expect(
+    recall(
+      { query: "fact" },
+      {
+        fetch: buggy,
+        memory: ownMemory(),
+        settings: defaultRecallSettings,
+        agent: readerId,
+        others: [{ owner: ownerId, pod: theirs.pod }],
+      },
+    ),
+  ).rejects.toBe(bug);
+});
+
+test("topics never widens for the items of others: an own rename pending adds no foreign topic", async () => {
+  const theirs = await ownerPod();
+  const wanted = await store(owner, theirs.memory, "project-x");
+  await store(owner, theirs.memory, "food");
+  await theirs.share(["project-x", "food"]);
+
+  // The own Pod renames food to project-x: for own items the two are one
+  // topic, for the items of someone else they are not.
+  const output = await ok(
+    ownMemory(),
+    [{ owner: ownerId, pod: theirs.pod }],
+    { query: "fact", topics: ["project-x"] },
+    { pendingRenames: new Map([["food", "project-x"]]) },
+  );
+
+  expect(output.others[0]?.items.map((item) => item.identifier)).toEqual([
+    wanted,
   ]);
 });
