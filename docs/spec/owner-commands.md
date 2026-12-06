@@ -665,9 +665,9 @@ declines one.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
-The proposed ADR-0058 makes the owner tool the only place that
-declines for good; this section and the terminal question of
-`kp remember` and `kp promote` follow once it is accepted.
+ADR-0058 makes the owner tool the only place that declines for
+good; this section and the terminal question of `kp remember` and
+`kp promote` do not follow it yet (its Later steps).
 
 | Command | Does |
 |---|---|

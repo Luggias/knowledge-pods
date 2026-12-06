@@ -673,8 +673,8 @@ levels, worked out in ADR-0006:
   small measurement on one machine; only the documented model is
   tested; a hosted provider receives what the classification is given
   and may keep it.
-- Answers a harness gives by itself (ADR-0058, proposed; #145,
-  2026-11-29): task 2.3 (PR #144) found that Claude Code shows the
+- Answers a harness gives by itself (ADR-0058, accepted 2026-12-05;
+  #145, 2026-11-29): task 2.3 (PR #144) found that Claude Code shows the
   elicitation form in the terminal, but `claude -p` answers `cancel`
   and the desktop app `decline` by itself, and an `Elicitation` hook
   answers `accept` without a person; the memory server cannot tell

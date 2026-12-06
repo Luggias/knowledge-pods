@@ -46,11 +46,9 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    replaces one.
 7. If the item waits and the client supports elicitation: the memory
    server asks the user inside the call and waits. On `accept` it moves
-   the item to its topic container and marks it as released; on `decline`
-   it marks it as declined; otherwise the item keeps waiting. The
-   proposed ADR-0058 replaces this: no answer from the form declines
-   (the item keeps waiting, and only the owner tool declines); this
-   flow follows once it is accepted.
+   the item to its topic container and marks it as released; on any
+   other answer the item keeps waiting, and only the owner tool
+   declines it for good (ADR-0058).
 8. The tool returns, per fact, the identifier, what happened and whether
    the item was held back.
 

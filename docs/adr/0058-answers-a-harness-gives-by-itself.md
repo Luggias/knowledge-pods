@@ -8,7 +8,7 @@ read_when:
 
 # 0058. Answers a harness gives by itself
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #145
@@ -449,8 +449,8 @@ Each on the condition that this ADR is accepted:
   items, "adopt as rule"), ADR-0031 (the person's credentials and a
   harness with a shell), ADR-0038, ADR-0050 and ADR-0051 (the demo),
   ADR-0039 (a classification that differs from the preferences)
-- Specifications 1.1 (`docs/spec/memory-item.md`), 1.4
-  (`docs/spec/mcp-tools.md`) and 1.5 (`docs/spec/owner-commands.md`)
+- Specifications 1.4 (`docs/spec/mcp-tools.md`) and 1.5
+  (`docs/spec/owner-commands.md`)
 - The spike of task 2.3 and its results: `spikes/elicitation/README.md`
 - MCP specification, elicitation:
   https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation

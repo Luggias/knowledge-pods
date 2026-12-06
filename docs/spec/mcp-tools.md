@@ -580,11 +580,11 @@ the evaluation (#14).
 
 ## The confirmation question (ADR-0015)
 
-The proposed ADR-0058 changes the answers below: no answer declines;
-the item keeps waiting, and only the owner tool declines. This
-section, `facts[].state` and the lines of `remember`, the result
-of `promote`, the `state` of own items in `recall` and the example
-under "Examples" follow once it is accepted.
+ADR-0058 changes the answers below: no answer declines; the item
+keeps waiting, and only the owner tool declines. This section,
+`facts[].state` and the lines of `remember`, the result of
+`promote`, the `state` of own items in `recall` and the example
+under "Examples" do not follow it yet (its Later steps).
 
 Sent only if the client declared the elicitation capability, in form
 mode, after the items are written to `/memory/private/`, inside the
