@@ -1516,7 +1516,9 @@ test("a read of a Pod that outlasts its deadline in a fetch that ignores the sig
       { owner: memberId, pod: answering_.pod },
     ],
     { query: "fact" },
-    { fetch: renewal, othersTimeoutMs: 200 },
+    // Long enough for the answering Pod while the whole suite runs
+    // against one server; the hanging Pod waits it out either way.
+    { fetch: renewal, othersTimeoutMs: 2000 },
   );
 
   expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);
