@@ -99,30 +99,35 @@ export function useSaveEdit() {
     id: string,
     text: string,
   ): Promise<Answer<{ identifier: string }>> => {
-    const first = await app.run<{ identifier: string }>("item edit", {
+    let answer = await app.run<{ identifier: string }>("item edit", {
       id,
       text,
     });
-    if (first.ok || first.error.code !== "decision-needed") return first;
-    const readers = Array.isArray(first.error.readers)
-      ? (first.error.readers as string[])
-      : [];
-    const topic =
-      typeof first.error.topic === "string" ? first.error.topic : null;
-    const yes = await ask({
-      title: "Save it for your readers too?",
-      lines: [
-        `${app.labelOf(topic)} is read by ${readers.length === 0 ? "others" : readers.join(", ")}.`,
-        "They see the new text at once.",
-      ],
-      confirm: "Save",
-    });
-    if (!yes) return first;
-    return app.run<{ identifier: string }>("item edit", {
-      id,
-      text,
-      release: true,
-    });
+    // Asked again if the readers changed meanwhile: the release goes
+    // only to the readers the person was shown.
+    while (!answer.ok && answer.error.code === "decision-needed") {
+      const readers = Array.isArray(answer.error.readers)
+        ? (answer.error.readers as string[])
+        : [];
+      const topic =
+        typeof answer.error.topic === "string" ? answer.error.topic : null;
+      const yes = await ask({
+        title: "Save it for your readers too?",
+        lines: [
+          `${app.labelOf(topic)} is read by ${readers.length === 0 ? "others" : readers.join(", ")}.`,
+          "They see the new text at once.",
+        ],
+        confirm: "Save",
+      });
+      if (!yes) return answer;
+      answer = await app.run<{ identifier: string }>("item edit", {
+        id,
+        text,
+        release: true,
+        readers: JSON.stringify(readers),
+      });
+    }
+    return answer;
   };
 }
 

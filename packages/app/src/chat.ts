@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { MemoryConnection, Question } from "./memory.js";
 import type { RouteAnswer, StreamAnswer } from "./server.js";
+import { maxChars, maxMessages, type ChatMessage } from "./conversation.js";
 
 /** The chat's model from the start values (ADR-0062). */
 export interface ChatModel {
@@ -17,16 +18,11 @@ export interface ChatModel {
   key?: string;
 }
 
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
+export type { ChatMessage };
 
 type Send = (event: string, data: unknown) => void;
 
 const maxRounds = 6;
-const maxMessages = 100;
-const maxChars = 20_000;
 const modelTimeoutMs = 120_000;
 /** Bytes of one answer of the model, counted as they come. */
 const maxAnswerBytes = 5_000_000;
@@ -347,18 +343,24 @@ async function readStream(
       calls.set(index, call);
     }
   };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    read += value.length;
-    if (read > maxAnswerBytes) throw new ModelFailed("answered too much");
-    buffer += decoder.decode(value, { stream: true });
-    for (let at = buffer.indexOf("\n"); at >= 0; at = buffer.indexOf("\n")) {
-      take(buffer.slice(0, at).trim());
-      buffer = buffer.slice(at + 1);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      read += value.length;
+      if (read > maxAnswerBytes) throw new ModelFailed("answered too much");
+      buffer += decoder.decode(value, { stream: true });
+      for (let at = buffer.indexOf("\n"); at >= 0; at = buffer.indexOf("\n")) {
+        take(buffer.slice(0, at).trim());
+        buffer = buffer.slice(at + 1);
+      }
     }
+    take(buffer.trim());
+  } catch (error) {
+    // A stream given up on is closed, not left open until the timeout.
+    void reader.cancel().catch(() => {});
+    throw error;
   }
-  take(buffer.trim());
   const toolCalls: ModelToolCall[] = [...calls.entries()]
     .sort(([a], [b]) => a - b)
     .map(([index, c]) => {

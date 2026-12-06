@@ -75,6 +75,20 @@ interface Offered {
   ) => Promise<CommandResult>;
 }
 
+// A list of readers the page sends as JSON; anything else is a usage
+// error, never a list that releases to someone.
+function readerList(value: string): string[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(value);
+  } catch {
+    list = null;
+  }
+  if (!Array.isArray(list) || !list.every((r) => typeof r === "string"))
+    throw new CommandError("usage", "readers is a JSON list of names.", 2);
+  return list;
+}
+
 const text = (args: Args, key: string) =>
   typeof args[key] === "string" ? args[key] : undefined;
 
@@ -247,12 +261,18 @@ const offered: Record<string, Offered> = {
     args: {
       id: { type: "string", required: true },
       text: { type: "string", required: true },
-      // The page names the readers first and asks (ADR-0070).
+      // The page names the readers first and asks (ADR-0070), and
+      // sends those it named, as a JSON list, so that no other reader
+      // gets the text.
       release: { type: "boolean" },
+      readers: { type: "string" },
     },
     run: (ctx, args) =>
       itemEditCommand(ctx, String(args.id), String(args.text), {
         release: args.release === true,
+        ...(typeof args.readers === "string"
+          ? { readers: readerList(args.readers) }
+          : {}),
       }),
   },
   "item withdraw": {

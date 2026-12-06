@@ -113,10 +113,8 @@ export interface QuestionSchema {
   required?: string[];
 }
 
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
+export type { ChatMessage } from "../../src/conversation.ts";
+import type { ChatMessage } from "../../src/conversation.ts";
 
 /**
  * Sends the conversation and hands each event of the answer's stream

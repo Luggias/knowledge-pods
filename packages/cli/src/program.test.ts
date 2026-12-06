@@ -3708,6 +3708,39 @@ test("kp item edit in a topic with readers names them and needs --release withou
   await revoke(stored(h));
 });
 
+test("POST /api/command releases an edit only to the readers the page named", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  await withApp(h, async (call) => {
+    // The page was shown someone else: asked again, nothing saved.
+    expect(
+      await call("/api/command", {
+        command: ["item", "edit"],
+        args: { id, text: "New.", release: true, readers: '["bob"]' },
+      }),
+    ).toMatchObject({
+      status: 400,
+      body: {
+        error: { code: "decision-needed", topic: "food", readers: ["amelia"] },
+      },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["item", "edit"],
+        args: { id, text: "New.", release: true, readers: '["amelia"]' },
+      }),
+    ).toMatchObject({ status: 200, body: { state: "released" } });
+  });
+  expect((await listed(h)).map((i) => i.content)).toEqual(["New."]);
+  await revoke(stored(h));
+});
+
 test("kp item edit of a waiting new version keeps the version it replaces", async () => {
   const h = await ownerWithPod({ interactive: false });
   const first = await itemIn(h, "food", { sensitivity: "low" });

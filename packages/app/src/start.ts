@@ -74,8 +74,14 @@ export async function startApp(start: AppStart): Promise<RunningApp> {
     memory = await connect();
     // If the memory server stopped, the next message starts it again;
     // the owner's views keep working meanwhile.
+    // Two requests at once start one memory server, not two.
+    let starting: Promise<MemoryConnection> | null = null;
     const current = async () => {
-      if (memory === null || !memory.connected()) memory = await connect();
+      if (memory !== null && memory.connected()) return memory;
+      starting ??= connect().finally(() => {
+        starting = null;
+      });
+      memory = await starting;
       return memory;
     };
     // Logging out in the page does what `kp owner logout` does: the

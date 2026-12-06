@@ -18,6 +18,7 @@ import {
   type ChatMessage,
   type QuestionSchema,
 } from "../api.ts";
+import { fitConversation } from "../../../src/conversation.ts";
 import { Markdown } from "../markdown.tsx";
 import { canRecord, record, type Recording } from "../recorder.ts";
 import { useApp } from "../state.tsx";
@@ -359,7 +360,7 @@ export function Chat() {
     current.current = controller;
     try {
       await chat(
-        conversation(sent),
+        fitConversation(conversation(sent)),
         (event) => {
           if (event.event === "tool") {
             if (event.data.name === "remember" || event.data.name === "promote")

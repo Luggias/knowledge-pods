@@ -2156,7 +2156,8 @@ export async function itemEditCommand(
   ctx: OwnerCommandContext,
   identifier: string,
   content: string,
-  options: { release?: boolean } = {},
+  /** `readers`: those the person was shown and said yes to. */
+  options: { release?: boolean; readers?: readonly string[] } = {},
   ask?: (topic: string, readers: string[]) => Promise<boolean>,
 ): Promise<CommandResult> {
   checkItemIdentifier(identifier);
@@ -2185,26 +2186,41 @@ export async function itemEditCommand(
     });
     if (typeof reads === "object") throw stopError(reads);
     if (reads) {
-      const listed = (await shareList(ctx, topic)).result as {
-        topics: { readers: { handle: string | null; person: string }[] }[];
+      const readersNow = async () => {
+        const listed = (await shareList(ctx, topic)).result as {
+          topics: { readers: { handle: string | null; person: string }[] }[];
+        };
+        return (listed.topics[0]?.readers ?? [])
+          .map((r) => r.handle ?? r.person)
+          .sort();
       };
-      const readers = (listed.topics[0]?.readers ?? []).map(
-        (r) => r.handle ?? r.person,
-      );
-      if (options.release !== true) {
-        if (ask === undefined)
-          throw new CommandError(
-            "decision-needed",
-            `${topic} is read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release to save it.`,
-            2,
-            { topic, readers },
-          );
-        if (!(await ask(topic, readers)))
-          return {
-            result: { status: "not-saved", identifier },
-            exit: 1,
-          };
-      }
+      const same = (a: readonly string[], b: readonly string[]) =>
+        a.length === b.length && [...a].sort().every((r, i) => r === b[i]);
+      const needed = (readers: string[], changed: boolean) =>
+        new CommandError(
+          "decision-needed",
+          `${topic} is ${changed ? "now " : ""}read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release to save it.`,
+          2,
+          { topic, readers },
+        );
+      let readers = await readersNow();
+      if (options.release === true) {
+        // Released only to the readers the person was shown.
+        if (options.readers !== undefined && !same(options.readers, readers))
+          throw needed(readers, true);
+      } else if (ask === undefined) throw needed(readers, false);
+      else
+        for (;;) {
+          if (!(await ask(topic, readers)))
+            return {
+              result: { status: "not-saved", identifier },
+              exit: 1,
+            };
+          // Readers added while the person answered are asked about too.
+          const now = await readersNow();
+          if (same(now, readers)) break;
+          readers = now;
+        }
       release = true;
     }
   }
