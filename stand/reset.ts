@@ -20,6 +20,15 @@ if (process.argv.includes("--adopt")) {
       .map(([pod, ids]) => `${pod} ${ids.length.toString()}`)
       .join(", ")}.`,
   );
+  // A laptop that is set up later would lose its sign-in at the next
+  // reset, which deletes what is not recorded here.
+  const none = Object.entries(own)
+    .filter(([, ids]) => ids.length === 0)
+    .map(([pod]) => pod);
+  if (none.length > 0)
+    console.log(
+      `No client credentials yet for ${none.join(", ")}. If kp setup still has to run for one of them, run it and then this again with --adopt, before any other reset.`,
+    );
 }
 
 for (const report of await reset(stand))
