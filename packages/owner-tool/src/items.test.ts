@@ -78,6 +78,7 @@ async function item(
     folder?: "private";
     confirmation?: "waiting" | "declined";
     noTopic?: true;
+    uncertainty?: string[];
   },
 ): Promise<string> {
   const identifier = `urn:uuid:${crypto.randomUUID()}`;
@@ -103,6 +104,7 @@ async function item(
     body["prov:wasDerivedFrom"] = where.derivedFrom;
   if (where.releasedAt !== undefined) body.releasedAt = where.releasedAt;
   if (where.noTopic === true) delete body.topic;
+  if (where.uncertainty !== undefined) body.uncertainty = where.uncertainty;
   const response = await owner.fetch(
     `${kp}memory/${folder}/${itemFileName(identifier)}`,
     {
@@ -204,6 +206,34 @@ test("a waiting item released into a topic without readers moves there, not mark
   const moved = await stored(kp, "work", id);
   expect(moved?.confirmation).toBeUndefined();
   expect(moved?.releasedAt).toBeUndefined();
+});
+
+// Only remember sets uncertainty; a release or a decline moves it with
+// the item (specification 1.1, invariants 2 and 13; ADR-0059).
+test("a release and a decline keep uncertainty", async () => {
+  const kp = await appFolder();
+  const released = await item(kp, {
+    topic: "work",
+    folder: "private",
+    confirmation: "waiting",
+    uncertainty: ["close-call"],
+  });
+  const declined = await item(kp, {
+    topic: "food",
+    uncertainty: ["close-call"],
+  });
+  expect(await releaseById(owner.fetch, kp, released)).toMatchObject({
+    status: "released",
+  });
+  expect(await keepPrivateById(owner.fetch, kp, declined)).toEqual({
+    status: "kept-private",
+  });
+  expect((await stored(kp, "work", released))?.uncertainty).toEqual([
+    "close-call",
+  ]);
+  expect((await stored(kp, "private", declined))?.uncertainty).toEqual([
+    "close-call",
+  ]);
 });
 
 test("a waiting item released into a shared topic is marked released", async () => {

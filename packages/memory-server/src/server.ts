@@ -184,7 +184,7 @@ const warningSentences: Record<string, string> = {
   "topic-folder-missing":
     "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.",
   "classifier-mismatch":
-    "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
+    "No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.",
 };
 
 // A content as one line of the text: a JSON string, with the line and

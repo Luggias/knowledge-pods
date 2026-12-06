@@ -35,9 +35,9 @@ export interface RememberContext {
   classifier: Classifier;
   /**
    * The classification of the start values differs from the preferences
-   * document, or the document names none: every topic counts as in
-   * `always_ask` and the result carries `classifier-mismatch`
-   * (specification 1.4, "User settings"; ADR-0039).
+   * document, or the document names none: no model is called, the whole
+   * content is held back as one item, and the result carries
+   * `classifier-mismatch` (specification 1.4, "User settings"; ADR-0039).
    */
   classifierMismatch: boolean;
 }
@@ -49,8 +49,6 @@ export interface RememberContext {
 export const heldReasons = [
   "no-topic-chosen",
   "procedural",
-  "classifier-mismatch",
-  "uncertain-classification",
   ...ruleNames,
   "topic-folder-missing",
 ] as const;
@@ -68,11 +66,11 @@ export interface RememberedFact {
   /** Why the fact was held back; empty when it was not. */
   reasons: HeldReason[];
   /**
-   * Why the fact carries the cautious values, for the text rendering of
-   * the tool (specification 1.4); null when they are the classifier's.
-   * Not part of the tool's structured result.
+   * Why the classification was not trusted, as stored in `uncertainty`,
+   * for the text rendering of the tool (specification 1.4); null when it
+   * was. Not part of the tool's structured result.
    */
-  uncertain: Uncertainty | "topic-list-unreadable" | null;
+  uncertain: Uncertainty | null;
 }
 
 export type RememberResult =
@@ -104,10 +102,20 @@ const ownPodUnreachable = () =>
     "The own Pod did not answer or refused access. Nothing was stored.",
   );
 
+const article = (kind: string) => (/^[AEIOU]/i.test(kind) ? "an" : "a");
+
 const secretFound = (kind: string) =>
   error(
     "secret-found",
-    `The content holds ${/^[AEIOU]/i.test(kind) ? "an" : "a"} ${kind}. Nothing was stored; call remember again without it.`,
+    `The content holds ${article(kind)} ${kind}. Nothing was stored; call remember again without it.`,
+  );
+
+// A match in what the classification returned: the content passed step
+// 1, so the person may not find the secret in it as written.
+const secretReturned = (kind: string) =>
+  error(
+    "secret-found",
+    `The classification returned ${article(kind)} ${kind}, perhaps joined from parts of the content. Nothing was stored; call remember again without it.`,
   );
 
 /** Stores what `content` says in the caller's own Pod. */
@@ -168,39 +176,74 @@ export async function remember(
       ? parsePrivacy(privacyRead.body, identifiers)
       : ({ status: "invalid" } as const);
 
-  // Step 3: split and classify, then the secret check once more.
+  // Step 3: split and classify, then the secret check once more. While
+  // the classification of the start values and the Pod differ, no model
+  // is called (option A, specification 1.4, "User settings").
   let facts: ClassifiedFact[];
-  let unreadable = false;
+  const answers: unknown[] = [];
   if (topicList.status !== "ok") {
     warnings.push("topic-list-unreadable");
-    unreadable = true;
-    facts = [cautiousFact(content, "no-answer")];
+    facts = [cautiousFact(content, "topic-list-unreadable")];
+  } else if (context.classifierMismatch) {
+    facts = [cautiousFact(content, "classifier-mismatch")];
   } else {
     const offered = listed
       .filter((topic) => !topic.renamed)
       .map(({ identifier, label }) => ({ identifier, label }));
+    // What the model said is kept for the secret check below: a fact it
+    // wrote is never stored (step 4 of the check), but a key it joined
+    // shows that the content holds one.
+    const classifier: Classifier = async (input) => {
+      const output = await context.classifier(input);
+      answers.push(output);
+      return output;
+    };
     facts = await classify(
-      context.classifier,
+      classifier,
       { content, topics: offered },
       identifiers,
     );
   }
   if (privacyRead !== null && privacy.status !== "ok")
     warnings.push("privacy-unusable");
-  // Every text the classification returns is checked: the content, each
-  // tag and the tags together, and a proposed topic, which reaches the
-  // result.
-  for (const fact of facts) {
-    const texts = [
-      fact.content,
-      ...fact.tags,
-      fact.tags.join(" "),
-      fact.tags.join(""),
-      fact.proposedTopic ?? "",
-    ];
+  // Every text the classification returns is checked: the content and
+  // the tags of every fact as the model wrote them and as they are
+  // stored, each tag and the tags together, and a proposed topic, which
+  // reaches the result. The tags together only for what is not a
+  // number: numbers of the content joined can pass a check by chance,
+  // and a tag kept holds only words of its fact, which step 1 checked.
+  const joinedOf = (tags: readonly string[]) => [tags.join(" "), tags.join("")];
+  const said = answers.flatMap((answer) => {
+    const list: unknown = (answer as { facts?: unknown } | null)?.facts;
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((fact: unknown) => {
+      const { content: text, tags } = (fact ?? {}) as {
+        content?: unknown;
+        tags?: unknown;
+      };
+      const words = Array.isArray(tags)
+        ? tags.filter((tag): tag is string => typeof tag === "string")
+        : [];
+      return [
+        { texts: [typeof text === "string" ? text : "", ...words], words },
+      ];
+    });
+  });
+  const returned = [
+    ...said,
+    ...facts.map((fact) => ({
+      texts: [fact.content, ...fact.tags, fact.proposedTopic ?? ""],
+      words: fact.tags,
+    })),
+  ];
+  for (const { texts, words } of returned) {
     for (const text of texts) {
-      const joined = findSecret(text);
-      if (joined !== null) return secretFound(joined);
+      const kind = findSecret(text);
+      if (kind !== null) return secretReturned(kind);
+    }
+    for (const text of joinedOf(words)) {
+      const kind = findSecret(text, { numbers: false });
+      if (kind !== null) return secretReturned(kind);
     }
   }
 
@@ -215,20 +258,18 @@ export async function remember(
   // Step 5: choose the container (ADR-0014, ADR-0029) and write.
   if (context.classifierMismatch) warnings.push("classifier-mismatch");
   // Why a fact is held back: without a topic nothing else is asked; a
-  // procedural item always; in a shared topic the four rules of
-  // ADR-0014 (core), and two of this write only, a classification that
-  // differs from the Pod's and one whose values are not the
-  // classifier's.
-  const reasonsOf = (fact: ClassifiedFact): HeldReason[] => {
+  // procedural item always; in a shared topic the rules of ADR-0014
+  // (core) on the values stored, `uncertainty` among them (ADR-0059).
+  const reasonsOf = (
+    fact: ClassifiedFact,
+    uncertainty: string[] | undefined,
+  ): HeldReason[] => {
     const { topic } = fact;
     if (topic === null) return ["no-topic-chosen"];
     const reasons: HeldReason[] = [];
     if (fact.memoryType === "procedural") reasons.push("procedural");
-    if (isShared(topic)) {
-      if (context.classifierMismatch) reasons.push("classifier-mismatch");
-      if (fact.uncertain !== null) reasons.push("uncertain-classification");
-      reasons.push(...rulesMet(fact, topic, privacy));
-    }
+    if (isShared(topic))
+      reasons.push(...rulesMet({ ...fact, uncertainty }, topic, privacy));
     return reasons;
   };
 
@@ -253,7 +294,9 @@ export async function remember(
   const written: RememberedFact[] = [];
   for (const fact of facts) {
     const { topic } = fact;
-    const reasons = reasonsOf(fact);
+    // Only `remember` sets it, with the reason of the check (ADR-0059).
+    const uncertainty = fact.uncertain === null ? undefined : [fact.uncertain];
+    const reasons = reasonsOf(fact, uncertainty);
     // The container is asked about only when nothing else holds the
     // fact back.
     if (reasons.length === 0 && topic !== null && (await missing(topic)))
@@ -276,6 +319,7 @@ export async function remember(
       confidence: fact.confidence,
       onwardSharing: fact.onwardSharing,
       aboutOtherPerson: fact.aboutOtherPerson,
+      ...(uncertainty === undefined ? {} : { uncertainty }),
       ...(held ? { confirmation: "waiting" as const } : {}),
       "prov:wasAttributedTo": context.agent,
       "prov:generatedAtTime": now,
@@ -311,7 +355,7 @@ export async function remember(
       replaces: null,
       proposedTopic: fact.proposedTopic,
       reasons,
-      uncertain: unreadable ? "topic-list-unreadable" : fact.uncertain,
+      uncertain: fact.uncertain,
     });
   }
   return { status: "ok", facts: written, asked: false, warnings };

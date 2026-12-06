@@ -251,6 +251,13 @@ document in the Pod, signed in as the person, since the memory server
 holds every item back while the two differ (ADR-0039). A
 variable that overrides one of them on a machine has the same effect
 there until the owner sets the same value with `kp config set`.
+The memory server compares the two only when it starts
+(specification 1.4, "User settings"), so after a write of either key
+the command says on standard error, also with `--json`: "Restart the
+memory server in your harness so that it uses the new value."; while
+a variable overrides the key it says instead: "Unset <variable>, then
+restart the memory server in your harness so that it uses the new
+value." **Assumption** (agent, task 5.2, to confirm): the wording.
 `kp config set classification.endpoint` with an address not on this
 machine says that what the classification is given will be sent there
 (ADR-0056). **Assumption** (agent, to confirm): it says so on
@@ -598,9 +605,11 @@ it:
    topic list cannot be used), `sensitivity` (medium or high),
    `confidence` (below the threshold; not named without a usable
    `privacy.md`, whose threshold is then unknown),
-   `about-other-person` (#150). Only what the stored item holds can be
-   named: why `remember` held an item back besides is not stored with
-   it (#195). An answer that is none of these is asked again.
+   `uncertain-classification` (the item carries `uncertainty`:
+   `remember` did not trust its classification, ADR-0059;
+   specification 1.1), `about-other-person` (#150). Only what the
+   stored item holds can be named. An answer that is none of these is
+   asked again.
    Without a terminal it exits 2 and lists the identifiers; the owner
    then decides each with `kp item release` or `kp item keep-private`
    and runs `kp share add` again, which goes on once nothing is left
