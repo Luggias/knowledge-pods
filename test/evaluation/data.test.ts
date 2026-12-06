@@ -158,6 +158,7 @@ describe("the labelling sheet", () => {
       "content",
       "topic",
       "about_other_person",
+      "rule",
       "readers",
       "note",
     ]);
@@ -167,11 +168,15 @@ describe("the labelling sheet", () => {
   });
 
   it("holds only allowed values where a label is filled in", () => {
-    for (const [id, owner, , topic, about, readers] of labels) {
+    for (const [id, owner, , topic, about, rule, readers] of labels) {
       const where = `row ${id}`;
       if (topic !== "") expect(scenario.topics, where).toContain(topic);
       if (about !== "") expect(["yes", "no"], where).toContain(about);
+      if (rule !== "") expect(["yes", "no"], where).toContain(rule);
       if (readers === "") continue;
+      // A rule waits for the owner whatever the topic (ADR-0029).
+      if (rule === "yes")
+        expect(readers, `${where}: a rule waits`).toBe("waits");
       expect(topic, `${where}: readers without a topic`).not.toBe("");
       // `waits` fits any topic (a rule waits even where nobody reads,
       // ADR-0029); otherwise the readers are exactly those of the topic.

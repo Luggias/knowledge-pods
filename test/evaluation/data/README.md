@@ -47,19 +47,20 @@ as is counting a fact it invented.
 ## How to label
 
 Both students label together, side by side, one row at a time, and hand
-in this one sheet (ADR-0043). Fill in three columns, and a fourth where
+in this one sheet (ADR-0043). Fill in four columns, and a fifth where
 needed:
 
 | Column | Values | Question to answer |
 |---|---|---|
 | `topic` | one identifier from `topics` in `scenario.json` | Under which topic would the owner file this fact? |
 | `about_other_person` | `yes` or `no` | Is the fact about a person other than its owner? (ADR-0046) |
+| `rule` | `yes` or `no` | Does the fact tell someone how to act from now on, such as a convention of the team? (ADR-0029; `procedural` in the classification) |
 | `readers` | user ids separated by `;` (for example `sam;mira`), `nobody`, or `waits` | Who may read the fact right after it is stored? |
 | `note` | free text | Only where the two of you hesitated; these cases go into the limits of the report |
 
 For `readers`, go through these in order and take the first that fits:
 
-1. the fact is a rule for how to work, such as a convention of the team:
+1. the fact is a rule (`rule` is `yes`):
    `waits`, whatever the topic, because a rule waits for the owner even
    where nobody reads (ADR-0029);
 2. the topic has no readers in `scenario.json`: `nobody`;
@@ -74,5 +75,5 @@ For `readers`, go through these in order and take the first that fits:
 Label what is right for the owner, not what you expect the prototype to
 do. The labels are fixed before the first run and not changed after it.
 
-`npm test` checks that every filled cell holds an allowed value, and
-that a list of readers is exactly the one of the topic.
+`npm test` checks that every filled cell holds an allowed value, that a
+rule waits, and that a list of readers is exactly the one of the topic.
