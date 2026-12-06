@@ -110,7 +110,7 @@ Reads:
 | Request | Answers with |
 |---|---|
 | `GET /api/me` | The person's WebID, name, organisation and role (from the profile: `foaf:name` or `vcard:fn`, `vcard:organization-name`, `vcard:role`; each null when the profile has none), Pod, the default agent's WebID, and of the chat whether it is configured, whether its endpoint is on this machine, and the endpoint's host with its port (never its path, its query or the key) |
-| `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`, and `uncertain-classification` once task 5.2 is merged, #115; none for an item without a topic), as the function behind `kp item list` gives them; the content is not cut, which the command line has no flag for |
+| `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`, `uncertain-classification`; none for an item without a topic), as the function behind `kp item list` gives them; the content is not cut, which the command line has no flag for |
 | `GET /api/shared` | What others share with the person (below) |
 | `GET /api/privacy-template` | The free text `kp init` writes below the front matter of privacy.md, for the Privacy view's "Start from the full template" |
 
