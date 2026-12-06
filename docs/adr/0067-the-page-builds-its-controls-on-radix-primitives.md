@@ -80,8 +80,8 @@ and leaves the look to the page.
 ### Option 1: Radix primitives
 
 - Good: unstyled, so the film's look stays; accessible by default;
-  widely used (about 30 million downloads a week), MIT, released this
-  week.
+  widely used (about 30 million downloads a week), MIT, version 1.8.2
+  released on 2026-12-04.
 - Bad: a dependency; styling every part is still our work.
 
 ### Option 2: Controls of our own

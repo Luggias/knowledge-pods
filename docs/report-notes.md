@@ -838,19 +838,58 @@ levels, worked out in ADR-0006:
   is bound to can now be passed on the command line too
   (`--reader <name>`, repeated), not only by the app. That Shared with
   me reads only the default agent's grant directory stays a stated
-  Limit until role agents exist (ADR-0064).
+  Limit until role agents exist (ADR-0005, the plan).
 
 - Trying the app with the classification of task 5.2 (2026-12-06)
   showed two steps the person should not have to take. Lukas chose
   that a topic nobody reads, given to an item in the Review, files the
   item at once, since no rule of ADR-0014 holds it back there (the
-  server reads who reads the topic, never the page); the alternatives
-  were to keep the second question for every topic, or to change `kp
-  item assign-topic` itself, which would have touched specification
-  1.5 and ADR-0045. And a new topic the classification proposes is
+  server reads who reads the topic, never the page); the alternative
+  was to keep the second question for every topic. It was first built
+  as an argument of the app's interface alone, to leave specification
+  1.5 untouched; the fourth review found that this gave the app a step
+  the command line lacks (ADR-0028), and Lukas moved it into the owner
+  tool as `kp item assign-topic --move-if-unread`, the two existing
+  commands in one call. And a new topic the classification proposes is
   offered by a button in the chat, since ADR-0040 keeps the proposal
   nowhere else; the alternative was the agent's text alone, with the
   topic created by hand.
+
+- The fourth fresh review (2026-12-06) read the app's documents
+  against the code built ahead. Lukas decided four findings.
+  (1) ADR-0062 says the app tells the person before the first message
+  that a hosted chat model gets the conversation and every recalled
+  memory; the app only said "At a remote service" in the settings. It
+  is now a card in the empty chat that names the host and must be
+  confirmed before anything is sent. Not taken: weakening the texts
+  to "the settings show it" (the protection the threat model names
+  would be weaker), keeping the notice as an open point (the app would
+  not match the ADR until then), and for its look a line under the
+  message field (can be overlooked) or a chip in the chat's head (the
+  explanation only in a tooltip); the card costs one click per start.
+  (2) `kp item edit --release` without `--reader` released to whoever
+  read the topic when the command ran; it is refused now, on the
+  command line and in the app, so the yes always names its readers.
+  Not taken: requiring `reader` in the app only (app and command line
+  would differ, against ADR-0028), and stating in ADR-0070 that
+  `--release` alone accepts the readers of the moment (the binding
+  would hold only when someone names them). (3) An edit in a topic
+  that lost its readers inherited the old item's release, so the next
+  first reader got the new text unasked; the new version is now
+  written without it, and the review before that reader lists it. Not
+  taken: naming it as a Limit, which would leave the gap. (4) The step
+  that files an item into a topic nobody reads moved from the app into
+  the owner tool (above). Not taken: an exception from ADR-0028 named
+  in ADR-0062, and going back to two steps in the Review. The review
+  also found rules of proposed ADRs written into specification 1.5 as
+  if accepted; they are marked now. Left open, each with #149: how the
+  second laptop at the stand reaches the Solid server over HTTPS
+  (ADR-0064), what happens to the conversation when the chat context
+  changes (ADR-0071), and a command of the command line for what
+  others share. Stated as Limits: the chat's loop runs in the process
+  signed in as the person, the list of seen memories stays in the
+  browser, the notice is shown by the page and not enforced by the
+  server, and a visitor can log the stand's person out.
 
 ## Rejected alternatives worth a sentence
 

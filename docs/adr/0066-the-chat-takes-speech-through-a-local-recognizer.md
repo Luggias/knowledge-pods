@@ -87,8 +87,12 @@ in force.
 - If the person sets `speech.endpoint` to a service on the network, the
   audio goes there, as the chat's messages go to a hosted model when
   `chat.endpoint` names one. The app does not prevent it.
+
+### Not verified
+
 - How well the chosen model recognizes German and English on the
-  presentation's laptops, and how long it takes, is not measured.
+  presentation's laptops, and how long it takes; to be measured when
+  the stand is set up (#149).
 
 ## Pros and cons of the options
 

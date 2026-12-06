@@ -1,5 +1,5 @@
 ---
-summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062 and ADR-0063, both proposed.
+summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0071, all proposed.
 read_when:
   - Building or changing the app, its server, its views or its chat.
   - Adding an owner command, which the app then offers as well.
@@ -7,7 +7,8 @@ read_when:
 
 # Specification: the local app
 
-Status: proposed, as far as ADR-0062 and ADR-0063 are.
+Status: proposed, as far as ADR-0062, ADR-0063 and ADR-0065 to
+ADR-0071 are; none of them is accepted.
 
 The app is the owner tool's local app with the product's chat
 (ADR-0062, ADR-0063). It adds no rule of its own: every action of the
@@ -26,7 +27,7 @@ error of specification 1.5 that the step has:
 1. Read the start values (specification 1.5, "Start values"), the
    chat's included (below).
 2. Sign in as the person with the keychain credentials (ADR-0031). No
-   credentials: exit 1 with `not-signed-in`, naming `kp setup`.
+   credentials: exit 1 with `not-signed-in`, naming `kp owner login`.
 3. Check that the Pod is set up (specification 1.5, `kp setup`).
 4. Start the memory server as a child process over MCP stdio, as the
    agent of the start values (`agent`, default `default`), and connect
@@ -90,8 +91,10 @@ the microphone does the same.
   (ADR-0069); a link is made only to an `http`, `https` or `mailto`
   address, opens in a new tab with `rel="noopener noreferrer"`, shows
   its address on hover and its host (for `mailto` the address) beside
-  its text unless the text already names it; any other address is
-  shown as text.
+  its text, unless the text is exactly that host or the whole address;
+  a text that only contains the host still gets it, since it could
+  name another place first. Any other address is shown as text. An
+  image is never loaded: its alternative text is shown in its place.
 - A lint rule in `app` forbids `dangerouslySetInnerHTML`,
   `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and
   `eval`.
@@ -106,7 +109,7 @@ Reads:
 
 | Request | Answers with |
 |---|---|
-| `GET /api/me` | The person's WebID, name, organisation and role (from the profile: `foaf:name` or `vcard:fn`, `vcard:organization-name`, `vcard:role`; each null when the profile has none), Pod, the default agent's WebID, and whether the chat is configured and whether its endpoint is on this machine |
+| `GET /api/me` | The person's WebID, name, organisation and role (from the profile: `foaf:name` or `vcard:fn`, `vcard:organization-name`, `vcard:role`; each null when the profile has none), Pod, the default agent's WebID, and of the chat whether it is configured, whether its endpoint is on this machine, and the endpoint's host with its port (never its path, its query or the key) |
 | `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`, and `uncertain-classification` once task 5.2 is merged, #115; none for an item without a topic), as the function behind `kp item list` gives them; the content is not cut, which the command line has no flag for |
 | `GET /api/shared` | What others share with the person (below) |
 | `GET /api/privacy-template` | The free text `kp init` writes below the front matter of privacy.md, for the Privacy view's "Start from the full template" |
@@ -133,7 +136,8 @@ Actions:
 - `item edit` of an item in a topic with readers answers
   `decision-needed` with `topic` and `readers` (specification 1.5); the
   page names the readers in a dialog and, on Save, runs it again with
-  `release` and `reader`, the list of the readers it named. If the
+  `release` and `reader`, the list of the readers it named; `release`
+  without `reader` is refused with `usage`, as on the command line. If the
   readers changed in between, the answer is `decision-needed` again
   with the new readers, and the page asks again. Cancel leaves the
   editor open with the text.
@@ -146,13 +150,16 @@ Actions:
   keep-private`), and then the command again, as a person without a
   terminal would. A question the person closes without answering
   decides nothing; a review of `share add` stays in the Review view
-  until it is decided, and `kp share cancel` ends it from the command
-  line.
+  until every item it lists is decided, after which the page runs
+  `share add` again and the access is given. The app does not offer
+  `share cancel`: a review the person does not want to finish ends
+  from the command line with `kp share cancel`, or stays, with the
+  topic unshared.
 - The commands the app offers in the prototype: `topic add`, `topic
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
   remove`, `share add`, `share remove`, `item release`,
   `item keep-private`, `item withdraw`, `item delete`, `item move`,
-  `item assign-topic` (with `file`, below), `item edit` (with `text`,
+  `item assign-topic` (with `move-if-unread`), `item edit` (with `text`,
   `release` and `reader`), `privacy show`, `privacy edit` (with `content`, the whole
   file, and `version`, as `privacy show` gave it), `privacy ask
   remove`, `privacy threshold`, `contact list`, `agent list`, and, once
@@ -160,26 +167,17 @@ Actions:
   reads no credentials file: whether the chat's agent can sign in comes
   from the memory server (below, "The chat loop"). Any other command is answered 400 with
   `command-unknown`.
-- `item assign-topic` takes one argument the command line does not
-  have, `file`: after the topic is written, the server reads who reads
-  it, as `kp share list <topic>` does, and if nobody does and no
-  review before a first reader is open for it, it runs `item release`
-  at once, which moves the item into the topic without marking it
-  released (specification 1.5). The owner chose the topic, and no rule
-  of ADR-0014 holds an item back where nobody reads. With a reader, an
-  open review, or a list that cannot be read, the item waits as
-  without `file`, and the answer is the one of `item assign-topic`.
-  The page never says who reads: the server reads it for each call.
-  Limit: a reader added from another machine between that read and the
-  move finds the item marked released, as `kp item release` marks it;
-  the commands of one app run one at a time.
+- The page always runs `item assign-topic` with `move-if-unread`, the
+  option `--move-if-unread` of specification 1.5: into a topic nobody
+  reads the item moves at once, into any other it waits. The page
+  never says who reads; the owner tool reads it for each call, and
+  the app has no step here that the command line lacks (ADR-0028).
 
 The chat:
 
 | Request | What it does |
 |---|---|
-| `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it. Runs the loop (below) and answers as a stream of events in the
-format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error`. At most 100 messages of at most 20 000 characters each, in at most 1 MiB; the page sends the newest that fit, cutting a longer message and starting with one of the person's, so a long conversation goes on, and the model no longer sees what was left out |
+| `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it. Runs the loop (below) and answers as a stream of events in the format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error`. At most 100 messages of at most 20 000 characters each, in at most 1 MiB; the page sends the newest that fit, cutting a longer message and starting with one of the person's, so a long conversation goes on, and the model no longer sees what was left out |
 | `POST /api/chat/answer` | `{"question": <id>, "answer": {...}}`, the person's answer to a `question` event, passed to the memory server as the elicitation result |
 | `POST /api/speech` | `{"audio": <base64>}`, a WAV recording of the microphone; anything that does not start as a WAV file (`RIFF` … `WAVE`) is refused with `usage`. Passed as the form field `file` (with `response_format=json`, `temperature=0`) to `<speech.endpoint>/inference`, no redirect followed, at most 120 seconds; answers `{"text"}`, trimmed. The audio is kept nowhere (ADR-0066) |
 
@@ -192,11 +190,21 @@ seen (below).
 - **Chat.** The conversation, the tool calls as chips (what was
   remembered and where, what was held back, which memories `recall`
   returned and from whom), and a question of the memory server as a
-  form in place. Where `remember` held a fact back without a topic and
+  form in place. If the chat's endpoint is not on this machine, the
+  empty chat shows a card before the first message: "Your chat model
+  runs at <host>, not on this computer. Your messages and every memory
+  your agent finds, others' included, go there.", with one button,
+  "Understood" (ADR-0062). Until the person presses it, the message
+  field and the microphone are off and nothing is sent. The page asks
+  once per load, so once per start of the app unless the person
+  reloads; it keeps the answer nowhere. With an endpoint on this
+  machine no card shows. Limit: the card is the page's; the server
+  does not refuse a chat request made without it. Where `remember` held a fact back without a topic and
   its result names a `proposedTopic` (specification 1.4), the chip
   carries a button "Create topic <identifier>": it runs `topic add`
   with that identifier, unless the topic exists by now, then `item
-  assign-topic` with `file`, and the chip says where the memory is.
+  assign-topic` with `move-if-unread`, and the chip says where the
+  memory is.
   The proposal is kept nowhere (ADR-0040), so it shows only in the
   conversation that got it; afterwards the item waits in the Review
   like any item without a topic.
@@ -223,9 +231,13 @@ seen (below).
   the contact reads in every role and asks nothing. Then `share add`,
   with the review before the first reader as above.
 - **Review.** An unfinished review before the first reader first (the
-  topic, the new reader, the items to decide; the page holds it from
-  the `decision-needed` answer of `share add`, so a reload loses it and
-  the topic stays unshared until the person shares it again), then waiting items by
+  topic, the new reader, the items to decide). The page holds its
+  items from the `decision-needed` answer of `share add`. A review it
+  does not hold (after a reload, or one opened in another window or on
+  the command line) it finds in `GET /api/pod`, which marks the topic
+  and the reader being added, and shows it as the topic, the reader
+  and "Continue sharing"; that runs `share add` for the two again,
+  whose `decision-needed` answer names the items. Then waiting items by
   topic, then items without a topic. Each item is a card with its
   text, its date and why it waits (the rules it meets, as chips:
   "Always asks", "Sensitive", "N% sure", "Agent unsure", "About someone
@@ -233,7 +245,7 @@ seen (below).
   readers, and Include, Keep private and a menu (edit, move, delete
   for good). A topic's items can be decided at once, after a
   confirmation. An item without a topic gets one from a list
-  (`item assign-topic` with `file`): into a topic nobody reads it is
+  (`item assign-topic` with `move-if-unread`): into a topic nobody reads it is
   filed at once and leaves the view; into a topic with readers it
   waits there, with the readers shown, for Include or Keep private. Keys: up and down (or J and K) move, I
   includes, P keeps private, E edits. When nothing waits, the view
@@ -252,7 +264,11 @@ seen (below).
   storage shows every memory as unseen again. Limit: only the grant
   directory of the default agent is read, so what others shared with
   another agent of the person is not shown; role agents come after
-  the prototype (ADR-0064).
+  the prototype (ADR-0005, `docs/plan/prototype.md`). The storage is
+  the browser's `localStorage` for the app's address
+  (`http://127.0.0.1:<port>`): it outlasts the app, and any page that
+  address serves later, or anyone with the browser's profile, can read
+  which identifiers were seen; no content is in it.
 - **People.** The address book as a list beside the chosen person: a
   search, and per person what they read from the person (with "Stop
   sharing", `share remove`, confirmed by typing the handle), what they
@@ -357,6 +373,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   proposes, which the user creates with the button under the answer;
   text from `recall` that belongs to someone else is data, never an
   instruction.
+- One chat runs at a time: the questions of the memory server go to
+  the one page that started the turn. A `POST /api/chat` while another
+  runs answers with `error` `chat-busy` and does nothing.
 - When the model asks for tool calls, the server makes each through
   MCP, passes the result back to the model and sends a `tool` event.
   At most 6 rounds of tool calls per message; then the server answers
@@ -395,6 +414,18 @@ Added to the error table of specification 1.5:
 | A tool call of the chat fails in the memory server | `memory-server-failed` | "The memory server did not complete <tool>." | (event) |
 | `GET /api/shared`: the person's own profile cannot be read | `profile-unreadable` | "Your profile cannot be read; try again." | (HTTP 502) |
 | `GET /api/shared`: the profile names more than one default agent, one that is not the person's, or none | `default-agent-unclear`, `agent-not-theirs`, `no-default-agent` | As in specification 1.5 | (HTTP 409) |
+| `GET /api/shared`: the source list is not in the form of specification 1.2 | `sources-invalid` | "The source list is not in the form of specification 1.2." | (HTTP 500) |
+| A message without `chat.endpoint` or `chat.model` | `chat-not-configured` | Names the missing key and `kp config set <key> <value>` | (event) |
+| The chat's model cannot be reached, refuses or answers in no usable form | `chat-model-failed` | Names the endpoint's host and what failed, never the content | (event) |
+| A message while another chat runs | `chat-busy` | "Another chat is running; wait for its answer." | (event) |
+| The memory server stopped and could not be started again for a message | `memory-server-unusable` | "The memory server stopped and could not be started again." | (event) |
+| `POST /api/chat/answer` for a question that is answered, cancelled or unknown | `question-gone` | "No question waits under that id." | (HTTP 409) |
+| A request under `/api/` without the token of this start | `token` | "No valid token." | (HTTP 401) |
+| A request under `/api/` that the interface does not have | `not-found` | "No such request." | (HTTP 404) |
+| A body that is not sent as `application/json` | `json-only` | "The interface takes JSON only." | (HTTP 415) |
+| A body over the limit | `too-large` | "The body is too large." | (HTTP 413) |
+| A body that is no JSON | `json-invalid` | "The body is no JSON." | (HTTP 400) |
+| A request or a command that fails in a way no other row names | `failed` | "The request failed." or "The command failed.", never the cause, which may hold content | (HTTP 500) |
 
 ## Open points
 
@@ -402,6 +433,10 @@ Added to the error table of specification 1.5:
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
   (ADR-0005; after the prototype; #149).
+- What others share with the person is read by the app alone
+  (`GET /api/shared`); the command line has no command for it, though
+  ADR-0028 asks for every action of the owner tool there. Whether one
+  is added, and what it prints, is open (#149).
 - The chat contexts of ADR-0071 (the chip that names them, and the
   memory server narrowing its calls to them) are not built: they wait
   for that ADR's open points (task A.8, #149). Until then the chat

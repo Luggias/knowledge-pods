@@ -1,5 +1,5 @@
 ---
-summary: The owner can edit an item in the owner tool (`kp item edit`, the app's editor); the edit writes a new version, never changes the old item; a new version that the owner writes of an item in a topic with readers is released at once once the owner has seen who reads the topic and said yes (`--release` without a terminal), since the owner wrote it and had let the version before reach that topic's readers; the rules of ADR-0014 do not run over the owner's edit; a new version from `remember` still passes the rules of ADR-0014; an episodic item is corrected as ADR-0029 says, by adding the corrected one and withdrawing the old; amends ADR-0016.
+summary: The owner can edit an item in the owner tool (`kp item edit`, the app's editor); the edit writes a new version, never changes the old item; a new version that the owner writes of an item in a topic with readers is released at once once the owner has seen who reads the topic and said yes (without a terminal `--release` with `--reader` for each reader the owner was shown), since the owner wrote it and had let the version before reach that topic's readers; in a topic nobody reads the new version carries no release; the rules of ADR-0014 do not run over the owner's edit; a new version from `remember` still passes the rules of ADR-0014; an episodic item is corrected as ADR-0029 says, by adding the corrected one and withdrawing the old; amends ADR-0016.
 read_when:
   - Editing an item in the owner tool or the app.
   - Changing when a new version of an item may be read by others.
@@ -72,20 +72,35 @@ The owner's edit:
 - The owner tool edits an item with a command of its own (`kp item
   edit`) and the app's editor. It writes a new item with the new
   content, attributed to the person, with `supersedes` naming the old
-  one (ADR-0016). The old item is not changed.
+  one (ADR-0016). The old item is not changed, except where it waits
+  or was declined (below).
 - If the old item lies in a topic that has readers, released or stored
   there (specification 1.1), the owner tool names the topic's readers
   and asks whether to save; in the app a dialog does. Without a
-  terminal the command needs `--release`, else it names the readers
-  and saves nothing. On a yes the new version is written into the same
+  terminal the command needs `--release` and `--reader` for each
+  reader the owner was shown, else it names the readers and saves
+  nothing. On a yes the new version is written into the same
   topic and released at once. Readers see it as soon as it is written;
   until then they see the old version. A no saves nothing.
 - The yes holds for the readers named, and only for them: if the
   topic's readers change before the new version is written, the owner
   tool names them again and asks again. The app sends the readers it
-  showed with the yes, and the owner tool compares them.
-- In a topic without readers, or in `private`, the new version takes
-  the state of the old one, and nothing is asked.
+  showed with the yes, a script names them with `--reader`, and the
+  owner tool compares them with the topic's readers. A `--release`
+  that names no reader is refused: it would be a yes to whoever reads
+  the topic by then.
+- In a topic without readers nothing is asked, and the new version is
+  written without the release, also where the old item carried one
+  from readers the topic had before. A release is a yes to readers
+  (ADR-0014); the review before the topic's next first reader lists
+  the new version.
+- An old item that waits or was declined in `/memory/private/` makes
+  the new version wait or be declined there as well, and nothing is
+  asked. The old one is withdrawn after the new one is written, since
+  nothing in `/memory/private/` replaces another item (ADR-0016);
+  `supersedes` then names the version the old one replaced, if it
+  replaced one, so that the chain holds once the new version is
+  released.
 - The new content is at most 8000 characters, as much as `remember`
   takes and the reader of others keeps (specification 1.4); a longer
   one is refused, since readers would not see it.
@@ -107,8 +122,25 @@ The owner's edit:
   above the text, and the owner can withdraw the new version, which
   makes the old one valid again (ADR-0016).
 - Bad: an exception in a rule that held for every new version.
-- Bad: one question on every edit in a topic with readers, and a flag
-  for scripts.
+- Bad: one question on every edit in a topic with readers, and two
+  flags for scripts.
+- Bad: an edit in a topic that lost its readers drops the release, so
+  the owner is asked about that item again in the review before the
+  next first reader.
+
+Weighed within Option 1 and not taken (Lukas, 2026-12-06):
+
+- `--release` without `--reader` releasing to whoever reads the topic
+  when the command runs. Shorter for a script; but a script written
+  for one set of readers would release to another without anyone
+  having seen their names, which is Option 4 by another door.
+- Requiring the readers in the app only, and leaving `--release`
+  alone on the command line. No change for scripts; but the app and
+  the command line would run different rules (ADR-0028).
+- The new version inheriting the release in a topic without readers,
+  named as a limit. Nothing to build; but the release was a yes to
+  readers who are gone, and the review before the next first reader
+  would skip a text nobody was asked about.
 
 ### Limits
 

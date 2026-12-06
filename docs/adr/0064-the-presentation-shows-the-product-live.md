@@ -103,7 +103,7 @@ The stand:
 The reset:
 
 - Between visitors a reset script restores the prepared state. It
-  removes the memories, every grant and team the visitor made, the
+  removes the memories, every grant and group the visitor made, the
   contacts and agents the visitor added and any client credentials of
   the accounts other than the stand's own; sets the topics, `privacy.md`
   and contacts to the prepared ones; and stores the prepared memories
@@ -159,6 +159,28 @@ Superseded:
   personal.
 - The reset depends on the owner tool's functions; a function that
   stops half-way stops the reset, which then has to be run again.
+- A visitor can log the stand's person out in the app (the person's
+  menu, ADR-0063). The sign-in is then gone from that laptop's
+  keychain until one of us signs in again with `kp owner login` and
+  starts `kp app`; the Pod is not changed.
+
+### Open points
+
+- How the second laptop reaches the Solid server over HTTPS (#149).
+  Community Solid Server serves HTTP by itself, and "The stand" says
+  neither which certificate stands in front of it nor under which name
+  the presenting machine is reached. Weighed, none chosen: a
+  certificate from an authority of our own, installed on both laptops
+  (nothing leaves our network; one more thing to install and to
+  remove afterwards, and Node has to be told to trust it); a tunnel
+  with a public certificate (nothing to install; the Solid server is
+  then reachable from outside our network, against "a network of our
+  own"); or the Solid server on a host of ours on the internet instead
+  of the presenting machine (a real certificate; the stand then needs
+  the venue's or a mobile network, and ADR-0021's hosted server is
+  kept for scripted runs only). Plain HTTP is not an option: the start
+  values take http only for this machine (specification 1.5), and the
+  second laptop's Solid server is not on it.
 
 ### Not verified
 

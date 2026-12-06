@@ -74,7 +74,7 @@ continues lists on Enter by itself.
 - Good: the editor behaves as GitHub's for the keys a person knows,
   with highlighting and line numbers as in a code editor.
 - Good: one undo history, the toolbar's changes included.
-- Bad: five packages of one maintainer; the page grows.
+- Bad: six packages of one maintainer; the page grows.
 - Bad: the toolbar and the shortcuts are code of ours to keep.
 
 ### Not verified
@@ -89,7 +89,8 @@ continues lists on Enter by itself.
 
 - Good: highlighting, line numbers, one undo history, list
   continuation from its Markdown language; widely used (the parts
-  about 25 million downloads a week), MIT, released last month.
+  about 25 million downloads a week), MIT, the newest of the six
+  versions used released on 2026-11-28.
 - Bad: larger than a text field; its source moved from GitHub to the
   maintainer's own server, so its issues are found there.
 

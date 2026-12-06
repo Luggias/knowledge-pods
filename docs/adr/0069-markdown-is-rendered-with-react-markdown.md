@@ -57,7 +57,13 @@ no HTML.
   shown as text. A link opens in a new tab, without the page as
   referrer and without access to it (`rel="noopener noreferrer"`),
   and shows its address on hover and its host beside its text (for
-  `mailto` the address), unless the text already names it.
+  `mailto` the address), unless the text is exactly that host or the
+  whole address. A text that only contains the host still gets it: it
+  could name another place first.
+- An image in rendered Markdown is not loaded; its alternative text is
+  shown in its place. Loading it would tell the image's host when the
+  person read the memory, and the page's policy allows no image from
+  another origin (ADR-0063).
 - The Pod view and the chat use the same component; `markdown.tsx`
   and its tests are removed (AGENTS.md, section 6).
 - Task lists are shown, not ticked: a box in a rendered memory does

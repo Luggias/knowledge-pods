@@ -83,8 +83,8 @@ in a memory can widen it (ADR-0012).
   example "Founder at Merrin" with Work, Product and Investors, and
   "Private" with Health and Family. A topic may be in several.
 - The owner tool keeps the chat contexts in a document in the owner's
-  Pod and writes it, as it writes the topic list (ADR-0009). The
-  command line and every device see the same ones.
+  Pod and writes it, as it writes the topic list (ADR-0009). No agent
+  can write it. The command line and every device see the same ones.
 - The chip at the top of the chat shows the chosen chat context and
   opens the list of them.
 - In a chat context, the chat's `recall` reads only its topics, in the
@@ -131,6 +131,11 @@ in a memory can widen it (ADR-0012).
   Only the rules of ADR-0014 stand behind it (the sensitivity, a
   person not in the topic, an uncertain classification); the chat
   context does not.
+- The chat context is enforced by the memory server's code alone. The
+  agent's access in the Pod is the same in every chat context
+  (ADR-0005): the Solid server would let the agent read and write
+  every topic, so a defect in the memory server, or another program
+  with the agent's credentials, is not held by it.
 
 ### Later steps
 
@@ -152,6 +157,13 @@ in a memory can widen it (ADR-0012).
   (specification 1.2), or the app or harness passes the topics
   themselves and the agent never reads it. Also what the memory server
   answers when the chat context names a topic the owner removed (#149).
+- What happens to the conversation when the person chooses another
+  chat context. The page holds the conversation and sends it with
+  every message (ADR-0062), so after a switch the model would still
+  see what it recalled and was told in the context before, and could
+  `remember` it into the new context's topics. Whether a switch
+  starts an empty conversation, or keeps it and says so, is open
+  (#149).
 - How a chat context relates to the agent's role (ADR-0005): whether a
   role names the topics an agent may reach and a chat context narrows
   within them, or the two stay apart (#149).

@@ -130,7 +130,8 @@ kp app
 
 A hosted model works too, with its key in `KP_CHAT_KEY`; the app then
 says before the first message that the conversation and what `recall`
-returns, others' memories included, go to that provider.
+returns, others' memories included, go to that provider, names its
+host, and sends nothing until you have confirmed it.
 
 ### Solid server
 

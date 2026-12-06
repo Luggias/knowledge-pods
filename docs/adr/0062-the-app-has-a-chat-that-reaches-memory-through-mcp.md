@@ -120,7 +120,9 @@ The model:
   environment variable only (as ADR-0056 for the classification). When
   the chat's endpoint is not on the machine, the app says so before the
   first message: the conversation and every memory `recall` returns,
-  others' memories included, go to that provider.
+  others' memories included, go to that provider. It names the
+  provider's host, and nothing is sent until the person has confirmed
+  that they read it (specification of the app, "The views").
 - The chat's model is not a setting that decides what is read or
   released; the classification's model is (ADR-0039). A different chat
   model therefore holds nothing back.
@@ -169,15 +171,21 @@ under "The packages":
 It now reads: new packages next to these: `app` (the owner tool's app
 with its chat, over `owner-tool` and `signin`, reaching memory only
 through the memory server, ADR-0062, ADR-0063) and, after the
-prototype, `contact-agent` (over `core`, ADR-0018). Every other rule of
-ADR-0027 stays in force, with these additions to its rules on
-dependencies:
+prototype, `contact-agent` (over `core`, ADR-0018). `app` is an entry
+package, as `memory-server` and `cli` are: it starts a server and is
+not imported by a library. The owner tool in a browser, for which
+ADR-0027 named `web`, is now the hosted web app of ADR-0063's later
+steps; in which package it lives (a package of its own, or `app`
+served another way) is not decided here and is decided with it. Every
+other rule of ADR-0027 stays in force, with these additions to its
+rules on dependencies:
 
 - `app` never imports `memory` or `memory-server`. It starts the
   memory server's executable as a child process (ADR-0063) and
   declares `memory-server` as a dependency for that executable only.
 - `cli` depends on `app`, to start it (`kp app`); `app` never depends
-  on `cli`.
+  on `cli`. It is the one place where an entry package depends on
+  another.
 - The sequence of an owner command (the comparison of ADR-0009 first,
   a decision needed, the result and its errors) lives in `owner-tool`,
   so that `cli` and `app` run the same steps and neither has logic of
@@ -217,7 +225,8 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   keep a misled model away from access (no owner action and no
   deciding setting through a tool, ADR-0012, ADR-0028), the agent
   without `acl:Control` (ADR-0005) and the confirmation by a person
-  (ADR-0015) hold for it without a line of extra code.
+  (ADR-0015) hold for it as for any harness: they are enforced in the
+  memory server and by the agent's access, not in the chat.
 - Good: the memory server stays the one place where classification
   and policy run; the app implements no rule of memory.
 - Good: no token of an agent ever reaches the browser.
@@ -252,6 +261,17 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   an instruction inside it (memory poisoning, ADR-0012).
 - Until task 3.4 builds the question inside the call, the memory server
   does not ask, and every held-back item waits for the app's review.
+- The chat's loop runs in the app's server, the process that is signed
+  in as the person (ADR-0063). That the loop reaches memory only
+  through the memory server is a rule of our code: it is given the MCP
+  client and the model's endpoint and nothing else, and `app` never
+  imports `memory`. The Solid server does not enforce it, since the
+  process holds the person's sign-in; a defect in `app` could let the
+  loop act as the person. Running the loop in a process of its own
+  without that sign-in would close it and is not built.
+- The notice before the first message with a hosted model is shown by
+  the page. The server does not refuse a chat request that was made
+  without it.
 
 ### Later steps
 
