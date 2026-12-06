@@ -236,8 +236,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    saw in the content. A card number or an IBAN in a form the first
    check does not know, for example with dots between its groups
    (`4111.1111.1111.1111`), is therefore no longer caught when the
-   model splits it into tags, and is stored with its sentence (a
-   limit of the secret check, ADR-0032). On a match: error `secret-found`, and nothing of
+   model splits it into several tags, and is stored with its sentence
+   (a limit of the secret check, ADR-0032); kept as one tag, it is
+   rebuilt with hyphens and refused. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
@@ -374,7 +375,7 @@ Output, as the classifier returns it:
 | `secondTopic` | Optional: null, or the identifier of another topic of `topics` that fits the fact about as well as `topic`, a close call (ADR-0013). Read only on a fact whose values are valid and whose `topic` is not null (step 6 of the check). **Proposed** (task 5.2, Open points) |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not on the topic list, offered or not: a topic with a pending rename is not offered but exists; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
-| `tags` | As in specification 1.1, and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content`. Of a found fact only the tags are kept each of whose words is a word of the fact as stored, compared as in step 4 (words: runs of letters and digits); the others are dropped without failing the fact (step 4). A kept tag is stored rebuilt from its words, normalised as in step 4 and joined with `-` (`Ship Friday` becomes `ship-friday`), at most 40 characters, each tag once, so that no spelling of the model (case, a variant of a letter, an invisible character) reaches the readers |
+| `tags` | As in specification 1.1, but a tag written twice does not fail the fact (it is stored once, below), and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content`. Of a found fact only the tags are kept each of whose words is a word of the fact as stored, compared as in step 4 (words: runs of letters and digits); the others are dropped without failing the fact (step 4). A kept tag is stored rebuilt from its words, normalised as in step 4 and joined with `-` (`Ship Friday` becomes `ship-friday`), at most 40 characters, each tag once, so that no spelling of the model (case, a variant of a letter, an invisible character) reaches the readers |
 | `occurredAt` | Only on an episodic fact, and optional there: a date and time in UTC with `Z`, as specification 1.1 writes it (an offset such as `+01:00` fails the check); when it is absent, the time of writing is used (ADR-0029) |
 
 The classifier sets no `subject`: it knows no WebID (ADR-0046). Keys the table does not name are ignored.
@@ -406,7 +407,13 @@ The check, in this order:
    - `content` is cut into sentences as it stands: after `.`, `!` or
      `?`, and any closing quotes or brackets right after it (`"`, `'`,
      `’`, `”`, `»`, `)`, `]`, `}`), followed by white space or the end;
-     a dot does not end a sentence after a number (`3.`, `5. Dezember`),
+     a dot does not end a sentence after a number of one or two digits
+     that stands as a word of its own, after white space, an opening
+     bracket or quote, or at the start (`3.`, `5. Dezember`); after a
+     year or the end of a longer token, such as a date, a time or a
+     version (`2026-12-18.`, `14:00.`, `0.9.2.`), it does (Amelia's
+     review of #234: such a sentence was joined to the next, and both
+     correct facts were held back; "version 12. Next" stays joined),
      a single letter (`A.`, the parts of `z. B.`, `d. h.`, `e.g.`; not
      the last letter of a contraction such as `can't.`) or a word of a
      fixed list of
@@ -464,8 +471,8 @@ The check, in this order:
    (the answer still holds at most 20; the bound on written items,
    confirmed as 20 below, becomes 41, for Lukas to confirm),
    nothing the user said is lost, and no fact text the model wrote is
-   stored; the other values, `tags` among them, are the model's
-   (Limit in the threat model). A sentence without a letter or a
+   stored; the other values are the model's (Limit in the threat
+   model), `tags` only in words of the fact (step 4). A sentence without a letter or a
    digit is no fact. This changes the condition of task 5.2 confirmed
    below (the fact not found is replaced by its sentences), for Lukas
    to confirm.
@@ -556,6 +563,12 @@ never to be followed.
   no `choices[0].message.content` counts as no answer. The content of
   the message is parsed as JSON, and what it holds goes to the check
   above.
+- A call without an answer writes one line to standard error, "The
+  classification model gave no answer: <why>.", naming only the kind
+  of failure or the status (`status 401`, no answer within the time
+  limit, it could not be reached), never the content, the answer, the
+  address or the key, so that a person can tell a model that does not
+  answer from a content that is held back (Amelia's review of #234).
 
 A close call, a fact not found and a sentence left out get the line
 of the text rendering that fits where the fact lies.
@@ -1447,6 +1460,13 @@ recall(query: "how do we merge", topics: ["work"])
   person and never answers it itself (task 2.3, #26).
 - That Claude Code and Codex use `structuredContent` or show only the
   text; both are returned, so either works.
+- How often a model names a `secondTopic` depends on the prompt's
+  wording, which no test can check. Measured with `qwen3:14b` on 31 of
+  the evaluation inputs (#234): asked for "another topic that fits
+  about as well", it named one on 36 of 38 facts, so nearly every fact
+  was a close call; asked for one only when it cannot decide between
+  two topics, "Most facts have null", on 3 of 38. The prompt keeps the
+  second wording; a change of it needs a new measurement.
 
 ## Links
 
