@@ -232,13 +232,13 @@ describe("remember as a tool", () => {
       notes: [
         "The preferences of the Pod could not be used, so the defaults apply.",
         "privacy.md could not be used, so every topic counted as one that always asks.",
-        "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
+        "No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.",
       ],
     });
     expect(text(result).split("\n").slice(1)).toEqual([
       "The preferences of the Pod could not be used, so the defaults apply.",
       "privacy.md could not be used, so every topic counted as one that always asks.",
-      "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
+      "No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.",
     ]);
   });
 

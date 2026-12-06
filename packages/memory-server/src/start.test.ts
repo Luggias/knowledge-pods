@@ -52,6 +52,8 @@ async function pod(preferences?: string): Promise<string> {
   );
   if (preferences !== undefined)
     await put("settings/preferences.ttl", `${kpNs}${preferences}`, turtle);
+  // The container of the topic, as kp init makes it.
+  await put("memory/work/", "", turtle);
   return root;
 }
 
@@ -79,6 +81,51 @@ const values = (
   speech: {},
   ...change,
 });
+
+// Assembled at run time, so that no scanner takes it for a secret.
+const key = ["test", "key", "of", "the", "classifier"].join("-");
+
+/**
+ * A fetch standing in for the classification endpoint: it records each
+ * call and answers with the facts of the note, all of them in work.
+ */
+function fakeModel() {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn: typeof fetch = (url, init) => {
+    calls.push({
+      url: url instanceof Request ? url.url : url.toString(),
+      init: init ?? {},
+    });
+    const body = typeof init?.body === "string" ? init.body : "";
+    const { messages } = JSON.parse(body) as {
+      messages: { content: string }[];
+    };
+    const { content } = JSON.parse(messages[1]?.content ?? "") as {
+      content: string;
+    };
+    const facts = [
+      {
+        content,
+        topic: "work",
+        proposedTopic: null,
+        memoryType: "semantic",
+        sensitivity: "low",
+        confidence: 0.9,
+        aboutOtherPerson: false,
+        onwardSharing: "allowed",
+        tags: [],
+      },
+    ];
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ facts }) } }],
+        }),
+      ),
+    );
+  };
+  return { calls, fetchFn };
+}
 
 async function connected(
   server: Awaited<ReturnType<typeof startMemoryServer>>,
@@ -163,8 +210,9 @@ describe("startMemoryServer", () => {
     });
   });
 
-  it("reports a mismatch when the start values name a classification and the Pod none", async () => {
+  it("reports a mismatch when the start values name a classification and the Pod none, and calls no model", async () => {
     const root = await pod("<> kp:recallMaxLimit 40 .");
+    const model = fakeModel();
     const server = await startMemoryServer({
       values: values(root, {
         classification: {
@@ -173,19 +221,24 @@ describe("startMemoryServer", () => {
         },
       }),
       signIn: () => Promise.resolve(agentOf(root)),
+      classification: { key, fetch: model.fetchFn },
     });
 
     const result = await call(server, "The release is planned for 3 March.");
 
     expect(result.structuredContent).toMatchObject({
+      facts: [{ topic: null, state: "waiting" }],
       warnings: ["classifier-mismatch"],
     });
+    // Neither the content nor the key leaves the machine (option A).
+    expect(model.calls).toEqual([]);
   });
 
-  it("reports no mismatch when the Pod names the same classification", async () => {
+  it("calls the model of the start values with the key when the Pod names the same classification", async () => {
     const root = await pod(
       '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
     );
+    const model = fakeModel();
     const server = await startMemoryServer({
       values: values(root, {
         classification: {
@@ -194,11 +247,48 @@ describe("startMemoryServer", () => {
         },
       }),
       signIn: () => Promise.resolve(agentOf(root)),
+      classification: { key, fetch: model.fetchFn },
+    });
+
+    const result = await call(server, "The release is planned for 3 March.");
+
+    expect(result.structuredContent).toMatchObject({
+      facts: [{ topic: "work", state: "stored" }],
+      warnings: [],
+    });
+    expect(model.calls.map((c) => c.url)).toEqual([
+      "https://classifier.example/v1/chat/completions",
+    ]);
+    expect(new Headers(model.calls[0]?.init.headers).get("authorization")).toBe(
+      `Bearer ${key}`,
+    );
+    const sent = model.calls[0]?.init.body;
+    expect(JSON.parse(typeof sent === "string" ? sent : "")).toMatchObject({
+      model: "m1",
+    });
+  });
+
+  it("compares the endpoints as the URL parser writes them", async () => {
+    // The Pod's IRI in another spelling, as a person may type it.
+    const root = await pod(
+      '<> kp:classificationEndpoint <HTTPS://Classifier.Example:443/v1> ; kp:classificationModel "m1" .',
+    );
+    const model = fakeModel();
+    const server = await startMemoryServer({
+      values: values(root, {
+        classification: {
+          endpoint: "https://classifier.example/v1",
+          model: "m1",
+        },
+      }),
+      signIn: () => Promise.resolve(agentOf(root)),
+      classification: { fetch: model.fetchFn },
     });
 
     const result = await call(server, "The release is planned for 3 March.");
 
     expect(result.structuredContent).toMatchObject({ warnings: [] });
+    expect(model.calls).toHaveLength(1);
   });
 
   it("reports no mismatch when the file names the endpoint in another spelling than kp init wrote", async () => {
@@ -220,6 +310,7 @@ describe("startMemoryServer", () => {
     const server = await startMemoryServer({
       values: values(root, { classification: read.classification }),
       signIn: () => Promise.resolve(agentOf(root)),
+      classification: { fetch: fakeModel().fetchFn },
     });
 
     const result = await call(server, "The release is planned for 3 March.");
@@ -233,21 +324,30 @@ describe("startMemoryServer", () => {
       { endpoint: "https://classifier.example/v1", model: "m2" },
     ],
     ["no model", { endpoint: "https://classifier.example/v1" }],
-  ])("reports a mismatch for %s", async (_, classification) => {
-    const root = await pod(
-      '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
-    );
-    const server = await startMemoryServer({
-      values: values(root, { classification }),
-      signIn: () => Promise.resolve(agentOf(root)),
-    });
+    ["another endpoint", { endpoint: "https://other.example/v1", model: "m1" }],
+    ["an endpoint that is no URL", { endpoint: "classifier", model: "m1" }],
+    ["no endpoint", { model: "m1" }],
+  ])(
+    "reports a mismatch for %s, and calls no model",
+    async (_, classification) => {
+      const root = await pod(
+        '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
+      );
+      const model = fakeModel();
+      const server = await startMemoryServer({
+        values: values(root, { classification }),
+        signIn: () => Promise.resolve(agentOf(root)),
+        classification: { key, fetch: model.fetchFn },
+      });
 
-    const result = await call(server, "The release is planned for 3 March.");
+      const result = await call(server, "The release is planned for 3 March.");
 
-    expect(result.structuredContent).toMatchObject({
-      warnings: ["classifier-mismatch"],
-    });
-  });
+      expect(result.structuredContent).toMatchObject({
+        warnings: ["classifier-mismatch"],
+      });
+      expect(model.calls).toEqual([]);
+    },
+  );
 
   it.each([
     ["no Pod", { pod: undefined }],

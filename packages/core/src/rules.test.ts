@@ -97,11 +97,13 @@ test("rulesMet names every rule an item meets, in a fixed order", () => {
     sensitivity: "high" as const,
     confidence: 0.1,
     aboutOtherPerson: true,
+    uncertainty: ["close-call"],
   };
   expect(rulesMet(item, "health", privacy)).toEqual([
     "always-ask",
     "sensitivity",
     "confidence",
+    "uncertain-classification",
     "about-other-person",
   ]);
 });
@@ -124,5 +126,24 @@ test("rulesMet counts a subject other than the owner as about another person", (
   ).toEqual(["about-other-person"]);
   expect(
     rulesMet({ ...plain, subject: owner }, "work", privacy, owner),
+  ).toEqual([]);
+});
+
+// Rule 3 of ADR-0014 also reads an uncertain classification stored with
+// the item (ADR-0059): the key counts, whatever list it holds.
+test.each([
+  ["a reason", ["close-call"]],
+  ["an empty list", []],
+  ["a reason not known", ["a-reason-of-a-later-version"]],
+  ["a value that is no list", "close-call"],
+])("an item with uncertainty meets rule 3 with %s", (_, uncertainty) => {
+  expect(rulesMet({ ...plain, uncertainty }, "work", privacy)).toEqual([
+    "uncertain-classification",
+  ]);
+});
+
+test("an item without uncertainty meets no rule for it", () => {
+  expect(
+    rulesMet({ ...plain, uncertainty: undefined }, "work", privacy),
   ).toEqual([]);
 });

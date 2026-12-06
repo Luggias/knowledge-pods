@@ -5,13 +5,13 @@ export * from "./search.js";
 export { sourcesOf, type Sources } from "./sources.js";
 export {
   classify,
-  placeholderClassifier,
   type Classifier,
   type ClassifierInput,
   type ClassifiedFact,
   type TopicOffer,
   type Uncertainty,
 } from "./classification.js";
+export { modelClassifier, type ModelOptions } from "./model.js";
 export {
   remember,
   heldReasons,

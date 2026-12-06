@@ -1,9 +1,10 @@
-// The classification of `remember` (task 3.2): the classifier's input
-// and output, the check of what it returns, and the placeholder that
-// holds every item back. Specification 1.4, "The classification";
-// ADR-0013, ADR-0014, ADR-0045 and ADR-0046.
+// The classification of `remember` (tasks 3.2 and 5.2): the
+// classifier's input and output, the check of what it returns, and the
+// placeholder that holds every item back. Specification 1.4, "The
+// classification"; ADR-0013, ADR-0014, ADR-0045, ADR-0046 and ADR-0059.
 import { isTopicIdentifier } from "@knowledge-pods/core";
 import { z } from "zod";
+import { cover, wordsOf } from "./sentences.js";
 
 /** A topic the classification may choose (specification 1.2). */
 export interface TopicOffer {
@@ -24,13 +25,24 @@ export interface ClassifierInput {
  */
 export type Classifier = (input: ClassifierInput) => Promise<unknown>;
 
-/** Why a fact carries the cautious values instead of the classifier's. */
+/**
+ * Why `remember` did not trust the classification of a fact, as it is
+ * stored in `uncertainty` (specification 1.1, ADR-0059): the cautious
+ * values instead of the classifier's, or for `close-call` the
+ * classifier's values with an uncertain topic. The last two hold the
+ * whole content back without a call (specification 1.4, `remember`).
+ */
 export type Uncertainty =
   | "no-answer"
   | "split-unusable"
   | "fact-invalid"
   | "topic-not-in-list"
-  | "no-topic";
+  | "no-topic"
+  | "not-in-content"
+  | "left-out"
+  | "close-call"
+  | "classifier-mismatch"
+  | "topic-list-unreadable";
 
 export interface ClassifiedFact {
   content: string;
@@ -44,7 +56,7 @@ export interface ClassifiedFact {
   aboutOtherPerson: boolean;
   onwardSharing: "allowed" | "ask" | "forbidden";
   tags: string[];
-  /** Null when the values are the classifier's. */
+  /** Null when the classification was trusted. */
   uncertain: Uncertainty | null;
 }
 
@@ -115,7 +127,10 @@ const ask = async (
 /**
  * Splits and classifies `input.content` with `classifier` and checks the
  * output (specification 1.4, "The classification"). Never rejects:
- * whatever cannot be used is held back with the cautious values.
+ * whatever cannot be used is held back with the cautious values. Every
+ * fact returned is one or more whole sentences of `input.content`, in
+ * its words and in its order, and together they hold every sentence
+ * with a letter or a digit (step 5).
  * `listed` names every topic of the topic list, also those not offered
  * (a pending rename), so that no proposal names one of them.
  */
@@ -135,7 +150,8 @@ export async function classify(
   // The split passed, so `output.facts` is an array of objects.
   const raw = (output as { facts: Record<string, unknown>[] }).facts;
 
-  return facts.data.facts.map(({ content }, index) => {
+  // Step 3, and step 6 on the facts that keep the classifier's values.
+  const checked = facts.data.facts.map(({ content }, index): ClassifiedFact => {
     const fact = factValues.safeParse(raw[index]);
     if (!fact.success) return cautiousFact(content, "fact-invalid");
 
@@ -150,19 +166,68 @@ export async function classify(
     }
     if (!offered.has(topic)) return cautiousFact(content, "topic-not-in-list");
 
+    // Any `secondTopic` but null is a close call, also one that names no
+    // topic of the list or the same: the model was unsure (ADR-0013).
+    const second = raw[index]?.secondTopic;
     return {
       ...values,
       topic,
       proposedTopic: null,
       ...(occurredAt === undefined ? {} : { occurredAt }),
-      uncertain: null,
+      uncertain: second === undefined || second === null ? null : "close-call",
     };
   });
+
+  // Steps 4 and 5: a fact not found is dropped; what no found fact
+  // covers is held back in the words of the content.
+  const { found, rest } = cover(
+    input.content,
+    checked.map((fact) => fact.content),
+  );
+  const kept: { start: number; fact: ClassifiedFact }[] = [];
+  found.forEach((run, index) => {
+    const fact = checked[index];
+    if (run === null || fact === undefined) return;
+    // A tag is the model's own words: kept only when each of its words
+    // is a word of the fact as stored, so that it cannot carry what was
+    // held back to the readers of the topic; and stored rebuilt from
+    // those words, so that no spelling of the model (case, a variant
+    // of a letter, an invisible character) can carry anything either.
+    const words = new Set(wordsOf(run.content));
+    const tags = [
+      ...new Set(
+        fact.tags.flatMap((tag) => {
+          const own = wordsOf(tag);
+          const canonical = own.join("-");
+          return own.length > 0 &&
+            canonical.length <= 40 &&
+            own.every((word) => words.has(word))
+            ? [canonical]
+            : [];
+        }),
+      ),
+    ];
+    kept.push({
+      start: run.start,
+      fact: { ...fact, content: run.content, tags },
+    });
+  });
+  if (kept.length === 0) return [cautiousFact(input.content, "not-in-content")];
+  for (const run of rest)
+    kept.push({
+      start: run.start,
+      fact: cautiousFact(
+        run.content,
+        run.touched ? "not-in-content" : "left-out",
+      ),
+    });
+  return kept.sort((a, b) => a.start - b.start).map(({ fact }) => fact);
 }
 
 /**
- * The placeholder of task 3.2 until the model of task 5.2: it never
- * answers, so every content is held back as one fact without a topic.
+ * The placeholder of task 3.2, which the model of task 5.2 replaced: it
+ * never answers, so every content is held back as one fact without a
+ * topic. Only the tests pass it now.
  */
 export const placeholderClassifier: Classifier = () =>
   Promise.resolve(undefined);

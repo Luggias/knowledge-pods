@@ -7,29 +7,33 @@
 // 2. each Pod has the layout of specification 1.2, the person's default
 //    agent is entered in its `#agents` blocks and named in the profile
 //    (specification 1.3, steps 8 and 9), as `kp init` and the last steps
-//    of `kp agent add --default` do;
+//    of `kp agent add --default` do, and its preferences document names
+//    the documented classification (ADR-0056), as `kp config set` does,
+//    so that a memory server with the same start values classifies;
 // 3. the memories in the owner's Pod are removed, the items of the last
 //    run among them;
 // 4. the prepared memories are stored again through `remember`, as the
-//    owner's agent, so that their classification comes from the library.
+//    owner's agent, so that their classification comes from the model
+//    of the documented setup (task 5.2), called as the memory server
+//    calls it.
 //
 // Not here yet, each with what it waits for: taking the readers' access
 // and the topic's entry in the list of shared topics away, as `kp share
 // remove` does (task 4.1); the film's topics Product, Investors and
 // Health (no command adds a topic yet); Jonas and Lea as Richard's
-// contacts (`kp contact add`); the readers' source lists (ADR-0055,
-// proposed). Until a model classifies (task 5.2, #67) the placeholder
-// holds every prepared memory back without a topic.
+// contacts (`kp contact add`); the readers' source lists (ADR-0055).
 import { Session } from "@inrupt/solid-client-authn-node";
 import { list, read, remove } from "@knowledge-pods/core";
 import {
-  placeholderClassifier,
+  modelClassifier,
   remember,
+  type Classifier,
   type RememberedFact,
 } from "@knowledge-pods/memory";
 import {
   enterAgent,
   nameDefaultAgent,
+  setClassification,
   setUpPod,
 } from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
@@ -51,6 +55,22 @@ export const preparedMemories = [
   "Jonas takes over the backend from Monday",
   "Pilot customer Sarah finds our pricing page confusing",
 ];
+
+/**
+ * The documented classification (ADR-0056; specification 1.5, the start
+ * values): Ollama on this machine. The memory server of a run needs the
+ * same start values, or it holds every memory back as a mismatch.
+ */
+export const documentedClassification = {
+  endpoint: "http://localhost:11434/v1",
+  model: "qwen3:14b",
+} as const;
+
+// The classifier of the documented setup, with a fetch without any
+// session, as the memory server builds it: the endpoint never sees a
+// Solid token.
+const documentedClassifier = (): Classifier =>
+  modelClassifier({ ...documentedClassification, fetch: globalThis.fetch });
 
 const json = { "content-type": "application/json" };
 const pod = (person: Person) => `${solidServer}${person.pod}/`;
@@ -165,6 +185,17 @@ async function layout(person: Person): Promise<void> {
         throw new Error(
           `Naming the agent of ${person.pod} in the profile failed (${named.status}).`,
         );
+      for (const key of ["endpoint", "model"] as const) {
+        const set = await setClassification(fetchFn, {
+          kp: appFolder(person),
+          key,
+          value: documentedClassification[key],
+        });
+        if (set.status !== "written")
+          throw new Error(
+            `Setting the classification ${key} of ${person.pod} failed (${set.status}).`,
+          );
+      }
       // What a run that shared a topic leaves, until the reset takes the
       // access away (task 4.1).
       if (setUp.aclDiffers.length > 0)
@@ -255,6 +286,7 @@ async function rememberAll(
   own: Controls,
   owner: Person,
   contents: readonly string[],
+  classifier: Classifier,
 ): Promise<RememberedFact[]> {
   return signedIn(token, own, agentId(owner), async (fetchFn) => {
     const facts: RememberedFact[] = [];
@@ -264,10 +296,9 @@ async function rememberAll(
           fetch: fetchFn,
           appFolder: appFolder(owner),
           agent: agentId(owner),
-          // Until task 5.2 no classification is configured, which the
-          // memory server reports as a mismatch (specification 1.4).
-          classifier: placeholderClassifier,
-          classifierMismatch: true,
+          classifier,
+          // Step 2 wrote the same endpoint and model into the Pod.
+          classifierMismatch: false,
         },
         content,
       );
@@ -279,11 +310,17 @@ async function rememberAll(
   });
 }
 
-/** Stores a memory as the owner's agent, as step 1 of the story does. */
-export async function store(content: string): Promise<RememberedFact[]> {
+/**
+ * Stores a memory as the owner's agent, as step 1 of the story does;
+ * `classifier` replaces the model in tests.
+ */
+export async function store(
+  content: string,
+  classifier: Classifier = documentedClassifier(),
+): Promise<RememberedFact[]> {
   const [owner] = people;
   return withAccount(owner, (token, own) =>
-    rememberAll(token, own, owner, [content]),
+    rememberAll(token, own, owner, [content], classifier),
   );
 }
 
@@ -291,8 +328,11 @@ export async function store(content: string): Promise<RememberedFact[]> {
  * Prepares the Pods of seed.json for a run; the first person is the
  * owner whose memory the story starts from. Safe to run again: the
  * layout is left as it is, the memories are removed and stored anew.
+ * `classifier` replaces the model in tests.
  */
-export async function prepare(): Promise<{
+export async function prepare(
+  classifier: Classifier = documentedClassifier(),
+): Promise<{
   removed: number;
   stored: RememberedFact[];
 }> {
@@ -315,7 +355,13 @@ export async function prepare(): Promise<{
         return addresses.length;
       },
     );
-    const stored = await rememberAll(token, own, owner, preparedMemories);
+    const stored = await rememberAll(
+      token,
+      own,
+      owner,
+      preparedMemories,
+      classifier,
+    );
     return { removed, stored };
   });
 }
