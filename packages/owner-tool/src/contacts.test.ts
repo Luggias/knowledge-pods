@@ -155,8 +155,47 @@ test("a contact's profile gives the name and the default agent, checked both way
     status: "ok",
     person: amelia.webId,
     name: "Amelia Example",
+    organization: null,
+    role: null,
     defaultAgent: amelia.agent,
+    storage: null,
   });
+});
+
+test("a profile gives the organisation and the role it states, cleaned as the name", async () => {
+  const amelia = person("Amelia Example", {
+    profile: (lines) => [
+      "@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .",
+      ...lines,
+      `<#me> vcard:organization-name "Merrin\tTechnologies " ; vcard:role "Founder" .`,
+    ],
+  });
+  expect(await readContactProfile(fetch, amelia.webId)).toMatchObject({
+    status: "ok",
+    organization: "Merrin Technologies",
+    role: "Founder",
+  });
+});
+
+test("a contact's profile proposes its one Pod root, and none it cannot accept", async () => {
+  const storage = (address: string) => (lines: string[]) => [
+    ...lines,
+    `<#me> <http://www.w3.org/ns/pim/space#storage> <${address}> .`,
+  ];
+  const root = contactServer.url;
+  const proposed = async (...addresses: string[]) => {
+    const amelia = person("Amelia Example", {
+      profile: (lines) =>
+        addresses.reduce((all, address) => storage(address)(all), lines),
+    });
+    const profile = await readContactProfile(fetch, amelia.webId);
+    return profile.status === "ok" ? profile.storage : "not ok";
+  };
+  expect(await proposed(`${root}amelia/`)).toBe(`${root}amelia/`);
+  // Two, none ending with a slash, or a character a shell would read.
+  expect(await proposed(`${root}a/`, `${root}b/`)).toBeNull();
+  expect(await proposed(`${root}amelia`)).toBeNull();
+  expect(await proposed(`${root}a$b/`)).toBeNull();
 });
 
 test.each([

@@ -2,7 +2,14 @@
 // list and the list of shared topics (specification 1.2) and the front
 // matter of `privacy.md` (ADR-0024).
 import { Parser, type Quad } from "n3";
-import { parse as parseYaml } from "yaml";
+import {
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  LineCounter,
+  parseDocument,
+} from "yaml";
 import { isTopicIdentifier } from "./item.js";
 
 export interface ListedTopic {
@@ -100,44 +107,151 @@ export function parseSharedTopics(
   return { status: "ok", topics };
 }
 
+const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+export type PrivacyCheck =
+  | { status: "ok"; confidenceThreshold: number; alwaysAsk: string[] }
+  /**
+   * What is wrong, and the line of the file it is on; null when the
+   * fault is something missing.
+   */
+  | { status: "invalid"; line: number | null; problem: string };
+
 /**
- * Reads the front matter of `privacy.md` (ADR-0024): exactly
- * `confidence_threshold`, a number strictly between 0 and 1, and
- * `always_ask`, identifiers of topics in `topics`. The sections below it
- * are free text and not read here.
+ * Checks `privacy.md` by the rules of ADR-0024 and names what is wrong
+ * and where (the owner tool refuses to save an invalid file and names
+ * the line): exactly `confidence_threshold`, a number strictly between 0
+ * and 1, and `always_ask`, a list of identifiers of topics in `topics`.
+ * The sections below the front matter are free text and not checked.
+ */
+export function checkPrivacy(
+  markdown: string,
+  topics: readonly string[],
+): PrivacyCheck {
+  const invalid = (line: number | null, problem: string) =>
+    ({ status: "invalid", line, problem }) as const;
+  const match = frontMatter.exec(markdown);
+  if (match === null)
+    return invalid(1, "privacy.md has no front matter between two --- lines");
+  const lines = new LineCounter();
+  const doc = parseDocument(match[1] ?? "", { lineCounter: lines });
+  // The front matter starts on the file's second line.
+  const lineOf = (offset: number | undefined) =>
+    offset === undefined ? null : lines.linePos(offset).line + 1;
+  const [error] = doc.errors;
+  if (error !== undefined)
+    return invalid(
+      lineOf(error.pos[0]),
+      "the front matter cannot be read as YAML",
+    );
+  const front = doc.contents;
+  if (!isMap(front))
+    return invalid(2, "the front matter is not a list of key: value lines");
+  let threshold: { value: unknown; line: number | null } | null = null;
+  let ask: { node: unknown; line: number | null } | null = null;
+  for (const pair of front.items) {
+    const key = isScalar(pair.key) ? String(pair.key.value) : String(pair.key);
+    const line = lineOf(isNode(pair.key) ? pair.key.range?.[0] : undefined);
+    if (key === "confidence_threshold")
+      threshold = {
+        value: isScalar(pair.value) ? pair.value.value : pair.value,
+        line,
+      };
+    else if (key === "always_ask") ask = { node: pair.value, line };
+    else
+      return invalid(
+        line,
+        `${key} is not one of the two keys, confidence_threshold and always_ask`,
+      );
+  }
+  if (threshold === null)
+    return invalid(null, "confidence_threshold is missing");
+  const t = threshold.value;
+  if (typeof t !== "number" || !(t > 0 && t < 1))
+    return invalid(
+      threshold.line,
+      "confidence_threshold is not a number strictly between 0 and 1 (0.7, not 0,7)",
+    );
+  if (ask === null) return invalid(null, "always_ask is missing");
+  if (!isSeq(ask.node))
+    return invalid(ask.line, "always_ask is not a list (an empty one is [])");
+  const alwaysAsk: string[] = [];
+  for (const item of ask.node.items) {
+    const value = isScalar(item) ? item.value : item;
+    const line = lineOf(isNode(item) ? item.range?.[0] : undefined);
+    if (typeof value !== "string" || !topics.includes(value))
+      return invalid(
+        line,
+        `always_ask names ${String(value)}, which is not in the topic list`,
+      );
+    alwaysAsk.push(value);
+  }
+  return { status: "ok", confidenceThreshold: t, alwaysAsk };
+}
+
+/**
+ * Reads the front matter of `privacy.md` (ADR-0024) by the rules of
+ * `checkPrivacy`.
  */
 export function parsePrivacy(
   markdown: string,
   topics: readonly string[],
 ): PrivacyResult {
-  const invalid = { status: "invalid" } as const;
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown);
-  if (match === null) return invalid;
-  let front: unknown;
-  try {
-    front = parseYaml(match[1] ?? "");
-  } catch {
-    return invalid;
-  }
-  if (typeof front !== "object" || front === null || Array.isArray(front))
-    return invalid;
-  const values = front as Record<string, unknown>;
-  const keys = Object.keys(values).sort();
-  if (keys.join() !== "always_ask,confidence_threshold") return invalid;
-  const threshold = values.confidence_threshold;
-  const alwaysAsk = values.always_ask;
-  if (typeof threshold !== "number" || !(threshold > 0 && threshold < 1))
-    return invalid;
-  if (
-    !Array.isArray(alwaysAsk) ||
-    !alwaysAsk.every((t) => typeof t === "string" && topics.includes(t))
-  )
-    return invalid;
-  return {
-    status: "ok",
-    confidenceThreshold: threshold,
-    alwaysAsk: alwaysAsk as string[],
-  };
+  const checked = checkPrivacy(markdown, topics);
+  return checked.status === "ok"
+    ? {
+        status: "ok",
+        confidenceThreshold: checked.confidenceThreshold,
+        alwaysAsk: checked.alwaysAsk,
+      }
+    : { status: "invalid" };
+}
+
+// `privacy.md` with one value of its front matter set, everything else
+// as it was; null when the file is not valid against `topics`, before
+// or after: nothing is written over a file that is not.
+function withValue(
+  markdown: string,
+  topics: readonly string[],
+  key: "always_ask" | "confidence_threshold",
+  value: number | readonly string[],
+): string | null {
+  if (checkPrivacy(markdown, topics).status !== "ok") return null;
+  const match = frontMatter.exec(markdown);
+  if (match === null) return null;
+  const front = parseDocument(match[1] ?? "");
+  const node = front.get(key, true);
+  // A number replaces the scalar's value, so a comment on it stays.
+  if (typeof value === "number" && isScalar(node)) node.value = value;
+  else front.set(key, front.createNode(value));
+  const changed = `---\n${front.toString().replace(/\n$/, "")}\n---\n${markdown.slice(match[0].length)}`;
+  return checkPrivacy(changed, topics).status === "ok" ? changed : null;
+}
+
+/**
+ * `privacy.md` with `always_ask` set to `ask`, everything else as it
+ * was (ADR-0024: `kp privacy ask`, and the owner tool when a topic is
+ * renamed or removed). Null when the file is not valid, before or after.
+ */
+export function withAlwaysAsk(
+  markdown: string,
+  topics: readonly string[],
+  ask: readonly string[],
+): string | null {
+  return withValue(markdown, topics, "always_ask", ask);
+}
+
+/**
+ * `privacy.md` with `confidence_threshold` set (`kp privacy threshold`),
+ * everything else as it was. Null when the file or the value is not
+ * valid.
+ */
+export function withThreshold(
+  markdown: string,
+  topics: readonly string[],
+  threshold: number,
+): string | null {
+  return withValue(markdown, topics, "confidence_threshold", threshold);
 }
 
 /** The user settings of specification 1.4 that bound `recall`. */

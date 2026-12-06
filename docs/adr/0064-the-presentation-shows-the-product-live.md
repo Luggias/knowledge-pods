@@ -167,9 +167,15 @@ Superseded:
 ### Open points
 
 - How the second laptop reaches the Solid server over HTTPS (#149).
-  Community Solid Server serves HTTP by itself, and "The stand" says
-  neither which certificate stands in front of it nor under which name
-  the presenting machine is reached. Weighed, none chosen: a
+  "The stand" says neither which certificate the server shows nor under
+  which name the presenting machine is reached. The stand's scripts
+  (task A.5, `stand/`) are built on the first of the three below, so
+  that the stand can be rehearsed: Community Solid Server serves HTTPS
+  itself with a certificate from an authority made for the stand, whose
+  key is deleted once the certificate is signed, under the name macOS
+  announces in the local network; both laptops give Node that authority
+  (`NODE_EXTRA_CA_CERTS`), and nothing is installed in a system's
+  store. That is what is built, not what both of us chose. Weighed: a
   certificate from an authority of our own, installed on both laptops
   (nothing leaves our network; one more thing to install and to
   remove afterwards, and Node has to be told to trust it); a tunnel

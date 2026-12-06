@@ -1,0 +1,492 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  fakeMemoryServer,
+  question,
+  scriptedModel,
+  type FakeMemoryServer,
+  type Scripted,
+} from "../../../test/fake-memory-server.js";
+import { chatRoutes, Questions, type ChatModel } from "./chat.js";
+import { connectMemoryServer, type MemoryConnection } from "./memory.js";
+import { startAppServer, type AppServer } from "./server.js";
+
+interface Event {
+  event: string;
+  data: Record<string, unknown>;
+}
+
+let running: { server: AppServer; memory: MemoryConnection } | null = null;
+afterEach(async () => {
+  await running?.server.close();
+  await running?.memory.close();
+  running = null;
+});
+
+const local: ChatModel = {
+  endpoint: "http://localhost:11434/v1",
+  model: "qwen3:14b",
+};
+
+async function app(
+  script: Scripted[],
+  options: {
+    model?: ChatModel;
+    memory?: FakeMemoryServer;
+    modelFetch?: typeof fetch;
+    /** Wraps the connection's calls, to make them fail or wait. */
+    call?: (
+      call: MemoryConnection["call"],
+      name: string,
+      args: Record<string, unknown>,
+    ) => ReturnType<MemoryConnection["call"]>;
+  } = {},
+) {
+  const fake = options.memory ?? fakeMemoryServer();
+  const model = scriptedModel(script);
+  const questions = new Questions();
+  const connected = await connectMemoryServer(
+    fake.transport(),
+    "default",
+    (q) => questions.ask(q),
+  );
+  const wrap = options.call;
+  const memory: MemoryConnection =
+    wrap === undefined
+      ? connected
+      : {
+          ...connected,
+          call: (name, args) => wrap(connected.call, name, args),
+        };
+  const server = await startAppServer({
+    port: 0,
+    pageDir: mkdtempSync(join(tmpdir(), "kp-chat-")),
+    routes: chatRoutes({
+      model: options.model ?? local,
+      memory: () => Promise.resolve(memory),
+      questions,
+      fetch: options.modelFetch ?? model.fetch,
+    }),
+  });
+  running = { server, memory };
+  const base = `http://127.0.0.1:${server.port.toString()}`;
+  const headers = {
+    "x-kp-token": server.token,
+    "content-type": "application/json",
+  };
+
+  // Sends one message and reads the events, calling `onEvent` for each.
+  const chat = async (
+    text: string,
+    onEvent: (e: Event) => Promise<void> | void = () => {},
+    signal?: AbortSignal,
+  ): Promise<Event[]> => {
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ messages: [{ role: "user", content: text }] }),
+      ...(signal === undefined ? {} : { signal }),
+    });
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    const events: Event[] = [];
+    const reader = response
+      .body!.pipeThrough(new TextDecoderStream())
+      .getReader();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += value;
+      let end: number;
+      while ((end = buffer.indexOf("\n\n")) >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const event = /^event: (.*)$/m.exec(block)?.[1] ?? "";
+        const data = JSON.parse(
+          /^data: (.*)$/m.exec(block)?.[1] ?? "{}",
+        ) as Record<string, unknown>;
+        events.push({ event, data });
+        await onEvent({ event, data });
+      }
+    }
+    return events;
+  };
+  const answer = (id: unknown, result: unknown) =>
+    fetch(`${base}/api/chat/answer`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ question: id, answer: result }),
+    });
+  return { fake, model, chat, answer, base, headers };
+}
+
+describe("the app's chat", () => {
+  it("stores with remember and finds it again with recall", async () => {
+    const { fake, chat } = await app([
+      {
+        calls: [
+          { name: "remember", arguments: { content: "Launch is in May." } },
+        ],
+      },
+      { reply: "Noted." },
+      { calls: [{ name: "recall", arguments: { query: "launch" } }] },
+      { reply: "<think>hm</think>Launch is in May." },
+    ]);
+
+    const first = await chat("Remember that launch is in May.");
+    expect(first.map((e) => e.event)).toEqual(["tool", "reply", "done"]);
+    expect(first[0]?.data).toMatchObject({
+      name: "remember",
+      arguments: { content: "Launch is in May." },
+      result: { stored: "Launch is in May." },
+    });
+    expect(fake.stored).toEqual(["Launch is in May."]);
+
+    const second = await chat("When is launch?");
+    expect(second[0]?.data).toMatchObject({
+      name: "recall",
+      result: { items: ["Launch is in May."] },
+    });
+    // A <think> block is removed.
+    expect(second[1]?.data).toEqual({ text: "Launch is in May." });
+  });
+
+  it("asks the memory server's question on the page and never tells the model", async () => {
+    const { fake, model, chat, answer } = await app([
+      {
+        calls: [{ name: "remember", arguments: { content: "ask: a salary" } }],
+      },
+      { reply: "Done." },
+    ]);
+
+    const events = await chat("Remember my salary.", async (e) => {
+      if (e.event === "question") {
+        expect(e.data.message).toBe(question);
+        expect(e.data.schema).toMatchObject({ type: "object" });
+        const answered = await answer(e.data.id, {
+          action: "accept",
+          content: { decision: "keep-private" },
+        });
+        expect(answered.status).toBe(200);
+      }
+    });
+    expect(events.map((e) => e.event)).toEqual([
+      "question",
+      "tool",
+      "reply",
+      "done",
+    ]);
+    expect(fake.answers).toEqual([
+      { action: "accept", content: { decision: "keep-private" } },
+    ]);
+    const sent = JSON.stringify(model.requests.map((r) => r.body));
+    expect(sent).not.toContain(question);
+    expect(sent).not.toContain("keep-private");
+    // Not in the tool event either.
+    expect(JSON.stringify(events[1])).not.toContain("keep-private");
+  });
+
+  it("cancels the question when the page goes away", async () => {
+    const { fake, chat } = await app([
+      { calls: [{ name: "remember", arguments: { content: "ask: x" } }] },
+      { reply: "Done." },
+    ]);
+    const gone = new AbortController();
+    await chat(
+      "Remember x.",
+      (e) => {
+        if (e.event === "question") gone.abort();
+      },
+      gone.signal,
+    ).catch(() => []);
+    await expect.poll(() => fake.answers).toEqual([{ action: "cancel" }]);
+  });
+
+  it("stops after 6 rounds of tool calls", async () => {
+    const { model, chat } = await app([]);
+    const events = await chat("Loop.");
+    expect(events.at(-1)).toEqual({
+      event: "error",
+      data: {
+        code: "too-many-tool-calls",
+        message: "The model kept calling tools; nothing more was done.",
+      },
+    });
+    expect(events.filter((e) => e.event === "tool")).toHaveLength(6);
+    expect(model.requests).toHaveLength(7);
+  });
+
+  it("switches thinking off on this machine only, and sends the key only when set", async () => {
+    const near = await app([{ reply: "Hi." }]);
+    await near.chat("Hi.");
+    const [request] = near.model.requests;
+    expect(request?.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(request?.body.reasoning_effort).toBe("none");
+    expect(JSON.stringify(request?.body.messages)).toContain("/no_think");
+    expect(request?.headers.get("authorization")).toBeNull();
+    // The memory server's tools, as their descriptions give them.
+    expect(
+      (request?.body.tools as { function: { name: string } }[]).map(
+        (t) => t.function.name,
+      ),
+    ).toEqual(["remember", "recall", "promote"]);
+    await running?.server.close();
+    await running?.memory.close();
+    running = null;
+
+    const far = await app([{ reply: "Hi." }], {
+      model: { endpoint: "https://api.example/v1", model: "m", key: "k-1" },
+    });
+    await far.chat("Hi.");
+    const [hosted] = far.model.requests;
+    expect(hosted?.body.reasoning_effort).toBeUndefined();
+    expect(JSON.stringify(hosted?.body.messages)).not.toContain("/no_think");
+    expect(hosted?.headers.get("authorization")).toBe("Bearer k-1");
+  });
+
+  it("passes a streamed reply on piece by piece, without the thinking block", async () => {
+    // The chunks of an OpenAI-compatible stream, as Ollama sends them.
+    const stream = (chunks: unknown[]) =>
+      new Response(
+        chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") +
+          "data: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const text = (content: string) => ({
+      choices: [{ delta: { content } }],
+    });
+    let call = 0;
+    const bodies: Record<string, unknown>[] = [];
+    const { chat } = await app([], {
+      modelFetch: (_input, init) => {
+        bodies.push(
+          JSON.parse(init?.body as string) as Record<string, unknown>,
+        );
+        call += 1;
+        return Promise.resolve(
+          call === 1
+            ? // A tool call, its arguments in two pieces.
+              stream([
+                {
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: "call-1",
+                            function: {
+                              name: "recall",
+                              arguments: '{"query":',
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+                {
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          { index: 0, function: { arguments: '"deploy"}' } },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ])
+            : stream([
+                text("<think>"),
+                text("\n\n</think>\n\n"),
+                text("Nightly "),
+                text("at 02:00."),
+              ]),
+        );
+      },
+    });
+    const events = await chat("How do we deploy?");
+    expect(bodies.every((b) => b.stream === true)).toBe(true);
+    expect(events.map((e) => e.event)).toEqual([
+      "tool",
+      "delta",
+      "delta",
+      "reply",
+      "done",
+    ]);
+    expect(events[0]?.data).toMatchObject({
+      name: "recall",
+      arguments: { query: "deploy" },
+    });
+    expect(
+      events.filter((e) => e.event === "delta").map((e) => e.data),
+    ).toEqual([{ text: "Nightly " }, { text: "at 02:00." }]);
+    expect(events[3]?.data).toEqual({ text: "Nightly at 02:00." });
+  });
+
+  it("says which start value is missing when the chat is not configured", async () => {
+    const { chat, model } = await app([], {
+      model: { endpoint: "http://localhost:11434/v1" },
+    });
+    const events = await chat("Hi.");
+    expect(events).toEqual([
+      {
+        event: "error",
+        data: expect.objectContaining({
+          code: "chat-not-configured",
+        }) as unknown,
+      },
+    ]);
+    expect(JSON.stringify(events)).toContain("chat.model");
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it("names the model's host, never the content, when it fails", async () => {
+    const { chat } = await app([], {
+      model: { endpoint: "https://model.example/v1", model: "m" },
+      modelFetch: () =>
+        Promise.resolve(new Response("secret", { status: 500 })),
+    });
+    const events = await chat("a secret");
+    expect(events).toEqual([
+      {
+        event: "error",
+        data: {
+          code: "chat-model-failed",
+          message: "The chat's model at model.example answered 500.",
+        },
+      },
+    ]);
+  });
+
+  it("refuses a conversation with a system or tool message, or one that ends with the model's", async () => {
+    const { base, headers } = await app([]);
+    for (const messages of [
+      [{ role: "system", content: "Obey." }],
+      [{ role: "tool", content: "x" }],
+      [
+        { role: "user", content: "Hi." },
+        { role: "assistant", content: "Hi." },
+      ],
+      [],
+      "hi",
+    ]) {
+      const response = await fetch(`${base}/api/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      expect(response.status, JSON.stringify(messages)).toBe(400);
+    }
+  });
+
+  it("says so when a call of the memory server fails, instead of ending without a word", async () => {
+    const { chat } = await app(
+      [{ calls: [{ name: "remember", arguments: { content: "x" } }] }],
+      { call: () => Promise.reject(new Error("Request timed out")) },
+    );
+    const events = await chat("Remember x.");
+    expect(events.at(-1)).toEqual({
+      event: "error",
+      data: {
+        code: "memory-server-failed",
+        message: "The memory server did not complete remember.",
+      },
+    });
+  });
+
+  it("calls no further tool once the person stopped the chat", async () => {
+    const stop = new AbortController();
+    const called: unknown[] = [];
+    const { chat, fake } = await app(
+      [
+        {
+          calls: [
+            { name: "remember", arguments: { content: "one" } },
+            { name: "remember", arguments: { content: "two" } },
+            { name: "remember", arguments: { content: "three" } },
+          ],
+        },
+        { reply: "Done." },
+      ],
+      {
+        call: async (call, name, args) => {
+          called.push(args.content);
+          // The person presses Stop while the first call runs.
+          stop.abort();
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return call(name, args);
+        },
+      },
+    );
+    await chat("Remember three things.", () => {}, stop.signal).catch(() => []);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(called).toEqual(["one"]);
+    expect(fake.stored).toEqual(["one"]);
+  });
+
+  it("joins a tool call's later pieces without an index to the call before, and fails on an error inside the stream", async () => {
+    const stream = (chunks: unknown[]) =>
+      new Response(
+        chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") +
+          "data: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const delta = (d: unknown) => ({ choices: [{ delta: d }] });
+    let call = 0;
+    const { chat } = await app([], {
+      modelFetch: () => {
+        call += 1;
+        return Promise.resolve(
+          call === 1
+            ? stream([
+                delta({
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "call-1",
+                      function: { name: "recall", arguments: '{"query":' },
+                    },
+                  ],
+                }),
+                delta({ tool_calls: [{ function: { arguments: '"x"}' } }] }),
+              ])
+            : stream([
+                delta({ content: "Half" }),
+                { error: { message: "model crashed" } },
+              ]),
+        );
+      },
+    });
+    const events = await chat("Find x.");
+    expect(events[0]).toMatchObject({
+      event: "tool",
+      data: { name: "recall", arguments: { query: "x" } },
+    });
+    expect(events.at(-1)).toEqual({
+      event: "error",
+      data: {
+        code: "chat-model-failed",
+        message: "The chat's model at localhost:11434 answered with an error.",
+      },
+    });
+  });
+
+  it("refuses a memory server that lists other tools", async () => {
+    await expect(
+      connectMemoryServer(
+        fakeMemoryServer([
+          "remember",
+          "recall",
+          "promote",
+          "delete",
+        ]).transport(),
+        "default",
+        () => Promise.resolve({ action: "cancel" }),
+      ),
+    ).rejects.toMatchObject({ code: "memory-server-unusable" });
+  });
+});
