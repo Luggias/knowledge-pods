@@ -136,8 +136,8 @@
     "id": "q-20",
     "kind": "answerable",
     "facts": ["alex-042b"],
-    "question": "Does Alex eat meat?",
-    "answer": "No, Alex is vegetarian."
+    "question": "Which diet does Alex follow?",
+    "answer": "Alex is vegetarian."
   },
   {
     "id": "q-21",
