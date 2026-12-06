@@ -15,6 +15,7 @@ import { startMemoryServer } from "@knowledge-pods/memory-server";
 import {
   enterAgent,
   nameDefaultAgent,
+  setClassification,
   setUpPod,
 } from "@knowledge-pods/owner-tool";
 import type { Keychain } from "@knowledge-pods/signin";
@@ -59,6 +60,49 @@ function person(pod: string, name: string): Person {
 const owner = person("owner", markup.name);
 const reader = person("reader", "Jonas Gruber");
 
+// The classification of the owner's memory server, scripted like the
+// chat's model: the Pod's preferences name the same endpoint and model,
+// so that remember calls it (specification 1.4).
+const classification = {
+  endpoint: "http://127.0.0.1:9/v1",
+  model: "scripted-classifier",
+};
+const lisbon = "We fly to Lisbon in May.";
+const approvals = "A deploy needs two approvals.";
+
+// One fact without a topic, as a model answers that finds none: with a
+// new topic proposed for the trip, without one otherwise.
+const classify: typeof fetch = (_input, init) => {
+  const { messages } = JSON.parse(init?.body as string) as {
+    messages: { role: string; content: string }[];
+  };
+  const { content } = JSON.parse(messages.at(-1)?.content ?? "{}") as {
+    content: string;
+  };
+  const facts = [
+    {
+      content,
+      topic: null,
+      secondTopic: null,
+      proposedTopic: content === lisbon ? "travel" : null,
+      memoryType: "semantic",
+      sensitivity: "low",
+      confidence: 0.9,
+      aboutOtherPerson: false,
+      onwardSharing: "allowed",
+      tags: [],
+    },
+  ];
+  return Promise.resolve(
+    new Response(
+      JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ facts }) } }],
+      }),
+      { headers: { "content-type": "application/json" } },
+    ),
+  );
+};
+
 // What kp setup does for a person whose default agent exists: the Pod
 // set up, the agent entered and named in the profile, and a name.
 async function setUp(p: Person): Promise<void> {
@@ -84,6 +128,15 @@ _:p a solid:InsertDeletePatch ;
   solid:inserts { <#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(p.name)} . } .`,
     });
     expect(named.ok).toBe(true);
+    if (p === owner)
+      for (const key of ["endpoint", "model"] as const)
+        expect(
+          await setClassification(session.fetch, {
+            kp: p.kp,
+            key,
+            value: classification[key],
+          }),
+        ).toEqual({ status: "written" });
   } finally {
     await session.close();
   }
@@ -117,11 +170,12 @@ async function app(p: Person, script: Scripted[]): Promise<RunningApp> {
           pod: p.pod,
           agent: "default",
           credentials: "in-process",
-          classification: {},
+          classification: p === owner ? classification : {},
           chat: {},
           speech: {},
         },
         signIn: () => signedIn(p.agent),
+        ...(p === owner ? { classification: { fetch: classify } } : {}),
       }).then(async (memory) => {
         servers.push(memory);
         await memory.server.connect(server);
@@ -193,6 +247,10 @@ test("a message is remembered, shared after the review before the first reader, 
   const owners = await app(owner, [
     { calls: [{ name: "remember", arguments: { content: markup.item } }] },
     { reply: markup.reply },
+    { calls: [{ name: "remember", arguments: { content: lisbon } }] },
+    { reply: "Noted, in a new topic if you like." },
+    { calls: [{ name: "remember", arguments: { content: approvals } }] },
+    { reply: "Noted for the review." },
   ]);
   running.push(owners);
   const readers = await app(reader, [
@@ -256,16 +314,28 @@ test("a message is remembered, shared after the review before the first reader, 
   await poll(() => a.getByText(markup.reply).count()).toBe(1);
   await poll(() => a.locator(".memchip").count()).toBe(1);
 
-  // Without a classification model every memory waits without a topic
-  // (task 3.2): the Review gives it one.
+  // A memory for which the classification proposes a new topic: the
+  // chat offers to create it, and the memory goes there, with no review
+  // since nobody reads a new topic.
+  await a.getByLabel("Message").fill(`Remember: ${lisbon}`);
+  await a.getByRole("button", { name: "Send" }).click();
+  const proposal = a.getByRole("button", { name: "Create topic travel" });
+  await poll(() => proposal.count()).toBe(1);
+  await proposal.click();
+  await poll(() => a.getByText("Remembered in travel").count()).toBe(1);
+  await poll(() => proposal.count()).toBe(0);
+  await go(a, "Pod");
+  await poll(() => a.locator(".trow", { hasText: "travel" }).count()).toBe(1);
+
+  // The classification found no topic for the first memory: the Review
+  // gives it one. Nobody reads that topic, so choosing it files the
+  // memory there with no further question; it is not marked released,
+  // and the review before the first reader asks about it (specification
+  // 1.5, `kp item release`).
   await go(a, "Review");
   const loose = a.locator(".rcard", { hasText: "Nightly deploy" });
   await loose.getByRole("combobox", { name: "Choose a topic" }).click();
   await a.getByRole("option", { name: markup.label }).click();
-  // Included, it moves into its topic; nobody reads the topic yet, so it
-  // is not marked released and the review before the first reader asks
-  // about it (specification 1.5, `kp item release`).
-  await loose.getByRole("button", { name: "Include", exact: true }).click();
   await poll(() => loose.count()).toBe(0);
 
   // The topic always asks (privacy.md), so the review before the first
@@ -297,6 +367,22 @@ test("a message is remembered, shared after the review before the first reader, 
   await poll(() =>
     a.getByRole("button", { name: "Jonas Gruber" }).count(),
   ).toBe(1);
+
+  // The topic has a reader now: a memory given this topic in the Review
+  // still waits, with the reader shown, until the owner decides.
+  await go(a, "Chat");
+  await a.getByLabel("Message").fill(`Remember: ${approvals}`);
+  await a.getByRole("button", { name: "Send" }).click();
+  await poll(() => a.getByText("Noted for the review.").count()).toBe(1);
+  await go(a, "Review");
+  const held = a.locator(".rcard", { hasText: approvals });
+  await held.getByRole("combobox", { name: "Choose a topic" }).click();
+  await a.getByRole("option", { name: markup.label }).click();
+  await poll(() =>
+    held.getByRole("button", { name: "Include", exact: true }).count(),
+  ).toBe(1);
+  await held.getByRole("button", { name: "Keep private", exact: true }).click();
+  await poll(() => held.count()).toBe(0);
 
   // The reader's chat recalls it from the owner's Pod.
   await b.reload();

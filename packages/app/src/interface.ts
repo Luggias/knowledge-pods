@@ -237,13 +237,29 @@ const offered: Record<string, Offered> = {
     run: (ctx, args) =>
       itemMoveCommand(ctx, String(args.id), String(args.topic), undefined),
   },
+  // With `file`, the page's one step for a topic nobody reads: the
+  // owner chose the topic, so the item moves there at once, as `kp item
+  // release` moves it, not marked released. Whether somebody reads the
+  // topic is read here, never taken from the page: with a reader, a
+  // review before a first reader, or a list that cannot be read, the
+  // item waits for the owner's decision as without `file`.
   "item assign-topic": {
     args: {
       id: { type: "string", required: true },
       topic: { type: "string", required: true },
+      file: { type: "boolean" },
     },
-    run: (ctx, args) =>
-      itemAssignTopicCommand(ctx, String(args.id), String(args.topic)),
+    run: async (ctx, args) => {
+      const id = String(args.id);
+      const topic = String(args.topic);
+      const assigned = await itemAssignTopicCommand(ctx, id, topic);
+      if (args.file !== true) return assigned;
+      const read = await shareList(ctx, topic).catch(() => null);
+      const readers = (read?.result as { topics?: unknown[] } | undefined)
+        ?.topics;
+      if (!Array.isArray(readers) || readers.length > 0) return assigned;
+      return itemDecisionCommand(ctx, id, "release");
+    },
   },
   // The page's editor saves the whole text (ADR-0068).
   "item edit": {

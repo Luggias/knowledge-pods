@@ -80,6 +80,24 @@ function Reasons({ item, topic }: { item: Item; topic: string }) {
           text: "About someone else",
           title: "It says something about another person.",
         };
+      case "uncertain-classification":
+        return {
+          rule,
+          icon: Icon.info,
+          text: "Agent unsure",
+          title: "Your agent could not judge it reliably, so it asks you.",
+        };
+      // A rule this page does not know yet is still named: the list
+      // comes from the Pod's side and may grow.
+      default: {
+        const name: string = rule;
+        return {
+          rule: name,
+          icon: Icon.info,
+          text: name,
+          title: "A rule of your privacy settings holds it back.",
+        };
+      }
     }
   });
   return (
@@ -553,7 +571,11 @@ export function Review() {
           }))}
           onChange={(topic) =>
             void app
-              .run("item assign-topic", { id: i.identifier, topic })
+              .run("item assign-topic", {
+                id: i.identifier,
+                topic,
+                file: true,
+              })
               .then(() => app.refresh())
           }
         />

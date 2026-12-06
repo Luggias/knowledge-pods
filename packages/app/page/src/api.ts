@@ -229,7 +229,11 @@ export interface Item {
 }
 
 export type Rule =
-  "always-ask" | "sensitivity" | "confidence" | "about-other-person";
+  | "always-ask"
+  | "sensitivity"
+  | "confidence"
+  | "uncertain-classification"
+  | "about-other-person";
 
 export interface Pod {
   topics: Topic[];

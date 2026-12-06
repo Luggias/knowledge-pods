@@ -34,6 +34,11 @@ interface Chip {
   /** Found in another's Pod: their WebID, named when shown, so that a
    * contact list that arrives later still names them. */
   from?: string;
+  /**
+   * A memory held back without a topic for which the classification
+   * proposed a new one (specification 1.4): the person may create it.
+   */
+  propose?: { item: string; topic: string };
 }
 
 interface Question {
@@ -57,9 +62,11 @@ type Entry =
 let nextId = 0;
 
 interface Fact {
+  identifier?: string;
   content: string;
   topic: string | null;
   state: string;
+  proposedTopic?: string | null;
 }
 
 interface Recalled {
@@ -85,6 +92,13 @@ function chipsOf(
             content: f.content,
             owner: me,
             waiting: true,
+            // Only remember proposes, and only for a fact without a topic.
+            ...(name === "remember" &&
+            f.topic === null &&
+            typeof f.identifier === "string" &&
+            typeof f.proposedTopic === "string"
+              ? { propose: { item: f.identifier, topic: f.proposedTopic } }
+              : {}),
           }
         : {
             text: `${name === "promote" ? "Promoted" : "Remembered"} in ${labelOf(f.topic)}`,
@@ -113,8 +127,16 @@ function chipsOf(
   return [{ text: name }];
 }
 
-function ChipView({ chip }: { chip: Chip }) {
+function ChipView({
+  chip,
+  onCreate,
+}: {
+  chip: Chip;
+  /** Creates the proposed topic and files the memory there. */
+  onCreate: () => Promise<void>;
+}) {
   const app = useApp();
+  const [busy, setBusy] = useState(false);
   const text =
     chip.from === undefined
       ? chip.text
@@ -128,6 +150,21 @@ function ChipView({ chip }: { chip: Chip }) {
         <span className="content">{chip.content}</span>
       )}
       <span className="where">{text}</span>
+      {chip.propose !== undefined && (
+        <button
+          type="button"
+          className="propose"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void onCreate().finally(() => {
+              setBusy(false);
+            });
+          }}
+        >
+          Create topic {chip.propose.topic}
+        </button>
+      )}
     </span>
   );
 }
@@ -414,6 +451,50 @@ export function Chat() {
     }
   };
 
+  // The person takes the classification's proposal: the topic is added,
+  // unless it exists by now, and the memory filed there. Nobody reads a
+  // new topic, so no further question follows; if it has readers after
+  // all, the memory waits in the Review.
+  const createTopic = async (entry: number, index: number, chip: Chip) => {
+    if (chip.propose === undefined) return;
+    const { item, topic } = chip.propose;
+    if (!app.pod?.topics.some((t) => t.identifier === topic)) {
+      const added = await app.run("topic add", { id: topic });
+      if (!added.ok) return;
+    }
+    const filed = await app.run<{ status: string }>("item assign-topic", {
+      id: item,
+      topic,
+      file: true,
+    });
+    await app.refresh();
+    if (!filed.ok) return;
+    const waits = filed.body.status !== "released";
+    setEntries((list) =>
+      list.map((e) =>
+        e.kind !== "agent" || e.id !== entry
+          ? e
+          : {
+              ...e,
+              chips: e.chips.map((c, j) =>
+                j !== index
+                  ? c
+                  : {
+                      text: waits
+                        ? "Held back for review"
+                        : `Remembered in ${topic}`,
+                      ...(c.content === undefined
+                        ? {}
+                        : { content: c.content }),
+                      owner: c.owner ?? null,
+                      ...(waits ? { waiting: true } : {}),
+                    },
+              ),
+            },
+      ),
+    );
+  };
+
   return (
     <div className="chat">
       <div className="thread" ref={thread}>
@@ -449,7 +530,11 @@ export function Chat() {
                   {e.chips.length > 0 && (
                     <div className="chips">
                       {e.chips.map((c, j) => (
-                        <ChipView chip={c} key={j} />
+                        <ChipView
+                          chip={c}
+                          key={j}
+                          onCreate={() => createTopic(e.id, j, c)}
+                        />
                       ))}
                     </div>
                   )}

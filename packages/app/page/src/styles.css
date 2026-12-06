@@ -537,6 +537,20 @@ svg {
 .memchip.err .where {
   color: var(--danger);
 }
+.memchip .propose {
+  margin-right: -5px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.memchip .propose:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.memchip .propose:disabled {
+  opacity: 0.5;
+}
 .typing {
   display: inline-flex;
   gap: 4px;
