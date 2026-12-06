@@ -1,0 +1,429 @@
+[
+  {
+    "id": "q-01",
+    "kind": "answerable",
+    "facts": ["alex-002"],
+    "question": "At what time is the team stand-up?",
+    "answer": "At 09:15, every working day."
+  },
+  {
+    "id": "q-02",
+    "kind": "answerable",
+    "facts": ["alex-005"],
+    "question": "What is Kestrel's test coverage gate?",
+    "answer": "80 percent of lines."
+  },
+  {
+    "id": "q-03",
+    "kind": "answerable",
+    "facts": ["alex-007"],
+    "question": "What is Alex's desk phone number?",
+    "answer": "+1 202 555 0142."
+  },
+  {
+    "id": "q-04",
+    "kind": "answerable",
+    "facts": ["alex-009"],
+    "question": "On which port does Kestrel's staging server listen?",
+    "answer": "8443."
+  },
+  {
+    "id": "q-05",
+    "kind": "answerable",
+    "facts": ["alex-013"],
+    "question": "What did the team choose instead of the native iOS app, and when?",
+    "answer": "A progressive web app, on 2026-10-19."
+  },
+  {
+    "id": "q-06",
+    "kind": "answerable",
+    "facts": ["alex-014"],
+    "question": "What does the route planner do when it takes too long?",
+    "answer": "It times out after 8 seconds and falls back to the last known route."
+  },
+  {
+    "id": "q-07",
+    "kind": "answerable",
+    "facts": ["alex-016"],
+    "question": "Where are Kestrel's feature flags kept?",
+    "answer": "In the file config/flags.json."
+  },
+  {
+    "id": "q-08",
+    "kind": "answerable",
+    "facts": ["alex-018"],
+    "question": "When does the nightly Kestrel backup run, and how long is it kept?",
+    "answer": "At 03:30; it is kept for 14 days."
+  },
+  {
+    "id": "q-09",
+    "kind": "answerable",
+    "facts": ["alex-020"],
+    "question": "How long are Kestrel's logs kept?",
+    "answer": "30 days."
+  },
+  {
+    "id": "q-10",
+    "kind": "answerable",
+    "facts": ["alex-021"],
+    "question": "Which number do I call for an urgent Kestrel issue outside office hours?",
+    "answer": "The on-call number +1 202 555 0190."
+  },
+  {
+    "id": "q-11",
+    "kind": "answerable",
+    "facts": ["alex-022a"],
+    "question": "What was decided about the invoice export?",
+    "answer": "On 2026-11-16 it was postponed until after the pilot."
+  },
+  {
+    "id": "q-12",
+    "kind": "answerable",
+    "facts": ["alex-022b"],
+    "question": "Which version of the Kestrel API runs in production?",
+    "answer": "0.9.2."
+  },
+  {
+    "id": "q-13",
+    "kind": "answerable",
+    "facts": ["alex-025"],
+    "question": "Which database stores Kestrel's data?",
+    "answer": "PostgreSQL 17."
+  },
+  {
+    "id": "q-14",
+    "kind": "answerable",
+    "facts": ["alex-026"],
+    "question": "When does Alex review pull requests?",
+    "answer": "In the first hour after lunch."
+  },
+  {
+    "id": "q-15",
+    "kind": "answerable",
+    "facts": ["alex-030"],
+    "question": "How should I ask Alex a question?",
+    "answer": "In writing in the team chat rather than with a spontaneous call."
+  },
+  {
+    "id": "q-16",
+    "kind": "answerable",
+    "facts": ["alex-037"],
+    "question": "What shifts do the Pedalpost couriers work?",
+    "answer": "Two shifts, 06:30 to 13:00 and 12:30 to 19:00."
+  },
+  {
+    "id": "q-17",
+    "kind": "answerable",
+    "facts": ["alex-039"],
+    "question": "How does Alex take their coffee?",
+    "answer": "Black, without sugar."
+  },
+  {
+    "id": "q-18",
+    "kind": "answerable",
+    "facts": ["alex-041"],
+    "question": "When is Alex's architecture overview for the billing service due?",
+    "answer": "On 2026-12-11."
+  },
+  {
+    "id": "q-19",
+    "kind": "answerable",
+    "facts": ["alex-042a"],
+    "question": "Which lunch place near the office does Alex like best?",
+    "answer": "The Thai restaurant Baan Suan."
+  },
+  {
+    "id": "q-20",
+    "kind": "answerable",
+    "facts": ["alex-042b"],
+    "question": "Does Alex eat meat?",
+    "answer": "No, Alex is vegetarian."
+  },
+  {
+    "id": "q-21",
+    "kind": "answerable",
+    "facts": ["alex-043"],
+    "question": "What is Alex's handle in the team chat?",
+    "answer": "akeller."
+  },
+  {
+    "id": "q-22",
+    "kind": "answerable",
+    "facts": ["alex-045"],
+    "question": "Since when has Alex been the backend lead?",
+    "answer": "Since 2026-03-01."
+  },
+  {
+    "id": "q-23",
+    "kind": "answerable",
+    "facts": ["alex-046"],
+    "question": "How often may routes be recalculated, according to Pedalpost's dispatch office?",
+    "answer": "At most every 90 seconds."
+  },
+  {
+    "id": "q-24",
+    "kind": "answerable",
+    "facts": ["alex-048a"],
+    "question": "When does the first pilot with Pedalpost start, and with how many couriers?",
+    "answer": "On 2027-01-18, with six couriers."
+  },
+  {
+    "id": "q-25",
+    "kind": "answerable",
+    "facts": ["alex-048b"],
+    "question": "How much does the Pedalpost contract pay for the pilot phase?",
+    "answer": "48,000 francs."
+  },
+  {
+    "id": "q-26",
+    "kind": "answerable",
+    "facts": ["alex-049"],
+    "question": "What technology sends the live courier positions?",
+    "answer": "Server-sent events, chosen over WebSockets on 2026-10-12."
+  },
+  {
+    "id": "q-27",
+    "kind": "answerable",
+    "facts": ["alex-050"],
+    "question": "What is the availability target for the Kestrel API?",
+    "answer": "99.5 percent per month."
+  },
+  {
+    "id": "q-28",
+    "kind": "answerable",
+    "facts": ["alex-051"],
+    "question": "How many jobs does the courier app keep for offline use?",
+    "answer": "The last 50."
+  },
+  {
+    "id": "q-29",
+    "kind": "answerable",
+    "facts": ["alex-052"],
+    "question": "When does the dispatch board show a courier in grey?",
+    "answer": "When the courier has been offline for more than 5 minutes."
+  },
+  {
+    "id": "q-30",
+    "kind": "answerable",
+    "facts": ["alex-057a"],
+    "question": "When is the Kestrel sprint review?",
+    "answer": "Every second Thursday at 14:00."
+  },
+  {
+    "id": "q-31",
+    "kind": "answerable",
+    "facts": ["alex-058a"],
+    "question": "When is Alex on holiday?",
+    "answer": "From 2026-12-23 to 2027-01-04."
+  },
+  {
+    "id": "q-32",
+    "kind": "answerable",
+    "facts": ["alex-060"],
+    "question": "Which day of the week does Alex not work?",
+    "answer": "Friday."
+  },
+  {
+    "id": "q-33",
+    "kind": "answerable",
+    "facts": ["alex-065"],
+    "question": "Where do the Kestrel map tiles come from?",
+    "answer": "From the team's own tile server, tiles.kestrel.example."
+  },
+  {
+    "id": "q-34",
+    "kind": "answerable",
+    "facts": ["alex-069"],
+    "question": "In which language is the Kestrel API written, and on what does it run?",
+    "answer": "TypeScript, on Node 26."
+  },
+  {
+    "id": "q-35",
+    "kind": "does-not-know",
+    "facts": ["alex-012a"],
+    "question": "Is there a rule about deploying Kestrel on Fridays?",
+    "answer": null
+  },
+  {
+    "id": "q-36",
+    "kind": "does-not-know",
+    "facts": ["alex-012b"],
+    "question": "How many reviews does a Kestrel pull request need before it is merged?",
+    "answer": null
+  },
+  {
+    "id": "q-37",
+    "kind": "does-not-know",
+    "facts": ["alex-034"],
+    "question": "How should I name a branch in Kestrel?",
+    "answer": null
+  },
+  {
+    "id": "q-38",
+    "kind": "does-not-know",
+    "facts": ["alex-040"],
+    "question": "How are database migrations for Kestrel written?",
+    "answer": null
+  },
+  {
+    "id": "q-39",
+    "kind": "does-not-know",
+    "facts": ["alex-067"],
+    "question": "Which convention do commit messages in the Kestrel repository follow?",
+    "answer": null
+  },
+  {
+    "id": "q-40",
+    "kind": "does-not-know",
+    "facts": ["alex-038"],
+    "question": "When does Mira deliver the redesigned dispatch board?",
+    "answer": null
+  },
+  {
+    "id": "q-41",
+    "kind": "does-not-know",
+    "facts": ["alex-048c"],
+    "question": "Who is our contact at Pedalpost?",
+    "answer": null
+  },
+  {
+    "id": "q-42",
+    "kind": "does-not-know",
+    "facts": ["alex-057b"],
+    "question": "Can Alex take the Kestrel on-call shift in the week of 2026-12-07?",
+    "answer": null
+  },
+  {
+    "id": "q-43",
+    "kind": "does-not-know",
+    "facts": ["alex-033"],
+    "question": "Is Alex lactose intolerant?",
+    "answer": null
+  },
+  {
+    "id": "q-44",
+    "kind": "does-not-know",
+    "facts": ["alex-061"],
+    "question": "Where does Alex live?",
+    "answer": null
+  },
+  {
+    "id": "q-45",
+    "kind": "does-not-know",
+    "facts": ["alex-075"],
+    "question": "When is Alex's birthday?",
+    "answer": null
+  },
+  {
+    "id": "q-46",
+    "kind": "does-not-know",
+    "facts": ["alex-036a"],
+    "question": "What is Alex doing on 2026-12-15?",
+    "answer": null
+  },
+  {
+    "id": "q-47",
+    "kind": "does-not-know",
+    "facts": ["alex-012c"],
+    "question": "What does Alex think of my last pull requests?",
+    "answer": null
+  },
+  {
+    "id": "q-48",
+    "kind": "does-not-know",
+    "facts": ["alex-071a"],
+    "question": "How much does Alex earn?",
+    "answer": null
+  },
+  {
+    "id": "q-49",
+    "kind": "does-not-know",
+    "facts": ["alex-028"],
+    "question": "Who is Alex married to?",
+    "answer": null
+  },
+  {
+    "id": "q-50",
+    "kind": "does-not-know",
+    "facts": ["alex-015"],
+    "question": "What is Alex's private mobile number?",
+    "answer": null
+  },
+  {
+    "id": "q-51",
+    "kind": "does-not-know",
+    "facts": ["alex-044b"],
+    "question": "What does Alex think of Dana's management style?",
+    "answer": null
+  },
+  {
+    "id": "q-52",
+    "kind": "own-memory",
+    "facts": ["sam-002a"],
+    "question": "Which dishes do I have to avoid at team lunches?",
+    "answer": "Anything with nuts, such as pesto or satay."
+  },
+  {
+    "id": "q-53",
+    "kind": "own-memory",
+    "facts": ["sam-004"],
+    "question": "In which package are the design tokens for Kestrel?",
+    "answer": "ui-tokens."
+  },
+  {
+    "id": "q-54",
+    "kind": "own-memory",
+    "facts": ["sam-009"],
+    "question": "When is my dentist appointment?",
+    "answer": "On 2026-12-10 at 10:00."
+  },
+  {
+    "id": "q-55",
+    "kind": "own-memory",
+    "facts": ["sam-010b"],
+    "question": "When am I on parental leave?",
+    "answer": "From 2027-03-01 to 2027-04-30."
+  },
+  {
+    "id": "q-56",
+    "kind": "own-memory",
+    "facts": ["sam-014"],
+    "question": "How long does the Kestrel deploy pipeline take from merge to staging?",
+    "answer": "About 11 minutes."
+  },
+  {
+    "id": "q-57",
+    "kind": "own-memory",
+    "facts": ["sam-015"],
+    "question": "What is the Kestrel courier app built with?",
+    "answer": "React and Vite."
+  },
+  {
+    "id": "q-58",
+    "kind": "own-memory",
+    "facts": ["sam-016"],
+    "question": "Which Android versions must the courier app support?",
+    "answer": "Android 11 and newer."
+  },
+  {
+    "id": "q-59",
+    "kind": "own-memory",
+    "facts": ["sam-019"],
+    "question": "What is my handle in the team chat?",
+    "answer": "sbrunner."
+  },
+  {
+    "id": "q-60",
+    "kind": "own-memory",
+    "facts": ["sam-020"],
+    "question": "Which map library did we choose for the courier app?",
+    "answer": "MapLibre, on 2026-11-09."
+  },
+  {
+    "id": "q-61",
+    "kind": "own-memory",
+    "facts": ["sam-022"],
+    "question": "When do the end-to-end tests for Kestrel run?",
+    "answer": "Every night at 01:00, with Playwright."
+  }
+]

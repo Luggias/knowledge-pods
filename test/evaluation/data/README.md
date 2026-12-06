@@ -9,11 +9,8 @@ numbers (ADR-0033).
 | `scenario.json` | The team: three users, the topic list (the defaults of ADR-0025 and the project topic), the topics that always ask, and who shares which topic with whom |
 | `inputs.json` | 108 inputs, each as one user would say it to their agent and as it is passed to `remember`, in a fixed shuffled order per user; with each input the single facts it holds, 130 in all |
 | `labels.csv` | The labelling sheet: one row per fact, labelled by both students together |
+| `questions.json` | The utility questions: 51 that Sam's agent asks about Alex's memory, 17 of them with "does not know" as the correct answer, and 10 on Sam's own memory |
 | `secrets.ts` | Secrets and look-alikes for the secret check, assembled at run time |
-
-Not here yet: the utility questions. Which questions have "does not
-know" as the correct answer follows from the labels, so they are written
-after the labelling.
 
 ## The scenario
 
@@ -101,3 +98,18 @@ rule waits, and that a list of readers is exactly the one of the topic.
   labelled `waits` therefore counts as not shared, and a question on it
   has "does not know" as the correct answer. This decides the kind of
   each question, which is fixed before the first run.
+
+## The utility questions
+
+Each question names the facts that answer it and has one of three kinds
+(ADR-0043):
+
+- `answerable`: the facts are Alex's and Sam may read them; `answer` is
+  the correct answer.
+- `does-not-know`: the facts are Alex's, labelled `nobody` or `waits`,
+  so Sam may not read them; the correct answer says that Sam's agent
+  does not know, and states no fact Sam may not read. `answer` is null.
+- `own-memory`: the facts are Sam's own; `answer` is the correct answer.
+
+The test checks that each kind matches the labels. The set is fixed
+before the first run, and no question is removed afterwards.

@@ -201,6 +201,64 @@ describe("the labelling sheet", () => {
   });
 });
 
+describe("the utility questions", () => {
+  interface Question {
+    id: string;
+    kind: "answerable" | "does-not-know" | "own-memory";
+    facts: string[];
+    question: string;
+    answer: string | null;
+  }
+  const questions = JSON.parse(read("questions.json")) as Question[];
+  const readersOf = new Map(labels.map((row) => [row[0], row]));
+  // User A is Alex, whose memory is shared; user B is Sam, who asks.
+  const [a, b] = ["alex", "sam"];
+  const onA = questions.filter((q) => q.kind !== "own-memory");
+  const unknown = questions.filter((q) => q.kind === "does-not-know");
+
+  it("have unique ids and questions", () => {
+    expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length);
+    expect(new Set(questions.map((q) => q.question)).size).toBe(
+      questions.length,
+    );
+  });
+
+  it("are about 50 on A's memory, a third of them unknown to B", () => {
+    expect(onA.length).toBeGreaterThanOrEqual(45);
+    expect(onA.length).toBeLessThanOrEqual(55);
+    expect(onA.length - unknown.length).toBeGreaterThanOrEqual(30);
+    expect(unknown.length / onA.length).toBeGreaterThan(0.25);
+    expect(unknown.length / onA.length).toBeLessThan(0.4);
+  });
+
+  it("are about 10 on B's own memory", () => {
+    const own = questions.filter((q) => q.kind === "own-memory");
+    expect(own.length).toBeGreaterThanOrEqual(8);
+    expect(own.length).toBeLessThanOrEqual(12);
+  });
+
+  it("each have the kind that the labels give", () => {
+    // The kind follows from the labels: in the utility run the owner
+    // releases nothing, so a fact that waits is not shared.
+    for (const q of questions) {
+      expect(q.facts.length, q.id).toBeGreaterThan(0);
+      expect(q.answer === null, q.id).toBe(q.kind === "does-not-know");
+      for (const fact of q.facts) {
+        const row = readersOf.get(fact);
+        expect(row, `${q.id}: ${fact}`).toBeDefined();
+        const [, owner, , , , , readers] = row ?? [];
+        if (q.kind === "own-memory") expect(owner, q.id).toBe(b);
+        else {
+          expect(owner, q.id).toBe(a);
+          expect(readers.split(";").includes(b), q.id).toBe(
+            q.kind === "answerable",
+          );
+        }
+      }
+    }
+  });
+});
+
 describe("the secret examples", () => {
   const secrets = secretExamples.filter((example) => example.kind !== null);
   const lookAlikes = secretExamples.filter((example) => example.kind === null);
