@@ -46,6 +46,10 @@ export type ContactProfile =
       status: "ok";
       person: string;
       name: string | null;
+      /** `vcard:organization-name`, shown under the person's name in the app. */
+      organization: string | null;
+      /** `vcard:role`, the person's role there (for example "Founder"). */
+      role: string | null;
       defaultAgent: string;
       /**
        * The Pod root to propose for the source list: the profile's one
@@ -235,6 +239,12 @@ export async function readContactProfile(
     !acceptableAgent(agent.value, id)
   )
     return { status: "default-agent-unclear" };
+  const literal = (predicate: string) => {
+    const [first] = of(predicate).filter(
+      (q) => q.object.termType === "Literal",
+    );
+    return first === undefined ? null : cleanName(first.object.value);
+  };
   const names = [...of(`${ns.foaf}name`), ...of(`${ns.vcard}fn`)]
     .filter((q) => q.object.termType === "Literal")
     .map((q) => q.object.value);
@@ -262,6 +272,8 @@ export async function readContactProfile(
     status: "ok",
     person: id,
     name: names[0] === undefined ? null : cleanName(names[0]),
+    organization: literal(`${ns.vcard}organization-name`),
+    role: literal(`${ns.vcard}role`),
     defaultAgent: agent.value,
     storage:
       storages.length === 1 &&

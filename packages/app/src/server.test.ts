@@ -168,7 +168,7 @@ describe("the app's server", () => {
     ];
     for (const answer of answers) {
       expect(answer.headers["content-security-policy"]).toBe(
-        "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       );
       expect(answer.headers["x-content-type-options"]).toBe("nosniff");
       expect(answer.headers["referrer-policy"]).toBe("no-referrer");

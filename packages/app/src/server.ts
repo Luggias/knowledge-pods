@@ -39,6 +39,8 @@ export interface AppServerOptions {
   /** The built page's folder. */
   pageDir: string;
   routes: Record<string, Route>;
+  /** A larger body than 1 MiB for a route, by `"<METHOD> <path>"`. */
+  bodyLimits?: Record<string, number>;
 }
 
 export interface AppServer {
@@ -54,10 +56,12 @@ export interface AppServer {
 const host = "127.0.0.1";
 const maxBody = 1024 * 1024;
 
-// On every answer (specification of the app).
+// On every answer (specification of the app). Styles may be inline:
+// the composer's effects write <style> elements with per-instance names,
+// so no hash fits them; scripts stay limited to the page's own files.
 const baseHeaders = {
   "content-security-policy":
-    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
 };
@@ -143,14 +147,17 @@ async function stream(response: ServerResponse, answer: StreamAnswer) {
   }
 }
 
-// The body, at most `maxBody` bytes; null when it is larger.
-async function readBody(request: IncomingMessage): Promise<string | null> {
+// The body, at most `limit` bytes; null when it is larger.
+async function readBody(
+  request: IncomingMessage,
+  limit: number,
+): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > maxBody) return null;
+    if (size > limit) return null;
     chunks.push(buffer);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -174,7 +181,8 @@ export async function startAppServer(
     const given = request.headers["x-kp-token"];
     if (!sameToken(typeof given === "string" ? given : undefined, token))
       return sendJson(response, 401, error("token", "No valid token."));
-    const route = options.routes[`${request.method ?? ""} ${path}`];
+    const name = `${request.method ?? ""} ${path}`;
+    const route = options.routes[name];
     if (route === undefined)
       return sendJson(response, 404, error("not-found", "No such request."));
     let body: unknown = null;
@@ -186,7 +194,10 @@ export async function startAppServer(
           415,
           error("json-only", "The interface takes JSON only."),
         );
-      const text = await readBody(request);
+      const text = await readBody(
+        request,
+        options.bodyLimits?.[name] ?? maxBody,
+      );
       if (text === null)
         return sendJson(
           response,

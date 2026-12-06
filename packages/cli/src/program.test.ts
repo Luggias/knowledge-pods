@@ -1226,6 +1226,7 @@ test("kp config show names every start value and where it comes from", async () 
     ["classification.model", "file"],
     ["chat.endpoint", "missing"],
     ["chat.model", "missing"],
+    ["speech.endpoint", "missing"],
     ["machine", "missing"],
     ["KP_CLASSIFICATION_KEY", "variable"],
     ["KP_CHAT_KEY", "missing"],
@@ -1870,6 +1871,7 @@ test("kp contact add without a terminal needs the default agent the owner checke
       person: amelia.webId,
       defaultAgent: amelia.agent,
       handle: "amelia",
+      pod: amelia.pod,
     },
   });
   // Quoted, so that what a profile names cannot be read by a shell, and
@@ -2762,6 +2764,44 @@ async function withApp(h: Harness, body: (call: Call) => Promise<void>) {
   if (outcome.failed !== undefined) throw outcome.failed;
 }
 
+test("POST /api/logout deletes the owner's credentials from the keychain, as kp owner logout does, and stops the app", async () => {
+  const h = await ownerWithPod();
+  const credentials = stored(h);
+  const port = await freePort();
+  h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
+  const seen: { status?: number; body?: unknown } = {};
+  // Stopped only by the logout: this never resolves by itself.
+  h.deps.untilStopped = async () => {
+    const line = h.err.findLast((l) => l.startsWith("The app runs at ")) ?? "";
+    const token = new URL(line.slice("The app runs at ".length)).hash.slice(
+      "#token=".length,
+    );
+    const response = await fetch(
+      `http://127.0.0.1:${port.toString()}/api/logout`,
+      {
+        method: "POST",
+        headers: { "x-kp-token": token, "content-type": "application/json" },
+        body: "{}",
+      },
+    );
+    seen.status = response.status;
+    seen.body = await response.json();
+    await new Promise<never>(() => {});
+  };
+
+  expect(
+    await run(["app", "--port", port.toString(), "--no-open"], h.deps),
+  ).toBe(0);
+  expect(seen).toEqual({
+    status: 200,
+    body: { webId: member.webId, revoked: false },
+  });
+  expect(h.keychain.get(member.webId)).toBeUndefined();
+  expect(h.err).toContain("Signed out.");
+  await expect(fetch(`http://127.0.0.1:${port.toString()}/`)).rejects.toThrow();
+  await revoke(credentials);
+});
+
 test("the app runs share add and item release as the command line does, a decision needed included", async () => {
   const { h } = await ownerWithContact({ interactive: false });
   const id = await itemIn(h, "food");
@@ -2852,6 +2892,8 @@ test("the app adds a contact, and answers a failure with the command line's code
       body: {
         webId: member.webId,
         name: null,
+        organization: null,
+        role: null,
         pod: podOf(h).replace(/\/?$/, "/"),
         defaultAgent: null,
         chat: { configured: false, local: false },
@@ -2926,6 +2968,8 @@ interface Listed {
   memoryType: string;
   state: string;
   content: string;
+  generatedAtTime: string;
+  attributedTo: string;
 }
 
 test("kp item list lists the valid items with topic, type, state and the first 80 characters, never a superseded one", async () => {
@@ -2966,6 +3010,8 @@ test("kp item list lists the valid items with topic, type, state and the first 8
     memoryType: "semantic",
     state: "stored",
     content: "x".repeat(80),
+    generatedAtTime: "2026-11-29T10:00:00Z",
+    attributedTo: member.webId,
   });
   expect(byId.get(waiting)).toMatchObject({ topic: "food", state: "waiting" });
   expect(byId.get(declined)).toMatchObject({ state: "declined" });
@@ -3173,11 +3219,23 @@ test("kp agent list names the default agent with its WebID and whether its crede
   }
 });
 
-test("GET /api/pod gives what kp topic list, kp share list and kp item list give", async () => {
+test("GET /api/pod gives what kp topic list, kp share list and kp item list give, each item's content in full with the rules it meets", async () => {
   const { h } = await ownerWithContact({ interactive: false });
+  const full = "y".repeat(100);
   const id = await itemIn(h, "work", {
     sensitivity: "low",
-    fields: { topic: "work" },
+    fields: { topic: "work", content: full },
+  });
+  // Waits in health, which always asks (ADR-0025), and meets three more.
+  const waits = await itemIn(h, "health", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: {
+      topic: "health",
+      confidence: 0.5,
+      aboutOtherPerson: true,
+      "prov:generatedAtTime": "2026-11-28T10:00:00Z",
+    },
   });
   expect(
     await run(
@@ -3192,13 +3250,95 @@ test("GET /api/pod gives what kp topic list, kp share list and kp item list give
   const expected = {
     topics: (await json(["topic", "list"])).topics,
     sharing: (await json(["share", "list"])).topics,
-    items: (await json(["item", "list"])).items,
+    // The Pod view searches and shows the whole text, not the first 80
+    // characters the command line prints.
+    // The Review says why an item waits: the rules of ADR-0014.
+    items: ((await json(["item", "list"])).items as Listed[]).map((i) =>
+      i.identifier === id
+        ? {
+            ...i,
+            content: full,
+            sensitivity: "low",
+            confidence: 0.9,
+            rules: [],
+          }
+        : {
+            ...i,
+            sensitivity: "high",
+            confidence: 0.5,
+            rules: [
+              "always-ask",
+              "sensitivity",
+              "confidence",
+              "about-other-person",
+            ],
+          },
+    ),
   };
   await withApp(h, async (call) => {
     const pod = await call("/api/pod");
     expect(pod).toEqual({ status: 200, body: expected });
     expect(JSON.stringify(pod.body)).toContain(id);
+    expect(JSON.stringify(pod.body)).toContain(waits);
   });
+  await revoke(stored(h));
+});
+
+test("POST /api/command agent list gives the agents as kp agent list does, its credentials file read when the app starts", async () => {
+  const h = await ownerWithPod({ answers: [email, password] });
+  expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+  expect(await run(["agent", "list", "--json"], h.deps)).toBe(0);
+  const listed = lastJson(h) as {
+    agents: { webId: string; credentialsValid: boolean }[];
+  };
+  try {
+    expect(listed.agents).toHaveLength(1);
+    expect(listed.agents[0]?.credentialsValid).toBe(true);
+    await withApp(h, async (call) => {
+      expect(
+        await call("/api/command", { command: ["agent", "list"] }),
+      ).toEqual({ status: 200, body: listed });
+    });
+  } finally {
+    for (const a of listed.agents) await forgetDefaultAgent(a.webId);
+  }
+  await revoke(stored(h));
+});
+
+test("GET /api/privacy-template gives the free text kp init writes below the front matter, which is valid", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  await withApp(h, async (call) => {
+    const template = await call("/api/privacy-template");
+    const shown = await call("/api/command", {
+      command: ["privacy", "show"],
+    });
+    const content = (shown.body as { content: string }).content;
+    const body = (template.body as { content: string }).content;
+    expect(template.status).toBe(200);
+    expect(content.endsWith(body)).toBe(true);
+    for (const heading of ["My data", "People", "Contexts", "In general"])
+      expect(body).toContain(`\n## ${heading}\n`);
+    expect(shown.body).toMatchObject({ valid: true });
+  });
+  await revoke(stored(h));
+});
+
+test("POST /api/command runs item edit with the page's whole text", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  await withApp(h, async (call) => {
+    const edited = await call("/api/command", {
+      command: ["item", "edit"],
+      args: { id, text: "- nuts\n- shellfish" },
+    });
+    expect(edited).toMatchObject({
+      status: 200,
+      body: { status: "edited", replaces: id, state: "stored" },
+    });
+  });
+  expect((await listed(h)).map((i) => i.content)).toEqual([
+    "- nuts\n- shellfish",
+  ]);
   await revoke(stored(h));
 });
 
@@ -3349,6 +3489,144 @@ test("kp item withdraw marks an item withdrawn, and the version before it is val
     valid: false,
     item: { invalidatedAt: expect.any(String) as unknown },
   });
+  await revoke(stored(h));
+});
+
+// An agent's WebID, so that an edit by the owner shows in the provenance.
+const agentWebId = "https://agents.example/claude-code#me";
+
+test("kp item edit writes a new version by the owner that supersedes the old one, which stays unchanged", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const old = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: {
+      "prov:wasAttributedTo": agentWebId,
+      tags: ["diet"],
+      subject: member.webId,
+    },
+  });
+  expect(
+    await run(
+      ["item", "edit", old, "An allergy to **nuts**.", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const done = lastJson(h) as { identifier: string };
+  expect(done).toEqual({
+    status: "edited",
+    identifier: expect.stringMatching(/^urn:uuid:/) as unknown,
+    replaces: old,
+    state: "stored",
+  });
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([done.identifier]);
+  expect(await run(["item", "show", done.identifier, "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toMatchObject({
+    valid: true,
+    item: {
+      content: "An allergy to **nuts**.",
+      topic: "food",
+      memoryType: "semantic",
+      tags: ["diet"],
+      subject: member.webId,
+      sensitivity: "low",
+      confidence: 1,
+      supersedes: old,
+      "prov:wasAttributedTo": member.webId,
+    },
+  });
+  expect(await run(["item", "show", old, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    valid: false,
+    item: { content: "An allergy.", "prov:wasAttributedTo": agentWebId },
+  });
+
+  // The old version is replaced: it is not edited again.
+  expect(await run(["item", "edit", old, "Again.", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "item-not-valid" } });
+  await revoke(stored(h));
+});
+
+test("kp item edit keeps the release of a released item and the wait of a waiting one", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const released = await itemIn(h, "work", {
+    sensitivity: "low",
+    fields: { topic: "work", releasedAt: "2026-11-30T10:00:00Z" },
+  });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+  });
+  expect(await run(["item", "edit", released, "Now.", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toMatchObject({ state: "released" });
+  expect(await run(["item", "edit", waiting, "Later.", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toMatchObject({ state: "waiting" });
+  const items = await listed(h);
+  expect(items.map((i) => [i.content, i.state]).sort()).toEqual([
+    ["Later.", "waiting"],
+    ["Now.", "released"],
+  ]);
+  await revoke(stored(h));
+});
+
+test("kp item edit corrects an episodic item by adding the new one and withdrawing the old, and reads the text from a file", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const old = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { memoryType: "episodic", occurredAt: "2026-11-20T09:00:00Z" },
+  });
+  h.files.set("/tmp/memory.md", "We ate at *Lina's*.\n");
+  expect(
+    await run(
+      ["item", "edit", old, "--file", "/tmp/memory.md", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const done = lastJson(h) as { identifier: string };
+  expect(await run(["item", "show", done.identifier, "--json"], h.deps)).toBe(
+    0,
+  );
+  const shown = lastJson(h) as { item: Record<string, unknown> };
+  expect(shown.item).toMatchObject({
+    content: "We ate at *Lina's*.\n",
+    memoryType: "episodic",
+    occurredAt: "2026-11-20T09:00:00Z",
+  });
+  expect(shown.item.supersedes).toBeUndefined();
+  expect(await run(["item", "show", old, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    item: { invalidatedAt: expect.any(String) as unknown },
+  });
+
+  // A withdrawn item is not edited; text and file are not both given.
+  expect(await run(["item", "edit", old, "Again.", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "item-not-valid" } });
+  expect(
+    await run(
+      [
+        "item",
+        "edit",
+        done.identifier,
+        "x",
+        "--file",
+        "/tmp/memory.md",
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(
+    await run(
+      ["item", "edit", done.identifier, "--file", "/tmp/none.md", "--json"],
+      h.deps,
+    ),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "file-unreadable" } });
   await revoke(stored(h));
 });
 

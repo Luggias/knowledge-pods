@@ -15,6 +15,7 @@ import {
   remove,
   parseTopicList,
   read,
+  rulesMet,
   validItems,
   withAlwaysAsk,
   withThreshold,
@@ -36,6 +37,8 @@ import {
 } from "./contacts.js";
 import {
   assignTopicById,
+  editById,
+  findItem,
   isOwnersTopic,
   keepPrivateById,
   moveById,
@@ -58,6 +61,7 @@ import { stopped } from "./stops.js";
 import {
   completeStopped,
   contactReads,
+  privacyOf,
   shareAdd,
   shareRemove,
   topicHasReader,
@@ -355,6 +359,8 @@ async function addToAddressBook(
           person: shown.person,
           defaultAgent: shown.defaultAgent,
           handle: proposed,
+          // The Pod root to propose for the source list (`--pod`).
+          pod: shown.storage,
         },
       );
     if (options.handle === undefined) {
@@ -1679,12 +1685,19 @@ export interface ItemListFilter {
   declined?: boolean;
   invalid?: boolean;
   topic?: string;
+  /**
+   * For the app's Pod view and Review; no flag of the command: the whole
+   * content, and for an item in a topic the rules of ADR-0014 it meets
+   * with its sensitivity and confidence, so the Review can say why it
+   * waits.
+   */
+  full?: boolean;
 }
 
 /**
  * `kp item list` (specification 1.5, "Items"): the valid items
- * (ADR-0016) with identifier, topic, type, state and the first 80
- * characters, newest first; or, with `invalid`, the documents that fail
+ * (ADR-0016) with identifier, topic, type, state, the first 80
+ * characters, when and by whom it was written, newest first; or, with `invalid`, the documents that fail
  * a check of specification 1.1 with the error of the first that fails.
  */
 export async function itemList(
@@ -1717,15 +1730,36 @@ export async function itemList(
       },
       exit: 0,
     };
+  const privacy =
+    filter.full === true ? await privacyOf(ctx.fetch, ctx.kp) : null;
   const items = validItems(oncePerIdentifier(validOf(documents), new Map()))
     .sort((a, b) => itemDate(b.item).localeCompare(itemDate(a.item)))
-    .map((entry) => ({
-      identifier: entry.item.identifier,
-      topic: shownTopic(entry),
-      memoryType: entry.item.memoryType,
-      state: stateOf(entry),
-      content: [...entry.item.content].slice(0, 80).join(""),
-    }))
+    .map((entry) => {
+      const topic = shownTopic(entry);
+      const listed = {
+        identifier: entry.item.identifier,
+        topic,
+        memoryType: entry.item.memoryType,
+        state: stateOf(entry),
+        content:
+          privacy !== null
+            ? entry.item.content
+            : [...entry.item.content].slice(0, 80).join(""),
+        generatedAtTime: entry.item["prov:generatedAtTime"],
+        attributedTo: entry.item["prov:wasAttributedTo"],
+      };
+      return privacy === null
+        ? listed
+        : {
+            ...listed,
+            sensitivity: entry.item.sensitivity,
+            confidence: entry.item.confidence,
+            rules:
+              topic === null
+                ? []
+                : rulesMet(entry.item, topic, privacy, ctx.owner),
+          };
+    })
     .filter(
       (i) =>
         (filter.waiting !== true || i.state === "waiting") &&
@@ -2105,6 +2139,45 @@ export async function itemWithdrawCommand(
     `Withdrew ${identifier}: it is kept as an earlier version and no longer used.`,
   );
   return { result: { status: "withdrawn", identifier }, exit: 0 };
+}
+
+/**
+ * `kp item edit <id> (<text> | --file <path>)` (specification 1.5,
+ * "Items"; ADR-0070): a new version of a valid item with new text, by
+ * the owner. A withdrawn or replaced item is refused: the edit goes to
+ * the version that holds.
+ */
+export async function itemEditCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  content: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  if (content.trim() === "")
+    throw new CommandError("usage", "Give the item's new text.", 2);
+  await placeReady(ctx.fetch, ctx.kp);
+  const valid = validItems(
+    oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
+  );
+  const done = valid.some((e) => e.item.identifier === identifier)
+    ? await editById(ctx.fetch, ctx.kp, identifier, content, ctx.owner)
+    : await findItem(ctx.fetch, ctx.kp, identifier);
+  if (done.status === "ok")
+    throw new CommandError(
+      "item-not-valid",
+      `${identifier} is no longer valid; edit the version that replaced it.`,
+    );
+  if (done.status !== "edited") throw itemRefusal(identifier, done);
+  ctx.report(`Saved the new version ${done.identifier}.`);
+  return {
+    result: {
+      status: "edited",
+      identifier: done.identifier,
+      replaces: identifier,
+      state: done.state,
+    },
+    exit: 0,
+  };
 }
 
 /** How `kp item delete` is confirmed: asked in a terminal, or repeated by a flag. */

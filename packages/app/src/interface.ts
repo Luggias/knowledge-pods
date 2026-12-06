@@ -4,6 +4,7 @@
 // at a time; the reads run beside them. A command that needs a decision
 // answers `decision-needed`, as without a terminal.
 import {
+  agentList,
   checkContactOptions,
   checkItemIdentifier,
   CommandError,
@@ -12,6 +13,7 @@ import {
   contactRemoveCommand,
   privacyAskCommand,
   privacyShow,
+  privacyTemplateBody,
   privacyThresholdCommand,
   privacyWrite,
   contactProfile,
@@ -20,6 +22,7 @@ import {
   itemDeleteCommand,
   itemList,
   itemMoveCommand,
+  itemEditCommand,
   itemWithdrawCommand,
   notAWebId,
   ownPodOf,
@@ -52,6 +55,11 @@ export interface InterfaceContext {
   publicFetch: typeof fetch;
   /** The chat's model, for whether it is configured. */
   chat: ChatModel;
+  /**
+   * The WebID in the default agent's credentials file on this machine,
+   * read when the app starts, as `kp agent list` reads it; null without.
+   */
+  localAgent: string | null;
 }
 
 type Args = Record<string, string | boolean>;
@@ -117,6 +125,10 @@ const offered: Record<string, Offered> = {
     },
   },
   "contact list": { args: {}, run: (ctx) => contactList(ctx) },
+  "agent list": {
+    args: {},
+    run: (ctx, _args, c) => agentList(ctx, c.localAgent),
+  },
   "contact remove": {
     args: { handle: { type: "string", required: true } },
     run: (ctx, args) => contactRemoveCommand(ctx, String(args.handle)),
@@ -228,6 +240,15 @@ const offered: Record<string, Offered> = {
     },
     run: (ctx, args) =>
       itemAssignTopicCommand(ctx, String(args.id), String(args.topic)),
+  },
+  // The page's editor saves the whole text (ADR-0068).
+  "item edit": {
+    args: {
+      id: { type: "string", required: true },
+      text: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      itemEditCommand(ctx, String(args.id), String(args.text)),
   },
   "item withdraw": {
     args: { id: { type: "string", required: true } },
@@ -352,6 +373,8 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
         body: {
           webId: c.owner,
           name: me?.name ?? null,
+          organization: me?.organization ?? null,
+          role: me?.role ?? null,
           pod: own.pod,
           defaultAgent: me?.defaultAgent ?? null,
           chat: {
@@ -377,7 +400,7 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
         const [topics, sharing, items] = await Promise.all([
           topicList(ctx),
           shareList(ctx),
-          itemList(ctx, {}),
+          itemList(ctx, { full: true }),
         ]);
         return {
           status: 200,
@@ -391,6 +414,14 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
         return failure(error);
       }
     },
+    // The free text of the template `kp init` writes, for a person whose
+    // privacy.md still holds the short one (Lukas, 2026-12-06): the page
+    // offers it in the editor, and only saving writes it.
+    "GET /api/privacy-template": () =>
+      Promise.resolve({
+        status: 200,
+        body: { content: privacyTemplateBody },
+      }),
     "GET /api/shared": async () => {
       const me = await profile();
       if (me === null)

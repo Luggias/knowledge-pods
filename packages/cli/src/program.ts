@@ -48,6 +48,7 @@ import {
   itemAssignTopicCommand,
   itemDecisionCommand,
   itemDeleteCommand,
+  itemEditCommand,
   itemList,
   itemMoveCommand,
   itemWithdrawCommand,
@@ -834,18 +835,23 @@ async function appCommand(
     checkAddress("chat.endpoint", values.chat.endpoint);
   if (values.chat.model !== undefined)
     checkStartValue("chat.model", values.chat.model);
+  if (values.speech.endpoint !== undefined)
+    checkAddress("speech.endpoint", values.speech.endpoint);
   const app = await startApp({
     keychain: deps.keychain,
     owner,
     kp,
     port,
     agent: values.agent,
+    localAgent:
+      deps.readCredentials(credentialsPath(deps, "default"))?.webId ?? null,
     chat: {
       ...values.chat,
       ...(deps.env.KP_CHAT_KEY === undefined || deps.env.KP_CHAT_KEY === ""
         ? {}
         : { key: deps.env.KP_CHAT_KEY }),
     },
+    speech: values.speech,
     publicFetch: deps.fetch,
     ...deps.appStart,
   });
@@ -853,7 +859,14 @@ async function appCommand(
     deps.err(`The app runs at ${app.server.url}`);
     deps.err("Stop it with Ctrl-C.");
     if (options.open !== false) deps.openUrl?.(app.server.url);
-    await (deps.untilStopped ?? (() => new Promise<void>(() => {})))();
+    const stopped = (
+      deps.untilStopped ?? (() => new Promise<void>(() => {}))
+    )();
+    const out = await Promise.race([
+      stopped.then(() => false),
+      app.signedOut.then(() => true),
+    ]);
+    if (out) deps.err("Signed out.");
   } finally {
     await app.close();
   }
@@ -1191,6 +1204,25 @@ function usage(code: string): string {
 
 const line = (parts: (string | number)[]) =>
   parts.map((p) => printable(String(p))).join("  ");
+
+// The new text of `kp item edit`: given, or read from a file, not both.
+function editText(deps: Deps, text: string | undefined, file: unknown): string {
+  if ((text === undefined) === (typeof file !== "string"))
+    throw new CommandError(
+      "usage",
+      "Give the new text or --file, not both.",
+      2,
+    );
+  if (text !== undefined) return text;
+  const content = deps.readFile(String(file));
+  if (content === null)
+    throw new CommandError(
+      "file-unreadable",
+      `${printable(String(file))} cannot be read.`,
+      2,
+    );
+  return content;
+}
 
 // `kp item list`, one item a line.
 async function itemListCommand(
@@ -1777,6 +1809,34 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
           () => checkItemIdentifier(id),
         ),
       )(options),
+    );
+  item
+    .command("edit")
+    .description(
+      "Write a new version of an item with new text; a released one stays released",
+    )
+    .argument("<id>")
+    .argument("[text]")
+    .option("--file <path>", "read the new text from a file")
+    .option("--json", "print one JSON object")
+    .action(
+      (
+        id: string,
+        text: string | undefined,
+        options: Record<string, unknown>,
+      ) => {
+        let content = "";
+        return action(() =>
+          asOwner(
+            deps,
+            (ctx) => itemEditCommand(ctx, id, content),
+            () => {
+              checkItemIdentifier(id);
+              content = editText(deps, text, options.file);
+            },
+          ),
+        )(options);
+      },
     );
   item
     .command("delete")

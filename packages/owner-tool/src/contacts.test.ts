@@ -155,8 +155,25 @@ test("a contact's profile gives the name and the default agent, checked both way
     status: "ok",
     person: amelia.webId,
     name: "Amelia Example",
+    organization: null,
+    role: null,
     defaultAgent: amelia.agent,
     storage: null,
+  });
+});
+
+test("a profile gives the organisation and the role it states, cleaned as the name", async () => {
+  const amelia = person("Amelia Example", {
+    profile: (lines) => [
+      "@prefix vcard: <http://www.w3.org/2006/vcard/ns#> .",
+      ...lines,
+      `<#me> vcard:organization-name "Merrin\tTechnologies " ; vcard:role "Founder" .`,
+    ],
+  });
+  expect(await readContactProfile(fetch, amelia.webId)).toMatchObject({
+    status: "ok",
+    organization: "Merrin Technologies",
+    role: "Founder",
   });
 });
 

@@ -429,6 +429,77 @@ export async function assignTopicById(
     : stopped("assign-topic", written);
 }
 
+export type EditByIdResult =
+  | {
+      status: "edited";
+      identifier: string;
+      state: "stored" | "released" | "waiting" | "declined";
+    }
+  | { status: "not-found" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+/**
+ * Writes a new version of an item with new content (`kp item edit`,
+ * specification 1.5; ADR-0016, ADR-0070): by the owner, `confidence` 1,
+ * in the old item's container, with its topic, type and the keys the
+ * policy reads. A released item's new version is released at once.
+ * A semantic or procedural one supersedes the old one, which is not
+ * changed; an episodic one is added and the old one withdrawn
+ * (ADR-0029). In /memory/private/ nothing replaces (core, valid.ts), so
+ * there the old one is withdrawn as well.
+ */
+export async function editById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+  content: string,
+  owner: string,
+): Promise<EditByIdResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  const old = found.item;
+  const withdraws = old.memoryType === "episodic" || found.place === "private";
+  // Without a version, the withdrawal below could change a newer one.
+  if (withdraws && found.etag === null)
+    return stopped("edit", { status: "no-version" });
+  const now = new Date().toISOString();
+  const next: MemoryItem = {
+    ...old,
+    identifier: `urn:uuid:${crypto.randomUUID()}`,
+    content,
+    confidence: 1,
+    "prov:wasAttributedTo": owner,
+    "prov:generatedAtTime": now,
+  };
+  delete next.supersedes;
+  delete next.invalidatedAt;
+  // The text is the owner's now, not taken from a source.
+  delete next["prov:wasDerivedFrom"];
+  if (old.memoryType !== "episodic") next.supersedes = old.identifier;
+  if (old.releasedAt !== undefined) next.releasedAt = now;
+  const folder = found.url.slice(0, found.url.lastIndexOf("/") + 1);
+  const written = await write(
+    fetchFn,
+    `${folder}${itemFileName(next.identifier)}`,
+    JSON.stringify(next),
+    { contentType: jsonLd, ifNoneMatch: "*" },
+  );
+  if (written.status !== "written") return stopped("edit", written);
+  // Added first, withdrawn after: two valid versions at worst, never none.
+  if (withdraws) {
+    const gone = await withdrawAt(fetchFn, found.url, old, found.etag);
+    if (gone.status !== "withdrawn") return gone;
+  }
+  return {
+    status: "edited",
+    identifier: next.identifier,
+    state:
+      old.confirmation ??
+      (next.releasedAt === undefined ? "stored" : "released"),
+  };
+}
+
 export type WithdrawResult =
   | { status: "withdrawn" }
   | { status: "not-found" }
