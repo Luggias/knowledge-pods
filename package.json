@@ -11,12 +11,13 @@
   ],
   "scripts": {
     "prepare": "lefthook install --reset-hooks-path",
-    "build": "node node_modules/typescript-7/bin/tsc -b",
-    "typecheck": "node node_modules/typescript-7/bin/tsc -b && node node_modules/typescript-7/bin/tsc -p test",
+    "build": "node node_modules/typescript-7/bin/tsc -b && npm run build:page -w @knowledge-pods/app",
+    "typecheck": "node node_modules/typescript-7/bin/tsc -b && node node_modules/typescript-7/bin/tsc -p test && node node_modules/typescript-7/bin/tsc -p packages/app/page",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:e2e": "vitest run -c test/e2e.config.ts",
     "solid": "community-solid-server -c @css:config/file.json -f .data/css -p 3000"
   },
   "devDependencies": {

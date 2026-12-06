@@ -1,0 +1,314 @@
+// The app's page end to end (task A.4; specification of the app): two
+// people, each with the app in a browser, against one Solid server. The
+// owner's chat remembers a message, the owner shares its topic with the
+// reader after the review before the first reader, and the reader's chat
+// recalls it. Markup and script in an item, a reply, a name and a label
+// are shown as text in every view and never run (ADR-0063).
+//
+// The chat's model is scripted; the memory server is the real one,
+// signed in as each person's default agent, in this process.
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { chromium, type Browser, type Page } from "@playwright/test";
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { startApp, type RunningApp } from "@knowledge-pods/app";
+import { startMemoryServer } from "@knowledge-pods/memory-server";
+import {
+  enterAgent,
+  nameDefaultAgent,
+  setUpPod,
+} from "@knowledge-pods/owner-tool";
+import type { Keychain } from "@knowledge-pods/signin";
+import { scriptedModel, type Scripted } from "./fake-memory-server.js";
+import { signedIn } from "./signed-in.js";
+import type { TestAccount } from "./solid-server.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+
+// What must never run: each sets a mark the test looks for.
+const markup = {
+  item: `Nightly deploy at 02:00 <img src=x onerror="window.__xss='item'"> <script>window.__xss='item-script'</script> javascript:window.__xss='link'`,
+  reply: `Noted. <img src=x onerror="window.__xss='reply'">`,
+  name: `Richard <img src=x onerror="window.__xss='name'">`,
+  label: `Product <script>window.__xss='label'</script>`,
+};
+
+interface Person {
+  name: string;
+  account: TestAccount;
+  agent: TestAccount;
+  pod: string;
+  kp: string;
+}
+
+function person(pod: string, name: string): Person {
+  const account = accounts[pod];
+  const agent = agents[pod];
+  if (account === undefined || agent === undefined)
+    throw new Error(`No test account ${pod}.`);
+  return {
+    name,
+    account,
+    agent,
+    pod: `${base}${pod}/`,
+    kp: `${base}${pod}/knowledge-pods/`,
+  };
+}
+
+const owner = person("owner", markup.name);
+const reader = person("reader", "Jonas Gruber");
+
+// What kp setup does for a person whose default agent exists: the Pod
+// set up, the agent entered and named in the profile, and a name.
+async function setUp(p: Person): Promise<void> {
+  const session = await signedIn(p.account);
+  try {
+    const set = await setUpPod(session.fetch, {
+      pod: p.pod,
+      owner: p.account.webId,
+    });
+    expect(set.status).not.toBe("stopped");
+    expect(await enterAgent(session.fetch, p.kp, p.agent.webId)).toEqual({
+      status: "entered",
+    });
+    expect(
+      await nameDefaultAgent(session.fetch, p.account.webId, p.agent.webId),
+    ).toEqual({ status: "named" });
+    const profile = p.account.webId.split("#")[0] ?? "";
+    const named = await session.fetch(profile, {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: `@prefix solid: <http://www.w3.org/ns/solid/terms#> .
+_:p a solid:InsertDeletePatch ;
+  solid:inserts { <#me> <http://xmlns.com/foaf/0.1/name> ${JSON.stringify(p.name)} . } .`,
+    });
+    expect(named.ok).toBe(true);
+  } finally {
+    await session.close();
+  }
+}
+
+// The app for a person, its memory server in this process.
+async function app(p: Person, script: Scripted[]): Promise<RunningApp> {
+  const keychain: Keychain = {
+    get: (account) =>
+      Promise.resolve(
+        account === p.account.webId ? JSON.stringify(p.account) : null,
+      ),
+    set: () => Promise.resolve(),
+    delete: () => Promise.resolve(false),
+  };
+  const model = scriptedModel(script);
+  const servers: { close: () => Promise<void> }[] = [];
+  const running = await startApp({
+    keychain,
+    owner: p.account.webId,
+    kp: p.kp,
+    port: 0,
+    agent: "default",
+    chat: { endpoint: "http://127.0.0.1:9/v1", model: "scripted" },
+    modelFetch: model.fetch,
+    memoryTransport: () => {
+      const [client, server] = InMemoryTransport.createLinkedPair();
+      void startMemoryServer({
+        values: {
+          webid: p.account.webId,
+          pod: p.pod,
+          agent: "default",
+          credentials: "in-process",
+          classification: {},
+          chat: {},
+          speech: {},
+        },
+        signIn: () => signedIn(p.agent),
+      }).then(async (memory) => {
+        servers.push(memory);
+        await memory.server.connect(server);
+      });
+      return client;
+    },
+  });
+  return {
+    server: running.server,
+    signedOut: running.signedOut,
+    close: async () => {
+      await running.close();
+      for (const s of servers) await s.close();
+    },
+  };
+}
+
+let browser: Browser;
+const running: RunningApp[] = [];
+
+beforeAll(async () => {
+  await setUp(owner);
+  await setUp(reader);
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  for (const r of running) await r.close();
+  await browser.close();
+});
+
+const views = [
+  "Chat",
+  "Pod",
+  "Review",
+  "Shared with me",
+  "People",
+  "Agents",
+  "Privacy",
+];
+
+// Vitest polls for one second by default; a step through the Solid
+// server and the memory server takes longer.
+const poll = <T>(read: () => T | Promise<T>) =>
+  expect.poll(read, { timeout: 30_000, interval: 100 });
+
+async function go(page: Page, view: string): Promise<void> {
+  await page.getByRole("button", { name: view, exact: true }).click();
+  await poll(() => page.getByRole("heading", { level: 1 }).textContent()).toBe(
+    view,
+  );
+}
+
+// Nothing of the markup ran or became an element, in any view.
+async function nothingRan(page: Page): Promise<void> {
+  for (const view of views) {
+    await go(page, view);
+    expect(
+      await page.evaluate(() => (window as { __xss?: string }).__xss),
+    ).toBe(undefined);
+    expect(await page.locator("img[src='x']").count()).toBe(0);
+    expect(await page.locator("#root script").count()).toBe(0);
+    expect(await page.locator("a[href^='javascript:']").count()).toBe(0);
+  }
+}
+
+test("a message is remembered, shared after the review before the first reader, and recalled by the reader's chat; markup runs nowhere", async () => {
+  // The owner's chat: the model stores the message, then replies.
+  const owners = await app(owner, [
+    { calls: [{ name: "remember", arguments: { content: markup.item } }] },
+    { reply: markup.reply },
+  ]);
+  running.push(owners);
+  const readers = await app(reader, [
+    { calls: [{ name: "recall", arguments: { query: "deploy" } }] },
+    { reply: "The nightly deploy runs at 02:00." },
+  ]);
+  running.push(readers);
+
+  const a = await browser.newPage();
+  await a.goto(owners.server.url);
+  const b = await browser.newPage();
+  await b.goto(readers.server.url);
+
+  // Each adds the other in People, as kp contact add does: the reader
+  // reads the owner's Pod (its root in the reader's source list; the test
+  // server's profiles name no pim:storage, so it is given), the owner
+  // shares with the reader.
+  const addContact = async (page: Page, other: Person, handle: string) => {
+    await go(page, "People");
+    await page.getByRole("button", { name: "Add a person" }).click();
+    await page
+      .getByRole("textbox", { name: "WebID", exact: true })
+      .fill(other.account.webId);
+    await page.getByRole("button", { name: "Look up" }).click();
+    await poll(() =>
+      page.getByRole("textbox", { name: "Handle", exact: true }).isVisible(),
+    ).toBe(true);
+    expect(
+      await page
+        .getByRole("switch", { name: "Read what they share with me" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    await page.getByRole("textbox", { name: "Pod" }).fill(other.pod);
+    await page
+      .getByRole("textbox", { name: "Handle", exact: true })
+      .fill(handle);
+    await page.getByRole("button", { name: /^Add / }).click();
+    await poll(() => page.locator(".plist2 li").count()).toBeGreaterThan(0);
+  };
+  await addContact(a, reader, "jonas");
+  await addContact(b, owner, "richard");
+
+  // A topic with markup in its name; the identifier comes from the name.
+  await go(a, "Pod");
+  await a.getByRole("button", { name: "New topic" }).click();
+  await a.getByLabel("Name of the new topic").fill(markup.label);
+  await poll(() => a.locator(".newtopic .nid").textContent()).toBe(
+    "product-script-window-xss-label-script",
+  );
+  await a.getByLabel("Name of the new topic").press("Enter");
+  await poll(() => a.locator(".trow", { hasText: markup.label }).count()).toBe(
+    1,
+  );
+
+  // The owner's chat remembers it; the reply is shown as text.
+  await go(a, "Chat");
+  await a
+    .getByLabel("Message")
+    .fill("Remember: our nightly deploy runs at 02:00.");
+  await a.getByRole("button", { name: "Send" }).click();
+  await poll(() => a.getByText(markup.reply).count()).toBe(1);
+  await poll(() => a.locator(".memchip").count()).toBe(1);
+
+  // Without a classification model every memory waits without a topic
+  // (task 3.2): the Review gives it one.
+  await go(a, "Review");
+  const loose = a.locator(".rcard", { hasText: "Nightly deploy" });
+  await loose.getByRole("combobox", { name: "Choose a topic" }).click();
+  await a.getByRole("option", { name: markup.label }).click();
+  // Included, it moves into its topic; nobody reads the topic yet, so it
+  // is not marked released and the review before the first reader asks
+  // about it (specification 1.5, `kp item release`).
+  await loose.getByRole("button", { name: "Include", exact: true }).click();
+  await poll(() => loose.count()).toBe(0);
+
+  // The topic always asks (privacy.md), so the review before the first
+  // reader lists the item whatever the model judged.
+  await go(a, "Privacy");
+  const always = a.getByRole("switch", {
+    name: `Always ask in ${markup.label}`,
+  });
+  await always.click();
+  await poll(() => always.getAttribute("aria-checked")).toBe("true");
+
+  // Shared with the reader: the review before the first reader lists it.
+  await go(a, "Pod");
+  await a.locator(".trow", { hasText: markup.label }).click();
+  await a
+    .getByRole("button", { name: `Share ${markup.label}`, exact: true })
+    .click();
+  await a.getByRole("option", { name: "Jonas Gruber" }).click();
+  await a.getByRole("button", { name: "Share", exact: true }).click();
+  await poll(() => a.getByRole("heading", { level: 1 }).textContent()).toBe(
+    "Review",
+  );
+  await a
+    .locator(".rcard", { hasText: "Nightly deploy" })
+    .getByRole("button", { name: "Include", exact: true })
+    .click();
+  await go(a, "Pod");
+  await a.locator(".trow", { hasText: markup.label }).click();
+  await poll(() =>
+    a.getByRole("button", { name: "Jonas Gruber" }).count(),
+  ).toBe(1);
+
+  // The reader's chat recalls it from the owner's Pod.
+  await b.reload();
+  await go(b, "Chat");
+  await b.getByLabel("Message").fill("How do we deploy?");
+  await b.getByRole("button", { name: "Send" }).click();
+  await poll(() => b.getByText(`Found 1 from ${markup.name}`).count()).toBe(1);
+  await go(b, "Shared with me");
+  await poll(() =>
+    b.getByText(markup.item.slice(0, 40), { exact: false }).count(),
+  ).toBe(1);
+
+  await nothingRan(a);
+  await nothingRan(b);
+});

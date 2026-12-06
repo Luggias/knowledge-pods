@@ -9,10 +9,33 @@
       "default": "./dist/index.js"
     }
   },
+  "scripts": {
+    "build:page": "vite build --config page/vite.config.ts"
+  },
   "dependencies": {
     "@knowledge-pods/memory-server": "*",
     "@knowledge-pods/owner-tool": "*",
     "@knowledge-pods/signin": "*",
     "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
+    "@playwright/test": "1.65.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "border-beam": "1.4.1",
+    "radix-ui": "1.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "vite": "8.4.1",
+    "voice-glow": "0.5.0"
   }
 }
