@@ -1,8 +1,10 @@
 // Preparing the demo's Pods for a run (task D.3, ADR-0051): the layout
 // of specification 1.2 in every Pod, the owner's memories removed and
 // the prepared ones stored again through `remember`. No browser: run
-// with `npm run test:prepare`, which needs the local Solid server only.
+// with `npm run test:prepare`, which needs the local Solid server only:
+// a classifier that answers as the model would stands in for Ollama.
 import { expect, test } from "@playwright/test";
+import type { Classifier } from "@knowledge-pods/memory";
 import { defaultAgentsOf } from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
@@ -14,16 +16,36 @@ import {
   storedItems,
 } from "../scripts/prepare.ts";
 
+// Each content as one fact in Work, about nobody else and of low
+// sensitivity, so that nothing holds it back.
+const classifier: Classifier = ({ content }) =>
+  Promise.resolve({
+    facts: [
+      {
+        content,
+        topic: "work",
+        secondTopic: null,
+        proposedTopic: null,
+        memoryType: "semantic",
+        sensitivity: "low",
+        confidence: 0.9,
+        aboutOtherPerson: false,
+        onwardSharing: "allowed",
+        tags: [],
+      },
+    ],
+  });
+
 test.describe("prepare", () => {
   // Three Pods are set up and compared on every run.
   test.setTimeout(120_000);
 
   test("every run leaves exactly the prepared memories, stored anew", async () => {
-    const first = await prepare();
+    const first = await prepare(classifier);
     expect(first.stored.map((fact) => fact.content)).toEqual(preparedMemories);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
 
-    const second = await prepare();
+    const second = await prepare(classifier);
     // The items of the run before are gone, not added to.
     expect(second.removed).toBe(preparedMemories.length);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
@@ -34,17 +56,17 @@ test.describe("prepare", () => {
   });
 
   test("what a run added besides the prepared memories is removed by the next", async () => {
-    await prepare();
+    await prepare(classifier);
     // A memory of the run itself, as step 1 of the story stores one.
-    await store("Our nightly deploy runs at 02:00");
+    await store("Our nightly deploy runs at 02:00", classifier);
     expect(await storedContents()).toHaveLength(preparedMemories.length + 1);
 
-    const again = await prepare();
+    const again = await prepare(classifier);
     expect(again.removed).toBe(preparedMemories.length + 1);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
   });
   test("every Pod gets the layout, with its default agent entered and named in the profile", async () => {
-    await prepare();
+    await prepare(classifier);
     for (const person of people) {
       const pod = `${solidServer}${person.pod}/`;
       const agent = `${pod}knowledge-pods/agents/default#id`;
@@ -62,16 +84,18 @@ test.describe("prepare", () => {
   });
 
   test("the check after a reset reads what each prepared memory was given", async () => {
-    await prepare();
+    await prepare(classifier);
     const items = await storedItems();
     expect(items.map((item) => item.content)).toEqual(
       [...preparedMemories].sort(),
     );
-    // With the placeholder until task 5.2: held back without a topic.
+    // As the classification gave it: the Pod names the same endpoint
+    // and model, so no mismatch holds it back.
     for (const item of items) {
-      expect(item.container).toBe("private");
-      expect(item.topic).toBeNull();
-      expect(item.confirmation).toBe("waiting");
+      expect(item.container).toBe("work");
+      expect(item.topic).toBe("work");
+      expect(item.memoryType).toBe("semantic");
+      expect(item.aboutOtherPerson).toBe(false);
     }
   });
 });

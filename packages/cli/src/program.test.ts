@@ -1243,6 +1243,8 @@ test("kp config set writes one key and keeps the others", async () => {
     machine,
     pod: "https://pod.example/julia/",
   });
+  // Only the classification asks for a restart.
+  expect(h.err.join("\n")).not.toContain("Restart");
 });
 
 test("kp config set says when a variable overrides the key on this machine", async () => {
@@ -1284,6 +1286,25 @@ test("kp config set of the classification writes the Pod's preferences, then the
     ),
   ).toBe(0);
   expect(fileOf(h)["classification.model"]).toBe("example-model-2");
+  // The memory server compares the two only when it starts.
+  expect(h.err).toContain(
+    "Restart the memory server in your harness so that it uses the new value.",
+  );
+  // With a variable that overrides it, a restart alone keeps the old value.
+  h.deps.env.KP_CLASSIFICATION_MODEL = "example-model-1";
+  h.err.length = 0;
+  expect(
+    await run(
+      ["config", "set", "classification.model", "example-model-2"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(h.err).toContain(
+    "Unset KP_CLASSIFICATION_MODEL, then restart the memory server in your harness so that it uses the new value.",
+  );
+  expect(h.err).not.toContain(
+    "Restart the memory server in your harness so that it uses the new value.",
+  );
   const preferences = await signInWith(stored(h), "test").then(
     async (session) => {
       try {

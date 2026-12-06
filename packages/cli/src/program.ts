@@ -1649,9 +1649,19 @@ async function configSet(
     `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
   );
   const variable = startValueVariable(key);
-  if (variable !== null && (deps.env[variable] ?? "") !== "")
+  const overridden = variable !== null && (deps.env[variable] ?? "") !== "";
+  if (overridden)
     deps.err(
       `${variable} is set and overrides ${key} on this machine until it is unset.`,
+    );
+  // The memory server compares the classification only when it starts
+  // (specification 1.4, "User settings"); a restart alone keeps the
+  // value of the variable.
+  if (inPod)
+    deps.err(
+      overridden
+        ? `Unset ${variable ?? ""}, then restart the memory server in your harness so that it uses the new value.`
+        : "Restart the memory server in your harness so that it uses the new value.",
     );
   return { result: { key, value: checked, file, pod: inPod }, exit: 0 };
 }

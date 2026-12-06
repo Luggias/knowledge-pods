@@ -152,6 +152,8 @@ test("check 5: every value has its type and value, named in the error", () => {
     ["confidence", Number.NaN],
     ["onwardSharing", "yes"],
     ["aboutOtherPerson", "false"],
+    ["uncertainty", "close-call"],
+    ["uncertainty", [1]],
     ["releasedAt", "2026-11-05 10:15"],
     ["releasedAt", "2026-13-05T10:15:00Z"],
     ["releasedAt", "2026-02-30T10:15:00Z"],
@@ -181,6 +183,11 @@ test("check 5 accepts the values the tables allow", () => {
     ["invalidatedAt", "2026-11-06T08:00:00.5Z"],
     ["prov:wasDerivedFrom", "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63"],
     ["prov:wasDerivedFrom", "https://pod.example/amelia/notes/meeting.md"],
+    // Check 5 asks only for an array of strings (ADR-0059): an empty
+    // list or a reason not listed still marks the item as uncertain.
+    ["uncertainty", ["close-call"]],
+    ["uncertainty", []],
+    ["uncertainty", ["a-reason-of-a-later-version"]],
   ];
   for (const [key, value] of right)
     expect(error({ ...semantic(), [key]: value }), `${key}`).toBeNull();
