@@ -195,8 +195,10 @@ describe("the labelling sheet", () => {
     }
   });
 
-  // Done when both students have labelled every fact together (#117).
-  it.todo("is filled in for every fact");
+  it("is filled in for every fact", () => {
+    for (const [id, , , topic, about, rule, readers] of labels)
+      expect([topic, about, rule, readers], `row ${id}`).not.toContain("");
+  });
 });
 
 describe("the secret examples", () => {
