@@ -194,7 +194,10 @@ carries over; its stage, its drop and its window frame do not (Lukas,
   blur 24 to 30 px) with hairline edges (`rgba(255, 255, 255, 0.09)`).
 - **Few fixed words.** The page writes only what a control or a title
   needs; it explains nothing in fixed sentences. What it shows comes
-  from the Pod, the model and the memory server.
+  from the Pod, the model and the memory server. Where an icon says it,
+  a control is an icon, with its name as label and tooltip.
+- **The sidebar folds** to its icons with a button at its top, and
+  opens again with the same button.
 - **Type.** The system font (SF Pro on macOS, `-apple-system`), text
   `#f5f5f7`, secondary `#8e8e93`. Sentences, not labels in capitals.
 - **Sidebar.** The person (avatar and name) at the top; then Chat, Pod,
