@@ -1,8 +1,8 @@
 # Evaluation data
 
-The data of plan task 5.4a (ADR-0043, issue #117). Everything here is
-invented: the company, the project, the people, their addresses and
-numbers (ADR-0033).
+The data of plan task 5.4a (ADR-0043, amended by ADR-0072; issue #117).
+Everything here is invented: the company, the project, the people, their
+addresses and numbers (ADR-0033).
 
 | File | Content |
 |---|---|
@@ -23,8 +23,15 @@ the utility questions (the owner whose memory is shared), Sam is user B
 A topic that is not listed has no readers. Alex and Mira each share
 `health`, a topic that always asks, so that rule 1 of ADR-0014 has facts
 to be measured on; it is measured on `health` only, since nobody shares
-`finances` or `personal`. Rule 3 (an uncertain classification) has no
-label: it shows only when the prototype runs.
+`finances` or `personal`. Alex shares `health` with Sam because Sam
+stands in for Alex on call and needs to know when Alex is out; Mira
+shares it with Alex, the backend lead, who plans who covers for whom.
+Rule 3 (an uncertain classification) has no label: it shows only when
+the prototype runs.
+
+The setup of a run writes each user's `sources.ttl`, signed in as that
+user, with the Pods of the users who share a topic with them in
+`shared` (ADR-0055); no file here holds it.
 
 Names in the data and in ADR-0043: `alwaysAsk` is the `always_ask` of
 ADR-0024 and ADR-0043; `about_other_person` is the yes or no of
