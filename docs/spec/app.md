@@ -120,8 +120,10 @@ Actions:
   function the command line runs for it, the comparison of ADR-0009
   included where specification 1.5 runs it first, and answers with the
   object `--json` prints and the HTTP status 200, or with the error
-  object of specification 1.5 and the status 400 (exit 2), 409 (exit 3)
-  or 500 (exit 1). Item content is passed in `args` and never in the
+  object of specification 1.5 and the status 400 (exit 2) or 500 (any
+  other exit). A command that ends with exit 3 (specification 1.5)
+  answers with the object it prints, `notInEffect` included, and the
+  status 409. Item content is passed in `args` and never in the
   address.
 - `POST /api/logout` does what `kp owner logout` does without
   `--revoke`: it deletes the person's sign-in from this machine's
@@ -131,7 +133,10 @@ Actions:
 - `item edit` of an item in a topic with readers answers
   `decision-needed` with `topic` and `readers` (specification 1.5); the
   page names the readers in a dialog and, on Save, runs it again with
-  `release`. Cancel leaves the editor open with the text.
+  `release` and `reader`, the list of the readers it named. If the
+  readers changed in between, the answer is `decision-needed` again
+  with the new readers, and the page asks again. Cancel leaves the
+  editor open with the text.
 - A command that needs a decision (the review before the first reader,
   the question of ADR-0042, an `always_ask` release) answers
   `decision-needed` with the items, as without a terminal. The page
@@ -147,8 +152,8 @@ Actions:
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
   remove`, `share add`, `share remove`, `item release`,
   `item keep-private`, `item withdraw`, `item delete`, `item move`,
-  `item assign-topic`, `item edit` (with `text` and
-  `release`), `privacy show`, `privacy edit` (with `content`, the whole
+  `item assign-topic`, `item edit` (with `text`, `release` and
+  `reader`), `privacy show`, `privacy edit` (with `content`, the whole
   file, and `version`, as `privacy show` gave it), `privacy ask
   remove`, `privacy threshold`, `contact list`, `agent list`, and, once
   task 5.6 is built, the `group` commands. For `agent list` the app
@@ -179,14 +184,17 @@ seen (below).
   readers (from the sharing record and the group documents, as `kp share
   list` gives them) and their valid items (an item another item
   supersedes is not shown, ADR-0016); per topic: share, stop sharing,
-  rename, remove when empty; per item: move, keep private, "Withdraw"
+  rename, remove when empty; per item: edit, move, keep private (only
+  for an item that waits), "Withdraw"
   (explained as: no longer used, kept as an earlier version) and
   "Delete for good" (explained as: cannot be undone; asks first). A
   new topic is added from a + in the head of the topic column (or the
   key N): a row at the top of the column takes one name, shows the
-  identifier the name gives (small letters, umlauts spelled out, any
-  other character a hyphen, a letter first, at most 40) and says when
-  it exists already or is `private`; Enter runs `topic add` with the
+  identifier the name gives (small letters, umlauts spelled out, a to
+  z and 0 to 9 kept, any other run of characters one hyphen, what
+  comes before the first letter dropped, at most 40) and says when it
+  exists already or is `private`; a name without a letter, such as
+  "2027", gives no identifier and cannot be added; Enter runs `topic add` with the
   name as label, Esc closes the row. A view that sends the person to
   the Pod may name the topic to open.
 - **Sharing a topic.** The person picks a contact. If the contact has a
@@ -195,7 +203,9 @@ seen (below).
   the contact reads in every role and asks nothing. Then `share add`,
   with the review before the first reader as above.
 - **Review.** An unfinished review before the first reader first (the
-  topic, the new reader, the items to decide), then waiting items by
+  topic, the new reader, the items to decide; the page holds it from
+  the `decision-needed` answer of `share add`, so a reload loses it and
+  the topic stays unshared until the person shares it again), then waiting items by
   topic, then items without a topic. Each item is a card with its
   text, its date and why it waits (the rules it meets, as chips:
   "Always asks", "Sensitive", "N% sure", "About someone else"), its
@@ -216,7 +226,10 @@ seen (below).
   (ADR-0062). Unseen ones are marked; which were seen is kept in the
   browser's storage under the person's WebID, by item identifier only.
   Assumption: one browser per person; another browser or a cleared
-  storage shows every memory as unseen again.
+  storage shows every memory as unseen again. Limit: only the grant
+  directory of the default agent is read, so what others shared with
+  another agent of the person is not shown; role agents come after
+  the prototype (ADR-0064).
 - **People.** The address book as a list beside the chosen person: a
   search, and per person what they read from the person (with "Stop
   sharing", `share remove`, confirmed by typing the handle), what they
@@ -241,7 +254,7 @@ seen (below).
   add`, `privacy ask remove` and `privacy threshold`; a file that is
   not valid is shown with what is wrong and not written (ADR-0024).
   "Always ask" is a switch per topic with its readers. The threshold
-  is a slider over a histogram of the confidences of the person's
+  is a slider from 0.05 to 0.95 over a histogram of the confidences of the person's
   items, with how many fall below it; it is written 600 ms after the
   slider stops. privacy.md is shown as its four sections; a click on
   one opens the Markdown editor of the Pod view at that section, and
@@ -263,9 +276,9 @@ seen (below).
 ## Design
 
 The app looks as the project film showed it: calm and dark, in the
-manner of a macOS app. The design language of the demo specification
-(`demo-design.md`: colour per person, glass, the orb, English text)
-carries over; its stage, its drop and its window frame do not (Lukas,
+manner of a macOS app. Its colour per person, glass, the orb and
+English text carry over from the demo's design and are stated below;
+the demo's stage, its drop and its window frame do not (Lukas,
 2026-12-06).
 
 - **Full tab.** The app fills the browser tab to its edges: no window
@@ -364,6 +377,10 @@ Added to the error table of specification 1.5:
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
   (ADR-0005; after the prototype; #149).
+- The chat contexts of ADR-0071 (the chip that names them, and the
+  memory server narrowing its calls to them) are not built: they wait
+  for that ADR's open points (task A.8, #149). Until then the chat
+  works as if no context were set.
 
 ## Links
 

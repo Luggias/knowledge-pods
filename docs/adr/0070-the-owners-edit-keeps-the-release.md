@@ -119,7 +119,8 @@ The owner's edit:
   says yes. What protects them is the owner's look at the named
   readers, not a check of the text.
 - The new version keeps the keys the policy reads (`sensitivity`,
-  `aboutOtherPerson`, `onwardSharing`) and gets `releasedAt`. If the
+  `aboutOtherPerson`, `onwardSharing`) and the old item's `confidence`,
+  since the edit does not classify again, and gets `releasedAt`. If the
   edit adds something more sensitive, or about another person, those
   keys no longer fit it, and every later review before a new reader
   reads the old values (ADR-0054, #191): a reader added later gets the

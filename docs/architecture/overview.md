@@ -66,7 +66,7 @@ principle is called context boundaries (`docs/glossary.md`).
 | Harness | The agent application the user works in; calls tools | The conversation and the model's context | (none towards Solid) | Reach a Pod except through the memory server |
 | Memory server | Our MCP server. Classifies, checks, writes and reads memory for one user, once per session | Nothing persistent; holds credentials of the default agent and at most one role agent while it runs | Default agent, role agent of the session | Change access; keep anything between requests; take a confirmation from the model |
 | Owner tool | Everything the owner decides: topics, groups, readers, contacts, role views, agents and their credentials, review before a grant, confirmations, deleting | The owner's decisions | The person's own WebID | Run inside the memory server; be reachable through a tool call |
-| App (proposed, ADR-0062, ADR-0063) | The owner tool as a local app (`kp app`): a server on 127.0.0.1 that runs the owner tool's functions for its page, and a chat that is a harness of its own, reaching memory only through the memory server | Nothing persistent of its own; the conversation only while the window is open. The browser keeps the token for the tab and which shared memories were seen | The person's own WebID for the owner's actions and for reading what others share; the chat's memory server signs in as the agent | Give its page a Solid token; pass what the person reads to the chat's model; reach memory except through the memory server |
+| App (proposed, ADR-0062, ADR-0063) | The owner tool as a local app (`kp app`): a server on 127.0.0.1 that runs the owner tool's functions for its page, and a chat that is a harness of its own, reaching memory only through the memory server | Nothing persistent of its own; the conversation only while the window is open. The browser keeps the token for the tab and which shared memories were seen | The person's own WebID for the owner's actions and for reading what others share; the chat's memory server signs in as the agent | Give its page a Solid token; pass what the person reads to the chat's model; let its chat reach memory except through the memory server |
 | Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056) | Nothing | (configured by the user) | Decide where an item goes by itself |
 
 Our components are written in TypeScript on Node.js (ADR-0026), in one
@@ -74,7 +74,7 @@ npm workspace: the libraries `core`, `memory` and `owner-tool`, which
 run in Node and in a browser and receive an authenticated `fetch`, and
 the entry packages `memory-server` and `cli`, and `app` once ADR-0062
 is accepted. The memory server does
-not contain the code that writes ACLs (ADR-0027). Both entry packages
+not contain the code that writes ACLs (ADR-0027). The entry packages
 sign in through a Node-only package `signin`, the one sign-in module
 of ADR-0008 (ADR-0034). Everything of ours in a Pod lies in
 `/knowledge-pods/`, grouped by who may read it, and the

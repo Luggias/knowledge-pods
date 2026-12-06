@@ -115,9 +115,9 @@ in a memory can widen it (ADR-0012).
 - Bad: a harness that sets no chat context reads every topic, as
   today: Claude Code with the memory server, until its configuration
   names one.
-- Bad: the memory server's start values (ADR-0022, ADR-0023) change
-  before the chat context is tried, and switching the chip restarts
-  the session.
+- Bad: the memory server's start values (ADR-0022, ADR-0023) may
+  change before the chat context is tried (how a session gets its
+  chat context is open), and switching the chip restarts the session.
 - Bad: one more document in the Pod, with owner commands and a view to
   keep it.
 - Bad: a fact said in the wrong chat context waits without a topic
@@ -180,7 +180,7 @@ in a memory can widen it (ADR-0012).
 ### What it limits
 
 - `recall` and `remember` (chosen): both directions of the flow. Bad:
-  `remember` needs a new parameter, and a misplaced fact waits.
+  `remember` changes too, and a misplaced fact waits.
 - `recall` only: no change to `remember`. Bad: a private fact said in
   the founder's chat can still land in a work topic.
 
@@ -192,9 +192,10 @@ in a memory can widen it (ADR-0012).
   app would overwrite on every call, and `remember` would need a new
   parameter the model sees.
 - The memory server per session from the start (chosen): every harness
-  at once, and no tool parameter the model could widen. Bad: changes
-  the memory server's start values and ADR-0022 before the chat context
-  is tried in the app.
+  at once, and no tool parameter the model could widen. Bad: may
+  change the memory server's start values and ADR-0022 before the chat
+  context is tried in the app (how a session gets its chat context is
+  open).
 
 ### Where chat contexts are kept
 
