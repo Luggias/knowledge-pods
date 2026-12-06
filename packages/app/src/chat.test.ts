@@ -218,6 +218,26 @@ describe("the app's chat", () => {
     expect(model.requests).toHaveLength(7);
   });
 
+  it("tells the model to recall before every answer but a greeting, and that topics are no names of people", async () => {
+    const near = await app([{ reply: "Hi." }]);
+    await near.chat("Hi.");
+    const [request] = near.model.requests;
+    const [system] = request?.body.messages as {
+      role: string;
+      content: string;
+    }[];
+    expect(system?.role).toBe("system");
+    expect(system?.content).toContain(
+      "Call recall before every answer, unless the user only greets you",
+    );
+    expect(system?.content).toContain(
+      "Ask recall about the content, not about who shared it",
+    );
+    await running?.server.close();
+    await running?.memory.close();
+    running = null;
+  });
+
   it("switches thinking off on this machine only, and sends the key only when set", async () => {
     const near = await app([{ reply: "Hi." }]);
     await near.chat("Hi.");

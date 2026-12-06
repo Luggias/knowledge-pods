@@ -368,6 +368,14 @@ describe("the tool list for recall", () => {
       },
       required: ["query"],
     });
+    // A small model reads "from Jonas" as a topic and finds nothing.
+    expect(
+      (tool?.inputSchema.properties as Record<string, { description?: string }>)
+        .topics?.description,
+    ).toBe(
+      "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, also what others shared.",
+    );
+    expect(tool?.inputSchema).toMatchObject({});
     expect(tool?.outputSchema).toMatchObject({
       type: "object",
       required: [
