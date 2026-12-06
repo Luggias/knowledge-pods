@@ -795,17 +795,31 @@ levels, worked out in ADR-0006:
   and keys; Markdown is rendered with `react-markdown`, which builds
   React elements, so the rule that the page writes no HTML holds.
   Editing writes a new version, since an item's content is never
-  changed (ADR-0016); a new version the owner writes of a released
-  item is released at once (ADR-0070, amending ADR-0016), while what a
-  model writes is still reviewed.
+  changed (ADR-0016); a new version the owner writes of an item in a
+  topic with readers is released at once once the owner has seen the
+  readers' names and said yes (ADR-0070, amending ADR-0016), while what
+  a model writes is still reviewed. The review of the branch showed
+  that releasing without naming the readers would let readers added
+  since the last release see an edit unasked, so the names are shown
+  first; the rules of ADR-0014 do not run over the owner's own text,
+  which is stated as a limit.
 
 - The chat works in a chat context (ADR-0071, proposed 2026-12-06,
   #149): the film's chip "Richard · Founder" became a choice of a
   named set of topics, so that what the agent recalls as a founder
   does not come from private topics and what it remembers there does
   not land in them; contextual integrity applied to the chat, not only
-  to sharing. The app's chat enforces it in code first; the memory
-  server enforcing it for every harness is a later step.
+  to sharing. The chat context is set for the session when the memory
+  server starts, by the app or a harness, and the memory server narrows
+  every call to it; a first draft had the app pass the topics as a
+  tool argument on every call, which the review rejected because the
+  model fills tool arguments (ADR-0012).
+
+- How the app knows its agent (ADR-0063, 2026-12-06): the first build
+  read the agent's credentials file to show whether the agent can sign
+  in, against ADR-0063's rule that the app never reads it. The memory
+  server now answers a request of its own over MCP with the WebID it
+  signed in as; it is no tool, so the model never sees it.
 
 ## Rejected alternatives worth a sentence
 
@@ -827,10 +841,10 @@ levels, worked out in ADR-0006:
 - A plain text field and a WYSIWYG editor for memories: ADR-0068.
 - Extending the page's own Markdown renderer, and rendering to
   sanitized HTML: ADR-0069.
-- Putting the owner's edit of a shared memory back into review:
-  ADR-0070.
-- A chip that only shows the role, and chat contexts kept in the app
-  instead of the Pod: ADR-0071.
+- Putting the owner's edit of a shared memory back into review, and
+  releasing it without naming the readers: ADR-0070.
+- A chip that only shows the role, chat contexts kept in the app
+  instead of the Pod, and the topics as a tool argument: ADR-0071.
 
 ## Deviations from the proposal
 

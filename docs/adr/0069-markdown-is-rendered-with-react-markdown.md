@@ -37,6 +37,11 @@ to be decided.
 2. The page's `markdown.tsx`, extended.
 3. A renderer that produces HTML (for example `marked`), sanitized.
 
+Links in the rendered text:
+
+- Made into links (to `http`, `https` and `mailto` addresses).
+- Shown as text.
+
 ## Decision outcome
 
 Chosen: "Option 1", because it renders the whole of GitHub's flavour
@@ -51,7 +56,8 @@ no HTML.
   `mailto` address; any other address, `javascript:` included, is
   shown as text. A link opens in a new tab, without the page as
   referrer and without access to it (`rel="noopener noreferrer"`),
-  and shows its address on hover.
+  and shows its address on hover and its host beside its text (for
+  `mailto` the address), unless the text already names it.
 - The Pod view and the chat use the same component; `markdown.tsx`
   and its tests are removed (AGENTS.md, section 6).
 - Task lists are shown, not ticked: a box in a rendered memory does
@@ -66,7 +72,8 @@ no HTML.
 - Good: less code of ours; the chat gets the same rendering.
 - Bad: a link that an agent wrote into a memory, or a model into a
   reply, can be clicked, also one to a site that imitates another;
-  the address shown on hover is the only guard.
+  the address on hover and the host beside the text are the only
+  guard.
 - Bad: two packages and the parser they bring (`micromark`), with
   their upkeep.
 
@@ -92,18 +99,19 @@ no HTML.
   of GitHub's flavour written and tested by us; the Preview and a
   rendered memory would differ from GitHub wherever we miss a rule.
 
-### Links: made, or shown as text
-
-- Made (chosen): as GitHub and the chat so far; a link can be
-  followed with one click. Bad: also a misleading one.
-- Shown as text: nothing to click by mistake. Bad: every address has
-  to be copied; the chat loses the links it has.
-
 ### Option 3: A renderer to HTML, sanitized
 
 - Good: fast and complete.
 - Bad: the page would write HTML, which ADR-0063 forbids; safety would
   rest on a sanitizer instead of on not writing markup.
+
+### Links: made, or shown as text
+
+- Made (chosen): as GitHub and the chat so far; a link can be
+  followed with one click. Bad: also a misleading one, which the host
+  shown beside its text only makes visible.
+- Shown as text: nothing to click by mistake. Bad: every address has
+  to be copied; the chat loses the links it has.
 
 ## Links
 

@@ -15,16 +15,16 @@ Terms are in alphabetical order.
 |---|---|---|
 | ACL | An access control list of Web Access Control. It states who may read or write a container or resource, and the Solid server enforces it on every request | ADR-0003 |
 | Agent | Software that acts for a person under a WebID of its own. Here: the default agent, the role agents and the contact agent of a user | ADR-0005 |
+| App | The owner tool's local app with the product's chat, started by `kp app`: a server of ours on 127.0.0.1 that signs in as the person and starts the memory server for the chat; the page in the browser holds no Solid token | ADR-0062, ADR-0063 |
 | App folder | The folder `/knowledge-pods/` in a Pod that holds everything the framework keeps there, grouped by who may read it. Paths such as `/memory/` are relative to it | ADR-0035 |
-| Chat context | A named set of the owner's topics, such as "Founder at Merrin" or "Private", that the app's chat works in: it recalls from and remembers into those topics only. Kept in the owner's Pod. Applies the idea of contextual integrity to the chat; not to be confused with context boundaries | ADR-0071 |
+| Chat | The app's harness: a loop in which a model chooses the memory server's tools; it reaches memory only through the memory server over MCP and keeps nothing beyond the open window | ADR-0062 |
+| Chat context | A named set of the owner's topics, such as "Founder at Merrin" or "Private", that a session of the memory server works in, set by the app's chat or a harness when the session starts: it recalls from and remembers into those topics only. Kept in the owner's Pod. Applies the idea of contextual integrity to the chat; not to be confused with context boundaries | ADR-0071 |
 | Contact agent | The agent that exchanges requests with other users' contact agents through the inbox. Reads no memory; only proposes. After the prototype | ADR-0018 |
 | Context boundaries | The engineering principle that every component owns its responsibility and its data and talks to others only through explicit interfaces. Not to be confused with contextual integrity | `docs/architecture/overview.md` |
 | Contextual integrity | Nissenbaum's theory of privacy: whether a flow of information is appropriate depends on the context, the roles and the recipients. The project supports it on three levels | ADR-0006, `docs/architecture/threat-model.md` |
 | Default agent | The agent every user has. Every session signs in as it. Sharing "in every role" names it | ADR-0005, ADR-0006 |
 | Grant directory | A document in the owner's Pod, one per reading agent, that lists the containers granted to that agent. Derived from the ACLs; decides nothing | ADR-0004 |
 | Group document | A document in the owner's Pod that states who is a member of a group. Readable by the owner only; the Solid server never reads it | ADR-0003 |
-| App | The owner tool's local app with the product's chat, started by `kp app`: a server of ours on 127.0.0.1 that signs in as the person and starts the memory server for the chat; the page in the browser holds no token | ADR-0062, ADR-0063 |
-| Chat | The app's harness: a loop in which a model chooses the memory server's tools; it reaches memory only through the memory server over MCP and keeps nothing beyond the open window | ADR-0062 |
 | Harness | The agent application a user works in, for example Claude Code, Codex or the app's chat. It calls the memory server's tools | ADR-0012, ADR-0062 |
 | Item | One memory item: one JSON-LD resource with natural-language content and metadata | ADR-0011 |
 | List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |

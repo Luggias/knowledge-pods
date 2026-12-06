@@ -200,8 +200,9 @@ amend ADR-0028 so that the local app is built now, in parallel with the
 remaining tasks of the core prototype. The app shows what those tasks
 have built by the day (ADR-0064).
 
-Order: A.0, then the source list of ADR-0055 (#182), A.1 to A.3, task
-3.4, O.1 to O.4, A.4 to A.6. The owner commands O.1 to O.4 are those
+Order: A.0, then the source list of ADR-0055 (task 4.4, #97), A.1 to
+A.3, task 3.4, O.1 to O.5, A.4 to A.6; A.7 and A.8 once their ADRs are
+accepted. The owner commands O.1 to O.4 are those
 of specification 1.5 that the app's views need and no earlier task
 builds; a view offers an action once its command is built (ADR-0064).
 
@@ -212,12 +213,15 @@ builds; a view offers an action once its command is built (ADR-0064).
 | O.1 The reading owner commands: `kp item list`, `kp item show`, `kp share list`, `kp topic list`, `kp agent list` | A.0; ADR-0009, ADR-0016; specification 1.5 | Tests per command against the local Solid server; the `--json` output in the form of the specification; a superseded item is not listed |
 | O.2 The item commands: `kp item move`, `kp item assign-topic`, `kp item withdraw`, `kp item delete` | O.1; ADR-0013, ADR-0014, ADR-0016; specification 1.5 | Tests per command, with the stops and errors of the specification; a move into a shared topic asks as the review does |
 | O.3 `kp topic rename`, `kp topic remove`, `kp contact remove` | O.1; ADR-0002, ADR-0007, ADR-0009; specification 1.5 | Tests per command; a topic with readers or items is refused as the specification says; a stopped rename is completed on the next run |
-| O.4 `kp privacy show`, `kp privacy edit`, `kp privacy ask add`, `kp privacy threshold` | O.1; ADR-0010, ADR-0024; specification 1.5 | Tests per command; a file that is not valid is not written and the error names what is wrong |
+| O.4 `kp privacy show`, `kp privacy edit`, `kp privacy ask add`, `kp privacy ask remove`, `kp privacy threshold` | O.1; ADR-0010, ADR-0024; specification 1.5 | Tests per command; a file that is not valid is not written and the error names what is wrong |
 | A.2 The interface: every offered owner command as `POST /api/command`, the same function as the command line, the same results and error codes; `GET /api/pod` and `/api/shared` | ADR-0009, ADR-0028, ADR-0063; specifications 1.5 and of the app | Tests per command against the local Solid server: the result equals the command's `--json` output; a decision needed answers `decision-needed` |
 | A.3 The chat: the memory server started over MCP stdio, the loop with the chat's model and the tools, the events, questions of the memory server as forms the model never sees | ADR-0062, ADR-0015; specifications 1.4 and of the app | Tests with a scripted model: a `remember` call stores an item, a `recall` call returns it; a question reaches the page and not the model; at most 6 rounds |
 | A.4 The page: Chat, Pod, Review, Shared with me, People, Agents, Privacy, in the design of the specification | ADR-0062, ADR-0063; specification of the app | End-to-end in a browser (Playwright): a message is remembered, a topic is shared with the review before the first reader, the reader's chat recalls it; markup and script put into an item, a reply and a name run in no view; the lint rule against writing HTML passes |
 | A.5 The stand: CSS on the presenting machine in a network of our own, passwords made at setup and kept out of the repository, `kp setup` on both laptops, the reset through the owner tool's functions with its check | ADR-0064, ADR-0021, ADR-0009 | A reset after a visitor leaves the prepared state and the check passes; no password of the stand is in the repository |
-| A.6 Run-through and the recorded fallback (issue #128) | A.1 to A.5 | A full run on both laptops; one full run recorded on 2026-12-07 |
+| A.6 Run-through and the recorded fallback | A.1 to A.5 | A full run on both laptops; one full run recorded on 2026-12-07 |
+| O.5 `kp item edit`, and the editor of the Pod view and the Review view: a new version, the topic's readers named and asked first, `--release` without a terminal | O.1; ADR-0016 as amended by ADR-0070, ADR-0068, ADR-0029; specification 1.5 | Tests: an edit in a topic with readers without `--release` answers `decision-needed` with the readers and saves nothing, with it the new version is released; a stored item's new version is released; more than 8000 characters are refused; a replaced waiting version keeps what it replaced in `supersedes` |
+| A.7 The microphone: recording in the page, `POST /api/speech`, the recognizer of `speech.endpoint` | A.4; ADR-0066, ADR-0065; specification of the app | Tests with a scripted recognizer: the text comes back, the audio is written nowhere, no `speech.endpoint` answers `speech-not-configured` |
+| A.8 Chat contexts: the chip, the document in the Pod, the session of the memory server narrowed to its topics | A.3; ADR-0071 | Blocked by the open points of ADR-0071 (how a session gets its chat context, the document's form, the role) |
 
 5.4a can start in phase 3; labelling needs both students. The
 measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
@@ -252,6 +256,8 @@ written, not added afterwards.
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
+| The app's tasks A.0 to A.8 and O.1 to O.5 | ADR-0062 to ADR-0071 are proposed; the app is built ahead of their acceptance for the presentation (ADR-0064), and what is built changes if an ADR changes when both students decide | #149, #65 |
+| Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #149 |
 | The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader) and the app's Shared with me and the reader's `recall` (A.2, A.3) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97 |
 | The mark of an uncertain classification: written by `remember` (5.2), read by rule 3 in `remember`, `promote`, the review and its last step (4.1), carried by moves | The key's name and values in specification 1.1 (ADR-0059) | #115 |
 

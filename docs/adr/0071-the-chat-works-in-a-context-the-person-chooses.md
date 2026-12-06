@@ -1,8 +1,8 @@
 ---
-summary: The app's chat works in a chat context the person chooses at the top of the chat; a chat context is a named set of the owner's topics, kept in the owner's Pod by the owner tool; in it, `recall` reads only those topics and `remember` offers the classification only those topics; the app's chat enforces it in code, passing the topics on every call so that the model cannot change them; enforcing it for every harness in the memory server is a later step.
+summary: The app's chat works in a chat context the person chooses at the top of the chat; a chat context is a named set of the owner's topics, kept in the owner's Pod by the owner tool; in it, `recall` reads only those topics and `remember` offers the classification only those topics; the chat context is set for the session when the memory server starts, by the app or a harness, never by the model through a tool argument, and the memory server narrows every call to it.
 read_when:
   - Changing the chip at the top of the chat or what the chat recalls and remembers.
-  - Adding chat contexts, their document in the Pod or the parameter that narrows `remember`.
+  - Adding chat contexts, their document in the Pod or how a session of the memory server is given one.
 ---
 
 # 0071. The chat works in a context the person chooses
@@ -58,9 +58,10 @@ What it limits:
 
 Who enforces it:
 
-1. The app's chat, in code, first; the memory server for every
-   harness later.
-2. The memory server, per session, from the start.
+1. The app's chat, in code, first, passing the topics as a tool
+   argument on every call; the memory server for every harness later.
+2. The memory server, per session, from the start: the app or a
+   harness sets the chat context when it starts the session.
 
 Where chat contexts are kept:
 
@@ -70,10 +71,13 @@ Where chat contexts are kept:
 ## Decision outcome
 
 Chosen: a chat context, as a named set of topics; it limits `recall`
-and `remember`; the app's chat enforces it first; it is kept in the
-owner's Pod. Each is the option that makes the chip carry the idea of
-contextual integrity while building on what exists: topics, and
-`recall` narrowed to topics.
+and `remember`; the memory server enforces it per session; it is kept
+in the owner's Pod. Each is the option that makes the chip carry the
+idea of contextual integrity while building on what exists: topics,
+`recall` narrowed to topics, and a session that already belongs to one
+agent (ADR-0023). Set for the session, the chat context is something
+the person chose, outside every tool call, so no model and no prompt
+in a memory can widen it (ADR-0012).
 
 - A chat context is a name and a set of the owner's topics, for
   example "Founder at Merrin" with Work, Product and Investors, and
@@ -89,20 +93,29 @@ contextual integrity while building on what exists: topics, and
 - In a chat context, `remember` offers the classification only its
   topics. A fact that fits none of them is stored without a topic and
   waits, as a fact that fits no topic does today (ADR-0045).
-- `remember` gets a parameter that narrows the topics it offers, as
-  `recall` has one (specification 1.4).
-- The app's chat passes the topics of the chosen chat context on every
-  call itself, in code. They are not a tool argument the model fills
-  in, so the model cannot widen them.
+- The chat context is set for a session of the memory server when the
+  session starts, by whoever starts it: the app's chat for the chip's
+  choice, a harness from its configuration. It is no tool argument,
+  so the model never fills it in. Choosing another chat context in the
+  chip starts a new session.
+- The memory server narrows every call of the session to the chat
+  context: the `topics` a call of `recall` names are intersected with
+  it, and `remember` offers the classification only its topics. A
+  session without a chat context works as today, over every topic.
 
 ### Consequences
 
 - Good: what the agent recalls as a founder does not come from the
   private topics, and what it remembers there does not land in them.
 - Good: built on topics and on a parameter `recall` already has.
-- Bad: a harness other than the app's chat is not limited until the
-  later step: Claude Code with the memory server still reads every
-  topic.
+- Good: every harness can work in a chat context, in the same way,
+  enforced in the memory server, not in each harness.
+- Bad: a harness that sets no chat context reads every topic, as
+  today: Claude Code with the memory server, until its configuration
+  names one.
+- Bad: the memory server's start values (ADR-0022, ADR-0023) change
+  before the chat context is tried, and switching the chip restarts
+  the session.
 - Bad: one more document in the Pod, with owner commands and a view to
   keep it.
 - Bad: a fact said in the wrong chat context waits without a topic
@@ -110,11 +123,9 @@ contextual integrity while building on what exists: topics, and
 
 ### Later steps
 
-- The memory server enforces a chat context for every harness, for
-  example as a start value of the session, so that Claude Code and
-  other harnesses work in one too. Condition: the app's chat context
-  works, and the start values of the memory server (ADR-0022) are
-  changed for it.
+- A chat context in the configuration of other harnesses (for example
+  one per project in Claude Code's MCP configuration). Condition: the
+  app's chat context works.
 
 ### Open points
 
@@ -123,6 +134,13 @@ contextual integrity while building on what exists: topics, and
   commands, the app); the document's place and form in the Pod
   (specification 1.2); what the chip shows besides the chat context
   (the role from the profile) (#149).
+- How a session is given its chat context (a start value of the memory
+  server, an argument, or a request over MCP after the start, as the
+  agent's WebID is reported), and what the memory server answers when
+  the chat context names a topic the owner removed (#149).
+- How a chat context relates to the agent's role (ADR-0005): whether a
+  role names the topics an agent may reach and a chat context narrows
+  within them, or the two stay apart (#149).
 
 ## Pros and cons of the options
 
@@ -154,11 +172,15 @@ contextual integrity while building on what exists: topics, and
 
 ### Who enforces it
 
-- The app's chat first (chosen): the topics are set by code the
-  person runs, quickly built. Bad: other harnesses are not limited yet.
-- The memory server per session from the start: every harness at
-  once. Bad: changes the memory server's start values and ADR-0022
-  before the chat context is tried in the app.
+- The app's chat first, as a tool argument: the topics are set by code
+  the person runs, quickly built. Bad: other harnesses are not limited
+  yet; the tool's `topics` is a parameter the model fills, which the
+  app would overwrite on every call, and `remember` would need a new
+  parameter the model sees.
+- The memory server per session from the start (chosen): every harness
+  at once, and no tool parameter the model could widen. Bad: changes
+  the memory server's start values and ADR-0022 before the chat context
+  is tried in the app.
 
 ### Where chat contexts are kept
 
@@ -171,6 +193,8 @@ contextual integrity while building on what exists: topics, and
 ## Links
 
 - ADR-0002 (one container per topic), ADR-0025 (the default topics),
+  ADR-0005 (roles), ADR-0012 (what a model may not decide), ADR-0023
+  (the session's agent),
   ADR-0009 (the owner tool writes), ADR-0022 (the memory server's
   start values), ADR-0045 (a fact without a topic), ADR-0062 (the
   chat).

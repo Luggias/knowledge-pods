@@ -1,5 +1,5 @@
 ---
-summary: The owner can edit an item in the owner tool (`kp item edit`, the app's editor); the edit writes a new version, never changes the old item; a new version that the owner writes of a released item is released at once, since the owner wrote it and had released the version before to the same readers; a new version from `remember` still passes the rules of ADR-0014; an episodic item is corrected as ADR-0029 says, by adding the corrected one and withdrawing the old; amends ADR-0016.
+summary: The owner can edit an item in the owner tool (`kp item edit`, the app's editor); the edit writes a new version, never changes the old item; a new version that the owner writes of an item in a topic with readers is released at once once the owner has seen who reads the topic and said yes (`--release` without a terminal), since the owner wrote it and had let the version before reach that topic's readers; the rules of ADR-0014 do not run over the owner's edit; a new version from `remember` still passes the rules of ADR-0014; an episodic item is corrected as ADR-0029 says, by adding the corrected one and withdrawing the old; amends ADR-0016.
 read_when:
   - Editing an item in the owner tool or the app.
   - Changing when a new version of an item may be read by others.
@@ -44,13 +44,16 @@ item. Whether the owner's edit keeps the release has to be decided.
    owner releases it as for `kp item add` into a topic with readers.
 3. As 2, and the owner tool asks the keys the policy reads again on
    every edit.
+4. As 1, without naming the readers: Save releases the new version
+   with no question.
 
 ## Decision outcome
 
 Chosen: "Option 1", because the owner writes the new version and had
-released the version before to the same readers in the same topic; a
-second question about the owner's own text adds a step and no
-protection.
+let the version before reach the readers of the same topic; running
+the rules of ADR-0014 over the owner's own text adds a step and no
+protection. The readers may have changed since that version was
+released, so the owner tool names them before it saves (not Option 4).
 
 Amendment of ADR-0016. This ADR replaces one rule of ADR-0016, under
 "A new version of an item that readers can see":
@@ -61,7 +64,8 @@ Amendment of ADR-0016. This ADR replaces one rule of ADR-0016, under
 It now reads: a new version that `remember` writes is an item like any
 other; it passes the rules of ADR-0014 and does not inherit the
 release of the item it replaces. A new version that the owner writes
-in the owner tool, of an item that is released, is released at once.
+in the owner tool, of an item in a topic with readers, is released at
+once, after the owner has seen who reads the topic and said yes.
 
 The owner's edit:
 
@@ -69,10 +73,18 @@ The owner's edit:
   edit`) and the app's editor. It writes a new item with the new
   content, attributed to the person, with `supersedes` naming the old
   one (ADR-0016). The old item is not changed.
-- If the old item is released, the new version is written into the
-  same topic and released at once, with the owner's edit as its
-  confirmation. Readers see it as soon as it is written; until then
-  they see the old version.
+- If the old item lies in a topic that has readers, released or stored
+  there (specification 1.1), the owner tool names the topic's readers
+  and asks whether to save; in the app a dialog does. Without a
+  terminal the command needs `--release`, else it names the readers
+  and saves nothing. On a yes the new version is written into the same
+  topic and released at once. Readers see it as soon as it is written;
+  until then they see the old version. A no saves nothing.
+- In a topic without readers, or in `private`, the new version takes
+  the state of the old one, and nothing is asked.
+- The new content is at most 8000 characters, as much as `remember`
+  takes and the reader of others keeps (specification 1.4); a longer
+  one is refused, since readers would not see it.
 - An episodic item is corrected as ADR-0029 says: the corrected item
   is added, and the old one is withdrawn; no `supersedes` link is
   written, since an episodic item is never replaced (ADR-0029).
@@ -91,14 +103,26 @@ The owner's edit:
   above the text, and the owner can withdraw the new version, which
   makes the old one valid again (ADR-0016).
 - Bad: an exception in a rule that held for every new version.
+- Bad: one question on every edit in a topic with readers, and a flag
+  for scripts.
+
+### Limits
+
+- The rules of ADR-0014 (an "always ask" topic, a person not in the
+  topic, an uncertain classification) do not run over the owner's
+  edit. An edit can add text those rules would have held back, such as
+  a detail about another person, and the readers see it once the owner
+  says yes. What protects them is the owner's look at the named
+  readers, not a check of the text.
 
 ## Pros and cons of the options
 
-### Option 1: Released at once
+### Option 1: Released at once, after the readers are named
 
-- Good: one step; the owner decides about the owner's own text.
-- Bad: no second look before readers see an edit; an exception to
-  ADR-0016.
+- Good: one step and one question; the owner decides about the
+  owner's own text and sees who will read it.
+- Bad: no check of the text before readers see an edit; an exception
+  to ADR-0016.
 
 ### Option 2: The rules of ADR-0014, released as with `item add`
 
@@ -112,6 +136,12 @@ The owner's edit:
 - Good: the keys the policy reads stay right when an edit changes what
   the memory is about.
 - Bad: four questions for a typo, on top of the release.
+
+### Option 4: Released at once, without naming the readers
+
+- Good: Save is the only step.
+- Bad: readers added since the version before was released see the
+  edit without the owner having seen their names.
 
 ## Links
 

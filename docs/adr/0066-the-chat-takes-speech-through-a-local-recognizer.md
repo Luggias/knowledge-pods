@@ -1,5 +1,5 @@
 ---
-summary: The chat's composer has a microphone; the page records, turns the recording into a WAV file of 16 kHz and sends it to the app's server, which passes it to a speech recognizer named by the start value `speech.endpoint`, whisper.cpp's server on this machine in the documented setup, and gives back the text, which goes into the message field for the person to send; the audio is kept nowhere; without the start value the microphone says which value is missing; the browser's own speech recognition and hosted speech services were not taken.
+summary: The chat's composer has a microphone; the page records, turns the recording into a WAV file of 16 kHz and sends it to the app's server, which passes it to a speech recognizer named by the start value `speech.endpoint`, whisper.cpp's server on this machine in the documented setup, and gives back the text, which goes into the message field for the person to send; the audio is kept nowhere; without the start value the microphone says which value is missing; the browser's own speech recognition and hosted speech services were not taken; amends ADR-0039.
 read_when:
   - Changing the microphone, the route `/api/speech` or the start value `speech.endpoint`.
   - Setting up a machine for the app or the presentation.
@@ -65,6 +65,13 @@ its policy and no model of its own.
 - The documented setup is whisper.cpp's server on this machine, started
   by the person, as the local model is (ADR-0056).
 
+Amendment of ADR-0039. This ADR adds to one rule of ADR-0039, under
+"Start values", as ADR-0062 did for the chat: the list of start values
+in the one file now also holds the address of the speech recognizer.
+It is not kept in the Pod and not compared with it, since it decides
+nothing that is read or released. Every other rule of ADR-0039 stays
+in force.
+
 ### Consequences
 
 - Good: speech stays on the machine; nothing new leaves it.
@@ -117,7 +124,8 @@ its policy and no model of its own.
 ## Links
 
 - ADR-0062 (the chat), ADR-0063 (the local app), ADR-0065 (the
-  composer's glow while recording), ADR-0039 (start values), ADR-0056
+  composer's glow while recording), ADR-0039 (start values), which
+  this ADR amends, ADR-0056
   (the local model's setup).
 - whisper.cpp, github.com/ggml-org/whisper.cpp, MIT.
 - Issue #149.

@@ -82,8 +82,9 @@ The local app:
   that interface.
 - Each start makes a random token. `kp app` opens the page with it,
   and the server refuses every request of the interface that does not
-  carry it, and every request whose `Host` is not the address the
-  server listens on (against DNS rebinding). It sends no CORS headers,
+  carry it, and every request whose `Host` is not the server's own
+  address and port, written as `127.0.0.1` or as `localhost` (against
+  DNS rebinding). It sends no CORS headers,
   so no other origin may read its answers.
 - The server signs in as the person with the keychain credentials of
   ADR-0031, through `signin` (ADR-0034), once when it starts. The
@@ -94,13 +95,16 @@ The local app:
   and talks to it over MCP stdio (ADR-0022), as a harness does; it
   names the agent (ADR-0023, ADR-0039). The memory server signs in as
   that agent with the agent's credentials file. The app never reads
-  that file.
+  that file: which agent the chat works as, and whether it can sign
+  in, the memory server reports through a request of its own over the
+  same connection, which is no tool and so never reaches the model
+  (specification of the app).
 - What others share with the person, the app reads signed in as the
   person: every grant names the person's own WebID next to the agent
   (ADR-0006), and the person may read the grant directory that names
   the containers (ADR-0004, specification 1.2). The Pods of others it
-  asks are entered by hand, as for the memory server (ADR-0004). The
-  app holds no connection signed in as an agent.
+  asks are those of the person's source list, as for the memory server
+  (ADR-0055). The app holds no connection signed in as an agent.
 - The page holds no Solid token, the person's nor an agent's, and no
   key of a model. It talks only to the app's server.
 - The page never renders text from a Pod, a model or the memory server
@@ -140,9 +144,10 @@ Building the page:
 
 ### Consequences
 
-- Good: no credential reaches a page. A flaw in the page reaches the
-  interface of the server, which gives what the person could do with
-  the app, but no token to take away.
+- Good: no Solid credential reaches a page. A flaw in the page reaches
+  the interface of the server, which gives what the person could do
+  with the app, but no Solid token to take away; the token of this
+  start, which the page holds, ends with `kp app`.
 - Good: the person signs in once, with what `kp setup` already made;
   the command line and the app share it.
 - Good: the chat is a harness as ADR-0022 expects one: a local process
@@ -172,10 +177,18 @@ Building the page:
   views of the owner, through "Shared with me" and through items the
   model stores with `remember`.
 - Another program of the same user on the same machine can read the
-  token from the arguments `kp app` passes to the browser or from the
-  browser's history, and call the interface. Such a program can read
-  the keychain entry anyway (ADR-0031, limits); the app adds no
-  exposure beyond it.
+  token from the arguments `kp app` passes to the browser, and call the
+  interface. Such a program can read the keychain entry anyway
+  (ADR-0031, limits); the app adds no exposure beyond it. The page
+  takes the token out of its address when it loads and keeps it for
+  its tab only, so it stays in no history or bookmark.
+- The arguments of a process are visible to other accounts of the same
+  machine too (`ps`), for as long as the browser was started with
+  them. On a machine shared with other accounts, one of them can read
+  the token while that browser runs and call the interface as the
+  person. Not addressed in the prototype, which runs on a machine of
+  one person; passing the token another way (a file only the user can
+  read, or a first page that sets it) is the fix if that changes.
 - The person's sign-in lasts as long as the server runs; a stolen
   machine with the app running is signed in.
 

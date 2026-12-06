@@ -38,14 +38,9 @@ error of specification 1.5 that the step has:
 5. Make the token, listen, print the page's address (with the token) on
    standard error, and open it.
 
-Start values added to the table of specification 1.5:
-
-| Key | Variable | Value | Needed by |
-|---|---|---|---|
-| `chat.endpoint` | `KP_CHAT_ENDPOINT` | Base URL of the chat's model, an OpenAI-compatible API with tool calling (ADR-0062); the documented setup is Ollama on this machine, `http://localhost:11434/v1` | `kp app` |
-| `chat.model` | `KP_CHAT_MODEL` | Name of the chat's model; the documented one is `qwen3:14b` | `kp app` |
-| (none) | `KP_CHAT_KEY` | The key of the chat's model; a variable only, never in the file | `kp app` |
-| `speech.endpoint` | `KP_SPEECH_ENDPOINT` | Base URL of the speech recognizer (ADR-0066); the documented setup is whisper.cpp's server on this machine, `http://127.0.0.1:8178` | `kp app` |
+The app's start values (`chat.endpoint`, `chat.model`,
+`KP_CHAT_KEY`, `speech.endpoint`) stand in the table of specification
+1.5, "Start values".
 
 The rules of specification 1.5 for start values apply to these too
 (https, or http only on this machine; no user name or password in the
@@ -89,8 +84,10 @@ the microphone does the same.
   labels, names, questions) is put into the page as text, never as
   HTML (ADR-0063). Markdown in it is rendered as React elements
   (ADR-0069); a link is made only to an `http`, `https` or `mailto`
-  address, opens in a new tab with `rel="noopener noreferrer"` and
-  shows its address on hover; any other address is shown as text.
+  address, opens in a new tab with `rel="noopener noreferrer"`, shows
+  its address on hover and its host (for `mailto` the address) beside
+  its text unless the text already names it; any other address is
+  shown as text.
 - A lint rule in `app` forbids `dangerouslySetInnerHTML`,
   `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and
   `eval`.
@@ -106,7 +103,7 @@ Reads:
 | Request | Answers with |
 |---|---|
 | `GET /api/me` | The person's WebID, name, organisation and role (from the profile: `foaf:name` or `vcard:fn`, `vcard:organization-name`, `vcard:role`; each null when the profile has none), Pod, the default agent's WebID, and whether the chat is configured and whether its endpoint is on this machine |
-| `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`; none for an item without a topic), as `item list --full` gives them |
+| `GET /api/pod` | What the Pod view shows (below), read as the person. Each item in full (not cut as on the command line), with its sensitivity, its confidence and the rules of ADR-0014 it meets (`always-ask`, `sensitivity`, `confidence`, `about-other-person`; none for an item without a topic), as the function behind `kp item list` gives them; the content is not cut, which the command line has no flag for |
 | `GET /api/shared` | What others share with the person (below) |
 | `GET /api/privacy-template` | The free text `kp init` writes below the front matter of privacy.md, for the Privacy view's "Start from the full template" |
 
@@ -127,6 +124,10 @@ Actions:
   keychain, answers `{"webId", "revoked": false}`, and then stops the
   app; the command line prints "Signed out.". The Pod and its memories
   stay as they are.
+- `item edit` of an item in a topic with readers answers
+  `decision-needed` with `topic` and `readers` (specification 1.5); the
+  page names the readers in a dialog and, on Save, runs it again with
+  `release`. Cancel leaves the editor open with the text.
 - A command that needs a decision (the review before the first reader,
   the question of ADR-0042, an `always_ask` release) answers
   `decision-needed` with the items, as without a terminal. The page
@@ -140,11 +141,13 @@ Actions:
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
   remove`, `share add`, `share remove`, `share cancel`, `item release`,
   `item keep-private`, `item withdraw`, `item delete`, `item move`,
-  `item assign-topic`, `item add`, `item edit`, `privacy show`, `privacy edit`,
-  `privacy ask remove`, `privacy threshold`, `contact list`, `agent
-  list` (the credentials
-  file read once when the app starts), and, once task 5.6 is built, the
-  `group` commands. Any other command is answered 400 with
+  `item assign-topic`, `item add`, `item edit` (with `text` and
+  `release`), `privacy show`, `privacy edit` (with `content`, the whole
+  file, and `version`, as `privacy show` gave it), `privacy ask
+  remove`, `privacy threshold`, `contact list`, `agent list`, and, once
+  task 5.6 is built, the `group` commands. For `agent list` the app
+  reads no credentials file: whether the chat's agent can sign in comes
+  from the memory server (below, "The chat loop"). Any other command is answered 400 with
   `command-unknown`.
 
 The chat:
@@ -206,6 +209,8 @@ seen (below).
   ADR-0063). Shown only: none of it is passed to the chat's model
   (ADR-0062). Unseen ones are marked; which were seen is kept in the
   browser's storage under the person's WebID, by item identifier only.
+  Assumption: one browser per person; another browser or a cleared
+  storage shows every memory as unseen again.
 - **People.** The address book as a list beside the chosen person: a
   search, and per person what they read from the person (with "Stop
   sharing", `share remove`, confirmed by typing the handle), what they
@@ -216,8 +221,8 @@ seen (below).
   checked default agent, then a handle, whether to read what they
   share and their Pod. Groups once task 5.6 is built.
 - **Agents.** The person's agents as `kp agent list` gives them: the
-  default agent with whether its credentials file on this machine is
-  valid; the memories it wrote (attributed to its WebID) with the date
+  default agent with whether the memory server could sign in as it
+  (the agent request, "The chat loop"); the memories it wrote (attributed to its WebID) with the date
   of the last, how many wait, its activity over the last 30 days, the
   topics it wrote into and its latest five memories (each leads to
   its topic, or to Review when it waits or has no topic); what its
@@ -317,6 +322,15 @@ carries over; its stage, its drop and its window frame do not (Lukas,
   `/api/chat/answer` brings the answer or the page goes away, which is
   `cancel`. Neither the question nor the answer is passed to the model
   or appears in a `tool` event.
+- The app asks the memory server which agent it signed in as with the
+  MCP request `knowledge-pods/agent` (no parameters), which answers
+  `{"webId"}`. It is a request of its own, not a tool, so the model
+  never sees it. A memory server that does not answer it counts as an
+  agent that cannot sign in.
+- A memory call that fails ends the turn with `error`
+  `memory-server-failed`; a call is given up after 15 minutes, since a
+  question to the person may be open that long. Stop ends the turn
+  before the next tool call.
 - Thinking is switched off for qwen3 (`/no_think` and
   `reasoning_effort: "none"`, as ADR-0056 for the classification).
 - Nothing of the conversation is logged or written. Errors of the
@@ -334,13 +348,16 @@ Added to the error table of specification 1.5:
 | The chat's model asked for more than 6 rounds of tool calls | `too-many-tool-calls` | "The model kept calling tools; nothing more was done." | (event) |
 | The microphone is used without `speech.endpoint` | `speech-not-configured` | Names `kp config set speech.endpoint <value>` | (HTTP 400) |
 | The speech recognizer fails or answers no text | `speech-failed` | Names the recognizer's host, never what was said | (HTTP 502) |
+| A tool call of the chat fails in the memory server | `memory-server-failed` | "The memory server did not complete <tool>." | (event) |
+| `GET /api/shared`: the person's own profile cannot be read | `profile-unreadable` | "Your profile cannot be read; try again." | (HTTP 502) |
+| `GET /api/shared`: the profile names more than one default agent, one that is not the person's, or none | `default-agent-unclear`, `agent-not-theirs`, `no-default-agent` | As in specification 1.5 | (HTTP 409) |
 
 ## Open points
 
 - The question inside the call (task 3.4, #91) is not built yet; until
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
-  (ADR-0005; after the prototype).
+  (ADR-0005; after the prototype; #149).
 
 ## Links
 

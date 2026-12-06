@@ -1,5 +1,5 @@
 ---
-summary: The chat's composer shows that the agent works with a beam along its border and that the microphone listens with a glow that follows the voice, as the project film showed them; the two React packages of the film, `border-beam` and `voice-glow`, build them; both write `<style>` elements with names per instance, so the app's Content-Security-Policy allows inline styles (`style-src 'self' 'unsafe-inline'`) while scripts stay limited to the page's own files; amends ADR-0063.
+summary: The chat's composer shows that the agent works with a beam along its border and that the microphone listens with a glow that follows the voice, as the project film showed them; the two React packages of the film, `border-beam` and `voice-glow`, build them; both write `<style>` elements with names per instance, so the app's Content-Security-Policy allows inline styles (`style-src 'self' 'unsafe-inline'`) while scripts stay limited to the page's own files; adds an exception to the policy of ADR-0063, which is proposed with it.
 read_when:
   - Changing the composer, its effects or the page's dependencies.
   - Changing the app's Content-Security-Policy.
@@ -55,10 +55,11 @@ the page still writes no HTML.
 - Both are development dependencies of `app`, at exact versions, as
   React is: Vite builds them into the page, and Node never loads them.
 - The app's Content-Security-Policy gains `style-src 'self'
-  'unsafe-inline'`. Everything else of ADR-0063's policy stays:
-  `default-src 'self'` with no inline script and no `eval`,
-  `img-src 'self' data:`, `frame-ancestors 'none'`, `base-uri 'none'`,
-  `form-action 'none'`.
+  'unsafe-inline'`. Everything else of the policy stays: ADR-0063's
+  rule, no inline script and no `eval` (`default-src 'self'`), and the
+  directives the specification of the app adds (`img-src 'self'
+  data:`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action
+  'none'`).
 - Under `prefers-reduced-motion` the page's own animations stop; the
   packages follow it as they document.
 
@@ -113,7 +114,8 @@ the page still writes no HTML.
 
 ## Links
 
-- ADR-0063 (the local app and its policy), which this ADR amends;
+- ADR-0063 (the local app and its policy), proposed with this ADR,
+  whose policy this ADR adds an exception to;
   ADR-0066 (the microphone); ADR-0062 (the chat).
 - `border-beam` and `voice-glow` on npm, MIT, source in
   github.com/Jakubantalik/Libraries.dev.
