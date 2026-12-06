@@ -56,6 +56,30 @@ describe("sentences", () => {
     expect(cut("Lea won\u2019t.\nTom can.")).toHaveLength(2);
   });
 
+  it("cuts after a year, or the end of a date, a time or a version", () => {
+    expect(
+      cut(
+        "Ship by 2026-12-18. Typical. We meet at 14:00. And then 0.9.2. Paid in March 2026. Sam agrees.",
+      ),
+    ).toEqual([
+      "Ship by 2026-12-18.",
+      "Typical.",
+      "We meet at 14:00.",
+      "And then 0.9.2.",
+      "Paid in March 2026.",
+      "Sam agrees.",
+    ]);
+  });
+
+  it("keeps a number of one or two digits on its own open", () => {
+    expect(
+      cut("Wir treffen uns am 12. Dezember 2026. Danach gehen wir."),
+    ).toEqual(["Wir treffen uns am 12. Dezember 2026.", "Danach gehen wir."]);
+    expect(cut("We ship version 12. Next we rest.")).toEqual([
+      "We ship version 12. Next we rest.",
+    ]);
+  });
+
   it("cuts after any other word, a short one too", () => {
     expect(cut("We are in. Lea agrees.")).toEqual([
       "We are in.",
