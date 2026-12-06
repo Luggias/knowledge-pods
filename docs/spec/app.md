@@ -366,7 +366,10 @@ the demo's stage, its drop and its window frame do not (Lukas,
 ## The chat loop
 
 - The server sends the conversation to the chat's model with the tools
-  the memory server lists, as their MCP descriptions give them, and a
+  the memory server lists, as their MCP descriptions give them, except
+  that `recall` has no `topics` (ADR-0062): the parameter is left out
+  of the schema the model gets, and a call that names it all the same
+  is made without it. The server sends a
   system text that says: the tools are the user's memory; recall before
   every answer but a greeting, about the content and not about who
   shared it; remember

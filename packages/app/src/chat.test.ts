@@ -238,6 +238,37 @@ describe("the app's chat", () => {
     running = null;
   });
 
+  it("offers recall without topics and drops topics the model sends anyway", async () => {
+    // A small model narrows to a topic it guesses ("personal" for a
+    // question about Jonas, "Essen" for food) and finds nothing (task A.6).
+    const { fake, model, chat } = await app([
+      {
+        calls: [
+          { name: "recall", arguments: { query: "Jonas", topics: ["Essen"] } },
+        ],
+      },
+      { reply: "Nothing." },
+    ]);
+    const events = await chat("Was hat Jonas zum Thema Essen geteilt?");
+    const recall = (
+      model.requests[0]?.body.tools as {
+        function: {
+          name: string;
+          parameters: { properties: Record<string, unknown> };
+        };
+      }[]
+    ).find((t) => t.function.name === "recall");
+    expect(Object.keys(recall?.function.parameters.properties ?? {})).toEqual([
+      "content",
+      "query",
+    ]);
+    expect(fake.recalled).toEqual([{ query: "Jonas" }]);
+    expect(events[0]?.data).toMatchObject({
+      name: "recall",
+      arguments: { query: "Jonas" },
+    });
+  });
+
   it("switches thinking off on this machine only, and sends the key only when set", async () => {
     const near = await app([{ reply: "Hi." }]);
     await near.chat("Hi.");
