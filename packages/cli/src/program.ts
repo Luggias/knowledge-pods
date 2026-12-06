@@ -1792,12 +1792,19 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Give an item without a topic its topic")
     .argument("<id>")
     .argument("<topic>")
+    .option(
+      "--move-if-unread",
+      "move it into the topic at once if nobody reads it; otherwise it waits",
+    )
     .option("--json", "print one JSON object")
     .action((id: string, topic: string, options: Record<string, unknown>) =>
       action(() =>
         asOwner(
           deps,
-          (ctx) => itemAssignTopicCommand(ctx, id, topic),
+          (ctx) =>
+            itemAssignTopicCommand(ctx, id, topic, {
+              moveIfUnread: options.moveIfUnread === true,
+            }),
           () => checkItemIdentifier(id),
         ),
       )(options),
@@ -1832,7 +1839,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     )
     .option(
       "--reader <name>",
-      "with --release: a reader you were shown; another set of readers asks again (repeat for each)",
+      "with --release, required: a reader you were shown; another set of readers asks again (repeat for each)",
       (name: string, names: string[] = []) => [...names, name],
     )
     .option("--json", "print one JSON object")

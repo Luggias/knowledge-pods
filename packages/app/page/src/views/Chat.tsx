@@ -306,6 +306,14 @@ export function Chat() {
     el.style.overflowY = el.scrollHeight > to ? "auto" : "hidden";
   }, [draft]);
   const { setChatBusy, notify } = app;
+  // A model that is not on this computer gets the conversation and
+  // every memory recall returns (ADR-0062): the person reads that
+  // before the first message, and nothing is sent until then.
+  const remote =
+    app.me !== null &&
+    app.me.chat.configured &&
+    !app.me.chat.local &&
+    !app.remoteRead;
 
   useEffect(
     () => () => {
@@ -371,7 +379,7 @@ export function Chat() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
-    if (text === "" || running) return;
+    if (text === "" || running || remote) return;
     setDraft("");
     const sent: Entry[] = [...entries, { kind: "user", text }];
     const id = (nextId += 1);
@@ -465,7 +473,7 @@ export function Chat() {
     const filed = await app.run<{ status: string }>("item assign-topic", {
       id: item,
       topic,
-      file: true,
+      "move-if-unread": true,
     });
     await app.refresh();
     if (!filed.ok) return;
@@ -499,6 +507,21 @@ export function Chat() {
     <div className="chat">
       <div className="thread" ref={thread}>
         <div className="col">
+          {remote && (
+            <div className="qcard" role="group" aria-label="Notice">
+              <p>
+                Your chat model runs at{" "}
+                <b>{app.me?.chat.host ?? "a remote service"}</b>, not on this
+                computer. Your messages and every memory your agent finds,
+                others' included, go there.
+              </p>
+              <div className="choices">
+                <button type="button" className="btn" onClick={app.readRemote}>
+                  Understood
+                </button>
+              </div>
+            </div>
+          )}
           {entries.map((e, i) =>
             e.kind === "user" ? (
               <div className="msg mine" key={i}>
@@ -581,6 +604,7 @@ export function Chat() {
                   ref={field}
                   rows={1}
                   aria-label="Message"
+                  disabled={remote}
                   placeholder={
                     mic === "on"
                       ? "Listening…"
@@ -605,7 +629,7 @@ export function Chat() {
                     }
                   }}
                 />
-                {canRecord() && !running && (
+                {canRecord() && !running && !remote && (
                   <button
                     type="button"
                     className={`send mic${mic === "on" ? " live" : ""}`}

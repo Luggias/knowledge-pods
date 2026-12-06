@@ -47,6 +47,13 @@ interface AppState {
   /** A command or the chat runs: the orb turns faster. */
   busy: boolean;
   setChatBusy: (busy: boolean) => void;
+  /**
+   * The person read that the chat's model is not on this computer.
+   * Held here, not in the chat, so that it is asked once per start of
+   * the app and not at every return to the chat.
+   */
+  remoteRead: boolean;
+  readRemote: () => void;
   /** What failed, newest first, until the person closes it. */
   notes: Note[];
   notify: (text: string) => void;
@@ -161,6 +168,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [running, setRunning] = useState(0);
   const [chatBusy, setChatBusy] = useState(false);
+  const [remoteRead, setRemoteRead] = useState(false);
+  const readRemote = useCallback(() => {
+    setRemoteRead(true);
+  }, []);
   const [notes, setNotes] = useState<Note[]>([]);
   const notify = useCallback((text: string) => {
     nextNote += 1;
@@ -271,6 +282,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     contacts,
     busy: running > 0 || chatBusy,
     setChatBusy,
+    remoteRead,
+    readRemote,
     notes,
     notify,
     dismiss,

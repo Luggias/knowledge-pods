@@ -2109,6 +2109,13 @@ export async function itemAssignTopicCommand(
   ctx: OwnerCommandContext,
   identifier: string,
   topic: string,
+  /**
+   * `moveIfUnread`: the owner chose the topic, so where nobody reads it
+   * the item moves there at once, as `kp item release` moves it, not
+   * marked released; no rule of ADR-0014 holds an item back where
+   * nobody reads.
+   */
+  options: { moveIfUnread?: boolean } = {},
 ): Promise<CommandResult> {
   checkItemIdentifier(identifier);
   await placeReady(ctx.fetch, ctx.kp);
@@ -2120,6 +2127,15 @@ export async function itemAssignTopicCommand(
       `${identifier} is in ${done.topic}. Use kp item move.`,
     );
   if (done.status !== "assigned") throw itemRefusal(identifier, done);
+  if (options.moveIfUnread === true) {
+    // Read here, for this call. With a reader, a review before a first
+    // reader, or a list that cannot be read, the item waits as without
+    // the option: nothing is released that the owner did not see.
+    const read = await shareList(ctx, topic).catch(() => null);
+    const shared = (read?.result as { topics?: unknown[] } | undefined)?.topics;
+    if (Array.isArray(shared) && shared.length === 0)
+      return itemDecisionCommand(ctx, identifier, "release");
+  }
   ctx.report(
     `${identifier} is in ${topic} now and waits for your decision: kp item release or kp item keep-private.`,
   );
@@ -2169,6 +2185,14 @@ export async function itemEditCommand(
       `The new text has more than ${maxEditChars.toString()} characters, more than remember takes; readers would not see it.`,
       2,
     );
+  // The yes holds for the readers the person saw, and only for them
+  // (ADR-0070): a release that names none says nothing about whom.
+  if (options.release === true && options.readers === undefined)
+    throw new CommandError(
+      "usage",
+      "Give --reader <name> for each reader you were shown, with --release.",
+      2,
+    );
   await placeReady(ctx.fetch, ctx.kp);
   const valid = validItems(
     oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
@@ -2199,15 +2223,14 @@ export async function itemEditCommand(
       const needed = (readers: string[], changed: boolean) =>
         new CommandError(
           "decision-needed",
-          `${topic} is ${changed ? "now " : ""}read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release to save it.`,
+          `${topic} is ${changed ? "now " : ""}read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release and --reader <name> for each of them to save it.`,
           2,
           { topic, readers },
         );
       let readers = await readersNow();
       if (options.release === true) {
         // Released only to the readers the person was shown.
-        if (options.readers !== undefined && !same(options.readers, readers))
-          throw needed(readers, true);
+        if (!same(options.readers ?? [], readers)) throw needed(readers, true);
       } else if (ask === undefined) throw needed(readers, false);
       else
         for (;;) {

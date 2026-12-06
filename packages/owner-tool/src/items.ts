@@ -444,7 +444,9 @@ export type EditByIdResult =
  * specification 1.5; ADR-0016, ADR-0070): by the owner, with the old
  * item's `confidence` (the edit does not classify again), in the old
  * item's container, with its topic, type and the keys the
- * policy reads. A released item's new version is released at once.
+ * policy reads. The new version is released only with `release`, the
+ * owner's yes to the topic's readers of now; the old item's release was
+ * a yes to the readers of then and is not inherited (ADR-0070).
  * A semantic or procedural one supersedes the old one, which is not
  * changed; an episodic one is added and the old one withdrawn
  * (ADR-0029). In /memory/private/ nothing replaces (core, valid.ts), so
@@ -485,8 +487,11 @@ export async function editById(
     next.supersedes = withdraws
       ? (old.supersedes ?? old.identifier)
       : old.identifier;
-  if (old.releasedAt !== undefined || options.release === true)
-    next.releasedAt = now;
+  // A release is a yes to readers (ADR-0014): the old one's does not
+  // pass to a text nobody was asked about, so that the review before
+  // the next first reader lists it.
+  delete next.releasedAt;
+  if (options.release === true) next.releasedAt = now;
   const folder = found.url.slice(0, found.url.lastIndexOf("/") + 1);
   const written = await write(
     fetchFn,

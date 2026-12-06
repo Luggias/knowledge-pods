@@ -2719,6 +2719,29 @@ test("kp app refuses a chat endpoint that would carry the key in clear, before i
   }
 });
 
+// What the page's notice before the first message names (ADR-0062):
+// where the chat's model runs, never its key or its whole address.
+test("GET /api/me names the host of a chat model that is not on this computer", async () => {
+  for (const [endpoint, chat] of [
+    [
+      "https://models.example:8443/v1",
+      { configured: true, local: false, host: "models.example:8443" },
+    ],
+    [
+      "http://localhost:11434/v1",
+      { configured: true, local: true, host: "localhost:11434" },
+    ],
+  ] as const) {
+    const h = await ownerWithPod({ interactive: false });
+    h.deps.env.KP_CHAT_ENDPOINT = endpoint;
+    h.deps.env.KP_CHAT_MODEL = "example-model-1";
+    await withApp(h, async (call) => {
+      expect((await call("/api/me")).body).toMatchObject({ chat });
+    });
+    await revoke(stored(h));
+  }
+});
+
 test("kp app without the owner's sign-in, or on a Pod not set up, does not start", async () => {
   const h = harness({ config: { webid: member.webId, pod: await newPod() } });
   h.deps.appStart = { memoryTransport: fakeMemoryServer().transport };
@@ -2921,7 +2944,7 @@ test("the app adds a contact, and answers a failure with the command line's code
         role: null,
         pod: podOf(h).replace(/\/?$/, "/"),
         defaultAgent: null,
-        chat: { configured: false, local: false },
+        chat: { configured: false, local: false, host: null },
       },
     });
     // No default agent: nothing is read from others.
@@ -3613,7 +3636,9 @@ test("kp item edit writes a new version by the owner that supersedes the old one
   await revoke(stored(h));
 });
 
-test("kp item edit keeps the release of a released item and the wait of a waiting one", async () => {
+// A release is a yes to readers: where nobody reads the topic, the new
+// text carries none (ADR-0070), so a later first reader's review lists it.
+test("kp item edit writes a released item's new version without the release where nobody reads the topic, and keeps the wait of a waiting one", async () => {
   const h = await ownerWithPod({ interactive: false });
   const released = await itemIn(h, "work", {
     sensitivity: "low",
@@ -3626,7 +3651,7 @@ test("kp item edit keeps the release of a released item and the wait of a waitin
   expect(await run(["item", "edit", released, "Now.", "--json"], h.deps)).toBe(
     0,
   );
-  expect(lastJson(h)).toMatchObject({ state: "released" });
+  expect(lastJson(h)).toMatchObject({ state: "stored" });
   expect(await run(["item", "edit", waiting, "Later.", "--json"], h.deps)).toBe(
     0,
   );
@@ -3634,7 +3659,7 @@ test("kp item edit keeps the release of a released item and the wait of a waitin
   const items = await listed(h);
   expect(items.map((i) => [i.content, i.state]).sort()).toEqual([
     ["Later.", "waiting"],
-    ["Now.", "released"],
+    ["Now.", "stored"],
   ]);
   await revoke(stored(h));
 });
@@ -3712,6 +3737,13 @@ test("kp item edit in a topic with readers names them and needs --release withou
   });
   expect((await listed(h)).map((i) => i.content)).toEqual(["An allergy."]);
 
+  // --release alone names no reader the person saw: refused (ADR-0070).
+  expect(
+    await run(["item", "edit", id, "New.", "--release", "--json"], h.deps),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "usage" } });
+  expect((await listed(h)).map((i) => i.content)).toEqual(["An allergy."]);
+
   // Released only to the readers named: another set is asked again.
   expect(
     await run(
@@ -3755,6 +3787,13 @@ test("POST /api/command releases an edit only to the readers the page named", as
   ).toBe(0);
   const id = await itemIn(h, "food", { sensitivity: "low" });
   await withApp(h, async (call) => {
+    // A release that names no reader is refused, as on the command line.
+    expect(
+      await call("/api/command", {
+        command: ["item", "edit"],
+        args: { id, text: "New.", release: true },
+      }),
+    ).toMatchObject({ status: 400, body: { error: { code: "usage" } } });
     // The page was shown someone else: asked again, nothing saved.
     expect(
       await call("/api/command", {
@@ -3775,6 +3814,125 @@ test("POST /api/command releases an edit only to the readers the page named", as
     ).toMatchObject({ status: 200, body: { state: "released" } });
   });
   expect((await listed(h)).map((i) => i.content)).toEqual(["New."]);
+  await revoke(stored(h));
+});
+
+test("kp item edit in a topic that lost its readers writes the new version without the release", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const id = await itemIn(h, "food", { sensitivity: "low" });
+  expect(
+    await run(
+      ["item", "edit", id, "New.", "--release", "--reader", "amelia", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ state: "released" });
+  const released = (await listed(h))[0]?.identifier ?? "";
+  expect(
+    await run(
+      ["share", "remove", "food", "--contact", "amelia", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+
+  // Nobody reads the topic and nobody was asked: the release was a yes
+  // to the readers of then, so the review before the next first reader
+  // asks about the new text (ADR-0070).
+  expect(
+    await run(["item", "edit", released, "Newer.", "--json"], h.deps),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "edited", state: "stored" });
+  expect((await listed(h)).map((i) => [i.content, i.state])).toEqual([
+    ["Newer.", "stored"],
+  ]);
+  await revoke(stored(h));
+});
+
+test("kp item assign-topic --move-if-unread moves an item into a topic nobody reads and leaves it waiting where somebody does, in the app too", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  const bare = () =>
+    itemIn(h, "private", {
+      sensitivity: "low",
+      confirmation: "waiting",
+      fields: { topic: undefined },
+    });
+  const state = async (identifier: string) =>
+    (await listed(h)).find((i) => i.identifier === identifier);
+
+  // Nobody reads work: moved at once, not marked released.
+  const first = await bare();
+  expect(
+    await run(
+      ["item", "assign-topic", first, "work", "--move-if-unread", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "released",
+    identifier: first,
+    topic: "work",
+    marked: false,
+  });
+  expect(await state(first)).toMatchObject({ topic: "work", state: "stored" });
+
+  // Somebody reads food: the item waits for the owner's decision.
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const second = await bare();
+  expect(
+    await run(
+      ["item", "assign-topic", second, "food", "--move-if-unread", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "assigned",
+    identifier: second,
+    topic: "food",
+  });
+  expect(await state(second)).toMatchObject({
+    topic: "food",
+    state: "waiting",
+  });
+
+  // The app runs the same command with the same argument.
+  const third = await bare();
+  const fourth = await bare();
+  await withApp(h, async (call) => {
+    expect(
+      await call("/api/command", {
+        command: ["item", "assign-topic"],
+        args: { id: third, topic: "work", "move-if-unread": true },
+      }),
+    ).toEqual({
+      status: 200,
+      body: {
+        status: "released",
+        identifier: third,
+        topic: "work",
+        marked: false,
+      },
+    });
+    expect(
+      await call("/api/command", {
+        command: ["item", "assign-topic"],
+        args: { id: fourth, topic: "food", "move-if-unread": true },
+      }),
+    ).toEqual({
+      status: 200,
+      body: { status: "assigned", identifier: fourth, topic: "food" },
+    });
+  });
   await revoke(stored(h));
 });
 

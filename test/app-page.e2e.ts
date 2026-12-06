@@ -398,3 +398,56 @@ test("a message is remembered, shared after the review before the first reader, 
   await nothingRan(a);
   await nothingRan(b);
 });
+
+// The notice before the first message (ADR-0062): the page of an app
+// whose chat model runs elsewhere. The answer of /api/me is changed on
+// its way to the page; the app here has a model on this machine.
+test("a chat model that is not on this computer is named before the first message, and nothing is sent before the person has read it", async () => {
+  // The reply's links: the host is left out only where the link's text
+  // is the host or the whole address, never because the text names it
+  // somewhere.
+  const owners = await app(owner, [
+    {
+      reply: [
+        "[bank.example](https://evil.example/x)",
+        "[https://ok.example/a](https://ok.example/a)",
+        "[ok.example](https://ok.example/b)",
+        "[bank.example, not evil.example](https://evil.example/y)",
+      ].join(" "),
+    },
+  ]);
+  running.push(owners);
+  const page = await browser.newPage();
+  await page.route("**/api/me", async (route) => {
+    const response = await route.fetch();
+    const me = (await response.json()) as { chat: Record<string, unknown> };
+    await route.fulfill({
+      response,
+      json: {
+        ...me,
+        chat: { configured: true, local: false, host: "models.example" },
+      },
+    });
+  });
+  await page.goto(owners.server.url);
+  const notice = page.getByRole("group", { name: "Notice" });
+  await poll(() => notice.count()).toBe(1);
+  expect(await notice.textContent()).toContain("models.example");
+  const field = page.getByRole("textbox", { name: "Message" });
+  expect(await field.isDisabled()).toBe(true);
+
+  // Read once, for this start of the app: other views do not ask again.
+  await notice.getByRole("button", { name: "Understood" }).click();
+  await poll(() => notice.count()).toBe(0);
+  expect(await field.isDisabled()).toBe(false);
+  await go(page, "Pod");
+  await go(page, "Chat");
+  expect(await notice.count()).toBe(0);
+  await field.fill("Hi");
+  await field.press("Enter");
+  await poll(() => page.locator(".msg.theirs .bubble a").count()).toBe(4);
+  expect(
+    await page.locator(".msg.theirs .link-host").allTextContents(),
+  ).toEqual([" (evil.example)", " (evil.example)"]);
+  await page.close();
+});

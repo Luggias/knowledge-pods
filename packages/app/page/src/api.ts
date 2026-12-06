@@ -191,7 +191,8 @@ export interface Me {
   role: string | null;
   pod: string;
   defaultAgent: string | null;
-  chat: { configured: boolean; local: boolean };
+  /** `host`: where the chat's model runs, for the notice when not here. */
+  chat: { configured: boolean; local: boolean; host: string | null };
 }
 
 export interface Topic {

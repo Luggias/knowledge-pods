@@ -574,7 +574,7 @@ export function Review() {
               .run("item assign-topic", {
                 id: i.identifier,
                 topic,
-                file: true,
+                "move-if-unread": true,
               })
               .then(() => app.refresh())
           }
