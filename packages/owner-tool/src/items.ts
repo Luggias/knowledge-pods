@@ -280,3 +280,276 @@ export async function keepPrivateById(
     return stopped("keep-private", there);
   return { status: "kept-private" };
 }
+
+export type MoveByIdResult =
+  | {
+      status: "moved";
+      topic: string;
+      /** Waiting in /memory/private/ for the owner's release (ADR-0014). */
+      held: boolean;
+      /** Whether the target is on the list of shared topics. */
+      shared: boolean;
+      item: MemoryItem;
+    }
+  /** It lies in the target already: nothing to do. */
+  | { status: "unchanged"; topic: string; item: MemoryItem }
+  | { status: "not-found" }
+  | { status: "item-without-topic" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+/**
+ * Moves an item into another topic (`kp item move <id> <topic>`,
+ * specification 1.5; ADR-0013, ADR-0014, ADR-0016): written first, with
+ * the target as its topic and without its release and confirmation,
+ * since a release covers one topic, and deleted where it lay after. A
+ * rule always waits, and so does every item moved into a topic on the
+ * list of shared topics, whether or not it meets a rule of ADR-0014
+ * (specification 1.5; Lukas, 2026-12-05). A waiting item lies in
+ * /memory/private/ with `confirmation` `waiting`.
+ */
+export async function moveById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+  target: string,
+): Promise<MoveByIdResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  const item = found.item;
+  if (item.topic === undefined) return { status: "item-without-topic" };
+  if (found.place === "topic" && found.topic === target)
+    return { status: "unchanged", topic: target, item };
+  // Without a version, the delete below could remove a newer one.
+  if (found.etag === null) return stopped("move", { status: "no-version" });
+  // As `kp item release`: never into a topic whose rename is pending
+  // (ADR-0041), nor into one whose container is missing.
+  const listed = await listedTopic(fetchFn, kp, target);
+  if (listed !== undefined && "status" in listed) return listed;
+  if (listed === undefined || listed.renamed)
+    return stopped("move", { status: "topic-unknown" });
+  const folder = await read(fetchFn, `${kp}memory/${target}/`, {
+    accept: turtleType,
+  });
+  if (folder.status === "not-found")
+    return stopped("move", { status: "topic-folder-missing" });
+  if (folder.status !== "ok") return stopped("move", folder);
+  // A list that cannot be read says nothing about who reads the
+  // target: the move stops rather than guess.
+  const list_ = await readSharedTopicsList(fetchFn, kp);
+  if (list_.status === "invalid" || list_.status === "none")
+    return stopped("list", { status: `list-${list_.status}` });
+  if (list_.status !== "ok") return stopped("list", list_);
+  const shared = list_.entries.some((e) => e.topic === target);
+  const held = item.memoryType === "procedural" || shared;
+
+  const moved: MemoryItem = { ...item, topic: target };
+  delete moved.releasedAt;
+  delete moved.confirmation;
+  // Into a topic with readers it always waits, so the source address
+  // never goes there here; the release drops it (ADR-0030).
+  if (held) moved.confirmation = "waiting";
+  const destination = `${kp}memory/${held ? "private" : target}/${itemFileName(identifier)}`;
+  const body = JSON.stringify(moved);
+  const done = {
+    status: "moved",
+    topic: target,
+    held,
+    shared,
+    item: moved,
+  } as const;
+  // Within /memory/private/ the item is rewritten in place.
+  if (destination === found.url) {
+    const written = await write(fetchFn, destination, body, {
+      contentType: jsonLd,
+      ifMatch: found.etag,
+    });
+    return written.status === "written" ? done : stopped("move", written);
+  }
+  // Written first, read back, deleted after (ADR-0016): two copies at
+  // worst, never none.
+  const written = await write(fetchFn, destination, body, {
+    contentType: jsonLd,
+    ifNoneMatch: "*",
+  });
+  if (written.status !== "written" && written.status !== "changed-elsewhere")
+    return stopped("move", written);
+  const back = await read(fetchFn, destination, { accept: jsonLd });
+  if (back.status !== "ok") return stopped("move", back);
+  // There already: from a run that stopped after this write, or
+  // something else, which is never overwritten.
+  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+    return stopped("move", { status: "target-exists" });
+  const gone = await remove(fetchFn, found.url, { ifMatch: found.etag });
+  if (gone.status !== "deleted" && gone.status !== "not-found")
+    return stopped("move", gone);
+  return done;
+}
+
+export type AssignTopicResult =
+  | { status: "assigned" }
+  | { status: "item-has-topic"; topic: string }
+  | { status: "not-found" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+/**
+ * Gives an item without a topic its topic (`kp item assign-topic`,
+ * ADR-0045), written into `topic` on the version read. It stays where
+ * it waits, in /memory/private/: the rules of ADR-0014 apply when the
+ * owner releases or declines it.
+ */
+export async function assignTopicById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+  topic: string,
+): Promise<AssignTopicResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  if (found.item.topic !== undefined)
+    return {
+      status: "item-has-topic",
+      topic: found.place === "topic" ? found.topic : found.item.topic,
+    };
+  const listed = await listedTopic(fetchFn, kp, topic);
+  if (listed !== undefined && "status" in listed) return listed;
+  if (listed === undefined || listed.renamed)
+    return stopped("assign-topic", { status: "topic-unknown" });
+  if (found.etag === null)
+    return stopped("assign-topic", { status: "no-version" });
+  const written = await write(
+    fetchFn,
+    found.url,
+    JSON.stringify({ ...found.item, topic }),
+    { contentType: jsonLd, ifMatch: found.etag },
+  );
+  return written.status === "written"
+    ? { status: "assigned" }
+    : stopped("assign-topic", written);
+}
+
+export type EditByIdResult =
+  | {
+      status: "edited";
+      identifier: string;
+      state: "stored" | "released" | "waiting" | "declined";
+    }
+  | { status: "not-found" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+/**
+ * Writes a new version of an item with new content (`kp item edit`,
+ * specification 1.5; ADR-0016, ADR-0070): by the owner, with the old
+ * item's `confidence` (the edit does not classify again), in the old
+ * item's container, with its topic, type and the keys the
+ * policy reads. The new version is released only with `release`, the
+ * owner's yes to the topic's readers of now; the old item's release was
+ * a yes to the readers of then and is not inherited (ADR-0070).
+ * A semantic or procedural one supersedes the old one, which is not
+ * changed; an episodic one is added and the old one withdrawn
+ * (ADR-0029). In /memory/private/ nothing replaces (core, valid.ts), so
+ * there the old one is withdrawn as well.
+ */
+export async function editById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+  content: string,
+  owner: string,
+  /** The owner confirmed that the topic's readers see the new text. */
+  options: { release?: boolean } = {},
+): Promise<EditByIdResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  const old = found.item;
+  const withdraws = old.memoryType === "episodic" || found.place === "private";
+  // Without a version, the withdrawal below could change a newer one.
+  if (withdraws && found.etag === null)
+    return stopped("edit", { status: "no-version" });
+  const now = new Date().toISOString();
+  const next: MemoryItem = {
+    ...old,
+    identifier: `urn:uuid:${crypto.randomUUID()}`,
+    content,
+    "prov:wasAttributedTo": owner,
+    "prov:generatedAtTime": now,
+  };
+  delete next.supersedes;
+  delete next.invalidatedAt;
+  // The text is the owner's now, not taken from a source.
+  delete next["prov:wasDerivedFrom"];
+  // What the new version replaces: the old one, or, where the old one
+  // is withdrawn, the version that one replaced, so that the chain
+  // holds once the new version is released.
+  if (old.memoryType !== "episodic")
+    next.supersedes = withdraws
+      ? (old.supersedes ?? old.identifier)
+      : old.identifier;
+  // A release is a yes to readers (ADR-0014): the old one's does not
+  // pass to a text nobody was asked about, so that the review before
+  // the next first reader lists it.
+  delete next.releasedAt;
+  if (options.release === true) next.releasedAt = now;
+  const folder = found.url.slice(0, found.url.lastIndexOf("/") + 1);
+  const written = await write(
+    fetchFn,
+    `${folder}${itemFileName(next.identifier)}`,
+    JSON.stringify(next),
+    { contentType: jsonLd, ifNoneMatch: "*" },
+  );
+  if (written.status !== "written") return stopped("edit", written);
+  // Added first, withdrawn after: two valid versions at worst, never none.
+  if (withdraws) {
+    const gone = await withdrawAt(fetchFn, found.url, old, found.etag);
+    if (gone.status !== "withdrawn") return gone;
+  }
+  return {
+    status: "edited",
+    identifier: next.identifier,
+    state:
+      old.confirmation ??
+      (next.releasedAt === undefined ? "stored" : "released"),
+  };
+}
+
+export type WithdrawResult =
+  | { status: "withdrawn" }
+  | { status: "not-found" }
+  | { status: "item-invalid"; error: string }
+  | ShareStop;
+
+/**
+ * Marks an item withdrawn (`kp item withdraw`, ADR-0016): `invalidatedAt`
+ * set on the version read; one withdrawn already keeps its date.
+ */
+export async function withdrawById(
+  fetchFn: typeof fetch,
+  kp: string,
+  identifier: string,
+): Promise<WithdrawResult> {
+  const found = await findItem(fetchFn, kp, identifier);
+  if (found.status !== "ok") return found;
+  if (found.item.invalidatedAt !== undefined) return { status: "withdrawn" };
+  return withdrawAt(fetchFn, found.url, found.item, found.etag);
+}
+
+/** Sets `invalidatedAt` on the item at `url`, on version `etag`. */
+export async function withdrawAt(
+  fetchFn: typeof fetch,
+  url: string,
+  item: MemoryItem,
+  etag: string | null,
+): Promise<{ status: "withdrawn" } | ShareStop> {
+  if (etag === null) return stopped("withdraw", { status: "no-version" });
+  const written = await write(
+    fetchFn,
+    url,
+    JSON.stringify({ ...item, invalidatedAt: new Date().toISOString() }),
+    { contentType: jsonLd, ifMatch: etag },
+  );
+  return written.status === "written"
+    ? { status: "withdrawn" }
+    : stopped("withdraw", written);
+}

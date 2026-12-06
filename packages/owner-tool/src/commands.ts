@@ -1,0 +1,2393 @@
+// The sequence of the owner commands (specification 1.5): what each
+// checks, the comparison of ADR-0009 first, a decision needed, the
+// result and its errors. The command line and the app run the same
+// steps (ADR-0027 as amended by ADR-0062, ADR-0028); each brings only
+// its sign-in, its way of asking and its way of showing.
+import {
+  checkPrivacy,
+  checkSourceEntry,
+  isTopicIdentifier,
+  itemDate,
+  itemFileName,
+  list,
+  oncePerIdentifier,
+  parseItem,
+  remove,
+  parseTopicList,
+  read,
+  rulesMet,
+  validItems,
+  withAlwaysAsk,
+  withThreshold,
+  write,
+  type ContainedItem,
+  type MemoryItem,
+} from "@knowledge-pods/core";
+import { printable } from "./account.js";
+import { defaultAgentsOf } from "./agent.js";
+import {
+  addContact,
+  addressBookPlace,
+  contactOf,
+  isHandle,
+  proposeHandle,
+  readAddressBook,
+  readContactProfile,
+  removeContact,
+} from "./contacts.js";
+import {
+  assignTopicById,
+  editById,
+  findItem,
+  isOwnersTopic,
+  keepPrivateById,
+  moveById,
+  releaseById,
+  withdrawAt,
+  withdrawById,
+} from "./items.js";
+import {
+  checkContactPod,
+  ownPodOf,
+  setSourceEntry,
+  sourcePods,
+} from "./sources.js";
+import {
+  readSharedTopicsList,
+  readSharingRecord,
+  type SharedEntry,
+} from "./sharing.js";
+import { stopped } from "./stops.js";
+import {
+  completeStopped,
+  contactReads,
+  privacyOf,
+  shareAdd,
+  shareRemove,
+  topicHasReader,
+  type Decision,
+  type ReviewItem,
+  type ShareStop,
+  type StoppedDone,
+} from "./share.js";
+import {
+  addTopic,
+  completePendingRenames,
+  nameUses,
+  pendingRenameOf,
+  readTopicList,
+  removeTopic,
+  renameTopic,
+  replaceInPrivacy,
+  replaceTags,
+} from "./topics.js";
+
+/** A failure an owner command reports with its code (specification 1.5). */
+export class CommandError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    /** 1, or 2 for a usage error or a decision needed without a terminal. */
+    readonly exit: 1 | 2 = 1,
+    /** Further fields of the error object, such as `items`. */
+    readonly extra: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+/** What an owner command runs with, signed in as the person. */
+export interface OwnerCommandContext {
+  /** A fetch signed in as the person. */
+  fetch: typeof fetch;
+  /** The person's WebID, as signed in. */
+  owner: string;
+  /** The app folder of the person's Pod (`.../knowledge-pods/`). */
+  kp: string;
+  /** A report to the person; standard error on the command line. */
+  report: (text: string) => void;
+}
+
+/** The result of an owner command, as `--json` prints it. */
+export interface CommandResult {
+  result: object;
+  exit: number;
+}
+
+export const handleRule =
+  "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.";
+
+// A value in a command the owner may paste into a shell, quoted so that
+// the shell reads it as one word.
+const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * What a refusal of the Pod is called in the error table (specification
+ * 1.5): a server that did not answer, or any other failure.
+ */
+export const refusalCode = (status: string) =>
+  status === "unreachable" ? "server-unreachable" : "failed";
+
+/** The error for a WebID kp does not read. */
+export const notAWebId = () =>
+  new CommandError(
+    "usage",
+    "That is not a WebID kp reads: an https address (http only on this machine), without a character no IRI may hold.",
+    2,
+  );
+
+// The address book's place exists, or the command stops before it asks
+// or writes anything.
+/** Stops with `pod-not-set-up` unless the Pod has the app folder. */
+export async function placeReady(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<void> {
+  const place = await addressBookPlace(fetchFn, kp);
+  if (place.status === "pod-not-set-up")
+    throw new CommandError(
+      "pod-not-set-up",
+      "No /knowledge-pods/ in this Pod. Run `kp init`.",
+    );
+  if (place.status !== "ok")
+    throw new CommandError(
+      refusalCode(place.status),
+      "The Pod cannot be read.",
+    );
+}
+
+// ------------------------------------------------------------ contacts
+
+/** The options of `kp contact add`, checked before anything is read. */
+export function checkContactOptions(options: {
+  handle?: string;
+  confirmDefaultAgent?: string;
+}): { handle?: string; confirmDefaultAgent?: string } {
+  if (options.handle !== undefined && !isHandle(options.handle))
+    throw new CommandError("usage", handleRule, 2);
+  return options;
+}
+
+/** A contact's profile as checked before the owner is asked. */
+export interface ShownContact {
+  person: string;
+  name: string | null;
+  defaultAgent: string;
+  /** The agent the owner gave as checked, written as the profile writes it. */
+  confirmed: string | undefined;
+  /** The Pod root the profile names, to propose for the source list. */
+  storage: string | null;
+}
+
+/**
+ * Reads the profile of the WebID given (already checked as an address),
+ * not signed in, and checks the agent the owner gave against it.
+ */
+export async function contactProfile(
+  publicFetch: typeof fetch,
+  person: string,
+  confirmDefaultAgent: string | undefined,
+): Promise<ShownContact> {
+  let profile: Awaited<ReturnType<typeof readContactProfile>>;
+  try {
+    profile = await readContactProfile(publicFetch, person);
+  } catch (error) {
+    if (error instanceof TypeError) throw notAWebId();
+    throw error;
+  }
+  if (profile.status === "contact-profile-unreadable")
+    throw new CommandError(
+      profile.status,
+      "The profile cannot be read as Turtle at that address.",
+    );
+  if (profile.status === "no-default-agent")
+    throw new CommandError(
+      profile.status,
+      "The profile names no default agent; the person creates one with kp agent add --default.",
+    );
+  if (profile.status === "default-agent-unclear")
+    throw new CommandError(
+      profile.status,
+      "The profile names more than one default agent, or one whose address is not accepted (https, or http on this machine, and no character a shell would read); nothing is guessed.",
+    );
+  if (profile.status === "agent-not-theirs")
+    throw new CommandError(
+      profile.status,
+      `The agent ${printable(profile.agent)} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
+    );
+  // The agent given, written as the profile writes addresses (a scheme
+  // or host in capitals is the same address).
+  const confirmed =
+    confirmDefaultAgent === undefined
+      ? undefined
+      : URL.canParse(confirmDefaultAgent)
+        ? new URL(confirmDefaultAgent).href
+        : confirmDefaultAgent;
+  if (confirmed !== undefined && confirmed !== profile.defaultAgent)
+    throw new CommandError(
+      "default-agent-mismatch",
+      `The profile names ${printable(profile.defaultAgent)} as the default agent, not the one given.`,
+    );
+  return {
+    person: profile.person,
+    name: profile.name,
+    defaultAgent: profile.defaultAgent,
+    confirmed,
+    storage: profile.storage,
+  };
+}
+
+/** How `kp contact add` asks the owner, where someone can be asked. */
+export interface ContactQuestions {
+  /** The handle; the proposed one when nothing is typed, null if none. */
+  handle: (proposed: string | null) => Promise<string | null>;
+  /** Whether to add the contact under this handle. */
+  confirm: (handle: string) => Promise<boolean>;
+  /**
+   * Whether the owner's agents read what the contact shares; `current`
+   * is the answer to preselect (an entry exists or not).
+   */
+  readsFrom: (handle: string, current: boolean) => Promise<boolean>;
+  /** The contact's Pod root; the proposed one when nothing is typed. */
+  pod: (proposed: string | null) => Promise<string | null>;
+  /** Whether to enter a Pod that answered 401 or 403, so was not checked. */
+  enterUnchecked: (pod: string) => Promise<boolean>;
+}
+
+/** What `kp contact add` does with the source list without a terminal. */
+export interface ContactPodOptions {
+  /** `--pod <url>`: enter this Pod, unchecked or not. */
+  pod?: string;
+  /** `--no-pod`: remove the contact's entry, if there is one. */
+  noPod?: boolean;
+  /** A fetch without sign-in, to check that the Pod is a Pod root. */
+  publicFetch: typeof fetch;
+}
+
+/**
+ * `kp contact add` after the profile is checked: the address book read,
+ * the owner asked (or, without `ask`, a decision needed unless the agent
+ * was given), the entry written.
+ */
+export async function contactAdd(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  options: { handle?: string } & ContactPodOptions,
+  ask: ContactQuestions | undefined,
+): Promise<CommandResult> {
+  const result = await addToAddressBook(ctx, shown, options, ask);
+  // Not added: nothing to read from.
+  const { handle } = result.result as { handle?: unknown };
+  if (typeof handle !== "string") return result;
+  const pod = await podStep(ctx, shown, handle, options, ask);
+  return { ...result, result: { ...result.result, pod } };
+}
+
+// The first half of `kp contact add`: the address book.
+async function addToAddressBook(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  options: { handle?: string },
+  ask: ContactQuestions | undefined,
+): Promise<CommandResult> {
+  const { kp } = ctx;
+  // Before anything is asked: a Pod not set up gets no address book.
+  await placeReady(ctx.fetch, kp);
+  const book = await readAddressBook(ctx.fetch, kp);
+  if (book.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (book.status !== "ok" && book.status !== "none")
+    throw new CommandError(
+      refusalCode(book.status),
+      "The address book cannot be read.",
+    );
+  const contacts = book.status === "ok" ? book.contacts : [];
+  const known = contacts.find((c) => c.person === shown.person);
+  if (known !== undefined && known.defaultAgent === shown.defaultAgent) {
+    ctx.report(
+      `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
+    );
+    return { result: { status: "exists", handle: known.handle }, exit: 0 };
+  }
+  if (known !== undefined) {
+    // A report, not an error (specification 1.5); replacing or removing
+    // the old agent comes with part 2 of task 4.1.
+    ctx.report(
+      `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it, which comes with a later version of kp contact add.`,
+    );
+    return {
+      result: { status: "default-agent-changed", handle: known.handle },
+      exit: 0,
+    };
+  }
+
+  ctx.report(
+    [
+      shown.name ?? "(no name in the profile)",
+      `WebID: ${printable(shown.person)}`,
+      `Default agent: ${printable(shown.defaultAgent)} (its agent document names this WebID)`,
+    ].join("\n"),
+  );
+  const proposed =
+    options.handle ??
+    proposeHandle(
+      shown.name,
+      contacts.map((c) => c.handle),
+    );
+  let handle = proposed;
+  if (shown.confirmed === undefined) {
+    // The command on a line of its own, nothing after it, so that it
+    // can be pasted as it stands.
+    if (ask === undefined)
+      throw new CommandError(
+        "decision-needed",
+        `Check the default agent, then run:\n  kp contact add ${shellWord(shown.person)} --confirm-default-agent ${shellWord(shown.defaultAgent)}${
+          options.handle !== undefined
+            ? ` --handle ${options.handle}`
+            : proposed === null
+              ? " --handle <handle>"
+              : ""
+        }`,
+        2,
+        // What the terminal shows before it asks, so that the app's
+        // page can show it and confirm with the same values.
+        {
+          name: shown.name ?? null,
+          person: shown.person,
+          defaultAgent: shown.defaultAgent,
+          handle: proposed,
+          // The Pod root to propose for the source list (`--pod`).
+          pod: shown.storage,
+        },
+      );
+    if (options.handle === undefined) {
+      handle = await ask.handle(proposed);
+      if (handle !== null && !isHandle(handle))
+        throw new CommandError("usage", handleRule, 2);
+    }
+    if (handle !== null && !(await ask.confirm(handle))) {
+      ctx.report("Nothing was added.");
+      return { result: { status: "not-added" }, exit: 0 };
+    }
+  }
+  // The agent given, and no handle from the name: asked where it can.
+  if (handle === null && ask !== undefined) {
+    handle = await ask.handle(null);
+    if (handle !== null && !isHandle(handle))
+      throw new CommandError("usage", handleRule, 2);
+  }
+  if (handle === null)
+    throw new CommandError(
+      "usage",
+      "No handle could be made from the name; give one with --handle.",
+      2,
+    );
+  const entry = {
+    handle,
+    name: shown.name,
+    person: shown.person,
+    defaultAgent: shown.defaultAgent,
+  };
+  const added = await addContact(ctx.fetch, { kp, contact: entry });
+  if (added.status === "added") {
+    ctx.report(`Added ${handle}.`);
+    return { result: { status: "added", ...entry }, exit: 0 };
+  }
+  if (added.status === "exists") {
+    ctx.report(`${added.handle} is a contact already.`);
+    return { result: { status: "exists", handle: added.handle }, exit: 0 };
+  }
+  if (added.status === "handle-taken")
+    throw new CommandError(
+      "handle-taken",
+      `Another contact has the handle ${added.handle}; give another with --handle.`,
+    );
+  if (added.status === "default-agent-changed") {
+    ctx.report(
+      `${added.handle}'s profile names another default agent; it gets nothing new.`,
+    );
+    return {
+      result: { status: "default-agent-changed", handle: added.handle },
+      exit: 0,
+    };
+  }
+  if (added.reason === "pod-not-set-up")
+    throw new CommandError(
+      "pod-not-set-up",
+      "The Pod is not set up for knowledge-pods. Run kp init first.",
+    );
+  if (added.reason === "address-book-invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (added.reason === "changed-elsewhere")
+    throw new CommandError(
+      "changed-elsewhere",
+      "Changed on another device; run the command again.",
+    );
+  if (added.reason === "not-confirmed")
+    throw new CommandError(
+      "not-confirmed",
+      "The address book may have been written but could not be read back; run kp contact list to see.",
+    );
+  throw new CommandError(
+    refusalCode(added.reason),
+    `Nothing was added (${added.reason}); run kp contact add again.`,
+  );
+}
+
+// Why an entry could not be written, for `contact-pod-invalid` and the
+// stops of the source list.
+function sourceStop(reason: string, added: string): CommandError {
+  if (reason === "sources-invalid")
+    return new CommandError(
+      "sources-invalid",
+      `The source list is not in the form of specification 1.2; nothing is written to it.${added}`,
+    );
+  if (reason === "changed-elsewhere")
+    return new CommandError(
+      "changed-elsewhere",
+      `The source list changed on another device; run the command again.${added}`,
+    );
+  if (reason === "not-confirmed" || reason === "no-version")
+    return new CommandError(
+      "not-confirmed",
+      `The source list may have been written but could not be read back; run kp contact list to see.${added}`,
+    );
+  return new CommandError(
+    refusalCode(reason),
+    `The source list could not be written (${reason}).${added}`,
+  );
+}
+
+/**
+ * The second half of `kp contact add` (ADR-0055; specification 1.5):
+ * whether the owner's agents read what the contact shares, and from
+ * which Pod. Asked where it can; without a terminal `--pod` is the yes
+ * and the confirmation, `--no-pod` the no, and neither keeps what is
+ * there. Returns the Pod entered for the contact afterwards, or null.
+ */
+async function podStep(
+  ctx: OwnerCommandContext,
+  shown: ShownContact,
+  handle: string,
+  options: ContactPodOptions,
+  ask: ContactQuestions | undefined,
+): Promise<string | null> {
+  const own = ownPodOf(ctx.owner, ctx.kp);
+  const added = ` ${handle} is in the address book.`;
+  const found = await sourcePods(ctx.fetch, ctx.kp, own);
+  if (found.status === "unusable") throw sourceStop("sources-invalid", added);
+  if (found.status === "unreadable") throw sourceStop(found.reason, added);
+  const current = found.pods.get(shown.person) ?? null;
+  const invalid = (pod: string, what: string) =>
+    new CommandError(
+      "contact-pod-invalid",
+      `${printable(pod)} cannot be entered for ${handle}: ${what}. ${
+        current === null
+          ? `No Pod is entered; run kp contact add again to enter one.`
+          : `The entry ${printable(current)} stays as it is.`
+      }`,
+    );
+
+  let wanted: string | null;
+  let confirmedUnchecked = false;
+  if (options.noPod === true) wanted = null;
+  else if (options.pod !== undefined) {
+    wanted = options.pod;
+    confirmedUnchecked = true;
+  } else if (ask !== undefined) {
+    wanted = (await ask.readsFrom(handle, current !== null))
+      ? await ask.pod(current ?? shown.storage)
+      : null;
+    if (wanted === null && current === null) {
+      ctx.report(`Your agents do not read from ${handle}'s Pod.`);
+      return null;
+    }
+  } else {
+    ctx.report(
+      current === null
+        ? `No Pod is entered for ${handle}; your agents do not read what ${handle} shares (--pod <url> enters one).`
+        : `${handle}'s Pod ${printable(current)} stays entered (--no-pod removes it).`,
+    );
+    return current;
+  }
+
+  if (wanted !== null) {
+    // The rules first, so that no address they refuse is ever asked.
+    const others = [...found.pods]
+      .filter(([owner]) => owner !== shown.person)
+      .map(([owner, pod]) => ({ owner, pod }));
+    const refused = checkSourceEntry(
+      { owner: shown.person, pod: wanted },
+      own,
+      others,
+    );
+    if (refused !== null) throw invalid(wanted, refused);
+    const check = await checkContactPod(options.publicFetch, wanted);
+    if (check.status === "invalid") throw invalid(wanted, check.reason);
+    if (check.status === "not-checked") {
+      if (!confirmedUnchecked && !(await ask!.enterUnchecked(wanted))) {
+        ctx.report(
+          current === null
+            ? "No Pod was entered."
+            : `The entry ${printable(current)} stays as it is.`,
+        );
+        return current;
+      }
+      ctx.report(
+        `${printable(wanted)} answers only after sign-in, so it was not checked to be a Pod root.`,
+      );
+    }
+  }
+
+  const written = await setSourceEntry(ctx.fetch, {
+    kp: ctx.kp,
+    own,
+    owner: shown.person,
+    pod: wanted,
+  });
+  if (written.status === "refused") throw invalid(wanted!, written.reason);
+  if (written.status === "stopped") throw sourceStop(written.reason, added);
+  if (wanted === null)
+    ctx.report(
+      written.status === "written"
+        ? `Your agents no longer read from ${handle}'s Pod.`
+        : `Your agents do not read from ${handle}'s Pod.`,
+    );
+  else
+    ctx.report(
+      written.status === "written"
+        ? `Your agents read what ${handle} shares from ${printable(wanted)}.`
+        : `${printable(wanted)} is entered for ${handle} already.`,
+    );
+  return wanted;
+}
+
+/**
+ * `kp contact list`: handle, name, WebID and default agent of every
+ * contact, and the Pod the owner's agents read from (ADR-0055; roles
+ * come after the prototype).
+ */
+export async function contactList(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2.",
+    );
+  if (book.status !== "ok" && book.status !== "none")
+    throw new CommandError(
+      refusalCode(book.status),
+      "The address book cannot be read.",
+    );
+  const found = await sourcePods(
+    ctx.fetch,
+    ctx.kp,
+    ownPodOf(ctx.owner, ctx.kp),
+  );
+  if (found.status === "unusable")
+    throw new CommandError(
+      "sources-invalid",
+      "The source list is not in the form of specification 1.2.",
+    );
+  if (found.status === "unreadable")
+    throw new CommandError(
+      refusalCode(found.reason),
+      "The source list cannot be read.",
+    );
+  const contacts = (book.status === "ok" ? book.contacts : []).map((c) => ({
+    ...c,
+    pod: found.pods.get(c.person) ?? null,
+  }));
+  return { result: { contacts }, exit: 0 };
+}
+
+// ------------------------------------------------- sharing (task 4.1)
+
+// The stop reasons of the owner tool's sharing as codes of the Errors
+// table (specification 1.5); a refusal of the Pod is a server that did
+// not answer, or any other failure.
+const sharingCodes = new Set([
+  "shared-list-busy",
+  "changed-elsewhere",
+  "not-confirmed",
+  "review-unfinished",
+  "replacement-unfinished",
+  "record-invalid",
+  "record-missing",
+  "list-invalid",
+  "acl-invalid",
+  "not-an-item",
+  "target-exists",
+  "review-changed",
+  "individual-block-differs",
+  "withdraw-failed",
+  "removal-not-finished",
+  "grant-invalid",
+  "topic-unknown",
+  "topic-folder-missing",
+  "agent-of-another-grant",
+  "no-version",
+  "removes-owner",
+]);
+
+// The messages of the Errors table (specification 1.5) for the stops of
+// sharing and items.
+const stopMessages: Record<string, string> = {
+  "record-invalid":
+    "The sharing record is not in the form of specification 1.2; nothing is granted.",
+  "record-missing":
+    "The sharing record is missing while topics have readers; nothing is granted until it is put right.",
+  "list-invalid":
+    "The list of shared topics is not in the form of specification 1.2.",
+  "acl-invalid":
+    "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written.",
+  "not-an-item":
+    "The topic holds something that is no item; nothing is granted until it is moved or deleted.",
+  "target-exists":
+    "Something else lies where the item would go; nothing is overwritten.",
+  "review-changed":
+    "The topic or the grant changed while the review asked; run kp share add again.",
+  "individual-block-differs":
+    "The topic's ACL grants more than reading where the contact would go; nothing is granted.",
+  "removal-not-finished":
+    "A removal of this contact from the topic is not finished; run kp share remove first.",
+  "topic-unknown":
+    "The item's topic is not on your topic list, or is being renamed. See kp topic list.",
+  "topic-folder-missing":
+    "The item's topic has no container. Run kp init to set the Pod up again.",
+  "shared-list-busy":
+    "The sharing record or the list of shared topics kept changing; run the command again.",
+  "changed-elsewhere": "Changed on another device; run the command again.",
+  "not-confirmed":
+    "It may have been written but could not be read back; run the command again.",
+  "replacement-unfinished":
+    "The contact's new default agent is not in effect; run kp contact add with --confirm-default-agent.",
+  "grant-invalid": "A grant in the sharing record names you as its contact.",
+  "agent-of-another-grant":
+    "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both.",
+  "no-version":
+    "A document came without a version, so nothing was changed on it; run the command again.",
+  "removes-owner":
+    "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written.",
+};
+
+// Stops the table has no code for, with their cause; running the
+// command again would not help.
+const failedMessages: Record<string, string> = {
+  "no-acl":
+    "The server's ACL for the topic is not the topic's own, so the owner tool cannot write it; nothing is written.",
+  "topics-invalid":
+    "Your topic list is not in the form of specification 1.2; nothing is changed.",
+  "privacy-invalid":
+    "privacy.md is not valid (ADR-0024), so always_ask cannot be changed; correct it first. Nothing is changed.",
+};
+
+function stopError(stop: ShareStop, retry?: string): CommandError {
+  const reason = stop.reason.split(" ")[0] ?? stop.reason;
+  // A missing topic list or list of shared topics: kp init did not
+  // finish, though /knowledge-pods/ may be there.
+  if (
+    reason === "list-none" ||
+    (stop.at === "topics" && reason === "not-found")
+  )
+    return new CommandError(
+      "pod-not-set-up",
+      "The Pod is not fully set up. Run `kp init`.",
+    );
+  if (reason === "review-unfinished")
+    return new CommandError(
+      reason,
+      `The reader reads already; the review before the first reader is not finished. Run ${retry ?? "the command"} in a terminal.`,
+      2,
+    );
+  if (reason === "withdraw-failed")
+    return new CommandError(
+      reason,
+      "What arrived during the review could not be moved away, and the reader could not be taken out of the ACL again: the reader may read it. Run the command again.",
+    );
+  // An ACL that is no Turtle the owner tool can read (specification
+  // 1.5, Errors: "cannot be read as Turtle"). It may be the ACL of
+  // another topic or of memory/, so no topic is named.
+  if (reason === "not-turtle")
+    return new CommandError("acl-invalid", stopMessages["acl-invalid"] ?? "");
+  const code = sharingCodes.has(reason)
+    ? reason
+    : reason === "unreachable"
+      ? "server-unreachable"
+      : "failed";
+  return new CommandError(
+    code,
+    stopMessages[code] ??
+      failedMessages[reason] ??
+      `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
+  );
+}
+
+// What the run completed or found before the command's own change
+// (specification 1.5, "Any run"), as reports.
+function reportAnyRun(
+  ctx: OwnerCommandContext,
+  done: StoppedDone | ShareStop,
+  handles: Map<string, string>,
+): void {
+  const who = (person: string) => handles.get(person) ?? printable(person);
+  const again = (topic: string, person: string) =>
+    handles.has(person)
+      ? `kp share add ${topic} --contact ${who(person)} --every-role`
+      : "kp share add";
+  if (done.status === "stopped") {
+    ctx.report(
+      `Unfinished changes could not be checked (${printable(done.reason)}).`,
+    );
+    return;
+  }
+  if (done.recordUnusable)
+    ctx.report(
+      "The sharing record cannot be used; removals go on from the ACLs, and readers are not known.",
+    );
+  if (done.completed > 0)
+    ctx.report(`Completed ${done.completed.toString()} unfinished changes.`);
+  for (const g of done.reviewUnfinished)
+    ctx.report(
+      `${who(g.person)} reads ${g.topic}; its review before the first reader is not finished. Run ${again(g.topic, g.person)} in a terminal.`,
+    );
+  for (const g of done.additionUnfinished)
+    ctx.report(
+      `Sharing ${g.topic} with ${who(g.person)} is not in effect; run ${again(g.topic, g.person)}, or kp share remove.`,
+    );
+  for (const g of done.stops)
+    ctx.report(
+      `Could not complete the change of ${g.topic} for ${who(g.person)} (${printable(g.stop.reason)}).`,
+    );
+  for (const agent of done.agentNotChecked)
+    ctx.report(`The agent ${printable(agent)} could not be checked.`);
+}
+
+// The handles of the address book by WebID, for the reports; empty when
+// it cannot be read.
+async function handlesOf(
+  ctx: OwnerCommandContext,
+): Promise<Map<string, string>> {
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  return new Map(
+    book.status === "ok" ? book.contacts.map((c) => [c.person, c.handle]) : [],
+  );
+}
+
+// The topic and the contact a sharing command names, signed in as the
+// owner; refused before anything is changed.
+async function shareTarget(
+  ctx: OwnerCommandContext,
+  topic: string,
+  handle: string,
+  forRemoval: boolean,
+): Promise<{ person: string; agents: string[] }> {
+  // Checked before anything is printed: neither is repeated unchecked.
+  if (!isHandle(topic))
+    throw new CommandError(
+      "usage",
+      "A topic has the characters of a topic.",
+      2,
+    );
+  if (!isHandle(handle))
+    throw new CommandError(
+      "usage",
+      "A handle has the characters of a topic.",
+      2,
+    );
+  // A removal needs no topic list: no question ever stops a removal
+  // (specification 1.5, "Any run").
+  if (!forRemoval) {
+    const known = await isOwnersTopic(ctx.fetch, ctx.kp, topic);
+    if (typeof known !== "boolean") throw stopError(known);
+    if (!known)
+      throw new CommandError(
+        "topic-unknown",
+        `No topic ${topic}. See kp topic list.`,
+      );
+  }
+  const found = await contactOf(ctx.fetch, ctx.kp, handle);
+  if (found.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2.",
+    );
+  if (found.status === "not-found" || found.status === "none")
+    throw new CommandError(
+      "contact-unknown",
+      `No contact ${handle}. Enter them with kp contact add <webid>.`,
+    );
+  if (!("contact" in found))
+    throw new CommandError(
+      refusalCode(found.status),
+      "The address book cannot be read.",
+    );
+  const agents =
+    found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent];
+  // A hand edit can make a contact name the owner; the owner is no
+  // reader of their own Pod (specification 1.2, invariant 2).
+  const same = (a: string) =>
+    URL.canParse(a) && new URL(a).href === new URL(ctx.owner).href;
+  if ([found.contact.person, ...agents].some(same))
+    throw new CommandError(
+      "contact-is-owner",
+      `The address book names your own WebID for ${handle}; nothing is shared or removed. Correct the entry in owner/contacts.ttl, or enter the person under another handle with kp contact add --handle.`,
+    );
+  return { person: found.contact.person, agents };
+}
+
+// ------------------------------------------------------------ topics
+
+/** Whether a value is a topic identifier (specification 1.2). */
+export function checkTopicIdentifier(topic: string): string {
+  if (!isTopicIdentifier(topic))
+    throw new CommandError(
+      "usage",
+      "A topic identifier has 1 to 40 characters, a to z, 0 to 9 and -, starts with a letter, and is not private.",
+      2,
+    );
+  return topic;
+}
+
+/** Whether a value is a contact's handle. */
+export function checkHandle(handle: string): string {
+  if (!isHandle(handle))
+    throw new CommandError(
+      "usage",
+      "A handle has the characters of a topic.",
+      2,
+    );
+  return handle;
+}
+
+/** `kp topic add <id> [--label <text>]` (specification 1.5). */
+export async function topicAddCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  label: string | null,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  const added = await addTopic(ctx.fetch, { kp: ctx.kp, topic, label });
+  if (added.status === "stopped") throw stopError(added);
+  if (added.status === "exists")
+    throw new CommandError(
+      "topic-exists",
+      `There is a topic ${topic} already. See kp topic list.`,
+    );
+  ctx.report(`Added the topic ${topic}.`);
+  return {
+    result: { status: "added", topic, label: label ?? topic },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp topic remove <id>` (specification 1.5): any run first, then the
+ * removal of an empty topic, its grants first.
+ */
+export async function topicRemoveCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [],
+    }),
+    await handlesOf(ctx),
+  );
+  await completeRenames(ctx);
+  await refusePendingRename(ctx, topic);
+  const removed = await removeTopic(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+  });
+  if (removed.status === "stopped") throw stopError(removed);
+  if (removed.status === "topic-unknown")
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  if (removed.status === "topic-not-empty") {
+    const n = removed.members;
+    throw new CommandError(
+      "topic-not-empty",
+      `${topic} holds ${n.toString()} item${n === 1 ? "" : "s"}. Move them with kp item move <id> <topic> or delete them with kp item delete <id> first.`,
+    );
+  }
+  ctx.report(`Removed the topic ${topic}.`);
+  return { result: { status: "removed", topic }, exit: 0 };
+}
+
+/**
+ * The renames the topic list records as pending, completed forward
+ * (ADR-0041): part of the any run of every command that changes access
+ * (Lukas, 2026-12-05), `except` the one the command itself renames.
+ */
+async function completeRenames(
+  ctx: OwnerCommandContext,
+  except?: string,
+): Promise<void> {
+  const done = await completePendingRenames(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    ...(except === undefined ? {} : { except }),
+  });
+  if (!Array.isArray(done)) {
+    ctx.report(
+      `Pending renames could not be checked (${printable(done.reason)}).`,
+    );
+    return;
+  }
+  for (const r of done)
+    ctx.report(
+      r.stop === null
+        ? `Completed the rename of ${r.from} to ${r.to}.`
+        : `The rename of ${r.from} to ${r.to} is not finished (${printable(r.stop.reason)}); it is completed on the next run.`,
+    );
+}
+
+// ----------------------------------------------------------- privacy
+
+// privacy.md as it is, with its version and the identifiers of the
+// topic list it is checked against (ADR-0024).
+async function privacyFile(
+  ctx: OwnerCommandContext,
+): Promise<{ content: string; version: string; topics: string[] }> {
+  const got = await read(ctx.fetch, `${ctx.kp}settings/privacy.md`);
+  if (got.status === "not-found")
+    throw new CommandError(
+      "pod-not-set-up",
+      "There is no privacy.md. Run `kp init`.",
+    );
+  if (got.status !== "ok")
+    throw new CommandError(
+      refusalCode(got.status),
+      "privacy.md cannot be read.",
+    );
+  if (got.etag === null)
+    throw stopError(stopped("privacy", { status: "no-version" }));
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  return {
+    content: got.body,
+    version: got.etag,
+    topics: listed.topics.map((t) => t.identifier),
+  };
+}
+
+const invalidPrivacy = (line: number | null, problem: string) =>
+  new CommandError(
+    "privacy-invalid",
+    `privacy.md${line === null ? "" : ` line ${line.toString()}`}: ${problem}; nothing is written.`,
+    1,
+    { line },
+  );
+
+// Writes privacy.md on the version read and reads it back.
+async function savePrivacy(
+  ctx: OwnerCommandContext,
+  body: string,
+  version: string,
+): Promise<void> {
+  const url = `${ctx.kp}settings/privacy.md`;
+  const written = await write(ctx.fetch, url, body, {
+    contentType: "text/markdown",
+    ifMatch: version,
+  });
+  if (written.status === "changed-elsewhere")
+    throw new CommandError(
+      "changed-elsewhere",
+      "privacy.md changed on another device; nothing is written. Run the command again.",
+    );
+  if (written.status !== "written")
+    throw new CommandError(
+      refusalCode(written.status),
+      "privacy.md could not be written.",
+    );
+  const back = await read(ctx.fetch, url);
+  if (back.status !== "ok" || back.body !== body)
+    throw new CommandError(
+      "not-confirmed",
+      "privacy.md may have been written but could not be read back; run kp privacy show to see.",
+    );
+}
+
+/**
+ * `kp privacy show` (specification 1.5): the file, its version (for
+ * `privacy edit` in the app) and what is wrong with it, if anything.
+ */
+export async function privacyShow(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const checked = checkPrivacy(file.content, file.topics);
+  return {
+    result: {
+      content: file.content,
+      version: file.version,
+      valid: checked.status === "ok",
+      ...(checked.status === "invalid"
+        ? { problem: { line: checked.line, message: checked.problem } }
+        : {}),
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp privacy edit` (ADR-0024): writes `content` on `version`, the one
+ * it was edited from, only if it is valid; an invalid file is refused
+ * with `privacy-invalid`, naming the line. The review of ADR-0010 that
+ * should follow is not built in the prototype, and it says so (Lukas,
+ * 2026-12-05).
+ */
+export async function privacyWrite(
+  ctx: OwnerCommandContext,
+  content: string,
+  version: string,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  if (file.version !== version)
+    throw new CommandError(
+      "changed-elsewhere",
+      "privacy.md changed since it was opened; nothing is written. Open it again.",
+    );
+  const checked = checkPrivacy(content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  if (content === file.content)
+    return { result: { status: "unchanged" }, exit: 0 };
+  await savePrivacy(ctx, content, version);
+  ctx.report(
+    "Saved privacy.md. Proposals for groups and readers from it (the review of ADR-0010) come after the prototype.",
+  );
+  return { result: { status: "written" }, exit: 0 };
+}
+
+/** `kp privacy ask add|remove <topic>`: changes `always_ask` (ADR-0024). */
+export async function privacyAskCommand(
+  ctx: OwnerCommandContext,
+  change: "add" | "remove",
+  topic: string,
+): Promise<CommandResult> {
+  checkTopicIdentifier(topic);
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  const entry = listed.topics.find((t) => t.identifier === topic);
+  if (entry === undefined || (change === "add" && entry.renamed))
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See kp topic list.`,
+    );
+  const checked = checkPrivacy(file.content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  const has = checked.alwaysAsk.includes(topic);
+  if (has === (change === "add"))
+    return {
+      result: { status: "unchanged", topic, alwaysAsk: checked.alwaysAsk },
+      exit: 0,
+    };
+  const next =
+    change === "add"
+      ? [...checked.alwaysAsk, topic]
+      : checked.alwaysAsk.filter((t) => t !== topic);
+  const body = withAlwaysAsk(file.content, file.topics, next);
+  if (body === null) throw invalidPrivacy(null, "always_ask cannot be set");
+  await savePrivacy(ctx, body, file.version);
+  ctx.report(
+    change === "add"
+      ? `Items of ${topic} now always wait for your confirmation once it has readers.`
+      : `Items of ${topic} no longer always wait for your confirmation.`,
+  );
+  return {
+    result: {
+      status: change === "add" ? "added" : "removed",
+      topic,
+      alwaysAsk: next,
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * The threshold as the owner writes it: a decimal strictly between 0
+ * and 1, with a point (0.7, not 0,7).
+ */
+export function checkThreshold(value: string): number {
+  const n = /^0?\.\d+$/.test(value) ? Number(value) : NaN;
+  if (!(n > 0 && n < 1))
+    throw new CommandError(
+      "usage",
+      "The threshold is a number strictly between 0 and 1, written like 0.7.",
+      2,
+    );
+  return n;
+}
+
+/** `kp privacy threshold <number>`: changes `confidence_threshold`. */
+export async function privacyThresholdCommand(
+  ctx: OwnerCommandContext,
+  value: string,
+): Promise<CommandResult> {
+  const threshold = checkThreshold(value);
+  await placeReady(ctx.fetch, ctx.kp);
+  const file = await privacyFile(ctx);
+  const checked = checkPrivacy(file.content, file.topics);
+  if (checked.status === "invalid")
+    throw invalidPrivacy(checked.line, checked.problem);
+  if (checked.confidenceThreshold === threshold)
+    return { result: { status: "unchanged", threshold }, exit: 0 };
+  const body = withThreshold(file.content, file.topics, threshold);
+  if (body === null)
+    throw invalidPrivacy(null, "confidence_threshold cannot be set");
+  await savePrivacy(ctx, body, file.version);
+  ctx.report(`The confidence threshold is ${threshold.toString()}.`);
+  return { result: { status: "changed", threshold }, exit: 0 };
+}
+
+/**
+ * Refuses a change of `topic` while a rename of it, or to it, is not
+ * completed (a removal of a reader excepted, which takes both names).
+ */
+async function refusePendingRename(
+  ctx: OwnerCommandContext,
+  topic: string,
+  same?: { from: string; to: string },
+): Promise<void> {
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending === null) return;
+  if ("status" in pending) throw stopError(pending);
+  if (
+    same !== undefined &&
+    pending.from === same.from &&
+    pending.to === same.to
+  )
+    return;
+  throw new CommandError(
+    "rename-pending",
+    `The rename of ${pending.from} to ${pending.to} is not finished; run kp topic rename ${pending.from} ${pending.to} to complete it first.`,
+  );
+}
+
+/**
+ * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
+ * first, then the seven steps. Afterwards it names the tags and lines
+ * of privacy.md that keep the old name; with `confirm` (a terminal) it
+ * offers to replace them, one yes each.
+ */
+export async function topicRenameCommand(
+  ctx: OwnerCommandContext,
+  from: string,
+  to: string,
+  confirm?: (question: string) => Promise<boolean>,
+): Promise<CommandResult> {
+  checkTopicIdentifier(from);
+  checkTopicIdentifier(to);
+  await placeReady(ctx.fetch, ctx.kp);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [],
+    }),
+    await handlesOf(ctx),
+  );
+  await completeRenames(ctx, from);
+  await refusePendingRename(ctx, from, { from, to });
+  const renamed = await renameTopic(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    from,
+    to,
+  });
+  if (renamed.status === "stopped") throw stopError(renamed);
+  if (renamed.status === "topic-unknown")
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${from}. See kp topic list.`,
+    );
+  if (renamed.status === "topic-exists")
+    throw new CommandError(
+      "topic-exists",
+      `There is a topic ${to} already. See kp topic list.`,
+    );
+  if (renamed.status === "rename-has-grants")
+    throw new CommandError(
+      "rename-has-grants",
+      `${from} is shared with single people; remove them with kp share remove before renaming it.`,
+    );
+  if (renamed.status === "half-way") {
+    const reason = renamed.stop.reason.split(" ")[0] ?? renamed.stop.reason;
+    ctx.report(
+      `The rename of ${from} to ${to} stopped at ${renamed.stop.at} (${printable(renamed.stop.reason)}); run kp topic rename ${from} ${to} again, or any command that changes access, to complete it.`,
+    );
+    return {
+      result: { status: "stopped", from, to, at: renamed.stop.at, reason },
+      exit: 3,
+    };
+  }
+  ctx.report(`Renamed ${from} to ${to}.`);
+
+  const uses = await nameUses(ctx.fetch, ctx.kp, from, to);
+  if ("status" in uses) throw stopError(uses);
+  const replaced = { tags: false, privacy: false };
+  const n = (count: number, one: string, many: string) =>
+    `${count.toString()} ${count === 1 ? one : many}`;
+  if (uses.tags.length > 0 || uses.lines.length > 0)
+    ctx.report(
+      `Tags and privacy.md are not rewritten: ${n(uses.tags.length, "tag", "tags")} and ${n(uses.lines.length, "line", "lines")} of privacy.md still name ${from}.`,
+    );
+  if (confirm !== undefined && uses.tags.length > 0) {
+    for (const t of uses.tags) ctx.report(`  ${printable(t.url)}`);
+    if (
+      await confirm(
+        `${n(uses.tags.length, "tag still names", "tags still name")} ${from}; replace ${uses.tags.length === 1 ? "it" : "them"} with ${to}? [y/N] `,
+      )
+    ) {
+      const stop = await replaceTags(ctx.fetch, uses.tags, from, to);
+      if (stop !== null) throw stopError(stop);
+      replaced.tags = true;
+    }
+  }
+  if (confirm !== undefined && uses.lines.length > 0 && uses.privacy !== null) {
+    for (const l of uses.lines) ctx.report(`  ${printable(l)}`);
+    if (
+      await confirm(
+        `${n(uses.lines.length, "line", "lines")} of privacy.md still ${uses.lines.length === 1 ? "names" : "name"} ${from}; replace it with ${to}? [y/N] `,
+      )
+    ) {
+      const stop = await replaceInPrivacy(
+        ctx.fetch,
+        ctx.kp,
+        uses.privacy,
+        from,
+        to,
+      );
+      if (stop !== null) throw stopError(stop);
+      replaced.privacy = true;
+    }
+  }
+  return {
+    result: {
+      status: "renamed",
+      from,
+      to,
+      tags: uses.tags.length,
+      privacyLines: uses.lines.length,
+      replaced,
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp contact remove <handle>` (specification 1.5): refused while the
+ * contact reads a topic; the source list entry leaves first, read back,
+ * then the contact leaves the address book (ADR-0055).
+ */
+export async function contactRemoveCommand(
+  ctx: OwnerCommandContext,
+  handle: string,
+): Promise<CommandResult> {
+  checkHandle(handle);
+  await placeReady(ctx.fetch, ctx.kp);
+  const found = await contactOf(ctx.fetch, ctx.kp, handle);
+  if (found.status === "invalid")
+    throw new CommandError(
+      "address-book-invalid",
+      "The address book is not in the form of specification 1.2; nothing is written.",
+    );
+  if (found.status === "not-found" || found.status === "none")
+    throw new CommandError("contact-unknown", `No contact ${handle}.`);
+  if (!("contact" in found))
+    throw new CommandError(
+      refusalCode(found.status),
+      "The address book cannot be read.",
+    );
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if ("status" in listed) throw stopError(listed);
+  const reads = await contactReads(ctx.fetch, {
+    kp: ctx.kp,
+    person: found.contact.person,
+    agents:
+      found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent],
+    topics: listed.topics.map((t) => t.identifier),
+  });
+  if (typeof reads === "object" && reads !== null) throw stopError(reads);
+  if (reads !== null)
+    throw new CommandError(
+      "contact-in-use",
+      reads === "memory"
+        ? `${handle} reads memory/ as a whole; take them out of memory/.acl first.`
+        : `${handle} reads ${reads}; remove them with kp share remove ${reads} --contact ${handle} first.`,
+    );
+  const entry = await setSourceEntry(ctx.fetch, {
+    kp: ctx.kp,
+    own: ownPodOf(ctx.owner, ctx.kp),
+    owner: found.contact.person,
+    pod: null,
+  });
+  if (entry.status === "stopped") throw sourceStop(entry.reason, "");
+  const removed = await removeContact(ctx.fetch, { kp: ctx.kp, handle });
+  if (removed.status === "not-found")
+    throw new CommandError("contact-unknown", `No contact ${handle}.`);
+  if (removed.status === "stopped")
+    throw new CommandError(
+      removed.reason === "not-confirmed" ||
+        removed.reason === "changed-elsewhere" ||
+        removed.reason === "address-book-invalid"
+        ? removed.reason
+        : refusalCode(removed.reason),
+      removed.reason === "not-confirmed"
+        ? "The address book may have been written but could not be read back; run kp contact list to see."
+        : `${handle} was not removed (${removed.reason}); run kp contact remove again.`,
+    );
+  ctx.report(`Removed ${handle}.`);
+  return { result: { status: "removed", handle }, exit: 0 };
+}
+
+/**
+ * `kp share add <topic> --contact <handle> --every-role` (specification
+ * 1.5, "Sharing"): any run first, then the addition. The review before
+ * the first reader is asked through `decide`; without it, the items
+ * that need a decision are returned as `decision-needed`.
+ */
+export async function shareAddCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  options: { contact: string; everyRole: boolean; role?: string },
+  decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>,
+): Promise<CommandResult> {
+  if (options.role !== undefined)
+    throw new CommandError(
+      "role-agents-later",
+      "Role agents come after the prototype; share with --every-role.",
+    );
+  if (!options.everyRole)
+    throw new CommandError(
+      "usage",
+      "Give --every-role: the contact's WebID and confirmed default agent (role agents come after the prototype).",
+      2,
+    );
+  const contact = await shareTarget(ctx, topic, options.contact, false);
+  if (contact.agents.length === 0)
+    throw new CommandError(
+      "no-default-agent",
+      `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [{ topic, person: contact.person }],
+    }),
+    await handlesOf(ctx),
+  );
+  await completeRenames(ctx);
+  await refusePendingRename(ctx, topic);
+  const added = await shareAdd(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+    contact,
+    ...(decide !== undefined ? { decide } : {}),
+  });
+  if (added.status === "decision-needed")
+    throw new CommandError(
+      "decision-needed",
+      `${added.items.length.toString()} items need your decision: ${added.items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp share add again.`,
+      2,
+      { items: added.items },
+    );
+  if (added.status === "stopped")
+    throw stopError(
+      added,
+      `kp share add ${topic} --contact ${options.contact} --every-role`,
+    );
+  ctx.report(`Shared ${topic} with ${options.contact}.`);
+  return {
+    result: {
+      status: "shared",
+      topic,
+      handle: options.contact,
+      firstReader: added.firstReader,
+      released: added.released,
+      keptPrivate: added.keptPrivate,
+      movedAway: added.movedAway,
+    },
+    exit: 0,
+  };
+}
+
+/**
+ * `kp share remove <topic> --contact <handle>`: any run first, then the
+ * removal, which no question stops.
+ */
+export async function shareRemoveCommand(
+  ctx: OwnerCommandContext,
+  topic: string,
+  handle: string,
+): Promise<CommandResult> {
+  const contact = await shareTarget(ctx, topic, handle, true);
+  reportAnyRun(
+    ctx,
+    await completeStopped(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      except: [{ topic, person: contact.person }],
+    }),
+    await handlesOf(ctx),
+  );
+  await completeRenames(ctx);
+  // While a rename is pending, either name's container may hold the
+  // ACL, the new one a copy: the reader leaves both, where they exist.
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending !== null && "status" in pending) throw stopError(pending);
+  if (pending !== null) {
+    const other = pending.from === topic ? pending.to : pending.from;
+    const also = await shareRemove(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic: other,
+      contact,
+    });
+    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
+      throw stopError(also);
+  }
+  const removed = await shareRemove(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic,
+    contact,
+  });
+  if (removed.status === "stopped") throw stopError(removed);
+  ctx.report(
+    removed.hadGrant === false
+      ? `${handle} had no grant for ${topic}; the ACL was put right.`
+      : `Took ${topic} away from ${handle}.`,
+  );
+  for (const agent of removed.agentNotChecked)
+    ctx.report(`The agent ${printable(agent)} could not be checked.`);
+  if (removed.stillReads)
+    ctx.report(
+      `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
+    );
+  return {
+    result: {
+      status: "removed",
+      topic,
+      handle,
+      hadGrant: removed.hadGrant,
+      agentNotChecked: removed.agentNotChecked,
+      stillReads: removed.stillReads,
+    },
+    exit: 0,
+  };
+}
+
+// ------------------------------------------------------------- items
+
+/** Whether a value is an item's identifier: a lowercase urn:uuid. */
+export function checkItemIdentifier(identifier: string): string {
+  if (
+    !/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      identifier,
+    )
+  )
+    throw new CommandError(
+      "usage",
+      "An item's identifier is a lowercase urn:uuid.",
+      2,
+    );
+  return identifier;
+}
+
+/**
+ * `kp item release <id>` and `kp item keep-private <id>` (specification
+ * 1.5, "Items"): exactly one identifier.
+ */
+export async function itemDecisionCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  decision: Decision,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  const done =
+    decision === "release"
+      ? await releaseById(ctx.fetch, ctx.kp, identifier)
+      : await keepPrivateById(ctx.fetch, ctx.kp, identifier);
+  if (done.status === "not-found")
+    throw new CommandError("item-not-found", `No item ${identifier}.`);
+  if (done.status === "item-without-topic")
+    throw new CommandError(
+      "item-without-topic",
+      `${identifier} has no topic. Run kp item assign-topic ${identifier} <topic> first.`,
+    );
+  if (done.status === "item-invalid")
+    throw new CommandError(
+      "item-invalid",
+      `${identifier} fails a check of specification 1.1 (${done.error}). Show it with kp item show, or delete it.`,
+    );
+  if (done.status === "stopped") throw stopError(done);
+  if (done.status === "not-shared") {
+    ctx.report(
+      `${done.topic} has no readers, so nothing is marked; the review before its first reader asks about it then.`,
+    );
+    return {
+      result: { status: "not-shared", identifier, topic: done.topic },
+      exit: 0,
+    };
+  }
+  if (done.status === "released") {
+    ctx.report(
+      done.marked
+        ? `Released ${identifier} in ${done.topic}.`
+        : `Moved ${identifier} into ${done.topic}, not marked released: the topic is not shared, so the review before its first reader asks about it.`,
+    );
+    return {
+      result: {
+        status: "released",
+        identifier,
+        topic: done.topic,
+        marked: done.marked,
+      },
+      exit: 0,
+    };
+  }
+  ctx.report(`Kept ${identifier} private.`);
+  return { result: { status: "kept-private", identifier }, exit: 0 };
+}
+
+// ------------------------------------------- the reading commands (O.1)
+
+// A document in one of the owner's item containers: the item, or the
+// check it fails with the document as stored.
+interface OwnDocument {
+  address: string;
+  /** A topic identifier, or `private`. */
+  container: string;
+  check: { ok: true; item: MemoryItem } | { ok: false; error: string };
+  body: string;
+  etag: string | null;
+}
+
+const jsonLd = "application/ld+json";
+
+// Every document of `private` and of every container whose name is a
+// topic identifier (as `recall` reads them, specification 1.4), read
+// as the owner. A document gone since the listing is left out; any
+// other refusal stops the command, since a list that leaves items out
+// would look complete.
+async function ownDocuments(ctx: OwnerCommandContext): Promise<OwnDocument[]> {
+  const fail = (answer: { status: string }) =>
+    new CommandError(refusalCode(answer.status), "The Pod cannot be read.");
+  const memory = `${ctx.kp}memory/`;
+  const folder = await list(ctx.fetch, memory);
+  if (folder.status !== "ok") throw fail(folder);
+  const containers = folder.members
+    .filter((m) => m.endsWith("/"))
+    .map((url) => ({ url, name: url.slice(memory.length, -1) }))
+    .filter(({ name }) => name === "private" || isTopicIdentifier(name));
+  const perContainer = await Promise.all(
+    containers.map(async ({ url, name }) => {
+      const listing = await list(ctx.fetch, url);
+      if (listing.status === "not-found") return [];
+      if (listing.status !== "ok") throw fail(listing);
+      const found = await Promise.all(
+        listing.members
+          .filter((m) => !m.endsWith("/"))
+          .map(async (address): Promise<OwnDocument | null> => {
+            const got = await read(ctx.fetch, address, { accept: jsonLd });
+            if (got.status === "not-found") return null;
+            if (got.status !== "ok") throw fail(got);
+            return {
+              address,
+              container: name,
+              check: parseItem(got.body, address),
+              body: got.body,
+              etag: got.etag,
+            };
+          }),
+      );
+      return found.filter((d): d is OwnDocument => d !== null);
+    }),
+  );
+  return perContainer.flat();
+}
+
+type Found = ContainedItem & { address: string };
+
+const validOf = (documents: OwnDocument[]): Found[] =>
+  documents.flatMap((d) =>
+    d.check.ok
+      ? [{ item: d.check.item, container: d.container, address: d.address }]
+      : [],
+  );
+
+// The topic an item shows: the container decides who reads it; one in
+// `private` names its own, or none (ADR-0045).
+const shownTopic = ({ item, container }: ContainedItem) =>
+  container === "private" ? (item.topic ?? null) : container;
+
+// As `recall` gives it (specification 1.4): what lies in `private`
+// waits, also without `confirmation` against invariant 5 of
+// specification 1.1.
+const stateOf = ({ item, container }: ContainedItem) =>
+  item.confirmation ??
+  (container === "private"
+    ? "waiting"
+    : item.releasedAt === undefined
+      ? "stored"
+      : "released");
+
+// The topic, checked against the owner's topic list (`topic-unknown`).
+async function checkTopic(ctx: OwnerCommandContext, topic: string) {
+  if (!isTopicIdentifier(topic))
+    throw new CommandError(
+      "usage",
+      "A topic is a small letter first, then small letters, digits and hyphens.",
+      2,
+    );
+  const known = await isOwnersTopic(ctx.fetch, ctx.kp, topic);
+  if (typeof known === "object") throw stopError(known);
+  if (!known)
+    throw new CommandError(
+      "topic-unknown",
+      `No topic ${topic}. See \`kp topic list\`.`,
+    );
+}
+
+export interface ItemListFilter {
+  waiting?: boolean;
+  declined?: boolean;
+  invalid?: boolean;
+  topic?: string;
+  /**
+   * For the app's Pod view and Review; no flag of the command: the whole
+   * content, and for an item in a topic the rules of ADR-0014 it meets
+   * with its sensitivity and confidence, so the Review can say why it
+   * waits.
+   */
+  full?: boolean;
+}
+
+/**
+ * `kp item list` (specification 1.5, "Items"): the valid items
+ * (ADR-0016) with identifier, topic, type, state, the first 80
+ * characters, when and by whom it was written, newest first; or, with `invalid`, the documents that fail
+ * a check of specification 1.1 with the error of the first that fails.
+ */
+export async function itemList(
+  ctx: OwnerCommandContext,
+  filter: ItemListFilter,
+): Promise<CommandResult> {
+  const given = [
+    filter.waiting === true,
+    filter.declined === true,
+    filter.invalid === true,
+    filter.topic !== undefined,
+  ].filter(Boolean).length;
+  if (given > 1)
+    throw new CommandError(
+      "usage",
+      "Give at most one of --waiting, --declined, --invalid and --topic.",
+      2,
+    );
+  await placeReady(ctx.fetch, ctx.kp);
+  if (filter.topic !== undefined) await checkTopic(ctx, filter.topic);
+  const documents = await ownDocuments(ctx);
+  if (filter.invalid === true)
+    return {
+      result: {
+        invalid: documents
+          .flatMap((d) =>
+            d.check.ok ? [] : [{ address: d.address, error: d.check.error }],
+          )
+          .sort((a, b) => a.address.localeCompare(b.address)),
+      },
+      exit: 0,
+    };
+  const privacy =
+    filter.full === true ? await privacyOf(ctx.fetch, ctx.kp) : null;
+  const items = validItems(oncePerIdentifier(validOf(documents), new Map()))
+    .sort((a, b) => itemDate(b.item).localeCompare(itemDate(a.item)))
+    .map((entry) => {
+      const topic = shownTopic(entry);
+      const listed = {
+        identifier: entry.item.identifier,
+        topic,
+        memoryType: entry.item.memoryType,
+        state: stateOf(entry),
+        content:
+          privacy !== null
+            ? entry.item.content
+            : [...entry.item.content].slice(0, 80).join(""),
+        generatedAtTime: entry.item["prov:generatedAtTime"],
+        attributedTo: entry.item["prov:wasAttributedTo"],
+      };
+      return privacy === null
+        ? listed
+        : {
+            ...listed,
+            sensitivity: entry.item.sensitivity,
+            confidence: entry.item.confidence,
+            rules:
+              topic === null
+                ? []
+                : rulesMet(entry.item, topic, privacy, ctx.owner),
+          };
+    })
+    .filter(
+      (i) =>
+        (filter.waiting !== true || i.state === "waiting") &&
+        (filter.declined !== true || i.state === "declined") &&
+        (filter.topic === undefined || i.topic === filter.topic),
+    );
+  return { result: { items }, exit: 0 };
+}
+
+/**
+ * `kp item show <id>` (specification 1.5, "Items"): one item in full,
+ * with its chain of versions (the items it supersedes and that
+ * supersede it, oldest first); for an invalid item, the document as
+ * stored and the check it fails.
+ */
+export async function itemShow(
+  ctx: OwnerCommandContext,
+  identifier: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  const documents = await ownDocuments(ctx);
+  const file = `/${itemFileName(identifier)}`;
+  const found = validOf(documents);
+  const [entry] = oncePerIdentifier(
+    found.filter((f) => f.item.identifier === identifier),
+    new Map(),
+  );
+  if (entry === undefined) {
+    const broken = documents.find(
+      (d) => !d.check.ok && d.address.endsWith(file),
+    );
+    if (broken === undefined || broken.check.ok)
+      throw new CommandError("item-not-found", `No item ${identifier}.`);
+    return {
+      result: {
+        status: "invalid",
+        address: broken.address,
+        error: broken.check.error,
+        document: broken.body,
+      },
+      exit: 0,
+    };
+  }
+  const all = oncePerIdentifier(found, new Map());
+  const byId = new Map(all.map((f) => [f.item.identifier, f]));
+  const valid = new Set(validItems(all).map((f) => f.item.identifier));
+  // Back through `supersedes`, then forward to the items that name the
+  // one before; each identifier once, so a loop of links ends.
+  const chain: Found[] = [entry];
+  const seen = new Set([identifier]);
+  for (
+    let back = byId.get(entry.item.supersedes ?? "");
+    back !== undefined && !seen.has(back.item.identifier);
+    back = byId.get(back.item.supersedes ?? "")
+  ) {
+    seen.add(back.item.identifier);
+    chain.unshift(back);
+  }
+  for (let last = entry; ;) {
+    const next = all.find(
+      (f) =>
+        f.item.supersedes === last.item.identifier &&
+        !seen.has(f.item.identifier),
+    );
+    if (next === undefined) break;
+    seen.add(next.item.identifier);
+    chain.push(next);
+    last = next;
+  }
+  return {
+    result: {
+      status: "ok",
+      item: entry.item,
+      topic: shownTopic(entry),
+      state: stateOf(entry),
+      valid: valid.has(identifier),
+      versions: chain.map((f) => ({
+        identifier: f.item.identifier,
+        state: stateOf(f),
+        generatedAt: f.item["prov:generatedAtTime"],
+        ...(f.item.invalidatedAt === undefined
+          ? {}
+          : { invalidatedAt: f.item.invalidatedAt }),
+        valid: valid.has(f.item.identifier),
+      })),
+    },
+    exit: 0,
+  };
+}
+
+// The sharing record's grants and the entries of the list of shared
+// topics, as the reading commands use them.
+async function sharingOf(ctx: OwnerCommandContext) {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (record.status === "invalid")
+    throw stopError(stopped("record", { status: "record-invalid" }));
+  if (record.status !== "ok" && record.status !== "none")
+    throw stopError(stopped("record", record));
+  const shared = await readSharedTopicsList(ctx.fetch, ctx.kp);
+  if (shared.status === "invalid")
+    throw stopError(stopped("list", { status: "list-invalid" }));
+  if (shared.status === "none")
+    throw stopError(stopped("list", { status: "list-none" }));
+  if (shared.status !== "ok") throw stopError(stopped("list", shared));
+  return {
+    grants: record.status === "ok" ? record.grants : [],
+    entries: shared.entries,
+  };
+}
+
+/**
+ * `kp topic list` (specification 1.5, "Topics"): the topics of the
+ * owner's topic list with label, readers (the groups and the count the
+ * list of shared topics names, and the people the sharing record
+ * grants) and the number of valid items in each.
+ */
+export async function topicList(
+  ctx: OwnerCommandContext,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const url = `${ctx.kp}settings/topics.ttl`;
+  const got = await read(ctx.fetch, url, { accept: "text/turtle" });
+  if (got.status !== "ok") throw stopError(stopped("topics", got));
+  const parsed = parseTopicList(got.body, url);
+  if (parsed.status !== "ok")
+    throw stopError(stopped("topics", { status: "topics-invalid" }));
+  const { grants, entries } = await sharingOf(ctx);
+  const items = validItems(
+    oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
+  );
+  const topics = parsed.topics.map((t) => {
+    const entry = entries.find((e) => e.topic === t.identifier);
+    return {
+      identifier: t.identifier,
+      label: t.label,
+      renamed: t.renamed,
+      readers: {
+        groups: entry?.groups ?? [],
+        people: grants
+          .filter((g) => g.topic === t.identifier && g.state === "granted")
+          .map((g) => g.person)
+          .sort(),
+        // Off the list: null, as for an entry without a count.
+        individual: entry?.individual ?? null,
+      },
+      items: items.filter((i) => i.container === t.identifier).length,
+    };
+  });
+  return { result: { topics }, exit: 0 };
+}
+
+/**
+ * `kp share list [<topic>]` (specification 1.5, "Sharing"): per topic
+ * on the list of shared topics or in the sharing record, its groups and
+ * count, its individual readers with the state of their grant (one not
+ * `granted` is a change not finished), and whether a review before the
+ * first reader is not finished: the topic's ACL grants nobody yet.
+ */
+export async function shareList(
+  ctx: OwnerCommandContext,
+  only?: string,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  if (only !== undefined) await checkTopic(ctx, only);
+  const { grants, entries } = await sharingOf(ctx);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  const handles = new Map(
+    (book.status === "ok" ? book.contacts : []).map((c) => [
+      c.person,
+      c.handle,
+    ]),
+  );
+  const names = [
+    ...new Set([...entries.map((e) => e.topic), ...grants.map((g) => g.topic)]),
+  ]
+    .filter((t) => only === undefined || t === only)
+    .sort();
+  const topics = [];
+  for (const topic of names) {
+    const entry = entries.find((e) => e.topic === topic);
+    const own = grants.filter((g) => g.topic === topic);
+    const reads = await topicHasReader(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic,
+    });
+    if (typeof reads === "object") throw stopError(reads);
+    topics.push({
+      topic,
+      groups: entry?.groups ?? [],
+      individual: entry?.individual ?? null,
+      readers: own
+        .map((g) => ({
+          handle: handles.get(g.person) ?? null,
+          person: g.person,
+          state: g.state,
+        }))
+        .sort((a, b) => a.person.localeCompare(b.person)),
+      review:
+        !reads &&
+        (entry !== undefined ||
+          (own.length > 0 && own.every((g) => g.state === "adding"))),
+    });
+  }
+  return { result: { topics }, exit: 0 };
+}
+
+/**
+ * `kp agent list` (specification 1.5, "Agents"): the default agent the
+ * profile names, with its local name and whether its credentials file
+ * on this machine is valid; `local` is the WebID that file holds, or
+ * null when it is missing or not valid. A file for an agent the profile
+ * no longer names is listed too. Role agents come after the prototype
+ * (specification 1.3).
+ */
+export async function agentList(
+  ctx: OwnerCommandContext,
+  local: string | null,
+): Promise<CommandResult> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const named = await defaultAgentsOf(ctx.fetch, ctx.owner);
+  if (!Array.isArray(named))
+    throw new CommandError(
+      refusalCode(named.status),
+      "The profile cannot be read.",
+    );
+  const agents = named.map((webId) => ({
+    name: "default",
+    webId,
+    default: true,
+    credentialsValid: local === webId,
+  }));
+  if (local !== null && !named.includes(local))
+    agents.push({
+      name: "default",
+      webId: local,
+      default: false,
+      credentialsValid: true,
+    });
+  return { result: { agents }, exit: 0 };
+}
+
+// ---------------------------------------------- the item commands (O.2)
+
+// The refusals the item commands share, with the Errors table's codes.
+function itemRefusal(
+  identifier: string,
+  done:
+    | { status: "not-found" }
+    | { status: "item-without-topic" }
+    | { status: "item-invalid"; error: string }
+    | ShareStop,
+): CommandError {
+  if (done.status === "not-found")
+    return new CommandError("item-not-found", `No item ${identifier}.`);
+  if (done.status === "item-without-topic")
+    return new CommandError(
+      "item-without-topic",
+      `${identifier} has no topic. Run kp item assign-topic ${identifier} <topic> first.`,
+    );
+  if (done.status === "item-invalid")
+    return new CommandError(
+      "item-invalid",
+      `${identifier} fails a check of specification 1.1 (${done.error}). Show it with kp item show, or delete it.`,
+    );
+  return stopError(done);
+}
+
+/** The question `kp item move` asks in a terminal before an item waits. */
+export interface MoveQuestion {
+  identifier: string;
+  content: string;
+  topic: string;
+  /** Who reads the target, as the list of shared topics names them; null if nobody is on it. */
+  readers: SharedEntry | null;
+  /** A rule, which takes effect for the owner's agents once released. */
+  rule: boolean;
+}
+
+/**
+ * `kp item move <id> <topic>` (specification 1.5, "Items"). Where the
+ * item would wait for release, `decide` (a terminal) is asked at once,
+ * naming who reads the target (ADR-0044), and its answer is the
+ * release or the decline; without it the item waits and the report
+ * names `kp item release` (Lukas, 2026-12-05).
+ */
+export async function itemMoveCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  topic: string,
+  decide?: (question: MoveQuestion) => Promise<Decision>,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  await checkTopic(ctx, topic);
+  const done = await moveById(ctx.fetch, ctx.kp, identifier, topic);
+  if (done.status !== "moved" && done.status !== "unchanged")
+    throw itemRefusal(identifier, done);
+  const result = (state: string) => ({
+    result: { status: "moved", identifier, topic, state },
+    exit: 0,
+  });
+  if (done.status === "unchanged")
+    return result(done.item.releasedAt === undefined ? "stored" : "released");
+  if (!done.held) {
+    ctx.report(`Moved ${identifier} into ${topic}.`);
+    return result("stored");
+  }
+  if (decide === undefined) {
+    ctx.report(
+      `Moved ${identifier}; it waits for your decision before it goes into ${topic}. Run kp item release ${identifier} or kp item keep-private ${identifier}.`,
+    );
+    return result("waiting");
+  }
+  let readers: SharedEntry | null = null;
+  if (done.shared) {
+    const list_ = await readSharedTopicsList(ctx.fetch, ctx.kp);
+    readers =
+      list_.status === "ok"
+        ? (list_.entries.find((e) => e.topic === topic) ?? null)
+        : null;
+    // On the list, but its entry could not be read: readers not known.
+    readers ??= { topic, groups: [], individual: null };
+  }
+  const decision = await decide({
+    identifier,
+    content: done.item.content,
+    topic,
+    readers,
+    rule: done.item.memoryType === "procedural",
+  });
+  const answered = await itemDecisionCommand(ctx, identifier, decision);
+  const status = (answered.result as { status: string; marked?: boolean })
+    .status;
+  return result(
+    status === "kept-private"
+      ? "declined"
+      : (answered.result as { marked?: boolean }).marked === true
+        ? "released"
+        : "stored",
+  );
+}
+
+/** `kp item assign-topic <id> <topic>` (specification 1.5, "Items"). */
+export async function itemAssignTopicCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  topic: string,
+  /**
+   * `moveIfUnread`: the owner chose the topic, so where nobody reads it
+   * the item moves there at once, as `kp item release` moves it, not
+   * marked released; no rule of ADR-0014 holds an item back where
+   * nobody reads.
+   */
+  options: { moveIfUnread?: boolean } = {},
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  await checkTopic(ctx, topic);
+  const done = await assignTopicById(ctx.fetch, ctx.kp, identifier, topic);
+  if (done.status === "item-has-topic")
+    throw new CommandError(
+      "item-has-topic",
+      `${identifier} is in ${done.topic}. Use kp item move.`,
+    );
+  if (done.status !== "assigned") throw itemRefusal(identifier, done);
+  if (options.moveIfUnread === true) {
+    // Read here, for this call. With a reader, a review before a first
+    // reader, or a list that cannot be read, the item waits as without
+    // the option: nothing is released that the owner did not see.
+    const read = await shareList(ctx, topic).catch(() => null);
+    const shared = (read?.result as { topics?: unknown[] } | undefined)?.topics;
+    if (Array.isArray(shared) && shared.length === 0)
+      return itemDecisionCommand(ctx, identifier, "release");
+  }
+  ctx.report(
+    `${identifier} is in ${topic} now and waits for your decision: kp item release or kp item keep-private.`,
+  );
+  return { result: { status: "assigned", identifier, topic }, exit: 0 };
+}
+
+/** `kp item withdraw <id>` (specification 1.5, "Items"; ADR-0016). */
+export async function itemWithdrawCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  await placeReady(ctx.fetch, ctx.kp);
+  const done = await withdrawById(ctx.fetch, ctx.kp, identifier);
+  if (done.status !== "withdrawn") throw itemRefusal(identifier, done);
+  ctx.report(
+    `Withdrew ${identifier}: it is kept as an earlier version and no longer used.`,
+  );
+  return { result: { status: "withdrawn", identifier }, exit: 0 };
+}
+
+/** As much as `remember` takes, and the reader of others keeps (spec 1.4). */
+const maxEditChars = 8000;
+
+/**
+ * `kp item edit <id> (<text> | --file <path>) [--release]`
+ * (specification 1.5, "Items"; ADR-0070): a new version of a valid item
+ * with new text, by the owner. A withdrawn or replaced item is refused:
+ * the edit goes to the version that holds. In a topic with readers the
+ * new text reaches them at once, so the readers are named first: `ask`
+ * in a terminal, `--release` without one (as `item add`).
+ */
+export async function itemEditCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  content: string,
+  /** `readers`: those the person was shown and said yes to. */
+  options: { release?: boolean; readers?: readonly string[] } = {},
+  ask?: (topic: string, readers: string[]) => Promise<boolean>,
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  if (content.trim() === "")
+    throw new CommandError("usage", "Give the item's new text.", 2);
+  if ([...content].length > maxEditChars)
+    throw new CommandError(
+      "content-too-long",
+      `The new text has more than ${maxEditChars.toString()} characters, more than remember takes; readers would not see it.`,
+      2,
+    );
+  // The yes holds for the readers the person saw, and only for them
+  // (ADR-0070): a release that names none says nothing about whom.
+  if (options.release === true && options.readers === undefined)
+    throw new CommandError(
+      "usage",
+      "Give --reader <name> for each reader you were shown, with --release.",
+      2,
+    );
+  await placeReady(ctx.fetch, ctx.kp);
+  const valid = validItems(
+    oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
+  );
+  const isValid = valid.some((e) => e.item.identifier === identifier);
+  // In its topic, not waiting in private: who reads it there.
+  const where = isValid ? await findItem(ctx.fetch, ctx.kp, identifier) : null;
+  let release = false;
+  if (where?.status === "ok" && where.place === "topic") {
+    const topic = where.topic;
+    const reads = await topicHasReader(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic,
+    });
+    if (typeof reads === "object") throw stopError(reads);
+    if (reads) {
+      const readersNow = async () => {
+        const listed = (await shareList(ctx, topic)).result as {
+          topics: { readers: { handle: string | null; person: string }[] }[];
+        };
+        return (listed.topics[0]?.readers ?? [])
+          .map((r) => r.handle ?? r.person)
+          .sort();
+      };
+      const same = (a: readonly string[], b: readonly string[]) =>
+        a.length === b.length && [...a].sort().every((r, i) => r === b[i]);
+      const needed = (readers: string[], changed: boolean) =>
+        new CommandError(
+          "decision-needed",
+          `${topic} is ${changed ? "now " : ""}read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release and --reader <name> for each of them to save it.`,
+          2,
+          { topic, readers },
+        );
+      let readers = await readersNow();
+      if (options.release === true) {
+        // Released only to the readers the person was shown.
+        if (!same(options.readers ?? [], readers)) throw needed(readers, true);
+      } else if (ask === undefined) throw needed(readers, false);
+      else
+        for (;;) {
+          if (!(await ask(topic, readers)))
+            return {
+              result: { status: "not-saved", identifier },
+              exit: 1,
+            };
+          // Readers added while the person answered are asked about too.
+          const now = await readersNow();
+          if (same(now, readers)) break;
+          readers = now;
+        }
+      release = true;
+    }
+  }
+  const done = isValid
+    ? await editById(ctx.fetch, ctx.kp, identifier, content, ctx.owner, {
+        release,
+      })
+    : await findItem(ctx.fetch, ctx.kp, identifier);
+  if (done.status === "ok")
+    throw new CommandError(
+      "item-not-valid",
+      `${identifier} is no longer valid; edit the version that replaced it.`,
+    );
+  if (done.status !== "edited") throw itemRefusal(identifier, done);
+  ctx.report(`Saved the new version ${done.identifier}.`);
+  return {
+    result: {
+      status: "edited",
+      identifier: done.identifier,
+      replaces: identifier,
+      state: done.state,
+    },
+    exit: 0,
+  };
+}
+
+/** How `kp item delete` is confirmed: asked in a terminal, or repeated by a flag. */
+export type DeleteConfirmation =
+  | {
+      ask: (question: {
+        identifier: string;
+        earlier: number;
+        keepEarlier: boolean;
+      }) => Promise<boolean>;
+    }
+  | { repeated: string | undefined };
+
+/**
+ * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
+ * ADR-0016): deletes the item for good, also an invalid one, by default
+ * with its earlier versions (the items it supersedes, back to the
+ * first), which `keepEarlier` withdraws instead. The earlier versions go
+ * first: deleted after the item, a stop would leave the version before
+ * it valid again.
+ */
+export async function itemDeleteCommand(
+  ctx: OwnerCommandContext,
+  identifier: string,
+  options: { keepEarlier: boolean; confirmation: DeleteConfirmation },
+): Promise<CommandResult> {
+  checkItemIdentifier(identifier);
+  const { confirmation } = options;
+  if ("repeated" in confirmation) {
+    if (confirmation.repeated === undefined)
+      throw new CommandError(
+        "flag-missing",
+        "No --confirm-delete given; without a terminal it repeats the identifier of the item to delete.",
+        2,
+        { flag: "--confirm-delete" },
+      );
+    if (confirmation.repeated !== identifier)
+      throw new CommandError(
+        "usage",
+        "--confirm-delete must repeat the identifier of the item to delete.",
+        2,
+      );
+  }
+  await placeReady(ctx.fetch, ctx.kp);
+  const documents = await ownDocuments(ctx);
+  const file = `/${itemFileName(identifier)}`;
+  const copies = documents.filter(
+    (d) =>
+      (d.check.ok && d.check.item.identifier === identifier) ||
+      (!d.check.ok && d.address.endsWith(file)),
+  );
+  if (copies.length === 0)
+    throw new CommandError("item-not-found", `No item ${identifier}.`);
+  // The earlier versions, newest first, each once.
+  const byId = new Map(
+    documents.flatMap((d) =>
+      d.check.ok ? [[d.check.item.identifier, d] as const] : [],
+    ),
+  );
+  const earlier: OwnDocument[] = [];
+  const seen = new Set([identifier]);
+  const start = copies.find((d) => d.check.ok);
+  for (
+    let back =
+      start?.check.ok === true
+        ? byId.get(start.check.item.supersedes ?? "")
+        : undefined;
+    back?.check.ok === true && !seen.has(back.check.item.identifier);
+    back = back.check.ok
+      ? byId.get(back.check.item.supersedes ?? "")
+      : undefined
+  ) {
+    seen.add(back.check.item.identifier);
+    earlier.push(back);
+  }
+  if (
+    "ask" in confirmation &&
+    !(await confirmation.ask({
+      identifier,
+      earlier: earlier.length,
+      keepEarlier: options.keepEarlier,
+    }))
+  )
+    return { result: { status: "not-deleted", identifier }, exit: 0 };
+
+  const idOf = (d: OwnDocument) =>
+    d.check.ok ? d.check.item.identifier : identifier;
+  const deleteOne = async (d: OwnDocument) => {
+    if (d.etag === null)
+      throw stopError(stopped("delete", { status: "no-version" }));
+    const gone = await remove(ctx.fetch, d.address, { ifMatch: d.etag });
+    if (gone.status !== "deleted" && gone.status !== "not-found")
+      throw stopError(stopped("delete", gone));
+  };
+  const deleted: string[] = [];
+  const withdrawn: string[] = [];
+  // Oldest first, then the item itself.
+  for (const d of [...earlier].reverse()) {
+    if (!options.keepEarlier) {
+      await deleteOne(d);
+      deleted.push(idOf(d));
+    } else if (d.check.ok && d.check.item.invalidatedAt === undefined) {
+      const done = await withdrawAt(ctx.fetch, d.address, d.check.item, d.etag);
+      if (done.status !== "withdrawn") throw stopError(done);
+      withdrawn.push(idOf(d));
+    } else withdrawn.push(idOf(d));
+  }
+  for (const d of copies) await deleteOne(d);
+  deleted.push(identifier);
+  ctx.report(
+    `Deleted ${identifier} for good${
+      earlier.length === 0
+        ? ""
+        : options.keepEarlier
+          ? `; ${earlier.length.toString()} earlier versions withdrawn`
+          : ` with ${earlier.length.toString()} earlier versions`
+    }.`,
+  );
+  return {
+    result: { status: "deleted", identifier, deleted, withdrawn },
+    exit: 0,
+  };
+}

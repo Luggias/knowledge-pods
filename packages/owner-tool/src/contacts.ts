@@ -17,6 +17,7 @@ import { printable } from "./account.js";
 
 const ns = {
   foaf: "http://xmlns.com/foaf/0.1/",
+  pim: "http://www.w3.org/ns/pim/space#",
   kp: "https://knowledge-pods.example/vocab#",
   prov: "http://www.w3.org/ns/prov#",
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
@@ -41,7 +42,22 @@ export interface AddressBookEntry {
 }
 
 export type ContactProfile =
-  | { status: "ok"; person: string; name: string | null; defaultAgent: string }
+  | {
+      status: "ok";
+      person: string;
+      name: string | null;
+      /** `vcard:organization-name`, shown under the person's name in the app. */
+      organization: string | null;
+      /** `vcard:role`, the person's role there (for example "Founder"). */
+      role: string | null;
+      defaultAgent: string;
+      /**
+       * The Pod root to propose for the source list: the profile's one
+       * `pim:storage`, when its address follows the rule for a default
+       * agent's and ends with a slash; null otherwise (specification 1.5).
+       */
+      storage: string | null;
+    }
   /** The profile could not be read as Turtle, or redirected elsewhere. */
   | { status: "contact-profile-unreadable" }
   /** The profile names no default agent (specification 1.3). */
@@ -223,6 +239,12 @@ export async function readContactProfile(
     !acceptableAgent(agent.value, id)
   )
     return { status: "default-agent-unclear" };
+  const literal = (predicate: string) => {
+    const [first] = of(predicate).filter(
+      (q) => q.object.termType === "Literal",
+    );
+    return first === undefined ? null : cleanName(first.object.value);
+  };
   const names = [...of(`${ns.foaf}name`), ...of(`${ns.vcard}fn`)]
     .filter((q) => q.object.termType === "Literal")
     .map((q) => q.object.value);
@@ -237,11 +259,29 @@ export async function readContactProfile(
         q.object.value === id,
     ) ?? false;
   if (!actsFor) return { status: "agent-not-theirs", agent: agent.value };
+  const storages = [
+    ...new Map(
+      of(`${ns.pim}storage`).map((q) => [
+        `${q.object.termType}:${q.object.value}`,
+        q.object,
+      ]),
+    ).values(),
+  ];
+  const [storage] = storages;
   return {
     status: "ok",
     person: id,
     name: names[0] === undefined ? null : cleanName(names[0]),
+    organization: literal(`${ns.vcard}organization-name`),
+    role: literal(`${ns.vcard}role`),
     defaultAgent: agent.value,
+    storage:
+      storages.length === 1 &&
+      storage?.termType === "NamedNode" &&
+      storage.value.endsWith("/") &&
+      acceptableAgent(storage.value, id)
+        ? storage.value
+        : null,
   };
 }
 
@@ -527,6 +567,55 @@ export async function addContact(
       );
     return there
       ? { status: "added" }
+      : { status: "stopped", reason: "not-confirmed" };
+  }
+  return { status: "stopped", reason: "changed-elsewhere" };
+}
+
+export type RemoveContactResult =
+  | { status: "removed" }
+  | { status: "not-found" }
+  | { status: "stopped"; reason: string };
+
+/**
+ * Takes the contact with `handle` out of the address book, on the
+ * version read, and reads it back (`kp contact remove`, specification
+ * 1.5). The caller checks first that the contact reads nothing and
+ * removes the source list entry before.
+ */
+export async function removeContact(
+  fetchFn: typeof fetch,
+  options: { kp: string; handle: string },
+): Promise<RemoveContactResult> {
+  const url = bookUrl(options.kp);
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const book = await readAddressBook(fetchFn, options.kp);
+    if (book.status === "none") return { status: "not-found" };
+    if (book.status === "invalid")
+      return { status: "stopped", reason: "address-book-invalid" };
+    if (book.status !== "ok") return { status: "stopped", reason: book.status };
+    if (!book.contacts.some((c) => c.handle === options.handle))
+      return { status: "not-found" };
+    if (book.etag === null) return { status: "stopped", reason: "no-version" };
+    const current = await read(fetchFn, url, { accept: turtleType });
+    if (current.status === "not-found") return { status: "not-found" };
+    if (current.status !== "ok")
+      return { status: "stopped", reason: current.status };
+    const body = await serialise(
+      book.contacts.filter((c) => c.handle !== options.handle),
+      url,
+    );
+    const written = await write(fetchFn, url, body, {
+      contentType: turtleType,
+      ifMatch: book.etag,
+    });
+    if (written.status === "changed-elsewhere") continue;
+    if (written.status !== "written")
+      return { status: "stopped", reason: written.status };
+    const back = await readAddressBook(fetchFn, options.kp);
+    return back.status === "ok" &&
+      !back.contacts.some((c) => c.handle === options.handle)
+      ? { status: "removed" }
       : { status: "stopped", reason: "not-confirmed" };
   }
   return { status: "stopped", reason: "changed-elsewhere" };

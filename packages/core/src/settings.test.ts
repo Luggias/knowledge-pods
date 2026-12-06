@@ -7,7 +7,10 @@ import {
   parsePreferences,
   parsePrivacy,
   parseSharedTopics,
+  checkPrivacy,
   parseTopicList,
+  withAlwaysAsk,
+  withThreshold,
 } from "./settings.js";
 
 const settings = "https://pod.example/julia/knowledge-pods/settings/";
@@ -186,5 +189,96 @@ describe("parsePreferences", () => {
     ["an endpoint given as text", doc('<> kp:classificationEndpoint "x" .')],
   ])("calls a document with %s invalid", (_, turtle) => {
     expect(parsePreferences(turtle, url)).toEqual({ status: "invalid" });
+  });
+});
+
+describe("withAlwaysAsk", () => {
+  const file = `---
+# kept
+confidence_threshold: 0.7
+always_ask:
+  - health
+---
+
+## My data
+
+Free text about health.
+`;
+
+  it("sets always_ask and keeps everything else as it was", () => {
+    const changed = withAlwaysAsk(
+      file,
+      ["work", "health", "medical"],
+      ["medical"],
+    );
+    expect(changed).toBe(`---
+# kept
+confidence_threshold: 0.7
+always_ask:
+  - medical
+---
+
+## My data
+
+Free text about health.
+`);
+    expect(withAlwaysAsk(file, ["work", "health"], [])).toContain(
+      "always_ask: []",
+    );
+  });
+
+  it("writes nothing over a file that is not valid, before or after", () => {
+    expect(withAlwaysAsk("no front matter", ["health"], [])).toBeNull();
+    expect(withAlwaysAsk(file, ["work"], [])).toBeNull();
+    expect(withAlwaysAsk(file, ["work", "health"], ["food"])).toBeNull();
+  });
+});
+
+describe("checkPrivacy", () => {
+  const topics = ["work", "health"];
+  const file = (front: string) => `---\n${front}\n---\n\n## My data\n`;
+
+  it.each([
+    ["## My data\n", 1, "no front matter"],
+    [
+      file("confidence_threshold: 0,7\nalways_ask: []"),
+      2,
+      "confidence_threshold",
+    ],
+    [file("confidence_threshold: 1\nalways_ask: []"), 2, "between 0 and 1"],
+    [file("always_ask: []"), null, "confidence_threshold is missing"],
+    [file("confidence_threshold: 0.7\nalways_ask: health"), 3, "not a list"],
+    [
+      file("confidence_threshold: 0.7\nalways_ask:\n  - work\n  - food"),
+      5,
+      "food",
+    ],
+    [file("confidence_threshold: 0.7\nalways_ask: []\nmood: calm"), 4, "mood"],
+    // An open bracket is found at the end of the front matter.
+    [file("confidence_threshold: 0.7\nalways_ask: [\n"), 4, "YAML"],
+  ])("names what is wrong and where: %j", (markdown, line, problem) => {
+    const checked = checkPrivacy(markdown, topics);
+    expect(checked).toMatchObject({ status: "invalid", line });
+    expect(checked.status === "invalid" && checked.problem).toContain(problem);
+  });
+
+  it("agrees with parsePrivacy on a valid file", () => {
+    expect(
+      checkPrivacy(
+        file("confidence_threshold: 0.7\nalways_ask: [work]"),
+        topics,
+      ),
+    ).toEqual({ status: "ok", confidenceThreshold: 0.7, alwaysAsk: ["work"] });
+  });
+});
+
+describe("withThreshold", () => {
+  it("sets the threshold, everything else kept; refuses one out of range", () => {
+    const file =
+      "---\nconfidence_threshold: 0.7 # start\nalways_ask: []\n---\n\nText\n";
+    expect(withThreshold(file, [], 0.55)).toBe(
+      "---\nconfidence_threshold: 0.55 # start\nalways_ask: []\n---\n\nText\n",
+    );
+    expect(withThreshold(file, [], 1)).toBeNull();
   });
 });

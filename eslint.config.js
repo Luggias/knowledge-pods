@@ -7,7 +7,10 @@ const packages = {
   memory: ["core"],
   "owner-tool": ["core"],
   "memory-server": ["memory", "signin"],
-  cli: ["memory", "owner-tool", "signin"],
+  // Never memory or memory-server: it starts the memory server's
+  // executable instead (ADR-0062).
+  app: ["owner-tool", "signin"],
+  cli: ["app", "memory", "owner-tool", "signin"],
   // Node only, depends on no package of ours (ADR-0034).
   signin: [],
 };
@@ -98,9 +101,10 @@ export default tseslint.config(
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
   // Tests of the packages belong to the project in test/, not to the
-  // package they test, since they import the test helpers.
+  // package they test, since they import the test helpers; the stand's
+  // scripts are checked there too.
   {
-    files: ["packages/*/src/**/*.test.ts"],
+    files: ["packages/*/src/**/*.test.ts", "stand/**/*.ts"],
     languageOptions: {
       parserOptions: {
         projectService: false,
@@ -110,4 +114,48 @@ export default tseslint.config(
     },
   },
   ...packageRules,
+  // The app's page puts text from a Pod, a model or the memory server in
+  // as text, never as HTML (ADR-0063; specification of the app, "The
+  // page"): no way of writing HTML, and no eval.
+  {
+    files: ["packages/app/page/**/*.ts", "packages/app/page/**/*.tsx"],
+    rules: {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-restricted-properties": [
+        "error",
+        ...[
+          "innerHTML",
+          "outerHTML",
+          "insertAdjacentHTML",
+          "write",
+          "writeln",
+        ].map((property) => ({
+          property,
+          message: "The page writes no HTML (ADR-0063).",
+        })),
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "The page writes no HTML (ADR-0063).",
+        },
+        {
+          selector: "Property[key.name='dangerouslySetInnerHTML']",
+          message: "The page writes no HTML (ADR-0063).",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='createContextualFragment']",
+          message: "The page writes no HTML (ADR-0063).",
+        },
+        {
+          selector: "NewExpression[callee.name='DOMParser']",
+          message: "The page writes no HTML (ADR-0063).",
+        },
+      ],
+    },
+  },
 );

@@ -34,7 +34,22 @@ export interface MemoryServerOptions {
   recallSettings: RecallSettings;
   /** Warnings of the start, carried by every result (`settings-defaults`). */
   startWarnings: string[];
+  /** The WebID the server signed in as, for the agent request. */
+  agent?: string;
 }
+
+/**
+ * A request of the app only, no tool: the WebID the memory server
+ * signed in as with the agent's credentials file, so that the app shows
+ * whether that file works on this machine without reading it
+ * (ADR-0063). A model never sees it; a harness never asks.
+ */
+export const agentRequest = "knowledge-pods/agent";
+
+const AgentRequestSchema = z.object({
+  method: z.literal(agentRequest),
+  params: z.optional(z.object({})),
+});
 
 // Specification 1.4, "Tool descriptions".
 const rememberDescription =
@@ -183,6 +198,8 @@ const warningSentences: Record<string, string> = {
     "The topic list could not be read, so the content was held back as one item.",
   "topic-folder-missing":
     "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.",
+  "sources-unusable":
+    "The list of the Pods of others could not be used, so no Pod of others was read.",
   "classifier-mismatch":
     "No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.",
 };
@@ -342,6 +359,10 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
     { name: "knowledge-pods", version: "0.0.0" },
     { capabilities: { tools: {} } },
   );
+
+  const { agent } = options;
+  if (agent !== undefined)
+    server.setRequestHandler(AgentRequestSchema, () => ({ webId: agent }));
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: [

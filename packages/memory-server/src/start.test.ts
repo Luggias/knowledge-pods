@@ -77,6 +77,8 @@ const values = (
   agent: "default",
   credentials: "/nowhere/agents/default.json",
   classification: {},
+  chat: {},
+  speech: {},
   ...change,
 });
 
