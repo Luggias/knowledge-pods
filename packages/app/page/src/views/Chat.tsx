@@ -279,20 +279,10 @@ export function Chat() {
     [setChatBusy],
   );
 
-  // The spoken text joins the draft; the person sends it.
-  const listen = async () => {
-    if (mic === "busy") return;
-    if (mic === "off") {
-      try {
-        recording.current = await record();
-        setMic("on");
-        // The server takes about three minutes of speech.
-        limit.current = window.setTimeout(() => void listen(), 170_000);
-      } catch {
-        notify("The microphone is not available to this page.");
-      }
-      return;
-    }
+  // The spoken text joins the draft; the person sends it. It reads only
+  // refs, so the timer, which keeps the function of when it was set,
+  // stops the recording it started.
+  const stop = async () => {
     window.clearTimeout(limit.current);
     const done = recording.current;
     recording.current = null;
@@ -309,6 +299,21 @@ export function Chat() {
       notify("The recording could not be read.");
     } finally {
       setMic("off");
+    }
+  };
+  const listen = async () => {
+    if (mic === "busy") return;
+    if (mic === "on") {
+      await stop();
+      return;
+    }
+    try {
+      recording.current = await record();
+      setMic("on");
+      // The server takes about three minutes of speech.
+      limit.current = window.setTimeout(() => void stop(), 170_000);
+    } catch {
+      notify("The microphone is not available to this page.");
     }
   };
 

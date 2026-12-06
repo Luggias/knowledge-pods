@@ -28,7 +28,8 @@ const maxRounds = 6;
 const maxMessages = 100;
 const maxChars = 20_000;
 const modelTimeoutMs = 120_000;
-const maxAnswerChars = 5_000_000;
+/** Bytes of one answer of the model, counted as they come. */
+const maxAnswerBytes = 5_000_000;
 
 const system = [
   "You are the user's assistant. The tools are the user's memory, kept in the user's Solid Pod.",
@@ -143,8 +144,7 @@ async function askModel(
     throw new ModelFailed(`answered ${response.status.toString()}`);
   if (response.headers.get("content-type")?.startsWith("text/event-stream"))
     return readStream(response, onText);
-  const text = await response.text();
-  if (text.length > maxAnswerChars) throw new ModelFailed("answered too much");
+  const text = await readBounded(response);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -265,6 +265,27 @@ export interface ChatContext {
   fetch: typeof fetch;
 }
 
+// A whole answer, never more than `maxAnswerBytes`: counted while it is
+// read, so that a long answer is not held in full before it is refused.
+async function readBounded(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return "";
+  const decoder = new TextDecoder();
+  let text = "";
+  let read = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    read += value.length;
+    if (read > maxAnswerBytes) {
+      await reader.cancel();
+      throw new ModelFailed("answered too much");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 // A streamed answer (OpenAI-compatible `chat.completion.chunk`s): the
 // text passed on as it comes, the tool calls put together by index.
 async function readStream(
@@ -289,6 +310,9 @@ async function readStream(
     } catch {
       throw new ModelFailed("answered no JSON");
     }
+    // An endpoint that fails mid-way says so in a chunk of its own.
+    if (typeof chunk === "object" && chunk !== null && "error" in chunk)
+      throw new ModelFailed("answered with an error");
     const delta = (chunk as { choices?: { delta?: unknown }[] }).choices?.[0]
       ?.delta as
       | {
@@ -312,7 +336,9 @@ async function readStream(
         id?: unknown;
         function?: { name?: unknown; arguments?: unknown };
       };
-      const index = typeof p.index === "number" ? p.index : calls.size;
+      // A piece without an index belongs to the call before it.
+      const index =
+        typeof p.index === "number" ? p.index : Math.max(0, calls.size - 1);
       const call = calls.get(index) ?? { name: "", args: "" };
       if (typeof p.id === "string") call.id = p.id;
       if (typeof p.function?.name === "string") call.name += p.function.name;
@@ -325,7 +351,7 @@ async function readStream(
     const { done, value } = await reader.read();
     if (done) break;
     read += value.length;
-    if (read > maxAnswerChars) throw new ModelFailed("answered too much");
+    if (read > maxAnswerBytes) throw new ModelFailed("answered too much");
     buffer += decoder.decode(value, { stream: true });
     for (let at = buffer.indexOf("\n"); at >= 0; at = buffer.indexOf("\n")) {
       take(buffer.slice(0, at).trim());
@@ -430,6 +456,8 @@ export async function runChat(
       tool_calls: reply.tool_calls.map((t) => ({ ...t, type: "function" })),
     });
     for (const call of reply.tool_calls) {
+      // Stopped: no call after this point reaches the Pod.
+      if (signal.aborted) return;
       let args: unknown;
       try {
         args = JSON.parse(call.function.arguments);
@@ -442,10 +470,20 @@ export async function runChat(
       else if (typeof args !== "object" || args === null || Array.isArray(args))
         text = "The arguments are no JSON object.";
       else {
-        const outcome = await memory.call(
-          call.function.name,
-          args as Record<string, unknown>,
-        );
+        let outcome: Awaited<ReturnType<MemoryConnection["call"]>>;
+        try {
+          outcome = await memory.call(
+            call.function.name,
+            args as Record<string, unknown>,
+          );
+        } catch {
+          if (signal.aborted) return;
+          send("error", {
+            code: "memory-server-failed",
+            message: `The memory server did not complete ${call.function.name}.`,
+          });
+          return;
+        }
         text = outcome.text;
         send("tool", {
           name: call.function.name,

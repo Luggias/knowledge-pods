@@ -36,14 +36,30 @@ async function app(
     model?: ChatModel;
     memory?: FakeMemoryServer;
     modelFetch?: typeof fetch;
+    /** Wraps the connection's calls, to make them fail or wait. */
+    call?: (
+      call: MemoryConnection["call"],
+      name: string,
+      args: Record<string, unknown>,
+    ) => ReturnType<MemoryConnection["call"]>;
   } = {},
 ) {
   const fake = options.memory ?? fakeMemoryServer();
   const model = scriptedModel(script);
   const questions = new Questions();
-  const memory = await connectMemoryServer(fake.transport(), "default", (q) =>
-    questions.ask(q),
+  const connected = await connectMemoryServer(
+    fake.transport(),
+    "default",
+    (q) => questions.ask(q),
   );
+  const wrap = options.call;
+  const memory: MemoryConnection =
+    wrap === undefined
+      ? connected
+      : {
+          ...connected,
+          call: (name, args) => wrap(connected.call, name, args),
+        };
   const server = await startAppServer({
     port: 0,
     pageDir: mkdtempSync(join(tmpdir(), "kp-chat-")),
@@ -365,6 +381,98 @@ describe("the app's chat", () => {
       });
       expect(response.status, JSON.stringify(messages)).toBe(400);
     }
+  });
+
+  it("says so when a call of the memory server fails, instead of ending without a word", async () => {
+    const { chat } = await app(
+      [{ calls: [{ name: "remember", arguments: { content: "x" } }] }],
+      { call: () => Promise.reject(new Error("Request timed out")) },
+    );
+    const events = await chat("Remember x.");
+    expect(events.at(-1)).toEqual({
+      event: "error",
+      data: {
+        code: "memory-server-failed",
+        message: "The memory server did not complete remember.",
+      },
+    });
+  });
+
+  it("calls no further tool once the person stopped the chat", async () => {
+    const stop = new AbortController();
+    const called: unknown[] = [];
+    const { chat, fake } = await app(
+      [
+        {
+          calls: [
+            { name: "remember", arguments: { content: "one" } },
+            { name: "remember", arguments: { content: "two" } },
+            { name: "remember", arguments: { content: "three" } },
+          ],
+        },
+        { reply: "Done." },
+      ],
+      {
+        call: async (call, name, args) => {
+          called.push(args.content);
+          // The person presses Stop while the first call runs.
+          stop.abort();
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return call(name, args);
+        },
+      },
+    );
+    await chat("Remember three things.", () => {}, stop.signal).catch(() => []);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(called).toEqual(["one"]);
+    expect(fake.stored).toEqual(["one"]);
+  });
+
+  it("joins a tool call's later pieces without an index to the call before, and fails on an error inside the stream", async () => {
+    const stream = (chunks: unknown[]) =>
+      new Response(
+        chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") +
+          "data: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const delta = (d: unknown) => ({ choices: [{ delta: d }] });
+    let call = 0;
+    const { chat } = await app([], {
+      modelFetch: () => {
+        call += 1;
+        return Promise.resolve(
+          call === 1
+            ? stream([
+                delta({
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "call-1",
+                      function: { name: "recall", arguments: '{"query":' },
+                    },
+                  ],
+                }),
+                delta({ tool_calls: [{ function: { arguments: '"x"}' } }] }),
+              ])
+            : stream([
+                delta({ content: "Half" }),
+                { error: { message: "model crashed" } },
+              ]),
+        );
+      },
+    });
+    const events = await chat("Find x.");
+    expect(events[0]).toMatchObject({
+      event: "tool",
+      data: { name: "recall", arguments: { query: "x" } },
+    });
+    expect(events.at(-1)).toEqual({
+      event: "error",
+      data: {
+        code: "chat-model-failed",
+        message: "The chat's model at localhost:11434 answered with an error.",
+      },
+    });
   });
 
   it("refuses a memory server that lists other tools", async () => {

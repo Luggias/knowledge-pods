@@ -3,7 +3,26 @@
 // address's fragment, which no request carries, and is sent as
 // `x-kp-token`; the page holds no Solid token (ADR-0063).
 
-const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+// It is taken out of the address at once, so it stays in no history,
+// bookmark or shared link, and kept for this tab only, so a reload
+// still works.
+function takeToken(): string | null {
+  const given = new URLSearchParams(window.location.hash.slice(1)).get("token");
+  try {
+    if (given !== null) sessionStorage.setItem("kp-token", given);
+    else return sessionStorage.getItem("kp-token");
+  } catch {
+    // Storage refused: the token lasts until the page is left.
+  }
+  history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  return given;
+}
+
+const token = takeToken();
 
 export const hasToken = token !== null && token !== "";
 

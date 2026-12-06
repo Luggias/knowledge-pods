@@ -56,10 +56,11 @@ export interface InterfaceContext {
   /** The chat's model, for whether it is configured. */
   chat: ChatModel;
   /**
-   * The WebID in the default agent's credentials file on this machine,
-   * read when the app starts, as `kp agent list` reads it; null without.
+   * The WebID the memory server signed in as with the default agent's
+   * credentials file on this machine; null when it cannot start. The
+   * app never reads that file (ADR-0063).
    */
-  localAgent: string | null;
+  localAgent: () => Promise<string | null>;
 }
 
 type Args = Record<string, string | boolean>;
@@ -127,7 +128,7 @@ const offered: Record<string, Offered> = {
   "contact list": { args: {}, run: (ctx) => contactList(ctx) },
   "agent list": {
     args: {},
-    run: (ctx, _args, c) => agentList(ctx, c.localAgent),
+    run: async (ctx, _args, c) => agentList(ctx, await c.localAgent()),
   },
   "contact remove": {
     args: { handle: { type: "string", required: true } },
@@ -246,9 +247,13 @@ const offered: Record<string, Offered> = {
     args: {
       id: { type: "string", required: true },
       text: { type: "string", required: true },
+      // The page names the readers first and asks (ADR-0070).
+      release: { type: "boolean" },
     },
     run: (ctx, args) =>
-      itemEditCommand(ctx, String(args.id), String(args.text)),
+      itemEditCommand(ctx, String(args.id), String(args.text), {
+        release: args.release === true,
+      }),
   },
   "item withdraw": {
     args: { id: { type: "string", required: true } },
@@ -338,8 +343,9 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
   let queue: Promise<unknown> = Promise.resolve();
   const own = ownPodOf(c.owner, c.kp);
 
+  const profileRead = () => readContactProfile(c.publicFetch, c.owner);
   const profile = async () => {
-    const read = await readContactProfile(c.publicFetch, c.owner);
+    const read = await profileRead();
     return read.status === "ok" ? read : null;
   };
 
@@ -423,8 +429,27 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
         body: { content: privacyTemplateBody },
       }),
     "GET /api/shared": async () => {
-      const me = await profile();
-      if (me === null)
+      const me = await profileRead();
+      // Why the profile cannot be used, each with what to do.
+      if (me.status === "contact-profile-unreadable")
+        return errorAnswer(
+          502,
+          "profile-unreadable",
+          "Your profile cannot be read; try again.",
+        );
+      if (me.status === "default-agent-unclear")
+        return errorAnswer(
+          409,
+          "default-agent-unclear",
+          "Your profile names more than one default agent; run kp setup.",
+        );
+      if (me.status === "agent-not-theirs")
+        return errorAnswer(
+          409,
+          "agent-not-theirs",
+          "Your default agent does not name you as the person it acts for; run kp setup.",
+        );
+      if (me.status !== "ok")
         return errorAnswer(
           409,
           "no-default-agent",

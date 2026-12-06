@@ -29,8 +29,6 @@ export interface AppStart {
   port: number;
   /** The agent the chat's memory server signs in as (`agent`). */
   agent: string;
-  /** The WebID in the default agent's credentials file here, if any. */
-  localAgent?: string | null;
   /** The chat's model (`chat.endpoint`, `chat.model`, KP_CHAT_KEY). */
   chat: ChatModel;
   /** The local speech recognizer (`speech.endpoint`), if any. */
@@ -96,7 +94,11 @@ export async function startApp(start: AppStart): Promise<RunningApp> {
           kp: start.kp,
           publicFetch: start.publicFetch ?? fetch,
           chat: start.chat,
-          localAgent: start.localAgent ?? null,
+          localAgent: () =>
+            current().then(
+              (m) => m.agent,
+              () => null,
+            ),
         }),
         ...chatRoutes({
           model: start.chat,

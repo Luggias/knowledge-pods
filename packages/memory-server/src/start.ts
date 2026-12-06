@@ -139,6 +139,7 @@ async function afterSignIn(
   };
 
   const server = createMemoryServer({
+    agent: session.webId,
     remember: (content) =>
       track(
         remember(

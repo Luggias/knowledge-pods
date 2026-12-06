@@ -447,7 +447,9 @@ export function Privacy() {
 
   if (file === null) return null;
   const front = frontOf(file.content);
-  const head = frontMatter.exec(file.content)?.[0] ?? "";
+  // A file that is not valid opens whole, so what is wrong in its front
+  // matter can be repaired here too.
+  const head = file.valid ? (frontMatter.exec(file.content)?.[0] ?? "") : "";
   const text = file.content.slice(head.length);
   // The editor starts at the first line of text; saving puts back the
   // empty line after the front matter.
@@ -511,7 +513,8 @@ export function Privacy() {
 
   const save = async (next: string) => {
     const done = await run<{ status: string }>("privacy edit", {
-      content: `${head}${lead === "" ? "\n" : lead}${next}`,
+      content:
+        head === "" ? next : `${head}${lead === "" ? "\n" : lead}${next}`,
       version: file.version,
     });
     if (!done.ok) {

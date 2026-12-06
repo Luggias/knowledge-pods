@@ -10,6 +10,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   ElicitRequestSchema,
+  ResultSchema,
   type ElicitRequest,
   type ElicitResult,
 } from "@modelcontextprotocol/sdk/types.js";
@@ -32,11 +33,20 @@ export interface ToolOutcome {
   isError: boolean;
 }
 
+/** How long one call may take, a question to the person included. */
+const callTimeoutMs = 15 * 60_000;
+
 /** A question of the memory server during a call (elicitation). */
 export type Question = ElicitRequest["params"];
 
 export interface MemoryConnection {
   tools: MemoryTool[];
+  /**
+   * The WebID the memory server signed in as with the agent's
+   * credentials file, as it answers the agent request; null when it
+   * does not answer it.
+   */
+  agent: string | null;
   call: (name: string, args: Record<string, unknown>) => Promise<ToolOutcome>;
   /** False once the memory server stopped. */
   connected: () => boolean;
@@ -104,14 +114,27 @@ export async function connectMemoryServer(
     await client.close();
     throw unusable(agent);
   }
+  // A request of the app only, no tool (the memory server's
+  // `agentRequest`): the app never reads the credentials file itself.
+  const answer = await client
+    .request({ method: "knowledge-pods/agent" }, ResultSchema)
+    .catch(() => null);
+  const agentWebId = (answer as { webId?: unknown } | null)?.webId;
   return {
+    agent: typeof agentWebId === "string" ? agentWebId : null,
     tools: listed.tools.map((t) => ({
       name: t.name,
       description: t.description ?? "",
       inputSchema: t.inputSchema,
     })),
     call: async (name, args) => {
-      const result = await client.callTool({ name, arguments: args });
+      // A call may wait for the person to answer a question of the
+      // memory server; the SDK's 60 seconds would end it while they read.
+      const result = await client.callTool(
+        { name, arguments: args },
+        undefined,
+        { timeout: callTimeoutMs },
+      );
       const content = Array.isArray(result.content) ? result.content : [];
       return {
         text: content

@@ -282,10 +282,8 @@ function Detail({ c }: { c: Contact }) {
       "every-role": true,
     });
     if (!done.ok && done.error.code === "decision-needed") {
-      app.setPending([
-        ...app.pending.filter(
-          (p) => p.topic !== topic || p.contact !== c.handle,
-        ),
+      app.setPending((all) => [
+        ...all.filter((p) => p.topic !== topic || p.contact !== c.handle),
         {
           topic,
           contact: c.handle,

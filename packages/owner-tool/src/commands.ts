@@ -2141,26 +2141,77 @@ export async function itemWithdrawCommand(
   return { result: { status: "withdrawn", identifier }, exit: 0 };
 }
 
+/** As much as `remember` takes, and the reader of others keeps (spec 1.4). */
+const maxEditChars = 8000;
+
 /**
- * `kp item edit <id> (<text> | --file <path>)` (specification 1.5,
- * "Items"; ADR-0070): a new version of a valid item with new text, by
- * the owner. A withdrawn or replaced item is refused: the edit goes to
- * the version that holds.
+ * `kp item edit <id> (<text> | --file <path>) [--release]`
+ * (specification 1.5, "Items"; ADR-0070): a new version of a valid item
+ * with new text, by the owner. A withdrawn or replaced item is refused:
+ * the edit goes to the version that holds. In a topic with readers the
+ * new text reaches them at once, so the readers are named first: `ask`
+ * in a terminal, `--release` without one (as `item add`).
  */
 export async function itemEditCommand(
   ctx: OwnerCommandContext,
   identifier: string,
   content: string,
+  options: { release?: boolean } = {},
+  ask?: (topic: string, readers: string[]) => Promise<boolean>,
 ): Promise<CommandResult> {
   checkItemIdentifier(identifier);
   if (content.trim() === "")
     throw new CommandError("usage", "Give the item's new text.", 2);
+  if ([...content].length > maxEditChars)
+    throw new CommandError(
+      "content-too-long",
+      `The new text has more than ${maxEditChars.toString()} characters, more than remember takes; readers would not see it.`,
+      2,
+    );
   await placeReady(ctx.fetch, ctx.kp);
   const valid = validItems(
     oncePerIdentifier(validOf(await ownDocuments(ctx)), new Map()),
   );
-  const done = valid.some((e) => e.item.identifier === identifier)
-    ? await editById(ctx.fetch, ctx.kp, identifier, content, ctx.owner)
+  const isValid = valid.some((e) => e.item.identifier === identifier);
+  // In its topic, not waiting in private: who reads it there.
+  const where = isValid ? await findItem(ctx.fetch, ctx.kp, identifier) : null;
+  let release = false;
+  if (where?.status === "ok" && where.place === "topic") {
+    const topic = where.topic;
+    const reads = await topicHasReader(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic,
+    });
+    if (typeof reads === "object") throw stopError(reads);
+    if (reads) {
+      const listed = (await shareList(ctx, topic)).result as {
+        topics: { readers: { handle: string | null; person: string }[] }[];
+      };
+      const readers = (listed.topics[0]?.readers ?? []).map(
+        (r) => r.handle ?? r.person,
+      );
+      if (options.release !== true) {
+        if (ask === undefined)
+          throw new CommandError(
+            "decision-needed",
+            `${topic} is read by ${readers.length === 0 ? "others" : readers.join(", ")}; the new text reaches them at once. Run kp item edit ${identifier} with --release to save it.`,
+            2,
+            { topic, readers },
+          );
+        if (!(await ask(topic, readers)))
+          return {
+            result: { status: "not-saved", identifier },
+            exit: 1,
+          };
+      }
+      release = true;
+    }
+  }
+  const done = isValid
+    ? await editById(ctx.fetch, ctx.kp, identifier, content, ctx.owner, {
+        release,
+      })
     : await findItem(ctx.fetch, ctx.kp, identifier);
   if (done.status === "ok")
     throw new CommandError(

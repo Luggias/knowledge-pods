@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -19,6 +20,7 @@ import {
   type Pod,
   type SharedPod,
 } from "./api.ts";
+import { useDialog } from "./dialog.tsx";
 
 export type View =
   "chat" | "pod" | "review" | "shared" | "people" | "agents" | "privacy";
@@ -56,7 +58,13 @@ interface AppState {
     args?: Record<string, string | boolean>,
   ) => Promise<Answer<T>>;
   pending: PendingShare[];
-  setPending: (pending: PendingShare[]) => void;
+  /**
+   * Changes the reviews before a first reader from the latest list, also
+   * after an await, when the `pending` of the render is old.
+   */
+  setPending: (next: (all: PendingShare[]) => PendingShare[]) => void;
+  /** The latest list, with the changes not yet rendered. */
+  pendingNow: () => PendingShare[];
   unseen: Set<string>;
   markSeen: () => void;
   /** A person's name by WebID, from the address book, or null. */
@@ -77,6 +85,45 @@ export function useApp(): AppState {
   const state = useContext(Context);
   if (state === null) throw new Error("No app state.");
   return state;
+}
+
+/**
+ * Saves a memory's new text. In a topic others read, the new text
+ * reaches them at once, so they are named and the person asked first
+ * (ADR-0070); a no leaves the draft open.
+ */
+export function useSaveEdit() {
+  const app = useApp();
+  const ask = useDialog();
+  return async (
+    id: string,
+    text: string,
+  ): Promise<Answer<{ identifier: string }>> => {
+    const first = await app.run<{ identifier: string }>("item edit", {
+      id,
+      text,
+    });
+    if (first.ok || first.error.code !== "decision-needed") return first;
+    const readers = Array.isArray(first.error.readers)
+      ? (first.error.readers as string[])
+      : [];
+    const topic =
+      typeof first.error.topic === "string" ? first.error.topic : null;
+    const yes = await ask({
+      title: "Save it for your readers too?",
+      lines: [
+        `${app.labelOf(topic)} is read by ${readers.length === 0 ? "others" : readers.join(", ")}.`,
+        "They see the new text at once.",
+      ],
+      confirm: "Save",
+    });
+    if (!yes) return first;
+    return app.run<{ identifier: string }>("item edit", {
+      id,
+      text,
+      release: true,
+    });
+  };
 }
 
 const seenKey = (webId: string) => `kp-seen:${webId}`;
@@ -118,7 +165,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((id: number) => {
     setNotes((list) => list.filter((n) => n.id !== id));
   }, []);
-  const [pending, setPending] = useState<PendingShare[]>([]);
+  const [pending, setPendingState] = useState<PendingShare[]>([]);
+  const latest = useRef<PendingShare[]>([]);
+  const setPending = useCallback(
+    (next: (all: PendingShare[]) => PendingShare[]) => {
+      latest.current = next(latest.current);
+      setPendingState(latest.current);
+    },
+    [],
+  );
+  const pendingNow = useCallback(() => latest.current, []);
   const [seen, setSeen] = useState<Set<string>>(new Set());
 
   const refresh = useCallback(async () => {
@@ -214,6 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     run,
     pending,
     setPending,
+    pendingNow,
     unseen,
     markSeen,
     nameOf,

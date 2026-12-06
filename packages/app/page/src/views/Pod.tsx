@@ -18,7 +18,7 @@ import type { Item, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
-import { useApp } from "../state.tsx";
+import { useApp, useSaveEdit } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 
 // CodeMirror loads when a memory is first edited, not with the page.
@@ -74,10 +74,12 @@ function titleOf(content: string): string {
 /**
  * The identifier a topic's name gives (the rule of `kp topic add`: a to
  * z, 0 to 9 and -, a letter first, at most 40): umlauts spelled out,
- * accents dropped, everything else a hyphen.
+ * also when typed as a letter and its dots, accents dropped,
+ * everything else a hyphen.
  */
 function identifierOf(name: string): string {
   return name
+    .normalize("NFC")
     .toLowerCase()
     .replace(/ä/g, "ae")
     .replace(/ö/g, "oe")
@@ -182,8 +184,8 @@ function SharePanel({ topic, close }: { topic: Topic; close: () => void }) {
       const items = Array.isArray(done.error.items)
         ? (done.error.items as string[])
         : [];
-      app.setPending([
-        ...app.pending.filter(
+      app.setPending((all) => [
+        ...all.filter(
           (p) => p.topic !== topic.identifier || p.contact !== chosen,
         ),
         { topic: topic.identifier, contact: chosen, items },
@@ -309,6 +311,7 @@ type Target = { kind: "mem"; id: string } | { kind: "topic"; id: string };
 export function PodView() {
   const app = useApp();
   const ask = useDialog();
+  const saveEdit = useSaveEdit();
   const root = useRef<HTMLDivElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const topics = app.pod?.topics ?? [];
@@ -412,10 +415,7 @@ export function PodView() {
     });
   };
   const save = async (item: Item, text: string) => {
-    const done = await app.run<{ identifier: string }>("item edit", {
-      id: item.identifier,
-      text,
-    });
+    const done = await saveEdit(item.identifier, text);
     if (!done.ok) return false;
     await app.refresh();
     select([done.body.identifier]);

@@ -2101,6 +2101,10 @@ button:active:not(:disabled) {
 .md a:hover {
   color: #b3cfff;
 }
+.md .link-host {
+  color: var(--ink-2);
+  font-size: 0.9em;
+}
 /* Markdown lays out its own lines; pre-wrap would double them. */
 .bubble .md {
   white-space: normal;

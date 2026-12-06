@@ -20,7 +20,7 @@ import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
-import { useApp, type PendingShare } from "../state.tsx";
+import { useApp, useSaveEdit, type PendingShare } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
 
@@ -310,6 +310,7 @@ function Card({
 export function Review() {
   const app = useApp();
   const ask = useDialog();
+  const saveEdit = useSaveEdit();
   const [focus, setFocus] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
@@ -344,30 +345,33 @@ export function Review() {
   const current = focus !== null && order.includes(focus) ? focus : order[0];
 
   // A decision on an item of a review before a first reader: when none
-  // is left, share add again, which now gives the access.
-  const decidedInShare = async (share: PendingShare, identifier: string) => {
-    const left = share.items.filter((id) => id !== identifier);
-    const rest = app.pending.filter((p) => p !== share);
-    if (left.length > 0) {
-      app.setPending([...rest, { ...share, items: left }]);
-      return;
-    }
+  // is left, share add again, which now gives the access. Read from the
+  // latest list: other decisions may have changed it since.
+  const decidedInShare = async (identifier: string) => {
+    const share = app.pendingNow().find((p) => p.items.includes(identifier));
+    if (share === undefined) return;
+    const same = (p: PendingShare) =>
+      p.topic === share.topic && p.contact === share.contact;
+    app.setPending((all) =>
+      all.map((p) =>
+        same(p)
+          ? { ...p, items: p.items.filter((id) => id !== identifier) }
+          : p,
+      ),
+    );
+    if (app.pendingNow().find(same)?.items.length !== 0) return;
     const done = await app.run("share add", {
       topic: share.topic,
       contact: share.contact,
       "every-role": true,
     });
-    if (done.ok) app.setPending(rest);
-    else if (done.error.code === "decision-needed")
-      app.setPending([
-        ...rest,
-        {
-          ...share,
-          items: Array.isArray(done.error.items)
-            ? (done.error.items as string[])
-            : [],
-        },
-      ]);
+    if (done.ok) app.setPending((all) => all.filter((p) => !same(p)));
+    else if (done.error.code === "decision-needed") {
+      const items = Array.isArray(done.error.items)
+        ? (done.error.items as string[])
+        : [];
+      app.setPending((all) => all.map((p) => (same(p) ? { ...p, items } : p)));
+    }
   };
 
   const decide = async (
@@ -379,8 +383,7 @@ export function Review() {
     setFocus(order[at + 1] ?? order[at - 1] ?? null);
     const done = await app.run(words, { id: item.identifier });
     if (done.ok) {
-      const share = app.pending.find((p) => p.items.includes(item.identifier));
-      if (share !== undefined) await decidedInShare(share, item.identifier);
+      await decidedInShare(item.identifier);
       await app.refresh();
     }
     setLeaving((s) => {
@@ -427,14 +430,11 @@ export function Review() {
   };
 
   const save = async (item: Item, text: string) => {
-    const done = await app.run<{ identifier: string }>("item edit", {
-      id: item.identifier,
-      text,
-    });
+    const done = await saveEdit(item.identifier, text);
     if (!done.ok) return false;
     // A review before a first reader names the new version from now on.
-    app.setPending(
-      app.pending.map((p) => ({
+    app.setPending((all) =>
+      all.map((p) => ({
         ...p,
         items: p.items.map((id) =>
           id === item.identifier ? done.body.identifier : id,
@@ -454,8 +454,8 @@ export function Review() {
       "every-role": true,
     });
     if (!done.ok && done.error.code === "decision-needed")
-      app.setPending([
-        ...app.pending,
+      app.setPending((all) => [
+        ...all.filter((p) => p.topic !== topic || p.contact !== contact),
         {
           topic,
           contact,

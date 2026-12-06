@@ -455,6 +455,8 @@ export async function editById(
   identifier: string,
   content: string,
   owner: string,
+  /** The owner confirmed that the topic's readers see the new text. */
+  options: { release?: boolean } = {},
 ): Promise<EditByIdResult> {
   const found = await findItem(fetchFn, kp, identifier);
   if (found.status !== "ok") return found;
@@ -476,8 +478,15 @@ export async function editById(
   delete next.invalidatedAt;
   // The text is the owner's now, not taken from a source.
   delete next["prov:wasDerivedFrom"];
-  if (old.memoryType !== "episodic") next.supersedes = old.identifier;
-  if (old.releasedAt !== undefined) next.releasedAt = now;
+  // What the new version replaces: the old one, or, where the old one
+  // is withdrawn, the version that one replaced, so that the chain
+  // holds once the new version is released.
+  if (old.memoryType !== "episodic")
+    next.supersedes = withdraws
+      ? (old.supersedes ?? old.identifier)
+      : old.identifier;
+  if (old.releasedAt !== undefined || options.release === true)
+    next.releasedAt = now;
   const folder = found.url.slice(0, found.url.lastIndexOf("/") + 1);
   const written = await write(
     fetchFn,

@@ -130,7 +130,7 @@ export interface Deps {
   /** Resolves when `kp app` is to stop: on an interrupt. */
   untilStopped?: () => Promise<void>;
   /** For tests: the memory server and the model `kp app` talks to. */
-  appStart?: Pick<AppStart, "memoryTransport" | "modelFetch">;
+  appStart?: Pick<AppStart, "memoryTransport" | "modelFetch" | "publicFetch">;
 }
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
@@ -843,8 +843,6 @@ async function appCommand(
     kp,
     port,
     agent: values.agent,
-    localAgent:
-      deps.readCredentials(credentialsPath(deps, "default"))?.webId ?? null,
     chat: {
       ...values.chat,
       ...(deps.env.KP_CHAT_KEY === undefined || deps.env.KP_CHAT_KEY === ""
@@ -1818,6 +1816,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .argument("<id>")
     .argument("[text]")
     .option("--file <path>", "read the new text from a file")
+    .option(
+      "--release",
+      "save it in a topic with readers without asking; they see it at once",
+    )
     .option("--json", "print one JSON object")
     .action(
       (
@@ -1829,7 +1831,24 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         return action(() =>
           asOwner(
             deps,
-            (ctx) => itemEditCommand(ctx, id, content),
+            (ctx) =>
+              itemEditCommand(
+                ctx,
+                id,
+                content,
+                { release: options.release === true },
+                deps.interactive
+                  ? async (topic, readers) =>
+                      /^y(es)?$/i.test(
+                        (
+                          await deps.ask(
+                            `${topic} is read by ${readers.length === 0 ? "others" : readers.join(", ")}; they see the new text at once. Save it? [y/N] `,
+                            false,
+                          )
+                        ).trim(),
+                      )
+                  : undefined,
+              ),
             () => {
               checkItemIdentifier(id);
               content = editText(deps, text, options.file);

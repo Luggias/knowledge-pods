@@ -2,6 +2,7 @@
 // "Common rules", "remember", "Tool descriptions", "Errors"; ADR-0012).
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import {
   defaultRecallSettings,
   type RecallOutput,
@@ -9,7 +10,11 @@ import {
   type RememberResult,
 } from "@knowledge-pods/memory";
 import { describe, expect, it } from "vitest";
-import { createMemoryServer, type MemoryServerOptions } from "./server.js";
+import {
+  agentRequest,
+  createMemoryServer,
+  type MemoryServerOptions,
+} from "./server.js";
 
 /** A client connected to a memory server built from `options`. */
 async function connect(options: Partial<MemoryServerOptions> = {}) {
@@ -82,6 +87,21 @@ describe("the tool list", () => {
       type: "object",
       required: ["facts", "asked", "warnings", "notes"],
     });
+  });
+});
+
+describe("the agent request", () => {
+  it("gives the WebID it signed in as to a client that asks, and no tool for it", async () => {
+    const webId = "https://pod.example/alice/knowledge-pods/agents/default#id";
+    const client = await connect({ agent: webId });
+    const answer = await client.request({ method: agentRequest }, ResultSchema);
+    expect(answer).toEqual({ webId });
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "remember",
+      "recall",
+      "promote",
+    ]);
   });
 });
 

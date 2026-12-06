@@ -19,6 +19,8 @@ export const question = "Share this with your team?";
 
 export function fakeMemoryServer(
   tools: string[] = ["remember", "recall", "promote"],
+  /** The WebID it answers the agent request with, as the real one does. */
+  agent?: string,
 ): FakeMemoryServer {
   const stored: string[] = [];
   const answers: ElicitResult[] = [];
@@ -67,6 +69,11 @@ export function fakeMemoryServer(
             };
           return { content: [{ type: "text", text: "Nothing promoted." }] };
         },
+      );
+    if (agent !== undefined)
+      mcp.server.setRequestHandler(
+        z.object({ method: z.literal("knowledge-pods/agent") }),
+        () => ({ webId: agent }),
       );
     void mcp.connect(server);
     return client;

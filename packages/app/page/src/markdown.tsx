@@ -12,6 +12,13 @@ function urlTransform(url: string): string {
   return linkable.test(url) && URL.canParse(url) ? url : "";
 }
 
+// Where a link leads, shown beside its text: a memory written by an
+// agent, or by someone else, could name one place and lead to another.
+function whereTo(href: string): string {
+  const url = new URL(href);
+  return url.protocol === "mailto:" ? url.pathname : url.host;
+}
+
 const components: Components = {
   // Headings one size down: a memory or a reply is not a page.
   h1: ({ children }) => <h3>{children}</h3>,
@@ -24,9 +31,15 @@ const components: Components = {
     href === undefined || href === "" ? (
       <span>{children}</span>
     ) : (
-      <a href={href} title={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
+      <>
+        <a href={href} title={href} target="_blank" rel="noopener noreferrer">
+          {children}
+        </a>
+        {typeof children === "string" &&
+        children.includes(whereTo(href)) ? null : (
+          <span className="link-host"> ({whereTo(href)})</span>
+        )}
+      </>
     ),
   img: ({ alt }) => <span className="img-alt">{alt ?? ""}</span>,
 };
