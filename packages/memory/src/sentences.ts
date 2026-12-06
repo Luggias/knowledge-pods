@@ -10,7 +10,6 @@ export interface Sentence {
   end: number;
 }
 
-// Words after which a dot does not end a sentence, compared without case.
 /** Words after which a dot does not end a sentence, compared without case. */
 export const abbreviations = new Set([
   "bzw",
