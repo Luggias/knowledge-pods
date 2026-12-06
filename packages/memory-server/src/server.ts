@@ -183,6 +183,8 @@ const warningSentences: Record<string, string> = {
     "The topic list could not be read, so the content was held back as one item.",
   "topic-folder-missing":
     "A topic has no folder in the Pod, so what belongs there was held back; the owner tool reports it.",
+  "sources-unusable":
+    "The list of the Pods of others could not be used, so no Pod of others was read.",
   "classifier-mismatch":
     "No classification is configured that the Pod agrees with, so every item in a topic others can read is held back.",
 };

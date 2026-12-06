@@ -324,9 +324,10 @@ test("a source list of 20 entries is read, one of 21 is unusable as a whole and 
   const memory = ownMemory();
   const mine = await store(reader, memory, "work", { content: "Mine." });
 
+  // The sharing Pod last, so that the 20th entry is shown to be read.
   const twenty = await ok(memory, [
-    { owner: ownerId, pod: theirs.pod },
     ...empty(19),
+    { owner: ownerId, pod: theirs.pod },
   ]);
   // Every address the call with 21 entries asks for.
   const asked: string[] = [];

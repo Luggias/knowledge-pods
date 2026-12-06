@@ -53,13 +53,15 @@ export interface RecallContext {
   /**
    * The WebID of the agent `fetch` is signed in as: the grant directory
    * it reads in the Pod of someone else is named after it (ADR-0004).
-   * Needed when `others` names a Pod.
+   * Needed when `others` names a Pod and holds at most 20 entries.
    */
   agent?: string;
   /**
    * The Pods of others the session asks, each with its owner's WebID
    * and its root, ending with a slash (ADR-0004: which Pods a reader
-   * asks is entered by hand). None when left out.
+   * asks is entered by hand). None when left out. More than 20 entries
+   * make the list unusable as a whole: no Pod of it is read and the
+   * result warns `sources-unusable` (specification 1.2).
    */
   others?: readonly OtherPod[];
   /**

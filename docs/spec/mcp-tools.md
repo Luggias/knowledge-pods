@@ -1346,8 +1346,9 @@ recall(query: "how do we merge", topics: ["work"])
   Pods at once, which costs the most code; 10 or 50 entries instead of
   20. Drawbacks: an owner cannot read from more than 20 contacts; 20
   Pods of 10,000,000 bytes, about 200 MB, can still be read in one
-  call, all at once; the bound counts entries, so a list written by
-  hand with 21 entries is unusable even if two of them name one Pod.
+  call, all at once; the bound counts the entries before any other
+  check of the list, so a list of 21 entries is unusable without its
+  entries being checked.
 - **Decided by Lukas** (2026-12-05, from Amelia's review of #223 and
   the agent reviews of the branch): the items of others share the characters the own
   items left, each Pod first an equal part, and an item of others is

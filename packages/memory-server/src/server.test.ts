@@ -585,6 +585,24 @@ describe("recall as a tool", () => {
     );
   });
 
+  it("names an unusable source list in its sentence, not as a code", async () => {
+    const client = await connect({
+      recall: () =>
+        Promise.resolve(recalled({}, { warnings: ["sources-unusable"] })),
+    });
+
+    const result = await client.callTool({
+      name: "recall",
+      arguments: { query: "x" },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      notes: [
+        "The list of the Pods of others could not be used, so no Pod of others was read.",
+      ],
+    });
+  });
+
   it("returns an error of recall as code and message, without structured content", async () => {
     const client = await connect({
       recall: () =>
