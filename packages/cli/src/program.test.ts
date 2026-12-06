@@ -1861,7 +1861,17 @@ test("kp contact add without a terminal needs the default agent the owner checke
 
   // No decision without a terminal: exit 2, and the command that makes it.
   expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(2);
-  expect(lastJson(h)).toMatchObject({ error: { code: "decision-needed" } });
+  // What a terminal would show, so that the app's page can show it and
+  // confirm with the same values.
+  expect(lastJson(h)).toMatchObject({
+    error: {
+      code: "decision-needed",
+      name: "Amelia Example",
+      person: amelia.webId,
+      defaultAgent: amelia.agent,
+      handle: "amelia",
+    },
+  });
   // Quoted, so that what a profile names cannot be read by a shell, and
   // on a line of its own, so that it can be pasted as it stands.
   const message = (lastJson(h) as { error: { message: string } }).error.message;

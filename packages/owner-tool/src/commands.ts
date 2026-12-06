@@ -348,6 +348,14 @@ async function addToAddressBook(
               : ""
         }`,
         2,
+        // What the terminal shows before it asks, so that the app's
+        // page can show it and confirm with the same values.
+        {
+          name: shown.name ?? null,
+          person: shown.person,
+          defaultAgent: shown.defaultAgent,
+          handle: proposed,
+        },
       );
     if (options.handle === undefined) {
       handle = await ask.handle(proposed);
