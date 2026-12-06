@@ -146,7 +146,6 @@ describe("classify", () => {
     ["a sensitivity outside the list", { sensitivity: "secret" }],
     ["a confidence above 1", { confidence: 1.5 }],
     ["a missing aboutOtherPerson", { aboutOtherPerson: undefined }],
-    ["a tag twice", { tags: ["release", "release"] }],
     [
       "more than 10 tags",
       { tags: Array.from({ length: 11 }, (_, i) => `tag${String(i)}`) },
@@ -485,6 +484,16 @@ describe("classify: the tags of a found fact", () => {
     );
 
     expect(facts[0]?.tags).toEqual(["release", "march", "3-march"]);
+  });
+
+  it("keeps a fact whose tags name one tag twice, and stores it once", async () => {
+    const facts = await classify(
+      returning({ facts: [{ ...validFact, tags: ["release", "release"] }] }),
+      input,
+    );
+
+    expect(facts[0]?.uncertain).toBeNull();
+    expect(facts[0]?.tags).toEqual(["release"]);
   });
 });
 

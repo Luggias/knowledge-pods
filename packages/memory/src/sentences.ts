@@ -47,10 +47,18 @@ function keepsOpen(content: string, index: number): boolean {
   while (start > 0 && /[\p{L}\p{N}]/u.test(content.charAt(start - 1)))
     start -= 1;
   const word = content.slice(start, index);
+  const before = content.charAt(start - 1);
   // The end of a contraction ("can't.", "it\u2019s.") is no single letter.
-  const contraction = /['\u2019]/u.test(content.charAt(start - 1));
+  const contraction = /['\u2019]/u.test(before);
+  // A number keeps it open only as a word of its own of one or two
+  // digits ("3.", "5. Dezember"); a year, or the end of a date, a time
+  // or a version ("2026-12-18.", "14:00.", "0.9.2."), ends a sentence.
+  const alone =
+    start === 0 ||
+    space.test(before) ||
+    /[(["'\u2018\u201C\u201E\u00AB]/u.test(before);
   return (
-    /^\p{Nd}+$/u.test(word) ||
+    (/^\p{Nd}{1,2}$/u.test(word) && alone) ||
     (/^\p{L}$/u.test(word) && !contraction) ||
     abbreviations.has(word.toLowerCase())
   );
