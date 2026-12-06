@@ -255,6 +255,11 @@ class OtherUnreachable extends Error {
 // bytes it is built over and several Pods within their bounds could
 // still take the memory server down (#220).
 const otherBounds = {
+  /**
+   * Entries of the source list; one more makes it unusable, so that the
+   * memory a call needs stays bounded (Lukas, 2026-12-06, #97).
+   */
+  pods: 20,
   containers: 100,
   itemsPerContainer: 1000,
   bytesPerAnswer: 1_000_000,
@@ -576,9 +581,13 @@ export async function recall(
   const { query, topics, limit } = parsed.data;
   // The Pods of others, each once, as app folders. An address that is
   // no Pod root, or a missing agent, is a bug of the caller, thrown
-  // before anything is sent. The own Pod is no Pod of someone else.
+  // before anything is sent. The own Pod is no Pod of someone else. A
+  // list with more entries than `otherBounds.pods` is unusable as a
+  // whole: no Pod of it is read (specification 1.2, "The source list").
+  const sources = context.others ?? [];
+  const sourcesUnusable = sources.length > otherBounds.pods;
   const otherPods = new Map<string, OtherPod>();
-  for (const other of context.others ?? []) {
+  for (const other of sourcesUnusable ? [] : sources) {
     if (context.agent === undefined)
       throw new TypeError("recall across Pods needs the agent's WebID");
     webId(context.agent);
@@ -781,6 +790,8 @@ export async function recall(
     warnings: [...(context.warnings ?? [])],
   };
   if (invalidItems > 0) output.warnings.push("invalid-items");
+  if (sourcesUnusable && !output.warnings.includes("sources-unusable"))
+    output.warnings.push("sources-unusable");
   let left = settings.maxResultChars;
   let cut = false;
   const marker = "[cut]";

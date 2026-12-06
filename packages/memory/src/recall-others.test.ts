@@ -308,6 +308,41 @@ test("a Pod that answers too late is unreachable", async () => {
   ]);
 });
 
+test("a source list of 20 entries is read, one of 21 is unusable as a whole and no Pod of it is read", async () => {
+  const theirs = await ownerPod();
+  const shared = await store(owner, theirs.memory, "project-x", {
+    content: "The release is on Friday.",
+  });
+  await theirs.share(["project-x"]);
+  // Pod roots on the test server that hold no Pod: their grant
+  // directory answers 404, so each is read and shares nothing.
+  const empty = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      owner: `${base}nobody-${i}/profile/card#me`,
+      pod: `${base}nobody-${i}/`,
+    }));
+  const memory = ownMemory();
+  const mine = await store(reader, memory, "work", { content: "Mine." });
+
+  const twenty = await ok(memory, [
+    { owner: ownerId, pod: theirs.pod },
+    ...empty(19),
+  ]);
+  const twentyOne = await ok(memory, [
+    { owner: ownerId, pod: theirs.pod },
+    ...empty(20),
+  ]);
+
+  expect(
+    twenty.others.flatMap(({ items }) => items.map((i) => i.identifier)),
+  ).toEqual([shared]);
+  expect(twenty.warnings).not.toContain("sources-unusable");
+  expect(twentyOne.others).toEqual([]);
+  expect(twentyOne.unreachable).toEqual([]);
+  expect(twentyOne.warnings).toContain("sources-unusable");
+  expect(twentyOne.own.facts.map((item) => item.identifier)).toEqual([mine]);
+});
+
 test("an entry that names the own Pod is skipped: others never holds an own item", async () => {
   const pod = `${base}reader/knowledge-pods/recall-${crypto.randomUUID()}/`;
   const kp = `${pod}knowledge-pods/`;
