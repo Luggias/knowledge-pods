@@ -75,6 +75,18 @@ export function checkMessages(body: unknown): ChatMessage[] | string {
 const withoutThinking = (text: string) =>
   text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, "");
 
+// What of a reply streamed so far may be shown: nothing while it is, or
+// may still become, a <think> block; the text after the block once it
+// is closed (as `withoutThinking`).
+function shownSoFar(raw: string): string | null {
+  const text = raw.trimStart();
+  if (text.startsWith("<think>")) {
+    const end = text.indexOf("</think>");
+    return end < 0 ? null : text.slice(end + "</think>".length).trimStart();
+  }
+  return "<think>".startsWith(text) ? null : text;
+}
+
 interface ModelToolCall {
   id: string;
   function: { name: string; arguments: string };
@@ -94,6 +106,7 @@ async function askModel(
   conversation: unknown[],
   tools: unknown[],
   signal: AbortSignal,
+  onText: (piece: string) => void,
 ): Promise<ModelMessage> {
   const local = isLocalEndpoint(model.endpoint);
   let response: Response;
@@ -114,6 +127,9 @@ async function askModel(
           model: model.model,
           messages: conversation,
           tools,
+          // The reply piece by piece; an endpoint that answers in one
+          // piece is read as before.
+          stream: true,
           // Thinking off for qwen3 on this machine (ADR-0056); a hosted
           // endpoint gets neither (specification 1.4).
           ...(local ? { reasoning_effort: "none" } : {}),
@@ -125,6 +141,8 @@ async function askModel(
   }
   if (response.status !== 200)
     throw new ModelFailed(`answered ${response.status.toString()}`);
+  if (response.headers.get("content-type")?.startsWith("text/event-stream"))
+    return readStream(response, onText);
   const text = await response.text();
   if (text.length > maxAnswerChars) throw new ModelFailed("answered too much");
   let parsed: unknown;
@@ -247,6 +265,87 @@ export interface ChatContext {
   fetch: typeof fetch;
 }
 
+// A streamed answer (OpenAI-compatible `chat.completion.chunk`s): the
+// text passed on as it comes, the tool calls put together by index.
+async function readStream(
+  response: Response,
+  onText: (piece: string) => void,
+): Promise<ModelMessage> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) throw new ModelFailed("answered nothing");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let read = 0;
+  let content = "";
+  let shown = 0;
+  const calls = new Map<number, { id?: string; name: string; args: string }>();
+  const take = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    const data = line.slice("data:".length).trim();
+    if (data === "[DONE]" || data === "") return;
+    let chunk: unknown;
+    try {
+      chunk = JSON.parse(data);
+    } catch {
+      throw new ModelFailed("answered no JSON");
+    }
+    const delta = (chunk as { choices?: { delta?: unknown }[] }).choices?.[0]
+      ?.delta as
+      | {
+          content?: unknown;
+          tool_calls?: unknown;
+        }
+      | undefined;
+    if (typeof delta !== "object") return;
+    if (typeof delta.content === "string" && delta.content !== "") {
+      content += delta.content;
+      const now = shownSoFar(content);
+      if (now !== null && now.length > shown) {
+        onText(now.slice(shown));
+        shown = now.length;
+      }
+    }
+    if (!Array.isArray(delta.tool_calls)) return;
+    for (const part of delta.tool_calls as unknown[]) {
+      const p = part as {
+        index?: unknown;
+        id?: unknown;
+        function?: { name?: unknown; arguments?: unknown };
+      };
+      const index = typeof p.index === "number" ? p.index : calls.size;
+      const call = calls.get(index) ?? { name: "", args: "" };
+      if (typeof p.id === "string") call.id = p.id;
+      if (typeof p.function?.name === "string") call.name += p.function.name;
+      if (typeof p.function?.arguments === "string")
+        call.args += p.function.arguments;
+      calls.set(index, call);
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    read += value.length;
+    if (read > maxAnswerChars) throw new ModelFailed("answered too much");
+    buffer += decoder.decode(value, { stream: true });
+    for (let at = buffer.indexOf("\n"); at >= 0; at = buffer.indexOf("\n")) {
+      take(buffer.slice(0, at).trim());
+      buffer = buffer.slice(at + 1);
+    }
+  }
+  take(buffer.trim());
+  const toolCalls: ModelToolCall[] = [...calls.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([index, c]) => {
+      if (c.name === "")
+        throw new ModelFailed("asked for a tool call in another form");
+      return {
+        id: c.id ?? `call-${index.toString()}`,
+        function: { name: c.name, arguments: c.args },
+      };
+    });
+  return { content, tool_calls: toolCalls };
+}
+
 /** Runs the loop for one message of the person. */
 export async function runChat(
   c: ChatContext,
@@ -300,6 +399,9 @@ export async function runChat(
         conversation,
         tools,
         signal,
+        (piece) => {
+          send("delta", { text: piece });
+        },
       );
     } catch (error) {
       if (signal.aborted) return;

@@ -230,6 +230,87 @@ describe("the app's chat", () => {
     expect(hosted?.headers.get("authorization")).toBe("Bearer k-1");
   });
 
+  it("passes a streamed reply on piece by piece, without the thinking block", async () => {
+    // The chunks of an OpenAI-compatible stream, as Ollama sends them.
+    const stream = (chunks: unknown[]) =>
+      new Response(
+        chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") +
+          "data: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const text = (content: string) => ({
+      choices: [{ delta: { content } }],
+    });
+    let call = 0;
+    const bodies: Record<string, unknown>[] = [];
+    const { chat } = await app([], {
+      modelFetch: (_input, init) => {
+        bodies.push(
+          JSON.parse(init?.body as string) as Record<string, unknown>,
+        );
+        call += 1;
+        return Promise.resolve(
+          call === 1
+            ? // A tool call, its arguments in two pieces.
+              stream([
+                {
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: "call-1",
+                            function: {
+                              name: "recall",
+                              arguments: '{"query":',
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+                {
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          { index: 0, function: { arguments: '"deploy"}' } },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ])
+            : stream([
+                text("<think>"),
+                text("\n\n</think>\n\n"),
+                text("Nightly "),
+                text("at 02:00."),
+              ]),
+        );
+      },
+    });
+    const events = await chat("How do we deploy?");
+    expect(bodies.every((b) => b.stream === true)).toBe(true);
+    expect(events.map((e) => e.event)).toEqual([
+      "tool",
+      "delta",
+      "delta",
+      "reply",
+      "done",
+    ]);
+    expect(events[0]?.data).toMatchObject({
+      name: "recall",
+      arguments: { query: "deploy" },
+    });
+    expect(
+      events.filter((e) => e.event === "delta").map((e) => e.data),
+    ).toEqual([{ text: "Nightly " }, { text: "at 02:00." }]);
+    expect(events[3]?.data).toEqual({ text: "Nightly at 02:00." });
+  });
+
   it("says which start value is missing when the chat is not configured", async () => {
     const { chat, model } = await app([], {
       model: { endpoint: "http://localhost:11434/v1" },
