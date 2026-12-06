@@ -840,6 +840,18 @@ levels, worked out in ADR-0006:
   me reads only the default agent's grant directory stays a stated
   Limit until role agents exist (ADR-0064).
 
+- Trying the app with the classification of task 5.2 (2026-12-06)
+  showed two steps the person should not have to take. Lukas chose
+  that a topic nobody reads, given to an item in the Review, files the
+  item at once, since no rule of ADR-0014 holds it back there (the
+  server reads who reads the topic, never the page); the alternatives
+  were to keep the second question for every topic, or to change `kp
+  item assign-topic` itself, which would have touched specification
+  1.5 and ADR-0045. And a new topic the classification proposes is
+  offered by a button in the chat, since ADR-0040 keeps the proposal
+  nowhere else; the alternative was the agent's text alone, with the
+  topic created by hand.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
