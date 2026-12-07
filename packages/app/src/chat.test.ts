@@ -238,6 +238,66 @@ describe("the app's chat", () => {
     running = null;
   });
 
+  it("offers recall without topics and drops topics the model sends anyway", async () => {
+    // A small model narrows to a topic it guesses ("personal" for a
+    // question about Jonas, "Essen" for food) and finds nothing (task A.6).
+    const { fake, model, chat } = await app([
+      {
+        calls: [
+          { name: "recall", arguments: { query: "Jonas", topics: ["Essen"] } },
+        ],
+      },
+      { reply: "Nothing." },
+    ]);
+    const events = await chat("Was hat Jonas zum Thema Essen geteilt?");
+    const tools = model.requests[0]?.body.tools as {
+      function: {
+        name: string;
+        parameters: { properties: Record<string, unknown> };
+      };
+    }[];
+    const properties = (name: string) =>
+      Object.keys(
+        tools.find((t) => t.function.name === name)?.function.parameters
+          .properties ?? {},
+      );
+    expect(properties("recall")).toEqual(["content", "query"]);
+    // Only recall loses topics.
+    expect(properties("remember")).toEqual(["content", "query", "topics"]);
+    expect(fake.recalled).toEqual([{ query: "Jonas" }]);
+    expect(events[0]?.data).toMatchObject({
+      name: "recall",
+      arguments: { query: "Jonas" },
+    });
+    // The model's history shows the call as it was made.
+    const history = JSON.stringify(model.requests[1]?.body.messages);
+    expect(history).not.toContain("topics");
+    expect(history).toContain(
+      JSON.stringify(JSON.stringify({ query: "Jonas" })),
+    );
+  });
+
+  it("refuses recall arguments that are no object instead of turning them into one", async () => {
+    const { fake, model, chat } = await app([
+      {
+        calls: [
+          { name: "recall", arguments: ["Jonas"] },
+          { name: "recall", arguments: "Jonas" },
+        ],
+      },
+      { reply: "Nothing." },
+    ]);
+    await chat("Was hat Jonas geteilt?");
+    expect(fake.recalled).toEqual([]);
+    const answers = (
+      model.requests[1]?.body.messages as { role: string; content: string }[]
+    ).filter((m) => m.role === "tool");
+    expect(answers.map((m) => m.content)).toEqual([
+      "The arguments are no JSON object.",
+      "The arguments are no JSON object.",
+    ]);
+  });
+
   it("switches thinking off on this machine only, and sends the key only when set", async () => {
     const near = await app([{ reply: "Hi." }]);
     await near.chat("Hi.");

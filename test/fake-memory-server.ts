@@ -12,6 +12,8 @@ export interface FakeMemoryServer {
   stored: string[];
   /** The answers its questions got. */
   answers: ElicitResult[];
+  /** The arguments each `recall` got. */
+  recalled: Record<string, unknown>[];
   transport: () => Transport;
 }
 
@@ -24,6 +26,7 @@ export function fakeMemoryServer(
 ): FakeMemoryServer {
   const stored: string[] = [];
   const answers: ElicitResult[] = [];
+  const recalled: Record<string, unknown>[] = [];
   const transport = () => {
     const [client, server] = InMemoryTransport.createLinkedPair();
     const mcp = new McpServer({ name: "fake-memory-server", version: "0.0.0" });
@@ -35,6 +38,7 @@ export function fakeMemoryServer(
           inputSchema: {
             content: z.string().optional(),
             query: z.string().optional(),
+            topics: z.array(z.string()).optional(),
           },
         },
         async (args) => {
@@ -62,11 +66,13 @@ export function fakeMemoryServer(
               structuredContent: { stored: content },
             };
           }
-          if (name === "recall")
+          if (name === "recall") {
+            recalled.push(args);
             return {
               content: [{ type: "text", text: stored.join("\n") }],
               structuredContent: { items: stored },
             };
+          }
           return { content: [{ type: "text", text: "Nothing promoted." }] };
         },
       );
@@ -78,7 +84,7 @@ export function fakeMemoryServer(
     void mcp.connect(server);
     return client;
   };
-  return { stored, answers, transport };
+  return { stored, answers, recalled, transport };
 }
 
 /** One answer of the scripted model: a reply, or tool calls. */

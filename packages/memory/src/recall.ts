@@ -180,7 +180,7 @@ export const recallInputSchema = (settings: RecallSettings) =>
       .max(20)
       .optional()
       .describe(
-        "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, also what others shared.",
+        "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, in the user's own Pod and in what others shared.",
       ),
     limit: z.number().int().min(1).max(settings.maxLimit).optional(),
   });

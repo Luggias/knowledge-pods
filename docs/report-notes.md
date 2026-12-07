@@ -931,6 +931,23 @@ levels, worked out in ADR-0006:
   for the one who writes can mislead the one who reads; the attribution
   has to travel with the shared item, and a field printed into a
   prompt needs the narrowest form that still does the job.
+- The chat's `recall` has no `topics` (ADR-0062, proposed, changed
+  2026-12-06): in the run on two laptops (task A.6) the chat did not
+  find what Jonas had shared, though "Shared with me" showed it.
+  qwen3:14b narrowed `recall` to topics it guessed, a person's name,
+  "Essen" for food, `work` for the product, and a wrong topic finds
+  nothing without the model noticing (ADR-0017). A probe of four
+  variants: giving the model the user's topic list fixed those, but
+  then it narrowed a question about a person to `personal` and missed
+  again; a sentence against that made it ignore the list. Lukas chose
+  to take `topics` away from the chat's model, so that its behaviour
+  no longer rests on how a small model reads a prompt; other harnesses
+  keep it. Limits: the chat never narrows, so items of unrelated
+  topics reach its model, also a hosted one, until a chat context
+  narrows on the server (ADR-0071); and with many items the `limit`
+  the model sets cuts what comes back. To report as a lesson:
+  tests checked the text the model gets; only a probe against the
+  model showed what it does with it.
 
 ## Rejected alternatives worth a sentence
 

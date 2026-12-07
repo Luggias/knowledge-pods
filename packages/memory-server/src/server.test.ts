@@ -378,7 +378,7 @@ describe("the tool list for recall", () => {
       (tool?.inputSchema.properties as Record<string, { description?: string }>)
         .topics?.description,
     ).toBe(
-      "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, also what others shared.",
+      "Topic identifiers of the user's topic list, such as work or food; never the name of a person. Leave it out to search every topic, in the user's own Pod and in what others shared.",
     );
     expect(tool?.outputSchema).toMatchObject({
       type: "object",

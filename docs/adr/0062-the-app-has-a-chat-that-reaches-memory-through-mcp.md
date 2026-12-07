@@ -1,5 +1,5 @@
 ---
-summary: The product has a chat of its own in the owner tool's app; the chat is a small harness of ours whose model chooses `remember`, `recall` and `promote` by tool calling and reaches memory only through the memory server over MCP, never by calling the memory library; the chat's model is a start value of its own (documented setup qwen3:14b through Ollama); the conversation lives only in the open window; questions of the memory server are shown to the person as a form the model never sees; the app is built now, before the core prototype is complete, amending ADR-0012, ADR-0027, ADR-0028 and ADR-0039.
+summary: The product has a chat of its own in the owner tool's app; the chat is a small harness of ours whose model chooses `remember`, `recall` and `promote` by tool calling and reaches memory only through the memory server over MCP, never by calling the memory library; the chat's model is a start value of its own (documented setup qwen3:14b through Ollama); its `recall` has no `topics`, so a guessed topic cannot hide what it should find; the conversation lives only in the open window; questions of the memory server are shown to the person as a form the model never sees; the app is built now, before the core prototype is complete, amending ADR-0012, ADR-0027, ADR-0028 and ADR-0039.
 read_when:
   - Building or changing the chat of the app, its model or its tools.
   - Deciding what the app's chat may call, see or keep.
@@ -22,7 +22,9 @@ what is held back and what is shared, and the final presentation on
 2026-12-08 is to show it live as a user would work with it, in the app
 the project film showed. That needs a chat of the product's own: a
 harness that we build, and a rule for how it reaches memory, which
-model drives it, what it keeps, and when it is built.
+model drives it, what it keeps, and when it is built. The run on two
+laptops (task A.6) added one more: whether the chat's model narrows
+`recall` to topics, after a small model's guessed topic found nothing.
 
 ## Decision drivers
 
@@ -71,13 +73,25 @@ What is kept of the conversation:
 - y. A document in the Pod, readable by the owner only.
 - z. A file on the machine.
 
+Whether the chat's model narrows `recall` to topics:
+
+- p. Yes, with `topics` as the memory server lists it.
+- q. Yes, with the user's topic identifiers in the chat's system text.
+- r. No: the chat offers `recall` without `topics`.
+- s. Yes, and `recall` reports a topic that does not exist, so that the
+  model can search again without it.
+- t. Yes, with a sentence in the system text to leave `topics` out
+  unless the user names one of their topics.
+
 ## Decision outcome
 
-Chosen: "Option 2" with "a", "i" and "x", because it is the only way
-to a chat of the product's own that keeps every guarantee the ADRs
+Chosen: "Option 2" with "a", "i", "x" and "r", because it is the only
+way to a chat of the product's own that keeps every guarantee the ADRs
 give for harnesses: the chat is one more MCP client of the memory
 server and gets no path to memory or access that Claude Code does not
-have.
+have. "r", because a wrong topic finds nothing without the model
+noticing (ADR-0017), and the small model the chat runs on guesses
+topics: no wording the probe tried kept it from it.
 
 The chat:
 
@@ -89,6 +103,14 @@ The chat:
   the memory server gives. No action of the owner tool is a tool of
   the chat; the person takes those through the app's own controls,
   signed in as the person (ADR-0009, ADR-0028).
+- The chat's `recall` has no `topics` (Option r). The chat leaves the
+  parameter out of the schema the model gets, and out of a call that
+  names it all the same, also in the history the model reads;
+  `recall` then searches everything the agent may read (ADR-0017). The
+  memory server is unchanged: other harnesses keep `topics`, the
+  description of `recall` still says it can be narrowed to topics, and
+  a chat context, once built, narrows every call on the server
+  (ADR-0071).
 - The chat reaches memory only through the memory server, over MCP.
   It never calls the `memory` library itself, and it never holds a
   connection signed in as an agent. Where the memory server runs and
@@ -248,6 +270,16 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   change it, and what they have not built yet the app cannot show.
 - Bad: the conversation is gone when the window closes.
 - Bad: one more start value pair to document and to set.
+- Good: a topic the model guesses can no longer hide what the user
+  has or what others shared.
+- Bad: the chat never narrows. With more items than `recall` returns
+  whole, it searches all of them, and the `limit` the model sets cuts
+  what comes back.
+- Bad: every `recall` can pass items of topics unrelated to the
+  question to the chat's model, also to a hosted one, where a
+  well-chosen topic would have kept them out, until a chat context
+  narrows it on the server (ADR-0071). Who may read what does not
+  change.
 
 ### Limits
 
@@ -366,6 +398,53 @@ after the prototype. Every other rule of ADR-0028 stays in force.
 - Bad: personal data outside the Pod, against the principle that
   nothing that matters lies only on the local disk (ADR-0022).
 
+### p. `topics` as the memory server lists it
+
+- Good: the chat gets the tools exactly as any harness; a model that
+  chooses well reads fewer containers.
+- Bad: the chat's model does not know the user's topics and guesses:
+  in a probe with qwen3:14b (2026-12-06) it sent `["Essen"]` for food,
+  `["work"]` for the product and the person's name as a topic, and
+  found nothing or the wrong items.
+
+### q. The user's topics in the system text
+
+- Good: the model maps "Essen" to `food` and the product to
+  `product`; the memory server is unchanged.
+- Bad: with the list before it, the model narrows every question to
+  some topic: for "has Jonas shared a memory with us?" it sent
+  `["personal"]` and found nothing of Jonas's, in four of five runs of
+  the probe. A further sentence to leave topics out for a question
+  about a person made it ignore the list.
+- Bad: the user's topic names go to the chat's model with every
+  message, also to a hosted one.
+
+### r. `recall` without `topics`
+
+- Good: the model cannot narrow wrongly; every question of the probe
+  found what it should.
+- Bad: the chat never narrows, and the tool differs from the one the
+  memory server lists (see Consequences).
+- Bad: items of unrelated topics reach the chat's model, also a hosted
+  one (see Consequences).
+
+### s. `recall` reports an unknown topic
+
+- Good: the model learns that a topic does not exist and can search
+  again.
+- Bad: changes the result of `recall` for every harness
+  (specification 1.4), costs a further round of the model, and does
+  not help when the model picks a topic that exists but is the wrong
+  one, as `personal` above.
+
+### t. A sentence to leave `topics` out
+
+- Good: one line in the system text; the memory server is unchanged.
+- Bad: the model still has to judge what a topic is without knowing
+  the user's topics, and the probe showed that a sentence of this kind
+  moves its errors rather than ending them (Option q). Not probed on
+  its own.
+
 ## Links
 
 - Amends ADR-0012 (harness), ADR-0027 (packages), ADR-0028 (when the
@@ -374,4 +453,6 @@ after the prototype. Every other rule of ADR-0028 stays in force.
   ADR-0009 (owner tool), ADR-0015 (confirmation), ADR-0022 (memory
   server runs locally), ADR-0056 (local
   model), ADR-0063 (the local app), ADR-0064 (the presentation).
+- ADR-0017 (retrieval; a wrong topic finds nothing), ADR-0071 (the
+  chat context, narrowing on the server); specification 1.4 (`recall`).
 - Issue #149; #26 (harness support for elicitation); task 3.4 (#91).
