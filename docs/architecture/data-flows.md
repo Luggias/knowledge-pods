@@ -27,7 +27,8 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    one LLM call.
    For every fact:
 3. Memory server: looks for similar valid items in the topic container
-   (ADR-0017) and lets the LLM decide: add, replace, or nothing. An
+   and for items that wait with that topic (ADR-0017; ADR-0074,
+   proposed) and lets the LLM decide: add, replace, or nothing. An
    episodic item is never replaced, only added (ADR-0029), and an item
    that is not procedural never replaces a procedural one (ADR-0052).
 4. Memory server (default or role agent): reads the list of shared

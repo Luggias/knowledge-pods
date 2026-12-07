@@ -43,6 +43,8 @@ export interface RememberContext {
   classifier: Classifier;
   /** The model of the check before a write (task 5.3). */
   checker: Checker;
+  /** One line for standard error when the check's model answers out of form. */
+  log?: (line: string) => void;
   /**
    * The classification of the start values differs from the preferences
    * document, or the document names none: no model is called, the whole
@@ -362,10 +364,9 @@ export async function remember(
           own = await ownItems(fetchFn, kp);
         } catch (failure) {
           if (!(failure instanceof Unreachable)) throw failure;
-          // Nothing written yet: the call fails as a whole. After a
-          // write, the facts left are added unchecked.
-          if (!written.some((f) => f.outcome !== "unchanged"))
-            return ownPodUnreachable();
+          // One item or container that cannot be read must not stop
+          // the call: the facts are added unchecked. A Pod that cannot
+          // be reached at all fails at the first write, as before.
           ownUnreadable = true;
         }
       }
@@ -375,6 +376,7 @@ export async function remember(
           context.checker,
           fact,
           own.filter((entry) => comparable(entry, topic)),
+          context.log,
         );
         if (result.outcome === "unchanged") {
           const { item, container } = result.item;
@@ -453,14 +455,10 @@ export async function remember(
           : `Stored before the write stopped: ${names.join(", ")}.`,
       );
     }
-    // What the next facts of this call are compared with.
+    // What the next facts of this call are compared with: an item a
+    // waiting one replaces still holds (ADR-0016).
     if (own !== null && container !== null)
-      own = [
-        ...own.filter(
-          (entry) => entry.item.identifier !== replaces?.item.identifier,
-        ),
-        { item, container },
-      ];
+      own = validItems([...own, { item, container }]);
     written.push({
       identifier,
       content: fact.content,

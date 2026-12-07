@@ -179,6 +179,7 @@ async function afterSignIn(
             classifier,
             checker,
             classifierMismatch,
+            ...(log === undefined ? {} : { log }),
           },
           content,
         ),

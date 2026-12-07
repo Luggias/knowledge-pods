@@ -66,12 +66,14 @@ function mayReplace(
 /**
  * The check of one fact against `candidates`, the items it may be
  * compared with (`comparable`). No item found by the search: added
- * without a call. No usable answer: added, `skipped`.
+ * without a call. No usable answer: added, `skipped`; an answer out of
+ * form is logged by its kind only (`log`), never by its content.
  */
 export async function check(
   checker: Checker,
   fact: { content: string; memoryType: MemoryItem["memoryType"] },
   candidates: readonly ContainedItem[],
+  log?: (line: string) => void,
 ): Promise<CheckOutcome> {
   // The query is the fact, cut to the bound of a `recall` query (#137).
   const query = queryTerms(fact.content).slice(0, maxQueryTerms).join(" ");
@@ -101,13 +103,26 @@ export async function check(
   } catch {
     output = undefined;
   }
+  // No answer at all is logged by the checker that called the model.
+  const outOfForm = (): CheckOutcome => {
+    if (output !== undefined && output !== null)
+      log?.(
+        "The model of the check before a write gave an answer out of form.",
+      );
+    return { outcome: "added", skipped: true };
+  };
   const parsed = answer.safeParse(output);
-  if (!parsed.success) return { outcome: "added", skipped: true };
+  if (!parsed.success) return outOfForm();
   if (parsed.data.decision === "add")
     return { outcome: "added", skipped: false };
   const item = found[parsed.data.item - 1];
-  if (item === undefined) return { outcome: "added", skipped: true };
-  if (parsed.data.decision === "nothing") return { outcome: "unchanged", item };
+  if (item === undefined) return outOfForm();
+  // An item of another type does not hold the fact: a rule said again
+  // as a rule is proposed, also where a fact says the same.
+  if (parsed.data.decision === "nothing")
+    return item.item.memoryType === fact.memoryType
+      ? { outcome: "unchanged", item }
+      : { outcome: "added", skipped: false };
   return mayReplace(fact.memoryType, item)
     ? { outcome: "replaced", item }
     : { outcome: "added", skipped: false };

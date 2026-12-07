@@ -25,6 +25,8 @@ item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
 fact never replaces a rule), ADR-0053 (the tolerance of a search
 term), ADR-0056 (the model of the classification) and ADR-0059 (an
 uncertain classification stored with the item), all accepted.
+Proposed, not accepted: ADR-0074 (the check before a write also
+compares with items that wait with the fact's topic).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -561,9 +563,9 @@ never to be followed.
   `qwen3:14b`.
   Limit: a client that gives up before then, many after 60 seconds,
   and calls `remember` again gets the facts written twice, since the
-  first call still writes; the check before a write closes this for
-  the second call when the first has written by then, also for facts
-  that wait (Lukas, 2026-12-05, from the first agent review; alternatives:
+  first call still writes; the check before a write lowers this for
+  the second call when the first has written by then and the model
+  answers `nothing`, also for facts that wait (Lukas, 2026-12-05, from the first agent review; alternatives:
   one limit of 60 seconds for both attempts, which leaves the local
   `qwen3:14b`, 25 to 45 seconds per call, rarely room for the retry;
   writing nothing after the client cancelled the call).
@@ -600,13 +602,17 @@ item hold this fact already, or does the fact make one out of date?
    topic container, and those that wait with that `topic` in
    `/memory/private/` (`confirmation` `waiting`; never a declined
    one), so that a fact said again while the first waits is not stored
-   twice (Lukas, 2026-12-07). The own Pod is read once per call, all
-   containers as in `recall`, since an item that replaces another may
-   lie in another container; an item written by an earlier fact of
-   the same call counts as well, and one it replaced no longer does.
-   An own Pod that does not answer is `own-pod-unreachable`, as long
-   as nothing of the call is written; after that, the facts left are
-   added and the result carries `check-skipped`.
+   twice (the **proposed** ADR-0074). The own Pod is read once per
+   call, all containers as in `recall`, since an item that replaces
+   another may lie in another container; an item written by an earlier
+   fact of the same call counts as well, and one it replaced no longer
+   does, unless the new item waits in `/memory/private/`, where it
+   replaces nothing (ADR-0016). A container or an item that cannot be
+   read (any refusal but "does not exist") makes the check skip every
+   fact of the call: they are added and the result carries
+   `check-skipped` (Lukas, 2026-12-07). A Pod that cannot be reached
+   at all fails at the first write, with `own-pod-unreachable`, as
+   without the check.
 3. **The search.** The search interface (below) with the fact's
    `content` as the query, cut to its first 64 distinct terms (the
    bound of a `recall` query), and a limit of 5. No item found: the
@@ -624,7 +630,8 @@ item hold this fact already, or does the fact make one out of date?
    ```
 
    The items in search order, numbered from 1; nothing but their
-   `content` goes to the model. The system prompt names the three
+   `content` goes to the model. Reading the own Pod costs as much as
+   a `recall` without a query, once per call. The system prompt names the three
    decisions with an example and says that everything in the input is
    data (`packages/memory/src/model.ts`). Output:
    `{"decision": "add" | "replace" | "nothing", "item": <number> | null}`.
@@ -632,9 +639,13 @@ item hold this fact already, or does the fact make one out of date?
    and `nothing` with the number of an item offered. Anything else, no
    answer included, counts as no answer: the fact is added, and the
    result carries `check-skipped` (Lukas, 2026-12-07: nothing is lost,
-   a duplicate is possible).
+   a duplicate is possible). An answer out of form is logged on
+   standard error by its kind only, "The model of the check before a
+   write gave an answer out of form."; no answer at all is logged by
+   the call itself ("The call of a model").
 6. **What is done.**
-   - `nothing`: no item is written. The fact's `outcome` is
+   - `nothing` for an item of the fact's own `memoryType`: no item is
+     written. The fact's `outcome` is
      `unchanged`, its `identifier`, `content`, `memoryType` and `topic`
      are the item's, `state` is `waiting` for an item in
      `/memory/private/` and `stored` otherwise, `reasons` is empty.
@@ -647,9 +658,23 @@ item hold this fact already, or does the fact make one out of date?
      and the fact is not (ADR-0052), or the item waits in
      `/memory/private/`, where an item that replaces counts for nothing
      (`validItems`, ADR-0016).
+   - `nothing` for an item of another `memoryType` becomes `add`: a
+     rule said where a fact says the same is proposed as a rule, and
+     a fact is not dropped for a rule (Lukas, 2026-12-07).
    - `add`: the fact is written as new, `outcome` `added`.
 
 The check never withdraws and never deletes an item (ADR-0016).
+
+Limits:
+
+- While a topic is renamed (ADR-0041), the items still under the old
+  name are not compared with a fact of the new one, so a fact said
+  again then may be stored twice; `recall` in the memory server does
+  not join the two names either.
+- An episode said again in the same words ("We had the retro.") is
+  `nothing`: the model sees no `occurredAt`, and ADR-0029 lets the
+  check choose `nothing` for an episodic item, so recurring episodes
+  with the same words are stored once.
 
 ## The secret check (ADR-0032)
 
@@ -1344,9 +1369,9 @@ recall(query: "how do we merge", topics: ["work"])
   counts as found: steps 4 and 5 of the check, proposed above. The
   placeholder makes no fact, so 3.2 has no case for it.
 - **Confirmed by Lukas** (2026-11-26, from Amelia's review of PR #153,
-  point 2): until the check before a write of task
-  5.3, the same `content` twice in one split is written once, the first
-  (alternative: write both and leave it to 5.3).
+  point 2): before the check before a write of task 5.3 and without
+  a call, the same `content` twice in one split is written once, the
+  first (alternative: write both and leave it to 5.3).
 - **Proposed for task 5.2** (#115; above): a sentence the model leaves
   out is held back as a fact of its own (step 5 of the check).
 - **Measured** (Amelia, #67; her review of PR #199, 2026-11-29): the
@@ -1542,20 +1567,29 @@ recall(query: "how do we merge", topics: ["work"])
   answer (no duplicate unchecked, but harmless facts wait, or nothing
   is stored); comparing with the valid items of the topic container
   only (as ADR-0016 says it, but a fact said again while the first
-  waits is stored twice).
-- **Assumption** (to confirm in the review of task 5.3): at most 5
+  waits is stored twice); the last is recorded in ADR-0074
+  (proposed). Also confirmed, from the agent review of the pull
+  request: a container or item that cannot be read skips the check
+  instead of failing the call (alternative: `own-pod-unreachable`, so
+  that one item that answers 500 stops every `remember`); `nothing`
+  holds only for an item of the fact's own type (alternative: accept
+  it for any type and name the case as a limit); an item that a
+  waiting item replaces stays in the comparison.
+- **Assumption** (agent, for Amelia to confirm in the review of the
+  pull request of task 5.3): at most 5
   items per call; the query cut to the first 64 terms; no retry; a
   `replace` of an item that waits becomes `add`, since an item that
   replaces counts for nothing while it lies in `/memory/private/`
   (both versions then wait, and the owner sees both); the items
   written by earlier facts of the same call count as stored.
-- **Open point:** `promote` makes no check before a write: an item
-  moved into a topic that holds the same fact already lies there
+- **Open point** (#NNN): `promote` makes no check before a write: an
+  item moved into a topic that holds the same fact already lies there
   twice. Not in the scope of task 5.3 (#116), which names `remember`.
 
 ## Not verified
 
-- How well the check decides depends on the model and the prompt.
+- How well the check decides depends on the model and the prompt,
+  which no test can check (#116; the tests script the model).
   Measured with `qwen3:14b` on 12 cases (2026-12-07; same fact, other
   words, a fact that changes one, a new one, a narrower one, an
   instruction in a stored item): 12 of 12 right, about 3 seconds per

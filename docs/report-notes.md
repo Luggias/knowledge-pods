@@ -1146,4 +1146,10 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   3.4 s per call. Through the built code (`check` with `modelChecker`),
   4 of 4: a German fact matched its English item, a changed fact
   replaced its item, a new fact was added, and a fact that contradicts
-  a rule was added and the rule kept.
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07).

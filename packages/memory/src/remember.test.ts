@@ -1074,6 +1074,154 @@ describe("remember, the check before a write", () => {
     });
   });
 
+  it("keeps an item that a held-back fact replaces in the comparison", async () => {
+    // The replacing item waits in private, where it replaces nothing
+    // (ADR-0016), so the old one still holds for the next fact.
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const old = await stored(kp, "work", { content: fact.content });
+    const rule = "Releases are planned in the first week of a month.";
+    const answers = [
+      { decision: "replace", item: 1 },
+      { decision: "add", item: null },
+    ];
+    const asked: CheckInput[] = [];
+    const checker: Checker = (input) => {
+      asked.push(input);
+      return Promise.resolve(answers[asked.length - 1]);
+    };
+    const again = "The release is planned for 3 March, as said.";
+
+    const result = await remember(
+      context(
+        kp,
+        answering(
+          { ...fact, content: rule, memoryType: "procedural" },
+          { ...fact, content: again },
+        ),
+        checker,
+      ),
+      `${rule} ${again}`,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ outcome: "replaced", replaces: old, state: "waiting" }, {}],
+    });
+    expect(asked[1]?.items.map((item) => item.content)).toContain(fact.content);
+  });
+
+  it("accepts nothing only from an item of the fact's own type", async () => {
+    for (const [old, values] of [
+      [{ memoryType: "procedural" }, {}],
+      [{}, { memoryType: "procedural" }],
+    ] as [Partial<MemoryItem>, object][]) {
+      const kp = await setUp();
+      await stored(kp, "work", { content: fact.content, ...old });
+      const { checker } = deciding({ decision: "nothing", item: 1 });
+
+      const result = await remember(
+        context(kp, said(fact.content, values), checker),
+        fact.content,
+      );
+
+      expect(result, JSON.stringify(old)).toMatchObject({
+        status: "ok",
+        warnings: [],
+        facts: [{ outcome: "added" }],
+      });
+    }
+  });
+
+  it("skips the check, not the write, when the own items cannot be read", async () => {
+    const kp = await setUp();
+    const elsewhere = await stored(kp, "health", {
+      content: "A fact.",
+      topic: "health",
+    });
+    await stored(kp, "work", { content: fact.content });
+    // One item file of another topic answers 500.
+    const failing: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.endsWith(itemFileName(elsewhere)) && init?.method !== "PUT"
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : session.fetch(input, init);
+    };
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      { ...context(kp, said(fact.content), checker), fetch: failing },
+      fact.content,
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({
+      status: "ok",
+      warnings: ["check-skipped"],
+      facts: [{ outcome: "added" }],
+    });
+    expect(await items(kp, "work")).toHaveLength(2);
+  });
+
+  it("names only items it wrote when a later write fails", async () => {
+    const kp = await setUp();
+    const old = await stored(kp, "work", { content: fact.content });
+    const second = "Coffee beans run out often.";
+    const third = "Lunch is at noon.";
+    const answers = [{ decision: "nothing", item: 1 }];
+    const checker: Checker = () => Promise.resolve(answers.shift());
+    const classifier = answering(
+      fact,
+      { ...fact, content: second },
+      { ...fact, content: third },
+    );
+    const failingWrites =
+      (from: number, status: number): typeof fetch =>
+      (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (init?.method === "PUT" && url.includes("/memory/")) {
+          from -= 1;
+          if (from < 0) return Promise.resolve(new Response(null, { status }));
+        }
+        return session.fetch(input, init);
+      };
+
+    // The first write after a fact held already: the Pod is unreachable.
+    const first = await remember(
+      { ...context(kp, classifier, checker), fetch: failingWrites(0, 403) },
+      `${fact.content} ${second} ${third}`,
+    );
+    expect(first).toMatchObject({
+      status: "error",
+      code: "own-pod-unreachable",
+    });
+
+    answers.push({ decision: "nothing", item: 1 });
+    const later = await remember(
+      { ...context(kp, classifier, checker), fetch: failingWrites(1, 409) },
+      `${fact.content} ${second} ${third}`,
+    );
+    expect(later).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect(JSON.stringify(later)).not.toContain(old);
+  });
+
+  it("logs an answer out of form, without its content", async () => {
+    const kp = await setUp();
+    await stored(kp, "work", { content: fact.content });
+    const lines: string[] = [];
+    const { checker } = deciding({ decision: "nothing", item: 7 });
+
+    await remember(
+      {
+        ...context(kp, said(fact.content), checker),
+        log: (line) => lines.push(line),
+      },
+      fact.content,
+    );
+
+    expect(lines).toEqual([
+      "The model of the check before a write gave an answer out of form.",
+    ]);
+  });
+
   it("asks no model for the check while the classification differs from the Pod's", async () => {
     const kp = await setUp();
     await stored(kp, "work", { content: fact.content });

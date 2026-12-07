@@ -25,6 +25,7 @@
 import { Session } from "@inrupt/solid-client-authn-node";
 import { list, read, remove } from "@knowledge-pods/core";
 import {
+  modelChecker,
   modelClassifier,
   remember,
   type Classifier,
@@ -297,6 +298,12 @@ async function rememberAll(
           appFolder: appFolder(owner),
           agent: agentId(owner),
           classifier,
+          // The check before a write of the memory server (task 5.3),
+          // with the same documented setup.
+          checker: modelChecker({
+            ...documentedClassification,
+            fetch: globalThis.fetch,
+          }),
           // Step 2 wrote the same endpoint and model into the Pod.
           classifierMismatch: false,
         },
