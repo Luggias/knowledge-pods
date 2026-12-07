@@ -923,8 +923,12 @@ levels, worked out in ADR-0006:
   misreading back, and that two entries could carry one handle; Lukas
   chose that such words get no proposal and that a repeated handle
   makes the list unusable (2026-12-07), and that the first person is
-  weighed in ADR-0073 as its own group of options. A lesson for the report: a prompt that works for
-  the one who writes can mislead the one who reads; the attribution
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
   has to travel with the shared item, and a field printed into a
   prompt needs the narrowest form that still does the job.
 

@@ -305,7 +305,15 @@ const notAName = new Set([
   "system",
   "ich",
   "du",
+  "sie",
+  "wir",
+  "we",
   "nutzer",
+  "benutzer",
+  "anwender",
+  "human",
+  "owner",
+  "agent",
 ]);
 
 /**

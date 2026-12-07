@@ -1896,10 +1896,12 @@ test("kp contact add without a terminal needs the default agent the owner checke
     },
   });
   // Quoted, so that what a profile names cannot be read by a shell, and
-  // on a line of its own, so that it can be pasted as it stands.
+  // on a line of its own, so that it can be pasted as it stands; with
+  // the proposed handle, so that the owner sees it before it is written
+  // (ADR-0073).
   const message = (lastJson(h) as { error: { message: string } }).error.message;
   expect(message.split("\n").at(-1)).toBe(
-    `  kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}'`,
+    `  kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}' --handle amelia`,
   );
 
   // Another agent than the profile's is refused.

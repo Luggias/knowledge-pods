@@ -293,6 +293,14 @@ test.each([
   ["User", [], null],
   ["Assistant Bot", [], null],
   ["System", [], null],
+  ["Sie Müller", [], null],
+  ["Wir Alle", [], null],
+  ["We Two", [], null],
+  ["Benutzer X", [], null],
+  ["Anwender", [], null],
+  ["Human Being", [], null],
+  ["Owner", [], null],
+  ["Agent Smith", [], null],
 ])(
   "the handle proposed for %s, with %j taken, is %s",
   (name, taken, expected) => {

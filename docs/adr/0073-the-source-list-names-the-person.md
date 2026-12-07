@@ -11,7 +11,7 @@ read_when:
 - Status: proposed
 - Date: 2026-12-07
 - Deciders: Lukas Kapferer, Amelia Gasser
-- Issue: #NNN
+- Issue: #241
 
 ## Context and problem statement
 
@@ -89,16 +89,24 @@ handle.
   or a second entry for the same WebID does.
 - `kp contact add` writes it with the Pod, and proposes no handle from
   a profile name whose first word names the reader, the writer or a
-  role ("you", "user", "ich"), so that the owner types one. A run
-  again that enters the
-  same Pod writes the entry again when the handle differs, so that a
-  list written before gets the handle (specification 1.5).
+  role ("you", "user", "ich"), so that the owner types one. Without a
+  terminal, the command it prints for the owner to run carries the
+  proposed handle as `--handle`, so that the owner sees it before it
+  is written. A run again that enters the same Pod writes the entry
+  again when the handle differs, so that a list written before gets
+  the handle (specification 1.5).
 - `recall` returns it with the Pod's items (`others[].handle`). Its
   text puts the handle, with a capital first letter, in front of the
   quoted owner, says that "I", "me" and "the user" in those items mean
   that person, never the user, and starts every item line of that Pod
   with "<Handle> wrote:" (specification 1.4). An entry without a
   handle keeps the WebID head.
+Against ADR-0024, as ADR-0055 weighed it: the handle is one more word
+of the address book where every agent of the owner reads, and only for
+the contacts the owner reads from. The address book itself stays the
+owner's only; ADR-0024 is not amended. A handle the owner mentions in
+`privacy.md` is visible to the agents already (ADR-0024).
+
 - The description of `remember` asks the model to write facts about
   the user in the first person, as the user would say them, never as
   "the user" (specification 1.4, "Tool descriptions"). It is a soft
@@ -112,8 +120,9 @@ handle.
   first question was answered wrong.
 - Good: no request more per `recall`; the handle is read with the
   list, which is read on every call anyway (ADR-0055).
-- Good: the owner chose the handle and confirmed it when the contact
-  was entered; it is unique in the address book and in the source list
+- Good: the owner sees the handle before it is written and can give
+  another, in the terminal's question or in the printed command; it is
+  unique in the address book and in the source list
   and holds only small letters, digits and hyphens, so it cannot read
   as a sentence, a quote or another contact's name the contact picked.
 - Bad: every agent of the owner, and a hosted model the owner's
@@ -144,8 +153,9 @@ handle.
 - The owner can give a misleading handle, such as "you" typed by
   hand, or one such as "assistant-2" that the short list of words that
   get no proposal does not hold; the handle is proposed from the first
-  word of the profile's name, so a contact can suggest one, and the
-  owner confirms it. It decides nothing about access.
+  word of the profile's name, so a contact can suggest one, and an
+  owner who types `--confirm-default-agent` without `--handle` takes
+  the proposal as it stands. It decides nothing about access.
 
 ### Not verified
 
@@ -154,15 +164,15 @@ handle.
   12 of 12 facts about the user in the first person with it, on
   sentences that were not its examples; with the old description,
   which said "in your own words", 0 of 9 ("The user does not like
-  bananas.", "Der Nutzer ist allergisch gegen Nüsse.") (#NNN).
+  bananas.", "Der Nutzer ist allergisch gegen Nüsse.") (#241).
 
 ## Pros and cons of the options
 
 ### Option 1: the handle in the source list, written by `kp contact add`
 
 - Good: read with the list, no request more; works on every server.
-- Good: chosen and confirmed by the owner, unique, and of a form that
-  cannot carry a sentence or a quote.
+- Good: shown to the owner before it is written, unique, and of a form
+  that cannot carry a sentence or a quote.
 - Bad: a handle that names the reader or a role ("you", "user") brings
   the misreading back ("You wrote: ..."). The contact can suggest one
   through the profile's name; a short list of such words gets no
@@ -247,4 +257,4 @@ handle.
 - ADR-0024 (the characters of a handle, as of a topic identifier)
 - Specification 1.2, "The source list"; specification 1.4, "recall"
   and "Tool descriptions"; specification 1.5, `kp contact add`
-- Issue #NNN
+- Issue #241

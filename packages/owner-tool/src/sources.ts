@@ -70,13 +70,14 @@ export async function sourcePods(
   kp: string,
   own: OwnPod,
 ): Promise<
-  | { status: "ok"; pods: Map<string, string> }
+  | { status: "ok"; pods: Map<string, string>; entries: SourceEntry[] }
   | { status: "unusable" }
   | { status: "unreadable"; reason: string }
 > {
   const url = sourceListUrl(kp);
   const found = await read(fetchFn, url, { accept: turtleType });
-  if (found.status === "not-found") return { status: "ok", pods: new Map() };
+  if (found.status === "not-found")
+    return { status: "ok", pods: new Map(), entries: [] };
   if (found.status !== "ok")
     return { status: "unreadable", reason: found.status };
   const parsed = parseSourceList(found.body, url, own);
@@ -84,6 +85,7 @@ export async function sourcePods(
   return {
     status: "ok",
     pods: new Map(parsed.entries.map((e) => [e.owner, e.pod])),
+    entries: parsed.entries,
   };
 }
 
