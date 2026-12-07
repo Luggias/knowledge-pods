@@ -11,6 +11,7 @@
 import { list, read, remove } from "@knowledge-pods/core";
 import {
   remember,
+  type Checker,
   type Classifier,
   type RememberedFact,
 } from "@knowledge-pods/memory";
@@ -118,6 +119,14 @@ confidence_threshold: 0.7
 always_ask:${prepared.alwaysAsk.map((topic) => `\n  - ${topic}`).join("")}
 ---
 ${privacyTemplateBody}`;
+
+/**
+ * The check before a write (task 5.3) without a model: a reset stores
+ * the prepared memories into a Pod whose items it just removed, so a
+ * model call would only cost time and could drop one.
+ */
+export const adding: Checker = () =>
+  Promise.resolve({ decision: "add", item: null });
 
 // ------------------------------------------------------------ accounts
 
@@ -585,6 +594,7 @@ async function resetPerson(
             appFolder: kp,
             agent: agentOf(stand, person),
             classifier: stand.classifier,
+            checker: adding,
             // Set-up wrote the same endpoint and model into the Pod.
             classifierMismatch: false,
           },
