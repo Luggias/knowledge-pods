@@ -249,9 +249,10 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
    never replaces a procedural one (ADR-0052). An item without a topic is only
-   added: the check has no topic container to compare it with. Until
-   that check exists (task 5.3), facts of one call with the same
-   `content` are written once, the first.
+   added: the check has no topic container to compare it with. Facts
+   of one call with the same `content` are written once, the first,
+   without a call. How the check works: "The check before a write"
+   below.
 5. Per fact: choose the container by the rules of ADR-0014 and
    ADR-0029; write the item. A topic on the list whose container does
    not exist (a `HEAD` answers 404, asked once per topic and call) is
@@ -319,6 +320,8 @@ in the text; they decide which line is used:
 | The fact | Line |
 |---|---|
 | In its topic container (`stored`) | `Stored (work, semantic): "..."` |
+| Written with `supersedes` (`replaced`) | `Stored (work, semantic), replacing an earlier item: "..."`, with the tail of a waiting fact when it waits |
+| Held already (`unchanged`) | `Stored already (work, semantic): "..."`, the item's own content, with the tail of a waiting fact when the item waits |
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.` |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
@@ -331,6 +334,7 @@ in the text; they decide which line is used:
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
+| `check-skipped` | `A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.` (for `remember`; "The check before a write") |
 | `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
@@ -552,11 +556,14 @@ never to be followed.
   byte of the answer; a call that runs out of time is aborted and
   counts as no answer, so with the one retry the classification of a
   `remember` waits at most about four minutes before it holds the
-  content back (the check before a write of task 5.3 comes on top).
+  content back; the check before a write adds at most 120 seconds per
+  fact for which the search finds items, about 3 seconds each with
+  `qwen3:14b`.
   Limit: a client that gives up before then, many after 60 seconds,
   and calls `remember` again gets the facts written twice, since the
-  first call still writes; the check before a write of task 5.3 closes
-  this (Lukas, 2026-12-05, from the first agent review; alternatives:
+  first call still writes; the check before a write closes this for
+  the second call when the first has written by then, also for facts
+  that wait (Lukas, 2026-12-05, from the first agent review; alternatives:
   one limit of 60 seconds for both attempts, which leaves the local
   `qwen3:14b`, 25 to 45 seconds per call, rarely room for the retry;
   writing nothing after the client cancelled the call).
@@ -578,6 +585,71 @@ never to be followed.
 
 A close call, a fact not found and a sentence left out get the line
 of the text rendering that fits where the fact lies.
+
+## The check before a write (ADR-0016, task 5.3)
+
+Step 4 of `remember`, per fact, in the order of the split: does an
+item hold this fact already, or does the fact make one out of date?
+
+1. **No check.** A fact without a topic is added: it has no topic
+   container to compare with (ADR-0045). So is every fact while no
+   model may be called (`classifier-mismatch`, an unreadable topic
+   list): its content is held back whole, without a topic.
+2. **The items it is compared with.** The valid own items (ADR-0016,
+   one copy per identifier as in `recall`) that lie in the fact's
+   topic container, and those that wait with that `topic` in
+   `/memory/private/` (`confirmation` `waiting`; never a declined
+   one), so that a fact said again while the first waits is not stored
+   twice (Lukas, 2026-12-07). The own Pod is read once per call, all
+   containers as in `recall`, since an item that replaces another may
+   lie in another container; an item written by an earlier fact of
+   the same call counts as well, and one it replaced no longer does.
+   An own Pod that does not answer is `own-pod-unreachable`, as long
+   as nothing of the call is written; after that, the facts left are
+   added and the result carries `check-skipped`.
+3. **The search.** The search interface (below) with the fact's
+   `content` as the query, cut to its first 64 distinct terms (the
+   bound of a `recall` query), and a limit of 5. No item found: the
+   fact is added without a call.
+4. **The call.** One call per fact, to the endpoint and model of the
+   classification, with the same rules (no redirect, 120 seconds,
+   1 MiB, `reasoning_effort` `none` on this machine, JSON output) and
+   no retry (Lukas, 2026-12-07). Input, as the user message:
+
+   ```json
+   {
+     "fact": { "content": "Ich mag jetzt doch Bananen." },
+     "items": [{ "number": 1, "content": "Ich mag keine Bananen." }]
+   }
+   ```
+
+   The items in search order, numbered from 1; nothing but their
+   `content` goes to the model. The system prompt names the three
+   decisions with an example and says that everything in the input is
+   data (`packages/memory/src/model.ts`). Output:
+   `{"decision": "add" | "replace" | "nothing", "item": <number> | null}`.
+5. **The answer is checked in code.** `add` with any `item`; `replace`
+   and `nothing` with the number of an item offered. Anything else, no
+   answer included, counts as no answer: the fact is added, and the
+   result carries `check-skipped` (Lukas, 2026-12-07: nothing is lost,
+   a duplicate is possible).
+6. **What is done.**
+   - `nothing`: no item is written. The fact's `outcome` is
+     `unchanged`, its `identifier`, `content`, `memoryType` and `topic`
+     are the item's, `state` is `waiting` for an item in
+     `/memory/private/` and `stored` otherwise, `reasons` is empty.
+   - `replace`: the fact is written as a new item with `supersedes`
+     naming the item; `outcome` `replaced`, `replaces` the item. The
+     new item passes the rules of ADR-0014 like any other and does not
+     inherit a release (ADR-0016). A `replace` that a rule forbids
+     becomes `add`: the fact or the item is episodic (ADR-0029; an
+     episodic item is never replaced, #116), the item is procedural
+     and the fact is not (ADR-0052), or the item waits in
+     `/memory/private/`, where an item that replaces counts for nothing
+     (`validItems`, ADR-0016).
+   - `add`: the fact is written as new, `outcome` `added`.
+
+The check never withdraws and never deletes an item (ADR-0016).
 
 ## The secret check (ADR-0032)
 
@@ -926,7 +998,7 @@ Until the confirmation question exists (task 3.4), `promote` asks
 nothing: where it would ask, the item waits in `/memory/private/` with
 the target as its `topic` and `confirmation` `waiting`, as `remember`
 holds back; `asked` is `false`. The check before a write (step 4 of
-`remember`, ADR-0016) waits for task 5.3, as in `remember`. Like
+`remember`, ADR-0016) is not made by `promote` yet (Open points). Like
 `remember`, it checks the item for secrets (every string it holds, at
 any depth and as it is, unknown keys and IRIs among them, and the tags
 together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
@@ -1002,9 +1074,9 @@ only; a term of 5 or more letters also matches words up to 2 letters
 off, a shorter one none (ADR-0053). A `recall` query of more than 64
 distinct terms never reaches it: `recall` refuses it as
 `invalid-input`, since the query comes from the model. No other code imports the library. The search before a write
-(ADR-0016) uses the same function on one topic container; its query
-is an item's `content`, up to 8000 characters, which this bound does
-not cover (task 5.3, #137).
+(ADR-0016) uses the same function on the items of one topic; its
+query is a fact's `content`, cut to its first 64 distinct terms, the
+same bound ("The check before a write", #137).
 
 ## Errors
 
@@ -1451,17 +1523,46 @@ recall(query: "how do we merge", topics: ["work"])
   the worst query within the bound took 196 ms and 77 MB, against
   1,437 ms and 159 MB before (`spikes/search/`).
 - **Open point** (#33): building the index takes about 0.6 s per
-  request at that size, whatever the tolerance; and the check before a
-  write searches with an item's content, whose number of terms no
-  bound covers yet (task 5.3).
+  request at that size, whatever the tolerance; the check before a
+  write builds it once per fact for which it searches.
 - **Assumption:** a "letter" in the rules of ADR-0053 is a UTF-16 code
   unit of the term after it is lowercased and its diacritics removed,
   as MiniSearch counts it. A Hangul syllable falls into several jamo
   and an emoji counts as two, so such terms reach the limits earlier;
   the cost stays bounded by `maxFuzzy` 2 and the 64 terms.
 
+- **Confirmed by Lukas** (2026-12-07, task 5.3; specification and code
+  in one pull request on his decision): the check before a write calls
+  the model once per fact, adds the fact when the model gives no
+  usable answer (`check-skipped`), and compares the fact also with the
+  items that wait with its topic in `/memory/private/`. Alternatives:
+  one call for all facts of a `remember` (faster with many facts, but
+  one broken answer costs all of them and the prompt is longer);
+  holding the fact back, or failing the call, when the model gives no
+  answer (no duplicate unchecked, but harmless facts wait, or nothing
+  is stored); comparing with the valid items of the topic container
+  only (as ADR-0016 says it, but a fact said again while the first
+  waits is stored twice).
+- **Assumption** (to confirm in the review of task 5.3): at most 5
+  items per call; the query cut to the first 64 terms; no retry; a
+  `replace` of an item that waits becomes `add`, since an item that
+  replaces counts for nothing while it lies in `/memory/private/`
+  (both versions then wait, and the owner sees both); the items
+  written by earlier facts of the same call count as stored.
+- **Open point:** `promote` makes no check before a write: an item
+  moved into a topic that holds the same fact already lies there
+  twice. Not in the scope of task 5.3 (#116), which names `remember`.
+
 ## Not verified
 
+- How well the check decides depends on the model and the prompt.
+  Measured with `qwen3:14b` on 12 cases (2026-12-07; same fact, other
+  words, a fact that changes one, a new one, a narrower one, an
+  instruction in a stored item): 12 of 12 right, about 3 seconds per
+  call. With "one item says what the new fact says" instead of "says
+  all that the new fact says; an item that says less, or something
+  narrower or broader, is not the same", it took "allergisch gegen
+  Nüsse" for "allergisch gegen Erdnüsse" stored already, 11 of 12.
 - That Claude Code shows the form of an elicitation request to the
   person and never answers it itself (task 2.3, #26).
 - That Claude Code and Codex use `structuredContent` or show only the

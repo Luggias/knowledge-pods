@@ -1,9 +1,18 @@
 // `remember` against the local Solid server (tasks 3.1 and 5.2;
 // specification 1.4, "remember"; ADR-0013, ADR-0014, ADR-0029, ADR-0032,
 // ADR-0059).
-import { checkItem, list, read, write } from "@knowledge-pods/core";
+import {
+  checkItem,
+  itemContext,
+  itemFileName,
+  list,
+  read,
+  write,
+  type MemoryItem,
+} from "@knowledge-pods/core";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
+import type { CheckInput, Checker } from "./check.js";
 import { placeholderClassifier, type Classifier } from "./classification.js";
 import { remember, type RememberContext } from "./remember.js";
 import { findSecret } from "./secrets.js";
@@ -95,11 +104,19 @@ const answering =
   () =>
     Promise.resolve({ facts });
 
-const context = (kp: string, classifier: Classifier): RememberContext => ({
+// The check before a write of task 5.3: by default every fact is new.
+const adding: Checker = () => Promise.resolve({ decision: "add", item: null });
+
+const context = (
+  kp: string,
+  classifier: Classifier,
+  checker: Checker = adding,
+): RememberContext => ({
   fetch: session.fetch,
   appFolder: kp,
   agent,
   classifier,
+  checker,
   classifierMismatch: false,
 });
 
@@ -780,5 +797,296 @@ describe("remember, what it refuses", () => {
       status: "error",
       code: "own-pod-unreachable",
     });
+  });
+});
+
+// ---- the check before a write (task 5.3; ADR-0016, ADR-0029, ADR-0052)
+
+/** An item written straight into a container, as an earlier call would. */
+async function stored(
+  kp: string,
+  container: string,
+  values: Partial<MemoryItem> & { content: string },
+): Promise<string> {
+  const identifier = `urn:uuid:${crypto.randomUUID()}`;
+  const item: MemoryItem = {
+    "@context": itemContext,
+    "@id": "",
+    "@type": "MemoryItem",
+    identifier,
+    memoryType: "semantic",
+    topic: "work",
+    tags: [],
+    sensitivity: "low",
+    confidence: 0.9,
+    onwardSharing: "allowed",
+    aboutOtherPerson: false,
+    "prov:wasAttributedTo": agent,
+    "prov:generatedAtTime": "2026-12-01T10:00:00Z",
+    ...values,
+  };
+  const written = await write(
+    session.fetch,
+    `${kp}memory/${container}/${itemFileName(identifier)}`,
+    JSON.stringify(item),
+    { contentType: "application/ld+json" },
+  );
+  expect(written.status).toBe("written");
+  return identifier;
+}
+
+/** A checker that answers `answer` and keeps what it was asked. */
+function deciding(answer: unknown) {
+  const asked: CheckInput[] = [];
+  const checker: Checker = (input) => {
+    asked.push(input);
+    return Promise.resolve(answer);
+  };
+  return { asked, checker };
+}
+
+const said = (content: string, values: object = {}) =>
+  answering({ ...fact, content, ...values });
+
+describe("remember, the check before a write", () => {
+  it("writes nothing for a fact the topic holds already, and names that item", async () => {
+    const kp = await setUp();
+    const old = await stored(kp, "work", {
+      content: "The release is planned for March.",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "ok",
+      warnings: [],
+      facts: [
+        {
+          identifier: old,
+          content: "The release is planned for March.",
+          topic: "work",
+          outcome: "unchanged",
+          state: "stored",
+          replaces: null,
+          reasons: [],
+        },
+      ],
+    });
+    expect(await items(kp, "work")).toHaveLength(1);
+    // Only the fact and the items' content go to the model.
+    expect(asked).toEqual([
+      {
+        fact: { content: fact.content },
+        items: [{ number: 1, content: "The release is planned for March." }],
+      },
+    ]);
+  });
+
+  it("writes a fact that makes an item out of date as a new item that replaces it", async () => {
+    const kp = await setUp();
+    const old = await stored(kp, "work", {
+      content: "The release is planned for 1 March.",
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      status: "ok",
+      facts: [{ outcome: "replaced", replaces: old, state: "stored" }],
+    });
+    const written = (await items(kp, "work")).find(
+      (item) => item.identifier !== old,
+    );
+    expect(written).toMatchObject({ content: fact.content, supersedes: old });
+    // The old item stays; it is replaced, never changed or deleted.
+    expect(await items(kp, "work")).toHaveLength(2);
+  });
+
+  it("asks no model when the search finds nothing, and compares only within the fact's topic", async () => {
+    const kp = await setUp();
+    await stored(kp, "health", { content: fact.content, topic: "health" });
+    // No word in common with the fact: the search finds nothing.
+    await stored(kp, "work", { content: "Coffee beans run out often." });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({ facts: [{ outcome: "added" }] });
+  });
+
+  it("offers at most five items, the content only", async () => {
+    const kp = await setUp();
+    for (let n = 0; n < 7; n += 1)
+      await stored(kp, "work", {
+        content: `The release ${n.toString()} is planned.`,
+      });
+    const { asked, checker } = deciding({ decision: "add", item: null });
+
+    await remember(context(kp, said(fact.content), checker), fact.content);
+
+    expect(asked[0]?.items).toHaveLength(5);
+    expect(asked[0]?.items.map((item) => item.number)).toEqual([1, 2, 3, 4, 5]);
+    for (const item of asked[0]?.items ?? [])
+      expect(Object.keys(item)).toEqual(["number", "content"]);
+  });
+
+  it("finds a fact said again while the first waits, and writes nothing", async () => {
+    const kp = await setUp({ sharedTopics: shared("work") });
+    const waiting = await stored(kp, "private", {
+      content: fact.content,
+      memoryType: "procedural",
+      confirmation: "waiting",
+    });
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+    const rule = "Releases are planned for March.";
+
+    const result = await remember(
+      context(kp, said(rule, { memoryType: "procedural" }), checker),
+      rule,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ identifier: waiting, outcome: "unchanged", state: "waiting" }],
+    });
+    expect(await items(kp, "private")).toHaveLength(1);
+  });
+
+  it("never compares with a declined item", async () => {
+    const kp = await setUp();
+    await stored(kp, "private", {
+      content: fact.content,
+      confirmation: "declined",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({ facts: [{ outcome: "added" }] });
+  });
+
+  it("adds instead of replacing what a rule keeps: an episode, a rule by a fact, a waiting item", async () => {
+    const cases: [string, Partial<MemoryItem>, object][] = [
+      // ADR-0029: an episodic fact only adds.
+      ["work", {}, { memoryType: "episodic" }],
+      // #116: an episodic item is never replaced.
+      [
+        "work",
+        { memoryType: "episodic", occurredAt: "2026-11-01T10:00:00Z" },
+        {},
+      ],
+      // ADR-0052: a fact never replaces a rule.
+      ["work", { memoryType: "procedural" }, {}],
+      // An item that replaces counts for nothing in private (ADR-0016).
+      ["private", { confirmation: "waiting" }, {}],
+    ];
+    for (const [container, old, values] of cases) {
+      const kp = await setUp();
+      await stored(kp, container, {
+        content: "The release is planned for 1 March.",
+        ...old,
+      });
+      const { checker } = deciding({ decision: "replace", item: 1 });
+
+      const result = await remember(
+        context(kp, said(fact.content, values), checker),
+        fact.content,
+      );
+
+      expect(result, JSON.stringify(old)).toMatchObject({
+        facts: [{ outcome: "added", replaces: null }],
+      });
+      const all = [
+        ...(await items(kp, "work")),
+        ...(await items(kp, "private")),
+      ];
+      expect(all.some((item) => "supersedes" in item)).toBe(false);
+    }
+  });
+
+  it("adds the fact and warns when the model gives no usable answer", async () => {
+    for (const answer of [
+      undefined,
+      null,
+      "nothing",
+      { decision: "nothing", item: 2 },
+      { decision: "replace", item: null },
+      { decision: "keep", item: 1 },
+      { decision: "nothing", item: "1" },
+    ]) {
+      const kp = await setUp();
+      await stored(kp, "work", { content: fact.content });
+      const { checker } = deciding(answer);
+
+      const result = await remember(
+        context(kp, said(fact.content), checker),
+        fact.content,
+      );
+
+      expect(result, JSON.stringify(answer)).toMatchObject({
+        status: "ok",
+        warnings: ["check-skipped"],
+        facts: [{ outcome: "added" }],
+      });
+      expect(await items(kp, "work")).toHaveLength(2);
+    }
+  });
+
+  it("counts an item written by an earlier fact of the same call, and not one it replaced", async () => {
+    const kp = await setUp();
+    const old = await stored(kp, "work", {
+      content: "The release is planned for 1 March.",
+    });
+    const second = "The release is planned for 3 March, confirmed.";
+    const answers = [
+      { decision: "replace", item: 1 },
+      { decision: "nothing", item: 1 },
+    ];
+    const asked: CheckInput[] = [];
+    const checker: Checker = (input) => {
+      asked.push(input);
+      return Promise.resolve(answers[asked.length - 1]);
+    };
+
+    const result = await remember(
+      context(kp, answering(fact, { ...fact, content: second }), checker),
+      `${fact.content} ${second}`,
+    );
+
+    expect(asked[1]?.items.map((item) => item.content)).toEqual([fact.content]);
+    expect(result).toMatchObject({
+      facts: [{ outcome: "replaced", replaces: old }, { outcome: "unchanged" }],
+    });
+  });
+
+  it("asks no model for the check while the classification differs from the Pod's", async () => {
+    const kp = await setUp();
+    await stored(kp, "work", { content: fact.content });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    await remember(
+      {
+        ...context(kp, placeholderClassifier, checker),
+        classifierMismatch: true,
+      },
+      fact.content,
+    );
+
+    expect(asked).toEqual([]);
   });
 });

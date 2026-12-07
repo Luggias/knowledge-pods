@@ -11,6 +11,7 @@
 import { list, read, remove } from "@knowledge-pods/core";
 import {
   remember,
+  type Checker,
   type Classifier,
   type RememberedFact,
 } from "@knowledge-pods/memory";
@@ -78,6 +79,8 @@ export interface Stand {
   passwords: Record<string, string>;
   /** Classifies the prepared memories, as the memory server would. */
   classifier: Classifier;
+  /** The check before a write of the memory server (task 5.3). */
+  checker: Checker;
   /**
    * The ids of the client credentials that are the stand's own, by Pod
    * name: the two laptops' after `kp setup`. A reset deletes every
@@ -585,6 +588,7 @@ async function resetPerson(
             appFolder: kp,
             agent: agentOf(stand, person),
             classifier: stand.classifier,
+            checker: stand.checker,
             // Set-up wrote the same endpoint and model into the Pod.
             classifierMismatch: false,
           },

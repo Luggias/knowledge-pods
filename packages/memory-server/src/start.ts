@@ -4,6 +4,7 @@
 // server with the model of task 5.2 as its classifier (ADR-0056).
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
+  modelChecker,
   modelClassifier,
   promote,
   readPreferences,
@@ -124,13 +125,17 @@ async function afterSignIn(
     local.model !== pod.model;
   // Built from the values of this machine; while they differ from the
   // Pod's, `remember` calls no model (option A), so it is never called.
-  const classifier = modelClassifier({
+  const model = {
     endpoint: local.endpoint ?? "",
     model: local.model ?? "",
     key: call?.key,
     fetch: call?.fetch ?? globalThis.fetch,
     ...(log === undefined ? {} : { log }),
-  });
+  };
+  const classifier = modelClassifier(model);
+  // The check before a write calls the same endpoint and model (task
+  // 5.3), and like the classifier only while the Pod agrees.
+  const checker = modelChecker(model);
 
   // The calls still running, so that a shutdown on the end of standard
   // input can wait for them.
@@ -172,6 +177,7 @@ async function afterSignIn(
             appFolder,
             agent: session.webId,
             classifier,
+            checker,
             classifierMismatch,
           },
           content,
