@@ -158,6 +158,38 @@ describe("checkSourceEntry", () => {
       ),
     ).toBeNull();
   });
+
+  it("refuses a second entry with the same handle, so that recall never names two people alike (ADR-0073)", () => {
+    const jonas = {
+      owner: "https://other.example/jonas/profile/card#me",
+      pod: "https://other.example/jonas/",
+    };
+    expect(
+      checkSourceEntry({ ...jonas, handle: "amelia" }, own, [
+        { ...amelia, handle: "amelia" },
+      ]),
+    ).toBe("a second entry with the same handle");
+    expect(
+      checkSourceEntry({ ...jonas, handle: "jonas" }, own, [
+        { ...amelia, handle: "amelia" },
+      ]),
+    ).toBeNull();
+    // Without a handle on either side, nothing is the same.
+    expect(checkSourceEntry(jonas, own, [amelia])).toBeNull();
+    expect(
+      parseSourceList(
+        sourceListTurtle([
+          { ...amelia, handle: "amelia" },
+          { ...jonas, handle: "amelia" },
+        ]),
+        doc,
+        own,
+      ),
+    ).toEqual({
+      status: "unusable",
+      reason: "a second entry with the same handle",
+    });
+  });
 });
 
 describe("parseSourceList and sourceListTurtle", () => {

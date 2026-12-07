@@ -136,6 +136,9 @@ export function checkSourceEntry(
       otherPerson.hash === person.hash
     )
       return "a second entry for the same WebID";
+    // `recall` names the person by the handle (ADR-0073).
+    if (entry.handle !== undefined && entry.handle === other.handle)
+      return "a second entry with the same handle";
     if (inside(root, otherRoot) || inside(otherRoot, root))
       return "the Pod lies inside or around another entry's Pod";
   }
