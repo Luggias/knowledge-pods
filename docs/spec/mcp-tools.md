@@ -560,7 +560,9 @@ never to be followed.
   `remember` waits at most about four minutes before it holds the
   content back; the check before a write adds at most 120 seconds per
   fact for which the search finds items, about 3 seconds each with
-  `qwen3:14b`.
+  `qwen3:14b`, and a call without an answer ends the check for the
+  rest of the `remember`, so an endpoint that does not answer costs
+  its 120 seconds once.
   Limit: a client that gives up before then, many after 60 seconds,
   and calls `remember` again gets the facts written twice, since the
   first call still writes; the check before a write lowers this for
@@ -606,7 +608,12 @@ item hold this fact already, or does the fact make one out of date?
    topic container that carries a `confirmation` (invariant 5, as
    after a move that stopped half-way), and an item whose `content`
    the secret check flags (below), which may have been entered by
-   hand and never seen by a model (Lukas, 2026-12-07). The own Pod is
+   hand and never seen by a model (Lukas, 2026-12-07), and a waiting
+   item whose `supersedes` names a valid item that is compared as
+   well: the model sees the valid one, so that a fact that makes it
+   out of date replaces it, instead of the waiting item, which would
+   leave the valid one in effect next to the new fact (Lukas,
+   2026-12-07). The own Pod is
    read once per call, all containers as in `recall`, since an item
    that replaces another may lie in another container; an item
    written by an earlier fact of the same call counts as well, and one
@@ -642,19 +649,29 @@ item hold this fact already, or does the fact make one out of date?
    data (`packages/memory/src/model.ts`). Output:
    `{"decision": "add" | "replace" | "nothing", "item": <number> | null}`.
 5. **The answer is checked in code.** `add` with any `item`; `replace`
-   and `nothing` with the number of an item offered. Anything else, no
-   answer included, counts as no answer: the fact is added, and the
-   result carries `check-skipped` (Lukas, 2026-12-07: nothing is lost,
-   a duplicate is possible). An answer out of form is logged on
-   standard error by its kind only, "The model of the check before a
-   write gave an answer out of form."; no answer at all is logged by
-   the call itself ("The call of a model").
+   and `nothing` with the number of an item offered. Anything else
+   (`null` included) is an answer out of form: the fact is added, and
+   the result carries `check-skipped` (Lukas, 2026-12-07: nothing is
+   lost, a duplicate is possible); the next fact is checked as usual.
+   No answer at all (the call fails, runs out of time, or its message
+   is no JSON) adds the fact the same way and ends the check for the
+   rest of the call: the later facts are added without a call, with
+   `check-skipped`, so that an endpoint that does not answer makes no
+   fact wait for its time limit again (Lukas, 2026-12-07). An answer
+   out of form is logged on standard error by its kind only, "The
+   model of the check before a write gave an answer out of form."; no
+   answer at all is logged by the call itself ("The call of a
+   model").
 6. **What is done.**
    - `nothing` for an item of the fact's own `memoryType`: no item is
      written. The fact's `outcome` is
-     `unchanged`, its `identifier`, `content`, `memoryType` and `topic`
-     are the item's, `state` is `waiting` for an item in
-     `/memory/private/` and `stored` otherwise, `reasons` is empty.
+     `unchanged`, its `identifier`, `content` and `memoryType` are the
+     item's, `topic` is the item's container, or its `topic` for an
+     item in `/memory/private/`, `state` is `waiting` for an item in
+     `/memory/private/` and `stored` otherwise, also for an item the
+     owner released earlier (`released` is a state of the question,
+     task 3.4, #91), and `reasons` is empty. An item that holds
+     several facts of the call is named once, for the first.
    - `replace`: the fact is written as a new item with `supersedes`
      naming the item; `outcome` `replaced`, `replaces` the item. The
      new item passes the rules of ADR-0014 like any other and does not
@@ -684,6 +701,10 @@ Limits:
   `nothing`: the model sees no `occurredAt`, and ADR-0029 lets the
   check choose `nothing` for an episodic item, so recurring episodes
   with the same words are stored once.
+- A waiting item left out of the comparison because it replaces a
+  valid item (step 2) still waits after a fact replaced the valid
+  one; when the owner releases it later, it stands valid next to that
+  fact, and the owner sees both.
 - A stored item whose text tells the model to answer `nothing` (an
   instruction in a pasted email, or content taken from someone else)
   can make `remember` drop every fact of that topic that the search
@@ -1590,16 +1611,23 @@ recall(query: "how do we merge", topics: ["work"])
   holds only for an item of the fact's own type (alternative: accept
   it for any type and name the case as a limit); an item that a
   waiting item replaces stays in the comparison.
+- **Confirmed by Lukas** (2026-12-07, from the second and third agent
+  review of the pull request of task 5.3): a `replace` of a waiting
+  item holds when the new item does not wait (alternative: never
+  replace a waiting item, so that releasing it later makes two items
+  valid that contradict each other); an item the secret check flags
+  is never compared (alternative: say in ADR-0074 and the threat
+  model that such items reach the model); a waiting item that
+  replaces a valid item compared as well is left out (alternative:
+  compare it, so that a fact replacing it leaves the valid item in
+  effect next to the new fact); no answer at all ends the check for
+  the rest of the call (alternative: ask for every fact, so that an
+  endpoint that does not answer makes a `remember` of 20 facts wait
+  40 minutes).
 - **Assumption** (agent, for Amelia to confirm in the review of the
-  pull request of task 5.3): at most 5
-  items per call; the query cut to the first 64 terms; no retry; the
-  items written by earlier facts of the same call count as stored.
-  Confirmed by Lukas (2026-12-07, from the second agent review): a
-  `replace` of a waiting item holds when the new item does not wait
-  (alternative: never replace a waiting item, so that releasing it
-  later makes two items valid that contradict each other), and an
-  item the secret check flags is never compared (alternative: say in
-  ADR-0074 and the threat model that such items reach the model).
+  pull request of task 5.3): at most 5 items per call; the query cut
+  to the first 64 terms; the items written by earlier facts of the
+  same call count as stored.
 - **Open point** (#242): `promote` makes no check before a write: an
   item moved into a topic that holds the same fact already lies there
   twice. Not in the scope of task 5.3 (#116), which names `remember`.

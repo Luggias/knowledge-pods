@@ -14,7 +14,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
-import { modelChecker, modelClassifier } from "@knowledge-pods/memory";
+import { modelClassifier } from "@knowledge-pods/memory";
 import { prepared, type Stand } from "./stand.ts";
 
 /** The Solid server's data folder, outside the repository. */
@@ -119,10 +119,6 @@ export function theStand(): Stand {
     // The documented setup (ADR-0056), called without any session, as
     // the memory server calls it: the model never sees a Solid token.
     classifier: modelClassifier({
-      ...prepared.classification,
-      fetch: globalThis.fetch,
-    }),
-    checker: modelChecker({
       ...prepared.classification,
       fetch: globalThis.fetch,
     }),

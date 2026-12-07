@@ -23,7 +23,7 @@ import {
   type MemoryItem,
   type Refusal,
 } from "@knowledge-pods/core";
-import { check as compare, comparable, type Checker } from "./check.js";
+import { check as compare, candidates, type Checker } from "./check.js";
 import {
   cautiousFact,
   classify,
@@ -345,6 +345,11 @@ export async function remember(
   // content is held back whole (no topic list, `classifier-mismatch`).
   let own: ContainedItem[] | null = null;
   let ownUnreadable = false;
+  // A model that gave no answer at all is not asked again in this call:
+  // each fact would wait for its time limit (specification 1.4).
+  let unanswered = false;
+  // An item held already is named once, however many facts it holds.
+  const named = new Set<string>();
   const checkSkipped = () => {
     if (!warnings.includes("check-skipped")) warnings.push("check-skipped");
   };
@@ -370,21 +375,24 @@ export async function remember(
           ownUnreadable = true;
         }
       }
-      if (own === null) checkSkipped();
+      if (own === null || unanswered) checkSkipped();
       else {
         const result = await compare(
           context.checker,
           fact,
-          own.filter((entry) => comparable(entry, topic)),
+          candidates(own, topic),
           context.log,
         );
         if (result.outcome === "unchanged") {
           const { item, container } = result.item;
+          if (named.has(item.identifier)) continue;
+          named.add(item.identifier);
           written.push({
             identifier: item.identifier,
             content: item.content,
             memoryType: item.memoryType,
-            topic: item.topic ?? topic,
+            // A waiting item names its topic; any other one is in it.
+            topic: container === "private" ? (item.topic ?? topic) : container,
             outcome: "unchanged",
             state: container === "private" ? "waiting" : "stored",
             replaces: null,
@@ -395,7 +403,10 @@ export async function remember(
           continue;
         }
         if (result.outcome === "replaced") replaces = result.item;
-        else if (result.skipped) checkSkipped();
+        else if (result.skipped !== null) {
+          checkSkipped();
+          if (result.skipped === "no-answer") unanswered = true;
+        }
       }
     }
     // Only `remember` sets it, with the reason of the check (ADR-0059).

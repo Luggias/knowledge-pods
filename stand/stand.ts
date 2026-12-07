@@ -79,8 +79,6 @@ export interface Stand {
   passwords: Record<string, string>;
   /** Classifies the prepared memories, as the memory server would. */
   classifier: Classifier;
-  /** The check before a write of the memory server (task 5.3). */
-  checker: Checker;
   /**
    * The ids of the client credentials that are the stand's own, by Pod
    * name: the two laptops' after `kp setup`. A reset deletes every
@@ -121,6 +119,14 @@ confidence_threshold: 0.7
 always_ask:${prepared.alwaysAsk.map((topic) => `\n  - ${topic}`).join("")}
 ---
 ${privacyTemplateBody}`;
+
+/**
+ * The check before a write (task 5.3) without a model: a reset stores
+ * the prepared memories into a Pod whose items it just removed, so a
+ * model call would only cost time and could drop one.
+ */
+export const adding: Checker = () =>
+  Promise.resolve({ decision: "add", item: null });
 
 // ------------------------------------------------------------ accounts
 
@@ -588,7 +594,7 @@ async function resetPerson(
             appFolder: kp,
             agent: agentOf(stand, person),
             classifier: stand.classifier,
-            checker: stand.checker,
+            checker: adding,
             // Set-up wrote the same endpoint and model into the Pod.
             classifierMismatch: false,
           },
@@ -613,7 +619,7 @@ export async function reset(stand: Stand): Promise<ResetReport[]> {
   for (const person of prepared.people) {
     const report = await resetPerson(stand, person);
     stand.report(
-      `Reset ${report.pod}: ${report.sharesRemoved.toString()} grants, ${report.memoriesRemoved.toString()} memories and ${report.credentialsRemoved.toString()} client credentials removed, ${report.stored.filter((fact) => fact.outcome !== "unchanged").length.toString()} memories stored.`,
+      `Reset ${report.pod}: ${report.sharesRemoved.toString()} grants, ${report.memoriesRemoved.toString()} memories and ${report.credentialsRemoved.toString()} client credentials removed, ${report.stored.length.toString()} memories stored.`,
     );
     reports.push(report);
   }

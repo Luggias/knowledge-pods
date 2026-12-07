@@ -15,6 +15,7 @@ import {
   topicRemoveCommand,
 } from "@knowledge-pods/owner-tool";
 import {
+  adding,
   asAgent,
   asPerson,
   check,
@@ -71,8 +72,6 @@ const stand: Stand = {
     prepared.people.map((p) => [p.pod, `test-only-${p.pod}`]),
   ),
   classifier: modelClassifier({ ...prepared.classification, fetch: classify }),
-  // Every fact is new: the check before a write needs no model here.
-  checker: () => Promise.resolve({ decision: "add", item: null }),
   report: () => {},
 };
 
@@ -109,7 +108,7 @@ test("a reset after a visitor leaves the prepared state and the check passes", a
           appFolder: richardsPod,
           agent: agentWebId(richardsPod, "default"),
           classifier: stand.classifier,
-          checker: stand.checker,
+          checker: adding,
           classifierMismatch: false,
         },
         content,

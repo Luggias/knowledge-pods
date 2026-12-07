@@ -91,7 +91,7 @@ These are accepted limits. Each is stated in the ADR named.
 | The model provider of the reader | What a reader recalls is sent to the provider of the reader's harness | ADR-0012 |
 | A hosted classification provider the user chooses | It receives what the classification is given (memory content, similar items, the topic list) and may keep it; the documented setup is local | ADR-0056 |
 | The check before a write sends stored items to the model of the classification | It receives the content of up to five own items per fact, valid or waiting (ADR-0074, proposed), also items no model saw before: entered or edited by hand, held back under a mismatch, or stored before the endpoint was changed; an item the secret check flags is never sent | ADR-0016, ADR-0056 |
-| A stored item steers the check before a write | Text in an item can make the model answer `nothing`, so facts of that topic are not stored; replacing a rule, an episode or another topic's item is refused in code, and the agent is told which item holds the fact | ADR-0016; specification 1.4 |
+| A stored item steers the check before a write | Text in an item can make the model answer `nothing`, so facts of that topic are not stored; replacing a rule, an episode or another topic's item is refused in code, and the agent is told which item holds the fact | ADR-0016, ADR-0074 (proposed, Limits); specification 1.4 |
 | Third parties an owner writes about | Rule 4 asks the owner; the third party's own rules never apply | ADR-0014 |
 | An owner who changes access with another Solid client | No review, derived documents wrong until the owner tool runs | ADR-0009, ADR-0014 |
 | Anyone who copies an agent's secret | It does not expire until deleted; it cannot change access | ADR-0008 |

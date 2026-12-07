@@ -1290,4 +1290,115 @@ describe("remember, the check before a write", () => {
 
     expect(asked).toEqual([]);
   });
+
+  it("compares the valid item, not a waiting one that would replace it", async () => {
+    // Replacing the waiting item would leave the valid one in effect
+    // next to the new fact (ADR-0074).
+    const kp = await setUp();
+    const valid = await stored(kp, "work", {
+      content: "The release is planned for 1 March.",
+    });
+    await stored(kp, "private", {
+      content: "The release is planned for 2 March.",
+      confirmation: "waiting",
+      supersedes: valid,
+    });
+    const { asked, checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(asked[0]?.items.map((item) => item.content)).toEqual([
+      "The release is planned for 1 March.",
+    ]);
+    expect(result).toMatchObject({
+      facts: [{ outcome: "replaced", replaces: valid, state: "stored" }],
+    });
+  });
+
+  it("asks the model once when it gives no answer, and skips the check for the other facts", async () => {
+    for (const checker of [
+      () => Promise.resolve(undefined),
+      () => Promise.reject(new Error("no answer")),
+    ] as Checker[]) {
+      const kp = await setUp();
+      await stored(kp, "work", { content: fact.content });
+      const second = "The release is planned for 3 March, as said.";
+      let calls = 0;
+      const counting: Checker = (input) => {
+        calls += 1;
+        return checker(input);
+      };
+
+      const result = await remember(
+        context(kp, answering(fact, { ...fact, content: second }), counting),
+        `${fact.content} ${second}`,
+      );
+
+      expect(calls).toBe(1);
+      expect(result).toMatchObject({
+        status: "ok",
+        warnings: ["check-skipped"],
+        facts: [{ outcome: "added" }, { outcome: "added" }],
+      });
+    }
+  });
+
+  it("still asks for every fact after an answer out of form", async () => {
+    const kp = await setUp();
+    await stored(kp, "work", { content: fact.content });
+    const second = "The release is planned for 3 March, as said.";
+    const { asked, checker } = deciding({ decision: "maybe" });
+
+    const result = await remember(
+      context(kp, answering(fact, { ...fact, content: second }), checker),
+      `${fact.content} ${second}`,
+    );
+
+    expect(asked).toHaveLength(2);
+    expect(result).toMatchObject({ warnings: ["check-skipped"] });
+  });
+
+  it("names the container's topic for an item held already, and names it once", async () => {
+    const kp = await setUp();
+    // Entered by hand with a topic that is not its container's.
+    const old = await stored(kp, "work", {
+      content: fact.content,
+      topic: "health",
+    });
+    const second = "The release is planned for 3 March, as said.";
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      context(kp, answering(fact, { ...fact, content: second }), checker),
+      `${fact.content} ${second}`,
+    );
+
+    expect(result).toMatchObject({
+      status: "ok",
+      facts: [{ identifier: old, outcome: "unchanged", topic: "work" }],
+    });
+    if (result.status === "ok") expect(result.facts).toHaveLength(1);
+  });
+
+  it("logs a null answer as out of form", async () => {
+    const kp = await setUp();
+    await stored(kp, "work", { content: fact.content });
+    const lines: string[] = [];
+    const { checker } = deciding(null);
+
+    await remember(
+      {
+        ...context(kp, said(fact.content), checker),
+        log: (line) => lines.push(line),
+      },
+      fact.content,
+    );
+
+    expect(lines).toEqual([
+      "The model of the check before a write gave an answer out of form.",
+    ]);
+  });
 });

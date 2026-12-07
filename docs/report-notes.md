@@ -1133,9 +1133,10 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   items that wait with that topic in `private`) and lets the model say
   add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
   are applied in code after the answer: an episodic fact or item is
-  never replaced, a fact never replaces a rule, a waiting item is never
-  replaced. Without a usable answer the fact is added with the warning
-  `check-skipped`, so the call never fails because of the check. Lukas
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
   chose on 2026-12-07 one call per fact, adding on no answer, and
   comparing with valid and waiting items; he also decided to write the
   specification and the code in one pull request, so the readiness
@@ -1158,4 +1159,12 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   date, and that the check sends items to the model that no model saw
   before (entered by hand, for example); Lukas chose that a waiting
   item is replaced by an item that does not wait, and that an item
-  the secret check flags is never compared.
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).

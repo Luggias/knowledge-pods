@@ -47,14 +47,27 @@ treated:
   new item waits as well
 - B. Never replaced; the fact is added
 
+Which items are kept out of the comparison:
+
+- C. An item whose content the secret check flags
+- D. None; the ADR and the threat model say that such items reach the
+  model
+
+- E. A waiting item that replaces a valid item compared as well
+- F. None; such a waiting item is compared like any other
+
 ## Decision outcome
 
 Chosen option: "Option 1", decided by Lukas (2026-12-07, task 5.3:
 "Gültige + wartende"), because it is the only one under which a fact
-said again while the first waits is found; and "Option A", decided by
+said again while the first waits is found; "Option A", decided by
 Lukas the same day from the agent review, because under Option B an
 item the owner releases later stands valid next to the fact that made
-it out of date.
+it out of date; "Option C", decided by Lukas the same day, because an
+item entered by hand may hold what no model was ever meant to see;
+and "Option E", decided by Lukas the same day, because under Option F
+a fact that replaces the waiting item leaves the valid item it was
+meant to replace in effect next to the new fact.
 
 ADR-0016's rule "For every fact, after classifying it (ADR-0013),
 `remember` looks for valid items in the same topic container of the
@@ -76,6 +89,9 @@ items that wait for confirmation with that topic in
 - An item whose content the secret check flags (ADR-0032) is never
   compared: it may have been entered by hand and never seen by a
   model.
+- A waiting item whose `supersedes` names a valid item that is
+  compared as well is left out: the model sees the valid item, and a
+  fact that makes it out of date replaces it.
 
 ### Consequences
 
@@ -99,6 +115,14 @@ items that wait for confirmation with that topic in
 - A fact said again that makes a waiting item out of date, and waits
   itself, is added, not linked: both wait, and the owner chooses.
 - An item that waits without a topic (ADR-0045) is never compared.
+- A waiting item left out under Option E still waits after a fact
+  replaced the valid item; released later, it stands valid next to
+  that fact, and the owner sees both.
+- A stored item whose text tells the model to answer `nothing` (an
+  instruction in a pasted email, for example) can make `remember`
+  drop the facts of that topic the search finds it for. The rules on
+  replacing hold in code, and the agent is told which item holds the
+  fact (threat model).
 
 ### Open points
 
@@ -135,11 +159,41 @@ items that wait for confirmation with that topic in
   contradict each other are valid in the topic ("I have a dog." and
   "I no longer have a dog.").
 
+### Option C: an item the secret check flags is kept out
+
+- Good: a secret entered or edited by hand never reaches the model of
+  the check.
+- Bad: such an item is never found, so a fact said again next to it
+  is stored twice; and the check finds only what its patterns know,
+  so other private content still reaches the model.
+
+### Option D: no item is kept out
+
+- Good: every item can be found; one rule fewer.
+- Bad: a secret entered by hand goes to the endpoint, which may not
+  be on this machine (ADR-0056); the ADR and the threat model would
+  have to say so.
+
+### Option E: a waiting item that replaces a compared valid item is left out
+
+- Good: a fact that makes the valid item out of date replaces it, so
+  only the new fact is valid.
+- Bad: the waiting item stays waiting; released later, it is valid
+  next to the new fact (Limits).
+
+### Option F: such a waiting item is compared like any other
+
+- Good: no rule of its own; the model sees everything that waits.
+- Bad: when the model picks the waiting item, the new fact replaces
+  it, and the valid item it was meant to replace stays in effect next
+  to the new fact.
+
 ## Links
 
 - ADR-0016 (amended: which items the check before a write compares a
   fact with)
 - ADR-0014, ADR-0015 (why an item waits), ADR-0045 (an item without a
-  topic), ADR-0056 (the endpoint of the check)
+  topic), ADR-0032 (the secret check), ADR-0056 (the endpoint of the
+  check)
 - Specification 1.4, "The check before a write"
 - Issue #116 (task 5.3)
