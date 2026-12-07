@@ -28,8 +28,9 @@ Pods of others in a source list), accepted 2026-12-05.
 
 Proposed, not accepted: ADR-0062 (the chat's start values), ADR-0063
 (`kp app`, and what a command does in the app, where it has no
-terminal), ADR-0066 (`speech.endpoint`) and ADR-0070 (`kp item edit`,
-which amends ADR-0016). Every row and sentence that rests on one of
+terminal), ADR-0066 (`speech.endpoint`), ADR-0070 (`kp item edit`,
+which amends ADR-0016) and ADR-0073 (`kp contact add` writes the
+handle into the source list). Every row and sentence that rests on one of
 them says "(proposed, ADR-00nn)" and holds only once that ADR is
 accepted; until then ADR-0016 holds as it stands, and the command line
 has no `kp item edit` and no `kp app`.
@@ -897,7 +898,10 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   with characters no shell reads, since the address is printed in a
   command the owner may run (`default-agent-unclear` otherwise). It
   proposes a handle from the letters and digits the profile's name
-  begins with, and keeps the name on one line, without control
+  begins with, none when they are one of `i`, `me`, `my`, `you`,
+  `your`, `user`, `assistant`, `system`, `ich`, `du`, `nutzer`, which
+  `recall` would print as the person's name (the **proposed**
+  ADR-0073), and keeps the name on one line, without control
   characters, at most 200 characters.
 - **Open point**: how a command other than `kp contact add` and
   `kp contact list` treats an address book not in the form of

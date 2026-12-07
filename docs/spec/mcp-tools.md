@@ -25,6 +25,8 @@ item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
 fact never replaces a rule), ADR-0053 (the tolerance of a search
 term), ADR-0056 (the model of the classification) and ADR-0059 (an
 uncertain classification stored with the item), all accepted.
+Proposed, not accepted: ADR-0073 (`recall` names the person of another
+Pod by the handle; `remember` asks for facts in the first person).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool

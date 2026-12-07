@@ -918,7 +918,12 @@ levels, worked out in ADR-0006:
   (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
   hosted model now learn the handles of the people the owner reads
   from, and lists written before keep the WebID head until `kp contact
-  add` runs again. A lesson for the report: a prompt that works for
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A lesson for the report: a prompt that works for
   the one who writes can mislead the one who reads; the attribution
   has to travel with the shared item, and a field printed into a
   prompt needs the narrowest form that still does the job.

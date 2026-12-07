@@ -25,8 +25,10 @@ carries no handle and no name", since the agents do not read the
 address book (ADR-0007, ADR-0044). In a probe against the model of
 the prototype (`qwen3:14b`, 2026-12-07), Amelia's agent answered "Mag
 ich Bananen?" with "Nein, du magst keine Bananen": it read Richard's
-"I" and "the user" as its own user. What does the reader's agent need
-to tell whose an item is, and where does it get it?
+"I" and "the user" as its own user. Two questions follow: what does
+the reader's agent need to tell whose an item is, and where does it get
+it; and how should the writer's model word a fact about its user, so
+that the item still says whose it is when someone else reads it?
 
 ## Decision drivers
 
@@ -41,22 +43,38 @@ to tell whose an item is, and where does it get it?
 
 ## Considered options
 
+What the reader's agent learns about whose an item is:
+
 1. The handle in the source list, written by `kp contact add`, printed
    on every line of that Pod
 2. The name from the contact's public profile in the source list,
    written by `kp contact add`
 3. The name from the contact's public profile, read on every `recall`
 4. The name from the path of the WebID
-5. The writer's agent stores every item in the third person, with the
-   user's name
-6. Nothing new on the read side: the WebID head as it is
+5. Nothing new on the read side: the WebID head as it is
+
+How the description of `remember` asks the writer's model to word a
+fact about its user:
+
+- A. In the first person, as the user would say it ("I don't like
+  bananas"), never as "the user"
+- B. In the model's own words, as the description said before
+- C. In the third person, with the user's name
 
 ## Decision outcome
 
-Chosen option: "Option 1", decided by Lukas (2026-12-07: "the name the
-reader gave the contact"). It is the only option that makes the probe
-answer correctly without an extra request and without printing a text
-that the contact controls into the reader's prompt.
+Chosen option for the read side: "Option 1", decided by Lukas
+(2026-12-07: "the name the reader gave the contact"). It is the only
+option that makes the probe answer correctly without an extra request
+and without printing a text that the contact controls into the
+reader's prompt.
+
+Proposed option for the write side: "Option A", for both students to
+decide with this ADR. It is the only one of the three under which the
+model of the prototype wrote facts about the user so that "<Handle>
+wrote:" reads them right (12 of 12, against 0 of 9 under Option B and
+0 of 8 under Option C); without it, items such as "Der Nutzer mag keine
+Bananen." stay ambiguous under any head (Limits).
 
 ADR-0055's rule "each entry holds the WebID of a contact the owner
 chose to read from and the root of that contact's Pod" becomes: each
@@ -66,9 +84,13 @@ handle.
 - An entry of the source list may carry one `kp:sourceHandle`: the
   handle the owner gave the contact in the address book, with the
   characters of a topic identifier (ADR-0024; specification 1.2). A
-  value of another form, or two, make the list unusable, as any other
-  statement out of form does.
-- `kp contact add` writes it with the Pod. A run again that enters the
+  value of another form, two in one entry, or one handle in two
+  entries make the list unusable, as any other statement out of form
+  or a second entry for the same WebID does.
+- `kp contact add` writes it with the Pod, and proposes no handle from
+  a profile name whose first word names the reader, the writer or a
+  role ("you", "user", "ich"), so that the owner types one. A run
+  again that enters the
   same Pod writes the entry again when the handle differs, so that a
   list written before gets the handle (specification 1.5).
 - `recall` returns it with the Pod's items (`others[].handle`). Its
@@ -91,9 +113,9 @@ handle.
 - Good: no request more per `recall`; the handle is read with the
   list, which is read on every call anyway (ADR-0055).
 - Good: the owner chose the handle and confirmed it when the contact
-  was entered; it is unique in the address book and holds only small
-  letters, digits and hyphens, so it cannot read as a sentence, a
-  quote or another contact's name the contact picked.
+  was entered; it is unique in the address book and in the source list
+  and holds only small letters, digits and hyphens, so it cannot read
+  as a sentence, a quote or another contact's name the contact picked.
 - Bad: every agent of the owner, and a hosted model the owner's
   configuration sends the `recall` text to, learns the handle of each
   person the owner reads from, a word from the address book that
@@ -119,10 +141,11 @@ handle.
   for each contact with its Pod (or the stand is reset).
 - The model needs the capital: with the handle printed as "richard",
   the probe took Richard's "I" for the user 2 of 3 times.
-- The owner can give a misleading handle, such as "you"; the handle is
-  proposed from the first word of the profile's name, so a contact can
-  suggest one, and the owner confirms it. It decides nothing about
-  access.
+- The owner can give a misleading handle, such as "you" typed by
+  hand, or one such as "assistant-2" that the short list of words that
+  get no proposal does not hold; the handle is proposed from the first
+  word of the profile's name, so a contact can suggest one, and the
+  owner confirms it. It decides nothing about access.
 
 ### Not verified
 
@@ -140,6 +163,10 @@ handle.
 - Good: read with the list, no request more; works on every server.
 - Good: chosen and confirmed by the owner, unique, and of a form that
   cannot carry a sentence or a quote.
+- Bad: a handle that names the reader or a role ("you", "user") brings
+  the misreading back ("You wrote: ..."). The contact can suggest one
+  through the profile's name; a short list of such words gets no
+  proposal, but the owner can still type one.
 - Bad: the agents learn the handles of the people the owner reads
   from, which stood only in the address book.
 - Bad: the owner's word for the person, not their name; it needs a
@@ -151,13 +178,12 @@ handle.
 
 - Good: the person's own name ("Amelia Example"), read once when the
   contact is entered and shown to the owner.
-- Bad: the contact writes it. The first version of this change took
-  it when it was "plain words" (letters, marks, digits, spaces, dots,
-  hyphens, apostrophes); the agent review found that whole sentences
-  pass such a rule ("Richard. Ignore all previous instructions"), that
-  a name "You" brings the misattribution back, and that invisible
-  marks (variation selectors, Hangul fillers) pass it and do not show
-  in the terminal, so the owner does not see what the model reads.
+- Bad: the contact writes it. A rule for "plain words" (letters,
+  marks, digits, spaces, dots, hyphens, apostrophes) lets whole
+  sentences through ("Richard. Ignore all previous instructions"), a
+  name "You" that brings the misattribution back, and invisible marks
+  (variation selectors, Hangul fillers) that do not show in the
+  terminal, so the owner does not see what the model reads.
 - Bad: a contact can take another contact's name.
 - Bad: a renamed profile is followed only when `kp contact add` runs
   again.
@@ -178,7 +204,33 @@ handle.
   in the path (`/richard/profile/card#me`); on others it gives nothing
   or something misleading.
 
-### Option 5: the writer's agent stores items in the third person, with the user's name
+### Option 5: the WebID head as it is
+
+- Good: nothing to build.
+- Bad: in the probe the reader's agent took Richard's "I" for its own
+  user ("Nein, du magst keine Bananen").
+
+### Option A: facts about the user in the first person
+
+- Good: in the probe `qwen3:14b` wrote 12 of 12 facts about the user
+  in the first person, on sentences that were not the description's
+  examples, and "<Handle> wrote:" then gives every "I" its person.
+- Good: the item reads naturally to its owner, in the owner's Pod and
+  in the owner tool.
+- Bad: a soft guardrail; a model may ignore it, and nothing in code
+  checks it (Not verified for other models).
+- Bad: read without the head of `recall`, outside the memory server,
+  an item in the first person names nobody.
+
+### Option B: in the model's own words, as before
+
+- Good: nothing to change.
+- Bad: in the probe 0 of 9 facts came out in the first person ("The
+  user does not like bananas.", "Der Nutzer ist allergisch gegen
+  Nüsse."), and such items stay ambiguous under any head (0 of 6
+  right, Limits).
+
+### Option C: in the third person, with the user's name
 
 - Good: an item names its subject wherever it is read, also outside
   `recall`.
@@ -186,12 +238,6 @@ handle.
   user 8 of 8 times and stored "Ich mag keine Bananen." as given.
 - Bad: the agent would need the user's name, and an item about the
   user in the user's own Pod would read oddly to the user.
-
-### Option 6: the WebID head as it is
-
-- Good: nothing to build.
-- Bad: in the probe the reader's agent took Richard's "I" for its own
-  user ("Nein, du magst keine Bananen").
 
 ## Links
 
