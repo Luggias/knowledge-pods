@@ -468,7 +468,8 @@ owner's agents read from. The memory server reads it on every
   [ kp:sourceOwner <https://server.example/lukas/profile/card#me> ;
     kp:sourcePod <https://server.example/lukas/> ] ,
   [ kp:sourceOwner <https://other.example/amelia/profile/card#me> ;
-    kp:sourcePod <https://other.example/amelia/> ] .
+    kp:sourcePod <https://other.example/amelia/> ;
+    kp:sourceName "Amelia Example" ] .
 ```
 
 - One entry per contact the owner chose to read from and whose Pod
@@ -524,10 +525,21 @@ owner's agents read from. The memory server reads it on every
   that two spellings of one WebID do not pass "at most one entry per
   WebID" and a path such as `/lukas/%2e%2e/amelia/` does
   not pass "names the owner".
-- An entry carries no handle and no name: those stay in the address
-  book, which the agents do not read (ADR-0007). That hides little: a
-  WebID leads to a public profile with the name, so every agent of the
-  owner learns whom the owner reads from (ADR-0055, Consequences).
+- An entry has no field for the handle. It may carry one
+  `kp:sourceName`, the
+  name the owner's agents call the person by in what `recall` returns
+  (the **proposed** ADR-0073; specification 1.4, "recall"): a plain
+  string literal (no language tag, no other datatype) of letters,
+  marks and digits, joined by spaces, dots, hyphens and apostrophes
+  (`'`, `’`), ending with a letter, a mark, a digit or one dot, at
+  most 100 characters. A name of another form, or two names, make the
+  list unusable, as any other statement out of this form does: the
+  name is printed unquoted into the text a model reads, so it must not
+  be able to read as a sentence, a quote or a line of its own. The
+  address book stays unread by the agents (ADR-0007); the name the
+  entry carries is the one the contact's public profile gave, which
+  the WebID leads to anyway (ADR-0055, Consequences), or the handle
+  (specification 1.5, `kp contact add`).
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet, and reads it back. `kp init` does not
   create it: a Pod without contacts has none.

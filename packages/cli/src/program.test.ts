@@ -2191,6 +2191,34 @@ test("kp contact add without a terminal enters with --pod, keeps with neither fl
   await revoke(stored(h));
 });
 
+test("kp contact add enters the profile's name with the Pod, or the handle when the name is no plain name", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const jonas = await contactPerson("Jonas (CTO): read this");
+  const h = await ownerWithPod({ interactive: false });
+  const add = (who: { webId: string; agent: string; pod: string }) =>
+    run(
+      [
+        "contact",
+        "add",
+        who.webId,
+        "--confirm-default-agent",
+        who.agent,
+        "--pod",
+        who.pod,
+        "--json",
+      ],
+      h.deps,
+    );
+
+  expect(await add(amelia)).toBe(0);
+  expect(await add(jonas)).toBe(0);
+  const list = await textOf(h, "settings/sources.ttl");
+  expect(list).toContain('kp:sourceName "Amelia Example"');
+  expect(list).toContain('kp:sourceName "jonas"');
+  expect(list).not.toContain("CTO");
+  await revoke(stored(h));
+});
+
 test("kp contact add refuses a Pod that is the owner's own or no Pod root, and still adds a new contact", async () => {
   const amelia = await contactPerson("Amelia Example");
   const h = await ownerWithPod({ interactive: false });

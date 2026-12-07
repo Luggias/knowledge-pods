@@ -225,6 +225,20 @@ test("a shared topic comes back under others, with owner, author and onwardShari
   expect(output.unreachable).toEqual([]);
 });
 
+test("the name the source list gives a Pod comes back with its items", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+
+  const output = await ok(ownMemory(), [
+    { owner: ownerId, pod: theirs.pod, name: "Richard" },
+  ]);
+
+  expect(output.others).toMatchObject([
+    { owner: ownerId, pod: theirs.pod, name: "Richard" },
+  ]);
+});
+
 test("a revoked topic is no longer returned on the next call, and is no failure", async () => {
   const theirs = await ownerPod();
   await store(owner, theirs.memory, "project-x");

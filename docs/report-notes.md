@@ -891,6 +891,31 @@ levels, worked out in ADR-0006:
   browser, the notice is shown by the page and not enforced by the
   server, and a visitor can log the stand's person out.
 
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". The proposed ADR-0073 puts a name
+  into the source list, written by `kp contact add`, and `recall`
+  starts every line of that Pod with "Richard wrote:" under a head
+  that says whose "I" it is; in a probe with `qwen3:14b` that turned
+  the answer right 6 of 6 times for items in the first person, but not
+  for items about "der Nutzer" (0 of 6). So the description of
+  `remember` now asks for facts about the user in the first person, as
+  the user would say them, which `qwen3:14b` followed 12 of 12 times
+  (0 of 9 with "in your own words"). Not taken: the name from the
+  public profile on every `recall` (a request more per Pod, and a text
+  the contact controls at any time goes into the prompt), the name
+  from the WebID's path (reliable only on some servers), and having
+  the writer's agent store items in the third person with the user's
+  name (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and
+  a hosted model now learn the names of the people the owner reads
+  from, a contact can pick a misleading profile name, and lists
+  written before keep the WebID head until `kp contact add` runs
+  again. A lesson for the report: a prompt that works for the one who
+  writes can mislead the one who reads; the attribution has to travel
+  with the shared item.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.

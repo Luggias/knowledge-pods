@@ -6,6 +6,7 @@
 import {
   checkPrivacy,
   checkSourceEntry,
+  isSourceName,
   isTopicIdentifier,
   itemDate,
   itemFileName,
@@ -545,11 +546,15 @@ async function podStep(
     }
   }
 
+  // The name the owner's agents call the contact by in what `recall`
+  // returns: the profile's, if it is a plain name, else the handle
+  // (specification 1.5).
   const written = await setSourceEntry(ctx.fetch, {
     kp: ctx.kp,
     own,
     owner: shown.person,
     pod: wanted,
+    name: shown.name !== null && isSourceName(shown.name) ? shown.name : handle,
   });
   if (written.status === "refused") throw invalid(wanted!, written.reason);
   if (written.status === "stopped") throw sourceStop(written.reason, added);
