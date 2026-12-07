@@ -706,7 +706,9 @@ specification 1.1 bounds the length of `content` or of the tags, and
 author and date reach the result outside `recall.maxResultChars`. A
 source list with an entry inside or around the caller's own Pod, or
 one that names the owner, is unusable as a whole (specification 1.2),
-so no own item comes back as someone else's (invariant 4 below).
+so no own item comes back as someone else's (invariant 4 below). So
+is a source list with more than 20 entries, so that what one call
+reads stays bounded: at most 20 Pods, each within the bounds below.
 
 The server of someone else decides what it answers, so what `recall`
 reads there is bounded: reading one Pod takes at most 10 seconds as a
@@ -1383,6 +1385,21 @@ recall(query: "how do we merge", topics: ["work"])
   its failure. The Pod-root rule of ADR-0055 (proposed, #188) as one
   function in `core` (#204) is still to come before the memory server
   passes a Pod of someone else.
+- **Decided by Lukas** (2026-12-06, #97, from Amelia's review of
+  #223): a source list holds at most 20 entries, and one with more is
+  unusable as a whole (`sources-unusable`), so that what one call
+  reads stays bounded, at most 20 Pods of 10,000,000 bytes each; the
+  owner tool refuses a 21st entry (specification 1.5). Alternatives: at
+  most 20 Pods read per call and the rest skipped with a warning, by
+  which the order of the list decides which contact drops out; only
+  fewer Pods read at once, which bounds the memory but not the
+  requests and the time of a call; both a bound on the list and fewer
+  Pods at once, which costs the most code; 10 or 50 entries instead of
+  20. Drawbacks: an owner cannot read from more than 20 contacts; 20
+  Pods of 10,000,000 bytes, about 200 MB, can still be read in one
+  call, all at once; the bound counts the entries before any other
+  check of the list, so a list of 21 entries is unusable without its
+  entries being checked.
 - **Decided by Lukas** (2026-12-05, from Amelia's review of #223 and
   the agent reviews of the branch): the items of others share the characters the own
   items left, each Pod first an equal part, and an item of others is

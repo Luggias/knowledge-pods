@@ -312,6 +312,59 @@ test("a Pod that answers too late is unreachable", async () => {
   ]);
 });
 
+test("a source list of 20 entries is read, one of 21 is unusable as a whole and no Pod of it is read", async () => {
+  const theirs = await ownerPod();
+  const shared = await store(owner, theirs.memory, "project-x", {
+    content: "The release is on Friday.",
+  });
+  await theirs.share(["project-x"]);
+  // Pod roots on the test server that hold no Pod: their grant
+  // directory answers 404 or 403, so each is read and shares nothing.
+  const empty = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      owner: `${base}nobody-${i}/profile/card#me`,
+      pod: `${base}nobody-${i}/`,
+    }));
+  const memory = ownMemory();
+  const mine = await store(reader, memory, "work", { content: "Mine." });
+
+  // The sharing Pod last, so that the 20th entry is shown to be read.
+  const twenty = await ok(memory, [
+    ...empty(19),
+    { owner: ownerId, pod: theirs.pod },
+  ]);
+  // Every address the call with 21 entries asks for.
+  const asked: string[] = [];
+  const counting: typeof fetch = (input, init) => {
+    asked.push(input instanceof Request ? input.url : String(input));
+    return reader.fetch(input, init);
+  };
+  const twentyOne = await ok(
+    memory,
+    [{ owner: ownerId, pod: theirs.pod }, ...empty(20)],
+    undefined,
+    { fetch: counting },
+  );
+
+  expect(
+    twenty.others.flatMap(({ items }) => items.map((i) => i.identifier)),
+  ).toEqual([shared]);
+  expect(twenty.unreachable).toEqual([]);
+  expect(twenty.warnings).not.toContain("sources-unusable");
+  expect(twentyOne.others).toEqual([]);
+  expect(twentyOne.unreachable).toEqual([]);
+  expect(
+    twentyOne.warnings.filter((warning) => warning === "sources-unusable"),
+  ).toHaveLength(1);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(
+    asked.filter(
+      (url) => url.startsWith(theirs.pod) || url.startsWith(`${base}nobody-`),
+    ),
+  ).toEqual([]);
+  expect(twentyOne.own.facts.map((item) => item.identifier)).toEqual([mine]);
+});
+
 test("an entry that names the own Pod makes the list unusable: others never holds an own item", async () => {
   const pod = `${base}reader/knowledge-pods/recall-${crypto.randomUUID()}/`;
   const kp = `${pod}knowledge-pods/`;
@@ -1506,7 +1559,9 @@ test("a read of a Pod that outlasts its deadline in a fetch that ignores the sig
       { owner: memberId, pod: answering_.pod },
     ],
     { query: "fact" },
-    { fetch: renewal, othersTimeoutMs: 200 },
+    // Long enough for the answering Pod while the whole suite runs
+    // against one server; the hanging Pod waits it out either way.
+    { fetch: renewal, othersTimeoutMs: 2000 },
   );
 
   expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);
