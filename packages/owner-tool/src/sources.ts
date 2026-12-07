@@ -96,7 +96,7 @@ export type SourceEntryWrite =
 
 /**
  * Enters, changes (`pod` given) or removes (`pod` null) the entry of
- * the contact `owner`, with the `name` the agents call them by if one is
+ * the contact `owner`, with the `handle` the owner gave them if one is
  * given, with `If-Match`, or `If-None-Match: *` for a new list, and
  * reads it back. A list that is unusable is not written over.
  */
@@ -107,10 +107,10 @@ export async function setSourceEntry(
     own: OwnPod;
     owner: string;
     pod: string | null;
-    name?: string;
+    handle?: string;
   },
 ): Promise<SourceEntryWrite> {
-  const { kp, own, owner, pod, name } = options;
+  const { kp, own, owner, pod, handle } = options;
   const url = sourceListUrl(kp);
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const found = await read(fetchFn, url, { accept: turtleType });
@@ -128,7 +128,7 @@ export async function setSourceEntry(
       return { status: "stopped", reason: found.status };
     const current = entries.find((e) => e.owner === owner);
     if (pod === null && current === undefined) return { status: "unchanged" };
-    if (pod !== null && current?.pod === pod && current.name === name)
+    if (pod !== null && current?.pod === pod && current.handle === handle)
       return { status: "unchanged" };
     const rest = entries.filter((e) => e.owner !== owner);
     let next: SourceEntry[];
@@ -137,7 +137,7 @@ export async function setSourceEntry(
       const entry: SourceEntry = {
         owner,
         pod,
-        ...(name === undefined ? {} : { name }),
+        ...(handle === undefined ? {} : { handle }),
       };
       const refused = checkSourceEntry(entry, own, rest);
       if (refused !== null) return { status: "refused", reason: refused };

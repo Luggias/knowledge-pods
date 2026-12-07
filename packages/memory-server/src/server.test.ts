@@ -578,13 +578,13 @@ describe("recall as a tool", () => {
     ]);
   });
 
-  it("names the person of a Pod on every line of theirs, when the source list gives a name", async () => {
+  it("names the person of a Pod on every line of theirs, by the handle the source list gives, with a capital", async () => {
     const owner = "https://server.example/richard/profile/card#me";
     const others = [
       {
         owner,
         pod: "https://server.example/richard/",
-        name: "Richard",
+        handle: "richard",
         items: [
           {
             identifier: "urn:uuid:3f0c9b1e-0000-4000-8000-000000000004",

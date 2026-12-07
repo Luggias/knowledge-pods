@@ -838,7 +838,7 @@ Result (`structuredContent`):
   of a waiting or declined fact or episode, so that the model does not
   take a held-back item for a confirmed one.
 - `others`: one entry per Pod, with its owner and, when the source
-  list gives one, its `name` (specification 1.2; the **proposed**
+  list gives one, its `handle` (specification 1.2; the **proposed**
   ADR-0073), in the order the Pods
   were given; procedural items of others are among the items, never in
   `rules` (ADR-0029). Every item carries
@@ -884,13 +884,15 @@ theirs, applies only if the user adopts it" for a procedural item
 (ADR-0029), "event on <the day of its date>" for an episode, none for
 a fact. The author stays in the structured result.
 
-When the source list gives the Pod a name (specification 1.2), the
-name stands unquoted, as plain words, in front of the quoted owner,
-the line says that "I", "me" and "the user" in the items mean that
-person, never the user, and every item line puts "<name> wrote:"
-before its content (the **proposed** ADR-0073). An item that someone
-stored in the first person ("Ich mag keine Bananen.") is otherwise
-read as the user's own. Without a name the lines stay as below.
+When the source list gives the Pod a handle (specification 1.2), the
+handle, with a capital first letter, stands unquoted in front of the
+quoted owner, the line says that "I", "me" and "the user" in the
+items mean that person, never the user, and every item line puts
+"<Handle> wrote:" before its content (the **proposed** ADR-0073). An
+item that someone stored in the first person ("Ich mag keine
+Bananen.") is otherwise read as the user's own; the handle needs the
+capital for the model to read it as a person. Without a handle the
+lines stay as below.
 
 ```text
 Your memory:

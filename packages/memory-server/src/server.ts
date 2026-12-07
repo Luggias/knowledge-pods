@@ -159,7 +159,7 @@ const recallOutput = z.object({
     z.object({
       owner: z.string(),
       pod: z.string(),
-      name: z.string().optional(),
+      handle: z.string().optional(),
       items: z.array(otherItem),
     }),
   ),
@@ -325,11 +325,17 @@ function recallText(result: Extract<RecallResult, { status: "ok" }>): string {
   // quoted, the topic is an identifier, the kind one of the fixed texts
   // below and `onwardSharing` one of three words. The kind says what
   // the model needs to act on, as for own lines; the author stays in
-  // the structured result (#220). With a name from the source list,
+  // the structured result (#220). With a handle from the source list,
   // every line says who wrote it and the head who "I" is, so that an
-  // item in the first person is not read as the user's (ADR-0073); the
-  // name is plain words (specification 1.2), so it stands unquoted.
-  for (const { owner, name, items: theirs } of result.output.others)
+  // item in the first person is not read as the user's (ADR-0073). The
+  // handle has the characters of a topic (specification 1.2), so it
+  // stands unquoted, with a capital first letter, which the model needs
+  // to read it as a person (a probe: "richard" was taken for the user).
+  for (const { owner, handle, items: theirs } of result.output.others) {
+    const name =
+      handle === undefined
+        ? undefined
+        : `${handle.charAt(0).toUpperCase()}${handle.slice(1)}`;
     lines.push(
       "",
       name === undefined
@@ -350,6 +356,7 @@ function recallText(result: Extract<RecallResult, { status: "ok" }>): string {
           )}] ${name === undefined ? "" : `${name} wrote: `}${quoted(item.content)}`,
       ),
     );
+  }
   return lines.join("\n");
 }
 

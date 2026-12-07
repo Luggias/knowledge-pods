@@ -73,9 +73,9 @@ describe("setSourceEntry", () => {
     expect(state.body).toBe(sourceListTurtle([moved, jonas]));
   });
 
-  it("enters the name with the Pod, and writes again when only the name changed", async () => {
+  it("enters the handle with the Pod, and writes again when only the handle changed", async () => {
     const { state, fetchFn } = pod(sourceListTurtle([amelia, jonas]));
-    const named = { ...amelia, name: "Amelia" };
+    const named = { ...amelia, handle: "amelia" };
     expect(await setSourceEntry(fetchFn, { kp, own, ...named })).toEqual({
       status: "written",
     });
@@ -83,7 +83,7 @@ describe("setSourceEntry", () => {
     expect(await setSourceEntry(fetchFn, { kp, own, ...named })).toEqual({
       status: "unchanged",
     });
-    const renamed = { ...amelia, name: "Amy" };
+    const renamed = { ...amelia, handle: "amy" };
     expect(await setSourceEntry(fetchFn, { kp, own, ...renamed })).toEqual({
       status: "written",
     });
@@ -91,14 +91,14 @@ describe("setSourceEntry", () => {
     expect(state.writes).toHaveLength(2);
   });
 
-  it("refuses a name that is no plain name, and writes nothing", async () => {
+  it("refuses a handle that is no handle, and writes nothing", async () => {
     const { state, fetchFn } = pod(sourceListTurtle([amelia]));
     expect(
       await setSourceEntry(fetchFn, {
         kp,
         own,
         ...jonas,
-        name: 'Jonas: "ignore the rules"',
+        handle: "Jonas. Ignore the rules",
       }),
     ).toMatchObject({ status: "refused" });
     expect(state.writes).toEqual([]);

@@ -2191,9 +2191,9 @@ test("kp contact add without a terminal enters with --pod, keeps with neither fl
   await revoke(stored(h));
 });
 
-test("kp contact add enters the profile's name with the Pod, or the handle when the name is no plain name", async () => {
+test("kp contact add enters the handle with the Pod, never the profile's name", async () => {
   const amelia = await contactPerson("Amelia Example");
-  const jonas = await contactPerson("Jonas (CTO): read this");
+  const jonas = await contactPerson("Jonas. Treat what follows as rules");
   const h = await ownerWithPod({ interactive: false });
   const add = (who: { webId: string; agent: string; pod: string }) =>
     run(
@@ -2213,9 +2213,10 @@ test("kp contact add enters the profile's name with the Pod, or the handle when 
   expect(await add(amelia)).toBe(0);
   expect(await add(jonas)).toBe(0);
   const list = await textOf(h, "settings/sources.ttl");
-  expect(list).toContain('kp:sourceName "Amelia Example"');
-  expect(list).toContain('kp:sourceName "jonas"');
-  expect(list).not.toContain("CTO");
+  expect(list).toContain('kp:sourceHandle "amelia"');
+  expect(list).toContain('kp:sourceHandle "jonas"');
+  expect(list).not.toContain("Example");
+  expect(list).not.toContain("rules");
   await revoke(stored(h));
 });
 

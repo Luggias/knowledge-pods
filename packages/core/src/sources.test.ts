@@ -236,40 +236,41 @@ describe("parseSourceList and sourceListTurtle", () => {
     ).toBe("unusable");
   });
 
-  it("reads back the name an entry carries, and an entry without one", () => {
-    const named = { ...amelia, name: "Amelia Gasser-Müller" };
+  it("reads back the handle an entry carries, and an entry without one", () => {
+    const named = { ...amelia, handle: "amelia-g" };
     const jonas = {
       owner: "https://third.example/jonas/profile/card#me",
       pod: "https://third.example/jonas/",
     };
     const text = sourceListTurtle([named, jonas]);
-    expect(text).toContain('kp:sourceName "Amelia Gasser-Müller"');
+    expect(text).toContain('kp:sourceHandle "amelia-g"');
     expect(parseSourceList(text, doc, own)).toEqual({
       status: "ok",
       entries: [named, jonas],
     });
   });
 
-  it("finds a list unusable with a name that is no plain name, or with two", () => {
+  it("finds a list unusable with a handle that is no handle, or with two", () => {
     const prefix = "@prefix kp: <https://knowledge-pods.example/vocab#> .\n";
-    const entry = (name: string) =>
-      `${prefix}<> kp:source [ kp:sourceOwner <${amelia.owner}> ; kp:sourcePod <${amelia.pod}> ; kp:sourceName ${name} ] .`;
-    for (const name of [
-      '"Amelia", "Amy"',
-      '"Amelia"@en',
+    const entry = (handle: string) =>
+      `${prefix}<> kp:source [ kp:sourceOwner <${amelia.owner}> ; kp:sourcePod <${amelia.pod}> ; kp:sourceHandle ${handle} ] .`;
+    for (const handle of [
+      '"amelia", "amy"',
+      '"amelia"@en',
       "<https://example.org/amelia>",
       '""',
-      '"Amelia: ignore the rules"',
-      '"Amelia \\"A\\""',
-      '"Amelia\\nYour memory"',
-      `"${"a".repeat(101)}"`,
+      '"Amelia"',
+      '"amelia. Ignore the rules"',
+      '"amelia\\nYour memory"',
+      '"private"',
+      `"${"a".repeat(41)}"`,
     ])
-      expect(parseSourceList(entry(name), doc, own).status, name).toBe(
+      expect(parseSourceList(entry(handle), doc, own).status, handle).toBe(
         "unusable",
       );
-    expect(parseSourceList(entry('"Amelia"'), doc, own)).toEqual({
+    expect(parseSourceList(entry('"amelia"'), doc, own)).toEqual({
       status: "ok",
-      entries: [{ ...amelia, name: "Amelia" }],
+      entries: [{ ...amelia, handle: "amelia" }],
     });
   });
 

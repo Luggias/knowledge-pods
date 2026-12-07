@@ -225,17 +225,17 @@ test("a shared topic comes back under others, with owner, author and onwardShari
   expect(output.unreachable).toEqual([]);
 });
 
-test("the name the source list gives a Pod comes back with its items", async () => {
+test("the handle the source list gives a Pod comes back with its items", async () => {
   const theirs = await ownerPod();
   await store(owner, theirs.memory, "project-x");
   await theirs.share(["project-x"]);
 
   const output = await ok(ownMemory(), [
-    { owner: ownerId, pod: theirs.pod, name: "Richard" },
+    { owner: ownerId, pod: theirs.pod, handle: "richard" },
   ]);
 
   expect(output.others).toMatchObject([
-    { owner: ownerId, pod: theirs.pod, name: "Richard" },
+    { owner: ownerId, pod: theirs.pod, handle: "richard" },
   ]);
 });
 

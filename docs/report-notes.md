@@ -895,26 +895,33 @@ levels, worked out in ADR-0006:
   reader's agent took someone else's "I" for its own user: Richard
   stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
   Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
-  "Nein, du magst keine Bananen". The proposed ADR-0073 puts a name
-  into the source list, written by `kp contact add`, and `recall`
-  starts every line of that Pod with "Richard wrote:" under a head
-  that says whose "I" it is; in a probe with `qwen3:14b` that turned
-  the answer right 6 of 6 times for items in the first person, but not
-  for items about "der Nutzer" (0 of 6). So the description of
-  `remember` now asks for facts about the user in the first person, as
-  the user would say them, which `qwen3:14b` followed 12 of 12 times
-  (0 of 9 with "in your own words"). Not taken: the name from the
-  public profile on every `recall` (a request more per Pod, and a text
-  the contact controls at any time goes into the prompt), the name
-  from the WebID's path (reliable only on some servers), and having
-  the writer's agent store items in the third person with the user's
-  name (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and
-  a hosted model now learn the names of the people the owner reads
-  from, a contact can pick a misleading profile name, and lists
-  written before keep the WebID head until `kp contact add` runs
-  again. A lesson for the report: a prompt that works for the one who
-  writes can mislead the one who reads; the attribution has to travel
-  with the shared item.
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A lesson for the report: a prompt that works for
+  the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
 
 ## Rejected alternatives worth a sentence
 

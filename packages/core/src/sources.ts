@@ -7,6 +7,7 @@
 // really the owner's own would bring the owner's items back as theirs.
 import { Parser, type Quad } from "n3";
 import { appFolder, notInIri } from "./iri.js";
+import { isTopicIdentifier } from "./item.js";
 import { read, type Refusal } from "./solid.js";
 
 const kpNs = "https://knowledge-pods.example/vocab#";
@@ -15,24 +16,13 @@ const turtleType = "text/turtle";
 
 /**
  * One Pod of someone else: its owner's WebID, its root and, if the owner
- * tool entered one, the name the reader's agent calls that person by.
+ * tool entered it, the handle the owner gave that person, by which the
+ * agents name them in what `recall` returns (ADR-0073).
  */
 export interface SourceEntry {
   owner: string;
   pod: string;
-  name?: string;
-}
-
-// A name as plain words, so that it cannot read as a sentence, a quote
-// or a line of the recall text it is printed in (specification 1.2):
-// letters, marks and digits, joined by spaces, dots, hyphens and
-// apostrophes, at most 100 characters.
-const plainName =
-  /^[\p{L}\p{M}\p{N}]+(?:[ .'\u2019-]+[\p{L}\p{M}\p{N}]+)*\.?$/u;
-
-/** Whether `name` may stand in an entry of the source list. */
-export function isSourceName(name: string): boolean {
-  return [...name].length <= 100 && plainName.test(name);
+  handle?: string;
 }
 
 /** The owner's WebID and Pod, as the start values write them. */
@@ -116,8 +106,10 @@ export function checkSourceEntry(
 ): string | null {
   const pod = refusedAddress(entry.pod, "pod");
   if (pod !== null) return `Pod root: ${pod}`;
-  if (entry.name !== undefined && !isSourceName(entry.name))
-    return "the name is no plain name";
+  // A handle has the characters of a topic (specification 1.2), so it
+  // cannot read as a sentence or a quote where `recall` prints it.
+  if (entry.handle !== undefined && !isTopicIdentifier(entry.handle))
+    return "the handle is no handle";
   const owner = refusedAddress(entry.owner, "owner");
   if (owner !== null) return `WebID: ${owner}`;
   if (!URL.canParse(own.webId) || !URL.canParse(own.pod))
@@ -157,7 +149,7 @@ export type SourceListParse =
 
 /**
  * Reads a source list: only `<> kp:source [ kp:sourceOwner <…> ;
- * kp:sourcePod <…> ; kp:sourceName "…" ]` statements, the name optional,
+ * kp:sourcePod <…> ; kp:sourceHandle "…" ]` statements, the handle optional,
  * each entry checked against the owner
  * and the entries before it. One entry it cannot trust, or one
  * statement of another kind, makes the whole list unusable.
@@ -176,7 +168,7 @@ export function parseSourceList(
   const nodes: string[] = [];
   const fields = new Map<
     string,
-    { owner: string[]; pod: string[]; name: string[] }
+    { owner: string[]; pod: string[]; handle: string[] }
   >();
   for (const q of quads) {
     if (q.graph.termType !== "DefaultGraph")
@@ -186,7 +178,7 @@ export function parseSourceList(
         return { status: "unusable", reason: "a statement of another kind" };
       if (!fields.has(q.object.value)) {
         nodes.push(q.object.value);
-        fields.set(q.object.value, { owner: [], pod: [], name: [] });
+        fields.set(q.object.value, { owner: [], pod: [], handle: [] });
       }
     }
   }
@@ -197,14 +189,14 @@ export function parseSourceList(
         ? "owner"
         : q.predicate.value === `${kpNs}sourcePod`
           ? "pod"
-          : q.predicate.value === `${kpNs}sourceName`
-            ? "name"
+          : q.predicate.value === `${kpNs}sourceHandle`
+            ? "handle"
             : null;
     const entry =
       q.subject.termType === "BlankNode" ? fields.get(q.subject.value) : null;
-    // The name a plain string, the other two addresses.
+    // The handle a plain string, the other two addresses.
     const fits =
-      field === "name"
+      field === "handle"
         ? q.object.termType === "Literal" &&
           q.object.language === "" &&
           q.object.datatype.value === xsdString
@@ -215,16 +207,17 @@ export function parseSourceList(
   }
   const entries: SourceEntry[] = [];
   for (const node of nodes) {
-    const { owner, pod, name } = fields.get(node)!;
-    if (owner.length !== 1 || pod.length !== 1 || name.length > 1)
+    const { owner, pod, handle } = fields.get(node)!;
+    if (owner.length !== 1 || pod.length !== 1 || handle.length > 1)
       return {
         status: "unusable",
-        reason: "an entry without exactly one WebID and one Pod, or two names",
+        reason:
+          "an entry without exactly one WebID and one Pod, or two handles",
       };
     const entry: SourceEntry = {
       owner: owner[0],
       pod: pod[0],
-      ...(name.length === 1 ? { name: name[0] } : {}),
+      ...(handle.length === 1 ? { handle: handle[0] } : {}),
     };
     const refused = checkSourceEntry(entry, own, entries);
     if (refused !== null) return { status: "unusable", reason: refused };
@@ -241,9 +234,9 @@ export function sourceListTurtle(entries: readonly SourceEntry[]): string {
     .map(
       (e) =>
         `  [ kp:sourceOwner <${e.owner}> ;\n    kp:sourcePod <${e.pod}>${
-          e.name === undefined
+          e.handle === undefined
             ? ""
-            : ` ;\n    kp:sourceName ${JSON.stringify(e.name)}`
+            : ` ;\n    kp:sourceHandle ${JSON.stringify(e.handle)}`
         } ]`,
     )
     .join(" ,\n");

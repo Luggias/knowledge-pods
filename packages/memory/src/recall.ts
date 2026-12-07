@@ -85,8 +85,8 @@ export interface RecallContext {
 export interface OtherPod {
   owner: string;
   pod: string;
-  /** The name the source list gives the person, if any (ADR-0073). */
-  name?: string;
+  /** The handle the source list gives the person, if any (ADR-0073). */
+  handle?: string;
 }
 
 /** An item as `recall` returns it. */
@@ -130,7 +130,12 @@ export interface RecallOutput {
     proposedRules: RecalledItem[];
   };
   /** One entry per Pod, in the order the Pods were given. */
-  others: { owner: string; pod: string; name?: string; items: OtherItem[] }[];
+  others: {
+    owner: string;
+    pod: string;
+    handle?: string;
+    items: OtherItem[];
+  }[];
   omitted: number;
   /**
    * Pods of others that could not be read, with the HTTP status, "no
