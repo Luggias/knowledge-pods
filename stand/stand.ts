@@ -613,7 +613,7 @@ export async function reset(stand: Stand): Promise<ResetReport[]> {
   for (const person of prepared.people) {
     const report = await resetPerson(stand, person);
     stand.report(
-      `Reset ${report.pod}: ${report.sharesRemoved.toString()} grants, ${report.memoriesRemoved.toString()} memories and ${report.credentialsRemoved.toString()} client credentials removed, ${report.stored.length.toString()} memories stored.`,
+      `Reset ${report.pod}: ${report.sharesRemoved.toString()} grants, ${report.memoriesRemoved.toString()} memories and ${report.credentialsRemoved.toString()} client credentials removed, ${report.stored.filter((fact) => fact.outcome !== "unchanged").length.toString()} memories stored.`,
     );
     reports.push(report);
   }

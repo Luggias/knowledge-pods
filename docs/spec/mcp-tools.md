@@ -602,11 +602,15 @@ item hold this fact already, or does the fact make one out of date?
    topic container, and those that wait with that `topic` in
    `/memory/private/` (`confirmation` `waiting`; never a declined
    one), so that a fact said again while the first waits is not stored
-   twice (the **proposed** ADR-0074). The own Pod is read once per
-   call, all containers as in `recall`, since an item that replaces
-   another may lie in another container; an item written by an earlier
-   fact of the same call counts as well, and one it replaced no longer
-   does, unless the new item waits in `/memory/private/`, where it
+   twice (the **proposed** ADR-0074). Never compared: an item in a
+   topic container that carries a `confirmation` (invariant 5, as
+   after a move that stopped half-way), and an item whose `content`
+   the secret check flags (below), which may have been entered by
+   hand and never seen by a model (Lukas, 2026-12-07). The own Pod is
+   read once per call, all containers as in `recall`, since an item
+   that replaces another may lie in another container; an item
+   written by an earlier fact of the same call counts as well, and one
+   it replaced no longer does, unless the new item waits in `/memory/private/`, where it
    replaces nothing (ADR-0016). A container or an item that cannot be
    read (any refusal but "does not exist") makes the check skip every
    fact of the call: they are added and the result carries
@@ -616,7 +620,9 @@ item hold this fact already, or does the fact make one out of date?
 3. **The search.** The search interface (below) with the fact's
    `content` as the query, cut to its first 64 distinct terms (the
    bound of a `recall` query), and a limit of 5. No item found: the
-   fact is added without a call.
+   fact is added without a call. The search keeps every word ("the",
+   "ist"), so nearly every fact in a topic that holds items finds some
+   and costs a call.
 4. **The call.** One call per fact, to the endpoint and model of the
    classification, with the same rules (no redirect, 120 seconds,
    1 MiB, `reasoning_effort` `none` on this machine, JSON output) and
@@ -656,8 +662,11 @@ item hold this fact already, or does the fact make one out of date?
      becomes `add`: the fact or the item is episodic (ADR-0029; an
      episodic item is never replaced, #116), the item is procedural
      and the fact is not (ADR-0052), or the item waits in
-     `/memory/private/`, where an item that replaces counts for nothing
-     (`validItems`, ADR-0016).
+     `/memory/private/` and the new item is held back as well, so that
+     both wait and the owner chooses (ADR-0074). A waiting item
+     replaced by an item that does not wait has no effect even when
+     the owner releases it later, since the new item's `supersedes`
+     names it (`validItems`, ADR-0016).
    - `nothing` for an item of another `memoryType` becomes `add`: a
      rule said where a fact says the same is proposed as a rule, and
      a fact is not dropped for a rule (Lukas, 2026-12-07).
@@ -675,6 +684,12 @@ Limits:
   `nothing`: the model sees no `occurredAt`, and ADR-0029 lets the
   check choose `nothing` for an episodic item, so recurring episodes
   with the same words are stored once.
+- A stored item whose text tells the model to answer `nothing` (an
+  instruction in a pasted email, or content taken from someone else)
+  can make `remember` drop every fact of that topic that the search
+  finds it for, as "Stored already". No access rule is touched: the
+  rules on replacing hold in code, and the agent is told which item
+  holds the fact.
 
 ## The secret check (ADR-0032)
 
@@ -1577,12 +1592,15 @@ recall(query: "how do we merge", topics: ["work"])
   waiting item replaces stays in the comparison.
 - **Assumption** (agent, for Amelia to confirm in the review of the
   pull request of task 5.3): at most 5
-  items per call; the query cut to the first 64 terms; no retry; a
-  `replace` of an item that waits becomes `add`, since an item that
-  replaces counts for nothing while it lies in `/memory/private/`
-  (both versions then wait, and the owner sees both); the items
-  written by earlier facts of the same call count as stored.
-- **Open point** (#NNN): `promote` makes no check before a write: an
+  items per call; the query cut to the first 64 terms; no retry; the
+  items written by earlier facts of the same call count as stored.
+  Confirmed by Lukas (2026-12-07, from the second agent review): a
+  `replace` of a waiting item holds when the new item does not wait
+  (alternative: never replace a waiting item, so that releasing it
+  later makes two items valid that contradict each other), and an
+  item the secret check flags is never compared (alternative: say in
+  ADR-0074 and the threat model that such items reach the model).
+- **Open point** (#242): `promote` makes no check before a write: an
   item moved into a topic that holds the same fact already lies there
   twice. Not in the scope of task 5.3 (#116), which names `remember`.
 

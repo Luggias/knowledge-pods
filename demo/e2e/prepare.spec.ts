@@ -4,7 +4,7 @@
 // with `npm run test:prepare`, which needs the local Solid server only:
 // a classifier that answers as the model would stands in for Ollama.
 import { expect, test } from "@playwright/test";
-import type { Classifier } from "@knowledge-pods/memory";
+import type { Checker, Classifier } from "@knowledge-pods/memory";
 import { defaultAgentsOf } from "@knowledge-pods/owner-tool";
 import people from "../seed.json" with { type: "json" };
 import { solidServer } from "../scripts/seed.ts";
@@ -18,6 +18,9 @@ import {
 
 // Each content as one fact in Work, about nobody else and of low
 // sensitivity, so that nothing holds it back.
+// Every fact is new: the check before a write needs no model here.
+const checker: Checker = () => Promise.resolve({ decision: "add", item: null });
+
 const classifier: Classifier = ({ content }) =>
   Promise.resolve({
     facts: [
@@ -41,11 +44,11 @@ test.describe("prepare", () => {
   test.setTimeout(120_000);
 
   test("every run leaves exactly the prepared memories, stored anew", async () => {
-    const first = await prepare(classifier);
+    const first = await prepare(classifier, checker);
     expect(first.stored.map((fact) => fact.content)).toEqual(preparedMemories);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
 
-    const second = await prepare(classifier);
+    const second = await prepare(classifier, checker);
     // The items of the run before are gone, not added to.
     expect(second.removed).toBe(preparedMemories.length);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
@@ -56,17 +59,17 @@ test.describe("prepare", () => {
   });
 
   test("what a run added besides the prepared memories is removed by the next", async () => {
-    await prepare(classifier);
+    await prepare(classifier, checker);
     // A memory of the run itself, as step 1 of the story stores one.
-    await store("Our nightly deploy runs at 02:00", classifier);
+    await store("Our nightly deploy runs at 02:00", classifier, checker);
     expect(await storedContents()).toHaveLength(preparedMemories.length + 1);
 
-    const again = await prepare(classifier);
+    const again = await prepare(classifier, checker);
     expect(again.removed).toBe(preparedMemories.length + 1);
     expect(await storedContents()).toEqual([...preparedMemories].sort());
   });
   test("every Pod gets the layout, with its default agent entered and named in the profile", async () => {
-    await prepare(classifier);
+    await prepare(classifier, checker);
     for (const person of people) {
       const pod = `${solidServer}${person.pod}/`;
       const agent = `${pod}knowledge-pods/agents/default#id`;
@@ -84,7 +87,7 @@ test.describe("prepare", () => {
   });
 
   test("the check after a reset reads what each prepared memory was given", async () => {
-    await prepare(classifier);
+    await prepare(classifier, checker);
     const items = await storedItems();
     expect(items.map((item) => item.content)).toEqual(
       [...preparedMemories].sort(),

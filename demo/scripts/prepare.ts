@@ -28,6 +28,7 @@ import {
   modelChecker,
   modelClassifier,
   remember,
+  type Checker,
   type Classifier,
   type RememberedFact,
 } from "@knowledge-pods/memory";
@@ -72,6 +73,11 @@ export const documentedClassification = {
 // Solid token.
 const documentedClassifier = (): Classifier =>
   modelClassifier({ ...documentedClassification, fetch: globalThis.fetch });
+
+// The check before a write of the memory server (task 5.3), with the
+// same documented setup and the same fetch.
+const documentedChecker = (): Checker =>
+  modelChecker({ ...documentedClassification, fetch: globalThis.fetch });
 
 const json = { "content-type": "application/json" };
 const pod = (person: Person) => `${solidServer}${person.pod}/`;
@@ -288,6 +294,7 @@ async function rememberAll(
   owner: Person,
   contents: readonly string[],
   classifier: Classifier,
+  checker: Checker,
 ): Promise<RememberedFact[]> {
   return signedIn(token, own, agentId(owner), async (fetchFn) => {
     const facts: RememberedFact[] = [];
@@ -298,12 +305,7 @@ async function rememberAll(
           appFolder: appFolder(owner),
           agent: agentId(owner),
           classifier,
-          // The check before a write of the memory server (task 5.3),
-          // with the same documented setup.
-          checker: modelChecker({
-            ...documentedClassification,
-            fetch: globalThis.fetch,
-          }),
+          checker,
           // Step 2 wrote the same endpoint and model into the Pod.
           classifierMismatch: false,
         },
@@ -319,15 +321,16 @@ async function rememberAll(
 
 /**
  * Stores a memory as the owner's agent, as step 1 of the story does;
- * `classifier` replaces the model in tests.
+ * `classifier` and `checker` replace the model in tests.
  */
 export async function store(
   content: string,
   classifier: Classifier = documentedClassifier(),
+  checker: Checker = documentedChecker(),
 ): Promise<RememberedFact[]> {
   const [owner] = people;
   return withAccount(owner, (token, own) =>
-    rememberAll(token, own, owner, [content], classifier),
+    rememberAll(token, own, owner, [content], classifier, checker),
   );
 }
 
@@ -335,10 +338,11 @@ export async function store(
  * Prepares the Pods of seed.json for a run; the first person is the
  * owner whose memory the story starts from. Safe to run again: the
  * layout is left as it is, the memories are removed and stored anew.
- * `classifier` replaces the model in tests.
+ * `classifier` and `checker` replace the model in tests.
  */
 export async function prepare(
   classifier: Classifier = documentedClassifier(),
+  checker: Checker = documentedChecker(),
 ): Promise<{
   removed: number;
   stored: RememberedFact[];
@@ -368,6 +372,7 @@ export async function prepare(
       owner,
       preparedMemories,
       classifier,
+      checker,
     );
     return { removed, stored };
   });
@@ -376,7 +381,10 @@ export async function prepare(
 if (import.meta.main) {
   const { removed, stored } = await prepare();
   console.log(
-    `Prepared ${people.map((p) => p.pod).join(", ")}: ${removed} memories removed, ${stored.length} stored.`,
+    `Prepared ${people.map((p) => p.pod).join(", ")}: ${removed} memories removed, ${
+      // A fact held already names an item, but writes none.
+      stored.filter((fact) => fact.outcome !== "unchanged").length
+    } stored.`,
   );
   // The check after a reset (ADR-0051): what the classification gave
   // each prepared memory, read back from the Pod.

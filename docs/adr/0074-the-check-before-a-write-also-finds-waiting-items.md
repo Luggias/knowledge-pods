@@ -1,5 +1,5 @@
 ---
-summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; such a waiting item is never replaced. Amends ADR-0016.
+summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; a waiting item is replaced only by an item that does not wait itself. Amends ADR-0016.
 read_when:
   - Changing which items the check before a write compares a fact with.
   - Changing how remember treats a fact that is said again while an earlier one waits for confirmation.
@@ -40,11 +40,21 @@ compare a fact with?
    with that topic in `/memory/private/`
 2. The valid items of the topic container only, as ADR-0016 says it
 
+How a waiting item the model says the fact makes out of date is
+treated:
+
+- A. Replaced by an item that does not wait itself; added when the
+  new item waits as well
+- B. Never replaced; the fact is added
+
 ## Decision outcome
 
 Chosen option: "Option 1", decided by Lukas (2026-12-07, task 5.3:
 "Gültige + wartende"), because it is the only one under which a fact
-said again while the first waits is found.
+said again while the first waits is found; and "Option A", decided by
+Lukas the same day from the agent review, because under Option B an
+item the owner releases later stands valid next to the fact that made
+it out of date.
 
 ADR-0016's rule "For every fact, after classifying it (ADR-0013),
 `remember` looks for valid items in the same topic container of the
@@ -58,10 +68,14 @@ items that wait for confirmation with that topic in
 - A waiting item the model finds the same as the fact (`nothing`)
   makes `remember` write nothing; the result names the waiting item
   (specification 1.4, "The check before a write").
-- A waiting item is never replaced: a `replace` the model gives for
-  it becomes `add`, since an item that replaces counts for nothing in
-  `/memory/private/` (ADR-0016), and both versions then wait for the
-  owner.
+- A waiting item is replaced only by an item that does not wait
+  itself: its `supersedes` then takes the waiting item out of effect,
+  also if the owner releases it later (ADR-0016, `validItems`). When
+  the new item waits as well, a `replace` becomes `add`: both wait,
+  and the owner chooses.
+- An item whose content the secret check flags (ADR-0032) is never
+  compared: it may have been entered by hand and never seen by a
+  model.
 
 ### Consequences
 
@@ -71,18 +85,25 @@ items that wait for confirmation with that topic in
   Pod, which `remember` reads anyway, and a waiting item still has no
   effect for any reader.
 - Bad: the model sees the content of waiting items, which may hold
-  what the owner has not confirmed; it is the same endpoint that
-  classified them (ADR-0056), so nothing goes to a party that did not
-  see it before.
+  what the owner has not confirmed. It is the endpoint the Pod's
+  preferences name (ADR-0056), also for items no model saw before:
+  entered or edited by hand, held back whole under a mismatch, or
+  stored before the endpoint was changed. Only an item the secret
+  check flags is kept out.
 - Bad: a waiting item that is wrong can make `remember` drop a correct
   fact as "held already"; the owner sees the waiting item and decides
   on it.
 
 ### Limits
 
-- A fact said again that makes a waiting item out of date is added,
-  not linked: both wait, and the owner chooses.
+- A fact said again that makes a waiting item out of date, and waits
+  itself, is added, not linked: both wait, and the owner chooses.
 - An item that waits without a topic (ADR-0045) is never compared.
+
+### Open points
+
+- Which items the check compares with does not change what `promote`
+  does; it makes no check yet (#242).
 
 ## Pros and cons of the options
 
@@ -99,6 +120,20 @@ items that wait for confirmation with that topic in
   the prompt.
 - Bad: a fact said again while the first waits is stored twice, and
   the owner is asked twice.
+
+### Option A: replaced by an item that does not wait
+
+- Good: a waiting item that a stored fact made out of date never
+  becomes valid, also if the owner releases it without noticing.
+- Bad: the owner is not asked about the old item; it stays in
+  `/memory/private/` and shows as replaced in the owner tool.
+
+### Option B: a waiting item is never replaced
+
+- Good: nothing the owner has not seen is taken out of effect.
+- Bad: when the owner later releases the old item, two items that
+  contradict each other are valid in the topic ("I have a dog." and
+  "I no longer have a dog.").
 
 ## Links
 

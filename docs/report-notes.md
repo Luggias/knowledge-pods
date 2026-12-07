@@ -1152,4 +1152,10 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   item answering 500 anywhere stopped every `remember`; Lukas chose
   that such a read skips the check instead, that `nothing` holds only
   for an item of the fact's own type, and that an item a waiting item
-  replaces stays in the comparison (2026-12-07).
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared.

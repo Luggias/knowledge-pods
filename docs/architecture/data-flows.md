@@ -11,6 +11,8 @@ read_when:
 > accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > ADR-0054 (the sharing record) is named where it applies;
+> ADR-0074 (the check before a write also compares with items that
+> wait) is proposed;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -19,7 +21,8 @@ acts as.
 
 ## Remember
 
-Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
+Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029; ADR-0074
+(proposed).
 
 1. The harness calls `remember(content)`.
 2. Memory server: splits `content` into single facts and classifies each

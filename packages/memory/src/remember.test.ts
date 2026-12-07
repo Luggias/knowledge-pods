@@ -992,8 +992,9 @@ describe("remember, the check before a write", () => {
       ],
       // ADR-0052: a fact never replaces a rule.
       ["work", { memoryType: "procedural" }, {}],
-      // An item that replaces counts for nothing in private (ADR-0016).
-      ["private", { confirmation: "waiting" }, {}],
+      // A waiting item is replaced only by a fact that is not held
+      // back itself (ADR-0074); a procedural fact always waits.
+      ["private", { confirmation: "waiting" }, { memoryType: "procedural" }],
     ];
     for (const [container, old, values] of cases) {
       const kp = await setUp();
@@ -1017,6 +1018,58 @@ describe("remember, the check before a write", () => {
       ];
       expect(all.some((item) => "supersedes" in item)).toBe(false);
     }
+  });
+
+  it("replaces a waiting item by a fact that is stored at once, so that releasing it later changes nothing", async () => {
+    const kp = await setUp();
+    const waiting = await stored(kp, "private", {
+      content: "The release is planned for 1 March.",
+      confirmation: "waiting",
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(result).toMatchObject({
+      facts: [{ outcome: "replaced", replaces: waiting, state: "stored" }],
+    });
+    const [written] = await items(kp, "work");
+    expect(written).toMatchObject({ supersedes: waiting });
+    // The waiting item stays as it is (ADR-0016: never overwritten).
+    expect(await items(kp, "private")).toHaveLength(1);
+  });
+
+  it("never compares an item whose content the secret check flags, so it never reaches the model", async () => {
+    const kp = await setUp();
+    await stored(kp, "work", {
+      content: "The release password: s3cr3t-value",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await remember(
+      context(kp, said(fact.content), checker),
+      fact.content,
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({ facts: [{ outcome: "added" }] });
+  });
+
+  it("never compares an item that carries a confirmation outside private", async () => {
+    // Left behind by a move that stopped half-way (invariant 5).
+    const kp = await setUp();
+    await stored(kp, "work", {
+      content: fact.content,
+      confirmation: "waiting",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    await remember(context(kp, said(fact.content), checker), fact.content);
+
+    expect(asked).toEqual([]);
   });
 
   it("adds the fact and warns when the model gives no usable answer", async () => {

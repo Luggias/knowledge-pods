@@ -406,6 +406,9 @@ export async function remember(
     if (reasons.length === 0 && topic !== null && (await missing(topic)))
       reasons.push("topic-folder-missing");
     const held = reasons.length > 0;
+    // A waiting item is replaced only by an item that does not wait
+    // itself: both waiting, the owner sees both and chooses (ADR-0074).
+    if (held && replaces?.container === "private") replaces = null;
     const identifier = `urn:uuid:${crypto.randomUUID()}`;
     const item: MemoryItem = {
       "@context": itemContext,

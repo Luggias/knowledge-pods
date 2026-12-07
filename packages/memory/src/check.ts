@@ -6,6 +6,7 @@
 import type { ContainedItem, MemoryItem } from "@knowledge-pods/core";
 import { z } from "zod";
 import { maxQueryTerms, queryTerms, search } from "./search.js";
+import { findSecret } from "./secrets.js";
 
 /** What the model is given: the fact and the items, by their content only. */
 export interface CheckInput {
@@ -38,28 +39,30 @@ const answer = z.discriminatedUnion("decision", [
 
 /**
  * Whether `item` may be compared with a fact of `topic`: a valid item
- * in the topic's container, or one that waits with that topic in
- * `private`; never a declined one.
+ * in the topic's container that carries no `confirmation` (invariant
+ * 5), or one that waits with that topic in `private` (ADR-0074); never
+ * a declined one, and never one whose content the secret check flags,
+ * which may have been entered by hand and never seen by a model.
  */
 export function comparable(entry: ContainedItem, topic: string): boolean {
+  if (findSecret(entry.item.content) !== null) return false;
   return entry.container === "private"
     ? entry.item.topic === topic && entry.item.confirmation === "waiting"
-    : entry.container === topic;
+    : entry.container === topic && entry.item.confirmation === undefined;
 }
 
 // Whether a replace keeps the rules: an episodic fact only adds and an
-// episodic item is never replaced (ADR-0029, #116), a fact never
-// replaces a rule (ADR-0052), and an item in `private` is replaced by
-// nothing (ADR-0016: an item that replaces counts for nothing there).
+// episodic item is never replaced (ADR-0029, #116), and a fact never
+// replaces a rule (ADR-0052). A waiting item may be replaced; whether
+// the new item waits too is known only to `remember` (ADR-0074).
 function mayReplace(
   fact: MemoryItem["memoryType"],
-  { item, container }: ContainedItem,
+  { item }: ContainedItem,
 ): boolean {
   return (
     fact !== "episodic" &&
     item.memoryType !== "episodic" &&
-    !(item.memoryType === "procedural" && fact !== "procedural") &&
-    container !== "private"
+    !(item.memoryType === "procedural" && fact !== "procedural")
   );
 }
 
