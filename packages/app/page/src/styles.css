@@ -2733,6 +2733,8 @@ kbd {
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* Not the stroke the icons give every svg. */
+  stroke: none;
 }
 .spread .sline {
   fill: none;
