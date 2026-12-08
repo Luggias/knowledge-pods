@@ -1,51 +1,34 @@
 // Shared with me (specification of the app, "The views"): per owner, the
 // memories their Pod lets the person's default agent read, read signed in
 // as the person (ADR-0055). Shown only; none of it reaches the chat's
-// model. The owners as a list, their memories beside it by topic, or all
-// of them newest first; unseen ones are marked until the view is left.
-import { useEffect, useState } from "react";
+// model. Four columns, as the Pod view's three with the owners before
+// them: owners, their topics, the memories of a topic, the memory.
+// Unseen ones are marked until the view is left.
+import { useEffect, useRef, useState } from "react";
 import type { SharedItem } from "../api.ts";
 import { Markdown } from "../markdown.tsx";
 import { useApp } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
+import { titleOf } from "./Pod.tsx";
 
 const label = (topic: string) =>
   topic.charAt(0).toUpperCase() + topic.slice(1).replace(/-/g, " ");
 
-function Memory({
-  entry,
-  owner,
-  unseen,
-  showOwner,
-}: {
-  entry: SharedItem;
+const longDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+interface Entry {
   owner: string;
-  unseen: boolean;
-  showOwner: boolean;
-}) {
-  const app = useApp();
-  const name = app.nameOf(owner);
-  return (
-    <li className={`scard${unseen ? " unseen" : ""}`}>
-      <div className="smeta">
-        {showOwner && (
-          <>
-            <Avatar webId={owner} name={name} fallback="?" size={18} />
-            <b>{name ?? owner}</b>
-          </>
-        )}
-        <span className="rtag sm">{label(entry.topic)}</span>
-        <span className="grow" />
-        {unseen && <span className="new" title="New since you last looked" />}
-        <span className="rwhen">
-          {relativeDay(entry.item["prov:generatedAtTime"])}
-        </span>
-      </div>
-      <Markdown text={entry.item.content} />
-    </li>
-  );
+  e: SharedItem;
 }
+
+// A topic is its owner's: two owners' "food" are two rows.
+const topicKey = (owner: string, topic: string) => `${owner} ${topic}`;
 
 export function Shared() {
   const app = useApp();
@@ -55,30 +38,27 @@ export function Shared() {
   const [who, setWho] = useState<string | null>(() =>
     aim !== null && app.shared.some((p) => p.owner === aim) ? aim : null,
   );
+  const [topic, setTopic] = useState<string | null>(null);
+  const [mem, setMem] = useState<string | null>(null);
+  const [col, setCol] = useState(0);
   const [q, setQ] = useState("");
+  const [widths, setWidths] = useState<[number, number, number]>([
+    210, 210, 320,
+  ]);
+  const grip = useRef<{ i: number; x: number; w: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     markSeen();
     clearAim();
   }, [markSeen, clearAim]);
 
-  if (app.shared.length === 0)
-    return (
-      <div className="page">
-        <div className="caught">
-          <span className="ring neutral">{Icon.shared}</span>
-          <b>Nothing shared with you yet</b>
-        </div>
-      </div>
-    );
-
+  const pods = app.shared;
   const needle = q.trim().toLowerCase();
   const match = (e: SharedItem) =>
     needle === "" ||
     e.item.content.toLowerCase().includes(needle) ||
     e.topic.includes(needle);
-  const pods = app.shared;
-  const chosen = pods.find((p) => p.owner === who) ?? null;
-  const all = pods
+  const all: Entry[] = pods
     .flatMap((p) =>
       p.status === "ok" ? p.items.map((e) => ({ owner: p.owner, e })) : [],
     )
@@ -88,6 +68,22 @@ export function Shared() {
         a.e.item["prov:generatedAtTime"],
       ),
     );
+  const chosenPod = pods.find((p) => p.owner === who) ?? null;
+  const ofWho = who === null ? all : all.filter((x) => x.owner === who);
+  // The topics of the chosen owner (or of all), in the order of their
+  // newest memory.
+  const topics: { key: string; owner: string; topic: string; n: number }[] = [];
+  for (const { owner, e } of ofWho) {
+    const key = topicKey(owner, e.topic);
+    const t = topics.find((x) => x.key === key);
+    if (t) t.n += 1;
+    else topics.push({ key, owner, topic: e.topic, n: 1 });
+  }
+  const memories =
+    topic === null
+      ? ofWho
+      : ofWho.filter((x) => topicKey(x.owner, x.e.topic) === topic);
+  const one = memories.find((x) => x.e.item.identifier === mem);
   const count = (owner: string) => all.filter((x) => x.owner === owner).length;
   const fresh = (owner: string) => {
     const p = pods.find((x) => x.owner === owner);
@@ -96,149 +92,357 @@ export function Shared() {
     );
   };
 
-  const byTopic = new Map<string, SharedItem[]>();
-  if (chosen?.status === "ok")
-    for (const e of chosen.items.filter(match))
-      byTopic.set(e.topic, [...(byTopic.get(e.topic) ?? []), e]);
+  const openOwner = (owner: string | null) => {
+    setWho(owner);
+    setTopic(null);
+    setMem(null);
+  };
+  const openTopic = (key: string | null) => {
+    setTopic(key);
+    setMem(null);
+  };
 
-  return (
-    <div className="split">
-      <aside className="slist2">
-        <div className="sbar">
-          <label className="search">
-            {Icon.search}
-            <input
-              aria-label="Search shared memories"
-              placeholder="Search"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setQ("");
-              }}
-            />
-          </label>
+  // The keys: up and down in a column, right and left between them.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (el.closest("input, textarea, [contenteditable]") !== null) return;
+    // A key in a menu or a dialog is theirs.
+    if (el !== document.body && !root.current?.contains(el)) return;
+    const owners = [null, ...pods.map((p) => p.owner)];
+    const topicKeys = [null, ...topics.map((t) => t.key)];
+    const memIds = memories.map((x) => x.e.item.identifier);
+    const step = (list: (string | null)[], at: string | null, by: number) =>
+      list[Math.min(list.length - 1, Math.max(0, list.indexOf(at) + by))];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const by = e.key === "ArrowDown" ? 1 : -1;
+      if (col === 0) openOwner(step(owners, who, by) ?? null);
+      else if (col === 1) openTopic(step(topicKeys, topic, by) ?? null);
+      else setMem(step(memIds, mem, by) ?? null);
+    } else if (e.key === "ArrowRight" && col < 2) {
+      if (col === 0 && chosenPod?.status === "unreachable") return;
+      e.preventDefault();
+      if (col === 1 && memIds.length === 0) return;
+      setCol(col + 1);
+      if (col === 1 && mem === null) setMem(memIds[0] ?? null);
+    } else if (e.key === "ArrowLeft" && col > 0) {
+      e.preventDefault();
+      if (col === 2) setMem(null);
+      setCol(col - 1);
+    }
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      keys.current(e);
+    };
+    document.addEventListener("keydown", on);
+    return () => {
+      document.removeEventListener("keydown", on);
+    };
+  }, []);
+
+  if (pods.length === 0)
+    return (
+      <div className="page">
+        <div className="caught">
+          <span className="ring neutral">{Icon.shared}</span>
+          <b>Nothing shared with you yet</b>
         </div>
-        <ul className="plist2" role="listbox" aria-label="People who share">
-          <li>
-            <button
-              type="button"
-              role="option"
-              aria-selected={who === null}
-              className={who === null ? "sel" : ""}
-              onClick={() => {
-                setWho(null);
-              }}
-            >
-              <span className="allic">{Icon.shared}</span>
-              <span className="tl">
-                <b>Everyone</b>
-                <span className="sub">
-                  {plural(all.length, "memory", "memories")}
-                </span>
-              </span>
-            </button>
-          </li>
-          {pods.map((p) => {
-            const name = app.nameOf(p.owner);
-            return (
-              <li key={p.owner}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={who === p.owner}
-                  className={who === p.owner ? "sel" : ""}
-                  onClick={() => {
-                    setWho(p.owner);
-                  }}
-                >
-                  <Avatar webId={p.owner} name={name} fallback="?" />
-                  <span className="tl">
-                    <b>{name ?? p.owner}</b>
-                    <span className={`sub${p.status === "ok" ? "" : " err"}`}>
-                      {p.status === "ok"
-                        ? plural(count(p.owner), "memory", "memories")
-                        : "Cannot be reached"}
-                    </span>
-                  </span>
-                  {fresh(p.owner) && <span className="new" aria-label="New" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
-      <section className="sdetail">
-        {chosen === null ? (
-          <ul className="scards">
-            {all.map(({ owner, e }) => (
-              <Memory
-                key={e.item.identifier}
-                entry={e}
-                owner={owner}
-                unseen={unseen.has(e.item.identifier)}
-                showOwner
-              />
-            ))}
-            {all.length === 0 && <li className="pnone">No match.</li>}
-          </ul>
-        ) : chosen.status !== "ok" ? (
-          <div className="caught">
-            <span className="ring neutral">{Icon.alert}</span>
-            <b>{app.nameOf(chosen.owner) ?? "Their"} Pod cannot be reached</b>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void app.refresh()}
-            >
-              Try again
-            </button>
-          </div>
+      </div>
+    );
+
+  const nameOf = (owner: string) => app.nameOf(owner) ?? owner;
+  const ownerRow = (owner: string | null) => {
+    const p = owner === null ? null : pods.find((x) => x.owner === owner);
+    const down = p?.status === "unreachable";
+    return (
+      <button
+        type="button"
+        key={owner ?? ""}
+        role="option"
+        aria-selected={who === owner}
+        className={`crow orow${who === owner ? " sel" : ""}`}
+        onClick={() => {
+          openOwner(owner);
+          setCol(0);
+        }}
+      >
+        {owner === null ? (
+          <span className="allic">{Icon.shared}</span>
         ) : (
-          <div className="sgroups">
-            <header className="phero">
-              <Avatar
-                webId={chosen.owner}
-                name={app.nameOf(chosen.owner)}
-                fallback="?"
-                size={48}
-              />
-              <span className="pname">
-                <b>{app.nameOf(chosen.owner) ?? chosen.owner}</b>
-                <span className="sub">
-                  {plural(chosen.items.length, "memory", "memories")} in{" "}
-                  {plural(
-                    new Set(chosen.items.map((e) => e.topic)).size,
-                    "topic",
-                    "topics",
-                  )}
-                </span>
-              </span>
-            </header>
-            {[...byTopic.entries()].map(([topic, list]) => (
-              <section className="rsec" key={topic}>
-                <header className="rhead">
-                  <span className="rtag">{label(topic)}</span>
-                  <span className="rcount">{String(list.length)}</span>
-                </header>
-                <ul className="scards">
-                  {list.map((e) => (
-                    <Memory
-                      key={e.item.identifier}
-                      entry={e}
-                      owner={chosen.owner}
-                      unseen={unseen.has(e.item.identifier)}
-                      showOwner={false}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-            {byTopic.size === 0 && <p className="pnone">No match.</p>}
-          </div>
+          <Avatar
+            webId={owner}
+            name={app.nameOf(owner)}
+            fallback="?"
+            size={22}
+          />
         )}
-      </section>
+        <span className="name">
+          {owner === null ? "Everyone" : nameOf(owner)}
+        </span>
+        {owner !== null && fresh(owner) ? (
+          <span className="new" aria-label="New" />
+        ) : (
+          <span />
+        )}
+        {down ? (
+          <span className="down" title="Cannot be reached">
+            {Icon.alert}
+          </span>
+        ) : (
+          <span className="tally">
+            {owner === null ? all.length : count(owner)}
+          </span>
+        )}
+        <span className="go">{Icon.chevron}</span>
+      </button>
+    );
+  };
+
+  let second;
+  if (chosenPod?.status === "unreachable")
+    second = (
+      <div className="dempty">
+        <div>
+          <b>{app.nameOf(chosenPod.owner) ?? "Their"} Pod cannot be reached</b>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void app.refresh()}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  else
+    second = (
+      <>
+        <div className="colhead">
+          <span className="label">Topics</span>
+        </div>
+        <button
+          type="button"
+          className={`crow trow${topic === null ? " sel" : ""}`}
+          onClick={() => {
+            openTopic(null);
+            setCol(1);
+          }}
+        >
+          <span className="name">All</span>
+          <span />
+          <span className="tally">{ofWho.length}</span>
+          <span className="go">{Icon.chevron}</span>
+        </button>
+        {topics.map((t) => (
+          <button
+            type="button"
+            key={t.key}
+            className={`crow trow${topic === t.key ? " sel" : ""}`}
+            onClick={() => {
+              openTopic(t.key);
+              setCol(1);
+            }}
+          >
+            <span className="name">{label(t.topic)}</span>
+            <span className="mini">
+              {who === null && (
+                <Avatar
+                  webId={t.owner}
+                  name={app.nameOf(t.owner)}
+                  fallback="?"
+                  size={16}
+                />
+              )}
+            </span>
+            <span className="tally">{t.n}</span>
+            <span className="go">{Icon.chevron}</span>
+          </button>
+        ))}
+        {topics.length === 0 && <p className="pnone">No match.</p>}
+      </>
+    );
+
+  const third =
+    chosenPod?.status === "unreachable" ? null : (
+      <>
+        <div className="colhead">
+          <span className="label">
+            {topic === null
+              ? "All memories"
+              : label(topics.find((t) => t.key === topic)?.topic ?? "")}
+          </span>
+        </div>
+        {memories.map(({ owner, e }) => (
+          <button
+            type="button"
+            key={e.item.identifier}
+            className={`crow mrow${mem === e.item.identifier ? " sel" : ""}`}
+            onClick={() => {
+              setMem(e.item.identifier);
+              setCol(2);
+            }}
+          >
+            <i
+              className={`sdot${unseen.has(e.item.identifier) ? " shared" : ""}`}
+              title={
+                unseen.has(e.item.identifier)
+                  ? "New since you last looked"
+                  : undefined
+              }
+            />
+            <span className="t">{titleOf(e.item.content)}</span>
+            <span className="when">
+              {relativeDay(e.item["prov:generatedAtTime"])}
+            </span>
+            <span className="st">
+              {who === null && (
+                <Avatar
+                  webId={owner}
+                  name={app.nameOf(owner)}
+                  fallback="?"
+                  size={14}
+                />
+              )}
+            </span>
+          </button>
+        ))}
+        {memories.length === 0 && <p className="pnone">No match.</p>}
+      </>
+    );
+
+  const fourth =
+    one === undefined ? (
+      <div className="dempty">
+        <div>
+          <b>Shared with you</b>
+          {plural(all.length, "memory", "memories")} from{" "}
+          {plural(pods.length, "person", "people")}
+          <br />
+          Choose a memory.
+        </div>
+      </div>
+    ) : (
+      <div className="preview">
+        <div className="meta">
+          <span className="pill">
+            <Avatar
+              webId={one.owner}
+              name={app.nameOf(one.owner)}
+              fallback="?"
+              size={14}
+            />
+            {nameOf(one.owner)}
+          </span>
+          <span className="pill">{label(one.e.topic)}</span>
+          <span className="pill">{one.e.item.memoryType}</span>
+        </div>
+        <div className="memdoc">
+          <Markdown text={one.e.item.content} />
+        </div>
+        <dl className="dfacts">
+          <dt>From</dt>
+          <dd>{nameOf(one.owner)}</dd>
+          <dt>Topic</dt>
+          <dd>{label(one.e.topic)}</dd>
+          <dt>Remembered</dt>
+          <dd>{longDay(one.e.item["prov:generatedAtTime"])}</dd>
+        </dl>
+      </div>
+    );
+
+  const lefts = [
+    widths[0],
+    widths[0] + widths[1],
+    widths[0] + widths[1] + widths[2],
+  ];
+  return (
+    <div className="vd" ref={root}>
+      <div className="dtools">
+        <div className="crumb">
+          <span className="c">
+            {Icon.shared}
+            {who === null ? "Everyone" : nameOf(who)}
+          </span>
+          {topic !== null && (
+            <span className="c">
+              {label(topics.find((t) => t.key === topic)?.topic ?? "")}
+            </span>
+          )}
+        </div>
+        <span className="grow" />
+        <label className="search">
+          {Icon.search}
+          <input
+            aria-label="Search shared memories"
+            placeholder="Search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQ("");
+            }}
+          />
+        </label>
+      </div>
+      <div
+        className="cols four"
+        style={{
+          gridTemplateColumns: `${String(widths[0])}px ${String(widths[1])}px ${String(widths[2])}px minmax(0, 1fr)`,
+        }}
+      >
+        <div
+          className={`col${col === 0 ? " active" : ""}`}
+          role="listbox"
+          aria-label="People who share"
+        >
+          <div className="colhead">
+            <span className="label">People</span>
+          </div>
+          {ownerRow(null)}
+          {pods.map((p) => ownerRow(p.owner))}
+        </div>
+        <div className={`col${col === 1 ? " active" : ""}`}>{second}</div>
+        <div className={`col${col === 2 ? " active" : ""}`}>{third}</div>
+        <div className="col">{fourth}</div>
+        {([0, 1, 2] as const).map((i) => (
+          <div
+            key={i}
+            className="grip"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Column width"
+            style={{ left: lefts[i] }}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              grip.current = { i, x: e.clientX, w: widths[i] };
+            }}
+            onPointerMove={(e) => {
+              const g = grip.current;
+              if (g === null) return;
+              const [min, max] = g.i === 2 ? [240, 520] : [160, 360];
+              const w = Math.max(min, Math.min(max, g.w + e.clientX - g.x));
+              setWidths(
+                (ws) => ws.map((x, n) => (n === g.i ? w : x)) as typeof ws,
+              );
+            }}
+            onPointerUp={() => {
+              grip.current = null;
+            }}
+          />
+        ))}
+      </div>
+      <div className="pathbar">
+        <span className="grow" />
+        <span>
+          {plural(all.length, "memory", "memories")} from{" "}
+          {plural(pods.length, "person", "people")}
+        </span>
+      </div>
     </div>
   );
 }

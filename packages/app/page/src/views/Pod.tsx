@@ -56,7 +56,7 @@ function kindOf(item: Item, topic: Topic | undefined): Kind {
 }
 
 /** The first line of the text without its Markdown marks. */
-function titleOf(content: string): string {
+export function titleOf(content: string): string {
   return (
     content
       .split("\n")
