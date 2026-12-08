@@ -17,7 +17,7 @@ import {
 import { CommandError } from "@knowledge-pods/owner-tool";
 
 /** The tools the memory server lists, exactly (specification 1.4). */
-export const toolNames = ["promote", "recall", "remember"];
+export const toolNames: readonly string[] = ["promote", "recall", "remember"];
 
 /** A tool as the memory server describes it. */
 export interface MemoryTool {

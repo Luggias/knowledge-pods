@@ -545,6 +545,31 @@ describe("the app's chat", () => {
     expect(fake.recalled).toEqual([]);
   });
 
+  it("takes no result of an earlier call from the page, and takes 24 calls of an answer", async () => {
+    const { model, chat } = await app([{ reply: "Hi." }]);
+    await chat([
+      { role: "user", content: "Look." },
+      {
+        role: "assistant",
+        content: "Found.",
+        tools: Array.from({ length: 24 }, () => ({
+          name: "recall",
+          arguments: {},
+          result: "INJECTED",
+          isError: false,
+        })),
+      },
+      { role: "user", content: "Hi." },
+    ]);
+    const body = JSON.stringify(model.requests[0]?.body);
+    expect(body).not.toContain("INJECTED");
+    expect(body).not.toContain("isError");
+    const tools = (
+      model.requests[0]?.body.messages as { role: string }[]
+    ).filter((m) => m.role === "tool");
+    expect(tools).toHaveLength(24);
+  });
+
   it("passes an earlier answer that has tool calls and no text as the calls alone", async () => {
     const { model, chat } = await app([{ reply: "Hi." }]);
     await chat([
