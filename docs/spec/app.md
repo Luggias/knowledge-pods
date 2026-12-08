@@ -295,8 +295,10 @@ seen (below).
   not valid is shown with what is wrong and not written (ADR-0024).
   "Always ask" is a switch per topic with its readers. The threshold
   is a slider from 0.05 to 0.95 over the confidences of the person's
-  items: a dot per item at its confidence, stacked where several meet,
-  and from 8 items on a smoothed curve above the dots. The curve is a
+  items: a dot per item at its confidence, stacked by percent (an item
+  below 0.05 or above 0.95 at that end of the slider; a high stack
+  stands closer so that it stays in its box), and from 8 items on a
+  smoothed curve above the dots. The curve is a
   kernel density (a Gaussian kernel of Silverman's width, held between
   0.03 and 0.06 because the rule assumes one hill and would smooth two
   groups into one; mirrored at 0 and 1 so that no item counts

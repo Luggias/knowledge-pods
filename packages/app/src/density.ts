@@ -36,3 +36,27 @@ export function density(values: number[], xs: number[]): number[] {
       values.reduce((sum, v) => sum + k(x - v) + k(x + v) + k(x - (2 - v)), 0),
   );
 }
+
+/** Where on the slider's track (0.05 to 0.95) a confidence lies, 0 to 100. */
+export const onTrack = (c: number) =>
+  ((Math.min(0.95, Math.max(0.05, c)) - 0.05) / 0.9) * 100;
+
+/**
+ * A dot per confidence: where it stands on the track, its level in the
+ * stack of those of the same percent (beyond the slider's ends, at the
+ * end), and whether it lies below the threshold.
+ */
+export function dots(
+  confidences: number[],
+  threshold: number,
+): { left: number; up: number; under: boolean }[] {
+  const seen = new Map<number, number>();
+  return confidences.map((c) => {
+    const at = Math.round(Math.min(0.95, Math.max(0.05, c)) * 100);
+    // A stack stands upright: all its dots at its percent.
+    const left = onTrack(at / 100);
+    const up = seen.get(at) ?? 0;
+    seen.set(at, up + 1);
+    return { left, up, under: c < threshold };
+  });
+}

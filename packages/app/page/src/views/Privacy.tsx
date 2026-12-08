@@ -7,8 +7,16 @@
 // the version `privacy show` gave. A file that is not valid is shown
 // with what is wrong and not written. Opening the editor the first time
 // shows a guide to the file (Lukas, 2026-12-06).
-import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
-import { density } from "../../../src/density.ts";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
+import { density, dots, onTrack } from "../../../src/density.ts";
 import { get, type PrivacyFile, type Topic } from "../api.ts";
 import { Info } from "../info.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -198,15 +206,6 @@ function AlwaysAsk({
   );
 }
 
-// Where on the slider's track (0.05 to 0.95) a confidence lies, 0 to 100.
-const onTrack = (c: number) =>
-  ((Math.min(0.95, Math.max(0.05, c)) - 0.05) / 0.9) * 100;
-
-/**
- * The confidences of the memories over the slider: a dot each, stacked
- * where several meet, and from 8 on the smoothed curve (density.ts).
- * What lies below the threshold has the warm colour.
- */
 function Spread({
   confidences,
   threshold,
@@ -216,27 +215,30 @@ function Spread({
   threshold: number;
   fill: string;
 }) {
-  const xs = Array.from({ length: 91 }, (_, i) => 0.05 + i / 100);
-  const ys = confidences.length >= 8 ? density(confidences, xs) : [];
-  const top = Math.max(...ys, 0);
-  const line = xs
-    .map(
-      (x, i) =>
-        `${String(onTrack(x))},${String(40 - ((ys[i] ?? 0) / top) * 36)}`,
-    )
-    .join(" L");
+  // The curve does not move with the threshold: worked out once per
+  // set of memories, not on every move of the slider.
+  const line = useMemo(() => {
+    if (confidences.length < 8) return null;
+    const xs = Array.from({ length: 91 }, (_, i) => 0.05 + i / 100);
+    const ys = density(confidences, xs);
+    const top = Math.max(...ys);
+    if (!(top > 0)) return null;
+    return xs
+      .map(
+        (x, i) =>
+          `${String(onTrack(x))},${String(40 - ((ys[i] ?? 0) / top) * 36)}`,
+      )
+      .join(" L");
+  }, [confidences]);
   const cut = `${String(onTrack(threshold))}%`;
-  // A dot per memory; those at the same percent stand on each other.
-  const seen = new Map<number, number>();
-  const dots = confidences.map((c) => {
-    const at = Math.round(c * 100);
-    const n = seen.get(at) ?? 0;
-    seen.set(at, n + 1);
-    return { left: onTrack(c), up: n, under: c < threshold };
-  });
+  const placed = dots(confidences, threshold);
+  // A stack stays in the 46 pixels of the box: a dot is 5 high, and a
+  // high stack steps closer than 6.
+  const most = placed.reduce((m, d) => Math.max(m, d.up), 0);
+  const step = most === 0 ? 6 : Math.min(6, 41 / most);
   return (
     <div className="spread" aria-hidden="true">
-      {top > 0 && (
+      {line !== null && (
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">
           <defs>
             <linearGradient
@@ -253,13 +255,13 @@ function Spread({
           <path d={`M${line}`} className="sline" />
         </svg>
       )}
-      {dots.map((d, i) => (
+      {placed.map((d, i) => (
         <i
           key={i}
           className={d.under ? "under" : ""}
           style={{
             left: `${String(d.left)}%`,
-            bottom: `${String(d.up * 6)}px`,
+            bottom: `${String(d.up * step)}px`,
           }}
         />
       ))}
@@ -292,8 +294,15 @@ function Threshold({
 
   // The memories so far, by how sure their agent was: what this
   // threshold would have held back in a shared topic.
-  const items = (app.pod?.items ?? []).filter((i) => i.topic !== null);
-  const below = items.filter((i) => i.confidence < v).length;
+  // One array per set of memories, so the curve is not worked out again
+  // on every move of the slider.
+  const podItems = app.pod?.items;
+  const confidences = useMemo(
+    () =>
+      (podItems ?? []).filter((i) => i.topic !== null).map((i) => i.confidence),
+    [podItems],
+  );
+  const below = confidences.filter((c) => c < v).length;
   const fill = useId();
   const pct = Math.round(v * 100);
   return (
@@ -307,8 +316,9 @@ function Threshold({
               value, a memory in a topic others read waits for you in Review.
             </p>
             <p>
-              Higher asks more often; lower asks less. The bars show your
-              memories so far by how sure their agent was.
+              Higher asks more often; lower asks less. The dots show your
+              memories so far by how sure their agent was; from 8 memories on, a
+              curve as well.
             </p>
           </Info>
         </h2>
@@ -318,11 +328,7 @@ function Threshold({
         Ask me when my agent is less than <b>{String(pct)}% sure</b>.
       </p>
       <div className="tslider">
-        <Spread
-          confidences={items.map((i) => i.confidence)}
-          threshold={v}
-          fill={fill}
-        />
+        <Spread confidences={confidences} threshold={v} fill={fill} />
         <input
           type="range"
           min={0.05}
@@ -342,8 +348,8 @@ function Threshold({
             className="tcount"
             title="Your memories so far that were filed less sure than this"
           >
-            {items.length > 0 &&
-              `${String(below)} of ${plural(items.length, "memory", "memories")} below`}
+            {confidences.length > 0 &&
+              `${String(below)} of ${plural(confidences.length, "memory", "memories")} below`}
           </span>
           <span>Ask more</span>
         </div>
