@@ -27,8 +27,15 @@ interface Entry {
   e: SharedItem;
 }
 
-// A topic is its owner's: two owners' "food" are two rows.
+// A topic is its owner's: two owners' "food" are two rows. A WebID has
+// no space, so the topic is what follows the first one.
 const topicKey = (owner: string, topic: string) => `${owner} ${topic}`;
+const topicOfKey = (key: string) => key.slice(key.indexOf(" ") + 1);
+
+const newest = (a: Entry, b: Entry) =>
+  b.e.item["prov:generatedAtTime"].localeCompare(
+    a.e.item["prov:generatedAtTime"],
+  );
 
 export function Shared() {
   const app = useApp();
@@ -51,25 +58,30 @@ export function Shared() {
     markSeen();
     clearAim();
   }, [markSeen, clearAim]);
+  // Keep the chosen row of the active column in sight.
+  useEffect(() => {
+    root.current
+      ?.querySelector(".col.active .crow.sel")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [who, topic, mem, col]);
 
   const pods = app.shared;
-  const needle = q.trim().toLowerCase();
-  const match = (e: SharedItem) =>
-    needle === "" ||
-    e.item.content.toLowerCase().includes(needle) ||
-    e.topic.includes(needle);
-  const all: Entry[] = pods
+  // Every memory, newest first; the search narrows the topics and the
+  // memories, not the counts of the owners.
+  const every: Entry[] = pods
     .flatMap((p) =>
       p.status === "ok" ? p.items.map((e) => ({ owner: p.owner, e })) : [],
     )
-    .filter(({ e }) => match(e))
-    .sort((a, b) =>
-      b.e.item["prov:generatedAtTime"].localeCompare(
-        a.e.item["prov:generatedAtTime"],
-      ),
-    );
+    .sort(newest);
+  const needle = q.trim().toLowerCase();
+  const match = ({ e }: Entry) =>
+    needle === "" ||
+    e.item.content.toLowerCase().includes(needle) ||
+    e.topic.includes(needle);
   const chosenPod = pods.find((p) => p.owner === who) ?? null;
-  const ofWho = who === null ? all : all.filter((x) => x.owner === who);
+  const ofWho = every
+    .filter((x) => who === null || x.owner === who)
+    .filter(match);
   // The topics of the chosen owner (or of all), in the order of their
   // newest memory.
   const topics: { key: string; owner: string; topic: string; n: number }[] = [];
@@ -84,13 +96,10 @@ export function Shared() {
       ? ofWho
       : ofWho.filter((x) => topicKey(x.owner, x.e.topic) === topic);
   const one = memories.find((x) => x.e.item.identifier === mem);
-  const count = (owner: string) => all.filter((x) => x.owner === owner).length;
-  const fresh = (owner: string) => {
-    const p = pods.find((x) => x.owner === owner);
-    return (
-      p?.status === "ok" && p.items.some((e) => unseen.has(e.item.identifier))
-    );
-  };
+  const count = (owner: string) =>
+    every.filter((x) => x.owner === owner).length;
+  const fresh = (owner: string) =>
+    every.some((x) => x.owner === owner && unseen.has(x.e.item.identifier));
 
   const openOwner = (owner: string | null) => {
     setWho(owner);
@@ -114,19 +123,25 @@ export function Shared() {
     const topicKeys = [null, ...topics.map((t) => t.key)];
     const memIds = memories.map((x) => x.e.item.identifier);
     const step = (list: (string | null)[], at: string | null, by: number) =>
-      list[Math.min(list.length - 1, Math.max(0, list.indexOf(at) + by))];
+      list[Math.min(list.length - 1, Math.max(0, list.indexOf(at) + by))] ??
+      null;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const by = e.key === "ArrowDown" ? 1 : -1;
-      if (col === 0) openOwner(step(owners, who, by) ?? null);
-      else if (col === 1) openTopic(step(topicKeys, topic, by) ?? null);
-      else setMem(step(memIds, mem, by) ?? null);
+      if (col === 0) {
+        const next = step(owners, who, by);
+        if (next !== who) openOwner(next);
+      } else if (col === 1) {
+        const next = step(topicKeys, topic, by);
+        if (next !== topic) openTopic(next);
+      } else setMem(step(memIds, mem, by));
     } else if (e.key === "ArrowRight" && col < 2) {
       if (col === 0 && chosenPod?.status === "unreachable") return;
       e.preventDefault();
       if (col === 1 && memIds.length === 0) return;
       setCol(col + 1);
-      if (col === 1 && mem === null) setMem(memIds[0] ?? null);
+      if (col === 1 && (mem === null || !memIds.includes(mem)))
+        setMem(memIds[0] ?? null);
     } else if (e.key === "ArrowLeft" && col > 0) {
       e.preventDefault();
       if (col === 2) setMem(null);
@@ -161,8 +176,7 @@ export function Shared() {
       <button
         type="button"
         key={owner ?? ""}
-        role="option"
-        aria-selected={who === owner}
+        aria-current={who === owner ? "true" : undefined}
         className={`crow orow${who === owner ? " sel" : ""}`}
         onClick={() => {
           openOwner(owner);
@@ -179,22 +193,24 @@ export function Shared() {
             size={22}
           />
         )}
-        <span className="name">
-          {owner === null ? "Everyone" : nameOf(owner)}
+        <span className="tl">
+          <span className="name">
+            {owner === null ? "Everyone" : nameOf(owner)}
+          </span>
+          <span className={`sub${down ? " err" : ""}`}>
+            {down
+              ? "Cannot be reached"
+              : plural(
+                  owner === null ? every.length : count(owner),
+                  "memory",
+                  "memories",
+                )}
+          </span>
         </span>
         {owner !== null && fresh(owner) ? (
-          <span className="new" aria-label="New" />
+          <span className="new" role="img" aria-label="New" />
         ) : (
           <span />
-        )}
-        {down ? (
-          <span className="down" title="Cannot be reached">
-            {Icon.alert}
-          </span>
-        ) : (
-          <span className="tally">
-            {owner === null ? all.length : count(owner)}
-          </span>
         )}
         <span className="go">{Icon.chevron}</span>
       </button>
@@ -202,11 +218,12 @@ export function Shared() {
   };
 
   let second;
-  if (chosenPod?.status === "unreachable")
+  if (chosenPod?.status === "unreachable") {
+    const name = app.nameOf(chosenPod.owner);
     second = (
       <div className="dempty">
         <div>
-          <b>{app.nameOf(chosenPod.owner) ?? "Their"} Pod cannot be reached</b>
+          <b>{name === null ? "Their" : `${name}'s`} Pod cannot be reached</b>
           <button
             type="button"
             className="btn"
@@ -217,7 +234,7 @@ export function Shared() {
         </div>
       </div>
     );
-  else
+  } else
     second = (
       <>
         <div className="colhead">
@@ -225,6 +242,7 @@ export function Shared() {
         </div>
         <button
           type="button"
+          aria-current={topic === null ? "true" : undefined}
           className={`crow trow${topic === null ? " sel" : ""}`}
           onClick={() => {
             openTopic(null);
@@ -240,6 +258,7 @@ export function Shared() {
           <button
             type="button"
             key={t.key}
+            aria-current={topic === t.key ? "true" : undefined}
             className={`crow trow${topic === t.key ? " sel" : ""}`}
             onClick={() => {
               openTopic(t.key);
@@ -265,80 +284,74 @@ export function Shared() {
       </>
     );
 
+  const topicName = topic === null ? null : label(topicOfKey(topic));
   const third =
     chosenPod?.status === "unreachable" ? null : (
       <>
         <div className="colhead">
-          <span className="label">
-            {topic === null
-              ? "All memories"
-              : label(topics.find((t) => t.key === topic)?.topic ?? "")}
-          </span>
+          <span className="label">{topicName ?? "All memories"}</span>
         </div>
-        {memories.map(({ owner, e }) => (
-          <button
-            type="button"
-            key={e.item.identifier}
-            className={`crow mrow${mem === e.item.identifier ? " sel" : ""}`}
-            onClick={() => {
-              setMem(e.item.identifier);
-              setCol(2);
-            }}
-          >
-            <i
-              className={`sdot${unseen.has(e.item.identifier) ? " shared" : ""}`}
-              title={
-                unseen.has(e.item.identifier)
-                  ? "New since you last looked"
-                  : undefined
-              }
-            />
-            <span className="t">{titleOf(e.item.content)}</span>
-            <span className="when">
-              {relativeDay(e.item["prov:generatedAtTime"])}
-            </span>
-            <span className="st">
-              {who === null && (
-                <Avatar
-                  webId={owner}
-                  name={app.nameOf(owner)}
-                  fallback="?"
-                  size={14}
+        {memories.map(({ owner, e }) => {
+          const isNew = unseen.has(e.item.identifier);
+          return (
+            <button
+              type="button"
+              key={e.item.identifier}
+              aria-current={mem === e.item.identifier ? "true" : undefined}
+              className={`crow mrow${mem === e.item.identifier ? " sel" : ""}`}
+              onClick={() => {
+                setMem(e.item.identifier);
+                setCol(2);
+              }}
+            >
+              {isNew ? (
+                <i
+                  className="sdot shared"
+                  role="img"
+                  aria-label="New"
+                  title="New since you last looked"
                 />
+              ) : (
+                <i />
               )}
-            </span>
-          </button>
-        ))}
+              <span className="t">{titleOf(e.item.content)}</span>
+              <span className="when">
+                {relativeDay(e.item["prov:generatedAtTime"])}
+              </span>
+              <span className="st">
+                {who === null && (
+                  <Avatar
+                    webId={owner}
+                    name={app.nameOf(owner)}
+                    fallback="?"
+                    size={14}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
         {memories.length === 0 && <p className="pnone">No match.</p>}
       </>
     );
 
+  const summary = `${plural(every.length, "memory", "memories")} from ${plural(
+    pods.length,
+    "person",
+    "people",
+  )}`;
   const fourth =
     one === undefined ? (
       <div className="dempty">
         <div>
           <b>Shared with you</b>
-          {plural(all.length, "memory", "memories")} from{" "}
-          {plural(pods.length, "person", "people")}
+          {summary}
           <br />
           Choose a memory.
         </div>
       </div>
     ) : (
       <div className="preview">
-        <div className="meta">
-          <span className="pill">
-            <Avatar
-              webId={one.owner}
-              name={app.nameOf(one.owner)}
-              fallback="?"
-              size={14}
-            />
-            {nameOf(one.owner)}
-          </span>
-          <span className="pill">{label(one.e.topic)}</span>
-          <span className="pill">{one.e.item.memoryType}</span>
-        </div>
         <div className="memdoc">
           <Markdown text={one.e.item.content} />
         </div>
@@ -366,11 +379,7 @@ export function Shared() {
             {Icon.shared}
             {who === null ? "Everyone" : nameOf(who)}
           </span>
-          {topic !== null && (
-            <span className="c">
-              {label(topics.find((t) => t.key === topic)?.topic ?? "")}
-            </span>
-          )}
+          {topicName !== null && <span className="c">{topicName}</span>}
         </div>
         <span className="grow" />
         <label className="search">
@@ -391,12 +400,12 @@ export function Shared() {
       <div
         className="cols four"
         style={{
-          gridTemplateColumns: `${String(widths[0])}px ${String(widths[1])}px ${String(widths[2])}px minmax(0, 1fr)`,
+          gridTemplateColumns: `${String(widths[0])}px ${String(widths[1])}px ${String(widths[2])}px minmax(280px, 1fr)`,
         }}
       >
         <div
           className={`col${col === 0 ? " active" : ""}`}
-          role="listbox"
+          role="group"
           aria-label="People who share"
         >
           <div className="colhead">
@@ -438,10 +447,7 @@ export function Shared() {
       </div>
       <div className="pathbar">
         <span className="grow" />
-        <span>
-          {plural(all.length, "memory", "memories")} from{" "}
-          {plural(pods.length, "person", "people")}
-        </span>
+        <span>{summary}</span>
       </div>
     </div>
   );

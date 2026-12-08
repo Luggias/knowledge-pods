@@ -3014,9 +3014,6 @@ kbd {
   text-overflow: ellipsis;
   font-size: 12px;
 }
-.plist2 .new {
-  margin-left: auto;
-}
 .sub.err,
 .pnone.err {
   color: #ffb3ae;
@@ -3226,9 +3223,13 @@ kbd {
 .cols.four > .col:nth-child(4) {
   border-right: 0;
 }
+/* In a narrow window the columns scroll sideways, the memory keeps 280px. */
+.cols.four {
+  overflow-x: auto;
+}
 .orow {
-  grid-template-columns: 22px minmax(0, 1fr) auto auto 12px;
-  height: 36px;
+  grid-template-columns: 22px minmax(0, 1fr) auto 12px;
+  height: 44px;
 }
 .orow .name {
   overflow: hidden;
@@ -3240,20 +3241,11 @@ kbd {
   width: 22px;
   height: 22px;
 }
-.orow .tally {
-  min-width: 14px;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: right;
-}
-.orow .down {
-  display: grid;
-  place-items: center;
-  color: #ffb3ae;
-}
-.orow .down svg {
-  width: 13px;
-  height: 13px;
+.orow .sub {
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .orow .go svg {
   display: block;
