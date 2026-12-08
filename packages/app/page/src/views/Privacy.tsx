@@ -234,7 +234,7 @@ function Spread({
   const placed = dots(confidences, threshold);
   // A stack stays in the 46 pixels of the box: a dot is 5 high, and a
   // high stack steps closer than 6.
-  const most = Math.max(0, ...placed.map((d) => d.up));
+  const most = placed.reduce((m, d) => Math.max(m, d.up), 0);
   const step = most === 0 ? 6 : Math.min(6, 41 / most);
   return (
     <div className="spread" aria-hidden="true">
@@ -317,8 +317,9 @@ function Threshold({
               value, a memory in a topic others read waits for you in Review.
             </p>
             <p>
-              Higher asks more often; lower asks less. The bars show your
-              memories so far by how sure their agent was.
+              Higher asks more often; lower asks less. The dots, and from 8
+              memories on the curve, show your memories so far by how sure their
+              agent was.
             </p>
           </Info>
         </h2>

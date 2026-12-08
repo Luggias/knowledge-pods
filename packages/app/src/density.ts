@@ -43,8 +43,8 @@ export const onTrack = (c: number) =>
 
 /**
  * A dot per confidence: where it stands on the track, its level in the
- * stack of those drawn at the same place (one percent of the track),
- * and whether it lies below the threshold.
+ * stack of those of the same percent (beyond the slider's ends, at the
+ * end), and whether it lies below the threshold.
  */
 export function dots(
   confidences: number[],
@@ -53,7 +53,7 @@ export function dots(
   const seen = new Map<number, number>();
   return confidences.map((c) => {
     const left = onTrack(c);
-    const at = Math.round(left);
+    const at = Math.round(Math.min(0.95, Math.max(0.05, c)) * 100);
     const up = seen.get(at) ?? 0;
     seen.set(at, up + 1);
     return { left, up, under: c < threshold };
