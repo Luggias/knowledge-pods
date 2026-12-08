@@ -294,8 +294,6 @@ function Threshold({
 
   // The memories so far, by how sure their agent was: what this
   // threshold would have held back in a shared topic.
-  const items = (app.pod?.items ?? []).filter((i) => i.topic !== null);
-  const below = items.filter((i) => i.confidence < v).length;
   // One array per set of memories, so the curve is not worked out again
   // on every move of the slider.
   const podItems = app.pod?.items;
@@ -304,6 +302,7 @@ function Threshold({
       (podItems ?? []).filter((i) => i.topic !== null).map((i) => i.confidence),
     [podItems],
   );
+  const below = confidences.filter((c) => c < v).length;
   const fill = useId();
   const pct = Math.round(v * 100);
   return (
@@ -317,9 +316,9 @@ function Threshold({
               value, a memory in a topic others read waits for you in Review.
             </p>
             <p>
-              Higher asks more often; lower asks less. The dots, and from 8
-              memories on the curve, show your memories so far by how sure their
-              agent was.
+              Higher asks more often; lower asks less. The dots show your
+              memories so far by how sure their agent was; from 8 memories on, a
+              curve as well.
             </p>
           </Info>
         </h2>
@@ -349,8 +348,8 @@ function Threshold({
             className="tcount"
             title="Your memories so far that were filed less sure than this"
           >
-            {items.length > 0 &&
-              `${String(below)} of ${plural(items.length, "memory", "memories")} below`}
+            {confidences.length > 0 &&
+              `${String(below)} of ${plural(confidences.length, "memory", "memories")} below`}
           </span>
           <span>Ask more</span>
         </div>
