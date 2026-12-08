@@ -344,12 +344,10 @@ async function addToAddressBook(
     if (ask === undefined)
       throw new CommandError(
         "decision-needed",
-        `Check the default agent, then run:\n  kp contact add ${shellWord(shown.person)} --confirm-default-agent ${shellWord(shown.defaultAgent)}${
-          options.handle !== undefined
-            ? ` --handle ${options.handle}`
-            : proposed === null
-              ? " --handle <handle>"
-              : ""
+        `Check the default agent, then run:\n  kp contact add ${shellWord(shown.person)} --confirm-default-agent ${shellWord(shown.defaultAgent)} --handle ${
+          // The proposal too, so that the owner sees the handle before
+          // it is written and can give another (ADR-0073).
+          proposed ?? "<handle>"
         }`,
         2,
         // What the terminal shows before it asks, so that the app's
@@ -519,11 +517,11 @@ async function podStep(
 
   if (wanted !== null) {
     // The rules first, so that no address they refuse is ever asked.
-    const others = [...found.pods]
-      .filter(([owner]) => owner !== shown.person)
-      .map(([owner, pod]) => ({ owner, pod }));
+    const others = found.entries.filter(
+      (entry) => entry.owner !== shown.person,
+    );
     const refused = checkSourceEntry(
-      { owner: shown.person, pod: wanted },
+      { owner: shown.person, pod: wanted, handle },
       own,
       others,
     );
@@ -545,11 +543,14 @@ async function podStep(
     }
   }
 
+  // The handle goes into the entry, so that `recall` names the contact
+  // by it (ADR-0073).
   const written = await setSourceEntry(ctx.fetch, {
     kp: ctx.kp,
     own,
     owner: shown.person,
     pod: wanted,
+    handle,
   });
   if (written.status === "refused") throw invalid(wanted!, written.reason);
   if (written.status === "stopped") throw sourceStop(written.reason, added);

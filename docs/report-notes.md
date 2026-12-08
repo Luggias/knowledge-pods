@@ -891,6 +891,46 @@ levels, worked out in ADR-0006:
   browser, the notice is shown by the page and not enforced by the
   server, and a visitor can log the stand's person out.
 
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
 - The chat's `recall` has no `topics` (ADR-0062, proposed, changed
   2026-12-06): in the run on two laptops (task A.6) the chat did not
   find what Jonas had shared, though "Shared with me" showed it.
