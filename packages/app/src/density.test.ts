@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { density } from "./density.js";
+import { density, dots, onTrack } from "./density.js";
 
 // The points a curve is drawn at, 0 to 1 in steps of 0.001.
 const grid = Array.from({ length: 1001 }, (_, i) => i / 1000);
@@ -39,5 +39,28 @@ describe("density", () => {
     const two = [0.3, 0.31, 0.29, 0.3, 0.32, 0.9, 0.91, 0.89, 0.9, 0.88];
     expect(at(two, 0.6)).toBeLessThan(at(two, 0.3) / 4);
     expect(at(two, 0.6)).toBeLessThan(at(two, 0.9) / 4);
+  });
+});
+
+describe("dots", () => {
+  it("stacks memories of one percent on each other", () => {
+    const stacked = dots([0.9, 0.9, 0.6], 0.7);
+    expect(stacked.map((d) => d.up)).toEqual([0, 1, 0]);
+    expect(stacked.map((d) => d.under)).toEqual([false, false, true]);
+  });
+
+  it("stacks what lies beyond the slider's ends where it is drawn, at the end", () => {
+    const top = dots([0.96, 0.98, 1, 0.95], 0.7);
+    expect(top.every((d) => d.left === onTrack(0.95))).toBe(true);
+    expect(top.map((d) => d.up)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("gives a stack its full height of levels, however many meet", () => {
+    // A model says 0.9 more often than anything else.
+    const many = dots(
+      Array.from({ length: 20 }, () => 0.9),
+      0.7,
+    );
+    expect(Math.max(...many.map((d) => d.up))).toBe(19);
   });
 });
