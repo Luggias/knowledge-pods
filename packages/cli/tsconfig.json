@@ -4,6 +4,7 @@
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
   "references": [
+    { "path": "../app" },
     { "path": "../memory" },
     { "path": "../owner-tool" },
     { "path": "../signin" }

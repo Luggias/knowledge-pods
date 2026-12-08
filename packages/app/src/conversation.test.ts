@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  fitConversation,
+  maxBodyBytes,
+  maxChars,
+  maxMessages,
+  type ChatMessage,
+} from "./conversation.js";
+
+const turn = (n: number, text = "x"): ChatMessage[] => [
+  { role: "user", content: `${text} ${n.toString()}` },
+  { role: "assistant", content: `${text} reply ${n.toString()}` },
+];
+
+describe("fitConversation", () => {
+  it("keeps a short conversation as it is", () => {
+    const list = [...turn(1), { role: "user" as const, content: "hi" }];
+    expect(fitConversation(list)).toEqual(list);
+  });
+
+  it("leaves out the oldest messages beyond the limit, starting with the person", () => {
+    const list = [
+      ...Array.from({ length: 60 }, (_, i) => turn(i)).flat(),
+      { role: "user" as const, content: "last" },
+    ];
+    const fitted = fitConversation(list);
+    expect(fitted.length).toBeLessThanOrEqual(maxMessages);
+    expect(fitted[0]?.role).toBe("user");
+    expect(fitted.at(-1)).toEqual({ role: "user", content: "last" });
+  });
+
+  it("cuts a message longer than the limit", () => {
+    const list: ChatMessage[] = [
+      { role: "user", content: "a" },
+      { role: "assistant", content: "b".repeat(maxChars * 3) },
+      { role: "user", content: "c" },
+    ];
+    const fitted = fitConversation(list);
+    expect(fitted[1]?.content.length).toBeLessThanOrEqual(maxChars);
+    expect(fitted[1]?.content.endsWith("…")).toBe(true);
+  });
+
+  it("leaves out the oldest messages until the body fits", () => {
+    const long = "ü".repeat(maxChars - 10);
+    const list = [
+      ...Array.from({ length: 40 }, (_, i) => turn(i, long)).flat(),
+      { role: "user" as const, content: "last" },
+    ];
+    const fitted = fitConversation(list);
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ messages: fitted }),
+    ).length;
+    expect(bytes).toBeLessThanOrEqual(maxBodyBytes);
+    expect(fitted.at(-1)?.content).toBe("last");
+    expect(fitted[0]?.role).toBe("user");
+  });
+});

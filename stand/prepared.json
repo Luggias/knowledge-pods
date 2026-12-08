@@ -1,0 +1,101 @@
+{
+  "classification": {
+    "endpoint": "http://localhost:11434/v1",
+    "model": "qwen3:14b"
+  },
+  "topics": [
+    {
+      "id": "work-contact",
+      "label": "Work contact"
+    },
+    {
+      "id": "work",
+      "label": "Work"
+    },
+    {
+      "id": "about-me",
+      "label": "About me"
+    },
+    {
+      "id": "health",
+      "label": "Health"
+    },
+    {
+      "id": "beliefs",
+      "label": "Beliefs"
+    },
+    {
+      "id": "finances",
+      "label": "Finances"
+    },
+    {
+      "id": "personal",
+      "label": "Personal"
+    },
+    {
+      "id": "food",
+      "label": "Food"
+    },
+    {
+      "id": "hobbies",
+      "label": "Hobbies"
+    },
+    {
+      "id": "education",
+      "label": "Education"
+    },
+    {
+      "id": "product",
+      "label": "Product"
+    },
+    {
+      "id": "investors",
+      "label": "Investors"
+    }
+  ],
+  "alwaysAsk": ["health", "finances", "personal"],
+  "people": [
+    {
+      "pod": "richard",
+      "name": "Richard",
+      "email": "richard@stand.test",
+      "contacts": ["jonas", "lea"],
+      "memories": [
+        {
+          "content": "Jonas takes over the backend from Monday.",
+          "facts": [
+            {
+              "topic": "work",
+              "memoryType": "semantic",
+              "aboutOtherPerson": true
+            }
+          ]
+        },
+        {
+          "content": "Our pilot customer finds the pricing page confusing.",
+          "facts": [
+            {
+              "topic": "product",
+              "memoryType": "semantic",
+              "aboutOtherPerson": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pod": "jonas",
+      "name": "Jonas",
+      "email": "jonas@stand.test",
+      "contacts": ["richard", "lea"],
+      "memories": []
+    },
+    {
+      "pod": "lea",
+      "name": "Lea",
+      "email": "lea@stand.test",
+      "contacts": [],
+      "memories": []
+    }
+  ]
+}

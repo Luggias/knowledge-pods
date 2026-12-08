@@ -2,6 +2,7 @@
 // A library: runs in Node and in a browser, never signs in or reads files.
 export * from "./recall.js";
 export * from "./search.js";
+export { sourcesOf, type Sources } from "./sources.js";
 export {
   classify,
   type Classifier,
@@ -10,7 +11,8 @@ export {
   type TopicOffer,
   type Uncertainty,
 } from "./classification.js";
-export { modelClassifier, type ModelOptions } from "./model.js";
+export { type Checker, type CheckInput } from "./check.js";
+export { modelChecker, modelClassifier, type ModelOptions } from "./model.js";
 export {
   remember,
   heldReasons,

@@ -12,12 +12,17 @@ export default defineConfig({
       "@knowledge-pods/memory": source("memory"),
       "@knowledge-pods/memory-server": source("memory-server"),
       "@knowledge-pods/owner-tool": source("owner-tool"),
+      "@knowledge-pods/app": source("app"),
       "@knowledge-pods/cli": source("cli"),
       "@knowledge-pods/signin": source("signin"),
     },
   },
   test: {
-    include: ["packages/*/src/**/*.test.ts", "test/**/*.test.ts"],
+    include: [
+      "packages/*/src/**/*.test.ts",
+      "test/**/*.test.ts",
+      "stand/**/*.test.ts",
+    ],
     // One fresh Solid server per test run (ADR-0021).
     globalSetup: ["./test/solid-server.ts"],
     // Every test file shares that one server, so a test that sets up a

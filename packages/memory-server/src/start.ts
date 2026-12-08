@@ -4,11 +4,13 @@
 // server with the model of task 5.2 as its classifier (ADR-0056).
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
+  modelChecker,
   modelClassifier,
   promote,
   readPreferences,
   recall,
   remember,
+  sourcesOf,
   type RecallInput,
 } from "@knowledge-pods/memory";
 import {
@@ -123,13 +125,17 @@ async function afterSignIn(
     local.model !== pod.model;
   // Built from the values of this machine; while they differ from the
   // Pod's, `remember` calls no model (option A), so it is never called.
-  const classifier = modelClassifier({
+  const model = {
     endpoint: local.endpoint ?? "",
     model: local.model ?? "",
     key: call?.key,
     fetch: call?.fetch ?? globalThis.fetch,
     ...(log === undefined ? {} : { log }),
-  });
+  };
+  const classifier = modelClassifier(model);
+  // The check before a write calls the same endpoint and model (task
+  // 5.3), and like the classifier only while the Pod agrees.
+  const checker = modelChecker(model);
 
   // The calls still running, so that a shutdown on the end of standard
   // input can wait for them.
@@ -162,6 +168,7 @@ async function afterSignIn(
   };
 
   const server = createMemoryServer({
+    agent: session.webId,
     remember: (content) =>
       track(
         remember(
@@ -170,25 +177,38 @@ async function afterSignIn(
             appFolder,
             agent: session.webId,
             classifier,
+            checker,
             classifierMismatch,
+            ...(log === undefined ? {} : { log }),
           },
           content,
         ),
       ),
     // recall checks the arguments itself and carries the warnings of
     // the start in its result.
+    // The Pods of others come from the source list, read on every call,
+    // so that a contact removed from it is not read on the next one
+    // (ADR-0055; specification 1.4).
     recall: (args) =>
       track(
-        recall(args as unknown as RecallInput, {
-          fetch: session.fetch,
-          memory: `${appFolder}memory/`,
-          settings: preferences.settings,
-          warnings: preferences.warnings,
-          // The Pods of others: where the memory server learns them is
-          // not decided yet (#97, ADR-0004 "entered by hand"), so none.
-          agent: session.webId,
-          others: [],
-        }),
+        (async () => {
+          const sources = await sourcesOf(
+            session.fetch,
+            appFolder,
+            session.webId,
+          );
+          return recall(args as unknown as RecallInput, {
+            fetch: session.fetch,
+            memory: `${appFolder}memory/`,
+            settings: preferences.settings,
+            warnings: sources.unusable
+              ? [...preferences.warnings, "sources-unusable"]
+              : preferences.warnings,
+            agent: session.webId,
+            own: sources.own,
+            others: sources.others,
+          });
+        })(),
       ),
     promote: (args) =>
       track(

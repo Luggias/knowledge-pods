@@ -754,6 +754,201 @@ levels, worked out in ADR-0006:
   until the key is built, #210 (proposed) has specification 1.4 store a close call and an
   item written during a `classifier-mismatch` as confidence 0.
 
+- The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
+  2026-12-05, #149, #65): the product gets a chat of its own, a small
+  harness in a local app started by `kp app`, whose model chooses the
+  memory tools and reaches memory only through the memory server over
+  MCP, so that every guarantee given for harnesses (no owner action
+  through a tool, confirmation by a person, agent without
+  `acl:Control`) holds for it unchanged; the page holds no token. The
+  app was built before the core prototype was complete, a deliberate
+  change of the order ADR-0028 had set, so that the presentation shows
+  the product itself; the demo stage of ADR-0038 was dropped for it.
+  Worth explaining: a first version on 2026-12-05 ran the memory
+  library in the browser page with the agent signed in there; an
+  architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
+  and switched off the check of ADR-0039, and it was rebuilt on MCP
+  (Lukas: no second-rate version for the presentation). At the stand
+  nothing typed into the app leaves the two laptops (local model),
+  but Claude Code, shown beside it, sends its conversation and what
+  `recall` returns to Anthropic; this is said at the stand, as the
+  limitation "sharing with a person means sharing with that person's
+  tools" applies to the presenters' own harness too (ADR-0064).
+
+- The composer's effects and the microphone (ADR-0065, ADR-0066,
+  proposed 2026-12-06, #149): the chat shows the film's beam while the
+  agent works and a glow while the microphone listens, with the two
+  packages the film used; because they write styles with names per
+  instance, the page's policy allows inline styles, while scripts stay
+  limited to its own files. Speech becomes text in whisper.cpp on the
+  same machine, so a spoken message stays as local as a typed one; the
+  browser's own recognition was not taken because Chrome sends the
+  audio to Google.
+
+- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
+  proposed 2026-12-06, #149): after the first Pod view was judged too
+  weak, four variants were drafted as a mockup and the column view of
+  the Finder chosen, so that a topic with many memories stays easy to
+  use (search, filters, grouping by state, multi-select, drag to move).
+  Menus, dialogs and popovers build on Radix primitives, unstyled; a
+  memory's raw Markdown is edited in CodeMirror with GitHub's toolbar
+  and keys; Markdown is rendered with `react-markdown`, which builds
+  React elements, so the rule that the page writes no HTML holds.
+  Editing writes a new version, since an item's content is never
+  changed (ADR-0016); a new version the owner writes of an item in a
+  topic with readers is released at once once the owner has seen the
+  readers' names and said yes (ADR-0070, amending ADR-0016), while what
+  a model writes is still reviewed. The review of the branch showed
+  that releasing without naming the readers would let readers added
+  since the last release see an edit unasked, so the names are shown
+  first; the rules of ADR-0014 do not run over the owner's own text,
+  which is stated as a limit.
+
+- The chat works in a chat context (ADR-0071, proposed 2026-12-06,
+  #149): the film's chip "Richard · Founder" became a choice of a
+  named set of topics, so that what the agent recalls as a founder
+  does not come from private topics and what it remembers there does
+  not land in them; contextual integrity applied to the chat, not only
+  to sharing. The chat context is set for the session when the memory
+  server starts, by the app or a harness, and the memory server narrows
+  every call to it; a first draft had the app pass the topics as a
+  tool argument on every call, which the review rejected because the
+  model fills tool arguments (ADR-0012).
+
+- How the app knows its agent (ADR-0063, 2026-12-06): the first build
+  read the agent's credentials file to show whether the agent can sign
+  in, against ADR-0063's rule that the app never reads it. The memory
+  server now answers a request of its own over MCP with the WebID it
+  signed in as; it is no tool, so the model never sees it.
+
+- The second fresh review (2026-12-06) found that the plan built the
+  app on proposed ADRs against `docs/agents/documentation.md`. The
+  students kept the rule: the app's tasks stay blocked and the demo's
+  rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
+  ahead on `feat/app` merges only after them. The same review bound the
+  owner's yes to the readers it named (an edit asks again if they
+  change), named as a Limit that an edited item keeps the old keys the
+  policy reads, and closed three gaps of the chat context: `promote`
+  out of it is refused, an empty intersection finds nothing, and a
+  classification fitted into an offered topic is a Limit.
+
+- The third fresh review (2026-12-06) found that an owner's edit set
+  `confidence` to 1, which no classification had given; Lukas chose
+  that the edit keeps the old item's confidence. The readers the yes
+  is bound to can now be passed on the command line too
+  (`--reader <name>`, repeated), not only by the app. That Shared with
+  me reads only the default agent's grant directory stays a stated
+  Limit until role agents exist (ADR-0005, the plan).
+
+- Trying the app with the classification of task 5.2 (2026-12-06)
+  showed two steps the person should not have to take. Lukas chose
+  that a topic nobody reads, given to an item in the Review, files the
+  item at once, since no rule of ADR-0014 holds it back there (the
+  server reads who reads the topic, never the page); the alternative
+  was to keep the second question for every topic. It was first built
+  as an argument of the app's interface alone, to leave specification
+  1.5 untouched; the fourth review found that this gave the app a step
+  the command line lacks (ADR-0028), and Lukas moved it into the owner
+  tool as `kp item assign-topic --move-if-unread`, the two existing
+  commands in one call. And a new topic the classification proposes is
+  offered by a button in the chat, since ADR-0040 keeps the proposal
+  nowhere else; the alternative was the agent's text alone, with the
+  topic created by hand.
+
+- The fourth fresh review (2026-12-06) read the app's documents
+  against the code built ahead. Lukas decided four findings.
+  (1) ADR-0062 says the app tells the person before the first message
+  that a hosted chat model gets the conversation and every recalled
+  memory; the app only said "At a remote service" in the settings. It
+  is now a card in the empty chat that names the host and must be
+  confirmed before anything is sent. Not taken: weakening the texts
+  to "the settings show it" (the protection the threat model names
+  would be weaker), keeping the notice as an open point (the app would
+  not match the ADR until then), and for its look a line under the
+  message field (can be overlooked) or a chip in the chat's head (the
+  explanation only in a tooltip); the card costs one click per start.
+  (2) `kp item edit --release` without `--reader` released to whoever
+  read the topic when the command ran; it is refused now, on the
+  command line and in the app, so the yes always names its readers.
+  Not taken: requiring `reader` in the app only (app and command line
+  would differ, against ADR-0028), and stating in ADR-0070 that
+  `--release` alone accepts the readers of the moment (the binding
+  would hold only when someone names them). (3) An edit in a topic
+  that lost its readers inherited the old item's release, so the next
+  first reader got the new text unasked; the new version is now
+  written without it, and the review before that reader lists it. Not
+  taken: naming it as a Limit, which would leave the gap. (4) The step
+  that files an item into a topic nobody reads moved from the app into
+  the owner tool (above). Not taken: an exception from ADR-0028 named
+  in ADR-0062, and going back to two steps in the Review. The review
+  also found rules of proposed ADRs written into specification 1.5 as
+  if accepted; they are marked now. Left open, each with #149: how the
+  second laptop at the stand reaches the Solid server over HTTPS
+  (ADR-0064), what happens to the conversation when the chat context
+  changes (ADR-0071), and a command of the command line for what
+  others share. Stated as Limits: the chat's loop runs in the process
+  signed in as the person, the list of seen memories stays in the
+  browser, the notice is shown by the page and not enforced by the
+  server, and a visitor can log the stand's person out.
+
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
+- The chat's `recall` has no `topics` (ADR-0062, proposed, changed
+  2026-12-06): in the run on two laptops (task A.6) the chat did not
+  find what Jonas had shared, though "Shared with me" showed it.
+  qwen3:14b narrowed `recall` to topics it guessed, a person's name,
+  "Essen" for food, `work` for the product, and a wrong topic finds
+  nothing without the model noticing (ADR-0017). A probe of four
+  variants: giving the model the user's topic list fixed those, but
+  then it narrowed a question about a person to `personal` and missed
+  again; a sentence against that made it ignore the list. Lukas chose
+  to take `topics` away from the chat's model, so that its behaviour
+  no longer rests on how a small model reads a prompt; other harnesses
+  keep it. Limits: the chat never narrows, so items of unrelated
+  topics reach its model, also a hosted one, until a chat context
+  narrows on the server (ADR-0071); and with many items the `limit`
+  the model sets cuts what comes back. To report as a lesson:
+  tests checked the text the model gets; only a probe against the
+  model showed what it does with it.
+
 ## Rejected alternatives worth a sentence
 
 - A combined Pod with shared write as the starting point: ADR-0001.
@@ -763,6 +958,21 @@ levels, worked out in ADR-0006:
 - A `share(item, recipient)` tool: ADR-0012.
 - Always writing to the own Pod first and promoting afterwards:
   ADR-0013.
+
+- A chat in the browser page that calls the memory library directly,
+  with the agent signed in in the page: ADR-0062 (Option 4).
+- A hosted web app first, and a desktop window: ADR-0063.
+- The animated stage of the core flow: ADR-0064.
+- The browser's speech recognition and hosted speech services:
+  ADR-0066.
+- Controls of our own and a styled component library: ADR-0067.
+- A plain text field and a WYSIWYG editor for memories: ADR-0068.
+- Extending the page's own Markdown renderer, and rendering to
+  sanitized HTML: ADR-0069.
+- Putting the owner's edit of a shared memory back into review, and
+  releasing it without naming the readers: ADR-0070.
+- A chip that only shows the role, chat contexts kept in the app
+  instead of the Pod, and the topics as a tool argument: ADR-0071.
 
 ## Deviations from the proposal
 
@@ -840,6 +1050,11 @@ Current list:
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
   has none (#37).
+
+- The stand at the presentation shows the app as far as the core
+  prototype is built by 2026-12-08 (ADR-0064); the project film also
+  showed teams and a role choice, which come with task 5.6 and after
+  the prototype.
 
 Remove an entry when the point is decided.
 
@@ -970,3 +1185,44 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   private Pod root answers a request without sign-in with 401 and
   without the header that marks a Pod root, so the check in `kp
   contact add` reports such a Pod as not checked.
+- The check before a write (task 5.3, ADR-0016; specification 1.4,
+  "The check before a write"): `remember` compares each fact with at
+  most five items the search finds in its topic (valid items there and
+  items that wait with that topic in `private`) and lets the model say
+  add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
+  are applied in code after the answer: an episodic fact or item is
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
+  chose on 2026-12-07 one call per fact, adding on no answer, and
+  comparing with valid and waiting items; he also decided to write the
+  specification and the code in one pull request, so the readiness
+  check of the specification before the code was skipped. Measured with
+  qwen3:14b: the first wording took a narrower item ("peanuts") for the
+  same fact as a broader one ("nuts"), 11 of 12 cases; with a sentence
+  that a narrower or broader item is not the same, 12 of 12, about
+  3.4 s per call. Through the built code (`check` with `modelChecker`),
+  4 of 4: a German fact matched its English item, a changed fact
+  replaced its item, a new fact was added, and a fact that contradicts
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).

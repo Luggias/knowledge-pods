@@ -27,6 +27,7 @@ import { list, read, remove } from "@knowledge-pods/core";
 import {
   modelClassifier,
   remember,
+  type Checker,
   type Classifier,
   type RememberedFact,
 } from "@knowledge-pods/memory";
@@ -78,6 +79,11 @@ const documentedClassifier = (): Classifier =>
       console.warn(line);
     },
   });
+
+// The check before a write (task 5.3) without a model: every memory
+// here goes into a Pod whose items were just removed, or is meant to be
+// added, so a model call would only cost time and could drop one.
+const adding: Checker = () => Promise.resolve({ decision: "add", item: null });
 
 const json = { "content-type": "application/json" };
 const pod = (person: Person) => `${solidServer}${person.pod}/`;
@@ -304,6 +310,7 @@ async function rememberAll(
           appFolder: appFolder(owner),
           agent: agentId(owner),
           classifier,
+          checker: adding,
           // Step 2 wrote the same endpoint and model into the Pod.
           classifierMismatch: false,
         },
