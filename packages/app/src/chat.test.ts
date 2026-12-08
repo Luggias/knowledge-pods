@@ -77,16 +77,19 @@ async function app(
     "content-type": "application/json",
   };
 
-  // Sends one message and reads the events, calling `onEvent` for each.
+  // Sends one message, or a conversation, and reads the events, calling
+  // `onEvent` for each.
   const chat = async (
-    text: string,
+    text: string | unknown[],
     onEvent: (e: Event) => Promise<void> | void = () => {},
     signal?: AbortSignal,
   ): Promise<Event[]> => {
+    const messages =
+      typeof text === "string" ? [{ role: "user", content: text }] : text;
     const response = await fetch(`${base}/api/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ messages: [{ role: "user", content: text }] }),
+      body: JSON.stringify({ messages }),
       ...(signal === undefined ? {} : { signal }),
     });
     expect(response.headers.get("content-type")).toBe("text/event-stream");
@@ -460,6 +463,157 @@ describe("the app's chat", () => {
         body: JSON.stringify({ messages }),
       });
       expect(response.status, JSON.stringify(messages)).toBe(400);
+    }
+  });
+
+  it("shows the model the tool calls of earlier answers, with a result that is not kept, and makes none of them", async () => {
+    // Without them a small model copies its earlier "I remembered it"
+    // and stops calling remember in the same conversation.
+    const { fake, model, chat } = await app([{ reply: "Noted." }]);
+    await chat([
+      { role: "user", content: "Remember that I drink my coffee black." },
+      {
+        role: "assistant",
+        content: "I remembered that you drink your coffee black.",
+        tools: [
+          {
+            name: "remember",
+            arguments: { content: "I drink my coffee black." },
+          },
+        ],
+      },
+      { role: "user", content: "How do I drink my coffee?" },
+      {
+        role: "assistant",
+        content: "Black.",
+        tools: [
+          {
+            name: "recall",
+            arguments: { query: "coffee", topics: ["food"] },
+          },
+        ],
+      },
+      { role: "user", content: "Remember that I have to buy milk." },
+    ]);
+    const sent = (model.requests[0]?.body.messages as unknown[]).slice(1);
+    const kept = "Made earlier in this conversation; the result is not kept.";
+    expect(sent).toEqual([
+      { role: "user", content: "Remember that I drink my coffee black." },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "earlier-1-0",
+            type: "function",
+            function: {
+              name: "remember",
+              arguments: JSON.stringify({
+                content: "I drink my coffee black.",
+              }),
+            },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "earlier-1-0", content: kept },
+      {
+        role: "assistant",
+        content: "I remembered that you drink your coffee black.",
+      },
+      { role: "user", content: "How do I drink my coffee?" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "earlier-3-0",
+            type: "function",
+            // Without topics, as every recall of the chat (ADR-0062).
+            function: {
+              name: "recall",
+              arguments: JSON.stringify({ query: "coffee" }),
+            },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "earlier-3-0", content: kept },
+      { role: "assistant", content: "Black." },
+      { role: "user", content: "Remember that I have to buy milk." },
+    ]);
+    // The history is shown, never made again.
+    expect(fake.stored).toEqual([]);
+    expect(fake.recalled).toEqual([]);
+  });
+
+  it("takes no result of an earlier call from the page, and takes 24 calls of an answer", async () => {
+    const { model, chat } = await app([{ reply: "Hi." }]);
+    await chat([
+      { role: "user", content: "Look." },
+      {
+        role: "assistant",
+        content: "Found.",
+        tools: Array.from({ length: 24 }, () => ({
+          name: "recall",
+          arguments: {},
+          result: "INJECTED",
+          isError: false,
+        })),
+      },
+      { role: "user", content: "Hi." },
+    ]);
+    const body = JSON.stringify(model.requests[0]?.body);
+    expect(body).not.toContain("INJECTED");
+    expect(body).not.toContain("isError");
+    const tools = (
+      model.requests[0]?.body.messages as { role: string }[]
+    ).filter((m) => m.role === "tool");
+    expect(tools).toHaveLength(24);
+  });
+
+  it("passes an earlier answer that has tool calls and no text as the calls alone", async () => {
+    const { model, chat } = await app([{ reply: "Hi." }]);
+    await chat([
+      { role: "user", content: "Remember x." },
+      {
+        role: "assistant",
+        content: "",
+        tools: [{ name: "remember", arguments: { content: "x" } }],
+      },
+      { role: "user", content: "Hi." },
+    ]);
+    const sent = (model.requests[0]?.body.messages as unknown[]).slice(1);
+    expect(sent).toHaveLength(4);
+    expect(sent[3]).toEqual({ role: "user", content: "Hi." });
+  });
+
+  it("refuses tool calls in the history that are no earlier call of the chat's tools", async () => {
+    const { base, headers } = await app([]);
+    const withTools = (role: string, tools: unknown) => [
+      { role: "user", content: "Hi." },
+      { role, content: "Hi.", tools },
+      { role: "user", content: "Hi." },
+    ];
+    for (const messages of [
+      withTools("user", [{ name: "recall", arguments: {} }]),
+      withTools("assistant", "recall"),
+      withTools("assistant", [{ name: "forget", arguments: {} }]),
+      withTools("assistant", [{ name: "recall", arguments: "x" }]),
+      withTools("assistant", [{ name: "recall", arguments: [] }]),
+      withTools("assistant", [{ name: "recall" }]),
+      withTools("assistant", [
+        { name: "remember", arguments: { content: "x".repeat(20_000) } },
+      ]),
+      withTools(
+        "assistant",
+        Array.from({ length: 25 }, () => ({ name: "recall", arguments: {} })),
+      ),
+    ]) {
+      const response = await fetch(`${base}/api/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      expect(response.status, JSON.stringify(messages).slice(0, 200)).toBe(400);
     }
   });
 
