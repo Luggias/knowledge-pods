@@ -23,13 +23,22 @@ export interface ChatMessage {
 export const maxMessages = 100;
 /** The limit of a message's text, and of its tool calls as JSON. */
 export const maxChars = 20_000;
+/**
+ * The tool calls of one answer: the loop makes at most 6 rounds, mostly
+ * of one or two calls; each becomes a call and a result for the model.
+ */
+export const maxCalls = 24;
 /** Below the server's 1 MiB for a body, with room for the rest of it. */
 export const maxBodyBytes = 1_000_000;
 
 const bytes = (m: ChatMessage) =>
   new TextEncoder().encode(JSON.stringify(m)).length + 1;
 
-/** A message cut to the limits: its text to `maxChars`, its tool calls left out above it. */
+/**
+ * A message cut to the limits: its text to `maxChars`; all its tool
+ * calls left out when there are more than `maxCalls` or their JSON is
+ * longer than `maxChars`.
+ */
 function cut(m: ChatMessage): ChatMessage {
   const short =
     m.content.length > maxChars
@@ -37,7 +46,8 @@ function cut(m: ChatMessage): ChatMessage {
       : m;
   if (
     short.tools === undefined ||
-    JSON.stringify(short.tools).length <= maxChars
+    (short.tools.length <= maxCalls &&
+      JSON.stringify(short.tools).length <= maxChars)
   )
     return short;
   return { role: short.role, content: short.content };

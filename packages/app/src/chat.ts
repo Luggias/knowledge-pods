@@ -9,6 +9,7 @@ import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { toolNames, type MemoryConnection, type Question } from "./memory.js";
 import type { RouteAnswer, StreamAnswer } from "./server.js";
 import {
+  maxCalls,
   maxChars,
   maxMessages,
   type ChatMessage,
@@ -108,6 +109,8 @@ export function checkMessages(body: unknown): ChatMessage[] | string {
       !tools.every(isEarlierCall)
     )
       return "Only an answer of the model names tool calls, each one of the chat's tools with an object of arguments.";
+    if (tools.length > maxCalls)
+      return `A message names at most ${maxCalls.toString()} tool calls.`;
     if (JSON.stringify(tools).length > maxChars)
       return `The tool calls of a message hold at most ${maxChars.toString()} characters.`;
   }
