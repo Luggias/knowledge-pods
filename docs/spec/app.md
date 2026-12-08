@@ -284,8 +284,8 @@ seen (below).
   WebID, looks it up (`contact add`), shows the profile's name and
   checked default agent, then a handle, whether to read what they
   share and their Pod. What is typed as the handle becomes one as a
-  topic's name becomes its identifier (`@Jonas Müller` is
-  `jonas-mueller`); the line under the field says which, or why it
+  topic's name becomes its identifier (`@Jonas` is `jonas`,
+  `Müller` is `mueller`); the line under the field says which, or why it
   cannot be one (no letter, `private`, a handle taken already), and
   only then can the person be added. Groups once task 5.6 is built.
 - **Agents.** The person's agents as `kp agent list` gives them: the

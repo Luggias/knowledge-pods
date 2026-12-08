@@ -217,14 +217,13 @@ function AddPerson({
               setHandle(e.target.value);
             }}
           />
-          {typed !== "" && (
-            <span
-              className={`nid${problem === null ? "" : " bad"}`}
-              aria-live="polite"
-            >
-              {problem ?? `Saved as ${id}`}
-            </span>
-          )}
+          {/* Always there, so that a screen reader reads what changes. */}
+          <span
+            className={`nid${problem === null ? "" : " bad"}`}
+            aria-live="polite"
+          >
+            {typed === "" ? "" : (problem ?? `Saved as ${id}`)}
+          </span>
           <div className="readrow">
             <span className="tl">
               <b>Read what they share with me</b>
