@@ -6,6 +6,7 @@
 import {
   checkPrivacy,
   checkSourceEntry,
+  maxSourceEntries,
   isTopicIdentifier,
   itemDate,
   itemFileName,
@@ -517,6 +518,11 @@ async function podStep(
 
   if (wanted !== null) {
     // The rules first, so that no address they refuse is ever asked.
+    if (current === null && found.entries.length >= maxSourceEntries)
+      throw invalid(
+        wanted,
+        `the source list holds ${maxSourceEntries.toString()} entries already`,
+      );
     const others = found.entries.filter(
       (entry) => entry.owner !== shown.person,
     );

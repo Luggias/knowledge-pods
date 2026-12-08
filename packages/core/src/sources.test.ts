@@ -223,6 +223,22 @@ describe("parseSourceList and sourceListTurtle", () => {
     expect(parseSourceList(text, doc, own).status).toBe("unusable");
   });
 
+  it("reads a list of 20 entries and finds one of 21 unusable", () => {
+    const entries = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        owner: `https://p${i.toString()}.example/profile/card#me`,
+        pod: `https://p${i.toString()}.example/`,
+      }));
+    expect(parseSourceList(sourceListTurtle(entries(20)), doc, own)).toEqual({
+      status: "ok",
+      entries: entries(20),
+    });
+    expect(parseSourceList(sourceListTurtle(entries(21)), doc, own)).toEqual({
+      status: "unusable",
+      reason: "more than 20 entries",
+    });
+  });
+
   it("finds a list unusable that is no Turtle", () => {
     expect(parseSourceList("<> kp:source [", doc, own).status).toBe("unusable");
   });

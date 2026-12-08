@@ -2266,6 +2266,50 @@ test("kp contact add refuses a Pod that is the owner's own or no Pod root, and s
   await revoke(stored(h));
 });
 
+test("kp contact add refuses a 21st entry of the source list before it asks the Pod, and still adds the contact", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+  const entries = Array.from(
+    { length: 20 },
+    (_, i) =>
+      `[ kp:sourceOwner <https://p${i.toString()}.example/profile/card#me> ; kp:sourcePod <https://p${i.toString()}.example/> ]`,
+  );
+  const full = `@prefix kp: <https://knowledge-pods.example/vocab#> .\n<> kp:source ${entries.join(" , ")} .\n`;
+  await turtleIn(h, "settings/sources.ttl", full);
+  // Were the Pod root asked, its answer would refuse it for another reason.
+  contactRoots.set(new URL(amelia.pod).pathname, 500);
+
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--pod",
+        amelia.pod,
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: {
+      code: "contact-pod-invalid",
+      message: expect.stringContaining(
+        "the source list holds 20 entries already",
+      ) as unknown,
+    },
+  });
+  expect(await textOf(h, "settings/sources.ttl")).not.toContain(amelia.pod);
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ handle: "amelia", pod: null }],
+  });
+  await revoke(stored(h));
+});
+
 test("kp contact add enters a Pod that answers only after sign-in on the owner's confirmation, and says it was not checked", async () => {
   const amelia = await contactPerson("Amelia Example");
   contactRoots.set(new URL(amelia.pod).pathname, 401);

@@ -25,6 +25,13 @@ export interface SourceEntry {
   handle?: string;
 }
 
+/**
+ * The most entries a source list holds; one more makes it unusable, so
+ * that what one `recall` reads stays bounded (specification 1.2; Lukas,
+ * 2026-12-06, #97).
+ */
+export const maxSourceEntries = 20;
+
 /** The owner's WebID and Pod, as the start values write them. */
 export interface OwnPod {
   webId: string;
@@ -154,8 +161,9 @@ export type SourceListParse =
  * Reads a source list: only `<> kp:source [ kp:sourceOwner <…> ;
  * kp:sourcePod <…> ; kp:sourceHandle "…" ]` statements, the handle optional,
  * each entry checked against the owner
- * and the entries before it. One entry it cannot trust, or one
- * statement of another kind, makes the whole list unusable.
+ * and the entries before it. One entry it cannot trust, one
+ * statement of another kind, or more than `maxSourceEntries` entries
+ * make the whole list unusable.
  */
 export function parseSourceList(
   turtle: string,
@@ -185,6 +193,11 @@ export function parseSourceList(
       }
     }
   }
+  if (nodes.length > maxSourceEntries)
+    return {
+      status: "unusable",
+      reason: `more than ${maxSourceEntries.toString()} entries`,
+    };
   for (const q of quads) {
     if (q.predicate.value === `${kpNs}source`) continue;
     const field =

@@ -4,6 +4,7 @@
 // entry, on a condition and read back. Only the owner tool writes it.
 import {
   checkSourceEntry,
+  maxSourceEntries,
   parseSourceList,
   read,
   sourceListTurtle,
@@ -141,6 +142,13 @@ export async function setSourceEntry(
         pod,
         ...(handle === undefined ? {} : { handle }),
       };
+      // A new entry may not make the list unusable (specification 1.2);
+      // a changed one keeps the count.
+      if (current === undefined && entries.length >= maxSourceEntries)
+        return {
+          status: "refused",
+          reason: `the source list holds ${maxSourceEntries.toString()} entries already`,
+        };
       const refused = checkSourceEntry(entry, own, rest);
       if (refused !== null) return { status: "refused", reason: refused };
       // A changed entry keeps its place; a new one comes last.

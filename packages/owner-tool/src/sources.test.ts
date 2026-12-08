@@ -147,6 +147,24 @@ describe("setSourceEntry", () => {
     expect(state.writes).toEqual([]);
   });
 
+  it("refuses a 21st entry and writes nothing, but changes an entry of a full list", async () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => ({
+      owner: `https://p${i.toString()}.example/profile/card#me`,
+      pod: `https://p${i.toString()}.example/`,
+    }));
+    const { state, fetchFn } = pod(sourceListTurtle(twenty));
+    expect(await setSourceEntry(fetchFn, { kp, own, ...jonas })).toEqual({
+      status: "refused",
+      reason: "the source list holds 20 entries already",
+    });
+    expect(state.writes).toEqual([]);
+    const moved = { ...twenty[0], pod: "https://p0.example/other/" };
+    expect(await setSourceEntry(fetchFn, { kp, own, ...moved })).toEqual({
+      status: "written",
+    });
+    expect(state.body).toBe(sourceListTurtle([moved, ...twenty.slice(1)]));
+  });
+
   it("does not write over a list that is unusable", async () => {
     const { state, fetchFn } = pod(
       sourceListTurtle([{ owner: amelia.owner, pod: own.pod }]),

@@ -15,6 +15,7 @@ import {
   type RecallSettings,
   type Refusal,
   checkSourceEntry,
+  maxSourceEntries,
   type OwnPod,
   validItems,
   itemDate,
@@ -264,16 +265,11 @@ function reachable<T extends { status: string }>(
   return result as Exclude<T, Refusal>;
 }
 
-// How many Pods of others one call reads, and what their items together
-// may take, before anything is searched: the index costs many times the
-// bytes it is built over, and several Pods within the bounds core reads
-// them in could still take the memory server down (#220).
+// What the items of all Pods of others together may take in one call,
+// before anything is searched: the index costs many times the bytes it
+// is built over, and several Pods within the bounds core reads them in
+// could still take the memory server down (#220).
 const callBounds = {
-  /**
-   * Entries of the source list; one more makes it unusable, so that the
-   * memory a call needs stays bounded (Lukas, 2026-12-06, #97).
-   */
-  pods: 20,
   /** Content and tags over all Pods of others in one call. */
   charsPerCall: 1_000_000,
   /** Items over all Pods of others in one call. */
@@ -358,11 +354,11 @@ export async function recall(
   // owner, lies in or around the own Pod or another entry's, or breaks
   // the address rules makes them all unusable, so that no own item ever
   // comes back as someone else's. So does a list with more entries than
-  // `callBounds.pods`, whose entries are then not checked (#97). A
+  // `maxSourceEntries`, whose entries are then not checked (#97). A
   // missing agent or owner is a bug of the caller, thrown before
   // anything is sent, for a list within its bound.
   const sources = context.others ?? [];
-  let sourcesUnusable = sources.length > callBounds.pods;
+  let sourcesUnusable = sources.length > maxSourceEntries;
   const otherPods = new Map<string, OtherPod>();
   const checked: OtherPod[] = [];
   for (const other of sourcesUnusable ? [] : sources) {
