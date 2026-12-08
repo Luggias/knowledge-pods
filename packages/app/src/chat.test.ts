@@ -9,7 +9,7 @@ import {
   type FakeMemoryServer,
   type Scripted,
 } from "../../../test/fake-memory-server.js";
-import { chatRoutes, Questions, type ChatModel } from "./chat.js";
+import { chatRoutes, nowText, Questions, type ChatModel } from "./chat.js";
 import { connectMemoryServer, type MemoryConnection } from "./memory.js";
 import { startAppServer, type AppServer } from "./server.js";
 
@@ -233,6 +233,11 @@ describe("the app's chat", () => {
     expect(system?.content).toContain(
       "Ask recall about the content, not about who shared it",
     );
+    // A local model has no clock: it guessed a date of its training.
+    expect(system?.content).toMatch(
+      /Now it is \w+day, \d{4}-\d{2}-\d{2}, \d{2}:\d{2} in the user's time zone/,
+    );
+    expect(system?.content.endsWith("\n/no_think")).toBe(true);
     await running?.server.close();
     await running?.memory.close();
     running = null;
@@ -568,5 +573,25 @@ describe("the app's chat", () => {
         () => Promise.resolve({ action: "cancel" }),
       ),
     ).rejects.toMatchObject({ code: "memory-server-unusable" });
+  });
+});
+
+describe("nowText", () => {
+  // 2026-12-08, 02:14 in UTC.
+  const at = new Date("2026-12-08T02:14:00Z");
+
+  it("gives the day, the date, the time and the time zone where the app runs", () => {
+    expect(nowText(at, "Europe/Zurich")).toBe(
+      "Now it is Tuesday, 2026-12-08, 03:14 in the user's time zone Europe/Zurich (GMT+01:00).",
+    );
+  });
+
+  it("gives the date of the time zone, not of UTC", () => {
+    expect(nowText(at, "America/New_York")).toBe(
+      "Now it is Monday, 2026-12-07, 21:14 in the user's time zone America/New_York (GMT-05:00).",
+    );
+    expect(nowText(at, "UTC")).toBe(
+      "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).",
+    );
   });
 });
