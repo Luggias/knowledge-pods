@@ -908,6 +908,21 @@ levels, worked out in ADR-0006:
   the model sets cuts what comes back. To report as a lesson:
   tests checked the text the model gets; only a probe against the
   model showed what it does with it.
+- The chat's history keeps the tool calls (specification of the app,
+  2026-12-08): trying the stand, `remember` ran once per conversation
+  and never again; the model answered "I remembered that …" without a
+  call, so the Pod held nothing and the chip was missing. The page
+  sent the earlier answers as text only, and qwen3:14b copied its own
+  earlier answer. A probe against the model: a rule in the system text
+  (four wordings, 0 of 11 runs called `remember`) and the chips' text
+  in the answer (0 of 3) changed nothing; the earlier calls as calls,
+  with a result that is not kept, did (3 of 3), as did a fresh
+  conversation. The page now sends each answer's calls by name and
+  arguments; the server shows them to the model and makes none again,
+  and takes no result from the page. Limit: the model sees that a
+  call was made, not what it returned, so it may ask `recall` again.
+  To report with the note above: what a small model does follows what
+  it sees itself doing more than what it is told.
 
 ## Rejected alternatives worth a sentence
 

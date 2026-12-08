@@ -55,3 +55,36 @@ describe("fitConversation", () => {
     expect(fitted[0]?.role).toBe("user");
   });
 });
+
+describe("fitConversation with the tool calls of an answer", () => {
+  it("keeps the tool calls of an answer", () => {
+    const list: ChatMessage[] = [
+      { role: "user", content: "Remember x." },
+      {
+        role: "assistant",
+        content: "Done.",
+        tools: [{ name: "remember", arguments: { content: "x" } }],
+      },
+      { role: "user", content: "Hi." },
+    ];
+    expect(fitConversation(list)).toEqual(list);
+  });
+
+  it("leaves out tool calls longer than the limit of a message, and keeps the text", () => {
+    const list: ChatMessage[] = [
+      { role: "user", content: "Remember x." },
+      {
+        role: "assistant",
+        content: "Done.",
+        tools: [
+          { name: "remember", arguments: { content: "x".repeat(maxChars) } },
+        ],
+      },
+      { role: "user", content: "Hi." },
+    ];
+    expect(fitConversation(list)[1]).toEqual({
+      role: "assistant",
+      content: "Done.",
+    });
+  });
+});

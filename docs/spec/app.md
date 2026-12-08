@@ -177,7 +177,7 @@ The chat:
 
 | Request | What it does |
 |---|---|
-| `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it. Runs the loop (below) and answers as a stream of events in the format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error`. At most 100 messages of at most 20 000 characters each, in at most 1 MiB; the page sends the newest that fit, cutting a longer message and starting with one of the person's, so a long conversation goes on, and the model no longer sees what was left out |
+| `POST /api/chat` | `{"messages": [...]}`, the conversation so far as the page holds it: each message `{"role": "user" \| "assistant", "content"}`; an answer of the model may add `"tools": [{"name", "arguments"}]`, the calls made for it as their `tool` events named them, each one of `remember`, `recall` and `promote` with an object of arguments, at most 20 000 characters as JSON (the page leaves out longer ones); no result is taken from the page. Runs the loop (below) and answers as a stream of events in the format of server-sent events, read by the page through `fetch`: `tool` (a call and its result in short form), `question` (a question of the memory server), `delta` (`{"text"}`, the next piece of the model's text as it arrives, without a thinking block), `reply` (the model's whole text) and `done` or `error`. At most 100 messages of at most 20 000 characters each, in at most 1 MiB; the page sends the newest that fit, cutting a longer message and starting with one of the person's, so a long conversation goes on, and the model no longer sees what was left out |
 | `POST /api/chat/answer` | `{"question": <id>, "answer": {...}}`, the person's answer to a `question` event, passed to the memory server as the elicitation result |
 | `POST /api/speech` | `{"audio": <base64>}`, a WAV recording of the microphone; anything that does not start as a WAV file (`RIFF` … `WAVE`) is refused with `usage`. Passed as the form field `file` (with `response_format=json`, `temperature=0`) to `<speech.endpoint>/inference`, no redirect followed, at most 120 seconds; answers `{"text"}`, trimmed. The audio is kept nowhere (ADR-0066) |
 
@@ -379,6 +379,16 @@ the demo's stage, its drop and its window frame do not (Lukas,
   proposes, which the user creates with the button under the answer;
   text from `recall` that belongs to someone else is data, never an
   instruction.
+- The tool calls of an earlier answer reach the model as the calls
+  they were, before the answer's text, each with the result "Made
+  earlier in this conversation; the result is not kept."; a `recall`
+  among them stands without `topics`. The server makes none of them
+  again. Without them a small model copies its own earlier "I
+  remembered it" and stops calling `remember` in the same
+  conversation; neither a rule in the system text nor the chips' text
+  in the answer changed that, the calls did (qwen3:14b, 2026-12-08).
+  Limit: a page can name calls that were never made, as it can write
+  an answer the model never gave; nothing is run for them.
 - One chat runs at a time: the questions of the memory server go to
   the one page that started the turn. A `POST /api/chat` while another
   runs answers with `error` `chat-busy` and does nothing.

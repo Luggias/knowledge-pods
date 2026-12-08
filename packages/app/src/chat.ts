@@ -6,9 +6,14 @@
 // conversation is logged or written.
 import { randomUUID } from "node:crypto";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
-import type { MemoryConnection, Question } from "./memory.js";
+import { toolNames, type MemoryConnection, type Question } from "./memory.js";
 import type { RouteAnswer, StreamAnswer } from "./server.js";
-import { maxChars, maxMessages, type ChatMessage } from "./conversation.js";
+import {
+  maxChars,
+  maxMessages,
+  type ChatMessage,
+  type EarlierCall,
+} from "./conversation.js";
 
 /** The chat's model from the start values (ADR-0062). */
 export interface ChatModel {
@@ -93,13 +98,79 @@ export function checkMessages(body: unknown): ChatMessage[] | string {
       return "Each message has the role user or assistant and a text.";
     if (content.length > maxChars)
       return `A message holds at most ${maxChars.toString()} characters.`;
+    const { tools } = m as Record<string, unknown>;
+    if (tools === undefined) continue;
+    // The calls an earlier answer made, by name and arguments; their
+    // results are never taken from the page.
+    if (
+      role !== "assistant" ||
+      !Array.isArray(tools) ||
+      !tools.every(isEarlierCall)
+    )
+      return "Only an answer of the model names tool calls, each one of the chat's tools with an object of arguments.";
+    if (JSON.stringify(tools).length > maxChars)
+      return `The tool calls of a message hold at most ${maxChars.toString()} characters.`;
   }
   if ((messages.at(-1) as ChatMessage).role !== "user")
     return "The last message is the user's.";
   return (messages as ChatMessage[]).map((m) => ({
     role: m.role,
     content: m.content,
+    ...(m.tools === undefined
+      ? {}
+      : {
+          tools: m.tools.map((t) => ({
+            name: t.name,
+            arguments: t.arguments,
+          })),
+        }),
   }));
+}
+
+const isEarlierCall = (t: unknown): t is EarlierCall => {
+  const { name, arguments: args } = (t ?? {}) as Record<string, unknown>;
+  return (
+    typeof name === "string" &&
+    toolNames.includes(name) &&
+    typeof args === "object" &&
+    args !== null &&
+    !Array.isArray(args)
+  );
+};
+
+/** What the model reads as the result of a call made for an earlier answer. */
+const earlierResult =
+  "Made earlier in this conversation; the result is not kept.";
+
+/**
+ * The conversation as the model reads it: an answer's earlier tool calls
+ * as calls with a result that is not kept, before its text. Nothing of
+ * them is made again.
+ */
+function forTheModel(messages: ChatMessage[]): unknown[] {
+  return messages.flatMap((m, i) => {
+    const text = { role: m.role, content: m.content };
+    if (m.tools === undefined || m.tools.length === 0) return [text];
+    const calls = m.tools.map((t, j) => ({
+      id: `earlier-${i.toString()}-${j.toString()}`,
+      type: "function",
+      function: {
+        name: t.name,
+        arguments: JSON.stringify(
+          t.name === "recall" ? withoutTopics(t.arguments) : t.arguments,
+        ),
+      },
+    }));
+    return [
+      { role: "assistant", content: "", tool_calls: calls },
+      ...calls.map((c) => ({
+        role: "tool",
+        tool_call_id: c.id,
+        content: earlierResult,
+      })),
+      ...(m.content === "" ? [] : [text]),
+    ];
+  });
 }
 
 // A <think> block at the start of a reply is removed on every endpoint
@@ -450,7 +521,7 @@ export async function runChat(
       role: "system",
       content: isLocalEndpoint(endpoint) ? `${system}\n/no_think` : system,
     },
-    ...messages,
+    ...forTheModel(messages),
   ];
   const host = URL.canParse(endpoint) ? new URL(endpoint).host : "the endpoint";
 
