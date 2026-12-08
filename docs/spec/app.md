@@ -294,9 +294,18 @@ seen (below).
   add`, `privacy ask remove` and `privacy threshold`; a file that is
   not valid is shown with what is wrong and not written (ADR-0024).
   "Always ask" is a switch per topic with its readers. The threshold
-  is a slider from 0.05 to 0.95 over a histogram of the confidences of the person's
-  items, with how many fall below it; it is written 600 ms after the
-  slider stops. privacy.md is shown as its four sections; a click on
+  is a slider from 0.05 to 0.95 over the confidences of the person's
+  items: a dot per item at its confidence, stacked where several meet,
+  and from 8 items on a smoothed curve above the dots. The curve is a
+  kernel density (a Gaussian kernel of Silverman's width, held between
+  0.03 and 0.06 because the rule assumes one hill and would smooth two
+  groups into one; mirrored at 0 and 1 so that no item counts
+  outside), not a
+  fitted normal distribution: the confidences a model gives are bounded
+  and gather near the top, and the curve shows them as they are. What
+  lies below the threshold has the warm colour; under the slider, how
+  many items fall below it. It is written 600 ms after the slider
+  stops. privacy.md is shown as its four sections; a click on
   one opens the Markdown editor of the Pod view at that section, and
   saving runs `privacy edit` with the whole file. A guide explains
   what the file is, why it matters, what goes in each section, how to

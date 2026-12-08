@@ -7,7 +7,8 @@
 // the version `privacy show` gave. A file that is not valid is shown
 // with what is wrong and not written. Opening the editor the first time
 // shows a guide to the file (Lukas, 2026-12-06).
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
+import { density } from "../../../src/density.ts";
 import { get, type PrivacyFile, type Topic } from "../api.ts";
 import { Info } from "../info.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -197,6 +198,75 @@ function AlwaysAsk({
   );
 }
 
+// Where on the slider's track (0.05 to 0.95) a confidence lies, 0 to 100.
+const onTrack = (c: number) =>
+  ((Math.min(0.95, Math.max(0.05, c)) - 0.05) / 0.9) * 100;
+
+/**
+ * The confidences of the memories over the slider: a dot each, stacked
+ * where several meet, and from 8 on the smoothed curve (density.ts).
+ * What lies below the threshold has the warm colour.
+ */
+function Spread({
+  confidences,
+  threshold,
+  fill,
+}: {
+  confidences: number[];
+  threshold: number;
+  fill: string;
+}) {
+  const xs = Array.from({ length: 91 }, (_, i) => 0.05 + i / 100);
+  const ys = confidences.length >= 8 ? density(confidences, xs) : [];
+  const top = Math.max(...ys, 0);
+  const line = xs
+    .map(
+      (x, i) =>
+        `${String(onTrack(x))},${String(40 - ((ys[i] ?? 0) / top) * 36)}`,
+    )
+    .join(" L");
+  const cut = `${String(onTrack(threshold))}%`;
+  // A dot per memory; those at the same percent stand on each other.
+  const seen = new Map<number, number>();
+  const dots = confidences.map((c) => {
+    const at = Math.round(c * 100);
+    const n = seen.get(at) ?? 0;
+    seen.set(at, n + 1);
+    return { left: onTrack(c), up: n, under: c < threshold };
+  });
+  return (
+    <div className="spread" aria-hidden="true">
+      {top > 0 && (
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none">
+          <defs>
+            <linearGradient
+              id={fill}
+              x1="0"
+              x2="100"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset={cut} stopColor="var(--warm)" stopOpacity="0.45" />
+              <stop offset={cut} stopColor="#fff" stopOpacity="0.1" />
+            </linearGradient>
+          </defs>
+          <path d={`M0,40 L${line} L100,40 Z`} fill={`url(#${fill})`} />
+          <path d={`M${line}`} className="sline" />
+        </svg>
+      )}
+      {dots.map((d, i) => (
+        <i
+          key={i}
+          className={d.under ? "under" : ""}
+          style={{
+            left: `${String(d.left)}%`,
+            bottom: `${String(d.up * 6)}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Threshold({
   value,
   onCommit,
@@ -223,12 +293,8 @@ function Threshold({
   // The memories so far, by how sure their agent was: what this
   // threshold would have held back in a shared topic.
   const items = (app.pod?.items ?? []).filter((i) => i.topic !== null);
-  const bins = Array.from({ length: 20 }, () => 0);
-  for (const i of items)
-    bins[Math.min(19, Math.floor(i.confidence * 20))] =
-      (bins[Math.min(19, Math.floor(i.confidence * 20))] ?? 0) + 1;
-  const top = Math.max(1, ...bins);
   const below = items.filter((i) => i.confidence < v).length;
+  const fill = useId();
   const pct = Math.round(v * 100);
   return (
     <section className="pcard">
@@ -252,18 +318,11 @@ function Threshold({
         Ask me when my agent is less than <b>{String(pct)}% sure</b>.
       </p>
       <div className="tslider">
-        <div
-          className={`hist${items.length < 8 ? " few" : ""}`}
-          aria-hidden="true"
-        >
-          {bins.map((n, i) => (
-            <i
-              key={i}
-              className={(i + 0.5) / 20 < v ? "under" : ""}
-              style={{ height: `${String(n === 0 ? 0 : 8 + (n / top) * 92)}%` }}
-            />
-          ))}
-        </div>
+        <Spread
+          confidences={items.map((i) => i.confidence)}
+          threshold={v}
+          fill={fill}
+        />
         <input
           type="range"
           min={0.05}
