@@ -394,6 +394,9 @@ test("a message is remembered, shared after the review before the first reader, 
   await poll(() =>
     b.getByText(markup.item.slice(0, 40), { exact: false }).count(),
   ).toBe(1);
+  // Its text in full, as Markdown, shows only once the memory is chosen.
+  await b.locator(".mrow").first().click();
+  await poll(() => b.locator(".preview .memdoc").count()).toBe(1);
 
   await nothingRan(a);
   await nothingRan(b);

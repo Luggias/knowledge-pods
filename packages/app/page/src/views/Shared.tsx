@@ -42,9 +42,14 @@ export function Shared() {
   // The marks as they were on opening; seen from then on.
   const [unseen] = useState(() => new Set(app.unseen));
   const { markSeen, aim, clearAim } = app;
-  const [who, setWho] = useState<string | null>(() =>
+  const [picked, setWho] = useState<string | null>(() =>
     aim !== null && app.shared.some((p) => p.owner === aim) ? aim : null,
   );
+  // An owner a refresh dropped from the list is no longer chosen.
+  const who =
+    picked !== null && app.shared.some((p) => p.owner === picked)
+      ? picked
+      : null;
   const [topic, setTopic] = useState<string | null>(null);
   const [mem, setMem] = useState<string | null>(null);
   const [col, setCol] = useState(0);
@@ -63,7 +68,14 @@ export function Shared() {
     root.current
       ?.querySelector(".col.active .crow.sel")
       ?.scrollIntoView({ block: "nearest" });
-  }, [who, topic, mem, col]);
+  }, [who, topic, mem, col, q]);
+  // A chosen memory brings its column into sight in a narrow window.
+  useEffect(() => {
+    if (mem === null) return;
+    root.current
+      ?.querySelector(".cols.four > .col:nth-child(4)")
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [mem]);
 
   const pods = app.shared;
   // Every memory, newest first; the search narrows the topics and the
@@ -77,7 +89,8 @@ export function Shared() {
   const match = ({ e }: Entry) =>
     needle === "" ||
     e.item.content.toLowerCase().includes(needle) ||
-    e.topic.includes(needle);
+    e.topic.includes(needle) ||
+    label(e.topic).toLowerCase().includes(needle);
   const chosenPod = pods.find((p) => p.owner === who) ?? null;
   const ofWho = every
     .filter((x) => who === null || x.owner === who)
@@ -414,9 +427,23 @@ export function Shared() {
           {ownerRow(null)}
           {pods.map((p) => ownerRow(p.owner))}
         </div>
-        <div className={`col${col === 1 ? " active" : ""}`}>{second}</div>
-        <div className={`col${col === 2 ? " active" : ""}`}>{third}</div>
-        <div className="col">{fourth}</div>
+        <div
+          className={`col${col === 1 ? " active" : ""}`}
+          role="group"
+          aria-label="Topics"
+        >
+          {second}
+        </div>
+        <div
+          className={`col${col === 2 ? " active" : ""}`}
+          role="group"
+          aria-label="Memories"
+        >
+          {third}
+        </div>
+        <div className="col" role="group" aria-label="Memory">
+          {fourth}
+        </div>
         {([0, 1, 2] as const).map((i) => (
           <div
             key={i}
