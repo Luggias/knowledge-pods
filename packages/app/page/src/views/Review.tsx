@@ -553,6 +553,8 @@ export function Review() {
   }, []);
 
   const assign = async (item: Item, topic: string) => {
+    // A topic chosen from the list ends a new topic's row.
+    stopNaming();
     await app.run("item assign-topic", {
       id: item.identifier,
       topic,
@@ -573,7 +575,13 @@ export function Review() {
   // second Enter while it runs adds nothing.
   const adding = useRef(false);
   const addTopic = async (item: Item) => {
-    if (label === "" || problem !== null || adding.current) return;
+    if (
+      label === "" ||
+      problem !== null ||
+      adding.current ||
+      item.topic !== null
+    )
+      return;
     adding.current = true;
     try {
       const id = identifierOf(label);
@@ -618,7 +626,7 @@ export function Review() {
         setEditing(null);
       }}
       below={
-        naming === i.identifier ? (
+        extra.picker === true && naming === i.identifier ? (
           <form
             className="crow newtopic"
             onSubmit={(e) => {
@@ -659,7 +667,9 @@ export function Review() {
       {extra.picker === true ? (
         <Select
           label="Choose a topic"
-          choices={topicChoices(pod.topics, app.nameOf).map((c) => ({
+          choices={topicChoices(pod.topics, app.nameOf, (id) =>
+            pod.sharing.some((s) => s.topic === id),
+          ).map((c) => ({
             ...c,
             icon: c.shared ? Icon.people : Icon.lock,
           }))}
@@ -668,7 +678,8 @@ export function Review() {
           action={{
             label: "New topic…",
             onSelect: () => {
-              setDraft("");
+              // Again on the same item: the name typed so far stays.
+              if (naming !== i.identifier) setDraft("");
               setNaming(i.identifier);
             },
           }}

@@ -367,13 +367,16 @@ the demo's stage, its drop and its window frame do not (Lukas,
 - **Dropdowns.** One dropdown on every view (ADR-0067): the chosen
   value with a chevron; the list in the glass of the popovers, the
   chosen entry with a check, and at its foot the keys (up and down
-  move, Enter chooses, Esc closes, a letter jumps to an entry). A list
+  move, Enter chooses, Esc closes, a letter jumps to an entry; on the
+  closed dropdown a letter does nothing). A list
   of topics says who reads each topic, so the choice shows where a
   memory would go: first the topics only the person reads, under "Only
   you" and with a lock, then those with readers, under "Shared" and
   with the people icon, up to two names and "+N" for more people,
   groups counted. A reader whose grant is still being added counts:
-  `individual` of `topic list` as well as its finished `people`. The
+  `individual` of `topic list` as well as its finished `people`; a
+  topic on the list of shared topics without a count is shared with
+  "Readers not known". The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

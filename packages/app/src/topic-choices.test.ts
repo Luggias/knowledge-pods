@@ -52,4 +52,24 @@ describe("topicChoices", () => {
     const [more] = topicChoices([topic("food", ["w:lea"], [], 3)], nameOf);
     expect(more?.hint).toBe("Lea +2");
   });
+
+  it("counts a topic on the shared list with readers not known as shared", () => {
+    // A reader added by hand to the ACL: on the list without a count.
+    const listed = (id: string) => id === "food";
+    const [first, second] = topicChoices(
+      [topic("food"), topic("work")],
+      nameOf,
+      listed,
+    );
+    expect([first?.value, first?.shared, first?.hint]).toEqual([
+      "work",
+      false,
+      undefined,
+    ]);
+    expect([second?.value, second?.shared, second?.hint]).toEqual([
+      "food",
+      true,
+      "Readers not known",
+    ]);
+  });
 });
