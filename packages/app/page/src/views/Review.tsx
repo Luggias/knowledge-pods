@@ -385,6 +385,8 @@ export function Review() {
   // The item whose topic list is open, and the one that takes the name
   // of a new topic, with the name so far.
   const [picking, setPicking] = useState<string | null>(null);
+  // Opened by the key T: on closing, the focus stays with the view.
+  const [byKey, setByKey] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   // The ring shows once the keys are used, not on every visit.
@@ -579,6 +581,7 @@ export function Review() {
       setEditing(item.identifier);
     } else if (k === "t" && item.topic === null) {
       e.preventDefault();
+      setByKey(true);
       setPicking(item.identifier);
     }
   };
@@ -609,17 +612,24 @@ export function Review() {
     setNaming(null);
     setDraft("");
   };
-  // A new topic, named in the card, and the item assigned to it.
+  // A new topic, named in the card, and the item assigned to it; a
+  // second Enter while it runs adds nothing.
+  const adding = useRef(false);
   const addTopic = async (item: Item) => {
-    if (label === "" || problem !== null) return;
-    const id = identifierOf(label);
-    const made = await app.run("topic add", {
-      id,
-      ...(label === id ? {} : { label }),
-    });
-    if (!made.ok) return;
-    stopNaming();
-    await assign(item, id);
+    if (label === "" || problem !== null || adding.current) return;
+    adding.current = true;
+    try {
+      const id = identifierOf(label);
+      const made = await app.run("topic add", {
+        id,
+        ...(label === id ? {} : { label }),
+      });
+      if (!made.ok) return;
+      stopNaming();
+      await assign(item, id);
+    } finally {
+      adding.current = false;
+    }
   };
 
   if (pod === null) return null;
@@ -703,8 +713,10 @@ export function Review() {
           }}
           open={picking === i.identifier}
           onOpenChange={(o) => {
+            if (o) setByKey(false);
             setPicking(o ? i.identifier : null);
           }}
+          refocus={!byKey}
         />
       ) : undefined}
     </Card>

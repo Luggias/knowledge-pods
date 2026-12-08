@@ -31,6 +31,7 @@ export function Select({
   action,
   open,
   onOpenChange,
+  refocus = true,
 }: {
   /** The name of the field, shown while nothing is chosen. */
   label: string;
@@ -45,6 +46,11 @@ export function Select({
   /** Open from outside, such as by a key of the view. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Whether the focus goes back to the dropdown when its list closes;
+   * not when a key of the view opened it, so the view's keys go on.
+   */
+  refocus?: boolean;
 }) {
   const chosen = choices.find((c) => c.value === value);
   // The action runs once the list is closed: while it is open, the list
@@ -81,7 +87,10 @@ export function Select({
         disabled === true || (choices.length === 0 && action === undefined)
       }
       {...(open === undefined ? {} : { open })}
-      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      onOpenChange={(o) => {
+        if (o) acted.current = false;
+        onOpenChange?.(o);
+      }}
     >
       <Radix.Trigger
         className={
@@ -91,6 +100,11 @@ export function Select({
         }
         aria-label={label}
         title={label}
+        // A letter on the closed dropdown would choose at once (Radix's
+        // typeahead), unseen: only the open list jumps by letter.
+        onKeyDown={(e) => {
+          if (e.key.length === 1 && e.key !== " ") e.preventDefault();
+        }}
       >
         {icon ?? (
           <>
@@ -109,13 +123,14 @@ export function Select({
           sideOffset={6}
           collisionPadding={12}
           onCloseAutoFocus={(e) => {
+            if (!refocus) e.preventDefault();
             if (!acted.current) return;
             acted.current = false;
             e.preventDefault();
             action?.onSelect();
           }}
         >
-          <Radix.Viewport className="sview">
+          <Radix.Viewport>
             {groups.map(([name, list], n) =>
               name === undefined ? (
                 <Fragment key={n}>{list.map(item)}</Fragment>

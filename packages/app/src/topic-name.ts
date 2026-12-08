@@ -17,7 +17,7 @@ export function identifierOf(name: string): string {
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^[^a-z]+/, "")
     .slice(0, 40)
