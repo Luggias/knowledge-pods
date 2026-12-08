@@ -265,8 +265,8 @@ seen (below).
      text.
 
   The first three columns can be made wider or narrower as the Pod
-  view's; the fourth takes the rest. Keys as in the Pod view: up and
-  down move in a column, right and left move between the columns. A
+  view's; the fourth takes the rest. Keys: up and down move in a
+  column, right and left move between the columns. A
   search over text and topic narrows the second and third columns;
   the owners' numbers stay those of all their memories. In a window
   too narrow for all four, the columns scroll sideways, and choosing
