@@ -1185,3 +1185,44 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   private Pod root answers a request without sign-in with 401 and
   without the header that marks a Pod root, so the check in `kp
   contact add` reports such a Pod as not checked.
+- The check before a write (task 5.3, ADR-0016; specification 1.4,
+  "The check before a write"): `remember` compares each fact with at
+  most five items the search finds in its topic (valid items there and
+  items that wait with that topic in `private`) and lets the model say
+  add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
+  are applied in code after the answer: an episodic fact or item is
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
+  chose on 2026-12-07 one call per fact, adding on no answer, and
+  comparing with valid and waiting items; he also decided to write the
+  specification and the code in one pull request, so the readiness
+  check of the specification before the code was skipped. Measured with
+  qwen3:14b: the first wording took a narrower item ("peanuts") for the
+  same fact as a broader one ("nuts"), 11 of 12 cases; with a sentence
+  that a narrower or broader item is not the same, 12 of 12, about
+  3.4 s per call. Through the built code (`check` with `modelChecker`),
+  4 of 4: a German fact matched its English item, a changed fact
+  replaced its item, a new fact was added, and a fact that contradicts
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).

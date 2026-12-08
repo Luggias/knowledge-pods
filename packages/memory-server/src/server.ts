@@ -207,6 +207,8 @@ const warningSentences: Record<string, string> = {
     "The list of the Pods of others could not be used, so no Pod of others was read.",
   "classifier-mismatch":
     "No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.",
+  "check-skipped":
+    "A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.",
 };
 
 // A content as one line of the text: a JSON string, with the line and
@@ -223,7 +225,12 @@ const quoted = (content: string) =>
 function parts(fact: RememberedFact): { head: string; tail: string | null } {
   if (fact.topic !== null)
     return {
-      head: `Stored (${fact.topic}, ${fact.memoryType})`,
+      head:
+        fact.outcome === "unchanged"
+          ? `Stored already (${fact.topic}, ${fact.memoryType})`
+          : fact.outcome === "replaced"
+            ? `Stored (${fact.topic}, ${fact.memoryType}), replacing an earlier item`
+            : `Stored (${fact.topic}, ${fact.memoryType})`,
       tail:
         fact.state === "waiting"
           ? "- waiting for your confirmation in the owner tool."
