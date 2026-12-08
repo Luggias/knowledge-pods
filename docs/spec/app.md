@@ -257,11 +257,28 @@ seen (below).
   edits, T opens the topic list of an item without a topic (closed,
   the list leaves the keys to the view). When
   nothing waits, the view says that all is decided.
-- **Shared with me.** A list of the owners beside their memories:
-  first "Everyone" (all memories, newest first, each with its owner),
-  then each owner with their number of memories or "Cannot be reached"
-  (with "Try again"); an owner's memories by topic; a search over
-  text and topic. Per owner, the items in the containers the grant
+- **Shared with me.** Four columns, as the Pod view's three with the
+  owners before them:
+  1. the owners: first "Everyone", then each owner with their number
+     of memories or "Cannot be reached" (with "Try again" in the next
+     column), a dot when one of their memories is unseen;
+  2. the topics of the chosen owner, first "All" (every memory of
+     theirs), each with its number; for Everyone, every owner's
+     topics, each with its owner's avatar;
+  3. the memories of the chosen topic, newest first: the first line
+     and the day, a dot when unseen; for Everyone, with the owner's
+     avatar;
+  4. the chosen memory in full: its owner, topic and day, and its
+     text.
+
+  The first three columns can be made wider or narrower as the Pod
+  view's; the fourth takes the rest. Keys: up and down move in a
+  column, right and left move between the columns. A search over
+  text and topic narrows the second and third columns;
+  the owners' numbers stay those of all their memories. In a window
+  too narrow for all four, the columns scroll sideways, and choosing
+  a memory brings the fourth into sight.
+  Per owner, the items in the containers the grant
   directory of the person's default agent names in each Pod of the
   source list (ADR-0055), read signed in as the person (ADR-0006,
   ADR-0063). Shown only: none of it is passed to the chat's model
