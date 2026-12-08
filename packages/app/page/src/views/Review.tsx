@@ -16,11 +16,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { topicChoices } from "../../../src/topic-choices.ts";
 import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
-import { Select, type Choice } from "../select.tsx";
+import { Select } from "../select.tsx";
 import { useApp, useSaveEdit, type PendingShare } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
@@ -138,50 +139,6 @@ function Readers({ topic }: { topic: Topic | undefined }) {
       )}
     </span>
   );
-}
-
-/**
- * The topics as a dropdown's choices, each saying who reads it: first
- * those only the person reads, then the shared ones with up to two
- * names, "+N" for more people and the groups counted.
- */
-function topicChoices(
-  topics: Topic[],
-  nameOf: (webId: string) => string | null,
-): Choice[] {
-  const shared = (t: Topic) =>
-    t.readers.people.length > 0 || t.readers.groups.length > 0;
-  const readers = (t: Topic) => {
-    const people = t.readers.people;
-    const groups = t.readers.groups.length;
-    const names = people.slice(0, 2).map((p) => nameOf(p) ?? p);
-    return [
-      ...(names.length > 0
-        ? [
-            names.join(", ") +
-              (people.length > 2 ? ` +${String(people.length - 2)}` : ""),
-          ]
-        : []),
-      ...(groups > 0 ? [plural(groups, "group", "groups")] : []),
-    ].join(" · ");
-  };
-  return [
-    ...topics
-      .filter((t) => !shared(t))
-      .map((t) => ({
-        value: t.identifier,
-        label: t.label,
-        icon: Icon.lock,
-        group: "Only you",
-      })),
-    ...topics.filter(shared).map((t) => ({
-      value: t.identifier,
-      label: t.label,
-      icon: Icon.people,
-      hint: readers(t),
-      group: "Shared",
-    })),
-  ];
 }
 
 function Card({
@@ -702,7 +659,11 @@ export function Review() {
       {extra.picker === true ? (
         <Select
           label="Choose a topic"
-          choices={topicChoices(pod.topics, app.nameOf)}
+          choices={topicChoices(pod.topics, app.nameOf).map((c) => ({
+            ...c,
+            icon: c.shared ? Icon.people : Icon.lock,
+          }))}
+          title="Choose a topic (T)"
           onChange={(topic) => void assign(i, topic)}
           action={{
             label: "New topic…",

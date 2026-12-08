@@ -248,12 +248,13 @@ seen (below).
   topics (a dropdown, below), which ends with "New topic…": that
   opens a row in the card that takes a name as the Pod view's row does
   and, on Enter, runs `topic add` with it and then `item assign-topic`
-  for the new topic; Esc closes the row. A topic is assigned with
+  for the new topic; Esc closes the row, as leaving it empty does. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
   it is filed at once and leaves the view; into a topic with readers it
   waits there, with the readers shown, for Include or Keep private.
   Keys: up and down (or J and K) move, I includes, P keeps private, E
-  edits, T opens the topic list of an item without a topic. When
+  edits, T opens the topic list of an item without a topic (closed,
+  the list leaves the keys to the view). When
   nothing waits, the view says that all is decided.
 - **Shared with me.** A list of the owners beside their memories:
   first "Everyone" (all memories, newest first, each with its owner),
@@ -370,7 +371,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   of topics says who reads each topic, so the choice shows where a
   memory would go: first the topics only the person reads, under "Only
   you" and with a lock, then those with readers, under "Shared" and
-  with up to two names and "+N" for more people, groups counted. The
+  with the people icon, up to two names and "+N" for more people,
+  groups counted. A reader whose grant is still being added counts:
+  `individual` of `topic list` as well as its finished `people`. The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

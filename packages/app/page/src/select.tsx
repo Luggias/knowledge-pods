@@ -32,6 +32,7 @@ export function Select({
   open,
   onOpenChange,
   refocus = true,
+  title,
 }: {
   /** The name of the field, shown while nothing is chosen. */
   label: string;
@@ -51,6 +52,8 @@ export function Select({
    * not when a key of the view opened it, so the view's keys go on.
    */
   refocus?: boolean;
+  /** The tooltip, such as with the key that opens the list; else the label. */
+  title?: string;
 }) {
   const chosen = choices.find((c) => c.value === value);
   // The action runs once the list is closed: while it is open, the list
@@ -99,11 +102,18 @@ export function Select({
             : "ib strigger-icon"
         }
         aria-label={label}
-        title={label}
+        title={title ?? label}
         // A letter on the closed dropdown would choose at once (Radix's
         // typeahead), unseen: only the open list jumps by letter.
         onKeyDown={(e) => {
-          if (e.key.length === 1 && e.key !== " ") e.preventDefault();
+          if (
+            e.key.length === 1 &&
+            e.key !== " " &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey
+          )
+            e.preventDefault();
         }}
       >
         {icon ?? (
