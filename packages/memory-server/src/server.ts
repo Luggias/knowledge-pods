@@ -315,7 +315,9 @@ function recallText(result: Extract<RecallResult, { status: "ok" }>): string {
     ...own.proposedRules.map((item) =>
       entry(item, "proposed rule, not in effect"),
     ),
-    ...own.facts.map((item) => entry(item, stateKinds[item.state])),
+    ...own.facts.map((item) =>
+      entry(item, `saved on ${item.date.slice(0, 10)}`, stateKinds[item.state]),
+    ),
     ...own.episodes.map((item) =>
       entry(item, `event on ${item.date.slice(0, 10)}`, stateKinds[item.state]),
     ),
@@ -356,7 +358,7 @@ function recallText(result: Extract<RecallResult, { status: "ok" }>): string {
               ? ["rule of theirs, applies only if the user adopts it"]
               : item.memoryType === "episodic"
                 ? [`event on ${item.date.slice(0, 10)}`]
-                : []),
+                : [`saved on ${item.date.slice(0, 10)}`]),
             `onwardSharing: ${item.onwardSharing}`,
           ].join(
             ", ",
