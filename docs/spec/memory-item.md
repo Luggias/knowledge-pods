@@ -519,6 +519,7 @@ every term of the vocabulary findable in one place.
 | `kp:Grant`, `kp:person`, `kp:grantedAgent`, `kp:grantState`, `kp:adding`, `kp:granted`, `kp:removing` | Pod layout and documents (`pod-layout.md`) | The sharing record (ADR-0054), which also uses `kp:topic`, the item term `topic` above |
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:source`, `kp:sourceOwner`, `kp:sourcePod` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0055) | The source list |
+| `kp:sourceHandle` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0073, proposed) | The handle the reader gave the person of an entry |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 
 `kp:` is the default namespace above. The file names become links once
