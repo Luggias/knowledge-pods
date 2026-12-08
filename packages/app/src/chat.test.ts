@@ -578,6 +578,10 @@ describe("the app's chat", () => {
       withTools("assistant", [
         { name: "remember", arguments: { content: "x".repeat(20_000) } },
       ]),
+      withTools(
+        "assistant",
+        Array.from({ length: 25 }, () => ({ name: "recall", arguments: {} })),
+      ),
     ]) {
       const response = await fetch(`${base}/api/chat`, {
         method: "POST",

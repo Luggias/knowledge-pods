@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   fitConversation,
   maxBodyBytes,
+  maxCalls,
   maxChars,
   maxMessages,
   type ChatMessage,
@@ -85,6 +86,25 @@ describe("fitConversation with the tool calls of an answer", () => {
     expect(fitConversation(list)[1]).toEqual({
       role: "assistant",
       content: "Done.",
+    });
+  });
+
+  it("leaves out all tool calls of an answer that names more than the limit", () => {
+    const list: ChatMessage[] = [
+      { role: "user", content: "Look." },
+      {
+        role: "assistant",
+        content: "Found.",
+        tools: Array.from({ length: maxCalls + 1 }, () => ({
+          name: "recall",
+          arguments: {},
+        })),
+      },
+      { role: "user", content: "Hi." },
+    ];
+    expect(fitConversation(list)[1]).toEqual({
+      role: "assistant",
+      content: "Found.",
     });
   });
 });
