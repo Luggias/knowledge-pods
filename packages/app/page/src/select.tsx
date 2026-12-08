@@ -2,9 +2,9 @@
 // chevron beside the text, the list in the glass of the popovers. Built
 // on Radix's Select (ADR-0067), which gives the keys of a listbox, the
 // focus, the place at the edge of the window and the roles; the look is
-// the page's.
+// the page's. At the list's foot stand its keys.
 import { Select as Radix } from "radix-ui";
-import { type ReactNode } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import { Icon } from "./ui.tsx";
 
 export interface Choice {
@@ -12,7 +12,14 @@ export interface Choice {
   label: string;
   /** Shown before the label, such as an avatar or a dot. */
   icon?: ReactNode;
+  /** Shown after the label, quieter: such as who reads a topic. */
+  hint?: string;
+  /** The heading the choice stands under; choices of one group follow each other. */
+  group?: string;
 }
+
+// The value of the closing action: no identifier has a space.
+const ACTION = " action";
 
 export function Select({
   label,
@@ -21,6 +28,9 @@ export function Select({
   onChange,
   disabled,
   icon,
+  action,
+  open,
+  onOpenChange,
 }: {
   /** The name of the field, shown while nothing is chosen. */
   label: string;
@@ -30,14 +40,48 @@ export function Select({
   choices: Choice[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** A last entry that does something instead of choosing, such as "New topic…". */
+  action?: { label: string; onSelect: () => void };
+  /** Open from outside, such as by a key of the view. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const chosen = choices.find((c) => c.value === value);
+  // The action runs once the list is closed: while it is open, the list
+  // keeps the focus, and the action may want it (a field to type in).
+  const acted = useRef(false);
+  const groups: [string | undefined, Choice[]][] = [];
+  for (const c of choices) {
+    const last = groups[groups.length - 1];
+    if (last !== undefined && last[0] === c.group) last[1].push(c);
+    else groups.push([c.group, [c]]);
+  }
+  const item = (c: Choice) => (
+    <Radix.Item className="sopt" value={c.value} key={c.value}>
+      {c.icon}
+      {/* Radix drops a class on ItemText: the space is taken around it. */}
+      <span className="stext">
+        <Radix.ItemText>
+          <span className="sval">{c.label}</span>
+        </Radix.ItemText>
+      </span>
+      {c.hint !== undefined && <span className="shint">{c.hint}</span>}
+      <Radix.ItemIndicator className="scheck">{Icon.check}</Radix.ItemIndicator>
+    </Radix.Item>
+  );
   return (
     <Radix.Root
       // An action keeps no value: each choice is new.
       value={icon === undefined ? (value ?? "") : ""}
-      onValueChange={onChange}
-      disabled={disabled === true || choices.length === 0}
+      onValueChange={(v) => {
+        if (v === ACTION) acted.current = true;
+        else onChange(v);
+      }}
+      disabled={
+        disabled === true || (choices.length === 0 && action === undefined)
+      }
+      {...(open === undefined ? {} : { open })}
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
     >
       <Radix.Trigger
         className={
@@ -64,20 +108,51 @@ export function Select({
           align="end"
           sideOffset={6}
           collisionPadding={12}
+          onCloseAutoFocus={(e) => {
+            if (!acted.current) return;
+            acted.current = false;
+            e.preventDefault();
+            action?.onSelect();
+          }}
         >
-          <Radix.Viewport>
-            {choices.map((c) => (
-              <Radix.Item className="sopt" value={c.value} key={c.value}>
-                {c.icon}
-                <Radix.ItemText>
-                  <span className="sval">{c.label}</span>
-                </Radix.ItemText>
-                <Radix.ItemIndicator className="scheck">
-                  {Icon.check}
-                </Radix.ItemIndicator>
-              </Radix.Item>
-            ))}
+          <Radix.Viewport className="sview">
+            {groups.map(([name, list], n) =>
+              name === undefined ? (
+                <Fragment key={n}>{list.map(item)}</Fragment>
+              ) : (
+                <Radix.Group key={n}>
+                  <Radix.Label className="sgroup">{name}</Radix.Label>
+                  {list.map(item)}
+                </Radix.Group>
+              ),
+            )}
+            {action !== undefined && (
+              <>
+                {choices.length > 0 && <Radix.Separator className="ssep" />}
+                <Radix.Item className="sopt saction" value={ACTION}>
+                  {Icon.plus}
+                  <Radix.ItemText>
+                    <span className="sval">{action.label}</span>
+                  </Radix.ItemText>
+                </Radix.Item>
+              </>
+            )}
           </Radix.Viewport>
+          <div className="skeys" aria-hidden="true">
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> move
+            </span>
+            <span>
+              <kbd>↵</kbd> choose
+            </span>
+            <span>
+              <kbd>esc</kbd> close
+            </span>
+            <span>
+              <kbd>a–z</kbd> jump
+            </span>
+          </div>
         </Radix.Content>
       </Radix.Portal>
     </Radix.Root>

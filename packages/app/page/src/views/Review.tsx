@@ -16,10 +16,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
-import { Select } from "../select.tsx";
+import { Select, type Choice } from "../select.tsx";
 import { useApp, useSaveEdit, type PendingShare } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
@@ -139,6 +140,50 @@ function Readers({ topic }: { topic: Topic | undefined }) {
   );
 }
 
+/**
+ * The topics as a dropdown's choices, each saying who reads it: first
+ * those only the person reads, then the shared ones with up to two
+ * names, "+N" for more people and the groups counted.
+ */
+function topicChoices(
+  topics: Topic[],
+  nameOf: (webId: string) => string | null,
+): Choice[] {
+  const shared = (t: Topic) =>
+    t.readers.people.length > 0 || t.readers.groups.length > 0;
+  const readers = (t: Topic) => {
+    const people = t.readers.people;
+    const groups = t.readers.groups.length;
+    const names = people.slice(0, 2).map((p) => nameOf(p) ?? p);
+    return [
+      ...(names.length > 0
+        ? [
+            names.join(", ") +
+              (people.length > 2 ? ` +${String(people.length - 2)}` : ""),
+          ]
+        : []),
+      ...(groups > 0 ? [plural(groups, "group", "groups")] : []),
+    ].join(" · ");
+  };
+  return [
+    ...topics
+      .filter((t) => !shared(t))
+      .map((t) => ({
+        value: t.identifier,
+        label: t.label,
+        icon: Icon.lock,
+        group: "Only you",
+      })),
+    ...topics.filter(shared).map((t) => ({
+      value: t.identifier,
+      label: t.label,
+      icon: Icon.people,
+      hint: readers(t),
+      group: "Shared",
+    })),
+  ];
+}
+
 function Card({
   item,
   focused,
@@ -150,6 +195,7 @@ function Card({
   onSaved,
   onCancelEdit,
   children,
+  below,
 }: {
   item: Item;
   focused: boolean;
@@ -162,6 +208,8 @@ function Card({
   onCancelEdit: () => void;
   /** In place of the two decisions: the topic picker. */
   children?: ReactNode;
+  /** A row across the card under the rest: the name of a new topic. */
+  below?: ReactNode;
 }) {
   const app = useApp();
   const ask = useDialog();
@@ -321,6 +369,7 @@ function Card({
           </DropdownMenu.Root>
         </div>
       )}
+      {!editing && below}
     </li>
   );
 }
@@ -333,6 +382,11 @@ export function Review() {
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [others, setOthers] = useState<string | null>(null);
+  // The item whose topic list is open, and the one that takes the name
+  // of a new topic, with the name so far.
+  const [picking, setPicking] = useState<string | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   // The ring shows once the keys are used, not on every visit.
   const [keyed, setKeyed] = useState(false);
   const pod = app.pod;
@@ -485,7 +539,8 @@ export function Review() {
     await app.refresh();
   };
 
-  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits.
+  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits,
+  // T opens the topic list of an item without a topic.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
@@ -494,15 +549,16 @@ export function Review() {
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
+      e.defaultPrevented ||
       el.closest(
-        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox]",
+        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox], [role=combobox]",
       ) !== null
     )
       return;
     const at = current === undefined ? -1 : order.indexOf(current);
     const item = current === undefined ? undefined : itemOf(current);
     const k = e.key.toLowerCase();
-    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e"].includes(k))
+    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e", "t"].includes(k))
       setKeyed(true);
     if (k === "arrowdown" || k === "j") {
       e.preventDefault();
@@ -521,6 +577,9 @@ export function Review() {
     } else if (k === "e") {
       e.preventDefault();
       setEditing(item.identifier);
+    } else if (k === "t" && item.topic === null) {
+      e.preventDefault();
+      setPicking(item.identifier);
     }
   };
   useEffect(() => {
@@ -532,6 +591,36 @@ export function Review() {
       document.removeEventListener("keydown", on);
     };
   }, []);
+
+  const assign = async (item: Item, topic: string) => {
+    await app.run("item assign-topic", {
+      id: item.identifier,
+      topic,
+      "move-if-unread": true,
+    });
+    await app.refresh();
+  };
+  const label = draft.trim();
+  const problem = nameProblem(
+    label,
+    (pod?.topics ?? []).map((t) => t.identifier),
+  );
+  const stopNaming = () => {
+    setNaming(null);
+    setDraft("");
+  };
+  // A new topic, named in the card, and the item assigned to it.
+  const addTopic = async (item: Item) => {
+    if (label === "" || problem !== null) return;
+    const id = identifierOf(label);
+    const made = await app.run("topic add", {
+      id,
+      ...(label === id ? {} : { label }),
+    });
+    if (!made.ok) return;
+    stopNaming();
+    await assign(item, id);
+  };
 
   if (pod === null) return null;
   const topicOf = (id: string | null) =>
@@ -561,23 +650,61 @@ export function Review() {
       onCancelEdit={() => {
         setEditing(null);
       }}
+      below={
+        naming === i.identifier ? (
+          <form
+            className="crow newtopic"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addTopic(i);
+            }}
+          >
+            <span className="ntag">{Icon.tag}</span>
+            <span className="nfields">
+              <input
+                aria-label="Name of the new topic"
+                placeholder="Name of the new topic"
+                autoFocus
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") stopNaming();
+                }}
+                onBlur={() => {
+                  if (label === "") stopNaming();
+                }}
+              />
+              <span
+                className={`nid${problem === null ? "" : " bad"}`}
+                aria-live="polite"
+              >
+                {label === ""
+                  ? "Enter to add, Esc to cancel"
+                  : (problem ?? identifierOf(label))}
+              </span>
+            </span>
+          </form>
+        ) : undefined
+      }
     >
       {extra.picker === true ? (
         <Select
           label="Choose a topic"
-          choices={pod.topics.map((t) => ({
-            value: t.identifier,
-            label: t.label,
-          }))}
-          onChange={(topic) =>
-            void app
-              .run("item assign-topic", {
-                id: i.identifier,
-                topic,
-                "move-if-unread": true,
-              })
-              .then(() => app.refresh())
-          }
+          choices={topicChoices(pod.topics, app.nameOf)}
+          onChange={(topic) => void assign(i, topic)}
+          action={{
+            label: "New topic…",
+            onSelect: () => {
+              setDraft("");
+              setNaming(i.identifier);
+            },
+          }}
+          open={picking === i.identifier}
+          onOpenChange={(o) => {
+            setPicking(o ? i.identifier : null);
+          }}
         />
       ) : undefined}
     </Card>
