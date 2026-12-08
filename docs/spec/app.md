@@ -192,8 +192,9 @@ seen (below).
   returned and from whom), and a question of the memory server as a
   form in place. If the chat's endpoint is not on this machine, the
   empty chat shows a card before the first message: "Your chat model
-  runs at <host>, not on this computer. Your messages and every memory
-  your agent finds, others' included, go there.", with one button,
+  runs at <host>, not on this computer. Your messages, every memory
+  your agent finds, others' included, and this computer's time and
+  time zone go there.", with one button,
   "Understood" (ADR-0062). Until the person presses it, the message
   field and the microphone are off and nothing is sent. The page asks
   once per load, so once per start of the app unless the person
