@@ -963,6 +963,19 @@ levels, worked out in ADR-0006:
   call was made, not what it returned, so it may ask `recall` again.
   To report with the note above: what a small model does follows what
   it sees itself doing more than what it is told.
+- **The chat's system text says what day it is** (Lukas, 2026-12-08):
+  asked "Was habe ich heute alles zu tun?", qwen3:14b called today
+  2023-10-15, a date of its training; a local model has no clock. The
+  app now ends the system text with the day, date, time and time
+  zone of the computer it runs on, for every message. Weighed: a tool
+  `now` the model would call, rejected because it costs a round of
+  the model and a small model may not call it, as it skipped
+  `remember` (#247); tools such as weather or location are an idea
+  for later (they need an ADR, an outside service and the place
+  leaving the computer). Limit: a memory that says "heute" keeps no
+  date of its own while it is a fact, not an episode; `recall` shows
+  when a fact was saved only after a change to the memory server
+  (next).
 
 ## Rejected alternatives worth a sentence
 
