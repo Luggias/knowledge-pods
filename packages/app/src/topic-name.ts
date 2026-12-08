@@ -1,6 +1,6 @@
 // A new topic's name as the page takes it, in the Pod view's row and
-// the Review's: the identifier it gives and what stands in its way.
-// Shared by the page.
+// the Review's, and a new contact's handle in People: the identifier it
+// gives and what stands in its way. Shared by the page.
 
 /**
  * The identifier a topic's name gives (the rule of `kp topic add`: a to
@@ -31,5 +31,19 @@ export function nameProblem(label: string, existing: string[]): string | null {
   if (id === "") return "Start the name with a letter";
   if (id === "private") return "private is kept for memories no one reads";
   if (existing.includes(id)) return `${id} exists already`;
+  return null;
+}
+
+/**
+ * Why a handle as typed (trimmed) cannot be used, or null. A handle has
+ * the characters of a topic (`kp contact add`), so what is typed becomes
+ * one by `identifierOf`; `taken` are the handles of the address book.
+ */
+export function handleProblem(typed: string, taken: string[]): string | null {
+  if (typed === "") return null;
+  const id = identifierOf(typed);
+  if (id === "") return "Start the handle with a letter";
+  if (id === "private") return "private cannot be a handle";
+  if (taken.includes(id)) return `${id} is taken already`;
   return null;
 }

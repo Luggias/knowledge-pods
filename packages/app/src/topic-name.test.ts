@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identifierOf, nameProblem } from "./topic-name.ts";
+import { handleProblem, identifierOf, nameProblem } from "./topic-name.ts";
 
 describe("identifierOf", () => {
   it("spells out umlauts, also typed as a letter and its dots", () => {
@@ -28,5 +28,19 @@ describe("nameProblem", () => {
       "private is kept for memories no one reads",
     );
     expect(nameProblem("Work", existing)).toBe("work exists already");
+  });
+});
+
+describe("handleProblem", () => {
+  const taken = ["lea", "richard"];
+  it("has none for an empty handle or one that is free", () => {
+    expect(handleProblem("", taken)).toBeNull();
+    expect(handleProblem("@Jonas Müller", taken)).toBeNull();
+    expect(identifierOf("@Jonas Müller")).toBe("jonas-mueller");
+  });
+  it("names a handle without a letter, private and one that is taken", () => {
+    expect(handleProblem("@ 42", taken)).toBe("Start the handle with a letter");
+    expect(handleProblem("Private", taken)).toBe("private cannot be a handle");
+    expect(handleProblem("@Lea", taken)).toBe("lea is taken already");
   });
 });

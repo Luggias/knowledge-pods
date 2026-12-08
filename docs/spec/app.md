@@ -283,7 +283,11 @@ seen (below).
   (`contact remove`, refused while they read a topic). Adding takes a
   WebID, looks it up (`contact add`), shows the profile's name and
   checked default agent, then a handle, whether to read what they
-  share and their Pod. Groups once task 5.6 is built.
+  share and their Pod. What is typed as the handle becomes one as a
+  topic's name becomes its identifier (`@Jonas Müller` is
+  `jonas-mueller`); the line under the field says which, or why it
+  cannot be one (no letter, `private`, a handle taken already), and
+  only then can the person be added. Groups once task 5.6 is built.
 - **Agents.** The person's agents as `kp agent list` gives them: the
   default agent with whether the memory server could sign in as it
   (the agent request, "The chat loop"); the memories it wrote (attributed to its WebID) with the date
