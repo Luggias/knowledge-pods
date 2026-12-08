@@ -359,7 +359,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   stands for the person's agent; it turns faster while a tool runs.
 - **Chat.** Messages as bubbles, the person's in their colour; under a
   reply, a chip for each tool call ("Remembered in Product", "Held back
-  for review", "Found 2 memories from Richard"); what was remembered
+  for review", "Found 2 memories from Richard"; "Already in Product"
+  for a fact the topic held already, "Replaced in Product" for one
+  that replaced an item, specification 1.4); what was remembered
   shows only there, without an animation. The composer at the foot,
   without suggestions. A question of the memory server appears as a
   card in place, with its answers as buttons.

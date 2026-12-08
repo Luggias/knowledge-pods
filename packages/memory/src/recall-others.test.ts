@@ -225,6 +225,20 @@ test("a shared topic comes back under others, with owner, author and onwardShari
   expect(output.unreachable).toEqual([]);
 });
 
+test("the handle the source list gives a Pod comes back with its items", async () => {
+  const theirs = await ownerPod();
+  await store(owner, theirs.memory, "project-x");
+  await theirs.share(["project-x"]);
+
+  const output = await ok(ownMemory(), [
+    { owner: ownerId, pod: theirs.pod, handle: "richard" },
+  ]);
+
+  expect(output.others).toMatchObject([
+    { owner: ownerId, pod: theirs.pod, handle: "richard" },
+  ]);
+});
+
 test("a revoked topic is no longer returned on the next call, and is no failure", async () => {
   const theirs = await ownerPod();
   await store(owner, theirs.memory, "project-x");
@@ -1506,7 +1520,9 @@ test("a read of a Pod that outlasts its deadline in a fetch that ignores the sig
       { owner: memberId, pod: answering_.pod },
     ],
     { query: "fact" },
-    { fetch: renewal, othersTimeoutMs: 200 },
+    // Long enough for the Pod that answers, also while the whole suite
+    // loads the Solid server; the hanging one is cut off all the same.
+    { fetch: renewal, othersTimeoutMs: 2_000 },
   );
 
   expect(output.own.facts.map((item) => item.identifier)).toEqual([mine]);

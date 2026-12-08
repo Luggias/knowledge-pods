@@ -891,6 +891,46 @@ levels, worked out in ADR-0006:
   browser, the notice is shown by the page and not enforced by the
   server, and a visitor can log the stand's person out.
 
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
 - The chat's `recall` has no `topics` (ADR-0062, proposed, changed
   2026-12-06): in the run on two laptops (task A.6) the chat did not
   find what Jonas had shared, though "Shared with me" showed it.
@@ -1145,3 +1185,44 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   private Pod root answers a request without sign-in with 401 and
   without the header that marks a Pod root, so the check in `kp
   contact add` reports such a Pod as not checked.
+- The check before a write (task 5.3, ADR-0016; specification 1.4,
+  "The check before a write"): `remember` compares each fact with at
+  most five items the search finds in its topic (valid items there and
+  items that wait with that topic in `private`) and lets the model say
+  add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
+  are applied in code after the answer: an episodic fact or item is
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
+  chose on 2026-12-07 one call per fact, adding on no answer, and
+  comparing with valid and waiting items; he also decided to write the
+  specification and the code in one pull request, so the readiness
+  check of the specification before the code was skipped. Measured with
+  qwen3:14b: the first wording took a narrower item ("peanuts") for the
+  same fact as a broader one ("nuts"), 11 of 12 cases; with a sentence
+  that a narrower or broader item is not the same, 12 of 12, about
+  3.4 s per call. Through the built code (`check` with `modelChecker`),
+  4 of 4: a German fact matched its English item, a changed fact
+  replaced its item, a new fact was added, and a fact that contradicts
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).
