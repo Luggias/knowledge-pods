@@ -9,7 +9,7 @@ import {
   type FakeMemoryServer,
   type Scripted,
 } from "../../../test/fake-memory-server.js";
-import { chatRoutes, Questions, type ChatModel } from "./chat.js";
+import { chatRoutes, nowText, Questions, type ChatModel } from "./chat.js";
 import { connectMemoryServer, type MemoryConnection } from "./memory.js";
 import { startAppServer, type AppServer } from "./server.js";
 
@@ -233,6 +233,11 @@ describe("the app's chat", () => {
     expect(system?.content).toContain(
       "Ask recall about the content, not about who shared it",
     );
+    expect(system?.content).toContain(
+      "The user's newest message starts with a line from the app in brackets",
+    );
+    expect(system?.content).not.toContain("Now it is");
+    expect(system?.content.endsWith("\n/no_think")).toBe(true);
     await running?.server.close();
     await running?.memory.close();
     running = null;
@@ -442,6 +447,38 @@ describe("the app's chat", () => {
     ]);
   });
 
+  it("puts the time before the newest message only, so the start of the prompt stays the same", async () => {
+    // A local model has no clock: it guessed a date of its training.
+    // In the system text the time would change the prompt's start every
+    // minute, and Ollama would read all of it again (20 s for 1900
+    // tokens instead of 0.3 s, qwen3:14b, 2026-12-08).
+    const { model, base, headers } = await app([{ reply: "Nichts." }]);
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        messages: [
+          { role: "user", content: "Was weisst du?" },
+          { role: "assistant", content: "Wenig." },
+          { role: "user", content: "Was habe ich heute zu tun?" },
+        ],
+      }),
+    });
+    await response.text();
+    const sent = model.requests[0]?.body.messages as {
+      role: string;
+      content: string;
+    }[];
+    expect(sent.slice(1, 3)).toEqual([
+      { role: "user", content: "Was weisst du?" },
+      { role: "assistant", content: "Wenig." },
+    ]);
+    expect(sent[3]?.role).toBe("user");
+    expect(sent[3]?.content).toMatch(
+      /^\[From the app, not the user: Now it is \w+day, \d{4}-\d{2}-\d{2}, \d{2}:\d{2} in the user's time zone .+\.\]\nWas habe ich heute zu tun\?$/,
+    );
+  });
+
   it("refuses a conversation with a system or tool message, or one that ends with the model's", async () => {
     const { base, headers } = await app([]);
     for (const messages of [
@@ -568,5 +605,32 @@ describe("the app's chat", () => {
         () => Promise.resolve({ action: "cancel" }),
       ),
     ).rejects.toMatchObject({ code: "memory-server-unusable" });
+  });
+});
+
+describe("nowText", () => {
+  // 2026-12-08, 02:14 in UTC.
+  const at = new Date("2026-12-08T02:14:00Z");
+
+  it("gives the day, the date, the time and the time zone where the app runs", () => {
+    expect(nowText(at, "Europe/Zurich")).toBe(
+      "Now it is Tuesday, 2026-12-08, 03:14 in the user's time zone Europe/Zurich (GMT+01:00).",
+    );
+  });
+
+  it("gives the date of the time zone, not of UTC", () => {
+    expect(nowText(at, "America/New_York")).toBe(
+      "Now it is Monday, 2026-12-07, 21:14 in the user's time zone America/New_York (GMT-05:00).",
+    );
+    expect(nowText(at, "UTC")).toBe(
+      "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).",
+    );
+  });
+
+  it("takes UTC when the time zone of the computer is unknown, so the chat still runs", () => {
+    const utc =
+      "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).";
+    expect(nowText(at, "Etc/Unknown")).toBe(utc);
+    expect(nowText(at, "Invalid/Zone")).toBe(utc);
   });
 });
