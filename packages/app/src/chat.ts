@@ -39,31 +39,48 @@ const system = [
 ].join(" ");
 
 /**
+ * The time zone of the computer, which runs the app and is the
+ * person's: UTC when it is unknown ("Etc/Unknown" with an empty TZ, or
+ * nothing with a TZ the system does not know), so the chat still runs.
+ */
+function usableZone(zone: string | undefined): string {
+  if (typeof zone !== "string" || zone === "Etc/Unknown") return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+    return zone;
+  } catch {
+    return "UTC";
+  }
+}
+
+/**
  * The day and time for the system text: a local model has no clock and
- * took a date of its training for "today". The app runs on the
- * person's computer, so its time zone is theirs.
+ * took a date of its training for "today".
  */
 export function nowText(
   at: Date,
-  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timeZone: string | undefined = Intl.DateTimeFormat().resolvedOptions()
+    .timeZone,
 ): string {
-  const as = (options: Intl.DateTimeFormatOptions, locale = "en-GB") =>
-    new Intl.DateTimeFormat(locale, { timeZone, ...options });
-  const weekday = as({ weekday: "long" }).format(at);
-  const date = as(
-    { year: "numeric", month: "2-digit", day: "2-digit" },
-    "en-CA",
-  ).format(at);
-  const time = as({
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(at);
-  const offset =
-    as({ timeZoneName: "longOffset" })
+  const zone = usableZone(timeZone);
+  // One formatter, read by its parts: no locale's pattern of a date.
+  const part = new Map(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZoneName: "longOffset",
+    })
       .formatToParts(at)
-      .find((p) => p.type === "timeZoneName")?.value ?? "";
-  return `Now it is ${weekday}, ${date}, ${time} in the user's time zone ${timeZone} (${offset}).`;
+      .map((p) => [p.type, p.value]),
+  );
+  const get = (type: Intl.DateTimeFormatPartTypes) => part.get(type) ?? "";
+  return `Now it is ${get("weekday")}, ${get("year")}-${get("month")}-${get("day")}, ${get("hour")}:${get("minute")} in the user's time zone ${zone} (${get("timeZoneName")}).`;
 }
 
 // The chat's recall has no topics (ADR-0062): a small local model
