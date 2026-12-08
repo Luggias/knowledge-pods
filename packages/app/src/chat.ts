@@ -55,7 +55,7 @@ function usableZone(zone: string | undefined): string {
 }
 
 /**
- * The day and time for the system text: a local model has no clock and
+ * The day and time for the line before the newest message: a local model has no clock and
  * took a date of its training for "today".
  */
 export function nowText(

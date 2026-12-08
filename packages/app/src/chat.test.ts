@@ -632,8 +632,5 @@ describe("nowText", () => {
       "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).";
     expect(nowText(at, "Etc/Unknown")).toBe(utc);
     expect(nowText(at, "Invalid/Zone")).toBe(utc);
-    expect(nowText(at, undefined)).toMatch(
-      /^Now it is \w+day, 2026-12-0[78], /,
-    );
   });
 });

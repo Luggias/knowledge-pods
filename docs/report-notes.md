@@ -924,8 +924,8 @@ levels, worked out in ADR-0006:
   for later (they need an ADR, an outside service and the place
   leaving the computer). Limit: a memory that says "heute" keeps no
   date of its own while it is a fact, not an episode; `recall` shows
-  when a fact was saved only after a change to the memory server
-  (next).
+  when a fact was saved only with the change to the memory server on
+  the branch `fix/recall-saved-on`.
 
 ## Rejected alternatives worth a sentence
 

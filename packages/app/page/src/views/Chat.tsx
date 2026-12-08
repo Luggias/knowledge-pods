@@ -512,8 +512,8 @@ export function Chat() {
               <p>
                 Your chat model runs at{" "}
                 <b>{app.me?.chat.host ?? "a remote service"}</b>, not on this
-                computer. Your messages and every memory your agent finds,
-                others' included, go there.
+                computer. Your messages, every memory your agent finds, others'
+                included, and this computer's time and time zone go there.
               </p>
               <div className="choices">
                 <button type="button" className="btn" onClick={app.readRemote}>
