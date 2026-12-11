@@ -16,6 +16,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { topicChoices } from "../../../src/topic-choices.ts";
+import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -150,6 +152,7 @@ function Card({
   onSaved,
   onCancelEdit,
   children,
+  below,
 }: {
   item: Item;
   focused: boolean;
@@ -162,6 +165,8 @@ function Card({
   onCancelEdit: () => void;
   /** In place of the two decisions: the topic picker. */
   children?: ReactNode;
+  /** A row across the card under the rest: the name of a new topic. */
+  below?: ReactNode;
 }) {
   const app = useApp();
   const ask = useDialog();
@@ -321,6 +326,7 @@ function Card({
           </DropdownMenu.Root>
         </div>
       )}
+      {!editing && below}
     </li>
   );
 }
@@ -333,6 +339,13 @@ export function Review() {
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [others, setOthers] = useState<string | null>(null);
+  // The item whose topic list is open, and the one that takes the name
+  // of a new topic, with the name so far.
+  const [picking, setPicking] = useState<string | null>(null);
+  // Opened by the key T: on closing, the focus stays with the view.
+  const [byKey, setByKey] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   // The ring shows once the keys are used, not on every visit.
   const [keyed, setKeyed] = useState(false);
   const pod = app.pod;
@@ -485,7 +498,8 @@ export function Review() {
     await app.refresh();
   };
 
-  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits.
+  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits,
+  // T opens the topic list of an item without a topic.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
@@ -494,15 +508,16 @@ export function Review() {
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
+      e.defaultPrevented ||
       el.closest(
-        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox]",
+        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox], [role=combobox]",
       ) !== null
     )
       return;
     const at = current === undefined ? -1 : order.indexOf(current);
     const item = current === undefined ? undefined : itemOf(current);
     const k = e.key.toLowerCase();
-    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e"].includes(k))
+    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e", "t"].includes(k))
       setKeyed(true);
     if (k === "arrowdown" || k === "j") {
       e.preventDefault();
@@ -521,6 +536,10 @@ export function Review() {
     } else if (k === "e") {
       e.preventDefault();
       setEditing(item.identifier);
+    } else if (k === "t" && item.topic === null) {
+      e.preventDefault();
+      setByKey(true);
+      setPicking(item.identifier);
     }
   };
   useEffect(() => {
@@ -532,6 +551,51 @@ export function Review() {
       document.removeEventListener("keydown", on);
     };
   }, []);
+
+  const assign = async (item: Item, topic: string) => {
+    // A topic chosen from the list ends a new topic's row.
+    stopNaming();
+    await app.run("item assign-topic", {
+      id: item.identifier,
+      topic,
+      "move-if-unread": true,
+    });
+    await app.refresh();
+  };
+  const label = draft.trim();
+  const problem = nameProblem(
+    label,
+    (pod?.topics ?? []).map((t) => t.identifier),
+  );
+  const stopNaming = () => {
+    setNaming(null);
+    setDraft("");
+  };
+  // A new topic, named in the card, and the item assigned to it; a
+  // second Enter while it runs adds nothing.
+  const adding = useRef(false);
+  const addTopic = async (item: Item) => {
+    if (
+      label === "" ||
+      problem !== null ||
+      adding.current ||
+      item.topic !== null
+    )
+      return;
+    adding.current = true;
+    try {
+      const id = identifierOf(label);
+      const made = await app.run("topic add", {
+        id,
+        ...(label === id ? {} : { label }),
+      });
+      if (!made.ok) return;
+      stopNaming();
+      await assign(item, id);
+    } finally {
+      adding.current = false;
+    }
+  };
 
   if (pod === null) return null;
   const topicOf = (id: string | null) =>
@@ -561,23 +625,70 @@ export function Review() {
       onCancelEdit={() => {
         setEditing(null);
       }}
+      below={
+        extra.picker === true && naming === i.identifier ? (
+          <form
+            className="crow newtopic"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addTopic(i);
+            }}
+          >
+            <span className="ntag">{Icon.tag}</span>
+            <span className="nfields">
+              <input
+                aria-label="Name of the new topic"
+                placeholder="Name of the new topic"
+                autoFocus
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") stopNaming();
+                }}
+                onBlur={() => {
+                  if (label === "") stopNaming();
+                }}
+              />
+              <span
+                className={`nid${problem === null ? "" : " bad"}`}
+                aria-live="polite"
+              >
+                {label === ""
+                  ? "Enter to add, Esc to cancel"
+                  : (problem ?? identifierOf(label))}
+              </span>
+            </span>
+          </form>
+        ) : undefined
+      }
     >
       {extra.picker === true ? (
         <Select
           label="Choose a topic"
-          choices={pod.topics.map((t) => ({
-            value: t.identifier,
-            label: t.label,
+          choices={topicChoices(pod.topics, app.nameOf, (id) =>
+            pod.sharing.some((s) => s.topic === id),
+          ).map((c) => ({
+            ...c,
+            icon: c.shared ? Icon.people : Icon.lock,
           }))}
-          onChange={(topic) =>
-            void app
-              .run("item assign-topic", {
-                id: i.identifier,
-                topic,
-                "move-if-unread": true,
-              })
-              .then(() => app.refresh())
-          }
+          title="Choose a topic (T)"
+          onChange={(topic) => void assign(i, topic)}
+          action={{
+            label: "New topic…",
+            onSelect: () => {
+              // Again on the same item: the name typed so far stays.
+              if (naming !== i.identifier) setDraft("");
+              setNaming(i.identifier);
+            },
+          }}
+          open={picking === i.identifier}
+          onOpenChange={(o) => {
+            if (o) setByKey(false);
+            setPicking(o ? i.identifier : null);
+          }}
+          refocus={!byKey}
         />
       ) : undefined}
     </Card>
