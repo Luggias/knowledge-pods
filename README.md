@@ -39,31 +39,43 @@ most decisions behind it are accepted; each ADR in
 
 ## Getting started
 
-The repository is an npm workspace with the packages `core`, `memory`,
-`memory-server`, `owner-tool`, `signin` and `cli` under `packages/`
-(ADR-0027, ADR-0034). This section grows with the code.
+The repository is a pnpm workspace with the product's packages under
+`packages/` (ADR-0027, ADR-0034) and the folders `stand/` and `test/`
+as packages of their own (ADR-0075); `pnpm-workspace.yaml` lists them.
+This section grows with the code.
 
-You need Node.js 26 LTS (the version in `.nvmrc`) and gitleaks
-(`brew install gitleaks`). Then, once per clone:
+You need Node.js 26 LTS (the version in `.nvmrc`), pnpm 12
+(`brew install pnpm`, ADR-0075) and gitleaks (`brew install gitleaks`).
+Then, once per clone:
 
 ```sh
-npm install
+pnpm install
 ```
 
 This also installs the git hooks (lefthook, ADR-0026). A clone that
-still used `.githooks/` is switched over by the same command.
+still used `.githooks/` is switched over by the same command. A clone
+that was installed with npm before: run
+`rm -rf node_modules packages/*/node_modules` first.
 
 | Command | Does |
 |---|---|
-| `npm test` | Runs the tests; they start their own Solid server in memory |
-| `npm run lint` | ESLint with the type-aware rules |
-| `npm run format` | Formats code and configuration with Prettier (`format:check` only checks) |
-| `npm run typecheck` | Type check and build with TypeScript 7 |
-| `npm run solid` | Starts the local Solid server for development (below) |
+| `pnpm test` | Runs the tests; they start their own Solid server in memory |
+| `pnpm run lint` | ESLint with the type-aware rules |
+| `pnpm run format` | Formats code and configuration with Prettier (`format:check` only checks) |
+| `pnpm run typecheck` | Type check and build with TypeScript 7 |
+| `pnpm run solid` | Starts the local Solid server for development (below) |
 
 Before a commit the hooks run gitleaks, the checks for `shared-data/`
 and the em dash, and lint and format of the staged files; before a
-push the type check and the tests. CI runs all of them again.
+push the type check. CI runs all of them again and the tests, on
+every pull request and every push to `main` (ADR-0076); after a change
+to code, run `pnpm test` or the affected test file yourself before you
+push.
+
+The command line `kp` is `packages/cli/dist/main.js` once
+`pnpm run build` has run. To call it as `kp`, put it on your path, for
+example with
+`alias kp="node <this repository>/packages/cli/dist/main.js"`.
 
 ### Memory server in Claude Code
 
@@ -75,7 +87,7 @@ and `kp config set pod <URL>`; `kp config show` prints them and where
 each comes from), then run `kp setup` (the sign-in, `kp init` and the default
 agent in one, with the account's email and password asked once)
 (specification 1.5). Then build the
-packages with `npm run build` and add the memory server to a project:
+packages with `pnpm run build` and add the memory server to a project:
 
 ```sh
 claude mcp add knowledge-pods -- node <this repository>/packages/memory-server/dist/main.js
@@ -146,7 +158,7 @@ We use Community Solid Server (CSS) 7.3.0 in two places (ADR-0021):
 CSS is a development dependency. Start the local server:
 
 ```sh
-npm run solid
+pnpm run solid
 ```
 
 Then open <http://localhost:3000>, create an account and a Pod, and
@@ -161,9 +173,9 @@ address.
 ## How we work with AI agents
 
 We build this project with AI coding agents, deliberately and visibly.
-Humans own requirements, architecture decisions and reviews; agents propose
-options, write tests and code, and every change goes through a reviewed pull
-request. Guardrails range from instructions ([AGENTS.md](AGENTS.md), ADRs)
+Humans own requirements, architecture decisions and merges; agents propose
+options, write tests and code, and every change goes through a pull request
+that a fresh agent instance reviews before a student merges it. Guardrails range from instructions ([AGENTS.md](AGENTS.md), ADRs)
 to enforced checks (permissions, hooks, CI), and each PR records whether it
 was agent-assisted. Details and lessons learned:
 [docs/ai-usage.md](docs/ai-usage.md).

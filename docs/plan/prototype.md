@@ -67,7 +67,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 
 | Decision | Issue | Current proposal | ADR | Blocks |
 |---|---|---|---|---|
-| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with npm, Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below) | ADR-0020, superseded by ADR-0026 (toolchain) and ADR-0027 (layout), accepted 2026-11-19 | Nothing; set up in task 0.5 |
+| Stack: language, package manager, test runner, linter, layout | #5 | TypeScript on Node.js LTS with pnpm (ADR-0075, #212), Vitest, ESLint and Prettier, for its fit with the Solid and MCP ecosystems (see below); the type check only before a push (ADR-0076) | ADR-0020, superseded by ADR-0026 (toolchain) and ADR-0027 (layout), accepted 2026-11-19; ADR-0075 and ADR-0076 accepted 2026-12-11 | Nothing; set up in task 0.5 |
 | Solid server for development and tests | #12 | Community Solid Server 7.3.0 locally for development and tests (in-memory per test run); a hosted CSS for runs across two machines | ADR-0021, accepted | Pod layout and profile specifications; integration tests |
 | Where agents run | #40 | Locally: the harness starts the memory server over MCP stdio; MCP over HTTP later | ADR-0022, accepted | Memory server start-up |
 | Where agent credentials are stored | #31 | A file per agent in the user's configuration folder, readable only by the user; the operating system's keychain as a later step | ADR-0023, accepted | Every sign-in |

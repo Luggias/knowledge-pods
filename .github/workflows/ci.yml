@@ -16,7 +16,8 @@ concurrency:
 
 # CI repeats what the git hooks run (lefthook.yml), since hooks can be
 # skipped locally: repository rules and secret scanning in one job, then
-# lint, type check and tests with the toolchain of ADR-0026.
+# lint, type check and tests with the toolchain of ADR-0026 and ADR-0075.
+# The tests run only here, not before a push (ADR-0076).
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -44,27 +45,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # pnpm in the version of package.json's packageManager (ADR-0075).
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run format:check
 
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # pnpm in the version of package.json's packageManager (ADR-0075).
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npm run typecheck
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
 
   # The tests start their own Solid server in memory (ADR-0021).
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # pnpm in the version of package.json's packageManager (ADR-0075).
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npm test
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test

@@ -8,7 +8,7 @@ read_when:
 
 - Status: proposed | accepted | superseded by ADR-NNNN | deprecated | rejected
 - Date: YYYY-MM-DD
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: the student who accepts it (Lukas Kapferer or Amelia Gasser)
 - Issue: #N
 
 ## Context and problem statement

@@ -29,12 +29,19 @@ access control, interfaces (API, MCP tools), dependencies, licence.
    or alone. A proposed ADR is a draft: it may be rewritten, split or
    renumbered until it is accepted. It states only what holds; how the
    draft changed belongs in the commits and in `docs/report-notes.md`.
-4. Review: the other student reviews the PR. Before acceptance, run the
-   skill `consistency-check` on the ADRs it touches. Rules an agent
-   derived while writing are listed in the PR description for review.
-5. Both students set the status to `accepted`, recorded by a commit on
-   the PR after the other student's approval. The PR then closes the
-   decision issue, which unblocks the dependent issues.
+4. Review: the agent reviews of `AGENTS.md` section 4; the other
+   student may review the PR. Before acceptance, run the skill
+   `consistency-check` on the ADRs it touches. Rules an agent derived
+   while writing are listed in the PR description for review.
+5. The student who decides sets the status to `accepted`, by a commit
+   on the PR, and replaces the "Deciders" line with their own name; no
+   second student's approval is needed. That commit comes after the
+   last review round, so the branch is reviewed again before the merge
+   (`AGENTS.md` section 4). The PR then closes the decision issue,
+   which unblocks the dependent issues. A student also sets
+   `deprecated` or `rejected` alone, by a commit on the PR, stating
+   why and since when; the "Deciders" line changes only on
+   acceptance.
 6. After acceptance, the architecture documentation and the
    specifications are brought in line in the same PR or the next one
    (`docs/agents/documentation.md`).
@@ -56,7 +63,7 @@ access control, interfaces (API, MCP tools), dependencies, licence.
 | Status | Meaning |
 |---|---|
 | `proposed` | Draft. May be rewritten, split or renumbered |
-| `accepted` | Decided by both students. Changed only by superseding or amending |
+| `accepted` | Decided by the student or students named under "Deciders". Changed only by superseding or amending |
 | `accepted, amended by ADR-NNNN` | Still in force; the rules marked in it are replaced by a later ADR |
 | `superseded by ADR-NNNN` | Replaced by a later decision |
 | `deprecated` | No longer applies, and nothing replaces it, for example because the part it governs was dropped. States why and since when |
@@ -84,5 +91,5 @@ An ADR is never deleted; its number is never reused.
   compare it item by item with the previous version, so that no option,
   drawback or limit is lost (skill `adr`).
 - Agents may draft ADRs but never set status `accepted`, `deprecated` or
-  `rejected` without the students' explicit decision, and never turn an
+  `rejected` without a student's explicit decision, and never turn an
   open question into a decision.

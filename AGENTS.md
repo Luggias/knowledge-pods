@@ -102,18 +102,24 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   decision flow and how to write an issue: `docs/agents/issues.md`.
 - **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
   commit convention). One branch per logical piece of work.
-- **Pull requests:** every change goes through a PR reviewed by the other
-  student (requested automatically via `.github/CODEOWNERS`; GitHub only
-  enforces CODEOWNERS in private repos on paid plans, so request the review
-  manually if no request appears). One exception: a PR that changes
-  only specifications with `risk: low` may be merged by its author
-  after the agent reviews below (`docs/agents/documentation.md`, "Who
-  does what"). Agents never merge. Merges are merge commits, no
+- **Pull requests:** every change goes through a PR, and the student
+  who opened it (for agent-written work, the student responsible for
+  it, section 3) merges it once CI is green and the agent reviews
+  below have reviewed the branch as it is merged with no finding left
+  open. A finding is closed when it is fixed, or when that student
+  decided to keep it, with the reason in the PR; an agent may propose
+  a reason but never keeps a finding itself. The other student is requested as
+  reviewer for information (automatically via `.github/CODEOWNERS`;
+  GitHub only enforces CODEOWNERS in private repos on paid plans, so
+  request the review manually if no request appears) and may comment;
+  no approval is needed, because the students agree orally. Agents
+  never merge; enabling auto-merge counts as merging. Merges are merge commits, no
   squash. The body starts with the hidden `kp:meta` header and a
   visible `Closes #<n>` line, so merging closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
-- **Agent reviews before review:** before a PR is opened, and again
-  before a review is re-requested (then the whole branch again), the
+- **Agent reviews before review:** before a PR is opened, again
+  before a review is re-requested, and before the merge if commits
+  came after the last round (each time the whole branch), the
   branch is reviewed by an agent instance that did not write it: a
   fresh one (a new session, or a subagent that does not inherit the
   authoring conversation) that gets the branch name and the changed
@@ -126,8 +132,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   favour of running it:
   - documentation, which means only `*.md` files under `docs/` except
     `docs/agents/`, the root `README.md` and `docs/architecture.html`:
-    a code review; for a PR that changes only specifications, also
-    the checks of `docs/agents/documentation.md` ("Who does what"). A
+    a code review; for a PR that changes specifications, also
+    the check of `docs/agents/documentation.md` ("Who does what"). A
     security read as well when the change touches
     `docs/architecture/threat-model.md`, or an architecture document,
     ADR or specification that changes who can read or write what (ACLs,
@@ -150,11 +156,15 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     (in Claude Code the built-in `/code-review` and `/security-review`;
     in another harness their equivalents, or where none exists a
     security-focused review of the same scope);
-  - any changed `package.json` or `package-lock.json`: also, by the
-    fresh instance, `npm audit` in that package's folder and the health
-    check of section 6 for each new dependency.
+  - any changed `package.json`, `package-lock.json`, `pnpm-lock.yaml`
+    or `pnpm-workspace.yaml`: also, by the fresh instance, `pnpm audit`
+    at the root for the workspace, `npm audit` in the folder of every
+    changed `package.json` or `package-lock.json` outside the pnpm
+    workspace (`demo/`, `spikes/*`), and the health check of section 6
+    for each new dependency.
 
-  Findings are fixed, or stay with a reason; the PR's Verification
+  Findings are fixed, or kept by the responsible student with a
+  reason; the PR's Verification
   section says what ran and which.
 - **Issues:** created through the issue forms (web) or with the same
   structure (agents, `/issue`): `docs/agents/issues.md`.
@@ -184,8 +194,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   how), implementation plan (`docs/plan/`, in what order). A lower layer
   never decides. Rules: `docs/agents/documentation.md`.
 - **Decide, Document, Validate, Proceed.** A decision is complete only
-  when both students agreed, it is recorded in an ADR, and every affected
-  layer reflects it.
+  when a student decided it, it is recorded in an ADR, and every
+  affected layer reflects it. Either student may accept an ADR alone
+  (`docs/agents/adr-workflow.md`).
 - **No architectural decision by an agent.** Agents propose options with
   drawbacks; the students decide. An unresolved question becomes a
   `decision` issue and an "Open point" in the document, never ADR text
@@ -204,8 +215,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   that cover it.** A change that violates an accepted ADR needs a new ADR
   superseding it, not a workaround.
 - Stack, toolchain and directory layout are decided in ADR-0026
-  (TypeScript, npm, Vitest, ESLint, Prettier, lefthook) and ADR-0027
-  (npm workspace and its package rules). A new language, framework or
+  (TypeScript, Vitest, ESLint, Prettier, lefthook), ADR-0027
+  (workspace and its package rules) and ADR-0075 (pnpm). A new language, framework or
   dependency needs an ADR before it is introduced. Scripts under `spikes/` may
   carry dependencies of their own: they are evidence for decisions, not
   product code, and decide nothing about the stack.
@@ -252,8 +263,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 | `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |
-| `packages/` | The npm workspace: `core`, `memory`, `memory-server`, `owner-tool`, `cli` (ADR-0027) |
+| `packages/` | The product's packages of the pnpm workspace; `pnpm-workspace.yaml` lists every member, `stand/` and `test/` included (ADR-0027, ADR-0075) |
 | `test/` | Tests against a Solid server, and the setup that starts it per test run (ADR-0021) |
-| `lefthook.yml` | Git hooks, installed by `npm install` |
+| `lefthook.yml` | Git hooks, installed by `pnpm install` |
 | `.github/` | PR template, issue forms, CODEOWNERS, CI |
 | `shared-data/` | Local working material, not part of the repository |

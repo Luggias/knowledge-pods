@@ -87,6 +87,9 @@ export default tseslint.config(
       "spikes/**",
       ".data/**",
       "demo/**",
+      // Local only and git-ignored: working material and agent worktrees.
+      "shared-data/**",
+      ".claude/worktrees/**",
     ],
   },
   ...tseslint.configs.recommendedTypeChecked,
