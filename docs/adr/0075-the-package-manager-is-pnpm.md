@@ -53,15 +53,17 @@ package manager does the repository use?
 Chosen option: "Option 1", decided by Lukas (2026-12-11, #212: "Eine
 PR mit ADR"), because it is the only option under which a package
 cannot import, statically or not, a dependency that only another
-package declares, and the spike showed that the Solid server and the
-test suite run under the strict layout.
+package declares (except what the root declares and what the test
+aliases resolve, see "Limits"), and the spike showed that the Solid
+server and the test suite run under the strict layout.
 
 ADR-0026's rule "Package manager: npm, with the lockfile committed"
 becomes:
 
 - Package manager: pnpm 12, with its default (strict) layout and
   `pnpm-lock.yaml` committed. The pnpm version is pinned in the root
-  `package.json` (`packageManager`). CI installs with
+  `package.json` (`packageManager`). CI sets pnpm up with the action
+  `pnpm/action-setup`, which reads that version, and installs with
   `pnpm install --frozen-lockfile`.
 
 ADR-0026's rule "Git hooks: lefthook, installed with `npm install`"
@@ -135,9 +137,11 @@ Further rules:
   after 20 s, a different one each time (`kp agent add --default` in
   `packages/cli/src/program.test.ts`, then a test in
   `packages/owner-tool/src/share.test.ts`); both pass alone. A third
-  run, on the branch with pnpm 12.29.0, passed all 1412. Whether such
-  timeouts also occur under npm on a loaded machine is not checked
-  (#212).
+  run, on the branch with pnpm 12.29.0, passed all 1412. Under npm, on
+  the branch of #250 merged with `main`, the full suite had the same
+  kind of timeout (`kp setup on a new Pod asks once` in
+  `program.test.ts`, passes alone in 9 s), so the timeouts come from
+  load, not from pnpm.
 - The run of `pnpm install` with the hooks (`prepare`) in a fresh
   clone, and CI on GitHub, are checked by the PR that makes the switch
   (#212).
@@ -146,8 +150,10 @@ Further rules:
 
 ### Option 1: pnpm 12 with its strict layout
 
-- Good: every import of a package that only another package declares
-  fails, also a dynamic one, in `packages/`, `stand/` and `test/`.
+- Good: an import of a package that only another package declares
+  fails, also a dynamic one, when Node or the type check resolves it,
+  in `packages/`, `stand/` and `test/`; not under the test aliases
+  (see "Limits").
 - Good: found three undeclared imports in `test/` on its first run,
   and the undeclared workspace imports of `stand/`.
 - Bad: does not catch an import of what the root declares; the root
