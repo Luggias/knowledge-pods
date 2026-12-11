@@ -17,6 +17,7 @@ concurrency:
 # CI repeats what the git hooks run (lefthook.yml), since hooks can be
 # skipped locally: repository rules and secret scanning in one job, then
 # lint, type check and tests with the toolchain of ADR-0026 and ADR-0075.
+# The tests run only here, not before a push (ADR-0076).
 jobs:
   checks:
     runs-on: ubuntu-latest

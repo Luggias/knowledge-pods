@@ -43,7 +43,7 @@ along the way.
 | Documentation layers | soft | ADRs, architecture, specifications and plan, each resting on the one above; no decision below the ADRs; no implementation of a component before it is ready (`docs/agents/documentation.md`) |
 | Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
-| CI | hard | The same checks on every push and PR |
+| CI | hard | The same checks on every PR and every push to `main`, and the tests of `pnpm test`, which run only here (ADR-0076); the end-to-end tests run nowhere automatically |
 | Agent reviews | soft | Before a PR, before a re-review and before the merge if commits came after the last round, a fresh agent instance that did not write the change runs the reviews AGENTS.md section 4 asks for by change type; recorded in the PR's Verification, not enforced |
 | Review | human | The student who opened the PR or is responsible for it merges after green CI and the agent reviews; the other student is requested for information (CODEOWNERS) and agreement is oral, not an approval on GitHub |
 

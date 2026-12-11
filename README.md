@@ -67,7 +67,10 @@ that was installed with npm before: run
 
 Before a commit the hooks run gitleaks, the checks for `shared-data/`
 and the em dash, and lint and format of the staged files; before a
-push the type check and the tests. CI runs all of them again.
+push the type check. CI runs all of them again and the tests, on
+every pull request and every push to `main` (ADR-0076); after a change
+to code, run `pnpm test` or the affected test file yourself before you
+push.
 
 The command line `kp` is `packages/cli/dist/main.js` once
 `pnpm run build` has run. To call it as `kp`, put it on your path, for

@@ -1,5 +1,5 @@
-# Git hooks (ADR-0026, ADR-0075). Installed by `pnpm install`. Never bypass with
-# --no-verify; CI runs the same checks again.
+# Git hooks (ADR-0026, ADR-0075, ADR-0076). Installed by `pnpm install`. Never
+# bypass with --no-verify; CI runs the same checks again, and the tests.
 
 pre-commit:
   parallel: true
@@ -41,9 +41,8 @@ pre-commit:
     format:
       run: pnpm exec prettier --check --ignore-unknown {staged_files}
 
+# Before a push only the type check; the tests run in CI (ADR-0076).
 pre-push:
   commands:
     typecheck:
       run: pnpm run typecheck
-    test:
-      run: pnpm test
