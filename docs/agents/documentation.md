@@ -124,8 +124,7 @@ Rules:
 - **Specifications.** This is the one home of this rule; other
   documents link here.
   - A pull request that changes specifications (`docs/spec/*.md`) is
-    merged by its author, as every pull request is. Its details are
-    not put to both students one by one.
+    merged by its author, as every pull request is.
   - For such a pull request the fresh review of `AGENTS.md` section 4
     also checks that the change decides nothing beyond its ADRs.
   - The student who merges settles the details there, but only

@@ -27,8 +27,9 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    beyond its ADRs (`docs/agents/documentation.md`, "Who does what").
    Do not tell it which ones to skip. Fix the findings that should be
    fixed and let a new instance review the whole branch again, until a
-   round finds nothing that should change, at most three rounds;
-   findings that stay get a reason. Note in Verification what ran, how
+   round finds nothing that should change, at most three rounds. A
+   finding that is not fixed stays open until the student decides to
+   keep it: propose a reason, never keep one yourself. Note in Verification what ran, how
    many rounds, what was fixed and what stays. Do this step again
    before re-requesting a review on an open PR, and before the author
    merges if commits came after the last round.

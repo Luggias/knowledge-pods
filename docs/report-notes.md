@@ -614,9 +614,12 @@ levels, worked out in ADR-0006:
   students already agreed orally. From then on the author merges every
   pull request once CI is green and the fresh agent reviews left no
   finding open; the other student is still requested, for
-  information. A student accepts an ADR alone and is the one named
-  under "Deciders". This replaces the `risk: low` rule for
-  specifications above. Agents still never merge or accept. Weighed:
+  information. A student accepts, deprecates or rejects an ADR alone
+  and is the one named under "Deciders". Only the student keeps a
+  review finding with a reason, never the agent. This replaces the
+  `risk: low` rule for specifications above. Agents still never merge
+  or accept. GitHub's ruleset on `main` is to require green CI and
+  merge commits, so that these two rules are enforced. Weighed:
   merging without conditions (then nothing checks a change a second
   time), dropping the review request (the other student would lose
   sight of what changes), and naming in an ADR whether a decision was

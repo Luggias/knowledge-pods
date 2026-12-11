@@ -81,8 +81,9 @@ identities). Nothing is shared through the repository; see `.env.example`.
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
    requests the other student's review automatically.
 6. Merge it yourself with a merge commit (no squash) once CI is green
-   and the agent reviews left no finding open; no approval is needed
-   (see Review below).
+   and the agent reviews left no finding open; if commits came after
+   the last review round, let a fresh instance review the branch again
+   first. No approval is needed (see Review below).
 
 New issues use the issue forms (decision, task, research, bug).
 
@@ -108,9 +109,11 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A human merges every PR, whether the author is a person or an agent:
-  its author, once CI is green and the agent reviews left no finding
-  open. The other student is asked to review for information and may
+- A student merges every PR: the student who opened it, or for
+  agent-written work the student responsible for it, once CI is green
+  and the agent reviews left no finding open. Only that student keeps
+  a finding with a reason; an agent never does. The other student is
+  asked to review for information and may
   comment; no approval is needed, because the students agree orally
   ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).
 - Review in this order: does it solve the issue and respect the ADRs; is

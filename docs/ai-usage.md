@@ -24,8 +24,10 @@ along the way.
 - **Tests as the feedback loop.** Agents write the test first and iterate
   until it passes; the issue's "Done when" defines success.
 - **Every change is reviewed.** All changes go through a pull request
-  that a fresh agent instance reviews before it is opened; its author
-  merges it once CI is green and no finding is open, without waiting
+  that a fresh agent instance reviews before it is opened, and again
+  before the merge if commits came after; its author merges it once
+  CI is green and no finding is open (only the author keeps one, with
+  a reason), without waiting
   for the other student's approval, since the students agree orally
   (`AGENTS.md` section 4). Agents never merge.
 - **Traceable.** PRs record `agent_assisted: true|false` in their

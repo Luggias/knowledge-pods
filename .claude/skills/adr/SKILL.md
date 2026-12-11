@@ -49,6 +49,9 @@ This skill is the procedure; it does not repeat the rules.
   with the previous version item by item: every rejected option, every
   drawback, every limit, every open point must still be there. Report
   what you compared and what you restored.
+- Acceptance: only on a student's explicit decision. Set the status to
+  `accepted` and replace the "Deciders" line with that student's name
+  (`docs/agents/adr-workflow.md`, rule 5).
 - `accepted`: do not rewrite. Write a new ADR that supersedes it, set the
   old status to `superseded by ADR-NNNN`, link both ways. When only some
   rules change and the rest stays, write a new ADR that amends it

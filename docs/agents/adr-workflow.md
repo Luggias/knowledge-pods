@@ -34,9 +34,12 @@ access control, interfaces (API, MCP tools), dependencies, licence.
    `consistency-check` on the ADRs it touches. Rules an agent derived
    while writing are listed in the PR description for review.
 5. The student who decides sets the status to `accepted`, by a commit
-   on the PR, and is the one named under "Deciders"; no second
-   student's approval is needed. The PR then closes the decision
-   issue, which unblocks the dependent issues.
+   on the PR, and replaces the "Deciders" line with their own name; no
+   second student's approval is needed. That commit comes after the
+   last review round, so the branch is reviewed again before the merge
+   (`AGENTS.md` section 4). The PR then closes the decision issue,
+   which unblocks the dependent issues. A student also sets
+   `deprecated` or `rejected` alone, in the same way.
 6. After acceptance, the architecture documentation and the
    specifications are brought in line in the same PR or the next one
    (`docs/agents/documentation.md`).
@@ -58,7 +61,7 @@ access control, interfaces (API, MCP tools), dependencies, licence.
 | Status | Meaning |
 |---|---|
 | `proposed` | Draft. May be rewritten, split or renumbered |
-| `accepted` | Decided by the student named under "Deciders". Changed only by superseding or amending |
+| `accepted` | Decided by the student or students named under "Deciders". Changed only by superseding or amending |
 | `accepted, amended by ADR-NNNN` | Still in force; the rules marked in it are replaced by a later ADR |
 | `superseded by ADR-NNNN` | Replaced by a later decision |
 | `deprecated` | No longer applies, and nothing replaces it, for example because the part it governs was dropped. States why and since when |

@@ -102,15 +102,18 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   decision flow and how to write an issue: `docs/agents/issues.md`.
 - **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
   commit convention). One branch per logical piece of work.
-- **Pull requests:** every change goes through a PR, and its author
-  merges it once CI is green and the agent reviews below have reviewed
-  the branch as it is merged with no finding left open (each fixed, or
-  kept with a reason in the PR). The other student is requested as
+- **Pull requests:** every change goes through a PR, and the student
+  who opened it (for agent-written work, the student responsible for
+  it, section 3) merges it once CI is green and the agent reviews
+  below have reviewed the branch as it is merged with no finding left
+  open. A finding is closed when it is fixed, or when that student
+  decided to keep it, with the reason in the PR; an agent may propose
+  a reason but never keeps a finding itself. The other student is requested as
   reviewer for information (automatically via `.github/CODEOWNERS`;
   GitHub only enforces CODEOWNERS in private repos on paid plans, so
   request the review manually if no request appears) and may comment;
   no approval is needed, because the students agree orally. Agents
-  never merge. Merges are merge commits, no
+  never merge; enabling auto-merge counts as merging. Merges are merge commits, no
   squash. The body starts with the hidden `kp:meta` header and a
   visible `Closes #<n>` line, so merging closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
