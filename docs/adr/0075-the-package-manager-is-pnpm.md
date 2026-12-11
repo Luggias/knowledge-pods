@@ -8,9 +8,9 @@ read_when:
 
 # 0075. The package manager is pnpm
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #212
 
 ## Context and problem statement
@@ -151,9 +151,12 @@ Further rules:
   kind of timeout (`kp setup on a new Pod asks once` in
   `program.test.ts`, passes alone in 9 s), so the timeouts come from
   load, not from pnpm.
-- The run of `pnpm install` with the hooks (`prepare`) in a fresh
-  clone, and CI on GitHub, are checked by the PR that makes the switch
-  (#212).
+- CI on GitHub passed on the pull request of the switch (#255,
+  2026-12-11). In a fresh clone of `main` at `4af3463` (Node.js
+  26.13.1, pnpm 12.29.0, 2026-12-11), `pnpm install --frozen-lockfile`
+  ran the root's `prepare`, which installed the `pre-commit` and
+  `pre-push` hooks; `lefthook validate` passed and the `pre-push` hook
+  ran.
 
 ## Pros and cons of the options
 
@@ -198,7 +201,7 @@ Further rules:
 
 ## Links
 
-- Amends ADR-0026 (package manager, lefthook installation) and
+- Amends ADR-0026 (package manager, lefthook installation, gitleaks) and
   ADR-0027 (workspaces).
 - ADR-0021 (tests against a Solid server), ADR-0028 (`cli` and
   `memory-server` published on npm), ADR-0063 (the local app, run from

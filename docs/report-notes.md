@@ -617,9 +617,11 @@ levels, worked out in ADR-0006:
   information. A student accepts, deprecates or rejects an ADR alone
   and is the one named under "Deciders". Only the student keeps a
   review finding with a reason, never the agent. This replaces the
-  `risk: low` rule for specifications above. Agents still never merge
-  or accept. GitHub's ruleset on `main` is to require green CI and
-  merge commits, so that these two rules are enforced. Weighed:
+  `risk: low` rule for specifications above and its sentence that
+  decisions need both students in an ADR. Agents still never merge
+  or accept. GitHub's ruleset on `main` requires green CI and merge
+  commits since 2026-12-11, so that a merge needs green CI and is a
+  merge commit. Weighed:
   merging without conditions (then nothing checks a change a second
   time), dropping the review request (the other student would lose
   sight of what changes), and naming in an ADR whether a decision was
@@ -965,7 +967,7 @@ levels, worked out in ADR-0006:
   the model sets cuts what comes back. To report as a lesson:
   tests checked the text the model gets; only a probe against the
   model showed what it does with it.
-- pnpm instead of npm (ADR-0075, proposed 2026-12-11): ADR-0026 had
+- pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat
   `node_modules` cannot check. A spike on a copy of `main` ran the
@@ -981,7 +983,7 @@ levels, worked out in ADR-0006:
   until it is removed. A lesson for the report: a
   rule that only a reviewer checks was broken three times without
   anyone noticing; the tool that enforces it found all three at once.
-- No tests before a push (ADR-0076, proposed; Lukas, 2026-12-11): the
+- No tests before a push (ADR-0076, accepted 2026-12-11 by Lukas): the
   pre-push hook ran the whole suite, about seven minutes, and under
   load tests that set up a Pod exceeded the 20 s timeout, because all
   test files share one Solid server (ADR-0021); a branch that changed
