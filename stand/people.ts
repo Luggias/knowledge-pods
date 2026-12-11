@@ -33,7 +33,7 @@ if (address !== null) {
   lines.push(
     "",
     `The passwords are in ${secrets}/passwords.json.`,
-    "Then, once: npm run stand:reset -- --adopt",
+    "Then, once: pnpm run stand:reset -- --adopt",
   );
   console.log(lines.join("\n"));
 }

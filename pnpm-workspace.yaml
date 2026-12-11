@@ -1,0 +1,8 @@
+# pnpm workspace (ADR-0075). demo/ is not part of it and keeps npm.
+packages:
+  - packages/*
+
+# Install scripts of dependencies stay off (ADR-0075). lefthook's own
+# script is not needed: the root prepare script installs the hooks.
+allowBuilds:
+  lefthook: false

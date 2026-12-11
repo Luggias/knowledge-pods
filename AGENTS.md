@@ -150,8 +150,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     (in Claude Code the built-in `/code-review` and `/security-review`;
     in another harness their equivalents, or where none exists a
     security-focused review of the same scope);
-  - any changed `package.json` or `package-lock.json`: also, by the
-    fresh instance, `npm audit` in that package's folder and the health
+  - any changed `package.json`, `pnpm-lock.yaml` or
+    `demo/package-lock.json`: also, by the fresh instance,
+    `pnpm audit` at the root (`npm audit` in `demo/`) and the health
     check of section 6 for each new dependency.
 
   Findings are fixed, or stay with a reason; the PR's Verification
@@ -204,8 +205,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   that cover it.** A change that violates an accepted ADR needs a new ADR
   superseding it, not a workaround.
 - Stack, toolchain and directory layout are decided in ADR-0026
-  (TypeScript, npm, Vitest, ESLint, Prettier, lefthook) and ADR-0027
-  (npm workspace and its package rules). A new language, framework or
+  (TypeScript, Vitest, ESLint, Prettier, lefthook), ADR-0027
+  (workspace and its package rules) and ADR-0075 (pnpm). A new language, framework or
   dependency needs an ADR before it is introduced. Scripts under `spikes/` may
   carry dependencies of their own: they are evidence for decisions, not
   product code, and decide nothing about the stack.
@@ -252,8 +253,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 | `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |
-| `packages/` | The npm workspace: `core`, `memory`, `memory-server`, `owner-tool`, `cli` (ADR-0027) |
+| `packages/` | The pnpm workspace: `core`, `memory`, `memory-server`, `owner-tool`, `cli` (ADR-0027, ADR-0075) |
 | `test/` | Tests against a Solid server, and the setup that starts it per test run (ADR-0021) |
-| `lefthook.yml` | Git hooks, installed by `npm install` |
+| `lefthook.yml` | Git hooks, installed by `pnpm install` |
 | `.github/` | PR template, issue forms, CODEOWNERS, CI |
 | `shared-data/` | Local working material, not part of the repository |
