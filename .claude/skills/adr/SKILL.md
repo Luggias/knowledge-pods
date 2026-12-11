@@ -19,8 +19,10 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 2. Is it decided?
 
-- Only the maintainers decide. A decision is something the user said, in
-  this conversation or in a cited issue.
+- Only the maintainers decide (`AGENTS.md` section 3). A decision is
+  something a maintainer said, in this conversation or in a cited
+  issue. If you do not know whether the user is a maintainer, ask
+  before you record a decision or set a status.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
 - Never write an open question as if it were answered.
@@ -73,4 +75,4 @@ This skill is the procedure; it does not repeat the rules.
 - Set `accepted`, `deprecated` or `rejected` without a maintainer's
   explicit decision.
 - Drop a rejected option or a drawback to make an ADR shorter.
-- Decide something in an ADR that the user did not decide.
+- Decide something in an ADR that no maintainer decided.

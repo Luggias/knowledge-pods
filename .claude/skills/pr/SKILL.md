@@ -48,13 +48,14 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
 6. **Push and open** only after approval:
    `git push -u origin <branch>`, then
    `gh pr create --title "..." --body-file - --reviewer <other maintainers>`
-   (the owners in `.github/CODEOWNERS` other than the author: `Ameowsle`
-   when Lukas is the author, `Luggias` when Amelia is).
+   (the maintainers listed in `.github/CODEOWNERS` other than the
+   author; all of them when the author is not a maintainer).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
    The review is requested in every case, for information: the author
-   merges without waiting for an approval once CI is green and no
-   finding of the agent reviews is open (AGENTS.md section 4); say so
-   in the hand-over. The agent never merges; enabling auto-merge
+   merges if they are a maintainer, otherwise a maintainer does,
+   without waiting for an approval once CI is green and no finding of
+   the agent reviews is open (AGENTS.md section 4); say so in the
+   hand-over. The agent never merges; enabling auto-merge
    counts as merging.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any

@@ -592,7 +592,7 @@ step of ADR-0047, taken with the stable namespace (#130).
   confidence 0 did; two yes or no values, one for a failed validation
   and one for a mismatch).
 - **Assumption** (task 5.2, #115; ADR-0059 leaves it to this
-  specification), until a student settles it:
+  specification), until a maintainer settles it:
   - the key name `uncertainty`, and its reasons: those of the check of
     specification 1.4 and `close-call`, as named there, with
     `classifier-mismatch` and `topic-list-unreadable`, for which

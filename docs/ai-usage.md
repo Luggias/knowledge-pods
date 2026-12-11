@@ -46,7 +46,7 @@ along the way.
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
 | CI | hard | The same checks on every PR and every push to `main`, and the tests of `pnpm test`, which run only here (ADR-0076); the end-to-end tests run nowhere automatically |
 | Agent reviews | soft | Before a PR, before a re-review and before the merge if commits came after the last round, a fresh agent instance that did not write the change runs the reviews AGENTS.md section 4 asks for by change type; recorded in the PR's Verification, not enforced |
-| Review | human | The author merges, if a maintainer, otherwise a maintainer, after green CI and the agent reviews; the other maintainers are requested for information (CODEOWNERS) and agree directly, not by an approval on GitHub |
+| Review | human | The author merges if they are a maintainer, otherwise a maintainer does, after green CI and the agent reviews; the other maintainers are requested for information (CODEOWNERS) and agree directly, not by an approval on GitHub |
 
 Tools used: Claude Code (both students). Other harnesses read the same
 `AGENTS.md`.

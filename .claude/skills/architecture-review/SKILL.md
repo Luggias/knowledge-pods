@@ -58,8 +58,10 @@ Start with the most consequential. For each finding:
 - Explain it with a concrete example.
 - Offer 2 to 4 options, each with its drawbacks; recommend one and say
   why. Use AskUserQuestion.
-- Do not decide. Do not edit an ADR before the user decided.
-- When the user decided, record it with the skill `adr`, including the
+- Do not decide. Do not edit an ADR before a maintainer decided
+  (`AGENTS.md` section 3); if you do not know whether the user is one,
+  ask.
+- When a maintainer decided, record it with the skill `adr`, including the
   rejected options and their drawbacks, then update the other layers
   (`architecture-docs`) and the report notes.
 - Keep the list of findings current: open, decided, deferred (with

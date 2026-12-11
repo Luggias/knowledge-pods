@@ -628,12 +628,15 @@ levels, worked out in ADR-0006:
   they are a soft guardrail.
 - Author and maintainer instead of "student" (Lukas, 2026-12-11): the
   project is to continue after the bachelor project, and others may
-  work on it, so the process rules name roles. Maintainers (the owners
-  in CODEOWNERS, today Lukas and Amelia) decide, accept ADRs and
-  merge; the author is the person responsible for a change, also when
-  an agent wrote it. A maintainer merges their own pull request; one
-  by an author who is not a maintainer is merged by a maintainer, and
-  the person who merges keeps or rejects findings. Weighed: "author"
+  work on it, so the process rules name roles. Maintainers (listed for
+  `*` in CODEOWNERS on `main`, today Lukas and Amelia) decide, accept
+  ADRs and merge; the author is the person responsible for a change,
+  also when an agent wrote it. A maintainer merges their own pull
+  request; one by an author who is not a maintainer is merged by a
+  maintainer, and the person who merges keeps findings. A pull
+  request that changes the list of maintainers is merged by a
+  maintainer it does not add, and agents take decisions only from a
+  maintainer, so that nobody can grant themselves the role. Weighed: "author"
   alone, which would let anyone with write access accept ADRs, and
   "maintainer" alone, which leaves contributions by others unruled.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review

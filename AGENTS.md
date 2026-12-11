@@ -70,11 +70,14 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 - **gitleaks is mandatory.** The pre-commit hook (`lefthook.yml`)
   runs it; CI runs it on every push and PR. Never use `--no-verify`. No
   secrets and no personal data in code, tests, fixtures or logs.
-- **Roles.** The *maintainers* decide, accept ADRs and merge; they
-  are the owners listed in `.github/CODEOWNERS`, today Lukas Kapferer
-  and Amelia Gasser. The *author* of a change is the person
-  responsible for it, who has reviewed it, also when an agent wrote
-  it; an agent is never an author or a maintainer.
+- **Maintainers and authors.** The *maintainers* decide, accept ADRs
+  and merge; they are the people listed for `*` in `.github/CODEOWNERS`
+  as it stands on `main`. A pull request that changes that list is
+  merged by a maintainer it does not add. The *author* of a change is
+  the person responsible for it, who has reviewed it, also when an
+  agent wrote it; an agent is never an author or a maintainer. An
+  agent takes a decision, an acceptance or a kept finding only from a
+  maintainer.
 - **Authorship.** Commits are authored by the author of the change.
   AI use is documented openly at project level
   (this file, the `agent_assisted` field in PRs, the project report), not
@@ -95,7 +98,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   Allowed: a server that a test or script starts and stops itself, and
   a server in the background that the agent stops before it ends its
   turn. Verify with build and test commands.
-- **Costs.** Free tiers first. Ask before introducing or raising any
+- **Costs.** Free tiers first. Ask a maintainer before introducing or raising any
   recurring cost (LLM API spend, hosting, paid Solid providers).
 
 ## 4. Workflow
