@@ -150,8 +150,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     (in Claude Code the built-in `/code-review` and `/security-review`;
     in another harness their equivalents, or where none exists a
     security-focused review of the same scope);
-  - any changed `package.json`, `pnpm-lock.yaml` or
-    `demo/package-lock.json`: also, by the fresh instance,
+  - any changed `package.json`, `pnpm-lock.yaml`,
+    `pnpm-workspace.yaml` or `demo/package-lock.json`: also, by the
+    fresh instance,
     `pnpm audit` at the root (`npm audit` in `demo/`) and the health
     check of section 6 for each new dependency.
 
