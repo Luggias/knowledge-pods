@@ -954,9 +954,14 @@ levels, worked out in ADR-0006:
   `node_modules` cannot check. A spike on a copy of `main` ran the
   build, the checks and the tests under pnpm's strict layout, the
   Solid server included, and found three imports in `test/` that no
-  package declared. Lukas chose to switch, in one PR with the ADR.
-  Limits: everyone who clones the repository installs pnpm first, and
-  `demo/` stays on npm until it is removed. A lesson for the report: a
+  package declared. Lukas chose to switch, in one PR with the ADR. The
+  agent review of that PR found that the stand's scripts would no
+  longer start, since they imported the workspace packages without
+  declaring them and the tests' aliases hid it; `stand/` and `test/`
+  became packages of their own. Limits: every package still resolves
+  what the root declares, so the root holds only tools; everyone who
+  clones the repository installs pnpm first, and `demo/` stays on npm
+  until it is removed. A lesson for the report: a
   rule that only a reviewer checks was broken three times without
   anyone noticing; the tool that enforces it found all three at once.
 
