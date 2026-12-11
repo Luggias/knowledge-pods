@@ -78,9 +78,13 @@ ADR-0027's rule "npm workspaces, without a build orchestrator" becomes:
   orchestrator. A package names another of the workspace with
   `workspace:*`, so that it always resolves to the folder in the
   repository and never to a package of the same name in a registry.
+  Only `pnpm publish` and `pnpm pack` turn `workspace:*` into a
+  version, so a package is published with them (ADR-0028), never with
+  `npm publish`.
 - Code outside `packages/` that Node runs or that imports other
   packages is a private workspace package of its own, which declares
-  what it imports: `stand/` and `test/` today. The root `package.json`
+  what it imports, except the root's tools such as the test runner:
+  `stand/` and `test/` today. The root `package.json`
   declares only tools (compiler, linter, formatter, test runner, git
   hooks, the Solid server for `pnpm run solid`), because every package
   can resolve what the root declares.
@@ -88,10 +92,11 @@ ADR-0027's rule "npm workspaces, without a build orchestrator" becomes:
 Further rules:
 
 - Dependencies' install scripts stay off unless a package needs one;
-  none does today (ADR-0026: `esbuild` and `fsevents` work without
-  theirs, the hooks come from the root `prepare` script).
+  none does today (`fsevents` works without its own, ADR-0026; the
+  hooks come from the root `prepare` script).
 - `demo/` keeps its own npm lockfile until it is removed after
-  ADR-0064; it is not part of the workspace.
+  ADR-0064; it is not part of the workspace. The spikes under
+  `spikes/` keep theirs as well (AGENTS.md section 5).
 
 ### Consequences
 
