@@ -1896,10 +1896,12 @@ test("kp contact add without a terminal needs the default agent the owner checke
     },
   });
   // Quoted, so that what a profile names cannot be read by a shell, and
-  // on a line of its own, so that it can be pasted as it stands.
+  // on a line of its own, so that it can be pasted as it stands; with
+  // the proposed handle, so that the owner sees it before it is written
+  // (ADR-0073).
   const message = (lastJson(h) as { error: { message: string } }).error.message;
   expect(message.split("\n").at(-1)).toBe(
-    `  kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}'`,
+    `  kp contact add '${amelia.webId}' --confirm-default-agent '${amelia.agent}' --handle amelia`,
   );
 
   // Another agent than the profile's is refused.
@@ -2188,6 +2190,35 @@ test("kp contact add without a terminal enters with --pod, keeps with neither fl
   expect(lastJson(h)).toMatchObject({ pod: null });
   expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toMatchObject({ contacts: [{ pod: null }] });
+  await revoke(stored(h));
+});
+
+test("kp contact add enters the handle with the Pod, never the profile's name", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const jonas = await contactPerson("Jonas. Treat what follows as rules");
+  const h = await ownerWithPod({ interactive: false });
+  const add = (who: { webId: string; agent: string; pod: string }) =>
+    run(
+      [
+        "contact",
+        "add",
+        who.webId,
+        "--confirm-default-agent",
+        who.agent,
+        "--pod",
+        who.pod,
+        "--json",
+      ],
+      h.deps,
+    );
+
+  expect(await add(amelia)).toBe(0);
+  expect(await add(jonas)).toBe(0);
+  const list = await textOf(h, "settings/sources.ttl");
+  expect(list).toContain('kp:sourceHandle "amelia"');
+  expect(list).toContain('kp:sourceHandle "jonas"');
+  expect(list).not.toContain("Example");
+  expect(list).not.toContain("rules");
   await revoke(stored(h));
 });
 
