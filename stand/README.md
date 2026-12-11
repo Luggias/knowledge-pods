@@ -16,7 +16,7 @@ data lies in `~/.kp-stand/` (`KP_STAND_HOME`), outside the repository.
 Both laptops are in a network of our own (a hotspot or a travel router
 with a password), never the venue's.
 
-1. `pnpm install --frozen-lockfile` and `ppnpm run build`.
+1. `pnpm install --frozen-lockfile` and `pnpm run build`.
 2. `pnpm run stand:server`, in a terminal of its own. It runs until it
    is stopped. The first start makes the certificate for this machine's
    name in the local network (`KP_STAND_HOST` gives another name) and

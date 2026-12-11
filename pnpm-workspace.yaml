@@ -1,6 +1,10 @@
 # pnpm workspace (ADR-0075). demo/ is not part of it and keeps npm.
+# stand/ and test/ are packages too, so that they declare what they
+# import and the root holds only the tools.
 packages:
   - packages/*
+  - stand
+  - test
 
 # Install scripts of dependencies stay off (ADR-0075). lefthook's own
 # script is not needed: the root prepare script installs the hooks.

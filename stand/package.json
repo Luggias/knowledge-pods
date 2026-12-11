@@ -1,0 +1,13 @@
+{
+  "name": "@knowledge-pods/stand",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@knowledge-pods/core": "workspace:*",
+    "@knowledge-pods/memory": "workspace:*",
+    "@knowledge-pods/owner-tool": "workspace:*",
+    "@knowledge-pods/signin": "workspace:*",
+    "@solid/community-server": "7.3.0"
+  }
+}

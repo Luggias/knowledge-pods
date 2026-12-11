@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "prepare": "lefthook install --reset-hooks-path",
     "build": "node node_modules/typescript-7/bin/tsc -b && pnpm --filter @knowledge-pods/app run build:page",
@@ -22,8 +22,6 @@
     "stand:reset": "node stand/reset.ts"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@playwright/test": "1.65.2",
     "@solid/community-server": "7.3.0",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
@@ -32,7 +30,6 @@
     "typescript": "6.0.3",
     "typescript-7": "npm:typescript@7.0.2",
     "typescript-eslint": "8.73.0",
-    "vitest": "5.1.1",
-    "zod": "4.6.7"
+    "vitest": "5.1.1"
   }
 }
