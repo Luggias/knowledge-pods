@@ -29,8 +29,7 @@ request and every push to `main`.
 
 - Time per push: a push should not block the developer for minutes.
 - No failed pushes for reasons the change did not cause.
-- `main` keeps the same protection: no change reaches it with failing
-  tests.
+- No change should reach `main` with failing tests.
 
 ## Considered options
 
@@ -47,11 +46,12 @@ request and every push to `main`.
 
 Chosen option: 1, decided by Lukas (2026-12-11), because it makes a
 push take seconds and removes the failed pushes, while CI already runs
-every test on every pull request and every push to `main`.
+the tests of `pnpm test` on every pull request and every push to
+`main`.
 
 ADR-0026's rule "Before a push: type checks and unit tests." becomes:
 
-- Before a push: the type check. The tests run in CI on every pull
+- Before a push: the type check. The tests of `pnpm test` run in CI on every pull
   request and every push to `main`; a pull request is merged only with
   CI green (`.github/CONTRIBUTING.md`, step 6).
 
@@ -66,10 +66,13 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
   before pushing; nothing enforces it.
 - Bad: CI does not run on a push to a branch without a pull request,
   so such a branch is tested only once its pull request is open.
-- Bad: CI is now the only place that runs every test before a merge.
+- Bad: CI is now the only place that runs the tests of `pnpm test`
+  before a merge.
 
 ### Limits
 
+- The end-to-end tests (`pnpm run test:e2e`) run neither in CI nor in a
+  hook, as before; a green CI says nothing about them.
 - The suite does not become faster; CI still takes about seven
   minutes, and the shared Solid server can still make a test time out
   there.
@@ -116,7 +119,7 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
 
 ### Option 5: keep the hook
 
-- Good: every test runs before code leaves the machine.
+- Good: the tests of `pnpm test` run before code leaves the machine.
 - Bad: about seven minutes per push, and failed pushes on timeouts.
 
 ## Links
