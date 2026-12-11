@@ -1,5 +1,5 @@
 ---
-summary: Before a push, lefthook runs only the type check; the tests run in CI on every push and pull request, so that a push takes seconds instead of about seven minutes and no longer fails on test timeouts that the change did not cause. Amends ADR-0026.
+summary: Before a push, lefthook runs only the type check; the tests run in CI on every pull request and every push to main, so that a push takes seconds instead of about seven minutes and no longer fails on test timeouts that the change did not cause. Amends ADR-0026.
 read_when:
   - Changing the git hooks (lefthook.yml) or what runs before a push.
   - Changing CI or the rules for when a pull request may be merged.
@@ -22,8 +22,8 @@ file shares one Solid server that runs in Vitest's main process
 (ADR-0021), so more processor cores do not help. Under load, tests
 that set up a Pod exceed the 20 s timeout: on 2026-12-11 a branch that
 changed only Markdown failed four pushes in a row on timeouts in
-different tests each time. CI runs the same tests again on every push
-and pull request.
+different tests each time. CI runs the same tests again on every pull
+request and every push to `main`.
 
 ## Decision drivers
 
@@ -47,13 +47,13 @@ and pull request.
 
 Chosen option: 1, decided by Lukas (2026-12-11), because it makes a
 push take seconds and removes the failed pushes, while CI already runs
-every test on every push and pull request.
+every test on every pull request and every push to `main`.
 
 ADR-0026's rule "Before a push: type checks and unit tests." becomes:
 
-- Before a push: the type check. The tests run in CI on every push and
-  pull request; a pull request is merged only with CI green
-  (`AGENTS.md` section 4).
+- Before a push: the type check. The tests run in CI on every pull
+  request and every push to `main`; a pull request is merged only with
+  CI green (`.github/CONTRIBUTING.md`, step 6).
 
 ### Consequences
 
@@ -62,8 +62,10 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
 - Good: the type check still catches the errors that are cheapest to
   find before a push.
 - Bad: a failing test is found only in CI, several minutes after the
-  push, on the branch. Whoever changed code runs `pnpm test` or the
-  affected test file before pushing; nothing enforces it.
+  push. Whoever changed code runs `pnpm test` or the affected test file
+  before pushing; nothing enforces it.
+- Bad: CI does not run on a push to a branch without a pull request,
+  so such a branch is tested only once its pull request is open.
 - Bad: CI is now the only place that runs every test before a merge.
 
 ### Limits
@@ -72,8 +74,8 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
   minutes, and the shared Solid server can still make a test time out
   there.
 - That a pull request is merged only with CI green is written in
-  `AGENTS.md`; GitHub enforces it only once the ruleset on `main`
-  requires the CI checks.
+  `.github/CONTRIBUTING.md`; GitHub enforces it only once the ruleset
+  on `main` requires the CI checks.
 
 ### Later steps
 
