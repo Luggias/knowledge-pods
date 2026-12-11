@@ -258,7 +258,7 @@ written, not added afterwards.
 - Hard rules in `AGENTS.md`: no secrets or personal data in code,
   tests or logs; agent credentials never in the repository; no
   dependency before the stack ADR is accepted; free tiers first, any
-  recurring cost agreed by both students.
+  recurring cost agreed by a maintainer.
 - Access is enforced by the Solid server and our code, never only by a
   prompt (`docs/architecture/threat-model.md`).
 - The memory server never changes access and never takes a

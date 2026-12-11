@@ -633,11 +633,15 @@ levels, worked out in ADR-0006:
   ADRs and merge; the author is the person responsible for a change,
   also when an agent wrote it. A maintainer merges their own pull
   request; one by an author who is not a maintainer is merged by a
-  maintainer, and the person who merges keeps findings. A pull
-  request that changes the list of maintainers is merged by a
-  maintainer it does not add, and agents take decisions only from a
-  maintainer, so that nobody can grant themselves the role. Weighed: "author"
-  alone, which would let anyone with write access accept ADRs, and
+  maintainer, and the person who merges keeps findings and writes the
+  reason into the pull request. Because the list on `main` counts,
+  nobody becomes a maintainer by their own pull request; one that
+  adds or removes a maintainer is merged by a maintainer who is not
+  its author, so that no maintainer removes another alone. Agents
+  check against that list that a decision comes from a maintainer.
+  One maintainer's yes is enough for a new recurring cost; ADR-0051
+  and ADR-0056 still state the earlier reading, both students. Weighed:
+  "author" alone, which would let anyone with write access accept ADRs, and
   "maintainer" alone, which leaves contributions by others unruled.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,

@@ -119,8 +119,9 @@ Rules:
 
 - The maintainers decide, accept ADRs and merge pull requests, each
   of them alone: a pull request is merged by its author if they are a
-  maintainer, otherwise by a maintainer (`AGENTS.md` sections 3 and
-  4); an ADR is accepted by the maintainer who decides it
+  maintainer, otherwise by a maintainer, and one that adds or removes
+  a maintainer by a maintainer who is not its author (`AGENTS.md`
+  sections 3 and 4); an ADR is accepted by the maintainer who decides it
   (`docs/agents/adr-workflow.md`).
 - **Specifications.** This is the one home of this rule; other
   documents link here.

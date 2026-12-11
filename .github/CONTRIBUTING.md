@@ -79,7 +79,7 @@ identities). Nothing is shared through the repository; see `.env.example`.
 5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
-   requests the other maintainers' review automatically.
+   requests the review of the maintainers other than you automatically.
 6. Merge it yourself, if you are a maintainer (otherwise a maintainer
    does), with a merge commit (no squash) once CI is green
    and the agent reviews left no finding open; if commits came after
@@ -111,10 +111,12 @@ When a plan may be written and when implementation may start:
 ## Review
 
 - A maintainer merges every PR: its author if they are a maintainer,
-  otherwise another maintainer, once CI is green and the agent reviews
-  left no finding open. Only the person who merges keeps a finding
-  with a reason; an agent never does. The other maintainers are
-  asked to review for information and may
+  otherwise a maintainer, once CI is green and the agent reviews left
+  no finding open. Only the person who merges keeps a finding, and
+  writes the reason into the PR before merging; an agent never does.
+  A PR that adds or removes a maintainer is merged by a maintainer who
+  is not its author (AGENTS.md section 3). The maintainers other than
+  the author are asked to review for information and may
   comment; no approval is needed, because the maintainers agree with
   each other directly
   ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).

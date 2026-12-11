@@ -72,12 +72,13 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   secrets and no personal data in code, tests, fixtures or logs.
 - **Maintainers and authors.** The *maintainers* decide, accept ADRs
   and merge; they are the people listed for `*` in `.github/CODEOWNERS`
-  as it stands on `main`. A pull request that changes that list is
-  merged by a maintainer it does not add. The *author* of a change is
+  as it stands on `main`. A pull request that adds or removes a
+  maintainer is merged by a maintainer who is not its author. The
+  *author* of a change is
   the person responsible for it, who has reviewed it, also when an
   agent wrote it; an agent is never an author or a maintainer. An
   agent takes a decision, an acceptance or a kept finding only from a
-  maintainer.
+  maintainer, and checks that the user is one against that list.
 - **Authorship.** Commits are authored by the author of the change.
   AI use is documented openly at project level
   (this file, the `agent_assisted` field in PRs, the project report), not
@@ -116,8 +117,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   reviewed the branch as it is merged with no finding left open. A
   finding is closed when it is fixed, or when the person who merges
   decided to keep it, with the reason in the PR; an agent may propose
-  a reason but never keeps a finding itself. The other maintainers are requested as
-  reviewers for information (automatically via `.github/CODEOWNERS`;
+  a reason but never keeps a finding itself; the person who keeps one
+  writes the reason into the PR before merging. The maintainers other
+  than the author are requested as reviewers for information (automatically via `.github/CODEOWNERS`;
   GitHub only enforces CODEOWNERS in private repos on paid plans, so
   request the review manually if no request appears) and may comment;
   no approval is needed, because the maintainers agree with each other
