@@ -205,7 +205,10 @@ function modelCall(
         return failed("the answer holds no message");
       // A reasoning model may think aloud first (ADR-0056, #67).
       const answer = parse(message.replace(/^\s*<think>[\s\S]*?<\/think>/, ""));
-      return answer === undefined ? failed("the message is no JSON") : answer;
+      // A message of `null` is no answer either (`classify`).
+      return answer === undefined || answer === null
+        ? failed("the message is no JSON")
+        : answer;
     } catch {
       // Refused, broken off or out of time; the error itself may name
       // the address, so only its kind is said.

@@ -204,6 +204,11 @@ describe("modelClassifier, the log of a call without an answer", () => {
       "the message is no JSON",
     ],
     [
+      "a message of null",
+      fakeFetch(completion("null")).fetchFn,
+      "the message is no JSON",
+    ],
+    [
       "a refused connection",
       () => Promise.reject(new TypeError(`fetch failed: ${key}`)),
       "it could not be reached",
