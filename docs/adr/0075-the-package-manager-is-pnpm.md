@@ -156,8 +156,7 @@ Further rules:
   26.13.1, pnpm 12.29.0, 2026-12-11), `pnpm install --frozen-lockfile`
   ran the root's `prepare`, which installed the `pre-commit` and
   `pre-push` hooks; `lefthook validate` passed and the `pre-push` hook
-  ran. The pnpm store on that machine was filled already, so the time
-  of a first install was not measured.
+  ran.
 
 ## Pros and cons of the options
 
@@ -202,7 +201,7 @@ Further rules:
 
 ## Links
 
-- Amends ADR-0026 (package manager, lefthook installation) and
+- Amends ADR-0026 (package manager, lefthook installation, gitleaks) and
   ADR-0027 (workspaces).
 - ADR-0021 (tests against a Solid server), ADR-0028 (`cli` and
   `memory-server` published on npm), ADR-0063 (the local app, run from

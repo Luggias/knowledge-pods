@@ -617,7 +617,8 @@ levels, worked out in ADR-0006:
   information. A student accepts, deprecates or rejects an ADR alone
   and is the one named under "Deciders". Only the student keeps a
   review finding with a reason, never the agent. This replaces the
-  `risk: low` rule for specifications above. Agents still never merge
+  `risk: low` rule for specifications above and its sentence that
+  decisions need both students in an ADR. Agents still never merge
   or accept. GitHub's ruleset on `main` requires green CI and merge
   commits since 2026-12-11, so that a merge needs green CI and is a
   merge commit. Weighed:
