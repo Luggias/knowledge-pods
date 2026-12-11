@@ -33,7 +33,7 @@ clean"), not "tests pass". Name what was not run and why.
 
 ## Open points
 
-<!-- What the reviewer must decide; what is knowingly incomplete. -->
+<!-- What the author settled or leaves open; findings kept and why; what is knowingly incomplete. -->
 
 ---
 

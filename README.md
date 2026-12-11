@@ -173,9 +173,9 @@ address.
 ## How we work with AI agents
 
 We build this project with AI coding agents, deliberately and visibly.
-Humans own requirements, architecture decisions and reviews; agents propose
-options, write tests and code, and every change goes through a reviewed pull
-request. Guardrails range from instructions ([AGENTS.md](AGENTS.md), ADRs)
+Humans own requirements, architecture decisions and merges; agents propose
+options, write tests and code, and every change goes through a pull request
+that a fresh agent instance reviews before a student merges it. Guardrails range from instructions ([AGENTS.md](AGENTS.md), ADRs)
 to enforced checks (permissions, hooks, CI), and each PR records whether it
 was agent-assisted. Details and lessons learned:
 [docs/ai-usage.md](docs/ai-usage.md).
