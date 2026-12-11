@@ -39,9 +39,10 @@ most decisions behind it are accepted; each ADR in
 
 ## Getting started
 
-The repository is a pnpm workspace with the packages `core`, `memory`,
-`memory-server`, `owner-tool`, `signin` and `cli` under `packages/`
-(ADR-0027, ADR-0034). This section grows with the code.
+The repository is a pnpm workspace with the product's packages under
+`packages/` (ADR-0027, ADR-0034) and the folders `stand/` and `test/`
+as packages of their own (ADR-0075); `pnpm-workspace.yaml` lists them.
+This section grows with the code.
 
 You need Node.js 26 LTS (the version in `.nvmrc`), pnpm 12
 (`brew install pnpm`, ADR-0075) and gitleaks (`brew install gitleaks`).
@@ -53,7 +54,8 @@ pnpm install
 
 This also installs the git hooks (lefthook, ADR-0026). A clone that
 still used `.githooks/` is switched over by the same command. A clone
-that was installed with npm before: delete `node_modules` first.
+that was installed with npm before: run
+`rm -rf node_modules packages/*/node_modules` first.
 
 | Command | Does |
 |---|---|
@@ -66,6 +68,11 @@ that was installed with npm before: delete `node_modules` first.
 Before a commit the hooks run gitleaks, the checks for `shared-data/`
 and the em dash, and lint and format of the staged files; before a
 push the type check and the tests. CI runs all of them again.
+
+The command line `kp` is `packages/cli/dist/main.js` once
+`pnpm run build` has run. To call it as `kp`, put it on your path, for
+example with
+`alias kp="node <this repository>/packages/cli/dist/main.js"`.
 
 ### Memory server in Claude Code
 

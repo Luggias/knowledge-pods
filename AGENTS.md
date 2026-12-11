@@ -207,7 +207,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   superseding it, not a workaround.
 - Stack, toolchain and directory layout are decided in ADR-0026
   (TypeScript, Vitest, ESLint, Prettier, lefthook), ADR-0027
-  (workspace and its package rules) and ADR-0075 (pnpm). A new language, framework or
+  (workspace and its package rules) and ADR-0075 (pnpm, proposed). A new language, framework or
   dependency needs an ADR before it is introduced. Scripts under `spikes/` may
   carry dependencies of their own: they are evidence for decisions, not
   product code, and decide nothing about the stack.
@@ -254,7 +254,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
 | `docs/ai-usage.md` | How we use AI agents, lessons learned |
 | `scripts/docs-list` | Prints the doc index from front matter |
 | `.claude/` | Shared Claude Code settings, hooks, skills |
-| `packages/` | The pnpm workspace: `core`, `memory`, `memory-server`, `owner-tool`, `cli` (ADR-0027, ADR-0075) |
+| `packages/` | The product's packages of the pnpm workspace; `pnpm-workspace.yaml` lists every member, `stand/` and `test/` included (ADR-0027, ADR-0075) |
 | `test/` | Tests against a Solid server, and the setup that starts it per test run (ADR-0021) |
 | `lefthook.yml` | Git hooks, installed by `pnpm install` |
 | `.github/` | PR template, issue forms, CODEOWNERS, CI |
