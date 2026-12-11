@@ -39,7 +39,9 @@ access control, interfaces (API, MCP tools), dependencies, licence.
    last review round, so the branch is reviewed again before the merge
    (`AGENTS.md` section 4). The PR then closes the decision issue,
    which unblocks the dependent issues. A student also sets
-   `deprecated` or `rejected` alone, in the same way.
+   `deprecated` or `rejected` alone, by a commit on the PR, stating
+   why and since when; the "Deciders" line changes only on
+   acceptance.
 6. After acceptance, the architecture documentation and the
    specifications are brought in line in the same PR or the next one
    (`docs/agents/documentation.md`).

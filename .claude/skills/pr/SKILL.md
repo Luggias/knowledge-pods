@@ -53,7 +53,8 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    The review is requested in every case, for information: the author
    merges without waiting for an approval once CI is green and no
    finding of the agent reviews is open (AGENTS.md section 4); say so
-   in the hand-over. The agent never merges.
+   in the hand-over. The agent never merges; enabling auto-merge
+   counts as merging.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
    that is not on the board yet:

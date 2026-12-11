@@ -118,13 +118,14 @@ Rules:
 ## Who does what
 
 - The students decide, accept ADRs and merge pull requests, each of
-  them alone: a pull request is merged by its author (`AGENTS.md`
-  section 4), an ADR is accepted by the student who decides it
+  them alone: a pull request is merged by the student who opened it
+  or is responsible for it (`AGENTS.md` section 4), an ADR is
+  accepted by the student who decides it
   (`docs/agents/adr-workflow.md`).
 - **Specifications.** This is the one home of this rule; other
   documents link here.
   - A pull request that changes specifications (`docs/spec/*.md`) is
-    merged by its author, as every pull request is.
+    merged by that student, as every pull request is.
   - For such a pull request the fresh review of `AGENTS.md` section 4
     also checks that the change decides nothing beyond its ADRs.
   - The student who merges settles the details there, but only
@@ -137,8 +138,8 @@ Rules:
   - A student merges; an agent never does.
 - Agents propose options, draft documents and run the checks. An agent
   never decides an architectural question, never turns an open question
-  into a decision, and never sets an ADR to `accepted`
-  (`docs/agents/adr-workflow.md`).
+  into a decision, and never sets an ADR to `accepted` without a
+  student's explicit decision (`docs/agents/adr-workflow.md`).
 
 ## Links
 

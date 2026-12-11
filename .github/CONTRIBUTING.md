@@ -118,7 +118,8 @@ When a plan may be written and when implementation may start:
   ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).
 - Review in this order: does it solve the issue and respect the ADRs; is
   the verification real evidence; is any doc now wrong; only then style.
-- Agents never merge. An agent-written PR gets more scrutiny, not less: it
+- Agents never merge; enabling auto-merge counts as merging. An
+  agent-written PR gets more scrutiny, not less: it
   is produced faster and reads more convincingly than it was reasoned.
 
 ## Definition of Done

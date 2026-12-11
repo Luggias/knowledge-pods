@@ -117,8 +117,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   squash. The body starts with the hidden `kp:meta` header and a
   visible `Closes #<n>` line, so merging closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
-- **Agent reviews before review:** before a PR is opened, and again
-  before a review is re-requested (then the whole branch again), the
+- **Agent reviews before review:** before a PR is opened, again
+  before a review is re-requested, and before the merge if commits
+  came after the last round (each time the whole branch), the
   branch is reviewed by an agent instance that did not write it: a
   fresh one (a new session, or a subagent that does not inherit the
   authoring conversation) that gets the branch name and the changed
