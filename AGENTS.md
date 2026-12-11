@@ -163,7 +163,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     workspace (`demo/`, `spikes/*`), and the health check of section 6
     for each new dependency.
 
-  Findings are fixed, or stay with a reason; the PR's Verification
+  Findings are fixed, or kept by the responsible student with a
+  reason; the PR's Verification
   section says what ran and which.
 - **Issues:** created through the issue forms (web) or with the same
   structure (agents, `/issue`): `docs/agents/issues.md`.
