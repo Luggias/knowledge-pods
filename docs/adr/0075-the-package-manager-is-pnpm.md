@@ -8,9 +8,9 @@ read_when:
 
 # 0075. The package manager is pnpm
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #212
 
 ## Context and problem statement

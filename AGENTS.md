@@ -216,7 +216,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   superseding it, not a workaround.
 - Stack, toolchain and directory layout are decided in ADR-0026
   (TypeScript, Vitest, ESLint, Prettier, lefthook), ADR-0027
-  (workspace and its package rules) and ADR-0075 (pnpm, proposed). A new language, framework or
+  (workspace and its package rules) and ADR-0075 (pnpm). A new language, framework or
   dependency needs an ADR before it is introduced. Scripts under `spikes/` may
   carry dependencies of their own: they are evidence for decisions, not
   product code, and decide nothing about the stack.

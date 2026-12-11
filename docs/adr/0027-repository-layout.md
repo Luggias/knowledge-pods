@@ -8,7 +8,7 @@ read_when:
 
 # 0027. Repository layout
 
-- Status: accepted, amended by ADR-0034
+- Status: accepted, amended by ADR-0034 and ADR-0075
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5
@@ -79,7 +79,8 @@ Rules:
 - A package imports another only through what it exports and only if
   it declares the dependency.
 - npm workspaces, without a build orchestrator. TypeScript project
-  references build the packages in order.
+  references build the packages in order. (Amended by ADR-0075: pnpm
+  workspaces, packages refer to each other with `workspace:*`.)
 
 ### Consequences
 
