@@ -80,9 +80,10 @@ identities). Nothing is shared through the repository; see `.env.example`.
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
    requests the other student's review automatically.
-6. Merge with a merge commit (no squash) after approval and green CI
-   (a PR that changes only specifications with `risk: low` needs no
-   approval: see Review below).
+6. Merge it yourself with a merge commit (no squash) once CI is green
+   and the agent reviews left no finding open; if commits came after
+   the last review round, let a fresh instance review the branch again
+   first. No approval is needed (see Review below).
 
 New issues use the issue forms (decision, task, research, bug).
 
@@ -93,8 +94,9 @@ New issues use the issue forms (decision, task, research, bug).
   ([adr-workflow.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/adr-workflow.md#when-to-write-one)).
 - Propose it as a `decision` issue with 2 to 4 options and their
   drawbacks; discuss it before writing the ADR.
-- Write the ADR as `proposed`. Both students accept it; an accepted ADR
-  is changed only by a new ADR that supersedes it.
+- Write the ADR as `proposed`. The student who decides it sets it to
+  `accepted` and is named under "Deciders"; an accepted ADR is changed
+  only by a new ADR that supersedes it.
 - Bring the architecture documentation and the specifications in line in
   the same PR or the next one.
 
@@ -107,15 +109,17 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A human merges every PR, whether the author is a person or an agent,
-  and whether or not CI is green. The other student approves it first,
-  and nobody merges their own PR, except a PR that changes only
-  specifications with `risk: low`, after the agent reviews
-  ([docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md),
-  "Who does what").
+- A student merges every PR: the student who opened it, or for
+  agent-written work the student responsible for it, once CI is green
+  and the agent reviews left no finding open. Only that student keeps
+  a finding with a reason; an agent never does. The other student is
+  asked to review for information and may
+  comment; no approval is needed, because the students agree orally
+  ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).
 - Review in this order: does it solve the issue and respect the ADRs; is
   the verification real evidence; is any doc now wrong; only then style.
-- Agents never merge. An agent-written PR gets more scrutiny, not less: it
+- Agents never merge; enabling auto-merge counts as merging. An
+  agent-written PR gets more scrutiny, not less: it
   is produced faster and reads more convincingly than it was reasoned.
 
 ## Definition of Done
