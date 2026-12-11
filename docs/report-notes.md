@@ -964,6 +964,14 @@ levels, worked out in ADR-0006:
   until it is removed. A lesson for the report: a
   rule that only a reviewer checks was broken three times without
   anyone noticing; the tool that enforces it found all three at once.
+- No tests before a push (ADR-0076, proposed; Lukas, 2026-12-11): the
+  pre-push hook ran the whole suite, about seven minutes, and under
+  load tests that set up a Pod exceeded the 20 s timeout, because all
+  test files share one Solid server (ADR-0021); a branch that changed
+  only Markdown failed four pushes in a row. The hook now runs the type
+  check only, and CI runs the tests. Weighed: only the tests a change
+  touches, several Solid servers (a later step), a longer local
+  timeout.
 
 ## Rejected alternatives worth a sentence
 

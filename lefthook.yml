@@ -41,9 +41,8 @@ pre-commit:
     format:
       run: pnpm exec prettier --check --ignore-unknown {staged_files}
 
+# Before a push only the type check; the tests run in CI (ADR-0076).
 pre-push:
   commands:
     typecheck:
       run: pnpm run typecheck
-    test:
-      run: pnpm test
