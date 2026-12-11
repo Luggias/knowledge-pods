@@ -19,7 +19,7 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 2. Is it decided?
 
-- Only the students decide. A decision is something the user said, in
+- Only the maintainers decide. A decision is something the user said, in
   this conversation or in a cited issue.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
@@ -49,15 +49,15 @@ This skill is the procedure; it does not repeat the rules.
   with the previous version item by item: every rejected option, every
   drawback, every limit, every open point must still be there. Report
   what you compared and what you restored.
-- Acceptance: only on a student's explicit decision. Set the status to
-  `accepted` and replace the "Deciders" line with that student's name
+- Acceptance: only on a maintainer's explicit decision. Set the status to
+  `accepted` and replace the "Deciders" line with that maintainer's name
   (`docs/agents/adr-workflow.md`, rule 5).
 - `accepted`: do not rewrite. Write a new ADR that supersedes it, set the
   old status to `superseded by ADR-NNNN`, link both ways. When only some
   rules change and the rest stays, write a new ADR that amends it
   instead (`docs/agents/adr-workflow.md`, rule 7). A correction
   that changes no decision (typo, broken link) is allowed and says so.
-- `deprecated` or `rejected`: only on a student's explicit decision;
+- `deprecated` or `rejected`: only on a maintainer's explicit decision;
   state why and since when.
 
 ## 5. Bring the other layers in line
@@ -70,7 +70,7 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 6. Never
 
-- Set `accepted`, `deprecated` or `rejected` without a student's
+- Set `accepted`, `deprecated` or `rejected` without a maintainer's
   explicit decision.
 - Drop a rejected option or a drawback to make an ADR shorter.
 - Decide something in an ADR that the user did not decide.

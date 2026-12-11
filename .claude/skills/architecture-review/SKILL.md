@@ -1,12 +1,12 @@
 ---
 name: architecture-review
-description: Critically review the architecture of knowledge-pods as a senior architect - completeness, consistency, boundaries, failure, security, underspecified contracts - and raise one finding at a time for the students to decide. Use when the user asks to review, challenge or assess the architecture or a group of ADRs, or before ADRs are accepted.
+description: Critically review the architecture of knowledge-pods as a senior architect - completeness, consistency, boundaries, failure, security, underspecified contracts - and raise one finding at a time for the maintainers to decide. Use when the user asks to review, challenge or assess the architecture or a group of ADRs, or before ADRs are accepted.
 ---
 
 # Architecture review
 
 Goal: find what is wrong or missing in the architecture, and let the
-students decide what to do about each finding. You challenge; you do not
+maintainers decide what to do about each finding. You challenge; you do not
 decide.
 
 ## 1. Load the architecture

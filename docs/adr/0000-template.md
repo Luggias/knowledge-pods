@@ -8,7 +8,7 @@ read_when:
 
 - Status: proposed | accepted | superseded by ADR-NNNN | deprecated | rejected
 - Date: YYYY-MM-DD
-- Deciders: the student who accepts it (Lukas Kapferer or Amelia Gasser)
+- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
 - Issue: #N
 
 ## Context and problem statement
