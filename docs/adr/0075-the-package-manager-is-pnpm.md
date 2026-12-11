@@ -82,9 +82,10 @@ ADR-0027's rule "npm workspaces, without a build orchestrator" becomes:
   version, so a package is published with them (ADR-0028), never with
   `npm publish`.
 - Code outside `packages/` that Node runs or that imports other
-  packages is a private workspace package of its own, which declares
-  what it imports, except the root's tools such as the test runner:
-  `stand/` and `test/` today. The root `package.json`
+  packages is a private workspace package of its own (`stand/` and
+  `test/` today), which declares what it imports; what it takes from
+  the root's tools, such as the test runner, it need not declare. The
+  root `package.json`
   declares only tools (compiler, linter, formatter, test runner, git
   hooks, the Solid server for `pnpm run solid`), because every package
   can resolve what the root declares.
@@ -115,6 +116,9 @@ Further rules:
 - Bad: commands change for everyone (`pnpm test`, `pnpm run lint`,
   `pnpm exec` instead of `npx`), in documentation, hooks, CI and the
   texts the tools print.
+- Bad: pnpm links a package's binaries only into that package, so
+  `kp` is no longer on the root's path and `npx kp` does not work in a
+  clone; the README names how to call it.
 - Bad: one tool more than with npm, which comes with Node.js.
 
 ### Limits
@@ -196,8 +200,9 @@ Further rules:
 
 - Amends ADR-0026 (package manager, lefthook installation) and
   ADR-0027 (workspaces).
-- ADR-0021 (tests against a Solid server), ADR-0063 (the local app,
-  run from a clone), ADR-0064 (after which `demo/` is removed).
+- ADR-0021 (tests against a Solid server), ADR-0028 (`cli` and
+  `memory-server` published on npm), ADR-0063 (the local app, run from
+  a clone), ADR-0064 (after which `demo/` is removed).
 - Issue #212.
 - pnpm documentation, workspaces and the `workspace:` protocol:
   https://pnpm.io/workspaces
