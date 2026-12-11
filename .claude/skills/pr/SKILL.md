@@ -19,7 +19,9 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    from section 4 as it stands on `main`
    (`git show origin/main:AGENTS.md`) which reviews apply and to run
    them: `/code-review high` with the branch name as target, and
-   `/security-review`, the security reads and `npm audit` where
+   `/security-review`, the security reads and `pnpm audit` (`npm audit`
+   in the folder of a changed package outside the workspace, such as
+   `demo/` or `spikes/*`) where
    section 4 asks for them. If the branch changes only specifications
    (`docs/spec/*.md`), propose its `risk` first and give it to the
    instance, which checks it (`docs/agents/documentation.md`, "Who does

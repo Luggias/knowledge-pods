@@ -43,11 +43,12 @@ Prerequisites:
 - git, and gitleaks (`brew install gitleaks`)
 - Claude Code or another agent harness that reads `AGENTS.md` (optional)
 - Node.js 26 LTS, the version in `.nvmrc` (ADR-0026)
+- pnpm 12 (`brew install pnpm`), the version in `package.json`'s `packageManager` (ADR-0075)
 
 Once per clone:
 
 ```sh
-npm install         # dependencies and the git hooks (lefthook): gitleaks, em dash, shared-data guard, lint, format
+pnpm install        # dependencies and the git hooks (lefthook): gitleaks, em dash, shared-data guard, lint, format
 scripts/docs-list   # index of docs and ADRs
 ```
 

@@ -16,13 +16,13 @@ data lies in `~/.kp-stand/` (`KP_STAND_HOME`), outside the repository.
 Both laptops are in a network of our own (a hotspot or a travel router
 with a password), never the venue's.
 
-1. `npm ci` and `npm run build`.
-2. `npm run stand:server`, in a terminal of its own. It runs until it
+1. `pnpm install --frozen-lockfile` and `pnpm run build`.
+2. `pnpm run stand:server`, in a terminal of its own. It runs until it
    is stopped. The first start makes the certificate for this machine's
    name in the local network (`KP_STAND_HOST` gives another name) and
    prints the server's address. macOS asks once whether Node may accept
    incoming connections: allow it.
-3. `npm run stand:people`. It creates Richard, Jonas and Lea with
+3. `pnpm run stand:people`. It creates Richard, Jonas and Lea with
    passwords made at random, and ends with the lines to run on each
    laptop.
 4. In the terminal that runs `kp`, here and in the one Claude Code is
@@ -47,9 +47,9 @@ Each laptop runs Ollama with the model of `prepared.json` (ADR-0056).
 
 ## The reset
 
-- Once, after `kp setup` on both laptops: `npm run stand:reset -- --adopt`.
+- Once, after `kp setup` on both laptops: `pnpm run stand:reset -- --adopt`.
   It records the client credentials that exist now as the stand's own.
-- Between visitors: `npm run stand:reset`. It takes about a minute with
+- Between visitors: `pnpm run stand:reset`. It takes about a minute with
   the local model, restores the prepared state through the owner tool's
   functions and checks it: nobody but the owner and the owner's agents
   reads any topic, and the prepared memories have the topic, type and

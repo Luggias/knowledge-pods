@@ -74,7 +74,7 @@ export function checkCredentials(
 }
 
 // The secret goes to the issuer's token endpoint, so it must not travel
-// in clear text, except to a server on this machine (tests, `npm run
+// in clear text, except to a server on this machine (tests, `pnpm run
 // solid`).
 function safeIssuer(issuer: string): boolean {
   let url: URL;

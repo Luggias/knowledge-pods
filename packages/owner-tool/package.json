@@ -10,7 +10,7 @@
     }
   },
   "dependencies": {
-    "@knowledge-pods/core": "*",
+    "@knowledge-pods/core": "workspace:*",
     "n3": "2.13.12"
   },
   "devDependencies": {

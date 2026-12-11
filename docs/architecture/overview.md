@@ -70,7 +70,7 @@ principle is called context boundaries (`docs/glossary.md`).
 | Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056) | Nothing | (configured by the user) | Decide where an item goes by itself |
 
 Our components are written in TypeScript on Node.js (ADR-0026), in one
-npm workspace: the libraries `core`, `memory` and `owner-tool`, which
+pnpm workspace (ADR-0075, proposed): the libraries `core`, `memory` and `owner-tool`, which
 run in Node and in a browser and receive an authenticated `fetch`, and
 the entry packages `memory-server` and `cli`, and `app` once ADR-0062
 is accepted. The memory server does
