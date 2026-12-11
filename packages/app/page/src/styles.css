@@ -2719,24 +2719,40 @@ kbd {
 .tslider {
   position: relative;
 }
-.hist {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
+/* The confidences over the slider (Spread in Privacy.tsx): the curve,
+   and a dot per memory at its foot. The inset keeps both above the
+   thumb's path. */
+.spread {
+  position: relative;
   height: 46px;
-  padding: 0 9px;
+  margin: 0 9px;
 }
-.hist.few i {
-  visibility: hidden;
+.spread svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* Not the stroke the icons give every svg. */
+  stroke: none;
 }
-.hist i {
-  flex: 1;
-  border-radius: 3px 3px 1px 1px;
-  background: rgba(255, 255, 255, 0.14);
+.spread .sline {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.spread i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
   transition: background 0.15s;
 }
-.hist i.under {
-  background: linear-gradient(180deg, #ffb347, rgba(255, 111, 97, 0.7));
+.spread i.under {
+  background: var(--warm);
 }
 .tslider input[type="range"] {
   -webkit-appearance: none;
