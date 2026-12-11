@@ -619,7 +619,8 @@ levels, worked out in ADR-0006:
   review finding with a reason, never the agent. This replaces the
   `risk: low` rule for specifications above. Agents still never merge
   or accept. GitHub's ruleset on `main` requires green CI and merge
-  commits since 2026-12-11, so that these two rules are enforced. Weighed:
+  commits since 2026-12-11, so that a merge needs green CI and is a
+  merge commit. Weighed:
   merging without conditions (then nothing checks a change a second
   time), dropping the review request (the other student would lose
   sight of what changes), and naming in an ADR whether a decision was

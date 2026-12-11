@@ -80,7 +80,8 @@ Rules:
   it declares the dependency.
 - npm workspaces, without a build orchestrator. TypeScript project
   references build the packages in order. (Amended by ADR-0075: pnpm
-  workspaces, packages refer to each other with `workspace:*`.)
+  workspaces with `workspace:*`; `stand/` and `test/` are packages,
+  the root holds only tools.)
 
 ### Consequences
 

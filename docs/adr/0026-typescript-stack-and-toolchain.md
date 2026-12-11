@@ -106,13 +106,14 @@ Quality tools:
 - Tests: Vitest.
 - Lint and format: ESLint with `typescript-eslint` (type-aware rules,
   among them `no-floating-promises`) and Prettier.
-- Git hooks: lefthook, installed with `npm install`. Before a commit:
+- Git hooks: lefthook, installed with `npm install`. (Amended by
+  ADR-0075: installed with `pnpm install`.) Before a commit:
   gitleaks, the checks for `shared-data/` and the em dash, and lint and
   format of the staged files. Before a push: type checks and unit
   tests. CI runs all of them again, since hooks can be skipped
-  locally. gitleaks stays a tool installed outside npm. (Amended by
-  ADR-0075: installed with `pnpm install`, gitleaks outside the package
-  manager; by ADR-0076: before a push, the type check only.)
+  locally. (Amended by ADR-0076: before a push the type check only;
+  the tests run only in CI.) gitleaks stays a tool installed outside
+  npm. (Amended by ADR-0075: outside the package manager.)
 - CI: jobs for the repository rules and gitleaks (as today), lint, type
   checks and tests.
 

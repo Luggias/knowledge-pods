@@ -151,9 +151,13 @@ Further rules:
   kind of timeout (`kp setup on a new Pod asks once` in
   `program.test.ts`, passes alone in 9 s), so the timeouts come from
   load, not from pnpm.
-- The run of `pnpm install` with the hooks (`prepare`) in a fresh
-  clone, and CI on GitHub, are checked by the PR that makes the switch
-  (#212).
+- CI on GitHub passed on the pull request of the switch (#255,
+  2026-12-11). In a fresh clone of `main` at `4af3463` (Node.js
+  26.13.1, pnpm 12.29.0, 2026-12-11), `pnpm install --frozen-lockfile`
+  ran the root's `prepare`, which installed the `pre-commit` and
+  `pre-push` hooks; `lefthook validate` passed and the `pre-push` hook
+  ran. The pnpm store on that machine was filled already, so the time
+  of a first install was not measured.
 
 ## Pros and cons of the options
 

@@ -49,11 +49,14 @@ push take seconds and removes the failed pushes, while CI already runs
 the tests of `pnpm test` on every pull request and every push to
 `main`.
 
-ADR-0026's rule "Before a push: type checks and unit tests." becomes:
+ADR-0026's rule "Before a push: type checks and unit tests. CI runs
+all of them again, since hooks can be skipped locally." becomes:
 
-- Before a push: the type check. The tests of `pnpm test` run in CI on every pull
-  request and every push to `main`; a pull request is merged only with
-  CI green (`.github/CONTRIBUTING.md`, step 6).
+- Before a push: the type check. CI runs the hooks' checks again,
+  since hooks can be skipped locally, and the tests of `pnpm test`,
+  which run only there, on every pull request and every push to
+  `main`; a pull request is merged only with CI green
+  (`.github/CONTRIBUTING.md`, step 6).
 
 ### Consequences
 
