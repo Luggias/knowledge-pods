@@ -8,7 +8,7 @@ read_when:
 
 # 0076. The pre-push hook runs the type check only
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
 - Deciders: Lukas Kapferer
 - Issue: none (decided in conversation on 2026-12-11)
@@ -77,8 +77,9 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
   minutes, and the shared Solid server can still make a test time out
   there.
 - That a pull request is merged only with CI green is written in
-  `.github/CONTRIBUTING.md`; GitHub enforces it only once the ruleset
-  on `main` requires the CI checks.
+  `.github/CONTRIBUTING.md`. GitHub enforces it since the ruleset on
+  `main` requires the CI checks `test`, `lint`, `typecheck` and
+  `checks` (2026-12-11); a change to the ruleset would end that.
 
 ### Later steps
 
