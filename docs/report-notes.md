@@ -609,6 +609,20 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
+- Self-merge and acceptance by one student (Lukas, 2026-12-11): pull
+  requests waited days for the other student's approval while both
+  students already agreed orally. From then on the author merges every
+  pull request once CI is green and the fresh agent reviews left no
+  finding open; the other student is still requested, for
+  information. A student accepts an ADR alone and is the one named
+  under "Deciders". This replaces the `risk: low` rule for
+  specifications above. Agents still never merge or accept. Weighed:
+  merging without conditions (then nothing checks a change a second
+  time), dropping the review request (the other student would lose
+  sight of what changes), and naming in an ADR whether a decision was
+  agreed orally (not kept: only who accepted it is recorded). The
+  agent reviews are now the only second check before a merge, and
+  they are a soft guardrail.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,
   2026-11-28): ADR-0029 made sure that nothing becomes a rule without

@@ -54,7 +54,7 @@ This skill is the procedure; it does not repeat the rules.
   rules change and the rest stays, write a new ADR that amends it
   instead (`docs/agents/adr-workflow.md`, rule 7). A correction
   that changes no decision (typo, broken link) is allowed and says so.
-- `deprecated` or `rejected`: only on the students' explicit decision;
+- `deprecated` or `rejected`: only on a student's explicit decision;
   state why and since when.
 
 ## 5. Bring the other layers in line
@@ -67,7 +67,7 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 6. Never
 
-- Set `accepted`, `deprecated` or `rejected` without both students'
+- Set `accepted`, `deprecated` or `rejected` without a student's
   explicit decision.
 - Drop a rejected option or a drawback to make an ADR shorter.
 - Decide something in an ADR that the user did not decide.

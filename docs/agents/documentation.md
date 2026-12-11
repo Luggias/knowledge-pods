@@ -97,7 +97,7 @@ describes one. They are stated once, in
 
 Rules:
 
-- A decision is complete only when it is agreed by both students,
+- A decision is complete only when a student decided it, it is
   recorded in an ADR, and every affected layer reflects it.
 - **Plan and implementation.** This is the one home of this rule; other
   documents link here.
@@ -117,33 +117,25 @@ Rules:
 
 ## Who does what
 
-- The students decide, accept ADRs and approve pull requests.
-- **Specifications need one student, not both.** This is the one home
-  of this rule; other documents link here.
-  - A pull request that changes only specifications (`docs/spec/*.md`)
-    and has `risk: low` in its `kp:meta` header
-    (`docs/agents/metadata.md`) may be merged by its author, once the
-    agent reviews of `AGENTS.md` section 4 have reviewed the branch as
-    it is merged and no finding is left open. Any other specification
-    change is approved by the other student, as every other pull
-    request is. In neither case are its details put to both students
-    one by one.
-  - For a pull request its author may merge, the fresh review also
-    checks the proposed `risk` against `docs/agents/metadata.md` and
-    that the change decides nothing beyond its ADRs; it has to confirm
-    `risk: low`. A finding kept with a reason counts as open here: the
-    pull request then needs the other student's approval. A change that
-    needs the security read of `AGENTS.md` section 4 (who can read or
-    write what, credentials, sign-in) is never `risk: low`.
-  - The student who merges or approves settles the details there, but
-    only details no ADR has to decide (rule 1). An agent settles none;
-    it marks what it filled in as an **Assumption**. Before merging,
-    the student settles each such Assumption or keeps it, naming who
+- The students decide, accept ADRs and merge pull requests, each of
+  them alone: a pull request is merged by its author (`AGENTS.md`
+  section 4), an ADR is accepted by the student who decides it
+  (`docs/agents/adr-workflow.md`).
+- **Specifications.** This is the one home of this rule; other
+  documents link here.
+  - A pull request that changes specifications (`docs/spec/*.md`) is
+    merged by its author, as every pull request is. Its details are
+    not put to both students one by one.
+  - For such a pull request the fresh review of `AGENTS.md` section 4
+    also checks that the change decides nothing beyond its ADRs.
+  - The student who merges settles the details there, but only
+    details no ADR has to decide (rule 1). An agent settles none; it
+    marks what it filled in as an **Assumption**. Before merging, the
+    student settles each such Assumption or keeps it, naming who
     confirms it.
   - A merged specification is accepted, as far as the ADRs it rests on
     are (rule 4); `docs/spec/README.md` lists it as accepted.
-  - A student merges; an agent never does. Accepting an ADR still needs
-    both students (`docs/agents/adr-workflow.md`).
+  - A student merges; an agent never does.
 - Agents propose options, draft documents and run the checks. An agent
   never decides an architectural question, never turns an open question
   into a decision, and never sets an ADR to `accepted`

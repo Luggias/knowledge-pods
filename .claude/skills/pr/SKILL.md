@@ -22,15 +22,16 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    `/security-review`, the security reads and `pnpm audit` (`npm audit`
    in the folder of a changed package outside the workspace, such as
    `demo/` or `spikes/*`) where
-   section 4 asks for them. If the branch changes only specifications
-   (`docs/spec/*.md`), propose its `risk` first and give it to the
-   instance, which checks it (`docs/agents/documentation.md`, "Who does
-   what"). Do not tell it which ones to skip. Fix the findings that should be
+   section 4 asks for them. If the branch changes specifications
+   (`docs/spec/*.md`), the instance also checks that it decides nothing
+   beyond its ADRs (`docs/agents/documentation.md`, "Who does what").
+   Do not tell it which ones to skip. Fix the findings that should be
    fixed and let a new instance review the whole branch again, until a
    round finds nothing that should change, at most three rounds;
    findings that stay get a reason. Note in Verification what ran, how
-   many rounds, what was fixed and what stays. Before re-requesting a
-   review on an open PR, do this step again.
+   many rounds, what was fixed and what stays. Do this step again
+   before re-requesting a review on an open PR, and before the author
+   merges if commits came after the last round.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:
@@ -48,11 +49,10 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    `gh pr create --title "..." --body-file - --reviewer <other student>`
    (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
-   The review is requested in every case. A PR that changes only
-   specifications with `risk: low`, as the fresh instance confirmed, may
-   be merged by its author without waiting for it
-   (`docs/agents/documentation.md`, "Who does what"); say so in the
-   hand-over. The agent still never merges.
+   The review is requested in every case, for information: the author
+   merges without waiting for an approval once CI is green and no
+   finding of the agent reviews is open (AGENTS.md section 4); say so
+   in the hand-over. The agent never merges.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
    that is not on the board yet:

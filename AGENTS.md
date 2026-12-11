@@ -102,13 +102,15 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   decision flow and how to write an issue: `docs/agents/issues.md`.
 - **Branches:** `<type>/<slug>` from an up-to-date `main` (types as in the
   commit convention). One branch per logical piece of work.
-- **Pull requests:** every change goes through a PR reviewed by the other
-  student (requested automatically via `.github/CODEOWNERS`; GitHub only
-  enforces CODEOWNERS in private repos on paid plans, so request the review
-  manually if no request appears). One exception: a PR that changes
-  only specifications with `risk: low` may be merged by its author
-  after the agent reviews below (`docs/agents/documentation.md`, "Who
-  does what"). Agents never merge. Merges are merge commits, no
+- **Pull requests:** every change goes through a PR, and its author
+  merges it once CI is green and the agent reviews below have reviewed
+  the branch as it is merged with no finding left open (each fixed, or
+  kept with a reason in the PR). The other student is requested as
+  reviewer for information (automatically via `.github/CODEOWNERS`;
+  GitHub only enforces CODEOWNERS in private repos on paid plans, so
+  request the review manually if no request appears) and may comment;
+  no approval is needed, because the students agree orally. Agents
+  never merge. Merges are merge commits, no
   squash. The body starts with the hidden `kp:meta` header and a
   visible `Closes #<n>` line, so merging closes the issue: `docs/agents/metadata.md`. Hand over title and
   description as raw Markdown in a fenced block plus a link.
@@ -126,8 +128,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   favour of running it:
   - documentation, which means only `*.md` files under `docs/` except
     `docs/agents/`, the root `README.md` and `docs/architecture.html`:
-    a code review; for a PR that changes only specifications, also
-    the checks of `docs/agents/documentation.md` ("Who does what"). A
+    a code review; for a PR that changes specifications, also
+    the check of `docs/agents/documentation.md` ("Who does what"). A
     security read as well when the change touches
     `docs/architecture/threat-model.md`, or an architecture document,
     ADR or specification that changes who can read or write what (ACLs,
@@ -187,8 +189,9 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   how), implementation plan (`docs/plan/`, in what order). A lower layer
   never decides. Rules: `docs/agents/documentation.md`.
 - **Decide, Document, Validate, Proceed.** A decision is complete only
-  when both students agreed, it is recorded in an ADR, and every affected
-  layer reflects it.
+  when a student decided it, it is recorded in an ADR, and every
+  affected layer reflects it. Either student may accept an ADR alone
+  (`docs/agents/adr-workflow.md`).
 - **No architectural decision by an agent.** Agents propose options with
   drawbacks; the students decide. An unresolved question becomes a
   `decision` issue and an "Open point" in the document, never ADR text
