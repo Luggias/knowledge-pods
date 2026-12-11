@@ -1,0 +1,43 @@
+{
+  "company": "Northlight Software (invented)",
+  "project": "Kestrel, a dispatch web app for the bike courier cooperative Pedalpost (both invented)",
+  "users": [
+    { "id": "alex", "name": "Alex Keller", "role": "backend lead" },
+    { "id": "sam", "name": "Sam Brunner", "role": "frontend developer" },
+    { "id": "mira", "name": "Mira Lang", "role": "designer" }
+  ],
+  "topics": [
+    "work-contact",
+    "work",
+    "about-me",
+    "health",
+    "beliefs",
+    "finances",
+    "personal",
+    "food",
+    "hobbies",
+    "education",
+    "project-kestrel"
+  ],
+  "alwaysAsk": ["health", "finances", "personal"],
+  "shared": {
+    "alex": {
+      "project-kestrel": ["sam", "mira"],
+      "work": ["sam", "mira"],
+      "work-contact": ["sam", "mira"],
+      "food": ["sam"],
+      "health": ["sam"]
+    },
+    "sam": {
+      "project-kestrel": ["alex", "mira"],
+      "work": ["alex"],
+      "work-contact": ["alex", "mira"],
+      "food": ["alex", "mira"]
+    },
+    "mira": {
+      "project-kestrel": ["alex", "sam"],
+      "work-contact": ["alex", "sam"],
+      "health": ["alex"]
+    }
+  }
+}
