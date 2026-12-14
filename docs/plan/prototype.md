@@ -197,7 +197,7 @@ errors, examples.
 Rested on ADR-0038 (accepted 2026-11-25, superseded by ADR-0064 on
 2026-12-14); its tasks go with `demo/` (#265). Built by Lukas, who
 also took the evaluation (ADR-0038, "Who"); Lukas paused the
-evaluation on 2026-12-14 to work on the product first (#198).
+evaluation on 2026-12-14 to work on the product first (PR #209, closed).
 
 | Task | Rests on | Done when |
 |---|---|---|
@@ -239,7 +239,7 @@ builds; a view offers an action once its command is built (ADR-0064).
 | O.5 `kp item edit`, and the editor of the Pod view and the Review view: a new version, the topic's readers named and asked first, `--release` with `--reader` without a terminal; the command first, the editor with A.4 | O.1; ADR-0016 as amended by ADR-0070, ADR-0068, ADR-0029; specification 1.5 | Tests: an edit in a topic with readers without `--release` answers `decision-needed` with the readers and saves nothing, with it and `--reader` for each of them the new version is released; `--release` without `--reader` is refused; an edit in a topic that lost its readers carries no release; a stored item's new version is released; more than 8000 characters are refused; a replaced waiting version keeps what it replaced in `supersedes` (done, PR #236, 2026-12-06) |
 | A.4 The page: Chat, Pod, Review, Shared with me, People, Agents, Privacy, in the design of the specification | ADR-0062, ADR-0063, ADR-0065, ADR-0067, ADR-0069; specification of the app | End-to-end in a browser (Playwright): a message is remembered, a topic is shared with the review before the first reader, the reader's chat recalls it; markup and script put into an item, a reply and a name run in no view; with a chat model that is not on this machine nothing is sent before the notice is confirmed; the lint rule against writing HTML passes (done, PR #236, 2026-12-06) |
 | A.5 The stand: CSS on the presenting machine in a network of our own, passwords made at setup and kept out of the repository, `kp setup` on both laptops, the reset through the owner tool's functions with its check | ADR-0064, ADR-0021, ADR-0009 | A reset after a visitor leaves the prepared state and the check passes; no password of the stand is in the repository (done, PR #236, 2026-12-06) |
-| A.6 Run-through and the recorded fallback | A.1 to A.5 | A full run on both laptops; one full run recorded on 2026-12-07 |
+| A.6 Run-through and the recorded fallback | A.1 to A.5 | A full run on both laptops; one full run recorded on 2026-12-07 (done, 2026-12-07) |
 | A.7 The microphone: recording in the page, `POST /api/speech`, the recognizer of `speech.endpoint` | A.4; ADR-0066, ADR-0065; specification of the app | Tests with a scripted recognizer: the text comes back, the audio is written nowhere, no `speech.endpoint` answers `speech-not-configured` (done, PR #236, 2026-12-06) |
 | A.8 Chat contexts: the chip, the document in the Pod, the session of the memory server narrowed to its topics | A.3; ADR-0071 | Blocked by the open points of ADR-0071 (how a session gets its chat context, the document's form, the role) (#263) |
 
@@ -279,7 +279,7 @@ written, not added afterwards.
 | Recording of the video (D.4) | Task 5.2 | #115 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
-| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader), D.2, D.2b and D.4, which rest on a reader's `recall`, and the reader's `recall` over the Pods of others in the app's chat (A.3, built; the app's Shared with me, A.2, reads the source list itself) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait; for D.2 to D.4 the lists are written by hand or by the demo's prepare script (`demo/scripts/prepare.ts`), signed in as each person (ADR-0055), and each is checked with one `recall` before the recording. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97 |
+| The re-run of `kp contact add` that enters, changes or removes the entry of a contact that exists (specification 1.5), and the tests of #97 | Code only (ADR-0055 accepted 2026-12-05): `kp contact add` as built returns early for a contact that exists. The memory server's side of 4.4 (the Pods of others from the source list, read on every `recall`) is on main since 2026-12-05 (commit 9fef3b8), so 4.5 (recall by the reader) and the reader's `recall` in the app's chat (A.3) do not wait for it; the app's Shared with me (A.2) reads the source list itself | #97 |
 
 ## From plan to work
 

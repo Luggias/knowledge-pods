@@ -18,13 +18,13 @@ path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
 ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
-ADR-0063 (the request `knowledge-pods/agent`),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
 fact never replaces a rule), ADR-0053 (the tolerance of a search
-term), ADR-0056 (the model of the classification) and ADR-0059 (an
-uncertain classification stored with the item), all accepted.
+term), ADR-0056 (the model of the classification), ADR-0059 (an
+uncertain classification stored with the item) and ADR-0063 (the
+request `knowledge-pods/agent`), all accepted.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and

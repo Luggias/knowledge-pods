@@ -115,7 +115,8 @@ Distribution:
 
 - A Homebrew formula. Condition: users without Node are to be reached.
 - The web app and the local app of the owner tool. Condition: the core
-  prototype is done (#39).
+  prototype is done (#39). (Amended by ADR-0062: the local app is built
+  now.)
 - MCP over HTTP as a second transport (ADR-0022).
 
 ### Open points
@@ -127,7 +128,8 @@ Distribution:
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#65).
+  app opens a link (#65). (Settled by ADR-0063; the web app's part
+  stays with its later step.)
 
 ## Pros and cons of the options
 

@@ -76,7 +76,8 @@ Rules:
   each other, and `memory-server` never depends on `owner-tool`.
   (Amended by ADR-0034: `memory-server` and `cli` also depend on
   `signin`.) (Amended by ADR-0062: `cli` depends on `app`, which never
-  imports `memory` or `memory-server`.)
+  imports `memory` or `memory-server`; the sequence of an owner command
+  lives in `owner-tool`.)
 - Code that writes ACLs, group documents or grant directories lives in
   `owner-tool` only.
 - A package imports another only through what it exports and only if
