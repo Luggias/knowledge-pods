@@ -200,12 +200,6 @@ Superseded:
   to share; it needs an ADR of its own on who makes and keeps the
   authority and how a reader comes to trust it.
 
-### Not verified
-
-- That the second laptop holds qwen3:14b with the app, the memory
-  server and a browser running; to be checked when the stand is set
-  up (#264).
-
 ## Pros and cons of the options
 
 ### Option 1: The product live

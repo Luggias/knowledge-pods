@@ -1020,7 +1020,10 @@ levels, worked out in ADR-0006:
   open moved to #263 (the four open points of ADR-0071, and that
   `GET /api/shared` has no command of the command line, against
   ADR-0028), the measurements to #264 (speech, console errors under
-  the page's policy, the bundle size, qwen3:14b on a second machine).
+  the page's policy, the bundle size). That the second laptop holds
+  qwen3:14b with the app, the memory server and a browser running was
+  shown by the run on both laptops on 2026-12-07 (task A.6, Lukas), so
+  ADR-0064 no longer lists it as Not verified.
   ADR-0064's open point on HTTPS at the stand was decided as built:
   the stand's own certificate authority, given to Node through
   `NODE_EXTRA_CA_CERTS`. A certificate authority of one's own as a

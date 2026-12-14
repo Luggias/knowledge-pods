@@ -220,9 +220,8 @@ accepted. A.8 stays blocked by ADR-0071 and its open points (#263;
 implementation"). The app shows what the core tasks have built by the
 day (ADR-0064).
 
-Order: A.0, then the source list of
-ADR-0055 (task 4.4, #97), A.1 to A.3, task 3.4, O.1 to O.5, A.4 to
-A.7; A.8 after the open points of ADR-0071. The owner commands O.1 to O.4 are those
+Order: A.0 to A.7 and O.1 to O.5 are done; A.8 follows the open
+points of ADR-0071. The owner commands O.1 to O.4 are those
 of specification 1.5 that the app's views need and no earlier task
 builds; a view offers an action once its command is built (ADR-0064).
 
@@ -279,7 +278,6 @@ written, not added afterwards.
 | Recording of the video (D.4) | Task 5.2 | #115 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
-| The re-run of `kp contact add` that enters, changes or removes the entry of a contact that exists (specification 1.5), and the tests of #97 | Code only (ADR-0055 accepted 2026-12-05): `kp contact add` as built returns early for a contact that exists. The memory server's side of 4.4 (the Pods of others from the source list, read on every `recall`) is on main since 2026-12-05 (commit 9fef3b8), so 4.5 (recall by the reader) and the reader's `recall` in the app's chat (A.3) do not wait for it; the app's Shared with me (A.2) reads the source list itself | #97 |
 
 ## From plan to work
 

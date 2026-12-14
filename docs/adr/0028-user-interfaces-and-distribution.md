@@ -115,8 +115,8 @@ Distribution:
 
 - A Homebrew formula. Condition: users without Node are to be reached.
 - The web app and the local app of the owner tool. Condition: the core
-  prototype is done (#39). (Amended by ADR-0062: the local app is built
-  now.)
+  prototype is done (#39). (The local app is built now, as ADR-0062
+  amends "Interfaces".)
 - MCP over HTTP as a second transport (ADR-0022).
 
 ### Open points
