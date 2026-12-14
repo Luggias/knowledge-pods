@@ -196,8 +196,8 @@ errors, examples.
 
 Rested on ADR-0038 (accepted 2026-11-25, superseded by ADR-0064 on
 2026-12-14); its tasks go with `demo/` (#265). Built by Lukas, who
-also took the evaluation (ADR-0038, "Who"); the evaluation is paused
-(#198).
+also took the evaluation (ADR-0038, "Who"); Lukas paused the
+evaluation on 2026-12-14 to work on the product first (#198).
 
 | Task | Rests on | Done when |
 |---|---|---|
@@ -279,7 +279,7 @@ written, not added afterwards.
 | Recording of the video (D.4) | Task 5.2 | #115 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
-| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader), D.2, D.2b and D.4, which rest on a reader's `recall`, and the app's Shared with me and the reader's `recall` (A.2, A.3) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait; for D.2 to D.4 the lists are written by hand or by the demo's prepare script (`demo/scripts/prepare.ts`), signed in as each person (ADR-0055), and each is checked with one `recall` before the recording. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97 |
+| The memory server's side of 4.4 (the Pods of others from the source list), and the source list in `kp contact add`, `list` and `remove`; with them 4.5 (recall by the reader), D.2, D.2b and D.4, which rest on a reader's `recall`, and the reader's `recall` over the Pods of others in the app's chat (A.3, built; the app's Shared with me, A.2, reads the source list itself) | Code only (ADR-0055 accepted 2026-12-05). The library part of 4.4 takes the list as an input and does not wait; for D.2 to D.4 the lists are written by hand or by the demo's prepare script (`demo/scripts/prepare.ts`), signed in as each person (ADR-0055), and each is checked with one `recall` before the recording. `kp contact add` as built returns early for a contact that exists, so the re-run that enters, changes or removes an entry (specification 1.5) needs code | #97 |
 
 ## From plan to work
 

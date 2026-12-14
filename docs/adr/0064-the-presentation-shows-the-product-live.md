@@ -186,6 +186,11 @@ Superseded:
   menu, ADR-0063). The sign-in is then gone from that laptop's
   keychain until one of us signs in again with `kp owner login` and
   starts `kp app`; the Pod is not changed.
+- Whoever takes the Solid server's key from the presenting machine can
+  pose as the stand's Solid server to the second laptop until the
+  certificate ends, 14 days after it was made; the authority's key is
+  deleted once the certificate is signed, so no other certificate can
+  be made with it.
 
 ### Later steps
 

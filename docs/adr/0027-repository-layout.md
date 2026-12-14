@@ -58,8 +58,8 @@ The packages:
 After the prototype, new packages next to these: `web` (the owner tool
 in a browser, over `owner-tool` and `memory`) and `contact-agent` (over
 `core`, ADR-0018). (Amended by ADR-0062: `app`, the owner tool's app
-with its chat, now; `contact-agent` after the prototype; in which
-package the owner tool in a browser lives is open.)
+with its chat, now; `contact-agent` after the prototype; the package
+of the owner tool in a browser is decided with the web app.)
 
 Rules:
 
