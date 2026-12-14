@@ -639,7 +639,8 @@ levels, worked out in ADR-0006:
   reason into the pull request. Because the list on `main` counts,
   nobody becomes a maintainer by their own pull request; one that
   adds or removes a maintainer is merged by a maintainer who is not
-  its author, so that no maintainer removes another alone. Agents
+  its author, so that no maintainer removes another by their own
+  pull request. Agents
   check against that list that a decision comes from a maintainer.
   One maintainer's yes is enough for a new recurring cost; ADR-0043,
   ADR-0051 and ADR-0056 still state the earlier reading, both

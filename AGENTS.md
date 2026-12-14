@@ -77,8 +77,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   *author* of a change is
   the person responsible for it, who has reviewed it, also when an
   agent wrote it; an agent is never an author or a maintainer. An
-  agent takes a decision, an acceptance or a kept finding only from a
-  maintainer, and checks that the user is one against that list.
+  agent takes a decision, an acceptance, a kept finding or a yes to a
+  recurring cost only from a maintainer, and checks that the user is one against that list.
 - **Authorship.** Commits are authored by the author of the change.
   AI use is documented openly at project level
   (this file, the `agent_assisted` field in PRs, the project report), not

@@ -25,9 +25,10 @@ This skill is the procedure; it does not repeat the rules.
   who said it: run `git fetch origin main`, take the `*` line of
   `git show origin/main:.github/CODEOWNERS` without the `@`, and
   compare it with `gh api user --jq .login` for the user, or with the
-  comment's author for a cited issue. Ask only if that check cannot
-  run. If it finds no maintainer, record nothing as decided and set no
-  status.
+  comment's author for a cited issue. If it finds no maintainer,
+  record nothing as decided and set no status. If the check cannot
+  run, ask, and note in the PR that it did not run, so that the
+  maintainer who merges checks it.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
 - Never write an open question as if it were answered.
