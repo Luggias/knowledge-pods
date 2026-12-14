@@ -130,7 +130,16 @@ const parse = (text: string): unknown => {
 
 /** The classifier that calls `options.model` at `options.endpoint`. */
 export function modelClassifier(options: ModelOptions): Classifier {
-  return modelCall(options, prompt, "The classification model");
+  const who = "The classification model";
+  const call = modelCall(options, prompt, who);
+  return async (input) => {
+    const answer = await call(input);
+    if (answer !== null) return answer;
+    // A message of `null` is no answer to the classifier (`classify`);
+    // to the check before a write it is one out of form (spec 1.4).
+    options.log?.(`${who} gave no answer: the message holds no answer.`);
+    return undefined;
+  };
 }
 
 /** The checker of task 5.3: the same endpoint and model, its own prompt. */
@@ -205,10 +214,7 @@ function modelCall(
         return failed("the answer holds no message");
       // A reasoning model may think aloud first (ADR-0056, #67).
       const answer = parse(message.replace(/^\s*<think>[\s\S]*?<\/think>/, ""));
-      // A message of `null` is no answer either (`classify`).
-      return answer === undefined || answer === null
-        ? failed("the message is no JSON")
-        : answer;
+      return answer === undefined ? failed("the message is no JSON") : answer;
     } catch {
       // Refused, broken off or out of time; the error itself may name
       // the address, so only its kind is said.
