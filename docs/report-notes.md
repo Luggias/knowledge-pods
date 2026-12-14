@@ -609,6 +609,44 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
+- Self-merge and acceptance by one student (Lukas, 2026-12-11): pull
+  requests waited days for the other student's approval while both
+  students already agreed orally. From then on the author merges every
+  pull request once CI is green and the fresh agent reviews left no
+  finding open; the other student is still requested, for
+  information. A student accepts, deprecates or rejects an ADR alone
+  and is the one named under "Deciders". Only the student keeps a
+  review finding with a reason, never the agent. This replaces the
+  `risk: low` rule for specifications above and its sentence that
+  decisions need both students in an ADR. Agents still never merge
+  or accept. GitHub's ruleset on `main` requires green CI and merge
+  commits since 2026-12-11, so that a merge needs green CI and is a
+  merge commit. Weighed:
+  merging without conditions (then nothing checks a change a second
+  time), dropping the review request (the other student would lose
+  sight of what changes), and naming in an ADR whether a decision was
+  agreed orally (not kept: only who accepted it is recorded). The
+  agent reviews are now the only second check before a merge, and
+  they are a soft guardrail.
+- Author and maintainer instead of "student" (Lukas, 2026-12-11): the
+  project is to continue after the bachelor project, and others may
+  work on it, so the process rules name roles. Maintainers (listed for
+  `*` in CODEOWNERS on `main`, today Lukas and Amelia) decide, accept
+  ADRs and merge; the author is the person responsible for a change,
+  also when an agent wrote it. A maintainer merges their own pull
+  request; one by an author who is not a maintainer is merged by a
+  maintainer, and the person who merges keeps findings and writes the
+  reason into the pull request. Because the list on `main` counts,
+  nobody becomes a maintainer by their own pull request; one that
+  adds or removes a maintainer is merged by a maintainer who is not
+  its author, so that no maintainer removes another by their own
+  pull request. Agents
+  check against that list that a decision comes from a maintainer.
+  One maintainer's yes is enough for a new recurring cost; ADR-0043,
+  ADR-0051 and ADR-0056 still state the earlier reading, both
+  students. Weighed:
+  "author" alone, which would let anyone with write access accept ADRs, and
+  "maintainer" alone, which leaves contributions by others unruled.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,
   2026-11-28): ADR-0029 made sure that nothing becomes a rule without
@@ -891,6 +929,46 @@ levels, worked out in ADR-0006:
   browser, the notice is shown by the page and not enforced by the
   server, and a visitor can log the stand's person out.
 
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
 - The chat's `recall` has no `topics` (ADR-0062, proposed, changed
   2026-12-06): in the run on two laptops (task A.6) the chat did not
   find what Jonas had shared, though "Shared with me" showed it.
@@ -908,6 +986,30 @@ levels, worked out in ADR-0006:
   the model sets cuts what comes back. To report as a lesson:
   tests checked the text the model gets; only a probe against the
   model showed what it does with it.
+- pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
+  rejected pnpm as one more tool, while ADR-0027 already required that
+  a package imports only what it declares, a rule npm's flat
+  `node_modules` cannot check. A spike on a copy of `main` ran the
+  build, the checks and the tests under pnpm's strict layout, the
+  Solid server included, and found three imports in `test/` that no
+  package declared. Lukas chose to switch, in one PR with the ADR. The
+  agent review of that PR found that the stand's scripts would no
+  longer start, since they imported the workspace packages without
+  declaring them and the tests' aliases hid it; `stand/` and `test/`
+  became packages of their own. Limits: every package still resolves
+  what the root declares, so the root holds only tools; everyone who
+  clones the repository installs pnpm first, and `demo/` stays on npm
+  until it is removed. A lesson for the report: a
+  rule that only a reviewer checks was broken three times without
+  anyone noticing; the tool that enforces it found all three at once.
+- No tests before a push (ADR-0076, accepted 2026-12-11 by Lukas): the
+  pre-push hook ran the whole suite, about seven minutes, and under
+  load tests that set up a Pod exceeded the 20 s timeout, because all
+  test files share one Solid server (ADR-0021); a branch that changed
+  only Markdown failed four pushes in a row. The hook now runs the type
+  check only, and CI runs the tests. Weighed: only the tests a change
+  touches, several Solid servers (a later step), a longer local
+  timeout.
 
 ## Rejected alternatives worth a sentence
 
@@ -1145,3 +1247,44 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   private Pod root answers a request without sign-in with 401 and
   without the header that marks a Pod root, so the check in `kp
   contact add` reports such a Pod as not checked.
+- The check before a write (task 5.3, ADR-0016; specification 1.4,
+  "The check before a write"): `remember` compares each fact with at
+  most five items the search finds in its topic (valid items there and
+  items that wait with that topic in `private`) and lets the model say
+  add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
+  are applied in code after the answer: an episodic fact or item is
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
+  chose on 2026-12-07 one call per fact, adding on no answer, and
+  comparing with valid and waiting items; he also decided to write the
+  specification and the code in one pull request, so the readiness
+  check of the specification before the code was skipped. Measured with
+  qwen3:14b: the first wording took a narrower item ("peanuts") for the
+  same fact as a broader one ("nuts"), 11 of 12 cases; with a sentence
+  that a narrower or broader item is not the same, 12 of 12, about
+  3.4 s per call. Through the built code (`check` with `modelChecker`),
+  4 of 4: a German fact matched its English item, a changed fact
+  replaced its item, a new fact was added, and a fact that contradicts
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).

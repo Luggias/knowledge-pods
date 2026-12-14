@@ -1,7 +1,7 @@
 # Demo
 
 The demo web app for the presentation (ADR-0038). It lives outside the
-npm workspace and is deleted when the owner tool's web app exists.
+pnpm workspace and is deleted when the owner tool's web app exists.
 So far it holds task D.1: the browser sign-in against the local Solid
 server, for the three roles of the core flow (A's agent, A as the
 person, B's agent). A is Richard; B is Jonas, or Lea for the film run
@@ -17,7 +17,7 @@ From the root of the repository, start the local Solid server
 (README, "Solid server"):
 
 ```bash
-npm run solid
+pnpm run solid
 ```
 
 Then, in `demo/`:
@@ -48,7 +48,7 @@ never real ones. Running it again changes nothing.
 ## Before each run
 
 ```bash
-npm ci && npm run build    # at the root, after every pull: the libraries
+pnpm install --frozen-lockfile && pnpm run build    # at the root, after every pull: the libraries
 cd demo
 npm ci                     # links core, memory and owner-tool (ADR-0038)
 npm run prepare-run
@@ -129,7 +129,7 @@ another runs is handled; and that `npm run prepare-run` leaves exactly
 the prepared memories on every run, also after a run added one, gives
 every Pod its layout and its named default agent, and reads back what
 the classification gave (`e2e/prepare.spec.ts`, run with `npm run
-test:prepare`, no browser and no Vite). They are not part of the root `npm test` and do not run in
+test:prepare`, no browser and no Vite). They are not part of the root `pnpm test` and do not run in
 CI.
 
 ```bash
@@ -141,4 +141,4 @@ npm run lint
 ```
 
 The demo has a lint of its own, with the type-checked rules of the
-root (ADR-0049); the root's `npm run lint` leaves `demo/` out.
+root (ADR-0049); the root's `pnpm run lint` leaves `demo/` out.

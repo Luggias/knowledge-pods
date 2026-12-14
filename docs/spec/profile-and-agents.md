@@ -451,7 +451,7 @@ not see the Pod as the account's own and asks for a registration token
 | Where | Configuration | Agents can be created |
 |---|---|---|
 | Automated tests (ADR-0021) | `test/memory-pod.json` (a copy of `spikes/css/memory-pod.json`): `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
-| Development (`npm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
+| Development (`pnpm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
 | Hosted server (ADR-0021) | Not visible; links without a token, as with `pod.json` | Linking works: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24). A second account is refused that WebID and gets no token for it (spike 8, 2026-11-26, 6 of 6) |
 
 ## Verified

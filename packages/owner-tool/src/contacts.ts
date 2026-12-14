@@ -290,10 +290,36 @@ export function isHandle(value: string): boolean {
   return isTopicIdentifier(value);
 }
 
+// Words that name the reader, the writer or a role: `recall` prints
+// the handle as the name of the person ("You wrote: ..."), and the
+// profile's name is the contact's own choice (ADR-0073). Such a name
+// gives no proposal; the owner types the handle.
+const notAName = new Set([
+  "i",
+  "me",
+  "my",
+  "you",
+  "your",
+  "user",
+  "assistant",
+  "system",
+  "ich",
+  "du",
+  "sie",
+  "wir",
+  "we",
+  "nutzer",
+  "benutzer",
+  "anwender",
+  "human",
+  "owner",
+  "agent",
+]);
+
 /**
  * A handle for a new contact from the first word of their name, in the
  * characters of a topic identifier, and numbered when taken; null when
- * the name gives none. **Assumption** (to confirm): specification 1.5
+ * the name gives none, or a word that names the reader or a role. **Assumption** (to confirm): specification 1.5
  * leaves the handle to `--handle`.
  */
 export function proposeHandle(
@@ -308,7 +334,7 @@ export function proposeHandle(
     .toLowerCase()
     .replace(/[^a-z0-9-]/g, "")
     .slice(0, 40);
-  if (!isTopicIdentifier(handle)) return null;
+  if (!isTopicIdentifier(handle) || notAName.has(handle)) return null;
   if (!taken.includes(handle)) return handle;
   for (let n = 2; n < 1000; n += 1) {
     const suffix = `-${n.toString()}`;
