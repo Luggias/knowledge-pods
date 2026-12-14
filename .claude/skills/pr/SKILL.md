@@ -30,8 +30,9 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    round finds nothing that should change, at most three rounds. A
    finding that is not fixed stays open until the person who merges decides
    to keep it and writes the reason into the PR: propose a reason,
-   never keep one yourself, and take a kept finding only from a
-   maintainer, checked as in the skill `adr` (step 2). Note in Verification what ran, how
+   never keep one yourself, and take a kept finding only from the
+   maintainer who merges (for a PR that adds or removes a maintainer,
+   one who is not its author), checked as in the skill `adr` (step 2). Note in Verification what ran, how
    many rounds, what was fixed and what stays. Do this step again
    before re-requesting a review on an open PR, and before the merge if
    commits came after the last round.
