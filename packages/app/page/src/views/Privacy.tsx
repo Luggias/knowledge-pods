@@ -247,7 +247,11 @@ function Spread({
               x2="100"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset={cut} stopColor="var(--warm)" stopOpacity="0.45" />
+              <stop
+                offset={cut}
+                style={{ stopColor: "var(--warm)" }}
+                stopOpacity="0.45"
+              />
               <stop offset={cut} stopColor="#fff" stopOpacity="0.1" />
             </linearGradient>
           </defs>

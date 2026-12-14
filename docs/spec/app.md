@@ -303,7 +303,8 @@ seen (below).
   groups into one; mirrored at 0 and 1 so that no item counts
   outside), not a
   fitted normal distribution: the confidences a model gives are bounded
-  and gather near the top, and the curve shows them as they are. What
+  and gather near the top, and the curve shows them as they are (the
+  curve and these details confirmed by Lukas, 2026-12-14). What
   lies below the threshold has the warm colour; under the slider, how
   many items fall below it. It is written 600 ms after the slider
   stops. privacy.md is shown as its four sections; a click on
