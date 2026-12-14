@@ -204,6 +204,11 @@ describe("modelClassifier, the log of a call without an answer", () => {
       "the message is no JSON",
     ],
     [
+      "a message of null",
+      fakeFetch(completion("null")).fetchFn,
+      "the message holds no answer",
+    ],
+    [
       "a refused connection",
       () => Promise.reject(new TypeError(`fetch failed: ${key}`)),
       "it could not be reached",
@@ -298,5 +303,18 @@ describe("modelChecker", () => {
     expect(lines).toEqual([
       "The model of the check before a write gave no answer: status 500.",
     ]);
+  });
+
+  it("returns a message of null as the answer, out of form, and logs nothing (specification 1.4, step 5)", async () => {
+    const lines: string[] = [];
+    expect(
+      await modelChecker({
+        endpoint: "https://api.example/v1",
+        model: "m",
+        fetch: fakeFetch(completion("null")).fetchFn,
+        log: (line) => lines.push(line),
+      })(check),
+    ).toBeNull();
+    expect(lines).toEqual([]);
   });
 });
