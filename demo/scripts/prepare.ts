@@ -1,6 +1,6 @@
 // Prepares the demo's Pods for a run (task D.3; ADR-0051, "How the demo
 // runs" in the specification "Demo and interface design"). It runs only
-// against the local Solid server (`npm run solid` at the root), signed
+// against the local Solid server (`pnpm run solid` at the root), signed
 // in with the demo's test accounts, and can run again before every run:
 //
 // 1. the people of seed.json exist (`seed`);

@@ -14,10 +14,10 @@
     }
   },
   "dependencies": {
-    "@knowledge-pods/app": "*",
-    "@knowledge-pods/memory": "*",
-    "@knowledge-pods/owner-tool": "*",
-    "@knowledge-pods/signin": "*",
+    "@knowledge-pods/app": "workspace:*",
+    "@knowledge-pods/memory": "workspace:*",
+    "@knowledge-pods/owner-tool": "workspace:*",
+    "@knowledge-pods/signin": "workspace:*",
     "commander": "15.1.0"
   }
 }

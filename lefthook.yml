@@ -1,5 +1,5 @@
-# Git hooks (ADR-0026). Installed by `npm install`. Never bypass with
-# --no-verify; CI runs the same checks again.
+# Git hooks (ADR-0026, ADR-0075, ADR-0076). Installed by `pnpm install`. Never
+# bypass with --no-verify; CI runs the same checks again, and the tests.
 
 pre-commit:
   parallel: true
@@ -21,7 +21,7 @@ pre-commit:
           git diff --cached -U0 --no-color | grep -n "$emdash" >&2 || true
           exit 1
         fi
-    # Secret scanning. gitleaks is installed outside npm.
+    # Secret scanning. gitleaks is installed outside the package manager.
     gitleaks:
       run: |
         if ! command -v gitleaks >/dev/null 2>&1; then
@@ -37,13 +37,12 @@ pre-commit:
       glob: "*.{js,ts}"
       exclude:
         - "spikes/**"
-      run: npx eslint --no-warn-ignored {staged_files}
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
     format:
-      run: npx prettier --check --ignore-unknown {staged_files}
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}
 
+# Before a push only the type check; the tests run in CI (ADR-0076).
 pre-push:
   commands:
     typecheck:
-      run: npm run typecheck
-    test:
-      run: npm test
+      run: pnpm run typecheck

@@ -1,5 +1,5 @@
 // Sets up the demo's test accounts on the local Solid server
-// (`npm run solid` at the root, ADR-0021): for each person of seed.json
+// (`pnpm run solid` at the root, ADR-0021): for each person of seed.json
 // an account with a Pod, and the person's default agent by steps 2 to 5
 // of "Creating an agent" (specification 1.3): the container `agents/`
 // with its ACL, the agent document, and the link of its WebID to the
