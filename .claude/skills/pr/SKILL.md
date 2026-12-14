@@ -49,9 +49,9 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
 6. **Push and open** only after approval:
    `git push -u origin <branch>`, then
    `gh pr create --title "..." --body-file - --reviewer <other maintainers>`
-   (the maintainers listed for `*` in
-   `git show origin/main:.github/CODEOWNERS` other than the author; all
-   of them when the author is not a maintainer).
+   (after `git fetch origin main`, the maintainers listed for `*` in
+   `git show origin/main:.github/CODEOWNERS`, without the `@`, other
+   than the author; all of them when the author is not a maintainer).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
    The review is requested in every case, for information: the author
    merges if they are a maintainer, otherwise a maintainer does,

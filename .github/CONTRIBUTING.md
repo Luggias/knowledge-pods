@@ -74,14 +74,17 @@ identities). Nothing is shared through the repository; see `.env.example`.
 4. Have the branch reviewed by a fresh agent instance that did not
    write it, with the reviews that
    [AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow) asks for. Fix what
-   they find or note why it stays, and do it again before you
+   they find, or propose why it stays (the person who merges decides),
+   and do it again before you
    re-request a review.
 5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
    requests the review of the maintainers other than you automatically.
 6. Merge it yourself, if you are a maintainer (otherwise a maintainer
-   does), with a merge commit (no squash) once CI is green
+   does; for a change to the list of maintainers see
+   [AGENTS.md section 3](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#3-hard-rules)),
+   with a merge commit (no squash) once CI is green
    and the agent reviews left no finding open; if commits came after
    the last review round, let a fresh instance review the branch again
    first. No approval is needed (see Review below).

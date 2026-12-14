@@ -21,10 +21,13 @@ This skill is the procedure; it does not repeat the rules.
 
 - Only the maintainers decide (`AGENTS.md` section 3). A decision is
   something a maintainer said, in this conversation or in a cited
-  issue. Before you record a decision or set a status, check that
-  the user is a maintainer: compare `gh api user --jq .login` with the
-  `*` line of `git show origin/main:.github/CODEOWNERS`, and ask only
-  if that check cannot run.
+  issue comment. Before you record a decision or set a status, check
+  who said it: run `git fetch origin main`, take the `*` line of
+  `git show origin/main:.github/CODEOWNERS` without the `@`, and
+  compare it with `gh api user --jq .login` for the user, or with the
+  comment's author for a cited issue. Ask only if that check cannot
+  run. If it finds no maintainer, record nothing as decided and set no
+  status.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
 - Never write an open question as if it were answered.

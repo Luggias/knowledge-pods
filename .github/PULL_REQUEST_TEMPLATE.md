@@ -33,7 +33,7 @@ clean"), not "tests pass". Name what was not run and why.
 
 ## Open points
 
-<!-- What the author settled or leaves open; findings kept by the person who merges, and why; what is knowingly incomplete. -->
+<!-- What a maintainer settled or the author leaves open; findings kept by the person who merges, and why; what is knowingly incomplete. -->
 
 ---
 

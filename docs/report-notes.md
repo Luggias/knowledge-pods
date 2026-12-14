@@ -641,8 +641,9 @@ levels, worked out in ADR-0006:
   adds or removes a maintainer is merged by a maintainer who is not
   its author, so that no maintainer removes another alone. Agents
   check against that list that a decision comes from a maintainer.
-  One maintainer's yes is enough for a new recurring cost; ADR-0051
-  and ADR-0056 still state the earlier reading, both students. Weighed:
+  One maintainer's yes is enough for a new recurring cost; ADR-0043,
+  ADR-0051 and ADR-0056 still state the earlier reading, both
+  students. Weighed:
   "author" alone, which would let anyone with write access accept ADRs, and
   "maintainer" alone, which leaves contributions by others unruled.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review

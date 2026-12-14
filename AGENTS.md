@@ -113,7 +113,8 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
   commit convention). One branch per logical piece of work.
 - **Pull requests:** every change goes through a PR. Its author
   (section 3) merges it if they are a maintainer, otherwise a
-  maintainer does, once CI is green and the agent reviews below have
+  maintainer does (for a change to the list of maintainers, see
+  section 3), once CI is green and the agent reviews below have
   reviewed the branch as it is merged with no finding left open. A
   finding is closed when it is fixed, or when the person who merges
   decided to keep it, with the reason in the PR; an agent may propose
