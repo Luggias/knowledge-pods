@@ -7,9 +7,9 @@ read_when:
 
 # 0067. The page builds its controls on Radix primitives
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement
@@ -73,7 +73,7 @@ and leaves the look to the page.
 ### Not verified
 
 - That Radix runs under the app's Content-Security-Policy without an
-  error in the console; checked when the Pod view is built (#149).
+  error in the console; checked when the Pod view is built (#264).
 
 ## Pros and cons of the options
 

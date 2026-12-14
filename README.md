@@ -124,7 +124,7 @@ compared with, and your topic list.
 After you change either, restart the server, for example by starting
 a new Claude Code session.
 
-### The app (proposed, ADR-0062, ADR-0063)
+### The app (ADR-0062, ADR-0063)
 
 `kp app` starts the owner tool as a local app and opens it in your
 browser: a chat with your agent, your Pod, the review, what others

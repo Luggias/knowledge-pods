@@ -1,5 +1,5 @@
 ---
-summary: The final presentation on 2026-12-08 shows the product live instead of a demo stage - the local app with its chat (ADR-0062, ADR-0063) on two laptops, one per prepared person, next to the command line and Claude Code with the memory server - and visitors use it themselves; the Solid server runs on the presenting machine in a network of our own, with its data outside the repository and passwords made per setup and never committed; each laptop runs the local model; a reset through the owner tool's functions restores the prepared state between visitors; a recorded full run is the fallback, said openly; supersedes ADR-0038, ADR-0049, ADR-0050 and ADR-0051.
+summary: The final presentation on 2026-12-08 shows the product live instead of a demo stage - the local app with its chat (ADR-0062, ADR-0063) on two laptops, one per prepared person, next to the command line and Claude Code with the memory server - and visitors use it themselves; the Solid server runs on the presenting machine in a network of our own, over HTTPS with a certificate from an authority made for the stand, with its data outside the repository and passwords made per setup and never committed; each laptop runs the local model; a reset through the owner tool's functions restores the prepared state between visitors; a recorded full run is the fallback, said openly; supersedes ADR-0038, ADR-0049, ADR-0050 and ADR-0051.
 read_when:
   - Preparing, rehearsing or running the final presentation or the stand.
   - Changing the prepared accounts, the reset script or the stand's network and servers.
@@ -7,9 +7,9 @@ read_when:
 
 # 0064. The presentation shows the product live
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #128 (closed), #149
 
 ## Context and problem statement
@@ -57,13 +57,29 @@ The network of the stand:
   hotspot or a travel router.
 - ii. The venue's network.
 
+How the second laptop reaches the Solid server over HTTPS:
+
+- p. Community Solid Server serves HTTPS itself with a certificate
+  from an authority made for the stand; both laptops give Node that
+  authority, and nothing is installed in a system's store.
+- q. A certificate from an authority of our own, installed on both
+  laptops.
+- r. A tunnel with a public certificate.
+- s. The Solid server on a host of ours on the internet instead of the
+  presenting machine.
+
+Plain HTTP is not an option: the start values take http only for this
+machine (specification 1.5), and the second laptop's Solid server is
+not on it.
+
 ## Decision outcome
 
 Chosen: "Option 1" with "a" and "i", because the product's app now
 exists and is the thing to show; a stage would be a second, smaller
 product built only for the day. Visitors who use it themselves see that
 it works, and a network of our own keeps the stand's servers out of
-reach of the room.
+reach of the room. For HTTPS, "p", as the stand's scripts (task A.5,
+`stand/`) built it.
 
 What is shown:
 
@@ -91,6 +107,13 @@ The stand:
   machine (ADR-0021), reachable over HTTPS from the second laptop in a
   network of our own with a password, never the venue's. Its data
   folder lies outside the repository.
+- Community Solid Server serves HTTPS itself with a certificate from
+  an authority made for the stand, whose key is deleted once the
+  certificate is signed, under the name macOS announces in the local
+  network. Both laptops give Node that authority
+  (`NODE_EXTRA_CA_CERTS`); nothing is installed in a system's store.
+  This holds for the stand; an authority of one's own as a feature of
+  the product is a later step.
 - The prepared accounts (Richard, Jonas, and Lea as a third contact)
   get passwords made at random when the stand is set up, kept in a
   git-ignored file on the presenting machine, never committed and never
@@ -164,35 +187,19 @@ Superseded:
   keychain until one of us signs in again with `kp owner login` and
   starts `kp app`; the Pod is not changed.
 
-### Open points
+### Later steps
 
-- How the second laptop reaches the Solid server over HTTPS (#149).
-  "The stand" says neither which certificate the server shows nor under
-  which name the presenting machine is reached. The stand's scripts
-  (task A.5, `stand/`) are built on the first of the three below, so
-  that the stand can be rehearsed: Community Solid Server serves HTTPS
-  itself with a certificate from an authority made for the stand, whose
-  key is deleted once the certificate is signed, under the name macOS
-  announces in the local network; both laptops give Node that authority
-  (`NODE_EXTRA_CA_CERTS`), and nothing is installed in a system's
-  store. That is what is built, not what both of us chose. Weighed: a
-  certificate from an authority of our own, installed on both laptops
-  (nothing leaves our network; one more thing to install and to
-  remove afterwards, and Node has to be told to trust it); a tunnel
-  with a public certificate (nothing to install; the Solid server is
-  then reachable from outside our network, against "a network of our
-  own"); or the Solid server on a host of ours on the internet instead
-  of the presenting machine (a real certificate; the stand then needs
-  the venue's or a mobile network, and ADR-0021's hosted server is
-  kept for scripted runs only). Plain HTTP is not an option: the start
-  values take http only for this machine (specification 1.5), and the
-  second laptop's Solid server is not on it.
+- A certificate authority of one's own as a feature of the product,
+  independent of a stand, so that Pods without a public domain, in a
+  home or a closed network, can share (#262). Condition: such Pods are
+  to share; it needs an ADR of its own on who makes and keeps the
+  authority and how a reader comes to trust it.
 
 ### Not verified
 
 - That the second laptop holds qwen3:14b with the app, the memory
   server and a browser running; to be checked when the stand is set
-  up (#149).
+  up (#264).
 
 ## Pros and cons of the options
 
@@ -239,6 +246,32 @@ Superseded:
 
 - Good: nothing to bring.
 - Bad: anyone in the room reaches the Solid server and its accounts.
+
+### p. An authority made for the stand, given to Node
+
+- Good: nothing is installed in a system's store, and nothing leaves
+  our network; the authority's key is deleted once the certificate is
+  signed.
+- Bad: both laptops have to give Node the authority
+  (`NODE_EXTRA_CA_CERTS`); it serves the stand only.
+
+### q. An authority of our own, installed on both laptops
+
+- Good: nothing leaves our network.
+- Bad: one more thing to install and to remove afterwards, and Node
+  has to be told to trust it.
+
+### r. A tunnel with a public certificate
+
+- Good: nothing to install.
+- Bad: the Solid server is then reachable from outside our network,
+  against "a network of our own".
+
+### s. The Solid server on a host of ours on the internet
+
+- Good: a real certificate.
+- Bad: the stand then needs the venue's or a mobile network, and
+  ADR-0021's hosted server is kept for scripted runs only.
 
 ## Links
 

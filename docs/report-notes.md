@@ -793,7 +793,7 @@ levels, worked out in ADR-0006:
   item written during a `classifier-mismatch` as confidence 0.
 
 - The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
-  2026-12-05, #149, #65): the product gets a chat of its own, a small
+  2026-12-05, accepted 2026-12-14 by Lukas, #149, #65): the product gets a chat of its own, a small
   harness in a local app started by `kp app`, whose model chooses the
   memory tools and reaches memory only through the memory server over
   MCP, so that every guarantee given for harnesses (no owner action
@@ -814,7 +814,7 @@ levels, worked out in ADR-0006:
   tools" applies to the presenters' own harness too (ADR-0064).
 
 - The composer's effects and the microphone (ADR-0065, ADR-0066,
-  proposed 2026-12-06, #149): the chat shows the film's beam while the
+  proposed 2026-12-06, accepted 2026-12-14 by Lukas, #149): the chat shows the film's beam while the
   agent works and a glow while the microphone listens, with the two
   packages the film used; because they write styles with names per
   instance, the page's policy allows inline styles, while scripts stay
@@ -824,7 +824,7 @@ levels, worked out in ADR-0006:
   audio to Google.
 
 - The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
-  proposed 2026-12-06, #149): after the first Pod view was judged too
+  proposed 2026-12-06, accepted 2026-12-14 by Lukas, #149): after the first Pod view was judged too
   weak, four variants were drafted as a mockup and the column view of
   the Finder chosen, so that a topic with many memories stays easy to
   use (search, filters, grouping by state, multi-select, drag to move).
@@ -863,7 +863,8 @@ levels, worked out in ADR-0006:
   app on proposed ADRs against `docs/agents/documentation.md`. The
   students kept the rule: the app's tasks stay blocked and the demo's
   rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
-  ahead on `feat/app` merges only after them. The same review bound the
+  ahead on `feat/app` was to merge only after them; it was merged
+  before, by PR #236 on 2026-12-06 (below). The same review bound the
   owner's yes to the readers it named (an edit asks again if they
   change), named as a Limit that an edited item keeps the old keys the
   policy reads, and closed three gaps of the chat context: `promote`
@@ -969,8 +970,8 @@ levels, worked out in ADR-0006:
   for the one who writes can mislead the one who reads; the attribution
   has to travel with the shared item, and a field printed into a
   prompt needs the narrowest form that still does the job.
-- The chat's `recall` has no `topics` (ADR-0062, proposed, changed
-  2026-12-06): in the run on two laptops (task A.6) the chat did not
+- The chat's `recall` has no `topics` (ADR-0062, changed 2026-12-06,
+  accepted 2026-12-14 by Lukas): in the run on two laptops (task A.6) the chat did not
   find what Jonas had shared, though "Shared with me" showed it.
   qwen3:14b narrowed `recall` to topics it guessed, a person's name,
   "Essen" for food, `work` for the product, and a wrong topic finds
@@ -1010,6 +1011,25 @@ levels, worked out in ADR-0006:
   check only, and CI runs the tests. Weighed: only the tests a change
   touches, several Solid servers (a later step), a longer local
   timeout.
+- The app's ADRs accepted (ADR-0062 to ADR-0070, accepted 2026-12-14
+  by Lukas): the code that rests on them had been merged before
+  acceptance, by PR #236 on 2026-12-06, although the rule kept that
+  day was to merge it only after them (above). #149 and #65 had been
+  closed while the ADRs were only proposed, so their open points and
+  Not verified items pointed to closed issues: the decisions still
+  open moved to #263 (the four open points of ADR-0071, and that
+  `GET /api/shared` has no command of the command line, against
+  ADR-0028), the measurements to #264 (speech, console errors under
+  the page's policy, the bundle size, qwen3:14b on a second machine).
+  ADR-0064's open point on HTTPS at the stand was decided as built:
+  the stand's own certificate authority, given to Node through
+  `NODE_EXTRA_CA_CERTS`. A certificate authority of one's own as a
+  feature of the product, so that Pods without a public domain can
+  share, is a later step (#262). ADR-0071 (chat contexts) stays
+  proposed. With the acceptance, ADR-0064 supersedes ADR-0038,
+  ADR-0049, ADR-0050 and ADR-0051, and the rules that ADR-0062,
+  ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
+  ADR-0028 and ADR-0039 carry a note.
 
 ## Rejected alternatives worth a sentence
 

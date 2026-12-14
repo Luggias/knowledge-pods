@@ -149,24 +149,24 @@ in a memory can widen it (ADR-0012).
   chosen at first; how chat contexts are created and changed (owner
   commands, the app); the document's place and form in the Pod
   (specification 1.2); what the chip shows besides the chat context
-  (the role from the profile) (#149).
+  (the role from the profile) (#263).
 - How a session is given its chat context (a start value of the memory
   server, an argument, or a request over MCP after the start, as the
   agent's WebID is reported), and with it who reads the document: the
   memory server, signed in as the agent, reads it like `settings/`
   (specification 1.2), or the app or harness passes the topics
   themselves and the agent never reads it. Also what the memory server
-  answers when the chat context names a topic the owner removed (#149).
+  answers when the chat context names a topic the owner removed (#263).
 - What happens to the conversation when the person chooses another
   chat context. The page holds the conversation and sends it with
   every message (ADR-0062), so after a switch the model would still
   see what it recalled and was told in the context before, and could
   `remember` it into the new context's topics. Whether a switch
   starts an empty conversation, or keeps it and says so, is open
-  (#149).
+  (#263).
 - How a chat context relates to the agent's role (ADR-0005): whether a
   role names the topics an agent may reach and a chat context narrows
-  within them, or the two stay apart (#149).
+  within them, or the two stay apart (#263).
 
 ## Pros and cons of the options
 

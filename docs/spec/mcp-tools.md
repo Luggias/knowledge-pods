@@ -17,14 +17,14 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
-ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
-task 5.2), ADR-0036 (search library),
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
 fact never replaces a rule), ADR-0053 (the tolerance of a search
 term), ADR-0056 (the model of the classification) and ADR-0059 (an
 uncertain classification stored with the item), all accepted.
+ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
 ADR-0074 (the check before a write also compares with items that wait
@@ -46,7 +46,7 @@ specification 1.3.
   `knowledge-pods/agent`, with no parameters: `{"webId"}`, the WebID
   of the agent it signed in as. The app uses it to show whether its
   chat's agent can sign in, without reading the agent's credentials
-  file (ADR-0063, proposed). It is no tool, so it is not listed and a
+  file (ADR-0063). It is no tool, so it is not listed and a
   model never sees it; it gives nothing but the WebID.
 - Every tool declares an `inputSchema` and an `outputSchema` (JSON
   Schema, generated from Zod, ADR-0026). A successful result returns

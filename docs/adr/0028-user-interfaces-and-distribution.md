@@ -8,7 +8,7 @@ read_when:
 
 # 0028. User interfaces and distribution
 
-- Status: accepted
+- Status: accepted, amended by ADR-0062
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -77,7 +77,8 @@ Interfaces:
   of the owner tool is reachable through a tool call (ADR-0009).
 - The owner tool also works as a web app and as a local app, as
   ADR-0009 requires. Both are built after the prototype; the command
-  line is built first.
+  line is built first. (Amended by ADR-0062: the local app is built
+  now, in parallel with the core prototype; the web app after it.)
 
 Amendment of ADR-0009. This ADR replaces one rule of ADR-0009, under
 "The owner tool":

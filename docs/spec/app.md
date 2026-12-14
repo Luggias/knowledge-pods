@@ -1,5 +1,5 @@
 ---
-summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0071, all proposed.
+summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0070, accepted, and ADR-0071, proposed.
 read_when:
   - Building or changing the app, its server, its views or its chat.
   - Adding an owner command, which the app then offers as well.
@@ -7,8 +7,9 @@ read_when:
 
 # Specification: the local app
 
-Status: proposed, as far as ADR-0062, ADR-0063 and ADR-0065 to
-ADR-0071 are; none of them is accepted.
+Status: accepted, as far as ADR-0062, ADR-0063 and ADR-0065 to
+ADR-0070 are; the chat contexts of ADR-0071, which is proposed, are
+not in it yet (Open points).
 
 The app is the owner tool's local app with the product's chat
 (ADR-0062, ADR-0063). It adds no rule of its own: every action of the
@@ -440,14 +441,14 @@ Added to the error table of specification 1.5:
 - The question inside the call (task 3.4, #91) is not built yet; until
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
-  (ADR-0005; after the prototype; #149).
+  (ADR-0005; after the prototype; #263).
 - What others share with the person is read by the app alone
   (`GET /api/shared`); the command line has no command for it, though
   ADR-0028 asks for every action of the owner tool there. Whether one
-  is added, and what it prints, is open (#149).
+  is added, and what it prints, is open (#263).
 - The chat contexts of ADR-0071 (the chip that names them, and the
   memory server narrowing its calls to them) are not built: they wait
-  for that ADR's open points (task A.8, #149). Until then the chat
+  for that ADR's open points (task A.8, #263). Until then the chat
   works as if no context were set.
 
 ## Links
