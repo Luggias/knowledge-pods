@@ -74,13 +74,17 @@ identities). Nothing is shared through the repository; see `.env.example`.
 4. Have the branch reviewed by a fresh agent instance that did not
    write it, with the reviews that
    [AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow) asks for. Fix what
-   they find or note why it stays, and do it again before you
+   they find, or propose why it stays (the person who merges decides),
+   and do it again before you
    re-request a review.
 5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
-   requests the other student's review automatically.
-6. Merge it yourself with a merge commit (no squash) once CI is green
+   requests the review of the maintainers other than you automatically.
+6. Merge it yourself, if you are a maintainer (otherwise a maintainer
+   does; for a change to the list of maintainers see
+   [AGENTS.md section 3](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#3-hard-rules)),
+   with a merge commit (no squash) once CI is green
    and the agent reviews left no finding open; if commits came after
    the last review round, let a fresh instance review the branch again
    first. No approval is needed (see Review below).
@@ -94,7 +98,7 @@ New issues use the issue forms (decision, task, research, bug).
   ([adr-workflow.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/adr-workflow.md#when-to-write-one)).
 - Propose it as a `decision` issue with 2 to 4 options and their
   drawbacks; discuss it before writing the ADR.
-- Write the ADR as `proposed`. The student who decides it sets it to
+- Write the ADR as `proposed`. The maintainer who decides it sets it to
   `accepted` and is named under "Deciders"; an accepted ADR is changed
   only by a new ADR that supersedes it.
 - Bring the architecture documentation and the specifications in line in
@@ -109,12 +113,15 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A student merges every PR: the student who opened it, or for
-  agent-written work the student responsible for it, once CI is green
-  and the agent reviews left no finding open. Only that student keeps
-  a finding with a reason; an agent never does. The other student is
-  asked to review for information and may
-  comment; no approval is needed, because the students agree orally
+- A maintainer merges every PR: its author if they are a maintainer,
+  otherwise a maintainer, once CI is green and the agent reviews left
+  no finding open. Only the person who merges keeps a finding, and
+  writes the reason into the PR before merging; an agent never does.
+  A PR that adds or removes a maintainer is merged by a maintainer who
+  is not its author (AGENTS.md section 3). The maintainers other than
+  the author are asked to review for information and may
+  comment; no approval is needed, because the maintainers agree with
+  each other directly
   ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).
 - Review in this order: does it solve the issue and respect the ADRs; is
   the verification real evidence; is any doc now wrong; only then style.

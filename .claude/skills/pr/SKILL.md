@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Prepare and open a pull request in knowledge-pods - agent reviews by a fresh instance first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other student. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
+description: Prepare and open a pull request in knowledge-pods - agent reviews by a fresh instance first, conventional title, kp:meta header, visible Closes line, evidence-based verification, review requested from the other maintainers. Use when the user asks to open a PR, finish a branch, hand work in for review, or re-request a review after new commits.
 ---
 
 # Pull request
@@ -28,11 +28,14 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    Do not tell it which ones to skip. Fix the findings that should be
    fixed and let a new instance review the whole branch again, until a
    round finds nothing that should change, at most three rounds. A
-   finding that is not fixed stays open until the student decides to
-   keep it: propose a reason, never keep one yourself. Note in Verification what ran, how
+   finding that is not fixed stays open until the person who merges decides
+   to keep it and writes the reason into the PR: propose a reason,
+   never keep one yourself, and take a kept finding only from the
+   maintainer who merges (for a PR that adds or removes a maintainer,
+   one who is not its author), checked as in the skill `adr` (step 2). Note in Verification what ran, how
    many rounds, what was fixed and what stays. Do this step again
-   before re-requesting a review on an open PR, and before the author
-   merges if commits came after the last round.
+   before re-requesting a review on an open PR, and before the merge if
+   commits came after the last round.
 3. **Find the issue.** From the branch, commits or user; confirm the number.
    No issue: ask for the reason.
 4. **Draft** title and body from `.github/PULL_REQUEST_TEMPLATE.md`:
@@ -47,13 +50,17 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    for approval.
 6. **Push and open** only after approval:
    `git push -u origin <branch>`, then
-   `gh pr create --title "..." --body-file - --reviewer <other student>`
-   (`Ameowsle` when Lukas is the author, `Luggias` when Amelia is).
+   `gh pr create --title "..." --body-file - --reviewer <other maintainers>`
+   (after `git fetch origin main`, the maintainers listed for `*` in
+   `git show origin/main:.github/CODEOWNERS`, without the `@`, other
+   than the author; all of them when the author is not a maintainer).
    CODEOWNERS requests the review as well; `--reviewer` is the fallback.
    The review is requested in every case, for information: the author
-   merges without waiting for an approval once CI is green and no
-   finding of the agent reviews is open (AGENTS.md section 4); say so
-   in the hand-over. The agent never merges; enabling auto-merge
+   merges if they are a maintainer, otherwise a maintainer does,
+   without waiting for an approval once CI is green and no finding of
+   the agent reviews is open (AGENTS.md section 4); a PR that adds or
+   removes a maintainer is merged by a maintainer who is not its author
+   (section 3). Say so in the hand-over. The agent never merges; enabling auto-merge
    counts as merging.
 7. **Update the board** (`docs/agents/issues.md`, "Project board"): set
    every issue the PR closes or refers to to "In review", and add any
