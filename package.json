@@ -6,12 +6,10 @@
   "engines": {
     "node": ">=26"
   },
-  "workspaces": [
-    "packages/*"
-  ],
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "prepare": "lefthook install --reset-hooks-path",
-    "build": "node node_modules/typescript-7/bin/tsc -b && npm run build:page -w @knowledge-pods/app",
+    "build": "node node_modules/typescript-7/bin/tsc -b && pnpm --filter @knowledge-pods/app run build:page",
     "typecheck": "node node_modules/typescript-7/bin/tsc -b && node node_modules/typescript-7/bin/tsc -p test && node node_modules/typescript-7/bin/tsc -p packages/app/page",
     "lint": "eslint .",
     "format": "prettier --write .",

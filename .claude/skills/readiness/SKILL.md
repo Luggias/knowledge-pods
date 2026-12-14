@@ -59,4 +59,4 @@ components are.
   blockers go under "Blocked by" and the component's tasks stay blocked;
   nothing of the component is implemented.
 - Ready: the component may be implemented once its tasks are in the plan
-  (`docs/plan/`). The students decide whether to start it.
+  (`docs/plan/`). The maintainers decide whether to start it.

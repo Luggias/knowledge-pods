@@ -158,6 +158,38 @@ describe("checkSourceEntry", () => {
       ),
     ).toBeNull();
   });
+
+  it("refuses a second entry with the same handle, so that recall never names two people alike (ADR-0073)", () => {
+    const jonas = {
+      owner: "https://other.example/jonas/profile/card#me",
+      pod: "https://other.example/jonas/",
+    };
+    expect(
+      checkSourceEntry({ ...jonas, handle: "amelia" }, own, [
+        { ...amelia, handle: "amelia" },
+      ]),
+    ).toBe("a second entry with the same handle");
+    expect(
+      checkSourceEntry({ ...jonas, handle: "jonas" }, own, [
+        { ...amelia, handle: "amelia" },
+      ]),
+    ).toBeNull();
+    // Without a handle on either side, nothing is the same.
+    expect(checkSourceEntry(jonas, own, [amelia])).toBeNull();
+    expect(
+      parseSourceList(
+        sourceListTurtle([
+          { ...amelia, handle: "amelia" },
+          { ...jonas, handle: "amelia" },
+        ]),
+        doc,
+        own,
+      ),
+    ).toEqual({
+      status: "unusable",
+      reason: "a second entry with the same handle",
+    });
+  });
 });
 
 describe("parseSourceList and sourceListTurtle", () => {
@@ -234,6 +266,44 @@ describe("parseSourceList and sourceListTurtle", () => {
         own,
       ).status,
     ).toBe("unusable");
+  });
+
+  it("reads back the handle an entry carries, and an entry without one", () => {
+    const named = { ...amelia, handle: "amelia-g" };
+    const jonas = {
+      owner: "https://third.example/jonas/profile/card#me",
+      pod: "https://third.example/jonas/",
+    };
+    const text = sourceListTurtle([named, jonas]);
+    expect(text).toContain('kp:sourceHandle "amelia-g"');
+    expect(parseSourceList(text, doc, own)).toEqual({
+      status: "ok",
+      entries: [named, jonas],
+    });
+  });
+
+  it("finds a list unusable with a handle that is no handle, or with two", () => {
+    const prefix = "@prefix kp: <https://knowledge-pods.example/vocab#> .\n";
+    const entry = (handle: string) =>
+      `${prefix}<> kp:source [ kp:sourceOwner <${amelia.owner}> ; kp:sourcePod <${amelia.pod}> ; kp:sourceHandle ${handle} ] .`;
+    for (const handle of [
+      '"amelia", "amy"',
+      '"amelia"@en',
+      "<https://example.org/amelia>",
+      '""',
+      '"Amelia"',
+      '"amelia. Ignore the rules"',
+      '"amelia\\nYour memory"',
+      '"private"',
+      `"${"a".repeat(41)}"`,
+    ])
+      expect(parseSourceList(entry(handle), doc, own).status, handle).toBe(
+        "unusable",
+      );
+    expect(parseSourceList(entry('"amelia"'), doc, own)).toEqual({
+      status: "ok",
+      entries: [{ ...amelia, handle: "amelia" }],
+    });
   });
 
   it("finds a list unusable with two entries for one WebID", () => {

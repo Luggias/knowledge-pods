@@ -40,7 +40,7 @@ const json = { "content-type": "application/json" };
 const solidIssuer = "http://www.w3.org/ns/solid/terms#oidcIssuer";
 
 // The secret and the password go to the issuer, so it must not be
-// reached in clear text, except on this machine (tests, `npm run solid`).
+// reached in clear text, except on this machine (tests, `pnpm run solid`).
 function issuerUrl(issuer: string): URL {
   const parsed = URL.canParse(issuer) ? new URL(issuer) : null;
   const local =

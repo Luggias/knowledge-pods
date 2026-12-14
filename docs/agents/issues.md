@@ -82,4 +82,4 @@ the week of 2026-10-12.
 ## Closing
 
 Never close or delete an issue without being asked. Verify, comment with
-the evidence, and let the students decide.
+the evidence, and let the maintainers decide.

@@ -286,6 +286,21 @@ test.each([
   ["", [], null],
   [null, [], null],
   ["private", [], null],
+  // A word that names the reader or a role would make recall say "You
+  // wrote:" (ADR-0073): no proposal, the owner types the handle.
+  ["You Smith", [], null],
+  ["Ich Bin", [], null],
+  ["User", [], null],
+  ["Assistant Bot", [], null],
+  ["System", [], null],
+  ["Sie Müller", [], null],
+  ["Wir Alle", [], null],
+  ["We Two", [], null],
+  ["Benutzer X", [], null],
+  ["Anwender", [], null],
+  ["Human Being", [], null],
+  ["Owner", [], null],
+  ["Agent Smith", [], null],
 ])(
   "the handle proposed for %s, with %j taken, is %s",
   (name, taken, expected) => {

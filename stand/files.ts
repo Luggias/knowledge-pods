@@ -104,7 +104,7 @@ export function theStand(): Stand {
   const address = readServer();
   if (address === null)
     throw new Error(
-      "The stand's server has not run yet. Start it with npm run stand:server.",
+      "The stand's server has not run yet. Start it with pnpm run stand:server.",
     );
   // This process trusts the stand's own authority beside the usual
   // ones; nothing is installed on the machine for it.

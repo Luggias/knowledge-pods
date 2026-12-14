@@ -22,6 +22,8 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 topic), ADR-0044 (the reading groups in the list of shared topics),
 ADR-0054 (a sharing record for individual grants), all accepted; and
 ADR-0055 (the Pods of others in a source list), accepted 2026-12-05.
+Proposed, not accepted: ADR-0073 (the handle in the source list,
+`kp:sourceHandle`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -468,7 +470,8 @@ owner's agents read from. The memory server reads it on every
   [ kp:sourceOwner <https://server.example/lukas/profile/card#me> ;
     kp:sourcePod <https://server.example/lukas/> ] ,
   [ kp:sourceOwner <https://other.example/amelia/profile/card#me> ;
-    kp:sourcePod <https://other.example/amelia/> ] .
+    kp:sourcePod <https://other.example/amelia/> ;
+    kp:sourceHandle "amelia" ] .
 ```
 
 - One entry per contact the owner chose to read from and whose Pod
@@ -524,10 +527,18 @@ owner's agents read from. The memory server reads it on every
   that two spellings of one WebID do not pass "at most one entry per
   WebID" and a path such as `/lukas/%2e%2e/amelia/` does
   not pass "names the owner".
-- An entry carries no handle and no name: those stay in the address
-  book, which the agents do not read (ADR-0007). That hides little: a
-  WebID leads to a public profile with the name, so every agent of the
-  owner learns whom the owner reads from (ADR-0055, Consequences).
+- An entry carries no name. It may carry one `kp:sourceHandle`, the
+  contact's handle as in the address book, by which the owner's agents
+  name the person in what `recall` returns (the **proposed** ADR-0073;
+  specification 1.4, "recall"): a plain string literal (no language
+  tag, no other datatype) with the characters of a topic identifier
+  (ADR-0024). A handle of another form, two in one entry, or the same
+  handle in two entries make the list unusable, as any other statement
+  out of this form does: the handle is printed unquoted into the text
+  a model reads, and the same handle would name two people; this form keeps
+  it from reading as a sentence or a quote. The address book itself
+  stays unread by the agents (ADR-0007); the handle is the one word of
+  it they learn.
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet, and reads it back. `kp init` does not
   create it: a Pod without contacts has none.
@@ -562,7 +573,7 @@ owner's agents read from. The memory server reads it on every
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055). (specification 1.4, Warnings) |
+| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a `kp:sourceHandle` that is no handle, two of them in one entry or one handle in two entries, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055). (specification 1.4, Warnings) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
@@ -573,7 +584,8 @@ owner's agents read from. The memory server reads it on every
 - **Confirmed** (Lukas, 2026-11-29, review of the pull request of
   ADR-0055): the name `sources.ttl` and the terms
   `kp:source`, `kp:sourceOwner` and `kp:sourcePod`; entries as blank
-  nodes, so that no handle reaches the agents; at most one entry per
+  nodes, so that no handle reaches the agents (changed by the proposed
+  ADR-0073: an entry may carry the handle); at most one entry per
   WebID, and the prefix rule for Pod roots against each other and the
   own Pod; the normal form and the address rule of a Pod root; a
   missing list is no warning, an unusable one is `sources-unusable`

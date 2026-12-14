@@ -43,11 +43,12 @@ Prerequisites:
 - git, and gitleaks (`brew install gitleaks`)
 - Claude Code or another agent harness that reads `AGENTS.md` (optional)
 - Node.js 26 LTS, the version in `.nvmrc` (ADR-0026)
+- pnpm 12 (`brew install pnpm`), the version in `package.json`'s `packageManager` (ADR-0075)
 
 Once per clone:
 
 ```sh
-npm install         # dependencies and the git hooks (lefthook): gitleaks, em dash, shared-data guard, lint, format
+pnpm install        # dependencies and the git hooks (lefthook): gitleaks, em dash, shared-data guard, lint, format
 scripts/docs-list   # index of docs and ADRs
 ```
 
@@ -73,15 +74,20 @@ identities). Nothing is shared through the repository; see `.env.example`.
 4. Have the branch reviewed by a fresh agent instance that did not
    write it, with the reviews that
    [AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow) asks for. Fix what
-   they find or note why it stays, and do it again before you
+   they find, or propose why it stays (the person who merges decides),
+   and do it again before you
    re-request a review.
 5. Open a PR using the template: fill the `kp:meta` header and keep the
    `Closes #<n>` line so merging closes the issue
    ([docs/agents/metadata.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/metadata.md)). CODEOWNERS
-   requests the other student's review automatically.
-6. Merge with a merge commit (no squash) after approval and green CI
-   (a PR that changes only specifications with `risk: low` needs no
-   approval: see Review below).
+   requests the review of the maintainers other than you automatically.
+6. Merge it yourself, if you are a maintainer (otherwise a maintainer
+   does; for a change to the list of maintainers see
+   [AGENTS.md section 3](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#3-hard-rules)),
+   with a merge commit (no squash) once CI is green
+   and the agent reviews left no finding open; if commits came after
+   the last review round, let a fresh instance review the branch again
+   first. No approval is needed (see Review below).
 
 New issues use the issue forms (decision, task, research, bug).
 
@@ -92,8 +98,9 @@ New issues use the issue forms (decision, task, research, bug).
   ([adr-workflow.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/adr-workflow.md#when-to-write-one)).
 - Propose it as a `decision` issue with 2 to 4 options and their
   drawbacks; discuss it before writing the ADR.
-- Write the ADR as `proposed`. Both students accept it; an accepted ADR
-  is changed only by a new ADR that supersedes it.
+- Write the ADR as `proposed`. The maintainer who decides it sets it to
+  `accepted` and is named under "Deciders"; an accepted ADR is changed
+  only by a new ADR that supersedes it.
 - Bring the architecture documentation and the specifications in line in
   the same PR or the next one.
 
@@ -106,15 +113,20 @@ When a plan may be written and when implementation may start:
 
 ## Review
 
-- A human merges every PR, whether the author is a person or an agent,
-  and whether or not CI is green. The other student approves it first,
-  and nobody merges their own PR, except a PR that changes only
-  specifications with `risk: low`, after the agent reviews
-  ([docs/agents/documentation.md](https://github.com/Luggias/knowledge-pods/blob/main/docs/agents/documentation.md),
-  "Who does what").
+- A maintainer merges every PR: its author if they are a maintainer,
+  otherwise a maintainer, once CI is green and the agent reviews left
+  no finding open. Only the person who merges keeps a finding, and
+  writes the reason into the PR before merging; an agent never does.
+  A PR that adds or removes a maintainer is merged by a maintainer who
+  is not its author (AGENTS.md section 3). The maintainers other than
+  the author are asked to review for information and may
+  comment; no approval is needed, because the maintainers agree with
+  each other directly
+  ([AGENTS.md section 4](https://github.com/Luggias/knowledge-pods/blob/main/AGENTS.md#4-workflow)).
 - Review in this order: does it solve the issue and respect the ADRs; is
   the verification real evidence; is any doc now wrong; only then style.
-- Agents never merge. An agent-written PR gets more scrutiny, not less: it
+- Agents never merge; enabling auto-merge counts as merging. An
+  agent-written PR gets more scrutiny, not less: it
   is produced faster and reads more convincingly than it was reasoned.
 
 ## Definition of Done
