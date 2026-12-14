@@ -341,7 +341,11 @@ function Threshold({
           value={v}
           aria-label="Confidence threshold"
           aria-valuetext={`${String(pct)} percent`}
-          style={{ ["--v" as string]: `${String(((v - 0.05) / 0.9) * 100)}%` }}
+          // The thumb (18 px) travels 9 px inside each end of the track, as
+          // the curve and the dots do, so the warm part ends under its centre.
+          style={{
+            ["--v" as string]: `calc(9px + (100% - 18px) * ${String((v - 0.05) / 0.9)})`,
+          }}
           onChange={(e) => {
             setV(Number(e.target.value));
           }}
