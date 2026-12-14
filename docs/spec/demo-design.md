@@ -11,7 +11,7 @@ read_when:
 > Out of date: ADR-0064 drops the stage this specification
 > describes; the presentation shows the app (ADR-0062, ADR-0063,
 > specification of the app). This file is removed with `demo/` in a
-> pull request of its own.
+> pull request of its own (#265).
 
 Specification of tasks D.2 and D.2b. It describes how the demo
 of ADR-0038 looks and moves, within the decisions of the ADRs below,
