@@ -373,7 +373,15 @@ export function Review() {
     ...[...byTopic.values()].flat().map((i) => i.identifier),
     ...loose.map((i) => i.identifier),
   ].filter((id) => !leaving.has(id));
-  const current = focus !== null && order.includes(focus) ? focus : order[0];
+  // An item moved by a topic it is assigned to can leave the view; the
+  // ring then goes to its neighbour, as after a decision.
+  const neighbour = useRef<string | null>(null);
+  const current =
+    focus !== null && order.includes(focus)
+      ? focus
+      : neighbour.current !== null && order.includes(neighbour.current)
+        ? neighbour.current
+        : order[0];
 
   // A decision on an item of a review before a first reader: when none
   // is left, share add again, which now gives the access. Read from the
@@ -553,13 +561,16 @@ export function Review() {
   }, []);
 
   const assign = async (item: Item, topic: string) => {
-    // A topic chosen from the list ends a new topic's row.
-    stopNaming();
-    await app.run("item assign-topic", {
+    const at = order.indexOf(item.identifier);
+    neighbour.current = order[at + 1] ?? order[at - 1] ?? null;
+    const done = await app.run("item assign-topic", {
       id: item.identifier,
       topic,
       "move-if-unread": true,
     });
+    // A topic assigned ends a new topic's row; one that failed keeps it,
+    // with its name, to try again.
+    if (done.ok) stopNaming();
     await app.refresh();
   };
   const label = draft.trim();
@@ -590,7 +601,6 @@ export function Review() {
         ...(label === id ? {} : { label }),
       });
       if (!made.ok) return;
-      stopNaming();
       await assign(item, id);
     } finally {
       adding.current = false;

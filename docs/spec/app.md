@@ -248,9 +248,11 @@ seen (below).
   topics (a dropdown, below), which ends with "New topic…": that
   opens a row in the card that takes a name as the Pod view's row does
   and, on Enter, runs `topic add` with it and then `item assign-topic`
-  for the new topic; Esc closes the row, as leaving it empty does. A topic is assigned with
+  for the new topic; Esc closes the row, as leaving it empty does, and
+  an assignment that fails keeps it with its name. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
-  it is filed at once and leaves the view; into a topic with readers it
+  it is filed at once and leaves the view, the focus going to its
+  neighbour as after a decision; into a topic with readers it
   waits there, with the readers shown, for Include or Keep private.
   Keys: up and down (or J and K) move, I includes, P keeps private, E
   edits, T opens the topic list of an item without a topic (closed,
@@ -390,7 +392,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   groups counted. A reader whose grant is still being added counts:
   `individual` of `topic list` as well as its finished `people`; a
   topic on the list of shared topics without a count is shared with
-  "Readers not known". The
+  "Readers not known", beside the readers known, if any. The dropdown,
+  its keys, the readers shown and the key T are confirmed by Lukas
+  (2026-12-14). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

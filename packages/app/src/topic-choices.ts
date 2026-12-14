@@ -66,7 +66,11 @@ export function topicChoices(
       label: t.label,
       group: "Shared",
       shared: true,
-      hint: [who, counted].filter((s) => s !== "").join(" · "),
+      // Readers not known stay named beside the known ones, so the hint
+      // never claims fewer readers than the topic has.
+      hint: [who, counted, unknown ? "Readers not known" : ""]
+        .filter((s) => s !== "")
+        .join(" · "),
     };
   };
   const all = topics.map(choice);

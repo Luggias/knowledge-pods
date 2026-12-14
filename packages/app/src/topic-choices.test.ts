@@ -72,4 +72,16 @@ describe("topicChoices", () => {
       "Readers not known",
     ]);
   });
+
+  it("names readers not known beside the known ones, so the hint never understates who reads", () => {
+    const [choice] = topicChoices(
+      [topic("food", ["w:lea"], [], null)],
+      nameOf,
+      (id) => id === "food",
+    );
+    expect([choice?.shared, choice?.hint]).toEqual([
+      true,
+      "Lea · Readers not known",
+    ]);
+  });
 });
