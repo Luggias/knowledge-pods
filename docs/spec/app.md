@@ -303,7 +303,7 @@ seen (below).
   items: a dot per item at its confidence, stacked by percent (an item
   below 0.05 or above 0.95 at that end of the slider; a high stack
   stands closer so that it stays in its box), and from 8 items on a
-  smoothed curve above the dots. The curve is a
+  smoothed curve over the slider, behind the dots. The curve is a
   kernel density (a Gaussian kernel of Silverman's width, held between
   0.03 and 0.06 because the rule assumes one hill and would smooth two
   groups into one; mirrored at 0 and 1 so that no item counts
