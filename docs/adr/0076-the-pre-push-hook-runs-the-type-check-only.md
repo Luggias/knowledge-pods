@@ -8,7 +8,7 @@ read_when:
 
 # 0076. The pre-push hook runs the type check only
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
 - Deciders: Lukas Kapferer
 - Issue: none (decided in conversation on 2026-12-11)
@@ -49,11 +49,14 @@ push take seconds and removes the failed pushes, while CI already runs
 the tests of `pnpm test` on every pull request and every push to
 `main`.
 
-ADR-0026's rule "Before a push: type checks and unit tests." becomes:
+ADR-0026's rule "Before a push: type checks and unit tests. CI runs
+all of them again, since hooks can be skipped locally." becomes:
 
-- Before a push: the type check. The tests of `pnpm test` run in CI on every pull
-  request and every push to `main`; a pull request is merged only with
-  CI green (`.github/CONTRIBUTING.md`, step 6).
+- Before a push: the type check. CI runs the hooks' checks again,
+  since hooks can be skipped locally, and the tests of `pnpm test`,
+  which run only there, on every pull request and every push to
+  `main`; a pull request is merged only with CI green
+  (`.github/CONTRIBUTING.md`, step 6).
 
 ### Consequences
 
@@ -77,8 +80,9 @@ ADR-0026's rule "Before a push: type checks and unit tests." becomes:
   minutes, and the shared Solid server can still make a test time out
   there.
 - That a pull request is merged only with CI green is written in
-  `.github/CONTRIBUTING.md`; GitHub enforces it only once the ruleset
-  on `main` requires the CI checks.
+  `.github/CONTRIBUTING.md`. GitHub enforces it since the ruleset on
+  `main` requires the CI checks `test`, `lint`, `typecheck` and
+  `checks` (2026-12-11); a change to the ruleset would end that.
 
 ### Later steps
 
