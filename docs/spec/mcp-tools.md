@@ -386,7 +386,7 @@ Output, as the classifier returns it:
 | `facts` | An array of 1 to 20 facts |
 | `content` | The fact, at most 8000 characters, with at least one character that is not a space |
 | `topic` | The identifier of one topic of `topics`, or null when none fits |
-| `secondTopic` | Optional: null, or the identifier of another topic of `topics` that fits the fact about as well as `topic`, a close call (ADR-0013). Read only on a fact whose values are valid and whose `topic` is not null (step 6 of the check). **Proposed** (task 5.2, Open points) |
+| `secondTopic` | Optional: null, or the identifier of another topic of `topics` that fits the fact about as well as `topic`, a close call (ADR-0013). Read only on a fact whose values are valid and whose `topic` is not null (step 6 of the check). **Confirmed** (Lukas, 2026-12-06; task 5.2, Open points) |
 | `proposedTopic` | Null, or a new topic identifier (specification 1.2, "Names") that is not on the topic list, offered or not: a topic with a pending rename is not offered but exists; read only when `topic` is null (ADR-0040) |
 | `memoryType`, `sensitivity`, `confidence`, `onwardSharing`, `aboutOtherPerson` | As in specification 1.1 |
 | `tags` | As in specification 1.1, but a tag written twice does not fail the fact (it is stored once, below), and at most 10 tags, each of 1 to 40 characters with at least one character that is not white space, as `content`. Of a found fact only the tags are kept each of whose words is a word of the fact as stored, compared as in step 4 (words: runs of letters and digits); the others are dropped without failing the fact (step 4). A kept tag is stored rebuilt from its words, normalised as in step 4 and joined with `-` (`Ship Friday` becomes `ship-friday`), at most 40 characters, each tag once, so that no spelling of the model (case, a variant of a letter, an invisible character) reaches the readers |
@@ -423,7 +423,8 @@ The check, in this order:
      `’`, `”`, `»`, `)`, `]`, `}`), followed by white space or the end;
      a dot does not end a sentence after a number of one or two digits
      that stands as a word of its own, after white space, an opening
-     bracket or quote, or at the start (`3.`, `5. Dezember`); after a
+     bracket or quote (`(`, `[`, `"`, `'`, `‘`, `‚`, `“`, `„`, `«`,
+     `»`), or at the start (`3.`, `5. Dezember`); after a
      year or the end of a longer token, such as a date, a time or a
      version (`2026-12-18.`, `14:00.`, `0.9.2.`), it does (Amelia's
      review of #234: such a sentence was joined to the next, and both
@@ -487,17 +488,18 @@ The check, in this order:
    of the answer touched it. Where a fact that was not found lay
    cannot be told in code, so while any fact of the answer is not
    found every such run counts as touched, and `left-out` holds only
-   when every fact was found (**Assumption**, task 5.2). A fact that was not found is dropped;
+   when every fact was found (confirmed by Lukas, 2026-12-14). A fact that was not found is dropped;
    what it should have said is held back in the words of `content`.
    So with at most 20 found facts there are at most 41 facts in all
    (the answer still holds at most 20; the bound on written items,
-   confirmed as 20 below, becomes 41, for Lukas to confirm),
+   confirmed as 20 below, becomes 41, confirmed by Lukas on
+   2026-12-14),
    nothing the user said is lost, and no fact text the model wrote is
    stored; the other values are the model's (Limit in the threat
    model), `tags` only in words of the fact (step 4). A sentence without a letter or a
    digit is no fact. This changes the condition of task 5.2 confirmed
-   below (the fact not found is replaced by its sentences), for Lukas
-   to confirm.
+   below (the fact not found is replaced by its sentences); Lukas
+   confirmed the change on 2026-12-14.
 6. **A close call.** A valid fact whose `secondTopic` is not null
    keeps its `topic` and all its values, `confidence` included, and is
    an uncertain classification (ADR-0013) with the reason
@@ -590,7 +592,9 @@ never to be followed.
 - An answer with a status other than 200, a body that is no JSON, or
   no `choices[0].message.content` counts as no answer. The content of
   the message is parsed as JSON, and what it holds goes to the check
-  above.
+  above. A message of `null` is no answer to the classification and
+  writes the line below with "the message holds no answer"; to the
+  check before a write it is an answer out of form (step 5 there).
 - A call without an answer writes one line to standard error, "The
   classification model gave no answer: <why>.", naming only the kind
   of failure or the status (`status 401`, no answer within the time

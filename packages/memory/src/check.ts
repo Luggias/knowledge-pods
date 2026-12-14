@@ -16,8 +16,10 @@ export interface CheckInput {
 
 /**
  * Decides add, replace or nothing. Returns the parsed JSON output;
- * `undefined`, `null` or a rejection means no answer. A checker that
- * calls an endpoint bounds the call in time itself.
+ * `undefined` or a rejection means no answer, any other output,
+ * `null` included, is checked and may be out of form (spec 1.4,
+ * step 5). A checker that calls an endpoint bounds the call in time
+ * itself.
  */
 export type Checker = (input: CheckInput) => Promise<unknown>;
 
