@@ -251,9 +251,9 @@ seen (below).
   for the new topic; Esc closes the row, as leaving it empty does, and
   an assignment that fails keeps it with its name, and Enter then
   assigns the topic already added instead of adding it again; the
-  item's topic list does nothing while the new topic is being added,
-  and the row stays with the item when the item is edited. A topic is
-  assigned with
+  item's topic list and Esc do nothing while the new topic is being
+  added, and the row stays with the item when the item is edited; an
+  assignment ends only its own item's row. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
   it is filed at once and leaves the view, the focus going to its
   neighbour as after a decision; into a topic with readers it
@@ -399,8 +399,8 @@ the demo's stage, its drop and its window frame do not (Lukas,
   "Readers not known", beside the readers known, if any. The dropdown,
   its keys, the readers shown and the key T are confirmed by Lukas
   (2026-12-14), the new topic's row (after a failed assignment, while
-  it adds, on an edit) and the focus after an assignment as well
-  (2026-12-15). The
+  it adds, on an edit, on another item's assignment) and the focus
+  after an assignment as well (2026-12-15). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

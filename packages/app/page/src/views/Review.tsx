@@ -581,9 +581,13 @@ export function Review() {
       topic,
       "move-if-unread": true,
     });
-    // A topic assigned ends a new topic's row; one that failed keeps it,
-    // with its name, to try again.
-    if (done.ok) stopNaming();
+    // A topic assigned ends this item's row, not another item's; one
+    // that failed keeps it, with its name, to try again. A row opened
+    // again later starts empty, so its name needs no clearing here.
+    if (done.ok) {
+      setNaming((n) => (n === item.identifier ? null : n));
+      setMade((m) => (m?.item === item.identifier ? null : m));
+    }
     await app.refresh();
   };
   const label = draft.trim();
@@ -599,17 +603,17 @@ export function Review() {
     setMade(null);
   };
   // A new topic, named in the card, and the item assigned to it; a
-  // second Enter while it runs adds nothing.
-  const adding = useRef(false);
+  // second Enter while it runs adds nothing. Holds the item it runs for.
+  const adding = useRef<string | null>(null);
   const addTopic = async (item: Item) => {
     if (
       label === "" ||
       problem !== null ||
-      adding.current ||
+      adding.current !== null ||
       item.topic !== null
     )
       return;
-    adding.current = true;
+    adding.current = item.identifier;
     try {
       const id = identifierOf(label);
       if (id !== again) {
@@ -622,7 +626,7 @@ export function Review() {
       }
       await assign(item, id);
     } finally {
-      adding.current = false;
+      adding.current = null;
     }
   };
 
@@ -674,7 +678,10 @@ export function Review() {
                   setDraft(e.target.value);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") stopNaming();
+                  // Not while the topic is being added: it is assigned
+                  // anyway, so the row stays until it is done.
+                  if (e.key === "Escape" && adding.current === null)
+                    stopNaming();
                 }}
                 onBlur={() => {
                   if (label === "") stopNaming();
@@ -705,7 +712,7 @@ export function Review() {
           title="Choose a topic (T)"
           onChange={(topic) => {
             // Not while a new topic is being added for this item.
-            if (!adding.current) void assign(i, topic);
+            if (adding.current !== i.identifier) void assign(i, topic);
           }}
           action={{
             label: "New topic…",
