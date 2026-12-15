@@ -12,12 +12,22 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { topicChoices } from "../../../src/topic-choices.ts";
-import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
+import { identifierOf } from "../../../src/topic-name.ts";
+import {
+  canEdit,
+  isLocked,
+  listWaits,
+  noRow,
+  problemOf,
+  rowStep,
+  submitOf,
+} from "../../../src/topic-row.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -339,16 +349,13 @@ export function Review() {
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [others, setOthers] = useState<string | null>(null);
-  // The item whose topic list is open, and the one that takes the name
-  // of a new topic, with the name so far.
+  // The item whose topic list is open.
   const [picking, setPicking] = useState<string | null>(null);
   // Opened by the key T: on closing, the focus stays with the view.
   const [byKey, setByKey] = useState(false);
-  const [naming, setNaming] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  // The topic a row added whose assignment then failed: Enter assigns
-  // it again instead of adding it a second time.
-  const [made, setMade] = useState<{ item: string; id: string } | null>(null);
+  // The row of a new topic: its item, the name so far, the topic it
+  // added, and the item whose new topic is being added (topic-row.ts).
+  const [rows, step] = useReducer(rowStep, noRow);
   // An item assigned a topic and its neighbour, which takes the ring
   // when the item leaves the view, as after a decision.
   const [after, setAfter] = useState<{ from: string; to: string } | null>(null);
@@ -484,13 +491,8 @@ export function Review() {
       })),
     );
     // A row open on the item stays with its new version.
-    const renamed = (id: string | null) =>
-      id === item.identifier ? done.body.identifier : id;
-    setNaming(renamed);
-    setPicking(renamed);
-    setMade((m) =>
-      m?.item === item.identifier ? { ...m, item: done.body.identifier } : m,
-    );
+    step({ kind: "renamed", from: item.identifier, to: done.body.identifier });
+    setPicking((id) => (id === item.identifier ? done.body.identifier : id));
     setEditing(null);
     setFocus(done.body.identifier);
     await app.refresh();
@@ -552,7 +554,7 @@ export function Review() {
     } else if (k === "p" && item.topic !== null) {
       e.preventDefault();
       void decide(item, "item keep-private");
-    } else if (k === "e") {
+    } else if (k === "e" && canEdit(rows, item.identifier)) {
       e.preventDefault();
       setEditing(item.identifier);
     } else if (k === "t" && item.topic === null) {
@@ -582,54 +584,39 @@ export function Review() {
       "move-if-unread": true,
     });
     // A topic assigned ends this item's row, not another item's; one
-    // that failed keeps it, with its name, to try again. A row opened
-    // again later starts empty, so its name needs no clearing here.
-    if (done.ok) {
-      setNaming((n) => (n === item.identifier ? null : n));
-      setMade((m) => (m?.item === item.identifier ? null : m));
-    }
+    // that failed keeps it, with its name, to try again.
+    if (done.ok) step({ kind: "assigned", item: item.identifier });
     await app.refresh();
   };
-  const label = draft.trim();
-  // The topic this row added already is no clash with its own name.
-  const again = made !== null && made.item === naming ? made.id : null;
-  const problem = nameProblem(
-    label,
-    (pod?.topics ?? []).map((t) => t.identifier).filter((t) => t !== again),
-  );
-  const stopNaming = () => {
-    setNaming(null);
-    setDraft("");
-    setMade(null);
-  };
-  // A new topic, named in the card, and the item assigned to it; a
-  // second Enter while it runs adds nothing. Holds the item it runs for.
-  const adding = useRef<string | null>(null);
+  const topicIds = (pod?.topics ?? []).map((t) => t.identifier);
+  const problem = problemOf(rows, topicIds);
+  // A second Enter in the same event loop turn, before the state that
+  // marks the add has rendered, adds nothing either.
+  const adding = useRef(false);
   // The row's field, focused again when "New topic…" is chosen for the
   // item whose row is open already (the field then stays mounted).
   const nameField = useRef<HTMLInputElement>(null);
+  // A new topic, named in the card, and the item assigned to it.
   const addTopic = async (item: Item) => {
-    if (
-      label === "" ||
-      problem !== null ||
-      adding.current !== null ||
-      item.topic !== null
-    )
-      return;
-    adding.current = item.identifier;
+    const submit = submitOf(rows, item.identifier, topicIds);
+    if (submit === null || adding.current || item.topic !== null) return;
+    adding.current = true;
+    step({ kind: "start", item: item.identifier });
     try {
-      const id = identifierOf(label);
-      if (id !== again) {
+      let id: string;
+      if ("add" in submit) {
+        id = submit.add;
         const added = await app.run("topic add", {
           id,
-          ...(label === id ? {} : { label }),
+          ...(submit.label === id ? {} : { label: submit.label }),
         });
         if (!added.ok) return;
-        setMade({ item: item.identifier, id });
-      }
+        step({ kind: "added", item: item.identifier, id });
+      } else id = submit.assign;
       await assign(item, id);
     } finally {
-      adding.current = null;
+      adding.current = false;
+      step({ kind: "done" });
     }
   };
 
@@ -655,14 +642,14 @@ export function Review() {
         ? { onDecide: (words) => void decide(i, words) }
         : {})}
       onEdit={() => {
-        setEditing(i.identifier);
+        if (canEdit(rows, i.identifier)) setEditing(i.identifier);
       }}
       onSaved={(text) => save(i, text)}
       onCancelEdit={() => {
         setEditing(null);
       }}
       below={
-        extra.picker === true && naming === i.identifier ? (
+        extra.picker === true && rows.row?.item === i.identifier ? (
           <form
             className="crow newtopic"
             onSubmit={(e) => {
@@ -677,32 +664,29 @@ export function Review() {
                 aria-label="Name of the new topic"
                 placeholder="Name of the new topic"
                 autoFocus
-                // A topic added already keeps its name: a new one would
-                // add a second topic.
-                readOnly={again !== null}
-                value={draft}
+                // A topic being added, or added already, keeps its
+                // name: a new one would add a second topic.
+                readOnly={isLocked(rows)}
+                value={rows.row.draft}
                 onChange={(e) => {
-                  setDraft(e.target.value);
+                  step({ kind: "type", text: e.target.value });
                 }}
                 onKeyDown={(e) => {
-                  // Not while the topic is being added: it is assigned
-                  // anyway, so the row stays until it is done.
-                  if (e.key === "Escape" && adding.current !== i.identifier)
-                    stopNaming();
+                  if (e.key === "Escape") step({ kind: "close" });
                 }}
                 onBlur={() => {
-                  if (label === "") stopNaming();
+                  step({ kind: "blur" });
                 }}
               />
               <span
                 className={`nid${problem === null ? "" : " bad"}`}
                 aria-live="polite"
               >
-                {label === ""
-                  ? "Enter to add, Esc to cancel"
-                  : again !== null
-                    ? `${again} is added; Enter assigns it, Esc cancels`
-                    : (problem ?? identifierOf(label))}
+                {rows.row.added !== null
+                  ? `${rows.row.added} is added; Enter assigns it, Esc cancels`
+                  : rows.row.draft.trim() === ""
+                    ? "Enter to add, Esc to cancel"
+                    : (problem ?? identifierOf(rows.row.draft.trim()))}
               </span>
             </span>
           </form>
@@ -721,16 +705,15 @@ export function Review() {
           title="Choose a topic (T)"
           onChange={(topic) => {
             // Not while a new topic is being added for this item.
-            if (adding.current !== i.identifier) void assign(i, topic);
+            if (!listWaits(rows, i.identifier)) void assign(i, topic);
           }}
           action={{
             label: "New topic…",
             onSelect: () => {
-              // Again on the same item: the name typed so far stays,
-              // and the field takes the focus back.
-              if (naming === i.identifier) nameField.current?.focus();
-              else setDraft("");
-              setNaming(i.identifier);
+              // Again on the same item: the row stays as it is, and the
+              // field takes the focus back.
+              if (rows.row?.item === i.identifier) nameField.current?.focus();
+              step({ kind: "open", item: i.identifier });
             },
           }}
           open={picking === i.identifier}

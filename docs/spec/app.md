@@ -252,10 +252,12 @@ seen (below).
   an assignment that fails keeps it with its name, which can then not
   be changed, and says that the topic is added: Enter then assigns it
   instead of adding another; "New topic…" again on the same item
-  keeps the name and puts the focus back in the row; the
-  item's topic list and the row's Esc do nothing while its new topic
-  is being added, and the row stays with the item when the item is edited; an
-  assignment ends only its own item's row. A topic is assigned with
+  keeps the row as it is and puts the focus back in it, on another
+  item it starts the row empty there; while an item's new topic is
+  being added, its name can not be changed, and its topic list, its
+  row's Esc and its editing do nothing; the row stays with the item
+  when the item is edited; an assignment ends only its own item's
+  row. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
   it is filed at once and leaves the view, the focus going to its
   neighbour as after a decision; into a topic with readers it
@@ -403,7 +405,7 @@ the demo's stage, its drop and its window frame do not (Lukas,
   its keys, the readers shown and the key T are confirmed by Lukas
   (2026-12-14), the new topic's row (after a failed assignment, while
   it adds, on an edit, on another item's assignment, on "New topic…"
-  again), the focus after an assignment and the readers read with the
+  again, on another item), the focus after an assignment and the readers read with the
   topic as well (2026-12-15). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
