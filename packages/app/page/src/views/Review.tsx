@@ -346,6 +346,12 @@ export function Review() {
   const [byKey, setByKey] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  // The topic a row added whose assignment then failed: Enter assigns
+  // it again instead of adding it a second time.
+  const [made, setMade] = useState<{ item: string; id: string } | null>(null);
+  // An item assigned a topic and its neighbour, which takes the ring
+  // when the item leaves the view, as after a decision.
+  const [after, setAfter] = useState<{ from: string; to: string } | null>(null);
   // The ring shows once the keys are used, not on every visit.
   const [keyed, setKeyed] = useState(false);
   const pod = app.pod;
@@ -373,14 +379,11 @@ export function Review() {
     ...[...byTopic.values()].flat().map((i) => i.identifier),
     ...loose.map((i) => i.identifier),
   ].filter((id) => !leaving.has(id));
-  // An item moved by a topic it is assigned to can leave the view; the
-  // ring then goes to its neighbour, as after a decision.
-  const neighbour = useRef<string | null>(null);
   const current =
     focus !== null && order.includes(focus)
       ? focus
-      : neighbour.current !== null && order.includes(neighbour.current)
-        ? neighbour.current
+      : after !== null && focus === after.from && order.includes(after.to)
+        ? after.to
         : order[0];
 
   // A decision on an item of a review before a first reader: when none
@@ -480,6 +483,14 @@ export function Review() {
         ),
       })),
     );
+    // A row open on the item stays with its new version.
+    const renamed = (id: string | null) =>
+      id === item.identifier ? done.body.identifier : id;
+    setNaming(renamed);
+    setPicking(renamed);
+    setMade((m) =>
+      m?.item === item.identifier ? { ...m, item: done.body.identifier } : m,
+    );
     setEditing(null);
     setFocus(done.body.identifier);
     await app.refresh();
@@ -562,7 +573,9 @@ export function Review() {
 
   const assign = async (item: Item, topic: string) => {
     const at = order.indexOf(item.identifier);
-    neighbour.current = order[at + 1] ?? order[at - 1] ?? null;
+    const next = order[at + 1] ?? order[at - 1];
+    setFocus(item.identifier);
+    setAfter(next === undefined ? null : { from: item.identifier, to: next });
     const done = await app.run("item assign-topic", {
       id: item.identifier,
       topic,
@@ -574,13 +587,16 @@ export function Review() {
     await app.refresh();
   };
   const label = draft.trim();
+  // The topic this row added already is no clash with its own name.
+  const again = made !== null && made.item === naming ? made.id : null;
   const problem = nameProblem(
     label,
-    (pod?.topics ?? []).map((t) => t.identifier),
+    (pod?.topics ?? []).map((t) => t.identifier).filter((t) => t !== again),
   );
   const stopNaming = () => {
     setNaming(null);
     setDraft("");
+    setMade(null);
   };
   // A new topic, named in the card, and the item assigned to it; a
   // second Enter while it runs adds nothing.
@@ -596,11 +612,14 @@ export function Review() {
     adding.current = true;
     try {
       const id = identifierOf(label);
-      const made = await app.run("topic add", {
-        id,
-        ...(label === id ? {} : { label }),
-      });
-      if (!made.ok) return;
+      if (id !== again) {
+        const added = await app.run("topic add", {
+          id,
+          ...(label === id ? {} : { label }),
+        });
+        if (!added.ok) return;
+        setMade({ item: item.identifier, id });
+      }
       await assign(item, id);
     } finally {
       adding.current = false;
@@ -684,7 +703,10 @@ export function Review() {
             icon: c.shared ? Icon.people : Icon.lock,
           }))}
           title="Choose a topic (T)"
-          onChange={(topic) => void assign(i, topic)}
+          onChange={(topic) => {
+            // Not while a new topic is being added for this item.
+            if (!adding.current) void assign(i, topic);
+          }}
           action={{
             label: "New topic…",
             onSelect: () => {

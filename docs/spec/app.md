@@ -249,7 +249,11 @@ seen (below).
   opens a row in the card that takes a name as the Pod view's row does
   and, on Enter, runs `topic add` with it and then `item assign-topic`
   for the new topic; Esc closes the row, as leaving it empty does, and
-  an assignment that fails keeps it with its name. A topic is assigned with
+  an assignment that fails keeps it with its name, and Enter then
+  assigns the topic already added instead of adding it again; the
+  item's topic list does nothing while the new topic is being added,
+  and the row stays with the item when the item is edited. A topic is
+  assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
   it is filed at once and leaves the view, the focus going to its
   neighbour as after a decision; into a topic with readers it
@@ -394,7 +398,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   topic on the list of shared topics without a count is shared with
   "Readers not known", beside the readers known, if any. The dropdown,
   its keys, the readers shown and the key T are confirmed by Lukas
-  (2026-12-14). The
+  (2026-12-14), the new topic's row (after a failed assignment, while
+  it adds, on an edit) and the focus after an assignment as well
+  (2026-12-15). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands
