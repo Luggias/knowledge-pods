@@ -110,8 +110,8 @@ The stand:
 - Community Solid Server serves HTTPS itself with a certificate from
   an authority made for the stand, whose key is deleted once the
   certificate is signed, under the name given in `KP_STAND_HOST` or,
-  without it, the name macOS announces in the local network. Both laptops give Node that authority
-  (`NODE_EXTRA_CA_CERTS`); nothing is installed in a system's store.
+  without it, the name macOS announces in the local network. Both
+  laptops give Node that authority (`NODE_EXTRA_CA_CERTS`); nothing is installed in a system's store.
   This holds for the stand; an authority of one's own as a feature of
   the product is a later step.
 - The prepared accounts (Richard, Jonas, and Lea as a third contact)
@@ -187,8 +187,8 @@ Superseded:
   keychain until one of us signs in again with `kp owner login` and
   starts `kp app`; the Pod is not changed.
 - Whoever takes the Solid server's key from the presenting machine can
-  pose as the stand's Solid server to the second laptop until the
-  certificate ends, 14 days after it was made; the authority's key is
+  pose as the stand's Solid server to the Node processes given the
+  authority (on both laptops) until the certificate ends, 14 days after it was made; the authority's key is
   deleted once the certificate is signed, so no other certificate can
   be made with it.
 

@@ -1518,14 +1518,17 @@ recall(query: "how do we merge", topics: ["work"])
   (Lukas, 2026-11-29, review of the pull request of ADR-0055). The
   memory server reads it on every `recall` and passes the Pods of
   others to the library (built 2026-12-05, PR #236).
-- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as an
-  assumption in task 4.4): the `owner` and `pod` of an `unreachable` entry come
-  from the source list, so they get the bound of an author (2048
+- **Confirmed by Lukas** (2026-12-15; filled in as an assumption in
+  task 4.4): the `owner` and `pod` of an `unreachable` entry come from
+  the source list, so they get the bound of an author (2048
   characters) and only the characters of an IRI, and an entry beyond
   them makes the list unusable (`sources-unusable`), so that no text
-  of a list written by hand reaches the model.
-- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as an
-  assumption in task 4.4): the bounds on what is read from the Pod of someone else
+  of a list written by hand reaches the model. The characters of an
+  IRI are checked since PR #236; the bound of 2048 characters is not
+  built yet (#268).
+- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as
+  an assumption in task 4.4): the bounds on what is read from the Pod
+  of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,
   1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
   of content, 10 tags of 40 characters, 2048 of author, 40 of date);

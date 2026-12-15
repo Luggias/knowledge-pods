@@ -111,8 +111,8 @@ Harness and CLI:
 
 - The prototype and the demo run on Claude Code and Codex connected to
   the MCP server. (Amended by ADR-0062: the prototype runs on them and
-  on the app's chat, which connects to it in the same way.) Both students use these harnesses
-  already.
+  on the app's chat, which connects to it in the same way.) Both
+  students use these harnesses already.
 - A CLI wraps the same core, with the same functions and no second
   implementation, so that evaluation scenarios can be scripted and a
   Pod can be inspected without an LLM. This follows the repository's
