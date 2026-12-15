@@ -1129,8 +1129,9 @@ Current list:
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
-  differs between the web app and the local app (ADR-0009, ADR-0028,
-  #65).
+  differs between the web app and the local app: the local app's part
+  is settled by ADR-0063 (accepted 2026-12-14), the web app's part
+  stays with its later step (ADR-0009, ADR-0028).
 - The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype

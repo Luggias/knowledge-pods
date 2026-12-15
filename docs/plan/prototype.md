@@ -211,8 +211,8 @@ evaluation on 2026-12-14 to work on the product first (PR #209, closed).
 
 Rests on ADR-0062 to ADR-0070, accepted 2026-12-14, and ADR-0071,
 proposed. ADR-0064 replaces the demo stage of ADR-0038; tasks D.1 to
-D.4 above go with `demo/` in a pull request of their own (#265). ADR-0062
-amends ADR-0028 so that the local app is built in parallel with the
+D.4 above go with `demo/` in a pull request of their own (#265).
+ADR-0062 amends ADR-0028 so that the local app is built in parallel with the
 remaining tasks of the core prototype. The code of the tasks below,
 A.8 aside, was merged by PR #236 on 2026-12-06, before the ADRs were
 accepted. A.8 stays blocked by ADR-0071 and its open points (#263;
