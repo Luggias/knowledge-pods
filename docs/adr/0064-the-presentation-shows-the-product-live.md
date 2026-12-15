@@ -109,8 +109,8 @@ The stand:
   folder lies outside the repository.
 - Community Solid Server serves HTTPS itself with a certificate from
   an authority made for the stand, whose key is deleted once the
-  certificate is signed, under the name macOS announces in the local
-  network. Both laptops give Node that authority
+  certificate is signed, under the name given in `KP_STAND_HOST` or,
+  without it, the name macOS announces in the local network. Both laptops give Node that authority
   (`NODE_EXTRA_CA_CERTS`); nothing is installed in a system's store.
   This holds for the stand; an authority of one's own as a feature of
   the product is a later step.

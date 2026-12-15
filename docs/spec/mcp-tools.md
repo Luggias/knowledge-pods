@@ -1505,7 +1505,7 @@ recall(query: "how do we merge", topics: ["work"])
   would let items about that person pass.
 - **Closed by ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
-  #204), decided by both (2026-11-28, #182), not built yet: the memory
+  #204), decided by both (2026-11-28, #182): the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
   with `kp contact add` and removes an entry from when a contact is
@@ -1515,18 +1515,17 @@ recall(query: "how do we merge", topics: ["work"])
   contact's profile at every start). ADR-0055 amends
   ADR-0004, which said "entered by hand"; the format is specification
   1.2, "The source list", and the list is read on every `recall`
-  (Lukas, 2026-11-29, review of the pull request of ADR-0055). Until
-  the memory server's side is built (#97), the library takes the list
-  as an input and the memory server passes none, so `others` stays
-  empty in a harness.
-- **Assumption** (task 4.4, #97, to confirm in the review of its
-  pull request): the `owner` and `pod` of an `unreachable` entry come
+  (Lukas, 2026-11-29, review of the pull request of ADR-0055). The
+  memory server reads it on every `recall` and passes the Pods of
+  others to the library (built 2026-12-05, PR #236).
+- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as an
+  assumption in task 4.4): the `owner` and `pod` of an `unreachable` entry come
   from the source list, so they get the bound of an author (2048
   characters) and only the characters of an IRI, and an entry beyond
   them makes the list unusable (`sources-unusable`), so that no text
   of a list written by hand reaches the model.
-- **Assumption** (task 4.4, #97, to confirm in the review of its pull
-  request): the bounds on what is read from the Pod of someone else
+- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as an
+  assumption in task 4.4): the bounds on what is read from the Pod of someone else
   (10 seconds per Pod, 100 containers, 1000 items per container,
   1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
   of content, 10 tags of 40 characters, 2048 of author, 40 of date);
