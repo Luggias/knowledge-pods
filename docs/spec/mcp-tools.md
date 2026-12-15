@@ -1528,9 +1528,8 @@ recall(query: "how do we merge", topics: ["work"])
   built yet (#268).
 - **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as
   an assumption in task 4.4): the bounds on what is read from the Pod
-  of someone else
-  (10 seconds per Pod, 100 containers, 1000 items per container,
-  1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
+  of someone else (10 seconds per Pod, 100 containers, 1000 items per
+  container, 1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
   of content, 10 tags of 40 characters, 2048 of author, 40 of date);
   the shape of an `unreachable` entry (`owner`, `pod`, `status`), its
   three kinds of status and its sentence; an item of someone else that

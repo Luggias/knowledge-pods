@@ -10,7 +10,7 @@ read_when:
 - Status: accepted
 - Date: 2026-12-05
 - Deciders: Lukas Kapferer
-- Issue: #128 (closed), #149
+- Issue: #128 and #149 (closed)
 
 ## Context and problem statement
 
@@ -107,13 +107,13 @@ The stand:
   machine (ADR-0021), reachable over HTTPS from the second laptop in a
   network of our own with a password, never the venue's. Its data
   folder lies outside the repository.
-- Community Solid Server serves HTTPS itself with a certificate from
-  an authority made for the stand, whose key is deleted once the
+- Community Solid Server serves HTTPS itself with a certificate from an
+  authority made for the stand, whose key is deleted once the
   certificate is signed, under the name given in `KP_STAND_HOST` or,
   without it, the name macOS announces in the local network. Both
-  laptops give Node that authority (`NODE_EXTRA_CA_CERTS`); nothing is installed in a system's store.
-  This holds for the stand; an authority of one's own as a feature of
-  the product is a later step.
+  laptops give Node that authority (`NODE_EXTRA_CA_CERTS`); nothing is
+  installed in a system's store. This holds for the stand; an authority
+  of one's own as a feature of the product is a later step.
 - The prepared accounts (Richard, Jonas, and Lea as a third contact)
   get passwords made at random when the stand is set up, kept in a
   git-ignored file on the presenting machine, never committed and never
@@ -188,9 +188,9 @@ Superseded:
   starts `kp app`; the Pod is not changed.
 - Whoever takes the Solid server's key from the presenting machine can
   pose as the stand's Solid server to the Node processes given the
-  authority (on both laptops) until the certificate ends, 14 days after it was made; the authority's key is
-  deleted once the certificate is signed, so no other certificate can
-  be made with it.
+  authority (on both laptops) until the certificate ends, 14 days after
+  it was made; the authority's key is deleted once the certificate is
+  signed, so no other certificate can be made with it.
 
 ### Later steps
 

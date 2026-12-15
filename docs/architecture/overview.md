@@ -70,17 +70,17 @@ principle is called context boundaries (`docs/glossary.md`).
 | Classification endpoint | An LLM the memory server calls to split, classify and compare; any OpenAI-compatible endpoint the user configures, the documented one a local model through Ollama (ADR-0056) | Nothing | (configured by the user) | Decide where an item goes by itself |
 
 Our components are written in TypeScript on Node.js (ADR-0026), in one
-pnpm workspace (ADR-0075): the libraries `core`, `memory` and `owner-tool`, which
-run in Node and in a browser and receive an authenticated `fetch`, and
-the entry packages `memory-server`, `cli` and `app` (ADR-0062). The memory server does
-not contain the code that writes ACLs (ADR-0027). The entry packages
-sign in through a Node-only package `signin`, the one sign-in module
-of ADR-0008 (ADR-0034). Everything of ours in a Pod lies in
-`/knowledge-pods/`, grouped by who may read it, and the
-paths in these documents (`/memory/...`) are relative to that folder
-(ADR-0035). The command line
-covers memory and every action of the owner tool, permanently; a
-harness reaches memory only through MCP (ADR-0028).
+pnpm workspace (ADR-0075): the libraries `core`, `memory` and
+`owner-tool`, which run in Node and in a browser and receive an
+authenticated `fetch`, and the entry packages `memory-server`, `cli` and
+`app` (ADR-0062). The memory server does not contain the code that
+writes ACLs (ADR-0027). The entry packages sign in through a Node-only
+package `signin`, the one sign-in module of ADR-0008 (ADR-0034).
+Everything of ours in a Pod lies in `/knowledge-pods/`, grouped by who
+may read it, and the paths in these documents (`/memory/...`) are
+relative to that folder (ADR-0035). The command line covers memory and
+every action of the owner tool, permanently; a harness reaches memory
+only through MCP (ADR-0028).
 
 ### After the prototype
 
