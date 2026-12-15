@@ -358,7 +358,8 @@ Its ACL, `<name>.ttl.acl`:
 - It names containers only, no groups and no other readers
   (ADR-0004).
 - A reader's memory server finds it from the owner's Pod and its own
-  agent WebID; the owner's Pod is named in the reader's source list (below, ADR-0055).
+  agent WebID; the owner's Pod is named in the reader's source list
+  (below, ADR-0055).
 - A directory with no container left is deleted, not left empty. An
   agent without grants then gets 403 when signed in and 401 when not,
   since the missing document falls under the owner-only ACL of `<kp>`
