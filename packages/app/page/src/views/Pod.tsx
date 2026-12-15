@@ -14,6 +14,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
 import type { Item, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -69,28 +70,6 @@ function titleOf(content: string): string {
       )
       .find(Boolean) ?? content
   );
-}
-
-/**
- * The identifier a topic's name gives (the rule of `kp topic add`: a to
- * z, 0 to 9 and -, a letter first, at most 40): umlauts spelled out,
- * also when typed as a letter and its dots, accents dropped,
- * everything else a hyphen.
- */
-function identifierOf(name: string): string {
-  return name
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/ß/g, "ss")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^[^a-z]+/, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
 }
 
 const shortDay = (iso: string) =>
@@ -618,16 +597,10 @@ export function PodView() {
   // A new topic: its name, and the identifier the name gives.
   const label = draft.trim();
   const newId = identifierOf(label);
-  const idProblem =
-    label === ""
-      ? null
-      : newId === ""
-        ? "Start the name with a letter"
-        : newId === "private"
-          ? "private is kept for memories no one reads"
-          : topics.some((t) => t.identifier === newId)
-            ? `${newId} exists already`
-            : null;
+  const idProblem = nameProblem(
+    label,
+    topics.map((t) => t.identifier),
+  );
   const stopAdding = () => {
     setAdding(false);
     setDraft("");
