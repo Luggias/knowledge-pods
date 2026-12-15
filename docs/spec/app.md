@@ -249,10 +249,12 @@ seen (below).
   opens a row in the card that takes a name as the Pod view's row does
   and, on Enter, runs `topic add` with it and then `item assign-topic`
   for the new topic; Esc closes the row, as leaving it empty does, and
-  an assignment that fails keeps it with its name, and Enter then
-  assigns the topic already added instead of adding it again; the
-  item's topic list and Esc do nothing while the new topic is being
-  added, and the row stays with the item when the item is edited; an
+  an assignment that fails keeps it with its name, which can then not
+  be changed, and says that the topic is added: Enter then assigns it
+  instead of adding another; "New topic…" again on the same item
+  keeps the name and puts the focus back in the row; the
+  item's topic list and the row's Esc do nothing while its new topic
+  is being added, and the row stays with the item when the item is edited; an
   assignment ends only its own item's row. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
   it is filed at once and leaves the view, the focus going to its
@@ -396,11 +398,13 @@ the demo's stage, its drop and its window frame do not (Lukas,
   groups counted. A reader whose grant is still being added counts:
   `individual` of `topic list` as well as its finished `people`; a
   topic on the list of shared topics without a count is shared with
-  "Readers not known", beside the readers known, if any. The dropdown,
+  "Readers not known", beside the readers known, if any; a screen
+  reader reads these readers with the topic. The dropdown,
   its keys, the readers shown and the key T are confirmed by Lukas
   (2026-12-14), the new topic's row (after a failed assignment, while
-  it adds, on an edit, on another item's assignment) and the focus
-  after an assignment as well (2026-12-15). The
+  it adds, on an edit, on another item's assignment, on "New topic…"
+  again), the focus after an assignment and the readers read with the
+  topic as well (2026-12-15). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

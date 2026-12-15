@@ -4,7 +4,7 @@
 // focus, the place at the edge of the window and the roles; the look is
 // the page's. At the list's foot stand its keys.
 import { Select as Radix } from "radix-ui";
-import { Fragment, useRef, type ReactNode } from "react";
+import { Fragment, useId, useRef, type ReactNode } from "react";
 import { Icon } from "./ui.tsx";
 
 export interface Choice {
@@ -59,6 +59,8 @@ export function Select({
   // The action runs once the list is closed: while it is open, the list
   // keeps the focus, and the action may want it (a field to type in).
   const acted = useRef(false);
+  // A screen reader reads the label of a choice; the hint is tied to it.
+  const hints = useId();
   const groups: [string | undefined, Choice[]][] = [];
   for (const c of choices) {
     const last = groups[groups.length - 1];
@@ -66,7 +68,14 @@ export function Select({
     else groups.push([c.group, [c]]);
   }
   const item = (c: Choice) => (
-    <Radix.Item className="sopt" value={c.value} key={c.value}>
+    <Radix.Item
+      className="sopt"
+      value={c.value}
+      key={c.value}
+      {...(c.hint === undefined
+        ? {}
+        : { "aria-describedby": `${hints}-${c.value}` })}
+    >
       {c.icon}
       {/* Radix drops a class on ItemText: the space is taken around it. */}
       <span className="stext">
@@ -74,7 +83,11 @@ export function Select({
           <span className="sval">{c.label}</span>
         </Radix.ItemText>
       </span>
-      {c.hint !== undefined && <span className="shint">{c.hint}</span>}
+      {c.hint !== undefined && (
+        <span className="shint" id={`${hints}-${c.value}`}>
+          {c.hint}
+        </span>
+      )}
       <Radix.ItemIndicator className="scheck">{Icon.check}</Radix.ItemIndicator>
     </Radix.Item>
   );

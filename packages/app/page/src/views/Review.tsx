@@ -605,6 +605,9 @@ export function Review() {
   // A new topic, named in the card, and the item assigned to it; a
   // second Enter while it runs adds nothing. Holds the item it runs for.
   const adding = useRef<string | null>(null);
+  // The row's field, focused again when "New topic…" is chosen for the
+  // item whose row is open already (the field then stays mounted).
+  const nameField = useRef<HTMLInputElement>(null);
   const addTopic = async (item: Item) => {
     if (
       label === "" ||
@@ -670,9 +673,13 @@ export function Review() {
             <span className="ntag">{Icon.tag}</span>
             <span className="nfields">
               <input
+                ref={nameField}
                 aria-label="Name of the new topic"
                 placeholder="Name of the new topic"
                 autoFocus
+                // A topic added already keeps its name: a new one would
+                // add a second topic.
+                readOnly={again !== null}
                 value={draft}
                 onChange={(e) => {
                   setDraft(e.target.value);
@@ -680,7 +687,7 @@ export function Review() {
                 onKeyDown={(e) => {
                   // Not while the topic is being added: it is assigned
                   // anyway, so the row stays until it is done.
-                  if (e.key === "Escape" && adding.current === null)
+                  if (e.key === "Escape" && adding.current !== i.identifier)
                     stopNaming();
                 }}
                 onBlur={() => {
@@ -693,7 +700,9 @@ export function Review() {
               >
                 {label === ""
                   ? "Enter to add, Esc to cancel"
-                  : (problem ?? identifierOf(label))}
+                  : again !== null
+                    ? `${again} is added; Enter assigns it, Esc cancels`
+                    : (problem ?? identifierOf(label))}
               </span>
             </span>
           </form>
@@ -717,8 +726,10 @@ export function Review() {
           action={{
             label: "New topic…",
             onSelect: () => {
-              // Again on the same item: the name typed so far stays.
-              if (naming !== i.identifier) setDraft("");
+              // Again on the same item: the name typed so far stays,
+              // and the field takes the focus back.
+              if (naming === i.identifier) nameField.current?.focus();
+              else setDraft("");
               setNaming(i.identifier);
             },
           }}
