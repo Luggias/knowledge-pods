@@ -530,8 +530,8 @@ classifier's output, which may repeat the content.
 
 The placeholder classifier of task 3.2 never answers, so every call
 of `remember` with it holds back its whole content as one fact
-(ADR-0014; ADR-0038, superseded by ADR-0064). Since task 5.2 neither the memory server nor
-the demo's preparation passes it.
+(ADR-0014; ADR-0038, superseded by ADR-0064). Since task 5.2 neither
+the memory server nor the demo's preparation passes it.
 
 ### The call of a model (task 5.2, ADR-0056)
 
@@ -1529,8 +1529,9 @@ recall(query: "how do we merge", topics: ["work"])
 - **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as
   an assumption in task 4.4): the bounds on what is read from the Pod
   of someone else (10 seconds per Pod, 100 containers, 1000 items per
-  container, 1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
-  of content, 10 tags of 40 characters, 2048 of author, 40 of date);
+  container, 1,000,000 bytes per answer and 10,000,000 per Pod, 8000
+  characters of content, 10 tags of 40 characters, 2048 of author, 40
+  of date);
   the shape of an `unreachable` entry (`owner`, `pod`, `status`), its
   three kinds of status and its sentence; an item of someone else that
   is invalid or held back is left out without a warning; the items of

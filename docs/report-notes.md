@@ -1140,6 +1140,8 @@ Current list:
   prototype is built by 2026-12-08 (ADR-0064); the project film also
   showed teams and a role choice, which come with task 5.6 and after
   the prototype.
+- The evaluation (tasks 5.4a to 5.4f, #198) is paused: Lukas paused
+  it on 2026-12-14 to work on the product first (PR #209, closed).
 
 Remove an entry when the point is decided.
 
