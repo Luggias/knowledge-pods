@@ -1,0 +1,16 @@
+{
+  "name": "@knowledge-pods/test",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@knowledge-pods/app": "workspace:*",
+    "@knowledge-pods/memory-server": "workspace:*",
+    "@knowledge-pods/owner-tool": "workspace:*",
+    "@knowledge-pods/signin": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@playwright/test": "1.65.2",
+    "@solid/community-server": "7.3.0",
+    "zod": "4.6.7"
+  }
+}

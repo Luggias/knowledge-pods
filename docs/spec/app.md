@@ -248,9 +248,19 @@ seen (below).
   topics (a dropdown, below), which ends with "New topic…": that
   opens a row in the card that takes a name as the Pod view's row does
   and, on Enter, runs `topic add` with it and then `item assign-topic`
-  for the new topic; Esc closes the row, as leaving it empty does. A topic is assigned with
+  for the new topic; Esc closes the row, as leaving it empty does, and
+  an assignment that fails keeps it with its name, which can then not
+  be changed, and says that the topic is added: Enter then assigns it
+  instead of adding another; "New topic…" again on the same item
+  keeps the row as it is and puts the focus back in it, on another
+  item it starts the row empty there; while an item's new topic is
+  being added, its name can not be changed, and its topic list, its
+  row's Esc and its editing do nothing; the row stays with the item
+  when the item is edited; an assignment ends only its own item's
+  row. A topic is assigned with
   `item assign-topic` and `move-if-unread`: into a topic nobody reads
-  it is filed at once and leaves the view; into a topic with readers it
+  it is filed at once and leaves the view, the focus going to its
+  neighbour as after a decision; into a topic with readers it
   waits there, with the readers shown, for Include or Keep private.
   Keys: up and down (or J and K) move, I includes, P keeps private, E
   edits, T opens the topic list of an item without a topic (closed,
@@ -303,9 +313,21 @@ seen (below).
   add`, `privacy ask remove` and `privacy threshold`; a file that is
   not valid is shown with what is wrong and not written (ADR-0024).
   "Always ask" is a switch per topic with its readers. The threshold
-  is a slider from 0.05 to 0.95 over a histogram of the confidences of the person's
-  items, with how many fall below it; it is written 600 ms after the
-  slider stops. privacy.md is shown as its four sections; a click on
+  is a slider from 0.05 to 0.95 over the confidences of the person's
+  items: a dot per item at its confidence, stacked by percent (an item
+  below 0.05 or above 0.95 at that end of the slider; a high stack
+  stands closer so that it stays in its box), and from 8 items on a
+  smoothed curve over the slider, behind the dots. The curve is a
+  kernel density (a Gaussian kernel of Silverman's width, held between
+  0.03 and 0.06 because the rule assumes one hill and would smooth two
+  groups into one; mirrored at 0 and 1 so that no item counts
+  outside), not a
+  fitted normal distribution: the confidences a model gives are bounded
+  and gather near the top, and the curve shows them as they are (the
+  curve and these details confirmed by Lukas, 2026-12-14). What
+  lies below the threshold has the warm colour; under the slider, how
+  many items fall below it. It is written 600 ms after the slider
+  stops. privacy.md is shown as its four sections; a click on
   one opens the Markdown editor of the Pod view at that section, and
   saving runs `privacy edit` with the whole file. A guide explains
   what the file is, why it matters, what goes in each section, how to
@@ -382,7 +404,13 @@ the demo's stage, its drop and its window frame do not (Lukas,
   groups counted. A reader whose grant is still being added counts:
   `individual` of `topic list` as well as its finished `people`; a
   topic on the list of shared topics without a count is shared with
-  "Readers not known". The
+  "Readers not known", beside the readers known, if any; a screen
+  reader reads these readers with the topic. The dropdown,
+  its keys, the readers shown and the key T are confirmed by Lukas
+  (2026-12-14), the new topic's row (after a failed assignment, while
+  it adds, on an edit, on another item's assignment, on "New topic…"
+  again, on another item), the focus after an assignment and the readers read with the
+  topic as well (2026-12-15). The
   view's own keys do nothing while a dropdown or its list has the
   focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands

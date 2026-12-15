@@ -1,6 +1,6 @@
 // Prepares the demo's Pods for a run (task D.3; ADR-0051, "How the demo
 // runs" in the specification "Demo and interface design"). It runs only
-// against the local Solid server (`npm run solid` at the root), signed
+// against the local Solid server (`pnpm run solid` at the root), signed
 // in with the demo's test accounts, and can run again before every run:
 //
 // 1. the people of seed.json exist (`seed`);
@@ -69,9 +69,16 @@ export const documentedClassification = {
 
 // The classifier of the documented setup, with a fetch without any
 // session, as the memory server builds it: the endpoint never sees a
-// Solid token.
+// Solid token. A call without an answer says so, so that a reset with
+// Ollama stopped does not read as a classification.
 const documentedClassifier = (): Classifier =>
-  modelClassifier({ ...documentedClassification, fetch: globalThis.fetch });
+  modelClassifier({
+    ...documentedClassification,
+    fetch: globalThis.fetch,
+    log: (line) => {
+      console.warn(line);
+    },
+  });
 
 // The check before a write (task 5.3) without a model: every memory
 // here goes into a Pod whose items were just removed, or is meant to be
