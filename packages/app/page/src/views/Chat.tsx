@@ -443,9 +443,12 @@ export function Chat() {
               name: event.data.name,
               arguments: event.data.arguments,
             };
+            // A call that failed is not kept for the history: the model
+            // would read it as made and not try again.
+            const failed = event.data.isError;
             update((e) => {
               e.chips.push(...chips);
-              e.calls.push(call);
+              if (!failed) e.calls.push(call);
             });
           } else if (event.event === "delta")
             update((e) => {
