@@ -10,7 +10,9 @@ read_when:
 
 > **Status:** collects what ADR-0001 to ADR-0019
 > decide and accept about protection. It adds no decision. Where it names
-> a gap that no ADR covers, it marks it as an open point.
+> a gap that no ADR covers, it marks it as an open point. A row that
+> names a proposed ADR, such as ADR-0057, says so; what rests on it can
+> still change.
 
 ## What is protected
 

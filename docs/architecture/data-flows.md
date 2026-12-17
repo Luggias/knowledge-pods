@@ -11,6 +11,8 @@ read_when:
 > accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > ADR-0054 (the sharing record) is named where it applies;
+> ADR-0057 (a first reader in doubt) is proposed and named where it
+> applies;
 > ADR-0074 (the check before a write also compares with items that
 > wait) is proposed;
 > what rests on them can still change. Each flow names the ADR that

@@ -731,7 +731,7 @@ levels, worked out in ADR-0006:
   that the review again had done two things on the side, putting a
   topic that fell off the list back on it and removing source
   addresses (ADR-0030); Lukas chose to keep both as explicit steps of
-  the completion, and confirmed the rules the author had derived.
+  the completion, and confirmed the rules an agent had derived.
   Until then, #192 carried the fail-closed rule as a deviation both
   students accepted. The completion rests on two rules that were
   implicit before (the ACL only after every decision; the last step

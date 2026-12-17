@@ -106,15 +106,14 @@ lets items that nobody held back reach a later reader unseen.
   no further than ADR-0014's Limit says that only the memory server's
   code keeps an agent from writing into a topic with readers. There is
   no review not finished for such a grant.
-- For a grant handled as a first reader, "the ACL grants the contact"
-  is decided per address. Where the ACL grants the contact's WebID or
-  any agent of the grant, that address may already read: before
-  anything else for this grant, and before the review asks anything,
-  the run enters the topic in the list, reads it back and runs the last
-  step. Such a
-  grant is completed as above only when the ACL grants the WebID and
-  every agent of the grant; one whose ACL grants only some of them is
-  an addition not finished, completed only by `kp share add`
+- For a grant handled as a first reader, "the ACL grants the contact" is
+  decided per address. Where the ACL grants the contact's WebID or any
+  agent of the grant, that address may already read: before anything
+  else for this grant, and before the review asks anything, the run
+  enters the topic in the list, reads it back and runs the last step.
+  Such a grant is completed as above only when the ACL grants the WebID
+  and every agent of the grant; one whose ACL grants only some of them
+  is an addition not finished, completed only by `kp share add`
   (ADR-0054), with the review where the rule above makes it a first
   reader. For a grant that is not handled as a first reader, ADR-0054's
   rule on completing a grant stays as decided.
@@ -139,18 +138,17 @@ and the sentence after the steps:
 > again at step 1 (ADR-0009).
 
 They now read: step 6 selects as step 2 does and moves every such item
-to `/memory/private/` as waiting, without asking, and reports them,
-and removes `prov:wasDerivedFrom` from every item that stays in the
-topic, earlier versions included (ADR-0030); an interrupted individual
-grant (ADR-0054) handled as a first reader whose ACL grants neither the
+to `/memory/private/` as waiting, without asking, and reports them, and
+removes `prov:wasDerivedFrom` from every item that stays in the topic,
+earlier versions included (ADR-0030); an interrupted individual grant
+(ADR-0054) handled as a first reader whose ACL grants neither the
 contact's WebID nor any agent of the grant yet starts again at step 1
-when the owner runs `kp share add` again; one whose ACL grants the
-WebID and every agent of the grant is completed as this ADR says, and
-one whose ACL grants only some of them is an addition not finished,
-completed by `kp share add`; a group grant that
-was interrupted and is completed on a later run starts again at step 1
-(ADR-0009), and how it counts as a first reader follows with task 5.6
-(#139).
+when the owner runs `kp share add` again; one whose ACL grants the WebID
+and every agent of the grant is completed as this ADR says, and one
+whose ACL grants only some of them is an addition not finished,
+completed by `kp share add`; a group grant that was interrupted and is
+completed on a later run starts again at step 1 (ADR-0009), and how it
+counts as a first reader follows with task 5.6 (#139).
 
 Amendment of ADR-0054. This ADR replaces three passages under
 "Decision outcome". In the rule on a grant in state `adding`:
@@ -229,12 +227,11 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 ### Limits
 
 - A review that runs only out of doubt and stops after its ACL write is
-  completed as an addition by a run that finds the topic on the list
-  and another grant read: the completion's entry of the topic in the
-  list, the last step and the removal of source addresses do not run
-  again for it. What arrived in that
-  window, the other reader already reads, so this is no worse than
-  ADR-0054.
+  completed as an addition by a run that finds the topic on the list and
+  another grant read: the completion's entry of the topic in the list,
+  the last step and the removal of source addresses do not run again for
+  it. What arrived in that window, the other reader already reads, so
+  this is no worse than ADR-0054.
 - Where a step of the completion (the list, the last step, the source
   addresses) fails and taking the contact out of the ACL fails as well
   (`withdraw-failed`, specification 1.5), the contact may read what was
@@ -260,8 +257,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   contact is taken out of the ACL again (Decision outcome).
 - The rule that rules out a first reader counts only individual grants
   in the sharing record. A topic read only through a group (task 5.6)
-  has
-  none, so every individual grant of it is handled as a first reader
+  has none, so every individual grant of it is handled as a first reader
   and the review runs; how a group grant counts follows with task 5.6
   (#139).
 
@@ -278,12 +274,13 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   branch of `completeStopped` where only some addresses of the grant
   read, which checks only whether the grant is a first reader and not
   the rule for a grant already `adding` whose WebID the ACL does not
-  grant; in `shareAdd`, where an address of the grant reads already, the
-  removal of source addresses before the review asks (today it only
-  moves what arrived), and the withdrawal when the list cannot be
-  written; and tests that the ACL is written only after every listed
-  item is decided and that the last step selects as the second does.
-  Condition: this ADR accepted.
+  grant; in `shareAdd`, the review again where it can ask for a first
+  reader whose ACL grants the WebID and every agent of the grant, and,
+  where an address of the grant reads already, the removal of source
+  addresses before the review asks (today it only moves what arrived),
+  and the withdrawal when the list cannot be written; and tests that the
+  ACL is written only after every listed item is decided and that the
+  last step selects as the second does. Condition: this ADR accepted.
 - `docs/architecture/data-flows.md` ("Sharing a topic") describes
   ADR-0054's completion until then; it follows with the same change
   (#205). Condition: this ADR accepted.
@@ -294,8 +291,8 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 - Good: no review not finished and no command that asks nothing,
   except for a grant whose ACL grants only some of its addresses; the
-  branch of `shareAdd` that stops without a terminal and the reporting
-  of `review-unfinished` in `completeStopped` go.
+  review again in `shareAdd`, its stop without a terminal and the
+  reporting of `review-unfinished` in `completeStopped` go.
 - Good: invariant 6 of specification 1.2 is no longer broken by a
   review not finished.
 - Bad: rests on two rules that were implicit until now (the ACL only
