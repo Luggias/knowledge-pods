@@ -31,6 +31,7 @@ interface Entry {
 // no space, so the topic is what follows the first one.
 const topicKey = (owner: string, topic: string) => `${owner} ${topic}`;
 const topicOfKey = (key: string) => key.slice(key.indexOf(" ") + 1);
+const ownerOfKey = (key: string) => key.slice(0, key.indexOf(" "));
 // A memory is its owner's as well: two Pods may hold an item with the
 // same identifier, and choosing one must not choose the other.
 const memKey = ({ owner, e }: Entry) => `${owner} ${e.item.identifier}`;
@@ -56,8 +57,16 @@ export function Shared() {
     picked !== null && app.shared.some((p) => p.owner === picked)
       ? picked
       : null;
-  const [topic, setTopic] = useState<string | null>(null);
-  const [mem, setMem] = useState<string | null>(null);
+  const [pickedTopic, setTopic] = useState<string | null>(null);
+  const [pickedMem, setMem] = useState<string | null>(null);
+  // Nor are a topic and a memory of such an owner (the keys of both
+  // begin with the owner); a search that hides them keeps them chosen.
+  const held = (key: string | null) =>
+    key !== null && app.shared.some((p) => p.owner === ownerOfKey(key))
+      ? key
+      : null;
+  const topic = held(pickedTopic);
+  const mem = held(pickedMem);
   const [col, setCol] = useState(0);
   const [q, setQ] = useState("");
   const [widths, setWidths] = useState<[number, number, number]>([
@@ -127,7 +136,9 @@ export function Shared() {
     topic === null
       ? ofWho
       : ofWho.filter((x) => topicKey(x.owner, x.e.topic) === topic);
-  const one = memories.find((x) => memKey(x) === mem);
+  // The open memory stays open while a search hides its row, as in the
+  // Pod view: the search narrows the second and third columns only.
+  const one = every.find((x) => memKey(x) === mem);
   const count = (owner: string) =>
     every.filter((x) => x.owner === owner).length;
   const fresh = (owner: string) =>
