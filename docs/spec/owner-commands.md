@@ -679,15 +679,18 @@ items of the topic that were released while the review named other
 readers, for example "3 items were released while the review named
 amelia". For each the owner chooses "stays released" or "keep
 private", which moves it to `/memory/private/` as declined (step 3).
-A release covers the topic (ADR-0014), so an item the owner leaves,
-or a run that stops before the answers, keeps its release; the list
-only offers the owner a second look (Lukas, 2026-11-25). Without a
-terminal it names the items and goes on; `kp item keep-private`
-declines one. A run that stops after the owner answered keep private,
-before the item left the topic, names the items not kept private and
-takes the reader's grant out of the sharing record again, so that the
-next run takes the reader as new and offers the look again before the
-ACL grants them (Lukas, 2026-12-18).
+A release covers the topic (ADR-0014), so an item the owner leaves
+keeps its release; the list only offers the owner a second look
+(Lukas, 2026-11-25). Without a terminal it names the items and goes
+on; `kp item keep-private` declines one. The reader's grant carries
+the mark "second look owed" from the record write that enters it
+until the look is done (ADR-0077): every item kept private has left
+the topic, the look found nothing released, or it ran without a
+terminal. A run that stops before that, before or after the answers,
+keeps the mark, and the next `kp share add` for the contact offers the
+look again before the ACL grants them, also when the topic's first
+reader was granted in between. A stop after the answers names the
+items not kept private yet.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 

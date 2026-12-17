@@ -419,6 +419,11 @@ owner's Pod (ADR-0007).
   topic's ACL grants or is about to grant, a replaced default agent
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
+- `kp:secondLookOwed true` (an `xsd:boolean`) marks a grant `kp:adding`
+  whose reader joined a review not finished and still owes the owner
+  the second look (ADR-0077; specification 1.5, "A review that
+  stopped"); absent otherwise. A grant in another state, or with any
+  other value, makes the record invalid.
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet; no agent reads it. It
   names readers, which the list of shared topics never does
@@ -581,7 +586,7 @@ owner's agents read from. The memory server reads it on every
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
-| `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
+| `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact, a `kp:secondLookOwed` not as above) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
 
 ## Open points
 
