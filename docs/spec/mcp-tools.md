@@ -1328,7 +1328,7 @@ recall(query: "how do we merge", topics: ["work"])
     which ADR-0048 does not do for Solid either), written as
     `redirect: "manual"`, where a redirect answers with a status other
     than 200 (Lukas, 2026-12-05: one form for every request outside
-    `core`, as the lint rule proposed in #141 asks; alternative:
+    `core`, as the lint rule of ADR-0061 asks; alternative:
     `redirect: "error"`, which that rule would have to allow as a
     second form), 120 seconds per call
     (alternatives: 60 seconds, which the content of 4935 characters
