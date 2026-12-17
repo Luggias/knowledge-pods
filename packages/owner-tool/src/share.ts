@@ -123,9 +123,11 @@ export type ShareAddResult =
       keptPrivate: number;
       /** Items that arrived during the review, moved away (step 6). */
       movedAway: number;
+      /** Items the second look named that keep their release. */
+      stayReleased?: string[];
     }
   /** Items need the owner's decision; the review waits for it. */
-  | { status: "decision-needed"; items: string[] }
+  | { status: "decision-needed"; items: string[]; stayReleased?: string[] }
   | ShareStop;
 
 export type ShareRemoveResult =
@@ -971,7 +973,7 @@ async function secondLook(
   target: ShareTarget & ReviewQuestions,
   readers: string[],
   known: boolean,
-  result: { keptPrivate: number },
+  result: { keptPrivate: number; stayReleased?: string[] },
 ): Promise<ShareStop | null> {
   if (target.recheck === undefined) return null;
   const found = await itemsOf(fetchFn, target.kp, target.topic);
@@ -1002,6 +1004,12 @@ async function secondLook(
       };
     result.keptPrivate += 1;
   }
+  // Named in the answer too, for a caller that shows no reports.
+  result.stayReleased = released
+    .filter((s) => answers[s.item.identifier] !== "keep-private")
+    .map((s) => s.item.identifier)
+    .sort();
+  if (result.stayReleased.length === 0) delete result.stayReleased;
   return null;
 }
 
@@ -1105,7 +1113,12 @@ export async function shareAdd(
   target: ShareTarget & ReviewQuestions,
 ): Promise<ShareAddResult> {
   checkTarget(target);
-  const result = { released: 0, keptPrivate: 0, movedAway: 0 };
+  const result: {
+    released: number;
+    keptPrivate: number;
+    movedAway: number;
+    stayReleased?: string[];
+  } = { released: 0, keptPrivate: 0, movedAway: 0 };
 
   const before = await aclState(fetchFn, target);
   if ("status" in before) return before;
@@ -1155,11 +1168,12 @@ export async function shareAdd(
         counted < all.filter((g) => g.topic === target.topic).length);
     unnamed = own === undefined || short;
     known = own === undefined && counted !== undefined && !short;
-    // A reader who joins a review not finished owes the owner the second
-    // look; the mark enters with the grant, before anything is asked
-    // (ADR-0077).
+    // A reader who joins a review not finished (the topic's ACL grants
+    // nobody yet) owes the owner the second look; the mark enters with
+    // the grant, before anything is asked (ADR-0077).
     const owes =
       unnamed &&
+      isNobody(before) &&
       all.some(
         (g) =>
           g.topic === target.topic &&
@@ -1202,7 +1216,7 @@ export async function shareAdd(
         return all;
       }
       return all.map((g) =>
-        g === own ? { ...g, agents, state: "adding" as const } : g,
+        g === own ? mark({ ...g, agents, state: "adding" as const }) : g,
       );
     }
     return all.map((g) => (g === own ? mark({ ...g, agents }) : g));
@@ -1301,7 +1315,13 @@ export async function shareAdd(
     }
     if (firstReader) {
       const reviewed = await review(fetchFn, target, readers, result);
-      if (reviewed !== null) return reviewed;
+      // The look is done and its mark gone: what it left released is
+      // named in this answer, since no later run names it again.
+      if (reviewed !== null)
+        return reviewed.status === "decision-needed" &&
+          result.stayReleased !== undefined
+          ? { ...reviewed, stayReleased: result.stayReleased }
+          : reviewed;
     }
 
     // Step 3: the ACL grants the contact's WebID and agents.

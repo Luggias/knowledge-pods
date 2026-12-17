@@ -2817,8 +2817,9 @@ test("kp share add without a terminal, continuing a review with another reader, 
   const { released, open } = await reviewStoppedForAmelia(h);
 
   expect(await run(shareBob, h.deps)).toBe(2);
+  // The answer names them too, for a caller that shows no reports.
   expect(lastJson(h)).toMatchObject({
-    error: { code: "decision-needed", items: [open] },
+    error: { code: "decision-needed", items: [open], stayReleased: [released] },
   });
   const said = h.err.join("\n");
   expect(said).toContain("1 item was released while the review named amelia:");

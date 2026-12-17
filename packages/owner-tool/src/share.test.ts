@@ -2272,10 +2272,15 @@ test("an item left on the second look, or no answer at all, keeps its release, a
     return Promise.resolve({});
   };
 
-  // Stops again on the open item: the look was offered and left.
+  // Stops again on the open item: the look was offered and left, and
+  // the answer names the item that keeps its release.
   expect(
     await shareAdd(sessions.owner.fetch, { ...target(kp, bob), recheck }),
-  ).toEqual({ status: "decision-needed", items: [open] });
+  ).toEqual({
+    status: "decision-needed",
+    items: [open],
+    stayReleased: [released],
+  });
   // The look was done, so a run for him again offers no second look.
   expect(
     await shareAdd(sessions.owner.fetch, {
@@ -2655,6 +2660,61 @@ test("a new reader whose topic entry already misses another reader gets the look
       known: false,
     },
   ]);
+});
+
+// A contact without an account: the ACL names a WebID, the server does
+// not check that it exists.
+const carol = { person: "https://carol.example/profile/card#me", agents: [] };
+
+test("a later reader's addition that stopped before its ACL write leaves no second look for the next reader", async () => {
+  const kp = await appFolder();
+  const read = await item(kp, "food", {
+    sensitivity: "high",
+    content: "Released for amelia.",
+  });
+  await shareAdd(sessions.owner.fetch, {
+    ...target(kp),
+    decide: () => Promise.resolve({ [read]: "release" as const }),
+  });
+  // Bob's run stops before the ACL names him: no review was open.
+  expect(
+    await shareAdd(
+      stoppingAt(sessions.owner.fetch, put("memory/food/.acl")()),
+      target(kp, bob),
+    ),
+  ).toMatchObject({ status: "stopped" });
+  let looks = 0;
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, carol),
+      recheck: () => {
+        looks += 1;
+        return Promise.resolve({});
+      },
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(looks).toBe(0);
+  expect(
+    (await grantsOf(kp)).find((g) => g.person === carol.person),
+  ).not.toHaveProperty("secondLookOwed");
+});
+
+test("the items the second look leaves released are in the answer, also when the review then waits", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+
+  // Without a terminal nothing is answered: the item keeps its release.
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      recheck: noQuestions,
+    }),
+  ).toEqual({
+    status: "decision-needed",
+    items: [open],
+    stayReleased: [released],
+  });
 });
 
 test("an addition to a topic another reader reads offers no second look", async () => {

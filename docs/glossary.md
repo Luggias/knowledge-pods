@@ -43,7 +43,7 @@ Terms are in alphabetical order.
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |
 | Role view | A document in the owner's Pod, one per contact, that shows that contact which role agents exist | ADR-0007 |
-| Second look | When a review before the first reader that stopped goes on with a reader it did not name, the owner's look at the items released while it named others: each stays released or is kept private. The reader's grant owes it, marked in the sharing record, until it is done (ADR-0077, proposed) | ADR-0077 |
+| Second look | When a review before the first reader that stopped goes on with a reader it did not name, the owner's look at the items released while it named others: each stays released or is kept private. The reader's grant owes it, marked in the sharing record, until it is done (ADR-0077, proposed) | Specification 1.5, ADR-0077 |
 | Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent; in the app, one run of the chat's memory server, from its start to its stop or restart (ADR-0062) | ADR-0005, ADR-0062 |
 | Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing, and for a grant adding whether it owes the second look (ADR-0077, proposed). The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |

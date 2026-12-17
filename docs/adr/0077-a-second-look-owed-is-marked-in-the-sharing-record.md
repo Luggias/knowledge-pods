@@ -70,8 +70,10 @@ sharing record and an amendment of ADR-0054.
   the run that enters it, or adds agents to it, would offer the second
   look of specification 1.5: the grant is new to the record, or the
   topic's entry counts fewer grants than the record or does not know
-  its readers, while another grant of the topic is `adding` and its
-  contact is not granted by the ACL yet. The mark is written in the
+  its readers, while the topic's ACL grants nobody but the owner and
+  the owner's agents (a review before the first reader not finished)
+  and another grant of the topic is `adding` and its contact is not
+  granted by the ACL yet. The mark is written in the
   same conditional write of the record that enters the grant, before
   the topic's entry and before anything is asked.
 - While a grant carries the mark, `kp share add` for that topic and
@@ -108,8 +110,9 @@ here (`docs/agents/adr-workflow.md`, rule 7).
 ### Consequences
 
 - Good: a keep private on the second look holds at every stop, also
-  a stop before the owner answers: the next `kp share add` for the
-  contact asks again before the ACL grants them.
+  a stop before the owner answers: as long as the grant stays in the
+  record, the next `kp share add` for the contact asks again before
+  the ACL grants them.
 - Good: the look survives the earlier reader's review finishing in
   between, since the mark belongs to the new reader's grant, not to
   whether the topic still has no reader.
@@ -128,7 +131,16 @@ here (`docs/agents/adr-workflow.md`, rule 7).
   away only what arrived in between.
 - Without a terminal the look names the items and clears the mark; the
   items keep their release, as specification 1.5 says, until the owner
-  runs `kp item keep-private`.
+  runs `kp item keep-private`. The app shows no reports: the answer of
+  `share add` names the items, and the page does not show them yet
+  (#272).
+- A removal or a cancel of the grant before the look is done takes the
+  mark with it. A keep private that did not finish is then not asked
+  again when the contact is given the topic later, unless that is
+  again a review not finished; the stop says so, and `kp item
+  keep-private` declines the items at once.
+- A sharing record that is lost or deleted while no ACL grants anyone
+  loses its marks with its grants.
 - Two devices of one owner changing access at once stay outside this,
   as ADR-0054 and ADR-0044 say; conditional writes narrow it.
 

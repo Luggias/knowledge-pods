@@ -31,7 +31,8 @@ and ADR-0070 (`kp item edit`, which amends ADR-0016), accepted
 2026-12-14.
 
 Proposed, not accepted: ADR-0073 (`kp contact add` writes the handle
-into the source list). Every row and sentence that rests on it says
+into the source list) and ADR-0077 (a second look owed is marked in
+the sharing record). Every row and sentence that rests on them says
 that it is proposed, and holds only once that ADR is accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
@@ -682,15 +683,18 @@ private", which moves it to `/memory/private/` as declined (step 3).
 A release covers the topic (ADR-0014), so an item the owner leaves
 keeps its release; the list only offers the owner a second look
 (Lukas, 2026-11-25). Without a terminal it names the items and goes
-on; `kp item keep-private` declines one. The reader's grant carries
+on; `kp item keep-private` declines one. With `--json` the answer
+names the items that keep their release in `stayReleased`, also when
+the review then waits (`decision-needed`). The reader's grant carries
 the mark "second look owed" from the record write that enters it
-until the look is done (ADR-0077): every item kept private has left
+until the look is done (ADR-0077, proposed): every item kept private has left
 the topic, the look found nothing released, or it ran without a
 terminal. A run that stops before that, before or after the answers,
 keeps the mark, and the next `kp share add` for the contact offers the
 look again before the ACL grants them, also when the topic's first
 reader was granted in between. A stop after the answers names the
-items not kept private yet.
+items not kept private yet; a removal of the contact before the look
+is done takes the mark with it.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 

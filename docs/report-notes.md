@@ -1084,7 +1084,8 @@ levels, worked out in ADR-0006:
   ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
   ADR-0028 and ADR-0039 carry a note.
 - A second look owed is marked in the sharing record (ADR-0077,
-  proposed 2026-12-18, decided by Lukas): agent reviews of #219 found
+  proposed 2026-12-18; Lukas chose the option, acceptance follows):
+  agent reviews of #219 found
   that a run stopping after the owner answered keep private on the
   second look (specification 1.5) left nothing that recorded the
   answer, so the next run granted the new reader an item the owner had
@@ -1095,8 +1096,10 @@ levels, worked out in ADR-0006:
   report: only a mark written before the owner is asked survives every
   stop; anything written after the answer can be the write that stops.
   Weighed and rejected: the grant out of the record, the declined copy
-  as the mark, only the error message, asking before the entry. Limit:
-  the mark protects only while the ACL does not grant the contact.
+  as the mark, only the error message, asking before the entry. Limits:
+  the mark protects only while the ACL does not grant the contact and
+  the grant stays in the record; the app does not show the look yet
+  (#272).
 
 ## Rejected alternatives worth a sentence
 

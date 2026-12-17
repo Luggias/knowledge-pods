@@ -156,6 +156,12 @@ Actions:
   `share cancel`: a review the person does not want to finish ends
   from the command line with `kp share cancel`, or stays, with the
   topic unshared.
+- The second look of `share add` (specification 1.5, "A review that
+  stopped"; ADR-0077, proposed) runs in the app as without a terminal:
+  the items keep their release, and the answer names them in
+  `stayReleased`. The page does not show them yet (#272); until it
+  does, the person sees them with `kp share add` on the command line
+  or `kp item list`.
 - The commands the app offers in the prototype: `topic add`, `topic
   rename`, `topic remove`, `privacy ask add`, `contact add`, `contact
   remove`, `share add`, `share remove`, `item release`,

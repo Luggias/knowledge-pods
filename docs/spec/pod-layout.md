@@ -23,7 +23,8 @@ topic), ADR-0044 (the reading groups in the list of shared topics),
 ADR-0054 (a sharing record for individual grants), all accepted; and
 ADR-0055 (the Pods of others in a source list), accepted 2026-12-05.
 Proposed, not accepted: ADR-0073 (the handle in the source list,
-`kp:sourceHandle`).
+`kp:sourceHandle`) and ADR-0077 (a second look owed,
+`kp:secondLookOwed`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -419,7 +420,7 @@ owner's Pod (ADR-0007).
   topic's ACL grants or is about to grant, a replaced default agent
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
-- `kp:secondLookOwed true` (an `xsd:boolean`) marks a grant `kp:adding`
+- `kp:secondLookOwed true` (an `xsd:boolean`; ADR-0077, proposed) marks a grant `kp:adding`
   whose reader joined a review not finished and still owes the owner
   the second look (ADR-0077; specification 1.5, "A review that
   stopped"); absent otherwise. A grant in another state, or with any

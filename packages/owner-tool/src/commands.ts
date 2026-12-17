@@ -715,12 +715,13 @@ function stopError(stop: ShareStop, retry?: string): CommandError {
   const error = stopErrorOf(stop, retry);
   // The second look stopped after the owner's answers (specification
   // 1.5): the items not kept private yet. The grant still owes the look
-  // (ADR-0077), so kp share add asks about them again.
+  // (ADR-0077), so kp share add asks about them again, unless the
+  // contact is removed first, which takes the mark with the grant.
   const left = stop.notKeptPrivate ?? [];
   if (left.length === 0) return error;
   return new CommandError(
     error.code,
-    `${error.message} You answered keep private for ${left.join(", ")}; kp share add asks about them again, or kp item keep-private <id> declines each now.`,
+    `${error.message} You answered keep private for ${left.join(", ")}; kp share add for the same contact asks about them again, or kp item keep-private <id> declines each now. Removing the contact first drops the question.`,
     error.exit,
     { ...error.extra, items: left },
   );
@@ -1521,7 +1522,12 @@ export async function shareAddCommand(
       "decision-needed",
       `${added.items.length.toString()} items need your decision: ${added.items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp share add again.`,
       2,
-      { items: added.items },
+      {
+        items: added.items,
+        ...(added.stayReleased === undefined
+          ? {}
+          : { stayReleased: added.stayReleased }),
+      },
     );
   if (added.status === "stopped")
     throw stopError(
@@ -1538,6 +1544,9 @@ export async function shareAddCommand(
       released: added.released,
       keptPrivate: added.keptPrivate,
       movedAway: added.movedAway,
+      ...(added.stayReleased === undefined
+        ? {}
+        : { stayReleased: added.stayReleased }),
     },
     exit: 0,
   };
