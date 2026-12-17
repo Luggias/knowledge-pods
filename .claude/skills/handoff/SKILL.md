@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Leave a clean handoff for the other student or the next session in knowledge-pods - summarize state, decisions, open points and next steps, and post them on the GitHub issue. Use when the user says "handoff", "wrap up", "I'm stopping" or switches tasks.
+description: Leave a clean handoff for another person or the next session in knowledge-pods - summarize state, decisions, open points and next steps, and post them on the GitHub issue. Use when the user says "handoff", "wrap up", "I'm stopping" or switches tasks.
 ---
 
 # Handoff

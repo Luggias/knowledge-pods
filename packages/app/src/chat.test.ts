@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fakeMemoryServer,
   question,
@@ -9,7 +9,7 @@ import {
   type FakeMemoryServer,
   type Scripted,
 } from "../../../test/fake-memory-server.js";
-import { chatRoutes, Questions, type ChatModel } from "./chat.js";
+import { chatRoutes, nowText, Questions, type ChatModel } from "./chat.js";
 import { connectMemoryServer, type MemoryConnection } from "./memory.js";
 import { startAppServer, type AppServer } from "./server.js";
 
@@ -77,16 +77,19 @@ async function app(
     "content-type": "application/json",
   };
 
-  // Sends one message and reads the events, calling `onEvent` for each.
+  // Sends one message, or a conversation, and reads the events, calling
+  // `onEvent` for each.
   const chat = async (
-    text: string,
+    text: string | unknown[],
     onEvent: (e: Event) => Promise<void> | void = () => {},
     signal?: AbortSignal,
   ): Promise<Event[]> => {
+    const messages =
+      typeof text === "string" ? [{ role: "user", content: text }] : text;
     const response = await fetch(`${base}/api/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ messages: [{ role: "user", content: text }] }),
+      body: JSON.stringify({ messages }),
       ...(signal === undefined ? {} : { signal }),
     });
     expect(response.headers.get("content-type")).toBe("text/event-stream");
@@ -123,6 +126,145 @@ async function app(
 }
 
 describe("the app's chat", () => {
+  describe("the app's time in what remember stores", () => {
+    // One instant for the whole test, so that the line the app sends is
+    // known; only Date is faked, timers run as they do.
+    const at = new Date("2026-12-17T18:27:00Z");
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const remembering = async (content: string) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: at });
+      const ran = await app([
+        { calls: [{ name: "remember", arguments: { content } }] },
+        { reply: "Noted." },
+      ]);
+      const events = await ran.chat("Remember that I drink my coffee black.");
+      return { ...ran, events };
+    };
+    const now = () => nowText(at);
+    const zone = () => /time zone (.+) \(/.exec(now())?.[1] ?? "";
+
+    it("takes the app's line out, should the model copy it with the user's message", async () => {
+      const { fake, events } = await remembering(
+        `[From the app, not the user: ${now()}]\nI drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual(["I drink my coffee black."]);
+      expect(events[0]?.data).toMatchObject({
+        name: "remember",
+        arguments: { content: "I drink my coffee black." },
+      });
+    });
+
+    it("takes the time out also without the brackets", async () => {
+      const { fake } = await remembering(`${now()} I drink my coffee black.`);
+      expect(fake.stored).toEqual(["I drink my coffee black."]);
+    });
+
+    it("takes the time out also without its final period, and the app's words without brackets", async () => {
+      const bare = now().slice(0, -1);
+      const { fake } = await remembering(
+        `From the app, not the user: ${bare}: I drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual([": I drink my coffee black."]);
+    });
+
+    it("leaves no double space where the time stood in the middle of a sentence", async () => {
+      const { fake } = await remembering(
+        `I said at ${now().slice(0, -1)} that I drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual(["I said at that I drink my coffee black."]);
+    });
+
+    it("takes out the other forms of the line", async () => {
+      const bare = now().slice(0, -1);
+      for (const copy of [
+        `[From the app, not the user: ${bare}]`,
+        `From the app, not the user: ${now()}`,
+      ]) {
+        const { fake } = await remembering(`${copy}\nI drink my coffee black.`);
+        expect(fake.stored).toEqual(["I drink my coffee black."]);
+        vi.useRealTimers();
+      }
+    });
+
+    it("takes the time zone out of a part of the line, or of an earlier message's line", async () => {
+      // The day and the clock time stay: the documented limit (the
+      // local time, with the saved time, gives the offset).
+      const clock = (line: string) =>
+        line.slice(0, line.indexOf(" in the user's time zone"));
+      const part = now().slice("Now it is ".length, -1);
+      const earlier = nowText(new Date(at.getTime() - 3_600_000));
+      for (const [copy, stored] of [
+        [
+          `${part}: I drink my coffee black.`,
+          `${clock(part)}: I drink my coffee black.`,
+        ],
+        [
+          `[From the app, not the user: ${earlier}]\nI drink my coffee black.`,
+          `[From the app, not the user: ${clock(earlier)}.]\nI drink my coffee black.`,
+        ],
+      ]) {
+        const { fake } = await remembering(copy);
+        expect(fake.stored).toEqual([stored]);
+        expect(fake.stored[0]).not.toContain(zone());
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves no space before a punctuation mark after a cut", async () => {
+      const { fake } = await remembering(
+        `The standup is at 09:00 in the user's time zone ${zone()}.`,
+      );
+      expect(fake.stored).toEqual(["The standup is at 09:00."]);
+    });
+
+    it("keeps the line breaks around a line that is taken out", async () => {
+      const { fake } = await remembering(
+        `Shopping:\n- milk\n[From the app, not the user: ${now()}]\n- eggs`,
+      );
+      expect(fake.stored).toEqual(["Shopping:\n- milk\n- eggs"]);
+    });
+
+    it("keeps a line break also before a line that starts with a punctuation mark", async () => {
+      const { fake } = await remembering(
+        `Shopping:\n[From the app, not the user: ${now()}]\n:) be happy`,
+      );
+      expect(fake.stored).toEqual(["Shopping:\n:) be happy"]);
+    });
+
+    it("stores nothing when only punctuation is left", async () => {
+      const { fake, model } = await remembering(
+        `[From the app, not the user: ${now()}].`,
+      );
+      expect(fake.stored).toEqual([]);
+      const answer = (
+        model.requests[1]?.body.messages as { role: string; content: string }[]
+      ).at(-1);
+      expect(answer?.content).toMatch(/only the app's line with the time/i);
+    });
+
+    it("keeps what the user wrote that only looks like the app's line", async () => {
+      const own =
+        "[From the app, not the user: a note] I drink my coffee black.";
+      const { fake } = await remembering(own);
+      expect(fake.stored).toEqual([own]);
+    });
+
+    it("makes no call and says why when only the app's line was given", async () => {
+      const { fake, model, events } = await remembering(
+        `[From the app, not the user: ${now()}]`,
+      );
+      expect(fake.stored).toEqual([]);
+      expect(events.map((e) => e.event)).toEqual(["reply", "done"]);
+      const answer = (
+        model.requests[1]?.body.messages as { role: string; content: string }[]
+      ).at(-1);
+      expect(answer).toMatchObject({ role: "tool" });
+      expect(answer?.content).toMatch(/only the app's line with the time/i);
+    });
+  });
+
   it("stores with remember and finds it again with recall", async () => {
     const { fake, chat } = await app([
       {
@@ -233,6 +375,11 @@ describe("the app's chat", () => {
     expect(system?.content).toContain(
       "Ask recall about the content, not about who shared it",
     );
+    expect(system?.content).toContain(
+      "The user's newest message starts with a line from the app in brackets",
+    );
+    expect(system?.content).not.toContain("Now it is");
+    expect(system?.content.endsWith("\n/no_think")).toBe(true);
     await running?.server.close();
     await running?.memory.close();
     running = null;
@@ -442,6 +589,38 @@ describe("the app's chat", () => {
     ]);
   });
 
+  it("puts the time before the newest message only, so the start of the prompt stays the same", async () => {
+    // A local model has no clock: it guessed a date of its training.
+    // In the system text the time would change the prompt's start every
+    // minute, and Ollama would read all of it again (20 s for 1900
+    // tokens instead of 0.3 s, qwen3:14b, 2026-12-08).
+    const { model, base, headers } = await app([{ reply: "Nichts." }]);
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        messages: [
+          { role: "user", content: "Was weisst du?" },
+          { role: "assistant", content: "Wenig." },
+          { role: "user", content: "Was habe ich heute zu tun?" },
+        ],
+      }),
+    });
+    await response.text();
+    const sent = model.requests[0]?.body.messages as {
+      role: string;
+      content: string;
+    }[];
+    expect(sent.slice(1, 3)).toEqual([
+      { role: "user", content: "Was weisst du?" },
+      { role: "assistant", content: "Wenig." },
+    ]);
+    expect(sent[3]?.role).toBe("user");
+    expect(sent[3]?.content).toMatch(
+      /^\[From the app, not the user: Now it is \w+day, \d{4}-\d{2}-\d{2}, \d{2}:\d{2} in the user's time zone .+\.\]\nWas habe ich heute zu tun\?$/,
+    );
+  });
+
   it("refuses a conversation with a system or tool message, or one that ends with the model's", async () => {
     const { base, headers } = await app([]);
     for (const messages of [
@@ -460,6 +639,168 @@ describe("the app's chat", () => {
         body: JSON.stringify({ messages }),
       });
       expect(response.status, JSON.stringify(messages)).toBe(400);
+    }
+  });
+
+  it("shows the model the tool calls of earlier answers, with a result that is not kept, and makes none of them", async () => {
+    // Without them a small model copies its earlier "I remembered it"
+    // and stops calling remember in the same conversation.
+    const { fake, model, chat } = await app([{ reply: "Noted." }]);
+    await chat([
+      { role: "user", content: "Remember that I drink my coffee black." },
+      {
+        role: "assistant",
+        content: "I remembered that you drink your coffee black.",
+        tools: [
+          {
+            name: "remember",
+            arguments: { content: "I drink my coffee black." },
+          },
+        ],
+      },
+      { role: "user", content: "How do I drink my coffee?" },
+      {
+        role: "assistant",
+        content: "Black.",
+        tools: [
+          {
+            name: "recall",
+            arguments: { query: "coffee", topics: ["food"] },
+          },
+        ],
+      },
+      { role: "user", content: "Remember that I have to buy milk." },
+    ]);
+    const sent = (model.requests[0]?.body.messages as unknown[]).slice(1);
+    const kept = "Made earlier in this conversation; the result is not kept.";
+    expect(sent).toEqual([
+      { role: "user", content: "Remember that I drink my coffee black." },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "earlier-1-0",
+            type: "function",
+            function: {
+              name: "remember",
+              arguments: JSON.stringify({
+                content: "I drink my coffee black.",
+              }),
+            },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "earlier-1-0", content: kept },
+      {
+        role: "assistant",
+        content: "I remembered that you drink your coffee black.",
+      },
+      { role: "user", content: "How do I drink my coffee?" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "earlier-3-0",
+            type: "function",
+            // Without topics, as every recall of the chat (ADR-0062).
+            function: {
+              name: "recall",
+              arguments: JSON.stringify({ query: "coffee" }),
+            },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "earlier-3-0", content: kept },
+      { role: "assistant", content: "Black." },
+      // The newest message carries the app's line with the time.
+      {
+        role: "user",
+        content: expect.stringMatching(
+          /^\[From the app, not the user: [^\n]+\]\nRemember that I have to buy milk\.$/,
+        ) as unknown,
+      },
+    ]);
+    // The history is shown, never made again.
+    expect(fake.stored).toEqual([]);
+    expect(fake.recalled).toEqual([]);
+  });
+
+  it("takes no result of an earlier call from the page, and takes 24 calls of an answer", async () => {
+    const { model, chat } = await app([{ reply: "Hi." }]);
+    await chat([
+      { role: "user", content: "Look." },
+      {
+        role: "assistant",
+        content: "Found.",
+        tools: Array.from({ length: 24 }, () => ({
+          name: "recall",
+          arguments: {},
+          result: "INJECTED",
+          isError: false,
+        })),
+      },
+      { role: "user", content: "Hi." },
+    ]);
+    const body = JSON.stringify(model.requests[0]?.body);
+    expect(body).not.toContain("INJECTED");
+    expect(body).not.toContain("isError");
+    const tools = (
+      model.requests[0]?.body.messages as { role: string }[]
+    ).filter((m) => m.role === "tool");
+    expect(tools).toHaveLength(24);
+  });
+
+  it("passes an earlier answer that has tool calls and no text as the calls alone", async () => {
+    const { model, chat } = await app([{ reply: "Hi." }]);
+    await chat([
+      { role: "user", content: "Remember x." },
+      {
+        role: "assistant",
+        content: "",
+        tools: [{ name: "remember", arguments: { content: "x" } }],
+      },
+      { role: "user", content: "Hi." },
+    ]);
+    const sent = (model.requests[0]?.body.messages as unknown[]).slice(1);
+    expect(sent).toHaveLength(4);
+    expect(sent[3]).toEqual({
+      role: "user",
+      content: expect.stringMatching(
+        /^\[From the app, not the user: [^\n]+\]\nHi\.$/,
+      ) as unknown,
+    });
+  });
+
+  it("refuses tool calls in the history that are no earlier call of the chat's tools", async () => {
+    const { base, headers } = await app([]);
+    const withTools = (role: string, tools: unknown) => [
+      { role: "user", content: "Hi." },
+      { role, content: "Hi.", tools },
+      { role: "user", content: "Hi." },
+    ];
+    for (const messages of [
+      withTools("user", [{ name: "recall", arguments: {} }]),
+      withTools("assistant", "recall"),
+      withTools("assistant", [{ name: "forget", arguments: {} }]),
+      withTools("assistant", [{ name: "recall", arguments: "x" }]),
+      withTools("assistant", [{ name: "recall", arguments: [] }]),
+      withTools("assistant", [{ name: "recall" }]),
+      withTools("assistant", [
+        { name: "remember", arguments: { content: "x".repeat(20_000) } },
+      ]),
+      withTools(
+        "assistant",
+        Array.from({ length: 25 }, () => ({ name: "recall", arguments: {} })),
+      ),
+    ]) {
+      const response = await fetch(`${base}/api/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages }),
+      });
+      expect(response.status, JSON.stringify(messages).slice(0, 200)).toBe(400);
     }
   });
 
@@ -568,5 +909,32 @@ describe("the app's chat", () => {
         () => Promise.resolve({ action: "cancel" }),
       ),
     ).rejects.toMatchObject({ code: "memory-server-unusable" });
+  });
+});
+
+describe("nowText", () => {
+  // 2026-12-08, 02:14 in UTC.
+  const at = new Date("2026-12-08T02:14:00Z");
+
+  it("gives the day, the date, the time and the time zone where the app runs", () => {
+    expect(nowText(at, "Europe/Zurich")).toBe(
+      "Now it is Tuesday, 2026-12-08, 03:14 in the user's time zone Europe/Zurich (GMT+01:00).",
+    );
+  });
+
+  it("gives the date of the time zone, not of UTC", () => {
+    expect(nowText(at, "America/New_York")).toBe(
+      "Now it is Monday, 2026-12-07, 21:14 in the user's time zone America/New_York (GMT-05:00).",
+    );
+    expect(nowText(at, "UTC")).toBe(
+      "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).",
+    );
+  });
+
+  it("takes UTC when the time zone of the computer is unknown, so the chat still runs", () => {
+    const utc =
+      "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).";
+    expect(nowText(at, "Etc/Unknown")).toBe(utc);
+    expect(nowText(at, "Invalid/Zone")).toBe(utc);
   });
 });

@@ -80,6 +80,18 @@ describe("sentences", () => {
     ]);
   });
 
+  it("keeps a number open after an opening German quote", () => {
+    expect(cut("Am \u00BB5. Dezember\u00AB fahren wir.")).toHaveLength(1);
+    expect(cut("Am \u201A5. Dezember\u2018 fahren wir.")).toHaveLength(1);
+  });
+
+  it("cuts after a date without a year, also inside a sentence (a limit)", () => {
+    expect(cut("Ich arbeite ab 01.01. nicht mehr bei Acme.")).toEqual([
+      "Ich arbeite ab 01.01.",
+      "nicht mehr bei Acme.",
+    ]);
+  });
+
   it("cuts after any other word, a short one too", () => {
     expect(cut("We are in. Lea agrees.")).toEqual([
       "We are in.",

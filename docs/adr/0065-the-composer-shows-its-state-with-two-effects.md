@@ -1,5 +1,5 @@
 ---
-summary: The chat's composer shows that the agent works with a beam along its border and that the microphone listens with a glow that follows the voice, as the project film showed them; the two React packages of the film, `border-beam` and `voice-glow`, build them; both write `<style>` elements with names per instance, so the app's Content-Security-Policy allows inline styles (`style-src 'self' 'unsafe-inline'`) while scripts stay limited to the page's own files; adds an exception to the policy of ADR-0063, which is proposed with it.
+summary: The chat's composer shows that the agent works with a beam along its border and that the microphone listens with a glow that follows the voice, as the project film showed them; the two React packages of the film, `border-beam` and `voice-glow`, build them; both write `<style>` elements with names per instance, so the app's Content-Security-Policy allows inline styles (`style-src 'self' 'unsafe-inline'`) while scripts stay limited to the page's own files; adds an exception to the policy of ADR-0063.
 read_when:
   - Changing the composer, its effects or the page's dependencies.
   - Changing the app's Content-Security-Policy.
@@ -7,9 +7,9 @@ read_when:
 
 # 0065. The composer shows its state with two effects
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement
@@ -120,8 +120,8 @@ the page still writes no HTML.
 
 ## Links
 
-- ADR-0063 (the local app and its policy), proposed with this ADR,
-  whose policy this ADR adds an exception to;
+- ADR-0063 (the local app and its policy), whose policy this ADR adds
+  an exception to;
   ADR-0066 (the microphone); ADR-0062 (the chat).
 - `border-beam` and `voice-glow` on npm, MIT, source in
   github.com/Jakubantalik/Libraries.dev.
