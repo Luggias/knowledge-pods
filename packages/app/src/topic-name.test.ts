@@ -23,7 +23,12 @@ describe("nameProblem", () => {
     expect(nameProblem("Travel", existing)).toBeNull();
   });
   it("names a name without a letter, private and one that exists", () => {
-    expect(nameProblem("42", existing)).toBe("Start the name with a letter");
+    expect(nameProblem("42", existing)).toBe(
+      "Use the letters a to z, starting with one",
+    );
+    expect(nameProblem("Олег", existing)).toBe(
+      "Use the letters a to z, starting with one",
+    );
     expect(nameProblem("Private", existing)).toBe(
       "private is kept for memories no one reads",
     );
@@ -39,7 +44,12 @@ describe("handleProblem", () => {
     expect(identifierOf("@Jonas Müller")).toBe("jonas-mueller");
   });
   it("names a handle without a letter, private and one that is taken", () => {
-    expect(handleProblem("@ 42", taken)).toBe("Start the handle with a letter");
+    expect(handleProblem("@ 42", taken)).toBe(
+      "Use the letters a to z, starting with one",
+    );
+    expect(handleProblem("Олег", taken)).toBe(
+      "Use the letters a to z, starting with one",
+    );
     expect(handleProblem("Private", taken)).toBe("private cannot be a handle");
     expect(handleProblem("@Lea", taken)).toBe("lea is taken already");
   });

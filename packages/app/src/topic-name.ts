@@ -28,7 +28,8 @@ export function identifierOf(name: string): string {
 export function nameProblem(label: string, existing: string[]): string | null {
   if (label === "") return null;
   const id = identifierOf(label);
-  if (id === "") return "Start the name with a letter";
+  // Also for a name in another script: its letters are not a to z.
+  if (id === "") return "Use the letters a to z, starting with one";
   if (id === "private") return "private is kept for memories no one reads";
   if (existing.includes(id)) return `${id} exists already`;
   return null;
@@ -42,7 +43,7 @@ export function nameProblem(label: string, existing: string[]): string | null {
 export function handleProblem(typed: string, taken: string[]): string | null {
   if (typed === "") return null;
   const id = identifierOf(typed);
-  if (id === "") return "Start the handle with a letter";
+  if (id === "") return "Use the letters a to z, starting with one";
   if (id === "private") return "private cannot be a handle";
   if (taken.includes(id)) return `${id} is taken already`;
   return null;

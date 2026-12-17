@@ -6,7 +6,7 @@
 // agent the profile names, as `kp contact add` shows it, and removed with
 // `contact remove`.
 import { DropdownMenu } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { handleProblem, identifierOf } from "../../../src/topic-name.ts";
 import type { Contact } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
@@ -45,6 +45,8 @@ function AddPerson({
   const [webId, setWebId] = useState("");
   const [shown, setShown] = useState<Shown | null>(null);
   const [handle, setHandle] = useState("");
+  // The line under the handle field, read as the field's description.
+  const handleLine = useId();
   // Whether the person's agents read what the contact shares: the
   // contact's Pod in the source list (ADR-0055; spec 1.5, `contact add`).
   const [reads, setReads] = useState(true);
@@ -210,6 +212,7 @@ function AddPerson({
           <input
             className="input big"
             aria-label="Handle"
+            aria-describedby={handleLine}
             autoFocus
             spellCheck={false}
             value={handle}
@@ -219,6 +222,7 @@ function AddPerson({
           />
           {/* Always there, so that a screen reader reads what changes. */}
           <span
+            id={handleLine}
             className={`nid${problem === null ? "" : " bad"}`}
             aria-live="polite"
           >
