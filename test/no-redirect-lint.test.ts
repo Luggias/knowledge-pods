@@ -1,6 +1,6 @@
 // The lint rule of ADR-0061: outside core, a fetch is called only
 // through noRedirect or with redirect "manual" written in the call.
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ESLint, Linter } from "eslint";
 import tseslint from "typescript-eslint";
@@ -132,4 +132,40 @@ test("the rule covers the source of every package, in core all but solid.ts, and
   expect(await guarded("packages/core/src/grants.ts")).toBe(true);
   expect(await guarded("packages/core/src/solid.ts")).toBe(false);
   expect(await guarded("packages/owner-tool/src/share.test.ts")).toBe(false);
+});
+
+// How many comments in `code` turn the rule off: a disable that names
+// it or names no rule at all, or inline configuration of it.
+function turnsOff(code: string): number {
+  const disables = [
+    ...code.matchAll(/eslint-disable(?:-next-line|-line)?(?![\w-])([^\n]*)/g),
+  ].filter(([, rest = ""]) => {
+    const rules = rest.split("*/")[0].split("--")[0].trim();
+    return (
+      rules === "" ||
+      rules.split(",").some((rule) => rule.trim() === "no-restricted-syntax")
+    );
+  });
+  const inline = code.match(/\/\*\s*eslint\s[^*]*no-restricted-syntax/g);
+  return disables.length + (inline?.length ?? 0);
+}
+
+test("the sign-in module's raw connection is the one place the rule is turned off", () => {
+  const packages = new URL("../packages/", import.meta.url);
+  const places = readdirSync(packages, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) =>
+      readdirSync(new URL(`${entry.name}/src/`, packages), {
+        recursive: true,
+        encoding: "utf8",
+      }).map((path) => `${entry.name}/src/${path}`),
+    )
+    .filter((path) => /\.[mc]?tsx?$/.test(path))
+    .filter((path) => !/\.test\.[mc]?tsx?$/.test(path))
+    .flatMap((path) =>
+      Array<string>(
+        turnsOff(readFileSync(new URL(path, packages), "utf8")),
+      ).fill(path),
+    );
+  expect(places).toEqual(["signin/src/index.ts"]);
 });
