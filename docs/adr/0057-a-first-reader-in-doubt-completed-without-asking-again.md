@@ -81,6 +81,12 @@ lets items that nobody held back reach a later reader unseen.
   grant yet is handled as a first reader as well, whatever the list
   says: that run's own first step may have entered the topic, so the
   list no longer tells whether its review finished.
+- A first reader whose topic's ACL grants others (the rules above, not
+  ADR-0054's definition, make it one) and whose review stops before its
+  ACL write is an addition not finished, not a review not finished:
+  `kp share cancel` does not end it, since that would take a topic that
+  others read off the list, and `kp share remove` for that contact is
+  its no (specification 1.5).
 - The ACL of a first reader is written only after every item the
   review listed is decided: released, or moved to `/memory/private/`
   as declined.
@@ -276,15 +282,15 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   branch of `completeStopped` where only some addresses of the grant
   read, which checks only whether the grant is a first reader and not
   the rule for a grant already `adding` whose WebID the ACL does not
-  grant; in `shareAdd`, the review again where it can ask for a first
-  reader whose ACL grants the WebID and every agent of the grant, and,
-  where an address of the grant reads already, the removal of source
-  addresses before the review asks (today it only moves what arrived),
-  and the withdrawal when the list cannot be written; and tests that the
-  ACL is written only after every listed item is decided and that the
-  last step selects as the second does. To settle in #205: the last
-  step on main moves something in the topic that is no item but text
-  to `/memory/private/` instead of stopping with `not-an-item`, as
+  grant; in `shareAdd`, the end of the review again where it can ask for
+  a first reader whose ACL grants the WebID and every agent of the
+  grant, and, where an address of the grant reads already, the removal
+  of source addresses before the review asks (today it only moves what
+  arrived), and the withdrawal when the list cannot be written; and
+  tests that the ACL is written only after every listed item is decided
+  and that the last step selects as the second does. To settle in #205:
+  the last step on main moves something in the topic that is no item but
+  text to `/memory/private/` instead of stopping with `not-an-item`, as
   specification 1.5 and the Limit above say. Condition: this ADR
   accepted.
 - `docs/architecture/data-flows.md` ("Sharing a topic for the first

@@ -718,33 +718,32 @@ levels, worked out in ADR-0006:
   proposed; #190, 2026-11-29): the fourth agent review of the sharing
   code found that the review run again after a stop could never ask
   anything, since its last step had already moved away every item that
-  meets a rule; the fifth found that a definition of "first reader"
-  counting on the ACL alone lets a hand edit or a topic missing from
-  the list skip the review, and the specification had run ahead of
-  ADR-0054 to close that. A later review found a third case: a review
-  stopped for the owner's decisions was skipped on the next run once
-  its own first step had put the topic on the list. Lukas chose to
+  meets a rule and is not released; the fifth found that a definition of
+  "first reader" counting on the ACL alone lets a hand edit or a topic
+  missing from the list skip the review, and the specification had run
+  ahead of ADR-0054 to close that. A later review found a third case: a
+  review stopped for the owner's decisions was skipped on the next run
+  once its own first step had put the topic on the list. Lukas chose to
   complete such a grant after the last step without asking and to make
-  the fail-closed rule the ADR's; Amelia agreed with the decision in
-  her review (2026-12-02) and found that a failed write of the list
-  must withdraw the contact as well. The agent review of the ADR found
-  that the review again had done two things on the side, putting a
-  topic that fell off the list back on it and removing source
-  addresses (ADR-0030); Lukas chose to keep both as explicit steps of
-  the completion, and confirmed the rules an agent had derived.
-  Until then, #192 carried the fail-closed rule as a deviation both
-  students accepted. The completion rests on two rules that were
-  implicit before (the ACL only after every decision; the last step
-  catches every item that meets a rule), now stated and to be tested.
-  Limits to state: a review out of doubt stopped after its ACL write is
-  completed as an addition when the doubt is gone; an item whose
-  uncertain classification carries no mark, one written before
-  ADR-0059 among them, is not listed by the review (#195); a grant of
-  a topic read only through a group always counts as a first reader
-  until task 5.6; where a step of the completion and the withdrawal both
-  fail (`withdraw-failed`), the contact reads until a run succeeds; a
-  `remember` that read the list before the completion can leave one
-  item that no step catches.
+  the fail-closed rule the ADR's; Amelia agreed with the decision in her
+  review (2026-12-02) and found that a failed write of the list must
+  withdraw the contact as well. The agent review of the ADR found that
+  the review again had done two things on the side, putting a topic that
+  fell off the list back on it and removing source addresses (ADR-0030);
+  Lukas chose to keep both as explicit steps of the completion, and
+  confirmed the rules an agent had derived. Until then, #192 carried the
+  fail-closed rule as a deviation both students accepted. The completion
+  rests on two rules that were implicit before (the ACL only after every
+  decision; the last step catches every item that meets a rule), now
+  stated and to be tested. Limits to state: a review out of doubt
+  stopped after its ACL write is completed as an addition when the doubt
+  is gone; an item whose uncertain classification carries no mark, one
+  written before ADR-0059 among them, is not listed by the review
+  (#195); a grant of a topic read only through a group always counts as
+  a first reader until task 5.6; where a step of the completion and the
+  withdrawal both fail (`withdraw-failed`), the contact reads until a
+  run succeeds; a `remember` that read the list before the completion
+  can leave one item that no step catches.
 - Answers a harness gives by itself (ADR-0058, accepted 2026-12-05;
   #145, 2026-11-29): task 2.3 (PR #144) found that Claude Code shows the
   elicitation form in the terminal, but `claude -p` answers `cancel`
