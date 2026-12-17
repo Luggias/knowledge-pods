@@ -2302,11 +2302,71 @@ test("kp contact add refuses a 21st entry of the source list before it asks the 
       ) as unknown,
     },
   });
+  // Running it again would be refused the same way, so it says how to
+  // make room instead.
+  const { message } = (lastJson(h) as { error: { message: string } }).error;
+  expect(message).toContain("remove another contact's Pod first");
+  expect(message).not.toContain("run kp contact add again");
   expect(await textOf(h, "settings/sources.ttl")).not.toContain(amelia.pod);
   expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toMatchObject({
     contacts: [{ handle: "amelia", pod: null }],
   });
+  await revoke(stored(h));
+});
+
+test("kp contact add with a full source list refuses an entry before it asks whether to read from the contact", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ answers: ["", "y"] });
+  const entries = Array.from(
+    { length: 20 },
+    (_, i) =>
+      `[ kp:sourceOwner <https://p${i.toString()}.example/profile/card#me> ; kp:sourcePod <https://p${i.toString()}.example/> ]`,
+  );
+  const full = `@prefix kp: <https://knowledge-pods.example/vocab#> .\n<> kp:source ${entries.join(" , ")} .\n`;
+  await turtleIn(h, "settings/sources.ttl", full);
+
+  expect(await run(["contact", "add", amelia.webId, "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({
+    error: {
+      code: "contact-pod-invalid",
+      message: expect.stringContaining(
+        "the source list holds 20 entries already",
+      ) as unknown,
+    },
+  });
+  expect(h.asked.at(-1)).toBe("plain: Add amelia as a contact? [y/N] ");
+  expect(await textOf(h, "settings/sources.ttl")).toBe(full);
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ handle: "amelia", pod: null }],
+  });
+  await revoke(stored(h));
+});
+
+test("kp contact add without a terminal and a full source list says how to make room, not to pass --pod", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+  const entries = Array.from(
+    { length: 20 },
+    (_, i) =>
+      `[ kp:sourceOwner <https://p${i.toString()}.example/profile/card#me> ; kp:sourcePod <https://p${i.toString()}.example/> ]`,
+  );
+  await turtleIn(
+    h,
+    "settings/sources.ttl",
+    `@prefix kp: <https://knowledge-pods.example/vocab#> .\n<> kp:source ${entries.join(" , ")} .\n`,
+  );
+
+  expect(
+    await run(
+      ["contact", "add", amelia.webId, "--confirm-default-agent", amelia.agent],
+      h.deps,
+    ),
+  ).toBe(0);
+  const said = h.err.join("\n");
+  expect(said).toContain("remove another contact's Pod first");
+  expect(said).not.toContain("--pod <url> enters one");
   await revoke(stored(h));
 });
 

@@ -483,13 +483,20 @@ async function podStep(
   if (found.status === "unusable") throw sourceStop("sources-invalid", added);
   if (found.status === "unreadable") throw sourceStop(found.reason, added);
   const current = found.pods.get(shown.person) ?? null;
+  // A new entry needs room; running the command again would not make
+  // any, so the owner is told how to.
+  const full = current === null && found.entries.length >= maxSourceEntries;
+  const fullReason = `the source list holds ${maxSourceEntries.toString()} entries already`;
+  const makeRoom = `No Pod is entered; remove another contact's Pod first (kp contact remove <handle>, or kp contact add <webid> --no-pod).`;
   const invalid = (pod: string, what: string) =>
     new CommandError(
       "contact-pod-invalid",
       `${printable(pod)} cannot be entered for ${handle}: ${what}. ${
-        current === null
-          ? `No Pod is entered; run kp contact add again to enter one.`
-          : `The entry ${printable(current)} stays as it is.`
+        current !== null
+          ? `The entry ${printable(current)} stays as it is.`
+          : full
+            ? makeRoom
+            : `No Pod is entered; run kp contact add again to enter one.`
       }`,
     );
 
@@ -500,6 +507,12 @@ async function podStep(
     wanted = options.pod;
     confirmedUnchecked = true;
   } else if (ask !== undefined) {
+    // Refused before the questions, whose answers could not be used.
+    if (full)
+      throw new CommandError(
+        "contact-pod-invalid",
+        `No Pod can be entered for ${handle}: ${fullReason}. ${makeRoom}`,
+      );
     wanted = (await ask.readsFrom(handle, current !== null))
       ? await ask.pod(current ?? shown.storage)
       : null;
@@ -509,20 +522,18 @@ async function podStep(
     }
   } else {
     ctx.report(
-      current === null
-        ? `No Pod is entered for ${handle}; your agents do not read what ${handle} shares (--pod <url> enters one).`
-        : `${handle}'s Pod ${printable(current)} stays entered (--no-pod removes it).`,
+      current !== null
+        ? `${handle}'s Pod ${printable(current)} stays entered (--no-pod removes it).`
+        : full
+          ? `No Pod is entered for ${handle}; your agents do not read what ${handle} shares (${fullReason}; remove another contact's Pod first to enter one).`
+          : `No Pod is entered for ${handle}; your agents do not read what ${handle} shares (--pod <url> enters one).`,
     );
     return current;
   }
 
   if (wanted !== null) {
     // The rules first, so that no address they refuse is ever asked.
-    if (current === null && found.entries.length >= maxSourceEntries)
-      throw invalid(
-        wanted,
-        `the source list holds ${maxSourceEntries.toString()} entries already`,
-      );
+    if (full) throw invalid(wanted, fullReason);
     const others = found.entries.filter(
       (entry) => entry.owner !== shown.person,
     );
