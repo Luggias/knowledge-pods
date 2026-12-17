@@ -1020,9 +1020,11 @@ levels, worked out in ADR-0006:
   its own while it is a fact, not an episode; since #250 `recall`
   shows the day a fact was saved. The line is part of the newest
   message's text, so a model may copy it into `remember`; the server
-  takes it out, since a reader of the topic would otherwise learn the
-  owner's time zone, and the system text's "do not repeat it" is a
-  prompt only.
+  takes out the time this message sent, with or without the brackets,
+  since a reader of the topic would otherwise learn the owner's time
+  zone, and the system text's "do not repeat it" is a prompt only.
+  Limit: a time the model words anew ("Thursday evening in Zurich")
+  is not caught; no filter can catch every wording.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat

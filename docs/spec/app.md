@@ -467,9 +467,12 @@ the demo's stage, its drop and its window frame do not (Lukas,
   in the user's time zone Europe/Zurich (GMT+01:00).]"; UTC when the
   computer's time zone is unknown; the place, the wording and UTC:
   Lukas, 2026-12-08, confirmed 2026-12-17). Should the model copy the
-  line into the text of a `remember`, the server takes it out before
-  the call, so that no reader of the topic learns the time zone and
-  the time of a message. A
+  time of this message into the text of a `remember`, with or without
+  the brackets, the server takes it out before the call, so that no
+  reader of the topic learns the owner's time zone; text the user
+  wrote stays. If nothing is left, it makes no call and tells the
+  model that only the app's line was given. A time the model words
+  anew is not caught (Lukas, 2026-12-17). A
   local model has no clock and takes a date of its training for
   "today". The time stands there and not in the system text, so that
   the start of the prompt stays the same: Ollama puts every system

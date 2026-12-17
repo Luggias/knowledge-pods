@@ -122,35 +122,48 @@ function recallWithoutTopics(call: ModelToolCall): ModelToolCall {
 }
 
 // The app's line with the time is the app's, not the user's: should
-// the model copy the user's message with it into remember, it is
-// taken out, so that no reader of the topic learns the time zone and
-// the time of the message (enforced here, not only by the system
-// text).
-const timeLine = /\[From the app, not the user: [^\]\n]*\]\n?/g;
-function rememberWithoutTime(call: ModelToolCall): ModelToolCall {
-  if (call.function.name !== "remember") return call;
+// the model copy the time this request gave, with or without the
+// brackets, into remember, it is taken out, so that no reader of the
+// topic learns the owner's time zone (enforced here, not only by the
+// system text). Only the time this request sent is taken out, so what
+// the user wrote stays; a time the model words anew is not caught.
+// Emptied: nothing but the time was given, and nothing is stored.
+const timeLineOf = (now: string) => `[From the app, not the user: ${now}]`;
+function rememberWithoutTime(
+  call: ModelToolCall,
+  now: string,
+): { call: ModelToolCall; emptied: boolean } {
+  const same = { call, emptied: false };
+  if (call.function.name !== "remember") return same;
   let args: unknown;
   try {
     args = JSON.parse(call.function.arguments);
   } catch {
-    return call;
+    return same;
   }
   if (typeof args !== "object" || args === null || Array.isArray(args))
-    return call;
+    return same;
   const content = (args as { content?: unknown }).content;
-  if (typeof content !== "string" || !content.includes("[From the app"))
-    return call;
+  if (typeof content !== "string" || !content.includes(now)) return same;
+  const left = content
+    .split(timeLineOf(now))
+    .join("")
+    .split(now)
+    .join("")
+    .trim();
   return {
-    ...call,
-    function: {
-      ...call.function,
-      arguments: JSON.stringify({
-        ...args,
-        content: content.replace(timeLine, "").trim(),
-      }),
+    call: {
+      ...call,
+      function: {
+        ...call.function,
+        arguments: JSON.stringify({ ...args, content: left }),
+      },
     },
+    emptied: left === "",
   };
 }
+const onlyTheTime =
+  "Only the app's line with the time was given, and nothing was stored. Pass what the user asked to remember, without the app's line.";
 
 const thisMachine = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -600,6 +613,7 @@ export async function runChat(
   // there it would change the prompt's start every minute, and a local
   // server would read the tools and the whole history again.
   const newest = messages.at(-1);
+  const now = nowText(new Date());
   const conversation: unknown[] = [
     {
       role: "system",
@@ -612,7 +626,7 @@ export async function runChat(
             ...messages.slice(0, -1),
             {
               ...newest,
-              content: `[From the app, not the user: ${nowText(new Date())}]\n${newest.content}`,
+              content: `${timeLineOf(now)}\n${newest.content}`,
             },
           ],
     ),
@@ -655,9 +669,12 @@ export async function runChat(
     }
     // The calls as they are made, so that the model's history does not
     // show a narrowing or a line that never reached the Pod.
-    const calls = reply.tool_calls.map((t) =>
-      rememberWithoutTime(recallWithoutTopics(t)),
-    );
+    const emptied = new Set<ModelToolCall>();
+    const calls = reply.tool_calls.map((t) => {
+      const cleaned = rememberWithoutTime(recallWithoutTopics(t), now);
+      if (cleaned.emptied) emptied.add(cleaned.call);
+      return cleaned.call;
+    });
     conversation.push({
       role: "assistant",
       content: reply.content ?? "",
@@ -673,7 +690,8 @@ export async function runChat(
         args = null;
       }
       let text: string;
-      if (!known.has(call.function.name))
+      if (emptied.has(call)) text = onlyTheTime;
+      else if (!known.has(call.function.name))
         text = `There is no tool ${call.function.name}.`;
       else if (typeof args !== "object" || args === null || Array.isArray(args))
         text = "The arguments are no JSON object.";

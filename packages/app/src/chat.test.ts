@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fakeMemoryServer,
   question,
@@ -126,26 +126,58 @@ async function app(
 }
 
 describe("the app's chat", () => {
-  it("stores no line of the app with the time, should the model copy it into remember", async () => {
-    const line =
-      "[From the app, not the user: Now it is Thursday, 2026-12-17, 19:27 in the user's time zone Europe/Zurich (GMT+01:00).]";
-    const { fake, chat } = await app([
-      {
-        calls: [
-          {
-            name: "remember",
-            arguments: { content: `${line}\nI drink my coffee black.` },
-          },
-        ],
-      },
-      { reply: "Noted." },
-    ]);
+  describe("the app's time in what remember stores", () => {
+    // One instant for the whole test, so that the line the app sends is
+    // known; only Date is faked, timers run as they do.
+    const at = new Date("2026-12-17T18:27:00Z");
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const remembering = async (content: string) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: at });
+      const ran = await app([
+        { calls: [{ name: "remember", arguments: { content } }] },
+        { reply: "Noted." },
+      ]);
+      const events = await ran.chat("Remember that I drink my coffee black.");
+      return { ...ran, events };
+    };
+    const now = () => nowText(at);
 
-    const events = await chat("Remember that I drink my coffee black.");
-    expect(fake.stored).toEqual(["I drink my coffee black."]);
-    expect(events[0]?.data).toMatchObject({
-      name: "remember",
-      arguments: { content: "I drink my coffee black." },
+    it("takes the app's line out, should the model copy it with the user's message", async () => {
+      const { fake, events } = await remembering(
+        `[From the app, not the user: ${now()}]\nI drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual(["I drink my coffee black."]);
+      expect(events[0]?.data).toMatchObject({
+        name: "remember",
+        arguments: { content: "I drink my coffee black." },
+      });
+    });
+
+    it("takes the time out also without the brackets", async () => {
+      const { fake } = await remembering(`${now()} I drink my coffee black.`);
+      expect(fake.stored).toEqual(["I drink my coffee black."]);
+    });
+
+    it("keeps what the user wrote that only looks like the app's line", async () => {
+      const own =
+        "[From the app, not the user: a note] I drink my coffee black.";
+      const { fake } = await remembering(own);
+      expect(fake.stored).toEqual([own]);
+    });
+
+    it("makes no call and says why when only the app's line was given", async () => {
+      const { fake, model, events } = await remembering(
+        `[From the app, not the user: ${now()}]`,
+      );
+      expect(fake.stored).toEqual([]);
+      expect(events.map((e) => e.event)).toEqual(["reply", "done"]);
+      const answer = (
+        model.requests[1]?.body.messages as { role: string; content: string }[]
+      ).at(-1);
+      expect(answer).toMatchObject({ role: "tool" });
+      expect(answer?.content).toMatch(/only the app's line with the time/i);
     });
   });
 
