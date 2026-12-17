@@ -69,13 +69,16 @@ export function Shared() {
       ?.querySelector(".col.active .crow.sel")
       ?.scrollIntoView({ block: "nearest" });
   }, [who, topic, mem, col, q]);
-  // A chosen memory brings its column into sight in a narrow window.
+  // Choosing a memory (a click, or right into the memories) brings
+  // the fourth column into sight in a narrow window; up and down in
+  // the memories do not, so the chosen row stays in sight.
+  const [reveal, setReveal] = useState(0);
   useEffect(() => {
-    if (mem === null) return;
+    if (reveal === 0) return;
     root.current
       ?.querySelector(".cols.four > .col:nth-child(4)")
       ?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [mem]);
+  }, [reveal]);
 
   const pods = app.shared;
   // Every memory, newest first; the search narrows the topics and the
@@ -155,6 +158,7 @@ export function Shared() {
       setCol(col + 1);
       if (col === 1 && (mem === null || !memIds.includes(mem)))
         setMem(memIds[0] ?? null);
+      if (col === 1) setReveal((n) => n + 1);
     } else if (e.key === "ArrowLeft" && col > 0) {
       e.preventDefault();
       if (col === 2) setMem(null);
@@ -315,6 +319,7 @@ export function Shared() {
               onClick={() => {
                 setMem(e.item.identifier);
                 setCol(2);
+                setReveal((n) => n + 1);
               }}
             >
               {isNew ? (
