@@ -87,6 +87,14 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["(async () => { await recall(input, { fetch: fetchFn }); })();", false],
     ["(function () { return list(fetchFn, url); })();", false],
     ["(async () => fetchFn(url))();", true],
+    // call, apply or bind as a computed key, and a computed key after
+    // the flag, which can set it back.
+    ['fetchFn["call"](null, url);', true],
+    ["fetchFn[`apply`](null, [url]);", true],
+    ['session.fetch["bind"](session);', true],
+    ["fetchFns[0](url);", true],
+    ['fetchFn(url, { redirect: "manual", [k]: "follow" });', true],
+    ['fetchFn(url, { [k]: v, redirect: "manual" });', false],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);

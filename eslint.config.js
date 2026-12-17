@@ -97,8 +97,9 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
   return [
     `${call}:not([arguments.1.type="ObjectExpression"])`,
     `${options}:not(:has(> ${manual}))`,
-    // A spread after the flag can set it back.
+    // A spread or a computed key after the flag can set it back.
     `${options}:has(> ${manual} ~ SpreadElement)`,
+    `${options}:has(> ${manual} ~ Property[computed=true])`,
   ];
 });
 const anyFetch =
@@ -110,6 +111,10 @@ const otherWay = [
   ...named("object").map(
     (fetch) =>
       `MemberExpression[property.name=/^(call|apply|bind)$/] > ${fetch}`,
+  ),
+  // Any computed key on a fetch, `call`, `apply` or `bind` among them.
+  ...named("object").map(
+    (fetch) => `MemberExpression[computed=true] > ${fetch}`,
   ),
   "MemberExpression[computed=true][property.value=/fetch/i]",
   "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
