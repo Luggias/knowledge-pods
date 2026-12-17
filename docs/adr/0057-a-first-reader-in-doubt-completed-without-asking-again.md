@@ -174,8 +174,7 @@ written, and a review stopped before that write starts again at its
 step 1.
 
 On acceptance of this ADR, the status of ADR-0014 becomes `accepted,
-amended by ADR-0029, ADR-0044 and ADR-0057` (with ADR-0059 in the list
-if that is accepted first), that of ADR-0054
+amended by ADR-0029, ADR-0044, ADR-0057 and ADR-0059`, that of ADR-0054
 `accepted, amended by ADR-0057`, and each replaced passage there gets a
 one-line note pointing here; both get the line "Amended by ADR-0057"
 under "Links" (`docs/agents/adr-workflow.md`, rule 7).
@@ -233,10 +232,11 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   leaves an item that no step catches; the window is that of one
   `remember`, and it opens only for a topic that had fallen off the
   list.
-- The rules reach only what the items store. An item that remember
-  would have held back, had the topic had readers, for a reason not
-  stored with it (an uncertain classification) is not selected by the
-  review or its last step (ADR-0014; #195, ADR-0059 proposed).
+- The rules reach only what the items store. An uncertain
+  classification is stored with the item (`uncertainty`) and read by
+  rule 3 (ADR-0059), so the review and its last step select such an
+  item; an uncertain item that carries no value, one written before
+  ADR-0059 among them, is not selected (ADR-0014; ADR-0059, Limits).
 - The rule that rules out a first reader counts only individual grants
   in the sharing record. A topic read through a group (task 5.6) has
   none, so every individual grant of it is handled as a first reader
@@ -246,7 +246,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 ### Later steps
 
 - Specification 1.5 ("Sharing"), specification 1.2 (invariant 6) and
-  the owner tool follow this ADR (#205). On main (#192, #193) the
+  the owner tool follow this ADR (#205). On main (#192, #193, #197) the
   fail-closed rule is in both already, `completeStopped` runs the last
   step where any address of the grant reads, and the last step removes
   the source addresses. Still open: the list written first in
@@ -257,7 +257,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   grant already `adding` whose WebID the ACL does not grant; and tests that
   the ACL is written only after every listed item is decided and that
   the last step selects as the second does. Condition: this ADR
-  accepted and #197 merged.
+  accepted.
 - `docs/architecture/data-flows.md` ("Sharing a topic") describes
   ADR-0054's completion until then; it follows with the same change.
 
@@ -320,4 +320,4 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 - Specification 1.5, "Sharing" (#192); specification 1.2, invariant 6
 - #190 (decision), #94 (task 4.1), #193 and #197 (the owner tool),
   #205 (specification and owner tool follow), #195 and ADR-0059
-  (proposed; an uncertain classification not stored), #139 (groups)
+  (an uncertain classification stored with the item), #139 (groups)
