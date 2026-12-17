@@ -245,12 +245,28 @@ seen (below).
   else"; a rule the page does not know is shown by its name), its
   readers, and Include, Keep private and a menu (edit, move, delete
   for good). A topic's items can be decided at once, after a
-  confirmation. An item without a topic gets one from a list
-  (`item assign-topic` with `move-if-unread`): into a topic nobody reads it is
-  filed at once and leaves the view; into a topic with readers it
-  waits there, with the readers shown, for Include or Keep private. Keys: up and down (or J and K) move, I
-  includes, P keeps private, E edits. When nothing waits, the view
-  says that all is decided.
+  confirmation. An item without a topic gets one from the list of
+  topics (a dropdown, below), which ends with "New topic…": that
+  opens a row in the card that takes a name as the Pod view's row does
+  and, on Enter, runs `topic add` with it and then `item assign-topic`
+  for the new topic; Esc closes the row, as leaving it empty does, and
+  an assignment that fails keeps it with its name, which can then not
+  be changed, and says that the topic is added: Enter then assigns it
+  instead of adding another; "New topic…" again on the same item
+  keeps the row as it is and puts the focus back in it, on another
+  item it starts the row empty there; while an item's new topic is
+  being added, its name can not be changed, and its topic list, its
+  row's Esc and its editing do nothing; the row stays with the item
+  when the item is edited; an assignment ends only its own item's
+  row. A topic is assigned with
+  `item assign-topic` and `move-if-unread`: into a topic nobody reads
+  it is filed at once and leaves the view, the focus going to its
+  neighbour as after a decision; into a topic with readers it
+  waits there, with the readers shown, for Include or Keep private.
+  Keys: up and down (or J and K) move, I includes, P keeps private, E
+  edits, T opens the topic list of an item without a topic (closed,
+  the list leaves the keys to the view). When
+  nothing waits, the view says that all is decided.
 - **Shared with me.** A list of the owners beside their memories:
   first "Everyone" (all memories, newest first, each with its owner),
   then each owner with their number of memories or "Cannot be reached"
@@ -278,7 +294,12 @@ seen (below).
   (`contact remove`, refused while they read a topic). Adding takes a
   WebID, looks it up (`contact add`), shows the profile's name and
   checked default agent, then a handle, whether to read what they
-  share and their Pod. Groups once task 5.6 is built.
+  share and their Pod. What is typed as the handle becomes one as a
+  topic's name becomes its identifier (`@Jonas` is `jonas`, `Müller`
+  is `mueller`); the line under the field, which the field names as
+  its description, says which, or why it cannot be one (no letter a to
+  z, `private`, a handle taken already), and only then can the person
+  be added (Lukas, 2026-12-08). Groups once task 5.6 is built.
 - **Agents.** The person's agents as `kp agent list` gives them: the
   default agent with whether the memory server could sign in as it
   (the agent request, "The chat loop"); the memories it wrote (attributed to its WebID) with the date
@@ -298,7 +319,7 @@ seen (below).
   items: a dot per item at its confidence, stacked by percent (an item
   below 0.05 or above 0.95 at that end of the slider; a high stack
   stands closer so that it stays in its box), and from 8 items on a
-  smoothed curve above the dots. The curve is a
+  smoothed curve over the slider, behind the dots. The curve is a
   kernel density (a Gaussian kernel of Silverman's width, held between
   0.03 and 0.06 because the rule assumes one hill and would smooth two
   groups into one; mirrored at 0 and 1 so that no item counts
@@ -373,6 +394,27 @@ the demo's stage, its drop and its window frame do not (Lukas,
 - **Empty views** show their title, one icon, one line ("No one yet",
   "All caught up") and at most the one action that fills them ("Add a
   person").
+- **Dropdowns.** One dropdown on every view (ADR-0067): the chosen
+  value with a chevron; the list in the glass of the popovers, the
+  chosen entry with a check, and at its foot the keys (up and down
+  move, Enter chooses, Esc closes, a letter jumps to an entry; on the
+  closed dropdown a letter does nothing). A list
+  of topics says who reads each topic, so the choice shows where a
+  memory would go: first the topics only the person reads, under "Only
+  you" and with a lock, then those with readers, under "Shared" and
+  with the people icon, up to two names and "+N" for more people,
+  groups counted. A reader whose grant is still being added counts:
+  `individual` of `topic list` as well as its finished `people`; a
+  topic on the list of shared topics without a count is shared with
+  "Readers not known", beside the readers known, if any; a screen
+  reader reads these readers with the topic. The dropdown,
+  its keys, the readers shown and the key T are confirmed by Lukas
+  (2026-12-14), the new topic's row (after a failed assignment, while
+  it adds, on an edit, on another item's assignment, on "New topic…"
+  again, on another item), the focus after an assignment and the readers read with the
+  topic as well (2026-12-15). The
+  view's own keys do nothing while a dropdown or its list has the
+  focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands
   still and nothing slides.
 - **Access.** Every control has a label a screen reader reads; every
