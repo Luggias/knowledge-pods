@@ -31,6 +31,12 @@ interface Entry {
 // no space, so the topic is what follows the first one.
 const topicKey = (owner: string, topic: string) => `${owner} ${topic}`;
 const topicOfKey = (key: string) => key.slice(key.indexOf(" ") + 1);
+// A memory is its owner's as well: two Pods may hold an item with the
+// same identifier, and choosing one must not choose the other.
+const memKey = ({ owner, e }: Entry) => `${owner} ${e.item.identifier}`;
+// The chosen row of the active column.
+const chosenRow = (root: HTMLElement | null) =>
+  root?.querySelector<HTMLElement>(".col.active .crow.sel") ?? null;
 
 const newest = (a: Entry, b: Entry) =>
   b.e.item["prov:generatedAtTime"].localeCompare(
@@ -65,10 +71,20 @@ export function Shared() {
   }, [markSeen, clearAim]);
   // Keep the chosen row of the active column in sight.
   useEffect(() => {
-    root.current
-      ?.querySelector(".col.active .crow.sel")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [who, topic, mem, col, q]);
+    chosenRow(root.current)?.scrollIntoView({ block: "nearest" });
+  }, [who, topic, mem, col]);
+  // A search keeps it in sight within its own column only: scrolling
+  // the columns sideways would take an open memory out of sight in a
+  // narrow window.
+  useEffect(() => {
+    const row = chosenRow(root.current);
+    const box = row?.closest<HTMLElement>(".col");
+    if (!row || !box) return;
+    const r = row.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  }, [q]);
   // Choosing a memory (a click, or right into the memories) brings
   // the fourth column into sight in a narrow window; up and down in
   // the memories do not, so the chosen row stays in sight.
@@ -111,7 +127,7 @@ export function Shared() {
     topic === null
       ? ofWho
       : ofWho.filter((x) => topicKey(x.owner, x.e.topic) === topic);
-  const one = memories.find((x) => x.e.item.identifier === mem);
+  const one = memories.find((x) => memKey(x) === mem);
   const count = (owner: string) =>
     every.filter((x) => x.owner === owner).length;
   const fresh = (owner: string) =>
@@ -137,7 +153,7 @@ export function Shared() {
     if (el !== document.body && !root.current?.contains(el)) return;
     const owners = [null, ...pods.map((p) => p.owner)];
     const topicKeys = [null, ...topics.map((t) => t.key)];
-    const memIds = memories.map((x) => x.e.item.identifier);
+    const memIds = memories.map(memKey);
     const step = (list: (string | null)[], at: string | null, by: number) =>
       list[Math.min(list.length - 1, Math.max(0, list.indexOf(at) + by))] ??
       null;
@@ -310,14 +326,15 @@ export function Shared() {
         </div>
         {memories.map(({ owner, e }) => {
           const isNew = unseen.has(e.item.identifier);
+          const k = memKey({ owner, e });
           return (
             <button
               type="button"
-              key={e.item.identifier}
-              aria-current={mem === e.item.identifier ? "true" : undefined}
-              className={`crow mrow${mem === e.item.identifier ? " sel" : ""}`}
+              key={k}
+              aria-current={mem === k ? "true" : undefined}
+              className={`crow mrow${mem === k ? " sel" : ""}`}
               onClick={() => {
-                setMem(e.item.identifier);
+                setMem(k);
                 setCol(2);
                 setReveal((n) => n + 1);
               }}

@@ -288,9 +288,9 @@ seen (below).
   the owners' numbers stay those of all their memories. In a window
   too narrow for all four, the columns scroll sideways, and choosing
   a memory (a click, or right into the memories) brings the fourth
-  into sight; up and down in the memories do not (four columns
-  chosen by Lukas, 2026-12-08; these details confirmed by Lukas,
-  2026-12-17).
+  into sight; up and down in the memories do not, nor does a search
+  (four columns chosen by Lukas, 2026-12-08; these details confirmed
+  by Lukas, 2026-12-17).
   Per owner, the items in the containers the grant
   directory of the person's default agent names in each Pod of the
   source list (ADR-0055), read signed in as the person (ADR-0006,
