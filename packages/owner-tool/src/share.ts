@@ -164,6 +164,13 @@ function checkTarget(target: ShareTarget): void {
 
 type RecordChange = Grant[] | ShareStop;
 
+// A grant without the mark that it owes the second look (ADR-0077).
+function withoutMark(g: Grant): Grant {
+  const copy = { ...g };
+  delete copy.secondLookOwed;
+  return copy;
+}
+
 // Reads the record, applies `change`, writes it on the version read;
 // again on a change elsewhere, three times at most.
 async function updateRecord(
@@ -179,7 +186,10 @@ async function updateRecord(
     if (record.status !== "ok" && record.status !== "none")
       return stopped(at, record);
     const before = record.status === "ok" ? record.grants : [];
-    const after = change(before);
+    // Only a grant `adding` owes the second look (ADR-0077).
+    const after = change(before).map((g) =>
+      g.state === "adding" ? g : withoutMark(g),
+    );
     if (JSON.stringify(after) === JSON.stringify(before)) return before;
     const basedOn =
       record.status === "none"
@@ -953,9 +963,9 @@ const asReleasedItem = (p: StoredItem): ReleasedItem => ({
 // (specification 1.5, "A review that stopped"; Lukas, 2026-11-25): the
 // items of the topic released before the review named every reader go
 // to `recheck` with `readers` (see `ReviewQuestions`); one kept private
-// moves to `/memory/private/` as declined (step 3), its release taken
-// back first; every other keeps its release, since a release covers the
-// topic (ADR-0014). Without `recheck` nothing is asked.
+// moves to `/memory/private/` as declined (step 3), which drops its
+// release with it; every other keeps its release, since a release covers
+// the topic (ADR-0014). Without `recheck` nothing is asked.
 async function secondLook(
   fetchFn: typeof fetch,
   target: ShareTarget & ReviewQuestions,
@@ -973,52 +983,26 @@ async function secondLook(
     readers,
     known,
   );
-  // Every release is taken back before anything moves: a run that stops
-  // in a move leaves items the review asks about again, never a released
-  // one the ACL would grant (fail closed). A stop names every item whose
-  // keep private did not finish, since the next run may not ask again
-  // (an item that meets no rule, a stop before its release was taken).
+  // An item stays released in the topic until its move finished: a run
+  // that stops leaves the grant's mark (ADR-0077), and the next run lists
+  // it again. The stop names every item whose keep private did not
+  // finish.
   const declined = released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
   );
-  const unfinished = (stop: ShareStop, rest: StoredItem[]): ShareStop => ({
-    ...stop,
-    notKeptPrivate: rest.map((s) => s.item.identifier).sort(),
-  });
-  const unreleased: StoredItem[] = [];
-  for (const s of declined) {
-    const taken = await unrelease(fetchFn, s);
-    if ("status" in taken) return unfinished(taken, declined);
-    unreleased.push(taken);
-  }
-  for (const [i, s] of unreleased.entries()) {
+  for (const [i, s] of declined.entries()) {
     const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
-    if (moved.status !== "moved") return unfinished(moved, unreleased.slice(i));
+    if (moved.status !== "moved")
+      return {
+        ...moved,
+        notKeptPrivate: declined
+          .slice(i)
+          .map((d) => d.item.identifier)
+          .sort(),
+      };
     result.keptPrivate += 1;
   }
   return null;
-}
-
-async function unrelease(
-  fetchFn: typeof fetch,
-  stored: StoredItem,
-): Promise<StoredItem | ShareStop> {
-  if (stored.etag === null)
-    return stopped("keep-private", { status: "no-version" });
-  const item: MemoryItem = { ...stored.item };
-  delete item.releasedAt;
-  const written = await write(fetchFn, stored.url, JSON.stringify(item), {
-    contentType: jsonLd,
-    ifMatch: stored.etag,
-  });
-  if (written.status !== "written") return stopped("keep-private", written);
-  // Read back for its version (the server need not send one on a PUT),
-  // as it is now: the move must not delete a newer one.
-  const back = await read(fetchFn, stored.url, { accept: jsonLd });
-  if (back.status !== "ok") return stopped("keep-private", back);
-  const parsed = parseItem(back.body, stored.url);
-  if (!parsed.ok) return stopped("keep-private", { status: "not-an-item" });
-  return { url: stored.url, item: parsed.item, etag: back.etag };
 }
 
 // The review before the first reader, steps 2 to 5 (ADR-0014): items
@@ -1171,6 +1155,20 @@ export async function shareAdd(
         counted < all.filter((g) => g.topic === target.topic).length);
     unnamed = own === undefined || short;
     known = own === undefined && counted !== undefined && !short;
+    // A reader who joins a review not finished owes the owner the second
+    // look; the mark enters with the grant, before anything is asked
+    // (ADR-0077).
+    const owes =
+      unnamed &&
+      all.some(
+        (g) =>
+          g.topic === target.topic &&
+          !sameGrant(g, target) &&
+          g.state === "adding" &&
+          !before.readers.includes(g.person),
+      );
+    const mark = (g: Grant): Grant =>
+      owes ? { ...g, secondLookOwed: true } : g;
     claimed = all.some(
       (g) =>
         g.topic === target.topic &&
@@ -1181,13 +1179,13 @@ export async function shareAdd(
     if (own === undefined)
       return [
         ...all,
-        {
+        mark({
           id: newGrantId(),
           topic: target.topic,
           person: target.contact.person,
           agents: [...target.contact.agents].sort(),
           state: "adding" as const,
-        },
+        }),
       ];
     if (own.state === "removing") return all;
     const agents = [
@@ -1207,7 +1205,7 @@ export async function shareAdd(
         g === own ? { ...g, agents, state: "adding" as const } : g,
       );
     }
-    return all.map((g) => (g === own ? { ...g, agents } : g));
+    return all.map((g) => (g === own ? mark({ ...g, agents }) : g));
   });
   if (!Array.isArray(grants)) return grants;
   if (claimed) return stopped("record", { status: "agent-of-another-grant" });
@@ -1272,29 +1270,36 @@ export async function shareAdd(
         if (typeof moved !== "number") return withdrawn(fetchFn, target, moved);
         result.movedAway = moved;
       }
-      // A review not finished that goes on with a reader it did not
-      // name: a second look at what it released (specification 1.5).
-      if (unnamed && earlier.length > 0) {
-        const looked = await secondLook(
-          fetchFn,
-          target,
-          known ? earlier : readers,
-          known,
-          result,
-        );
-        if (looked !== null) {
-          // A keep private the owner answered did not finish: the grant
-          // leaves the record again, so that the next run takes the
-          // reader as new and offers the look again before the ACL
-          // grants them (fail closed; Lukas, 2026-12-18). Should that
-          // write stop as well, the stop still names the items.
-          if ((looked.notKeptPrivate ?? []).length > 0)
-            await updateRecord(fetchFn, target.kp, "record", (all) =>
-              all.filter((g) => !sameGrant(g, target)),
-            );
+    }
+    // The second look the grant owes (ADR-0077; specification 1.5, "A
+    // review that stopped"), whether or not the topic still has no
+    // reader. A stop keeps the mark, so the next run looks again; where
+    // the WebID or an agent may read already, it leaves the ACL first,
+    // as in step 6.
+    if (own?.secondLookOwed === true) {
+      const named = known && earlier.length > 0;
+      const looked = await secondLook(
+        fetchFn,
+        target,
+        named ? earlier : readers,
+        named,
+        result,
+      );
+      if (looked !== null) {
+        if (![...granting].some((r) => before.readers.includes(r)))
           return looked;
-        }
+        const out = await withdrawn(fetchFn, target, looked);
+        return looked.notKeptPrivate === undefined
+          ? out
+          : { ...out, notKeptPrivate: looked.notKeptPrivate };
       }
+      // The look is done: the mark leaves before the ACL grants anyone.
+      const cleared = await updateRecord(fetchFn, target.kp, "record", (all) =>
+        all.map((g) => (sameGrant(g, target) ? withoutMark(g) : g)),
+      );
+      if (!Array.isArray(cleared)) return cleared;
+    }
+    if (firstReader) {
       const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;
     }

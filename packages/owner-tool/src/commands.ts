@@ -714,12 +714,13 @@ const failedMessages: Record<string, string> = {
 function stopError(stop: ShareStop, retry?: string): CommandError {
   const error = stopErrorOf(stop, retry);
   // The second look stopped after the owner's answers (specification
-  // 1.5): the items not kept private yet, and how to finish each.
+  // 1.5): the items not kept private yet. The grant still owes the look
+  // (ADR-0077), so kp share add asks about them again.
   const left = stop.notKeptPrivate ?? [];
   if (left.length === 0) return error;
   return new CommandError(
     error.code,
-    `${error.message} You answered keep private for ${left.join(", ")}; run kp item keep-private <id> for each before kp share add again.`,
+    `${error.message} You answered keep private for ${left.join(", ")}; kp share add asks about them again, or kp item keep-private <id> declines each now.`,
     error.exit,
     { ...error.extra, items: left },
   );

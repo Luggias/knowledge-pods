@@ -19,6 +19,7 @@ import { DataFactory, Parser, Writer, type Quad } from "n3";
 const kpNs = "https://knowledge-pods.example/vocab#";
 const rdfType = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const xsdInteger = "http://www.w3.org/2001/XMLSchema#integer";
+const xsdBoolean = "http://www.w3.org/2001/XMLSchema#boolean";
 const turtleType = "text/turtle";
 const namedNode = (iri: string) => DataFactory.namedNode(iri);
 const states = ["adding", "granted", "removing"] as const;
@@ -35,6 +36,12 @@ export interface Grant {
   /** Every agent of theirs the topic's ACL grants or is about to. */
   agents: string[];
   state: GrantState;
+  /**
+   * The reader joined a review not finished and the owner still owes
+   * them the second look (ADR-0077); only on a grant `adding`, and
+   * written only there.
+   */
+  secondLookOwed?: true;
 }
 
 /** A new fragment for a grant. */
@@ -93,12 +100,14 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
     const [topic] = of("topic");
     const [person] = of("person");
     const [state] = of("grantState");
+    const owed = of("secondLookOwed");
     const known =
       type.length +
       of("topic").length +
       of("person").length +
       of("grantState").length +
-      of("grantedAgent").length;
+      of("grantedAgent").length +
+      owed.length;
     const stateName = state?.object.value.startsWith(kpNs)
       ? state.object.value.slice(kpNs.length)
       : null;
@@ -117,6 +126,14 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
       !(states as readonly string[]).includes(stateName ?? "") ||
       of("grantedAgent").some(
         (q) => q.object.termType !== "NamedNode" || !isWebId(q.object.value),
+      ) ||
+      owed.length > 1 ||
+      owed.some(
+        (q) =>
+          stateName !== "adding" ||
+          q.object.termType !== "Literal" ||
+          q.object.value !== "true" ||
+          q.object.datatype.value !== xsdBoolean,
       )
     )
       return null;
@@ -128,6 +145,7 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
         .map((q) => q.object.value)
         .sort(),
       state: stateName as GrantState,
+      ...(owed.length === 1 ? { secondLookOwed: true as const } : {}),
     });
   }
   if (!unique(grants)) return null;
@@ -174,6 +192,15 @@ function recordQuads(url: string, grants: Grant[]): Quad[] {
         .sort()
         .map((a) => quad(`${kpNs}grantedAgent`, namedNode(a))),
       quad(`${kpNs}grantState`, namedNode(`${kpNs}${g.state}`)),
+      // Only a grant `adding` owes the look (specification 1.2).
+      ...(g.secondLookOwed === true && g.state === "adding"
+        ? [
+            quad(
+              `${kpNs}secondLookOwed`,
+              DataFactory.literal("true", namedNode(xsdBoolean)),
+            ),
+          ]
+        : []),
     ];
   });
 }

@@ -103,6 +103,19 @@ test("a grant changes state on the version read, and an outdated version changes
   expect(now.status === "ok" && now.grants[0]?.state).toBe("granted");
 });
 
+test("a grant adding that owes the second look keeps its mark through a write and a read (ADR-0077)", async () => {
+  const kp = await appFolder();
+  const owed: Grant = { ...amelia, state: "adding", secondLookOwed: true };
+  await writeSharingRecord(owner.fetch, {
+    kp,
+    grants: [owed],
+    basedOn: "none",
+  });
+
+  const read = await readSharingRecord(owner.fetch, kp);
+  expect(read.status === "ok" && read.grants).toEqual([owed]);
+});
+
 test("a record written when one exists already, or gone since it was read, changes nothing", async () => {
   const kp = await appFolder();
   await writeSharingRecord(owner.fetch, {
@@ -139,6 +152,14 @@ test.each([
   [
     "a topic that is no identifier",
     `kp:grantState kp:granted ; kp:topic "Not A Topic"`,
+  ],
+  [
+    "a second look owed on a grant not adding",
+    `kp:grantState kp:granted ; kp:secondLookOwed true`,
+  ],
+  [
+    "a second look owed that is not true",
+    `kp:grantState kp:adding ; kp:secondLookOwed false`,
   ],
 ])("a record with %s is invalid, not read as no grant", async (_, extra) => {
   const kp = await appFolder();
