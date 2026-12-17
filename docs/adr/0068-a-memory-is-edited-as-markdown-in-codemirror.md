@@ -7,9 +7,9 @@ read_when:
 
 # 0068. A memory is edited as Markdown in CodeMirror
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement
@@ -81,7 +81,7 @@ continues lists on Enter by itself.
 
 - How much CodeMirror adds to the built page, and that it runs under
   the app's Content-Security-Policy without an error in the console;
-  checked when it is built (#149).
+  checked when it is built (#264).
 
 ## Pros and cons of the options
 

@@ -7,7 +7,7 @@ read_when:
 
 # 0049. Development tools of the demo
 
-- Status: accepted
+- Status: superseded by ADR-0064
 - Date: 2026-11-25
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #124

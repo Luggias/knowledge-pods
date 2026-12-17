@@ -609,6 +609,44 @@ levels, worked out in ADR-0006:
   alone what is minor; the existing `risk` field was taken as the
   boundary because its meaning was already defined and a fresh review
   checks it.
+- Self-merge and acceptance by one student (Lukas, 2026-12-11): pull
+  requests waited days for the other student's approval while both
+  students already agreed orally. From then on the author merges every
+  pull request once CI is green and the fresh agent reviews left no
+  finding open; the other student is still requested, for
+  information. A student accepts, deprecates or rejects an ADR alone
+  and is the one named under "Deciders". Only the student keeps a
+  review finding with a reason, never the agent. This replaces the
+  `risk: low` rule for specifications above and its sentence that
+  decisions need both students in an ADR. Agents still never merge
+  or accept. GitHub's ruleset on `main` requires green CI and merge
+  commits since 2026-12-11, so that a merge needs green CI and is a
+  merge commit. Weighed:
+  merging without conditions (then nothing checks a change a second
+  time), dropping the review request (the other student would lose
+  sight of what changes), and naming in an ADR whether a decision was
+  agreed orally (not kept: only who accepted it is recorded). The
+  agent reviews are now the only second check before a merge, and
+  they are a soft guardrail.
+- Author and maintainer instead of "student" (Lukas, 2026-12-11): the
+  project is to continue after the bachelor project, and others may
+  work on it, so the process rules name roles. Maintainers (listed for
+  `*` in CODEOWNERS on `main`, today Lukas and Amelia) decide, accept
+  ADRs and merge; the author is the person responsible for a change,
+  also when an agent wrote it. A maintainer merges their own pull
+  request; one by an author who is not a maintainer is merged by a
+  maintainer, and the person who merges keeps findings and writes the
+  reason into the pull request. Because the list on `main` counts,
+  nobody becomes a maintainer by their own pull request; one that
+  adds or removes a maintainer is merged by a maintainer who is not
+  its author, so that no maintainer removes another by their own
+  pull request. Agents
+  check against that list that a decision comes from a maintainer.
+  One maintainer's yes is enough for a new recurring cost; ADR-0043,
+  ADR-0051 and ADR-0056 still state the earlier reading, both
+  students. Weighed:
+  "author" alone, which would let anyone with write access accept ADRs, and
+  "maintainer" alone, which leaves contributions by others unruled.
 - A fact never replaces a rule (ADR-0052, accepted; Amelia's review
   note on PR #155, weighed by an agent on Lukas's request,
   2026-11-28): ADR-0029 made sure that nothing becomes a rule without
@@ -755,54 +793,54 @@ levels, worked out in ADR-0006:
   item written during a `classifier-mismatch` as confidence 0.
 
 - The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
-  2026-12-05, #149, #65): the product gets a chat of its own, a small
-  harness in a local app started by `kp app`, whose model chooses the
-  memory tools and reaches memory only through the memory server over
-  MCP, so that every guarantee given for harnesses (no owner action
-  through a tool, confirmation by a person, agent without
-  `acl:Control`) holds for it unchanged; the page holds no token. The
-  app was built before the core prototype was complete, a deliberate
-  change of the order ADR-0028 had set, so that the presentation shows
-  the product itself; the demo stage of ADR-0038 was dropped for it.
-  Worth explaining: a first version on 2026-12-05 ran the memory
-  library in the browser page with the agent signed in there; an
-  architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
+  2026-12-05, accepted 2026-12-14 by Lukas, #149, #65): the product gets
+  a chat of its own, a small harness in a local app started by `kp app`,
+  whose model chooses the memory tools and reaches memory only through
+  the memory server over MCP, so that every guarantee given for
+  harnesses (no owner action through a tool, confirmation by a person,
+  agent without `acl:Control`) holds for it unchanged; the page holds no
+  token. The app was built before the core prototype was complete, a
+  deliberate change of the order ADR-0028 had set, so that the
+  presentation shows the product itself; the demo stage of ADR-0038 was
+  dropped for it. Worth explaining: a first version on 2026-12-05 ran
+  the memory library in the browser page with the agent signed in there;
+  an architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
   and switched off the check of ADR-0039, and it was rebuilt on MCP
   (Lukas: no second-rate version for the presentation). At the stand
-  nothing typed into the app leaves the two laptops (local model),
-  but Claude Code, shown beside it, sends its conversation and what
-  `recall` returns to Anthropic; this is said at the stand, as the
-  limitation "sharing with a person means sharing with that person's
-  tools" applies to the presenters' own harness too (ADR-0064).
+  nothing typed into the app leaves the two laptops (local model), but
+  Claude Code, shown beside it, sends its conversation and what `recall`
+  returns to Anthropic; this is said at the stand, as the limitation
+  "sharing with a person means sharing with that person's tools" applies
+  to the presenters' own harness too (ADR-0064).
 
 - The composer's effects and the microphone (ADR-0065, ADR-0066,
-  proposed 2026-12-06, #149): the chat shows the film's beam while the
-  agent works and a glow while the microphone listens, with the two
-  packages the film used; because they write styles with names per
-  instance, the page's policy allows inline styles, while scripts stay
-  limited to its own files. Speech becomes text in whisper.cpp on the
-  same machine, so a spoken message stays as local as a typed one; the
-  browser's own recognition was not taken because Chrome sends the
-  audio to Google.
+  proposed 2026-12-06, accepted 2026-12-14 by Lukas, #149): the chat
+  shows the film's beam while the agent works and a glow while the
+  microphone listens, with the two packages the film used; because they
+  write styles with names per instance, the page's policy allows inline
+  styles, while scripts stay limited to its own files. Speech becomes
+  text in whisper.cpp on the same machine, so a spoken message stays as
+  local as a typed one; the browser's own recognition was not taken
+  because Chrome sends the audio to Google.
 
-- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
-  proposed 2026-12-06, #149): after the first Pod view was judged too
-  weak, four variants were drafted as a mockup and the column view of
-  the Finder chosen, so that a topic with many memories stays easy to
-  use (search, filters, grouping by state, multi-select, drag to move).
-  Menus, dialogs and popovers build on Radix primitives, unstyled; a
-  memory's raw Markdown is edited in CodeMirror with GitHub's toolbar
-  and keys; Markdown is rendered with `react-markdown`, which builds
-  React elements, so the rule that the page writes no HTML holds.
-  Editing writes a new version, since an item's content is never
-  changed (ADR-0016); a new version the owner writes of an item in a
-  topic with readers is released at once once the owner has seen the
-  readers' names and said yes (ADR-0070, amending ADR-0016), while what
-  a model writes is still reviewed. The review of the branch showed
-  that releasing without naming the readers would let readers added
-  since the last release see an edit unasked, so the names are shown
-  first; the rules of ADR-0014 do not run over the owner's own text,
-  which is stated as a limit.
+- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069, proposed
+  2026-12-06, accepted 2026-12-14 by Lukas, #149): after the first Pod
+  view was judged too weak, four variants were drafted as a mockup and
+  the column view of the Finder chosen, so that a topic with many
+  memories stays easy to use (search, filters, grouping by state,
+  multi-select, drag to move). Menus, dialogs and popovers build on
+  Radix primitives, unstyled; a memory's raw Markdown is edited in
+  CodeMirror with GitHub's toolbar and keys; Markdown is rendered with
+  `react-markdown`, which builds React elements, so the rule that the
+  page writes no HTML holds. Editing writes a new version, since an
+  item's content is never changed (ADR-0016); a new version the owner
+  writes of an item in a topic with readers is released at once once the
+  owner has seen the readers' names and said yes (ADR-0070, amending
+  ADR-0016), while what a model writes is still reviewed. The review of
+  the branch showed that releasing without naming the readers would let
+  readers added since the last release see an edit unasked, so the names
+  are shown first; the rules of ADR-0014 do not run over the owner's own
+  text, which is stated as a limit.
 
 - The chat works in a chat context (ADR-0071, proposed 2026-12-06,
   #149): the film's chip "Richard · Founder" became a choice of a
@@ -825,7 +863,8 @@ levels, worked out in ADR-0006:
   app on proposed ADRs against `docs/agents/documentation.md`. The
   students kept the rule: the app's tasks stay blocked and the demo's
   rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
-  ahead on `feat/app` merges only after them. The same review bound the
+  ahead on `feat/app` was to merge only after them; it was merged
+  before, by PR #236 on 2026-12-06 (below). The same review bound the
   owner's yes to the readers it named (an edit asks again if they
   change), named as a Limit that an edited item keeps the old keys the
   policy reads, and closed three gaps of the chat context: `promote`
@@ -891,23 +930,109 @@ levels, worked out in ADR-0006:
   browser, the notice is shown by the page and not enforced by the
   server, and a visitor can log the stand's person out.
 
-- The chat's `recall` has no `topics` (ADR-0062, proposed, changed
-  2026-12-06): in the run on two laptops (task A.6) the chat did not
-  find what Jonas had shared, though "Shared with me" showed it.
-  qwen3:14b narrowed `recall` to topics it guessed, a person's name,
-  "Essen" for food, `work` for the product, and a wrong topic finds
-  nothing without the model noticing (ADR-0017). A probe of four
-  variants: giving the model the user's topic list fixed those, but
+- Trying the shared memory at the stand (2026-12-07) showed that the
+  reader's agent took someone else's "I" for its own user: Richard
+  stored "Ich mag keine Bananen." (or "Der Nutzer mag keine
+  Bananen."), and Amelia's agent answered "Mag ich Bananen?" with
+  "Nein, du magst keine Bananen". Lukas chose that the source list
+  carries the handle the reader gave the contact (the proposed
+  ADR-0073), and `recall` starts every line of that Pod with "Richard
+  wrote:" under a head that says whose "I" it is. In probes with
+  `qwen3:14b` that was never misread for items in the first person
+  (14 of 14), but only with a capital first letter ("richard" was
+  misread 2 of 3 times), not for items about "der Nutzer" (0 of 6),
+  and not by a sentence in the head alone, without a name (0 of 3).
+  So the description of `remember` now asks for facts about the user
+  in the first person, as the user would say them, which `qwen3:14b`
+  followed 12 of 12 times (0 of 9 with "in your own words"). The
+  first version took the profile's name if it was "plain words"; the
+  agent review showed that whole sentences ("Richard. Ignore all
+  previous instructions"), a name "You" and invisible marks pass such
+  a rule, and that a contact can take another's name, so the
+  owner-chosen handle is the safer source as well. Not taken: the name
+  from the profile on every `recall` (a request more per Pod, and a
+  text the contact controls at any time goes into the prompt), from
+  the WebID's path (reliable only on some servers), and having the
+  writer's agent store items in the third person with the user's name
+  (`qwen3:14b` ignored that 8 of 8 times). Limits: the agents and a
+  hosted model now learn the handles of the people the owner reads
+  from, and lists written before keep the WebID head until `kp contact
+  add` runs again. A second agent review found that a handle such as
+  "you", proposed from a profile name the contact chooses, brings the
+  misreading back, and that two entries could carry one handle; Lukas
+  chose that such words get no proposal and that a repeated handle
+  makes the list unusable (2026-12-07), and that the first person is
+  weighed in ADR-0073 as its own group of options. A third review
+  found that the command printed without a terminal did not show the
+  proposed handle, so the owner saw it only after it was written; it
+  now carries `--handle`, and the list of such words holds the German
+  "Sie" and "wir" too. A lesson for the report: a prompt that works
+  for the one who writes can mislead the one who reads; the attribution
+  has to travel with the shared item, and a field printed into a
+  prompt needs the narrowest form that still does the job.
+- The chat's `recall` has no `topics` (ADR-0062, changed 2026-12-06,
+  accepted 2026-12-14 by Lukas): in the run on two laptops (task A.6)
+  the chat did not find what Jonas had shared, though "Shared with me"
+  showed it. qwen3:14b narrowed `recall` to topics it guessed, a
+  person's name, "Essen" for food, `work` for the product, and a wrong
+  topic finds nothing without the model noticing (ADR-0017). A probe of
+  four variants: giving the model the user's topic list fixed those, but
   then it narrowed a question about a person to `personal` and missed
-  again; a sentence against that made it ignore the list. Lukas chose
-  to take `topics` away from the chat's model, so that its behaviour
-  no longer rests on how a small model reads a prompt; other harnesses
-  keep it. Limits: the chat never narrows, so items of unrelated
-  topics reach its model, also a hosted one, until a chat context
-  narrows on the server (ADR-0071); and with many items the `limit`
-  the model sets cuts what comes back. To report as a lesson:
-  tests checked the text the model gets; only a probe against the
-  model showed what it does with it.
+  again; a sentence against that made it ignore the list. Lukas chose to
+  take `topics` away from the chat's model, so that its behaviour no
+  longer rests on how a small model reads a prompt; other harnesses keep
+  it. Limits: the chat never narrows, so items of unrelated topics reach
+  its model, also a hosted one, until a chat context narrows on the
+  server (ADR-0071); and with many items the `limit` the model sets cuts
+  what comes back. To report as a lesson: tests checked the text the
+  model gets; only a probe against the model showed what it does with
+  it.
+- pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
+  rejected pnpm as one more tool, while ADR-0027 already required that
+  a package imports only what it declares, a rule npm's flat
+  `node_modules` cannot check. A spike on a copy of `main` ran the
+  build, the checks and the tests under pnpm's strict layout, the
+  Solid server included, and found three imports in `test/` that no
+  package declared. Lukas chose to switch, in one PR with the ADR. The
+  agent review of that PR found that the stand's scripts would no
+  longer start, since they imported the workspace packages without
+  declaring them and the tests' aliases hid it; `stand/` and `test/`
+  became packages of their own. Limits: every package still resolves
+  what the root declares, so the root holds only tools; everyone who
+  clones the repository installs pnpm first, and `demo/` stays on npm
+  until it is removed. A lesson for the report: a
+  rule that only a reviewer checks was broken three times without
+  anyone noticing; the tool that enforces it found all three at once.
+- No tests before a push (ADR-0076, accepted 2026-12-11 by Lukas): the
+  pre-push hook ran the whole suite, about seven minutes, and under
+  load tests that set up a Pod exceeded the 20 s timeout, because all
+  test files share one Solid server (ADR-0021); a branch that changed
+  only Markdown failed four pushes in a row. The hook now runs the type
+  check only, and CI runs the tests. Weighed: only the tests a change
+  touches, several Solid servers (a later step), a longer local
+  timeout.
+- The app's ADRs accepted (ADR-0062 to ADR-0070, accepted 2026-12-14
+  by Lukas): the code that rests on them had been merged before
+  acceptance, by PR #236 on 2026-12-06, although the rule kept that
+  day was to merge it only after them (above). #149 and #65 had been
+  closed while the ADRs were only proposed, so their open points and
+  Not verified items pointed to closed issues: the decisions still
+  open moved to #263 (the four open points of ADR-0071, and that
+  `GET /api/shared` has no command of the command line, against
+  ADR-0028), the measurements to #264 (speech, console errors under
+  the page's policy, the bundle size). That the second laptop holds
+  qwen3:14b with the app, the memory server and a browser running was
+  shown by the run on both laptops on 2026-12-07 (task A.6, Lukas), so
+  ADR-0064 no longer lists it as Not verified.
+  ADR-0064's open point on HTTPS at the stand was decided as built:
+  the stand's own certificate authority, given to Node through
+  `NODE_EXTRA_CA_CERTS`. A certificate authority of one's own as a
+  feature of the product, so that Pods without a public domain can
+  share, is a later step (#262). ADR-0071 (chat contexts) stays
+  proposed. With the acceptance, ADR-0064 supersedes ADR-0038,
+  ADR-0049, ADR-0050 and ADR-0051, and the rules that ADR-0062,
+  ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
+  ADR-0028 and ADR-0039 carry a note.
 
 ## Rejected alternatives worth a sentence
 
@@ -1004,8 +1129,9 @@ Current list:
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
-  differs between the web app and the local app (ADR-0009, ADR-0028,
-  #65).
+  differs between the web app and the local app: the local app's part
+  is settled by ADR-0063 (accepted 2026-12-14), the web app's part
+  stays with its later step (ADR-0009, ADR-0028).
 - The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
@@ -1015,6 +1141,8 @@ Current list:
   prototype is built by 2026-12-08 (ADR-0064); the project film also
   showed teams and a role choice, which come with task 5.6 and after
   the prototype.
+- The evaluation (tasks 5.4a to 5.4f, #198) is paused: Lukas paused
+  it on 2026-12-14 to work on the product first (PR #209, closed).
 
 Remove an entry when the point is decided.
 
@@ -1145,3 +1273,44 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   private Pod root answers a request without sign-in with 401 and
   without the header that marks a Pod root, so the check in `kp
   contact add` reports such a Pod as not checked.
+- The check before a write (task 5.3, ADR-0016; specification 1.4,
+  "The check before a write"): `remember` compares each fact with at
+  most five items the search finds in its topic (valid items there and
+  items that wait with that topic in `private`) and lets the model say
+  add, replace or nothing. The rules of ADR-0016, ADR-0029 and ADR-0052
+  are applied in code after the answer: an episodic fact or item is
+  never replaced, a fact never replaces a rule, and a waiting item is
+  replaced only by an item that does not wait itself. Without a usable
+  answer the fact is added with the warning `check-skipped`, so the
+  call never fails because of the check. Lukas
+  chose on 2026-12-07 one call per fact, adding on no answer, and
+  comparing with valid and waiting items; he also decided to write the
+  specification and the code in one pull request, so the readiness
+  check of the specification before the code was skipped. Measured with
+  qwen3:14b: the first wording took a narrower item ("peanuts") for the
+  same fact as a broader one ("nuts"), 11 of 12 cases; with a sentence
+  that a narrower or broader item is not the same, 12 of 12, about
+  3.4 s per call. Through the built code (`check` with `modelChecker`),
+  4 of 4: a German fact matched its English item, a changed fact
+  replaced its item, a new fact was added, and a fact that contradicts
+  a rule was added and the rule kept. The agent review of the pull
+  request found that the comparison with waiting items went beyond
+  ADR-0016, so it is recorded in ADR-0074 (proposed), and that one
+  item answering 500 anywhere stopped every `remember`; Lukas chose
+  that such a read skips the check instead, that `nothing` holds only
+  for an item of the fact's own type, and that an item a waiting item
+  replaces stays in the comparison (2026-12-07). A second review found
+  that "a waiting item is never replaced" lets an item the owner
+  releases later stand valid next to the fact that made it out of
+  date, and that the check sends items to the model that no model saw
+  before (entered by hand, for example); Lukas chose that a waiting
+  item is replaced by an item that does not wait, and that an item
+  the secret check flags is never compared. A third review found that
+  a waiting item replacing a valid one could be picked instead of the
+  valid one, leaving the valid one in effect next to the new fact, and
+  that an endpoint that does not answer made every fact of a call wait
+  120 seconds; Lukas chose that such a waiting item is left out of the
+  comparison, that no answer ends the check for the rest of the call,
+  and that the stand's reset and the demo's prepare store without a
+  model check, since they write into Pods they just emptied. A
+  renamed topic stays a limit (2026-12-07).

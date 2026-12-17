@@ -232,7 +232,7 @@ export async function startAppServer(
         response,
         503,
         { "content-type": "text/plain; charset=utf-8" },
-        "The page is not built; run npm run build in the app package.",
+        "The page is not built; run pnpm run build at the repository root.",
       );
     send(
       response,
