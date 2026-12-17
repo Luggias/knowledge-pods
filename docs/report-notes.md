@@ -1002,6 +1002,40 @@ levels, worked out in ADR-0006:
   call was made, not what it returned, so it may ask `recall` again.
   To report with the note above: what a small model does follows what
   it sees itself doing more than what it is told.
+- **The chat tells the model what day it is** (Lukas, 2026-12-08):
+  asked "Was habe ich heute alles zu tun?", qwen3:14b called today
+  2023-10-15, a date of its training; a local model has no clock. The
+  app now gives the model the day, date, time and time
+  zone of the computer it runs on, for every message, as a line before
+  the newest message and not in the system text: Ollama puts every
+  system message at the top, and a time that changes there every minute
+  made it read the tools and the whole history again (measured with
+  qwen3:14b: 20 s for 1900 tokens, 0.3 s with the line before the
+  newest message). Weighed: a tool
+  `now` the model would call, rejected because it costs a round of
+  the model and a small model may not call it, as it skipped
+  `remember` (#247); tools such as weather or location are an idea
+  for later (they need an ADR, an outside service and the place
+  leaving the computer). A memory that says "heute" keeps no date of
+  its own while it is a fact, not an episode; since #250 `recall`
+  shows the day a fact was saved. The line is part of the newest
+  message's text, so a model may copy it into `remember`; the server
+  takes out the time this message sent, with or without the brackets,
+  the app's words or the final period, and the part that names the
+  time zone, which also catches a part of the line or an earlier
+  message's line (not its offset from before a change to summer or
+  winter time), since a reader of the topic would otherwise learn
+  the owner's time zone, and the system text's "do not repeat it" is
+  a prompt only. Four rounds of review each found one more form a
+  copy could take; the answer is to cut the app's own words for the
+  time zone, the one part worth protecting, not to list more copies.
+  Limits, kept by Lukas (2026-12-17): any clock time the model writes
+  into a memory, copied or worded anew ("at nine in the evening"),
+  gives the offset of the time zone together with the time the Pod
+  saves; copies with other capitals or apostrophes, and the offset of
+  an earlier line from before a change to summer or winter time, are
+  not caught. No filter on the text can close this; the filter is a
+  second guard after the system text, not a guarantee.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat

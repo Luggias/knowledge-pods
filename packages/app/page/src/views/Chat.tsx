@@ -322,9 +322,10 @@ export function Chat() {
     el.style.overflowY = el.scrollHeight > to ? "auto" : "hidden";
   }, [draft]);
   const { setChatBusy, notify } = app;
-  // A model that is not on this computer gets the conversation and
-  // every memory recall returns (ADR-0062): the person reads that
-  // before the first message, and nothing is sent until then.
+  // A model that is not on this computer gets the conversation, every
+  // memory recall returns (ADR-0062) and the computer's time and time
+  // zone: the person reads that before the first message, and nothing
+  // is sent until then.
   const remote =
     app.me !== null &&
     app.me.chat.configured &&
@@ -544,8 +545,8 @@ export function Chat() {
               <p>
                 Your chat model runs at{" "}
                 <b>{app.me?.chat.host ?? "a remote service"}</b>, not on this
-                computer. Your messages and every memory your agent finds,
-                others' included, go there.
+                computer. Your messages, every memory your agent finds, others'
+                included, and this computer's time and time zone go there.
               </p>
               <div className="choices">
                 <button type="button" className="btn" onClick={app.readRemote}>
