@@ -15,6 +15,7 @@ import {
   type RecallSettings,
   type Refusal,
   checkSourceEntry,
+  maxSourceEntries,
   type OwnPod,
   validItems,
   itemDate,
@@ -58,20 +59,23 @@ export interface RecallContext {
   /**
    * The WebID of the agent `fetch` is signed in as: the grant directory
    * it reads in the Pod of someone else is named after it (ADR-0004).
-   * Needed when `others` names a Pod.
+   * Needed when `others` names a Pod and holds at most 20 entries.
    */
   agent?: string;
   /**
    * The Pods of others the session asks, each with its owner's WebID
    * and its root, ending with a slash: the source list of ADR-0055.
    * None when left out. One entry the rules of specification 1.2 ("The
-   * source list") refuse makes all of them unusable (#204).
+   * source list") refuse makes all of them unusable (#204), and so do
+   * more than 20 entries: no Pod of it is read and the result warns
+   * `sources-unusable`.
    */
   others?: readonly OtherPod[];
   /**
    * The owner's WebID, as the agent's own document names it, and the
    * own Pod's root, as the `pod` start value writes it: what an entry of
-   * `others` must not name. Needed when `others` names a Pod.
+   * `others` must not name. Needed when `others` names a Pod and holds
+   * at most 20 entries.
    */
   own?: OwnPod;
   /**
@@ -349,12 +353,15 @@ export async function recall(
   // source list (specification 1.2, #204): one entry that names the
   // owner, lies in or around the own Pod or another entry's, or breaks
   // the address rules makes them all unusable, so that no own item ever
-  // comes back as someone else's. A missing agent or owner is a bug of
-  // the caller, thrown before anything is sent.
+  // comes back as someone else's. So does a list with more entries than
+  // `maxSourceEntries`, whose entries are then not checked (#97). A
+  // missing agent or owner is a bug of the caller, thrown before
+  // anything is sent, for a list within its bound.
+  const sources = context.others ?? [];
+  let sourcesUnusable = sources.length > maxSourceEntries;
   const otherPods = new Map<string, OtherPod>();
-  let sourcesUnusable = false;
   const checked: OtherPod[] = [];
-  for (const other of context.others ?? []) {
+  for (const other of sourcesUnusable ? [] : sources) {
     if (context.agent === undefined || context.own === undefined)
       throw new TypeError(
         "recall across Pods needs the agent's WebID and the own Pod",

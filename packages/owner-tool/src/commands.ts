@@ -6,6 +6,7 @@
 import {
   checkPrivacy,
   checkSourceEntry,
+  maxSourceEntries,
   isTopicIdentifier,
   itemDate,
   itemFileName,
@@ -50,6 +51,7 @@ import {
   checkContactPod,
   ownPodOf,
   setSourceEntry,
+  sourceListFull,
   sourcePods,
 } from "./sources.js";
 import {
@@ -482,13 +484,21 @@ async function podStep(
   if (found.status === "unusable") throw sourceStop("sources-invalid", added);
   if (found.status === "unreadable") throw sourceStop(found.reason, added);
   const current = found.pods.get(shown.person) ?? null;
+  // A new entry needs room; running the command again would not make
+  // any, so the owner is told how to.
+  const full = current === null && found.entries.length >= maxSourceEntries;
+  const makeRoom = `remove another contact's Pod first (kp contact add <webid> --no-pod; kp contact remove <handle> removes the contact as well)`;
   const invalid = (pod: string, what: string) =>
     new CommandError(
       "contact-pod-invalid",
       `${printable(pod)} cannot be entered for ${handle}: ${what}. ${
-        current === null
-          ? `No Pod is entered; run kp contact add again to enter one.`
-          : `The entry ${printable(current)} stays as it is.`
+        // The writer's reason first: the list may have filled up, and
+        // the contact's entry gone, on another device meanwhile.
+        full || what === sourceListFull
+          ? `No Pod is entered; ${makeRoom}.`
+          : current !== null
+            ? `The entry ${printable(current)} stays as it is.`
+            : `No Pod is entered; run kp contact add again to enter one.`
       }`,
     );
 
@@ -498,6 +508,12 @@ async function podStep(
   else if (options.pod !== undefined) {
     wanted = options.pod;
     confirmedUnchecked = true;
+  } else if (full) {
+    // No Pod could be entered, so none is asked for (specification 1.5).
+    ctx.report(
+      `No Pod is entered for ${handle}, so your agents do not read what ${handle} shares: ${sourceListFull}; ${makeRoom} to enter one.`,
+    );
+    return null;
   } else if (ask !== undefined) {
     wanted = (await ask.readsFrom(handle, current !== null))
       ? await ask.pod(current ?? shown.storage)
@@ -517,6 +533,7 @@ async function podStep(
 
   if (wanted !== null) {
     // The rules first, so that no address they refuse is ever asked.
+    if (full) throw invalid(wanted, sourceListFull);
     const others = found.entries.filter(
       (entry) => entry.owner !== shown.person,
     );
