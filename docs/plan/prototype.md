@@ -199,8 +199,8 @@ superseded) and paused it on 2026-12-14 to work on the product first
 ### The app, shown live at the presentation
 
 Rests on ADR-0062 to ADR-0070, accepted 2026-12-14, and ADR-0071,
-proposed. ADR-0064 replaces the demo stage of ADR-0038; its tasks D.1
-to D.4 were removed with the demo (#265). ADR-0062
+proposed. ADR-0064 replaces the demo stage of ADR-0038; the demo's
+tasks D.1 to D.4 were removed with it (#265). ADR-0062
 amends ADR-0028 so that the local app is built in parallel with the
 remaining tasks of the core prototype. The code of the tasks below, A.8
 aside, was merged by PR #236 on 2026-12-06, before the ADRs were

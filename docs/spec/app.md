@@ -372,9 +372,10 @@ seen (below).
 
 The app looks as the project film showed it: calm and dark, in the
 manner of a macOS app. Its colour per person, glass, the orb and
-English text carry over from the former demo design (ADR-0038,
-removed in #265) and are stated below; the demo's stage, its drop and
-its window frame do not (Lukas, 2026-12-06).
+English text carry over from the former demo design (its
+specification removed in #265; ADR-0038, superseded by ADR-0064) and
+are stated below; the demo's stage, its drop and its window frame do
+not (Lukas, 2026-12-06).
 
 - **Full tab.** The app fills the browser tab to its edges: no window
   drawn inside the page, no space around it, no traffic-light dots. A
