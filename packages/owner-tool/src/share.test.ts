@@ -2475,6 +2475,38 @@ test("a stop while the second look takes back the releases names every item answ
   ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
 });
 
+test("a keep private of the second look whose release could not be taken back is asked again on the next run, never granted", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  let looks = 0;
+  const recheck = () => {
+    looks += 1;
+    return Promise.resolve({ [released]: "keep-private" as const });
+  };
+  const decide = () => Promise.resolve({ [open]: "release" as const });
+
+  expect(
+    await shareAdd(stoppingAt(sessions.owner.fetch, put("memory/food/")()), {
+      ...target(kp, bob),
+      decide,
+      recheck,
+    }),
+  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  // The item is still released, so the next run looks again and keeps
+  // it private before the ACL grants bob.
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      decide,
+      recheck,
+    }),
+  ).toMatchObject({ status: "shared", keptPrivate: 1 });
+  expect(looks).toBe(2);
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(404);
+});
+
 test("a new reader whose topic entry already misses another reader gets the look naming every reader", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);

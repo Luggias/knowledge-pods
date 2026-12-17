@@ -1282,7 +1282,18 @@ export async function shareAdd(
           known,
           result,
         );
-        if (looked !== null) return looked;
+        if (looked !== null) {
+          // A keep private the owner answered did not finish: the grant
+          // leaves the record again, so that the next run takes the
+          // reader as new and offers the look again before the ACL
+          // grants them (fail closed; Lukas, 2026-12-18). Should that
+          // write stop as well, the stop still names the items.
+          if ((looked.notKeptPrivate ?? []).length > 0)
+            await updateRecord(fetchFn, target.kp, "record", (all) =>
+              all.filter((g) => !sameGrant(g, target)),
+            );
+          return looked;
+        }
       }
       const reviewed = await review(fetchFn, target, readers, result);
       if (reviewed !== null) return reviewed;

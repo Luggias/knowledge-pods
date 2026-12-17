@@ -683,7 +683,11 @@ A release covers the topic (ADR-0014), so an item the owner leaves,
 or a run that stops before the answers, keeps its release; the list
 only offers the owner a second look (Lukas, 2026-11-25). Without a
 terminal it names the items and goes on; `kp item keep-private`
-declines one.
+declines one. A run that stops after the owner answered keep private,
+before the item left the topic, names the items not kept private and
+takes the reader's grant out of the sharing record again, so that the
+next run takes the reader as new and offers the look again before the
+ACL grants them (Lukas, 2026-12-18).
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
