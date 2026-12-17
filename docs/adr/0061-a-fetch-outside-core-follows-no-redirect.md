@@ -62,8 +62,9 @@ at each direct call).
   asks.
 - Outside `core`, a package calls a `fetch` it holds only through
   `noRedirect(fetch)(…)`, or with `redirect: "manual"` written in the
-  options object of the call. This holds in every package, the
-  sign-in module and the libraries alike.
+  options object of the call. This holds in the source of every
+  package under `packages/`, the sign-in module and the libraries
+  alike; the app's page and the stand are left out (Limits).
 - A package that hands a `fetch` to a library outside this repository
   wraps it with `noRedirect` first. Handing it to `core` or to another
   package of ours needs no wrapper: their direct calls follow these
@@ -74,16 +75,16 @@ at each direct call).
   `core` it refuses a call of a fetch by its plain name unless its
   second argument is an object written in the call that holds
   `redirect: "manual"` itself, with no spread after it. It refuses
-  outright any other way of reaching a fetch: behind `!`, `as`,
+  outright these other ways of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key, `call`,
   `apply`, `bind` or `Reflect`, and as part of a callee that is
   neither a name, a member, a call nor a function written in place
   (`??`, `||`, `?:`, `await`, a comma). A call through
   `noRedirect(…)` is not a call of a fetch by its name, and neither is
   a function called where it is written; the calls inside it are
-  checked as any other. The rule covers the packages' source, not their tests
-  (which reach only the local test server) and not the demo, whose
-  lint runs in `demo/` (ADR-0049).
+  checked as any other. The rule covers the source of the packages
+  under `packages/` (`packages/*/src`), not their tests (which reach
+  only the local test server), the app's page or the stand (Limits).
 - The one exception is where the sign-in module creates its raw
   connection, which leaves the module only inside the connection that
   sets the flag on every request (ADR-0048); the line says so.
@@ -92,17 +93,24 @@ at each direct call).
 
 ### Consequences
 
-- Good: a direct call that forgets the flag fails `npm run lint`, the
+- Good: a direct call that forgets the flag fails `pnpm run lint`, the
   pre-commit hook and CI.
 - Good: a call whose options come from elsewhere, such as a `fetch`
   that only passes a request on, is safe through the wrapper.
-- Good: no package gains a dependency; `kp` and the memory server call
-  only the sign-in module's connection, with the flag in the call.
-- Bad: the rule knows a `fetch` only by its name. A `fetch` under
-  another name (`const get = fetchFn; get(url)`,
-  `const { fetch: get } = session`), one returned by a call
-  (`makeFetch()(url)`), and a `fetch` handed to a library outside this
-  repository are not seen; they rely on the rules above and on
+- Good: no package gains a dependency. The direct calls in the
+  packages, those of `kp` and the owner tool to Solid servers and
+  accounts and those of `memory` and the app to a model or the speech
+  recognizer (ADR-0056, ADR-0066), carry the flag already and are now
+  checked.
+- Bad: the rule knows a `fetch` only by its name and refuses only the
+  ways listed above. A `fetch` under another name
+  (`const get = fetchFn; get(url)`, `const { fetch: get } = session`),
+  one put in an array or object and called from there
+  (`[fetchFn][0](url)`, `({ f: fetchFn }).f(url)`), one reached
+  through `Function.prototype.call.call` or passed on as a callback
+  (`.then(fetchFn)`), one returned by a call (`makeFetch()(url)`,
+  `wrap(fetchFn)(url)`), and a `fetch` handed to a library outside
+  this repository are not seen; they rely on the rules above and on
   review.
 - Bad: the rule fails closed rather than open. It also refuses a
   function that only has "fetch" in its name and sends no request
@@ -115,11 +123,17 @@ at each direct call).
 - In `core`, only `solid.ts` is left out of the rule, since Solid
   access there sets the flag itself; a new call of a fetch in another
   file of `core` is checked.
-- The rule does not cover the demo app (ADR-0038, ADR-0049), whose
-  own sign-in in the browser follows redirects on a request outside
-  `core`; that stays the Limit of ADR-0048 (the demo runs against the
-  local server only). A `fetch` the demo hands to `core` or to a
-  library is covered by `core` or by the library's direct calls.
+- The rule does not cover the app's page (`packages/app/page`,
+  ADR-0063). It runs in the browser and calls only the app's own
+  server at its own origin, holds no Solid token, and its calls carry
+  no flag. A request of the page to any other server would need the
+  flag and the rule extended to the page, whose own entry for
+  `no-restricted-syntax` would otherwise replace it.
+- The rule does not cover the stand (`stand/`, ADR-0064), which
+  prepares the accounts of the presentation. Its signed-in requests
+  use the sign-in module's connection, which sets the flag, and its
+  account calls send `redirect: "error"`, which follows no redirect
+  either.
 - Tests send requests without the flag; they reach only the local
   test server.
 - Signing in (discovery of the issuer, the token request) stays inside
@@ -184,8 +198,10 @@ at each direct call).
 ## Links
 
 - ADR-0048 (Solid access follows no redirect), given a rule; ADR-0027
-  (packages and lint rules); ADR-0038 (the demo) and ADR-0049 (its
-  own lint rules); ADR-0008 and ADR-0034 (the sign-in module and its `fetch`)
+  (packages and lint rules); ADR-0008 and ADR-0034 (the sign-in
+  module and its `fetch`); ADR-0063 (the local app and its page);
+  ADR-0064 (the stand); ADR-0056 and ADR-0066 (the model and the
+  speech recognizer); ADR-0075 (pnpm)
 - Issue #141 (the list of requests outside `core`, the options, the
   choice); issue #70 (the hosted server after an update)
 - Fetch standard, `redirect` mode:
