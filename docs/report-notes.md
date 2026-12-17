@@ -739,9 +739,9 @@ levels, worked out in ADR-0006:
   Limits to state: a review out of doubt stopped after its ACL write is
   completed as an addition when the doubt is gone; an item whose
   uncertain classification carries no mark, one written before
-  ADR-0059 among them, is not listed by the review (#195); a topic
-  read through a group always counts as a first reader until
-  task 5.6; where a step of the completion and the withdrawal both
+  ADR-0059 among them, is not listed by the review (#195); a grant of
+  a topic read only through a group always counts as a first reader
+  until task 5.6; where a step of the completion and the withdrawal both
   fail (`withdraw-failed`), the contact reads until a run succeeds; a
   `remember` that read the list before the completion can leave one
   item that no step catches.
