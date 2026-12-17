@@ -129,6 +129,31 @@ function recallWithoutTopics(call: ModelToolCall): ModelToolCall {
 // the user wrote stays; a time the model words anew is not caught.
 // Emptied: nothing but the time was given, and nothing is stored.
 const timeLineOf = (now: string) => `[From the app, not the user: ${now}]`;
+// What a copy of the time may look like, longest first, so that a
+// shorter one leaves no rest of a longer one: with and without the
+// brackets and the app's words, with and without the final period.
+const copiesOf = (now: string): string[] => {
+  const bare = now.slice(0, -1);
+  return [
+    timeLineOf(now),
+    timeLineOf(bare),
+    `From the app, not the user: ${now}`,
+    `From the app, not the user: ${bare}`,
+    now,
+    bare,
+  ];
+};
+// Cut every copy out, and join the two sides with one space (none at
+// the start or the end), so that no double space or empty line stays
+// where the time stood.
+const cut = (text: string, copy: string): string =>
+  text
+    .split(copy)
+    .reduce((left, right) =>
+      left.trim() === "" || right.trim() === ""
+        ? `${left.trimEnd()}${right.trimStart()}`
+        : `${left.trimEnd()} ${right.trimStart()}`,
+    );
 function rememberWithoutTime(
   call: ModelToolCall,
   now: string,
@@ -144,13 +169,9 @@ function rememberWithoutTime(
   if (typeof args !== "object" || args === null || Array.isArray(args))
     return same;
   const content = (args as { content?: unknown }).content;
-  if (typeof content !== "string" || !content.includes(now)) return same;
-  const left = content
-    .split(timeLineOf(now))
-    .join("")
-    .split(now)
-    .join("")
-    .trim();
+  const bare = now.slice(0, -1);
+  if (typeof content !== "string" || !content.includes(bare)) return same;
+  const left = copiesOf(now).reduce(cut, content).trim();
   return {
     call: {
       ...call,

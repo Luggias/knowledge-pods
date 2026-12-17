@@ -160,6 +160,21 @@ describe("the app's chat", () => {
       expect(fake.stored).toEqual(["I drink my coffee black."]);
     });
 
+    it("takes the time out also without its final period, and the app's words without brackets", async () => {
+      const bare = now().slice(0, -1);
+      const { fake } = await remembering(
+        `From the app, not the user: ${bare}: I drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual([": I drink my coffee black."]);
+    });
+
+    it("leaves no double space where the time stood in the middle of a sentence", async () => {
+      const { fake } = await remembering(
+        `I said at ${now().slice(0, -1)} that I drink my coffee black.`,
+      );
+      expect(fake.stored).toEqual(["I said at that I drink my coffee black."]);
+    });
+
     it("keeps what the user wrote that only looks like the app's line", async () => {
       const own =
         "[From the app, not the user: a note] I drink my coffee black.";

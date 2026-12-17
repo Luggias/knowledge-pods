@@ -1021,8 +1021,9 @@ levels, worked out in ADR-0006:
   shows the day a fact was saved. The line is part of the newest
   message's text, so a model may copy it into `remember`; the server
   takes out the time this message sent, with or without the brackets,
-  since a reader of the topic would otherwise learn the owner's time
-  zone, and the system text's "do not repeat it" is a prompt only.
+  the app's words or the final period, since a reader of the topic
+  would otherwise learn the owner's time zone, and the system text's
+  "do not repeat it" is a prompt only.
   Limit: a time the model words anew ("Thursday evening in Zurich")
   is not caught; no filter can catch every wording.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
