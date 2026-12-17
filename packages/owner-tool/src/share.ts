@@ -335,6 +335,22 @@ async function aclState(
   };
 }
 
+/**
+ * Whether the topic's ACL, or what it inherits, grants anyone besides
+ * the owner and the owner's agents (`kp share list`: a review is not
+ * finished while it grants nobody; specification 1.5, "Sharing").
+ */
+export async function topicHasReader(
+  fetchFn: typeof fetch,
+  where: { kp: string; owner: string; topic: string },
+): Promise<boolean | ShareStop> {
+  const acl = await aclState(fetchFn, {
+    ...where,
+    contact: { person: where.owner, agents: [] },
+  });
+  return "status" in acl ? acl : !isNobody(acl);
+}
+
 // Who reads once `leaving` is out of the ACL: with nobody left in the
 // topic's own ACL it is deleted, and what memory/.acl grants reads.
 function readersAfter(state: AclState, leaving: Set<string>): Readers {
@@ -575,7 +591,8 @@ async function itemsOf(
   return { items, strays };
 }
 
-async function privacyOf(fetchFn: typeof fetch, kp: string) {
+/** The front matter of `privacy.md`, read as the rules of ADR-0014 need it. */
+export async function privacyOf(fetchFn: typeof fetch, kp: string) {
   const topics = await read(fetchFn, `${kp}settings/topics.ttl`, {
     accept: turtleType,
   });
@@ -1593,4 +1610,136 @@ export async function completeStopped(
       });
   }
   return done;
+}
+
+// ------------------------------------------------------ topics, contacts
+
+/**
+ * The first topic the contact reads, or null (`kp contact remove`,
+ * specification 1.5): a grant of theirs in the sharing record, in any
+ * state, or their WebID or an agent of theirs named by memory/.acl or a
+ * topic's own ACL, a hand edit included. An ACL that cannot be read
+ * stops the check (fail closed).
+ */
+export async function contactReads(
+  fetchFn: typeof fetch,
+  options: { kp: string; person: string; agents: string[]; topics: string[] },
+): Promise<string | null | ShareStop> {
+  const { kp, person } = options;
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status !== "ok" && record.status !== "none")
+    return stopped("record", record);
+  const grant = (record.status === "ok" ? record.grants : []).find(
+    (g) => g.person === person,
+  );
+  if (grant !== undefined) return grant.topic;
+  const theirs = new Set([person, ...options.agents]);
+  const names = (quads: Quad[]) =>
+    quads.some(
+      (q) =>
+        q.predicate.value === aclTerm("agent") && theirs.has(q.object.value),
+    );
+  const memoryAcl = `${kp}memory/.acl`;
+  const memory = await read(fetchFn, memoryAcl, { accept: turtleType });
+  if (memory.status !== "ok") return stopped("acl", memory);
+  const memoryQuads = parseAcl(memory.body, memoryAcl);
+  if (memoryQuads === null) return stopped("acl", { status: "acl-invalid" });
+  if (names(memoryQuads)) return "memory";
+  for (const topic of options.topics) {
+    const acl = await readTopicAcl(fetchFn, topicFolder(kp, topic));
+    if (acl.status === "none" || acl.status === "not-found") continue;
+    if (acl.status === "not-turtle")
+      return stopped("acl", { status: "acl-invalid" });
+    if (acl.status !== "ok") return stopped("acl", acl);
+    const quads = parseAcl(acl.turtle, acl.url);
+    if (quads === null) return stopped("acl", { status: "acl-invalid" });
+    if (names(quads)) return topic;
+  }
+  return null;
+}
+
+/**
+ * Takes every grant of the topic out of the sharing record as a removal
+ * does, steps 1 to 5 (`kp topic remove`, specification 1.5): the
+ * contact leaves the ACL, the grant directories and the entry, then the
+ * record. Returns the people whose grant was removed.
+ */
+export async function removeTopicGrants(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; topic: string },
+): Promise<string[] | ShareStop> {
+  const record = await readSharingRecord(fetchFn, options.kp);
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status === "none") return [];
+  if (record.status !== "ok") return stopped("record", record);
+  const removed: string[] = [];
+  for (const grant of record.grants.filter((g) => g.topic === options.topic)) {
+    const done = await shareRemove(fetchFn, {
+      ...options,
+      contact: { person: grant.person, agents: grant.agents },
+    });
+    if (done.status === "stopped") return done;
+    removed.push(grant.person);
+  }
+  return removed;
+}
+
+/**
+ * Takes the topic's entry off the list of shared topics, if it has one
+ * (`kp topic remove`: last, after its container and ACL are gone).
+ */
+export async function dropSharedEntry(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+): Promise<ShareStop | null> {
+  const listed = await readSharedTopicsList(fetchFn, kp);
+  if (listed.status === "none") return null;
+  const done = await updateList(fetchFn, kp, "list", (entries) =>
+    entries.filter((e) => e.topic !== topic),
+  );
+  return Array.isArray(done) ? null : done;
+}
+
+/**
+ * Step 1 of a rename (ADR-0041; specification 1.5): when the topic has
+ * readers or a review not finished, the new name enters the list of
+ * shared topics with the old one's entry; a topic with neither stays
+ * off the list. Nothing is written once the new name has an entry.
+ */
+export async function enterRenamedEntry(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; from: string; to: string },
+): Promise<ShareStop | null> {
+  const { kp, from, to } = options;
+  const listed = await readSharedTopicsList(fetchFn, kp);
+  if (listed.status === "invalid" || listed.status === "none")
+    return stopped("list", { status: `list-${listed.status}` });
+  if (listed.status !== "ok") return stopped("list", listed);
+  if (listed.entries.some((e) => e.topic === to)) return null;
+  const old = listed.entries.find((e) => e.topic === from);
+  if (old === undefined) {
+    const reads = await topicHasReader(fetchFn, {
+      kp,
+      owner: options.owner,
+      topic: from,
+    });
+    // The old container is gone: the rename is past its step 6.
+    if (typeof reads !== "boolean" && reads.reason.startsWith("not-found"))
+      return null;
+    if (typeof reads !== "boolean") return reads;
+    if (!reads) return null;
+  }
+  const done = await updateList(fetchFn, kp, "list", (entries) => [
+    ...entries,
+    {
+      topic: to,
+      groups: old?.groups ?? [],
+      individual: old === undefined ? null : old.individual,
+    },
+  ]);
+  return Array.isArray(done) ? null : done;
 }

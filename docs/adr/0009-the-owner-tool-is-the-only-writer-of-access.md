@@ -183,7 +183,8 @@ Two devices:
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#65).
+  app opens a link (#65). (Settled by ADR-0063; the web app's part
+  stays with its later step.)
 - Whether only removals should be completed without asking again, and
   changes that give access asked again (#69). (Settled by ADR-0042.)
 

@@ -1,5 +1,5 @@
 ---
-summary: The list of shared topics names, per topic, the groups that read it by their names and the number of individual people who read it, so that the confirmation question can tell the owner who will read an item; the owner's agents learn group names, never members or contacts; amends ADR-0014 and ADR-0029.
+summary: The list of shared topics names, per topic, the groups that read it by their names and the number of individual people who read it, so that the confirmation question can tell the owner who will read an item; the owner's agents learn group names, never members or contacts (amended by ADR-0055: the WebID and Pod of the contacts the owner reads from); amends ADR-0014 and ADR-0029.
 read_when:
   - Writing the confirmation question of remember or promote, or the list of shared topics.
   - Changing what the owner's agents may learn about who reads a topic.
@@ -7,7 +7,7 @@ read_when:
 
 # 0044. The question names reading groups and counts people
 
-- Status: accepted
+- Status: accepted, amended by ADR-0055
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; from the review of PR #100 (specification 1.4, point 1)
@@ -138,7 +138,8 @@ ADR-0029.
   opening the owner tool.
 - Good: the clash between ADR-0014 and ADR-0029 is gone.
 - Good: members and contacts stay owner-only; the address book is
-  never copied.
+  never copied. (Amended by ADR-0055: the agents learn the WebID and
+  Pod of the contacts the owner reads from.)
 - Bad: the owner's agents learn the names of the owner's groups and
   which topics each group reads, and so does whatever sees what they
   see: the client that shows the question, and the model and its
@@ -256,6 +257,7 @@ ADR-0029.
 
 ## Links
 
+- Amended by ADR-0055 (the agents learn the contacts the owner reads from)
 - Amends ADR-0014 (the list of shared topics) and ADR-0029 (the
   question names the readers)
 - ADR-0003 (group documents owner-only), ADR-0004 (readers do not see

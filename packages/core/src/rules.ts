@@ -1,10 +1,9 @@
-// The four rules of ADR-0014, on the values stored with an item: the
-// memory server holds back an item that meets one when its topic has
-// readers, and the owner tool lists such items in the review before a
-// topic's first reader. One function for both, on these four rules.
-// What remember holds back besides (an uncertain or mismatched
-// classification, specification 1.4) is not stored with the item, so
-// the review cannot list it; whether it should be is open (#195).
+// The rules of ADR-0014, on the values stored with an item: the memory
+// server holds back an item that meets one when its topic has readers,
+// and the owner tool lists such items in the review before a topic's
+// first reader. One function for both. An uncertain classification is
+// stored with the item in `uncertainty` (ADR-0059), so rule 3 reads it
+// here like the others.
 import type { PrivacyResult } from "./settings.js";
 
 /** The values of an item the rules look at (specification 1.1). */
@@ -12,6 +11,11 @@ export interface RuleValues {
   sensitivity: "low" | "medium" | "high";
   confidence: number;
   aboutOtherPerson: boolean;
+  /**
+   * Why `remember` did not trust the classification (specification 1.1,
+   * ADR-0059). Any value counts, also one check 5 would refuse.
+   */
+  uncertainty?: unknown;
   /** Whom the item is about (specification 1.1), if it says. */
   subject?: string | undefined;
 }
@@ -23,13 +27,14 @@ const sameWebId = (a: string, b: string): boolean =>
 /**
  * A rule of ADR-0014 an item meets (#150): its topic always asks (also
  * every topic without a usable `privacy.md`, ADR-0024), its sensitivity
- * is not low, its confidence is below the threshold, or it is about
- * another person.
+ * is not low, its confidence is below the threshold, its classification
+ * was uncertain (ADR-0059), or it is about another person.
  */
 export const ruleNames = [
   "always-ask",
   "sensitivity",
   "confidence",
+  "uncertain-classification",
   "about-other-person",
 ] as const;
 export type Rule = (typeof ruleNames)[number];
@@ -55,6 +60,7 @@ export function rulesMet(
   // asks anyway.
   if (privacy.status === "ok" && item.confidence < privacy.confidenceThreshold)
     met.push("confidence");
+  if (item.uncertainty !== undefined) met.push("uncertain-classification");
   if (
     item.aboutOtherPerson ||
     (item.subject !== undefined &&
