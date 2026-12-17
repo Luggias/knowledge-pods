@@ -150,19 +150,22 @@ const copiesOf = (now: string): string[] => {
     zone.replace(/ \([^)]*\)$/, ""),
   ];
 };
-// Cut every copy out and join the two sides: with a line break if
-// one stood next to the copy, else with one space, and with nothing at
-// the start, the end or before a punctuation mark, so that no double
-// space, empty line or " ." stays where the time stood.
+// Cut every copy out and join the two sides: with nothing at the
+// start or the end, with a line break if one stood next to the copy,
+// else with nothing before a punctuation mark and one space otherwise,
+// so that no double space, empty line or " ." stays where the time
+// stood, and no two lines are glued.
 const cut = (text: string, copy: string): string =>
   text.split(copy).reduce((left, right) => {
     const before = left.trimEnd();
     const after = right.trimStart();
-    if (before === "" || after === "" || /^[.,;:!?)\]]/.test(after))
-      return `${before}${after}`;
+    if (before === "" || after === "") return `${before}${after}`;
     const gap =
       left.slice(before.length) + right.slice(0, right.length - after.length);
-    return `${before}${gap.includes("\n") ? "\n" : " "}${after}`;
+    if (gap.includes("\n")) return `${before}\n${after}`;
+    return /^[.,;:!?)\]]/.test(after)
+      ? `${before}${after}`
+      : `${before} ${after}`;
   });
 function rememberWithoutTime(
   call: ModelToolCall,

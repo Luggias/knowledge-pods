@@ -226,6 +226,13 @@ describe("the app's chat", () => {
       expect(fake.stored).toEqual(["Shopping:\n- milk\n- eggs"]);
     });
 
+    it("keeps a line break also before a line that starts with a punctuation mark", async () => {
+      const { fake } = await remembering(
+        `Shopping:\n[From the app, not the user: ${now()}]\n:) be happy`,
+      );
+      expect(fake.stored).toEqual(["Shopping:\n:) be happy"]);
+    });
+
     it("stores nothing when only punctuation is left", async () => {
       const { fake, model } = await remembering(
         `[From the app, not the user: ${now()}].`,

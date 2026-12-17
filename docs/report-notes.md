@@ -1023,15 +1023,17 @@ levels, worked out in ADR-0006:
   takes out the time this message sent, with or without the brackets,
   the app's words or the final period, and the part that names the
   time zone, which also catches a part of the line or an earlier
-  message's line, since a reader of the topic would otherwise learn
+  message's line (not its offset from before a change to summer
+  time), since a reader of the topic would otherwise learn
   the owner's time zone, and the system text's "do not repeat it" is
   a prompt only. Four rounds of review each found one more form a
   copy could take; the answer is to cut the app's own words for the
   time zone, the one part worth protecting, not to list more copies.
   Limits, kept by Lukas (2026-12-17): any clock time the model writes
-  into a memory, copied or worded anew ("Thursday evening in
-  Zurich"), gives the offset of the time zone together with the time
-  the Pod saves; copies with other capitals or apostrophes are not
+  into a memory, copied or worded anew ("at nine in the evening"),
+  gives the offset of the time zone together with the time the Pod
+  saves; copies with other capitals or apostrophes, and the offset of
+  an earlier line from before a change to summer time, are not
   caught. No filter on the text can close this; the filter is a
   second guard after the system text, not a guarantee.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
