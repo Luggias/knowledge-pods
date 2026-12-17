@@ -473,8 +473,8 @@ the demo's stage, its drop and its window frame do not (Lukas,
   so that no reader of the topic learns the owner's time zone; text
   the user wrote stays. If nothing is left, it makes no call and tells
   the model that only the app's line was given. A time the model words
-  anew is not caught (Lukas, 2026-12-17). A local model has no clock and takes a date of its training for
-  "today". The time stands there and not in the system text, so that
+  anew is not caught (Lukas, 2026-12-17). A local model has no clock
+  and takes a date of its training for "today". The time stands there and not in the system text, so that
   the start of the prompt stays the same: Ollama puts every system
   message at the top, and a time there made it read the tools and the
   whole history again for every message (qwen3:14b, 1900 tokens: 20 s,
