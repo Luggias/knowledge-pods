@@ -16,9 +16,9 @@ Rests on: ADR-0005 (agents and roles), ADR-0007 (profile and role
 views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
 agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
-ADR-0034 (the `signin` package), ADR-0035 (the app folder) and
-ADR-0048 (Solid access follows no redirect), all accepted; and
-ADR-0061 (a fetch outside `core`), proposed.
+ADR-0034 (the `signin` package), ADR-0035 (the app folder),
+ADR-0048 (Solid access follows no redirect) and ADR-0061 (a fetch
+outside `core`), all accepted.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -356,7 +356,7 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   library outside this repository; a lint rule refuses any other
   direct call of a fetch it knows by name, and the other ways of
   reaching one that ADR-0061 lists. The rule does not check the app's
-  page or the stand, among the Limits ADR-0061 names (proposed, #141).
+  page or the stand, among the Limits ADR-0061 names (#141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body

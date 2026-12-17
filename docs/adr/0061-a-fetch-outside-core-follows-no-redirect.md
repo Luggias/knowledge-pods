@@ -8,9 +8,9 @@ read_when:
 
 # 0061. A fetch outside core follows no redirect either
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #141
 
 ## Context and problem statement
@@ -88,8 +88,8 @@ at each direct call).
 - The one exception is where the sign-in module creates its raw
   connection, which leaves the module only inside the connection that
   sets the flag on every request (ADR-0048); the line says so.
-- This adds a rule to ADR-0048 and replaces none. When this ADR is
-  accepted, ADR-0048's Open point gets a note pointing here.
+- This adds a rule to ADR-0048 and replaces none; ADR-0048's Open
+  point has a note pointing here.
 
 ### Consequences
 
