@@ -1016,10 +1016,13 @@ levels, worked out in ADR-0006:
   the model and a small model may not call it, as it skipped
   `remember` (#247); tools such as weather or location are an idea
   for later (they need an ADR, an outside service and the place
-  leaving the computer). Limit: a memory that says "heute" keeps no
-  date of its own while it is a fact, not an episode; `recall` shows
-  when a fact was saved only with the change to the memory server on
-  the branch `fix/recall-saved-on`.
+  leaving the computer). A memory that says "heute" keeps no date of
+  its own while it is a fact, not an episode; since #250 `recall`
+  shows the day a fact was saved. The line is part of the newest
+  message's text, so a model may copy it into `remember`; the server
+  takes it out, since a reader of the topic would otherwise learn the
+  owner's time zone, and the system text's "do not repeat it" is a
+  prompt only.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat

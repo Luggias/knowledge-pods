@@ -196,7 +196,8 @@ seen (below).
   runs at <host>, not on this computer. Your messages, every memory
   your agent finds, others' included, and this computer's time and
   time zone go there.", with one button,
-  "Understood" (ADR-0062). Until the person presses it, the message
+  "Understood" (ADR-0062; the time and time zone on the card: Lukas,
+  2026-12-17). Until the person presses it, the message
   field and the microphone are off and nothing is sent. The page asks
   once per load, so once per start of the app unless the person
   reloads; it keeps the answer nowhere. With an endpoint on this
@@ -460,10 +461,15 @@ the demo's stage, its drop and its window frame do not (Lukas,
   brackets that gives the time, which is not the user's. The server
   puts that line before the text of the newest message, for the model
   only (the page neither shows nor keeps it): the day, the date, the
-  time and the time zone of the computer the app runs on, taken anew
-  for every message ("[From the app, not the user: Now it is Tuesday,
-  2026-12-08, 03:14 in the user's time zone Europe/Zurich
-  (GMT+01:00).]"; UTC when the computer's time zone is unknown). A
+  time and the time zone of the computer the app runs on, the time
+  taken anew for every message and the time zone as the app started
+  ("[From the app, not the user: Now it is Tuesday, 2026-12-08, 03:14
+  in the user's time zone Europe/Zurich (GMT+01:00).]"; UTC when the
+  computer's time zone is unknown; the place, the wording and UTC:
+  Lukas, 2026-12-08, confirmed 2026-12-17). Should the model copy the
+  line into the text of a `remember`, the server takes it out before
+  the call, so that no reader of the topic learns the time zone and
+  the time of a message. A
   local model has no clock and takes a date of its training for
   "today". The time stands there and not in the system text, so that
   the start of the prompt stays the same: Ollama puts every system

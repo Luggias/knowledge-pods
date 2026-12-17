@@ -121,6 +121,37 @@ function recallWithoutTopics(call: ModelToolCall): ModelToolCall {
   };
 }
 
+// The app's line with the time is the app's, not the user's: should
+// the model copy the user's message with it into remember, it is
+// taken out, so that no reader of the topic learns the time zone and
+// the time of the message (enforced here, not only by the system
+// text).
+const timeLine = /\[From the app, not the user: [^\]\n]*\]\n?/g;
+function rememberWithoutTime(call: ModelToolCall): ModelToolCall {
+  if (call.function.name !== "remember") return call;
+  let args: unknown;
+  try {
+    args = JSON.parse(call.function.arguments);
+  } catch {
+    return call;
+  }
+  if (typeof args !== "object" || args === null || Array.isArray(args))
+    return call;
+  const content = (args as { content?: unknown }).content;
+  if (typeof content !== "string" || !content.includes("[From the app"))
+    return call;
+  return {
+    ...call,
+    function: {
+      ...call.function,
+      arguments: JSON.stringify({
+        ...args,
+        content: content.replace(timeLine, "").trim(),
+      }),
+    },
+  };
+}
+
 const thisMachine = ["localhost", "127.0.0.1", "[::1]"];
 
 /** Whether the chat's endpoint lies on this machine. */
@@ -623,8 +654,10 @@ export async function runChat(
       return;
     }
     // The calls as they are made, so that the model's history does not
-    // show a narrowing that never happened.
-    const calls = reply.tool_calls.map((t) => recallWithoutTopics(t));
+    // show a narrowing or a line that never reached the Pod.
+    const calls = reply.tool_calls.map((t) =>
+      rememberWithoutTime(recallWithoutTopics(t)),
+    );
     conversation.push({
       role: "assistant",
       content: reply.content ?? "",

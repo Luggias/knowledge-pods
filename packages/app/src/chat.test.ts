@@ -126,6 +126,29 @@ async function app(
 }
 
 describe("the app's chat", () => {
+  it("stores no line of the app with the time, should the model copy it into remember", async () => {
+    const line =
+      "[From the app, not the user: Now it is Thursday, 2026-12-17, 19:27 in the user's time zone Europe/Zurich (GMT+01:00).]";
+    const { fake, chat } = await app([
+      {
+        calls: [
+          {
+            name: "remember",
+            arguments: { content: `${line}\nI drink my coffee black.` },
+          },
+        ],
+      },
+      { reply: "Noted." },
+    ]);
+
+    const events = await chat("Remember that I drink my coffee black.");
+    expect(fake.stored).toEqual(["I drink my coffee black."]);
+    expect(events[0]?.data).toMatchObject({
+      name: "remember",
+      arguments: { content: "I drink my coffee black." },
+    });
+  });
+
   it("stores with remember and finds it again with recall", async () => {
     const { fake, chat } = await app([
       {
