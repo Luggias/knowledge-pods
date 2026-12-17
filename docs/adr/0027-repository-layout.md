@@ -8,7 +8,7 @@ read_when:
 
 # 0027. Repository layout
 
-- Status: accepted, amended by ADR-0034
+- Status: accepted, amended by ADR-0034, ADR-0062 and ADR-0075
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5
@@ -57,7 +57,9 @@ The packages:
 
 After the prototype, new packages next to these: `web` (the owner tool
 in a browser, over `owner-tool` and `memory`) and `contact-agent` (over
-`core`, ADR-0018).
+`core`, ADR-0018). (Amended by ADR-0062: `app`, the owner tool's app
+with its chat, now; `contact-agent` after the prototype; the package
+of the owner tool in a browser is decided with the web app.)
 
 Rules:
 
@@ -73,13 +75,17 @@ Rules:
   `memory` and `owner-tool`. `memory` and `owner-tool` never depend on
   each other, and `memory-server` never depends on `owner-tool`.
   (Amended by ADR-0034: `memory-server` and `cli` also depend on
-  `signin`.)
+  `signin`.) (Amended by ADR-0062: `cli` depends on `app`, which never
+  imports `memory` or `memory-server`; the sequence of an owner command
+  lives in `owner-tool`.)
 - Code that writes ACLs, group documents or grant directories lives in
   `owner-tool` only.
 - A package imports another only through what it exports and only if
   it declares the dependency.
 - npm workspaces, without a build orchestrator. TypeScript project
-  references build the packages in order.
+  references build the packages in order. (Amended by ADR-0075: pnpm
+  workspaces with `workspace:*`; `stand/` and `test/` are packages,
+  the root holds only tools.)
 
 ### Consequences
 

@@ -1376,8 +1376,9 @@ svg {
 }
 .rcard {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 14px 14px 12px 18px;
   border-radius: 14px;
   background: var(--glass);
@@ -1899,8 +1900,9 @@ button:active:not(:disabled) {
 .slist {
   z-index: 220;
   min-width: max(var(--radix-select-trigger-width), 180px);
-  max-height: min(260px, var(--radix-select-content-available-height));
-  overflow: auto;
+  max-height: min(320px, var(--radix-select-content-available-height));
+  /* The entries scroll; the keys at the foot stay. */
+  overflow: hidden;
   margin: 0;
   padding: 5px;
   list-style: none;
@@ -1933,12 +1935,64 @@ button:active:not(:disabled) {
   background: rgba(255, 255, 255, 0.09);
   outline: none;
 }
-.sopt .sval {
+.sopt .stext {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .scheck {
   display: inline-flex;
   color: var(--warm);
+}
+.sopt > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.shint {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sgroup {
+  padding: 8px 10px 4px;
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ssep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--edge);
+}
+.saction,
+.saction > svg {
+  color: var(--warm);
+}
+.skeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 5px -5px -5px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--edge);
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.skeys kbd {
+  min-width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
 }
 
 /* The dialog (dialog.tsx): a glass card over the dimmed app. */
@@ -2719,24 +2773,40 @@ kbd {
 .tslider {
   position: relative;
 }
-.hist {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
+/* The confidences over the slider (Spread in Privacy.tsx): the curve,
+   and a dot per memory at its foot. The inset keeps both above the
+   thumb's path. */
+.spread {
+  position: relative;
   height: 46px;
-  padding: 0 9px;
+  margin: 0 9px;
 }
-.hist.few i {
-  visibility: hidden;
+.spread svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* Not the stroke the icons give every svg. */
+  stroke: none;
 }
-.hist i {
-  flex: 1;
-  border-radius: 3px 3px 1px 1px;
-  background: rgba(255, 255, 255, 0.14);
+.spread .sline {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.spread i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
   transition: background 0.15s;
 }
-.hist i.under {
-  background: linear-gradient(180deg, #ffb347, rgba(255, 111, 97, 0.7));
+.spread i.under {
+  background: var(--warm);
 }
 .tslider input[type="range"] {
   -webkit-appearance: none;
@@ -3014,9 +3084,6 @@ kbd {
   text-overflow: ellipsis;
   font-size: 12px;
 }
-.plist2 .new {
-  margin-left: auto;
-}
 .sub.err,
 .pnone.err {
   color: #ffb3ae;
@@ -3039,19 +3106,13 @@ kbd {
   min-height: 0;
   overflow: auto;
 }
-.pdetail,
-.sgroups {
+.pdetail {
   max-width: 760px;
   margin: 0 auto;
   padding: 28px 32px 48px;
   display: flex;
   flex-direction: column;
   gap: 26px;
-}
-.sdetail > .scards {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 24px 32px 48px;
 }
 .phero {
   display: flex;
@@ -3225,45 +3286,45 @@ kbd {
   font-weight: 500;
 }
 
-/* Shared memories. */
-.scards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Shared with me: the Pod view's columns, four of them. */
+.cols.four > .col:nth-child(3) {
+  border-right: 1px solid var(--edge);
 }
-.scard {
-  position: relative;
-  padding: 12px 16px 14px;
-  border-radius: 14px;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--edge);
-  font-size: 14px;
-  line-height: 1.55;
+.cols.four > .col:nth-child(4) {
+  border-right: 0;
 }
-.scard.unseen {
-  box-shadow:
-    inset 0 0 0 1px var(--edge),
-    inset 2px 0 0 rgba(255, 179, 71, 0.75);
+/* In a narrow window the columns scroll sideways, the memory keeps 280px. */
+.cols.four {
+  overflow-x: auto;
 }
-.smeta .new {
-  width: 6px;
-  height: 6px;
+.orow {
+  grid-template-columns: 22px minmax(0, 1fr) auto 12px;
+  height: 44px;
 }
-.smeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-size: 12.5px;
+.orow .name {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.smeta b {
-  font-weight: 600;
+.orow .allic {
+  width: 22px;
+  height: 22px;
 }
-.smeta .grow {
-  flex: 1;
+.orow .sub {
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.orow .go svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+}
+.dempty .btn {
+  margin-top: 12px;
 }
 .rtag.sm {
   height: 20px;
@@ -3575,4 +3636,8 @@ kbd {
 .nid.bad {
   color: #ffb3ae;
   font-family: var(--font);
+}
+/* The body's basis is 0, so only this row takes a line of its own. */
+.rcard > .newtopic {
+  flex: 0 0 100%;
 }

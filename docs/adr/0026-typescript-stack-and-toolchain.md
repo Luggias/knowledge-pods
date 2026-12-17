@@ -9,7 +9,7 @@ read_when:
 
 # 0026. TypeScript stack and toolchain
 
-- Status: accepted
+- Status: accepted, amended by ADR-0075 and ADR-0076
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #5
@@ -87,7 +87,8 @@ Language and runtime:
 - Type checks: `tsc` with `strict`; scripts run directly with `tsx`.
   A bundler only where a package is published or runs in a browser
   (ADR-0027).
-- Package manager: npm, with the lockfile committed.
+- Package manager: npm, with the lockfile committed. (Amended by
+  ADR-0075: pnpm 12.)
 
 The exception for TypeScript 6:
 
@@ -105,11 +106,14 @@ Quality tools:
 - Tests: Vitest.
 - Lint and format: ESLint with `typescript-eslint` (type-aware rules,
   among them `no-floating-promises`) and Prettier.
-- Git hooks: lefthook, installed with `npm install`. Before a commit:
+- Git hooks: lefthook, installed with `npm install`. (Amended by
+  ADR-0075: installed with `pnpm install`.) Before a commit:
   gitleaks, the checks for `shared-data/` and the em dash, and lint and
   format of the staged files. Before a push: type checks and unit
   tests. CI runs all of them again, since hooks can be skipped
-  locally. gitleaks stays a tool installed outside npm.
+  locally. (Amended by ADR-0076: before a push the type check only;
+  the tests run only in CI.) gitleaks stays a tool installed outside
+  npm. (Amended by ADR-0075: outside the package manager.)
 - CI: jobs for the repository rules and gitleaks (as today), lint, type
   checks and tests.
 

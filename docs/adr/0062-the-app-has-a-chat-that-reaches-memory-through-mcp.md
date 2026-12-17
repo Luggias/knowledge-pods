@@ -8,9 +8,9 @@ read_when:
 
 # 0062. The app has a chat that reaches memory through MCP
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement

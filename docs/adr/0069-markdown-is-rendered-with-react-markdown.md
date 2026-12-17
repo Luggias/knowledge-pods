@@ -1,5 +1,5 @@
 ---
-summary: The app's page renders Markdown, in the Pod view and in the chat's replies, with `react-markdown` and `remark-gfm` (GitHub's flavour: tables, task lists, strikethrough); it builds React elements, so HTML in the Markdown is shown as text and the page still writes no HTML; the page's own renderer `markdown.tsx` is removed.
+summary: The app's page renders Markdown, in the Pod view and in the chat's replies, with `react-markdown` and `remark-gfm` (GitHub's flavour: tables, task lists, strikethrough); it builds React elements, so HTML in the Markdown is shown as text and the page still writes no HTML; the page's own renderer is replaced, and `markdown.tsx` wraps `react-markdown`.
 read_when:
   - Changing how memories or the chat's replies are shown.
   - Changing the page's dependencies.
@@ -7,9 +7,9 @@ read_when:
 
 # 0069. Markdown is rendered with react-markdown
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement
@@ -64,8 +64,9 @@ no HTML.
   shown in its place. Loading it would tell the image's host when the
   person read the memory, and the page's policy allows no image from
   another origin (ADR-0063).
-- The Pod view and the chat use the same component; `markdown.tsx`
-  and its tests are removed (AGENTS.md, section 6).
+- The Pod view and the chat use the same component, `markdown.tsx`,
+  which wraps `react-markdown`; the page's own renderer is not kept
+  beside it (AGENTS.md, section 6).
 - Task lists are shown, not ticked: a box in a rendered memory does
   not change the memory.
 - The test of ADR-0063 that puts markup and script into items and
@@ -86,7 +87,7 @@ no HTML.
 ### Not verified
 
 - How much the two packages add to the built page; checked when they
-  are built in (#149).
+  are built in (#264).
 
 ## Pros and cons of the options
 

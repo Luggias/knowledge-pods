@@ -16,6 +16,7 @@ import {
   chat,
   speech,
   type ChatMessage,
+  type EarlierCall,
   type QuestionSchema,
 } from "../api.ts";
 import { fitConversation } from "../../../src/conversation.ts";
@@ -55,6 +56,8 @@ type Entry =
       id: number;
       text: string;
       chips: Chip[];
+      /** The tool calls made for this reply, sent back with it. */
+      calls: EarlierCall[];
       error: string | null;
     }
   | { kind: "question"; question: Question };
@@ -67,7 +70,20 @@ interface Fact {
   topic: string | null;
   state: string;
   proposedTopic?: string | null;
+  /** What the check before a write did (specification 1.4). */
+  outcome?: string;
 }
+
+// The chip of a fact that is in a topic: a fact the Pod held already
+// wrote nothing, and one that made an item out of date replaced it.
+const verbOf = (name: string, outcome: string | undefined) =>
+  name === "promote"
+    ? "Promoted"
+    : outcome === "unchanged"
+      ? "Already"
+      : outcome === "replaced"
+        ? "Replaced"
+        : "Remembered";
 
 interface Recalled {
   own?: Record<string, unknown[] | undefined>;
@@ -101,7 +117,7 @@ function chipsOf(
               : {}),
           }
         : {
-            text: `${name === "promote" ? "Promoted" : "Remembered"} in ${labelOf(f.topic)}`,
+            text: `${verbOf(name, f.outcome)} in ${labelOf(f.topic)}`,
             content: f.content,
             owner: me,
           },
@@ -371,8 +387,14 @@ export function Chat() {
     list.flatMap((e): ChatMessage[] =>
       e.kind === "user"
         ? [{ role: "user", content: e.text }]
-        : e.kind === "agent" && e.text !== ""
-          ? [{ role: "assistant", content: e.text }]
+        : e.kind === "agent" && (e.text !== "" || e.calls.length > 0)
+          ? [
+              {
+                role: "assistant",
+                content: e.text,
+                ...(e.calls.length > 0 ? { tools: e.calls } : {}),
+              },
+            ]
           : [],
     );
 
@@ -385,7 +407,7 @@ export function Chat() {
     const id = (nextId += 1);
     setEntries([
       ...sent,
-      { kind: "agent", id, text: "", chips: [], error: null },
+      { kind: "agent", id, text: "", chips: [], calls: [], error: null },
     ]);
     setRunning(true);
     app.setChatBusy(true);
@@ -395,7 +417,7 @@ export function Chat() {
       setEntries((list) =>
         list.map((e) => {
           if (e.kind !== "agent" || e.id !== id) return e;
-          const copy = { ...e, chips: [...e.chips] };
+          const copy = { ...e, chips: [...e.chips], calls: [...e.calls] };
           change(copy);
           return copy;
         }),
@@ -417,7 +439,17 @@ export function Chat() {
               app.me?.webId,
               app.labelOf,
             );
-            update((e) => e.chips.push(...chips));
+            const call = {
+              name: event.data.name,
+              arguments: event.data.arguments,
+            };
+            // A call that failed is not kept for the history: the model
+            // would read it as made and not try again.
+            const failed = event.data.isError;
+            update((e) => {
+              e.chips.push(...chips);
+              if (!failed) e.calls.push(call);
+            });
           } else if (event.event === "delta")
             update((e) => {
               e.text += event.data.text;

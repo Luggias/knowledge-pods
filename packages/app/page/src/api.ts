@@ -113,7 +113,7 @@ export interface QuestionSchema {
   required?: string[];
 }
 
-export type { ChatMessage } from "../../src/conversation.ts";
+export type { ChatMessage, EarlierCall } from "../../src/conversation.ts";
 import type { ChatMessage } from "../../src/conversation.ts";
 
 /**
