@@ -1,0 +1,72 @@
+Command: node spike10.mjs hosted (tokens.owner of hosted.json), 2026-12-02; raw output:
+
+spike 10 against https://wiser-solid-xi.interactions.ics.unisg.ch, run mx687htr, signed in and anonymous
+
+## Server and account interface
+ok   200  GET anonymous  server root
+ok   200  GET anonymous  server root without slash
+ok   200  GET anonymous  account interface
+ok   401  GET anonymous  account interface without slash
+ok   200  GET anonymous  openid configuration
+ok   400  POST anonymous  token endpoint with slash
+ok   error ECONNREFUSED  GET anonymous  http instead of https
+
+## Pod root
+ok   200  GET anonymous  Pod root
+ok   401  GET anonymous  Pod root without slash
+ok   200  GET anonymous  profile document
+ok   401  GET anonymous  profile document with slash
+ok   401  GET anonymous  profile container without slash
+ok   200  HEAD anonymous  Pod root
+ok   401  HEAD anonymous  Pod root without slash
+ok   200  HEAD anonymous  profile document
+ok   401  HEAD anonymous  profile document with slash
+ok   401  HEAD anonymous  profile container without slash
+ok   200  GET signed in  Pod root
+ok   403  GET signed in  Pod root without slash
+ok   200  GET signed in  profile document
+ok   404  GET signed in  profile document with slash
+ok   404  GET signed in  profile container without slash
+ok   200  HEAD signed in  Pod root
+ok   403  HEAD signed in  Pod root without slash
+ok   200  HEAD signed in  profile document
+ok   404  HEAD signed in  profile document with slash
+ok   404  HEAD signed in  profile container without slash
+
+## Container and document of this run (https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/)
+ok   201 -> https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/  PUT signed in  create container
+ok   201 -> https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/item.json  PUT signed in  create document
+ok   201 -> https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/  PUT signed in  create inbox
+ok   401  GET anonymous  container
+ok   401  GET anonymous  container without slash
+ok   401  GET anonymous  document
+ok   401  GET anonymous  document with slash
+ok   401  HEAD anonymous  container
+ok   401  HEAD anonymous  container without slash
+ok   401  HEAD anonymous  document
+ok   401  HEAD anonymous  document with slash
+ok   200  GET signed in  container
+ok   404  GET signed in  container without slash
+ok   200  GET signed in  document
+ok   404  GET signed in  document with slash
+ok   200  HEAD signed in  container
+ok   404  HEAD signed in  container without slash
+ok   200  HEAD signed in  document
+ok   404  HEAD signed in  document with slash
+
+## Writes on the address with the wrong trailing slash
+ok   409  PUT signed in  PUT document with slash
+ok   409  PATCH signed in  PATCH document with slash
+ok   201 -> https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/e1efd8de-20ef-4de9-b38e-3ee475652c5a  POST signed in  POST to inbox without slash
+ok   404  DELETE signed in  DELETE container without slash
+ok   404  DELETE signed in  DELETE document with slash
+
+## Cleanup
+205 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/e1efd8de-20ef-4de9-b38e-3ee475652c5a
+404 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/e1efd8de-20ef-4de9-b38e-3ee475652c5a
+404 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/e1efd8de-20ef-4de9-b38e-3ee475652c5a
+205 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/item.json
+205 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/inbox/
+205 DELETE https://wiser-solid-xi.interactions.ics.unisg.ch/owner/spike10-mx687htr/
+
+51 requests, 0 answered with a 3xx

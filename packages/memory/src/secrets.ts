@@ -141,11 +141,20 @@ const isCard = (digits: string) =>
 const isIban = (value: string) =>
   /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value) && passesIbanCheck(value);
 
-/** The first kind of secret in `text`, or null. */
-export function findSecret(text: string): SecretKind | null {
+/**
+ * The first kind of secret in `text`, or null. With `numbers: false`
+ * no card number or IBAN is looked for: in tags joined together, numbers
+ * of the content (a year, amounts) can form one by chance (specification
+ * 1.4, "The secret check").
+ */
+export function findSecret(
+  text: string,
+  { numbers = true }: { numbers?: boolean } = {},
+): SecretKind | null {
   for (const [kind, pattern] of patterns) {
     if (pattern.test(text)) return kind;
   }
+  if (!numbers) return null;
   // Card numbers are written in groups of at least 3 digits, with at
   // most a shorter last group, so a short group (the parts of a date, a
   // list of scores) never starts or carries a window.

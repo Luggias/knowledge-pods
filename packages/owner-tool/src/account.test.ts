@@ -258,3 +258,115 @@ test("the message of a refused link keeps no character that could steer the term
     await server.close();
   }
 });
+
+// #181: an account interface that accepts the login and then fails.
+// What the scripted server answers to the index signed in, and every
+// request it received, with the authorization it carried.
+async function scriptedAccount(
+  signedIn: (origin: string) => {
+    status: number;
+    body?: unknown;
+  },
+) {
+  const sent: string[] = [];
+  const server = await localServer((request, response) => {
+    const origin = `http://${request.headers.host}`;
+    const auth = request.headers.authorization ?? "";
+    sent.push(`${request.method} ${request.url} ${auth}`.trim());
+    const reply = (status: number, body?: unknown) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(body === undefined ? "" : JSON.stringify(body));
+    };
+    if (request.method === "GET" && request.url === "/.account/" && !auth)
+      return reply(200, {
+        controls: { password: { login: `${origin}/.account/login/` } },
+      });
+    if (request.method === "POST" && request.url === "/.account/login/")
+      return reply(200, { authorization: "token-1" });
+    if (request.method === "GET" && request.url === "/.account/") {
+      const { status, body } = signedIn(origin);
+      return reply(status, body);
+    }
+    if (request.method === "POST" && request.url === "/.account/a/logout/")
+      return reply(200, {});
+    reply(404);
+  });
+  return { server, sent };
+}
+
+test("a login whose client credentials control is foreign logs the token out again", async () => {
+  const { server, sent } = await scriptedAccount((origin) => ({
+    status: 200,
+    body: {
+      controls: {
+        account: {
+          clientCredentials: "https://elsewhere.example/credentials/",
+          logout: `${origin}/.account/a/logout/`,
+        },
+      },
+    },
+  }));
+  try {
+    expect(await accountLogin(fetch, server.url, email, password)).toEqual({
+      status: "foreign-address",
+    });
+    expect(sent).toContain(
+      "POST /.account/a/logout/ CSS-Account-Token token-1",
+    );
+  } finally {
+    await server.close();
+  }
+});
+
+test("a foreign logout control is never sent the token", async () => {
+  const { server, sent } = await scriptedAccount(() => ({
+    status: 200,
+    body: {
+      controls: {
+        account: {
+          clientCredentials: "https://elsewhere.example/credentials/",
+          logout: "https://elsewhere.example/logout/",
+        },
+      },
+    },
+  }));
+  // Every address the fetch was asked for, also one that would fail.
+  const asked: string[] = [];
+  const recording: typeof fetch = (input, init) => {
+    asked.push(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
+    );
+    return fetch(input, init);
+  };
+  try {
+    expect(await accountLogin(recording, server.url, email, password)).toEqual({
+      status: "foreign-address",
+    });
+    const issuer = new URL(server.url).origin;
+    expect(asked.every((url) => new URL(url).origin === issuer)).toBe(true);
+    expect(sent).toEqual([
+      "GET /.account/",
+      "POST /.account/login/",
+      "GET /.account/ CSS-Account-Token token-1",
+    ]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("a login whose signed-in index fails reports it; no logout address is known (Limit)", async () => {
+  const { server, sent } = await scriptedAccount(() => ({ status: 500 }));
+  try {
+    expect(await accountLogin(fetch, server.url, email, password)).toEqual({
+      status: "failed",
+      httpStatus: 500,
+    });
+    expect(sent.filter((line) => line.includes("logout"))).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});

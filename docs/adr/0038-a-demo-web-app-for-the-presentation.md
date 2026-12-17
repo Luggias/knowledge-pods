@@ -8,8 +8,7 @@ read_when:
 
 # 0038. A demo web app for the presentation
 
-- Status: accepted (Lukas and Amelia, 2026-11-25, review of PR #106),
-  amended by ADR-0049, ADR-0050 and ADR-0051
+- Status: superseded by ADR-0064
 - Date: 2026-11-22
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; decided by Lukas while planning the demo

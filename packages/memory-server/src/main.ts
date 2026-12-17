@@ -33,6 +33,9 @@ try {
     signIn,
     log: (line) =>
       process.stderr.write(`knowledge-pods memory server: ${line}\n`),
+    // A secret, so a variable only (specification 1.5); empty counts as
+    // not set.
+    classification: { key: process.env.KP_CLASSIFICATION_KEY },
   });
   const { done } = await serveOverStdio({
     server,

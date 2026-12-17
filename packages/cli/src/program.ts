@@ -6,7 +6,7 @@
 // --json, standard output holds one JSON object and nothing else,
 // except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
-import { podRootVerdict } from "./pod-check.js";
+import { startApp, type AppStart } from "@knowledge-pods/app";
 import {
   accountLogin,
   accountLogout,
@@ -26,16 +26,48 @@ import {
   issuerOrigin,
   printable,
   readIssuer,
-  addContact,
-  addressBookPlace,
-  isHandle,
-  proposeHandle,
-  readAddressBook,
-  readContactProfile,
+  type Decision,
+  type ReviewItem,
   setClassification,
   setUpPod,
   type Account,
   type AccountFailure,
+  type AddressBookEntry,
+  checkContactOptions,
+  checkHandle,
+  checkItemIdentifier,
+  checkThreshold,
+  checkTopicIdentifier,
+  CommandError,
+  type CommandResult,
+  contactAdd,
+  contactList,
+  contactProfile,
+  contactRemoveCommand,
+  agentList,
+  itemAssignTopicCommand,
+  itemDecisionCommand,
+  itemDeleteCommand,
+  itemEditCommand,
+  itemList,
+  itemMoveCommand,
+  itemWithdrawCommand,
+  type MoveQuestion,
+  itemShow,
+  notAWebId,
+  shareList,
+  privacyAskCommand,
+  privacyShow,
+  privacyThresholdCommand,
+  privacyWrite,
+  topicAddCommand,
+  topicList,
+  topicRemoveCommand,
+  topicRenameCommand,
+  type OwnerCommandContext,
+  shareAddCommand,
+  podRootVerdict,
+  shareRemoveCommand,
 } from "@knowledge-pods/owner-tool";
 import {
   checkAddress,
@@ -88,18 +120,17 @@ export interface Deps {
   writeCredentials: (path: string, credentials: Credentials) => void;
   /** Signs in as the agent of a credentials file. */
   signInAgent: (path: string) => Promise<SignedIn>;
-}
-
-/** A failure the command line reports with its code (specification 1.5). */
-class CliError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    /** 1, or 2 for a usage error or a decision needed without a terminal. */
-    readonly exit: 1 | 2 = 1,
-  ) {
-    super(message);
-  }
+  /**
+   * Opens `text` in the person's editor and resolves what they saved;
+   * null when the editor failed (`kp privacy edit`).
+   */
+  editText?: (text: string) => Promise<string | null>;
+  /** Opens an address in the default browser (`kp app`). */
+  openUrl?: (url: string) => void;
+  /** Resolves when `kp app` is to stop: on an interrupt. */
+  untilStopped?: () => Promise<void>;
+  /** For tests: the memory server and the model `kp app` talks to. */
+  appStart?: Pick<AppStart, "memoryTransport" | "modelFetch" | "publicFetch">;
 }
 
 const startValue = (values: StartValues, key: "webid" | "pod"): string => {
@@ -107,7 +138,7 @@ const startValue = (values: StartValues, key: "webid" | "pod"): string => {
   // The rule of the configuration file (signin, specification 1.5); its
   // StartValuesError is reported as start-value-invalid.
   if (value !== undefined) return checkAddress(key, value);
-  throw new CliError(
+  throw new CommandError(
     "start-value-missing",
     key === "webid"
       ? "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable."
@@ -125,25 +156,25 @@ function podRoot(pod: string): string {
 }
 
 // An account step that failed, as the person can act on it.
-function accountError(failure: AccountFailure): CliError {
+function accountError(failure: AccountFailure): CommandError {
   switch (failure.status) {
     case "wrong-login":
-      return new CliError(
+      return new CommandError(
         "login-refused",
         "The account refused the email and password. Check them and run the command again.",
       );
     case "foreign-address":
-      return new CliError(
+      return new CommandError(
         "account-foreign-address",
         "The Solid server's account interface named an address on another server; nothing was sent there.",
       );
     case "unreachable":
-      return new CliError(
+      return new CommandError(
         "server-unreachable",
         "The Solid server did not answer. Try again later.",
       );
     case "failed":
-      return new CliError(
+      return new CommandError(
         "account-failed",
         `The Solid server's account interface answered ${failure.httpStatus}.`,
       );
@@ -158,7 +189,7 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
     try {
       issuerOrigin(result.issuer);
     } catch {
-      throw new CliError(
+      throw new CommandError(
         "issuer-unsafe",
         "The profile names an issuer that is no https address; the password and the secret would be sent there, so nothing was asked.",
       );
@@ -166,12 +197,12 @@ async function issuerOf(deps: Deps, webId: string): Promise<string> {
     return result.issuer;
   }
   if (result.status === "no-issuer")
-    throw new CliError(
+    throw new CommandError(
       "no-issuer",
       `The profile of ${webId} names no single Solid-OIDC issuer (solid:oidcIssuer).`,
     );
   if (result.status === "profile-unreadable")
-    throw new CliError(
+    throw new CommandError(
       "profile-unreadable",
       `The profile of ${webId} could not be read (${result.httpStatus}); check the WebID in the start values.`,
     );
@@ -322,7 +353,7 @@ async function login(
 }
 
 // Checks, as the person, that the Pod start value names a Pod the
-// person owns (step 6; pod-check.ts). The sign-in is stored before, so
+// person owns (step 6; owner-tool's pod-check.ts). The sign-in is stored before, so
 // a failure says so: after the start value is fixed, the next command
 // (`kp init`, or `kp setup` when it ran the check) works without a new
 // login.
@@ -337,7 +368,7 @@ async function check(
   try {
     response = await session.fetch(pod, { method: "HEAD", redirect: "manual" });
   } catch {
-    throw new CliError(
+    throw new CommandError(
       "server-unreachable",
       `The server of ${pod} did not answer. ${kept}`,
     );
@@ -352,19 +383,22 @@ async function check(
     case "ok":
       return;
     case "pod-not-found":
-      throw new CliError("pod-not-found", `There is no Pod at ${pod}. ${kept}`);
+      throw new CommandError(
+        "pod-not-found",
+        `There is no Pod at ${pod}. ${kept}`,
+      );
     case "pod-not-root":
-      throw new CliError(
+      throw new CommandError(
         "pod-not-root",
         `${pod} is a folder inside a Pod, not its root. ${kept}`,
       );
     case "pod-not-yours":
-      throw new CliError(
+      throw new CommandError(
         "pod-not-yours",
         `${pod} is not your Pod: you may not control it. ${kept}`,
       );
     case "login-check-failed":
-      throw new CliError(
+      throw new CommandError(
         "login-check-failed",
         `The Pod answered ${verdict.httpStatus} to the owner. ${kept}`,
       );
@@ -377,12 +411,12 @@ async function logout(deps: Deps, revoke: boolean): Promise<object> {
   if (revoke) {
     const credentials = await readOwner(deps.keychain, webId);
     if (credentials === null)
-      throw new CliError(
+      throw new CommandError(
         "not-signed-in",
         "Not signed in as the owner; there are no credentials to revoke.",
       );
     if (credentials.resource === "")
-      throw new CliError(
+      throw new CommandError(
         "revoke-unavailable",
         "These credentials were entered by hand; delete them on your account page, then run `kp owner logout`.",
       );
@@ -453,12 +487,12 @@ async function addDefaultAgent(
     });
     await folder.body?.cancel();
     if (folder.status === 404)
-      throw new CliError(
+      throw new CommandError(
         "pod-not-set-up",
         "No /knowledge-pods/ in this Pod. Run `kp init`.",
       );
     if (folder.status !== 200)
-      throw new CliError(
+      throw new CommandError(
         "agent-failed",
         `The Pod answered ${folder.status} for ${kp}agents/; check the WebID and the Pod in the start values.`,
       );
@@ -466,13 +500,13 @@ async function addDefaultAgent(
     // stops the run before anything is written or asked.
     const named = await defaultAgentsOf(person.fetch, webId);
     if (!Array.isArray(named))
-      throw new CliError(
+      throw new CommandError(
         "profile-unreadable",
         `The profile of ${webId} could not be read (${named.status}).`,
       );
     const other = named.find((value) => value !== agent);
     if (other !== undefined)
-      throw new CliError(
+      throw new CommandError(
         "default-agent-exists",
         `Your profile names another default agent, ${printable(other)}; replace it with kp agent replace-default.`,
       );
@@ -492,7 +526,7 @@ async function addDefaultAgent(
     // Step 8.
     const entered = await enterAgent(person.fetch, kp, agent);
     if (entered.status !== "entered")
-      throw new CliError(
+      throw new CommandError(
         "agent-rights-failed",
         entered.status === "agents-block-differs"
           ? `The #agents block of ${entered.at} grants other rights than specification 1.2; the agent was not entered there. Check that ACL, then run the command again.`
@@ -501,12 +535,12 @@ async function addDefaultAgent(
     // Step 9.
     const done = await nameDefaultAgent(person.fetch, webId, agent);
     if (done.status === "other-default")
-      throw new CliError(
+      throw new CommandError(
         "default-agent-exists",
         `Your profile names another default agent, ${printable(done.agent)}; replace it with kp agent replace-default.`,
       );
     if (done.status !== "named")
-      throw new CliError(
+      throw new CommandError(
         "agent-failed",
         `Your profile could not name the default agent (${done.status}).`,
       );
@@ -519,7 +553,7 @@ async function addDefaultAgent(
   try {
     const status = await memoryAnswers(session, kp);
     if (status !== 200)
-      throw new CliError(
+      throw new CommandError(
         "agent-check-failed",
         `The agent signed in, but memory/ answered ${status}; run the command again.`,
       );
@@ -547,6 +581,15 @@ async function createDefaultAgent(
   accounts: AccountSession,
 ): Promise<void> {
   const webId = person.webId;
+  // A file of another agent (after the start value `pod` changed): its
+  // set belongs to that agent's account, so this run never deletes it
+  // and says why the file is replaced (#173).
+  const foreign = existing !== null && existing.webId !== agent;
+  if (foreign)
+    deps.err(
+      `The credentials file ${path} belonged to another agent, ${printable(existing.webId)}; it is replaced.`,
+    );
+  const own = foreign ? null : existing;
   const issuer = await issuerOf(deps, webId);
   let machine = values.machine;
   if (machine === undefined) {
@@ -560,12 +603,12 @@ async function createDefaultAgent(
     issuer,
   });
   if (document.status === "differs")
-    throw new CliError(
+    throw new CommandError(
       "agent-document-differs",
       `The agent document of ${agent} says something else than specification 1.3; check or delete it, then run the command again.`,
     );
   if (document.status !== "created" && document.status !== "existed")
-    throw new CliError(
+    throw new CommandError(
       "agent-failed",
       `The agent document of ${agent} could not be written (${document.status}).`,
     );
@@ -574,12 +617,12 @@ async function createDefaultAgent(
   const account = await accounts.get(issuer);
   const linked = await linkWebId(deps.fetch, account, agent);
   if (linked.status === "registration-token-required")
-    throw new CliError(
+    throw new CommandError(
       "registration-token-required",
       "This Solid server does not see the Pod as your account's own and asks for a registration token, which is never written; the agent cannot be created here.",
     );
   if (linked.status === "link-refused")
-    throw new CliError(
+    throw new CommandError(
       "link-refused",
       `The account refused to link ${agent}: ${linked.message}`,
     );
@@ -588,7 +631,7 @@ async function createDefaultAgent(
   if (listed.status !== "ok") throw accountError(listed);
   for (const set of listed.sets) {
     if (!isAgentSetOfMachine(set.id, "default", machine)) continue;
-    if (existing !== null && set.id === existing.id) continue;
+    if (own !== null && set.id === own.id) continue;
     const deleted = await deleteClientCredentials(
       deps.fetch,
       account,
@@ -613,7 +656,7 @@ async function createDefaultAgent(
       created.credentials.resource,
     );
     const reason = error instanceof Error ? error.message : String(error);
-    throw new CliError(
+    throw new CommandError(
       "credentials-file-unwritable",
       deleted.status === "ok"
         ? `The credentials file ${path} could not be written (${reason}); the new credentials were deleted again.`
@@ -622,15 +665,15 @@ async function createDefaultAgent(
   }
   // The set of a file that no longer signs in goes with it; if it cannot
   // be deleted, the person is told, since no later run knows its id.
-  if (existing !== null && existing.resource !== "") {
+  if (own !== null && own.resource !== "") {
     const gone = await deleteClientCredentials(
       deps.fetch,
       account,
-      existing.resource,
+      own.resource,
     );
     if (gone.status !== "ok")
       deps.err(
-        `Warning: the set of the old credentials file (${printable(existing.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
+        `Warning: the set of the old credentials file (${printable(own.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
   }
 }
@@ -685,7 +728,7 @@ async function setup(deps: Deps): Promise<{ result: object; exit: number }> {
     return {
       result: {
         webId,
-        signInAsked: !alreadySignedIn,
+        signedInAnew: !alreadySignedIn,
         pod: pod.result,
         agent: agent.webId,
         agentCreated: agent.created,
@@ -719,7 +762,7 @@ async function init(
       classification: values.classification,
     });
     if (result.status === "stopped")
-      throw new CliError(
+      throw new CommandError(
         "setup-stopped",
         `Stopped at ${result.at} (${result.reason.status}); run ${next} again once that is resolved.`,
       );
@@ -740,288 +783,264 @@ async function init(
   }
 }
 
+// The context of an owner command: the person signed in, the Pod's app
+// folder, reports on standard error. The steps of each command lie in
+// owner-tool (ADR-0027 as amended by ADR-0062), so that the app runs
+// the same ones.
+async function asOwner(
+  deps: Deps,
+  run: (ctx: OwnerCommandContext) => Promise<CommandResult>,
+  beforeSignIn?: () => void,
+): Promise<CommandResult> {
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  beforeSignIn?.();
+  const session = await signInAsOwner(deps.keychain, owner);
+  try {
+    return await run({
+      fetch: session.fetch,
+      owner: session.webId,
+      kp,
+      report: deps.err,
+    });
+  } finally {
+    await session.close();
+  }
+}
+
+// `kp app` (specification of the app, "Starting"; task A.1): the app's
+// server for the person of the start values, signed in with the keychain
+// credentials, until interrupted. The address carries the token and is
+// printed on standard error only.
+async function appCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const given = String(options.port);
+  const port = Number(given);
+  if (!/^\d{1,5}$/.test(given) || port < 1 || port > 65535)
+    throw new CommandError(
+      "usage",
+      "--port takes a number from 1 to 65535.",
+      2,
+    );
+  const values = readStartValues(deps);
+  const owner = startValue(values, "webid");
+  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
+  // The rule of the start values, before the sign-in, as `kp init` has it
+  // for the classification: a variable or an edited file is not checked
+  // by `kp config set`, and the endpoint gets KP_CHAT_KEY.
+  if (values.chat.endpoint !== undefined)
+    checkAddress("chat.endpoint", values.chat.endpoint);
+  if (values.chat.model !== undefined)
+    checkStartValue("chat.model", values.chat.model);
+  if (values.speech.endpoint !== undefined)
+    checkAddress("speech.endpoint", values.speech.endpoint);
+  const app = await startApp({
+    keychain: deps.keychain,
+    owner,
+    kp,
+    port,
+    agent: values.agent,
+    chat: {
+      ...values.chat,
+      ...(deps.env.KP_CHAT_KEY === undefined || deps.env.KP_CHAT_KEY === ""
+        ? {}
+        : { key: deps.env.KP_CHAT_KEY }),
+    },
+    speech: values.speech,
+    publicFetch: deps.fetch,
+    ...deps.appStart,
+  });
+  try {
+    deps.err(`The app runs at ${app.server.url}`);
+    deps.err("Stop it with Ctrl-C.");
+    if (options.open !== false) deps.openUrl?.(app.server.url);
+    const stopped = (
+      deps.untilStopped ?? (() => new Promise<void>(() => {}))
+    )();
+    const out = await Promise.race([
+      stopped.then(() => false),
+      app.signedOut.then(() => true),
+    ]);
+    if (out) deps.err("Signed out.");
+  } finally {
+    await app.close();
+  }
+  return { result: { status: "stopped" }, exit: 0 };
+}
+
 // `kp contact add <webid>` (specification 1.5, "Contacts"; task 4.1):
 // the profile and the default agent read without sign-in and checked
 // both ways (specification 1.3), shown, and entered after the owner
 // confirms; without a terminal, `--confirm-default-agent` names the
-// agent the owner checked. Grants nothing.
-
-const handleRule =
-  "A handle has the characters of a topic: a small letter first, then small letters, digits and hyphens, at most 40.";
-
-// A value in a command the owner may paste into a shell, quoted so that
-// the shell reads it as one word.
-const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
-
-// What a refusal of the Pod is called in the error table (specification
-// 1.5): a server that did not answer, or any other failure.
-const refusalCode = (status: string) =>
-  status === "unreachable" ? "server-unreachable" : "failed";
-
-// The address book's place exists, or the command stops before it asks
-// or writes anything.
-async function placeReady(fetchFn: typeof fetch, kp: string): Promise<void> {
-  const place = await addressBookPlace(fetchFn, kp);
-  if (place.status === "pod-not-set-up")
-    throw new CliError(
-      "pod-not-set-up",
-      "No /knowledge-pods/ in this Pod. Run `kp init`.",
-    );
-  if (place.status !== "ok")
-    throw new CliError(refusalCode(place.status), "The Pod cannot be read.");
-}
-
-async function contactAdd(
+// agent the owner checked. Grants nothing. Then whether the owner's
+// agents read what the contact shares, and from which Pod (ADR-0055).
+async function contactAddCommand(
   deps: Deps,
   person: string,
-  options: { handle?: string; confirmDefaultAgent?: string },
-): Promise<{ result: object; exit: number }> {
-  if (options.handle !== undefined && !isHandle(options.handle))
-    throw new CliError("usage", handleRule, 2);
+  given: {
+    handle?: string;
+    confirmDefaultAgent?: string;
+    pod?: string;
+    noPod?: boolean;
+  },
+): Promise<CommandResult> {
+  const options = checkContactOptions(given);
   const values = readStartValues(deps);
   const owner = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
-  let profile: Awaited<ReturnType<typeof readContactProfile>>;
+  let checked: string;
   try {
-    profile = await readContactProfile(
-      deps.fetch,
-      checkAddress("webid", person),
-    );
+    checked = checkAddress("webid", person);
   } catch (error) {
     if (error instanceof TypeError || error instanceof StartValuesError)
-      throw new CliError(
-        "usage",
-        "That is not a WebID kp reads: an https address (http only on this machine), without a character no IRI may hold.",
-        2,
-      );
+      throw notAWebId();
     throw error;
   }
-  if (profile.status === "contact-profile-unreadable")
-    throw new CliError(
-      profile.status,
-      "The profile cannot be read as Turtle at that address.",
-    );
-  if (profile.status === "no-default-agent")
-    throw new CliError(
-      profile.status,
-      "The profile names no default agent; the person creates one with kp agent add --default.",
-    );
-  if (profile.status === "default-agent-unclear")
-    throw new CliError(
-      profile.status,
-      "The profile names more than one default agent, or one whose address is not accepted (https, or http on this machine, and no character a shell would read); nothing is guessed.",
-    );
-  if (profile.status === "agent-not-theirs")
-    throw new CliError(
-      profile.status,
-      `The agent ${printable(profile.agent)} does not name this WebID as the person it acts for, so it is not theirs (specification 1.3).`,
-    );
-  // The agent given, written as the profile writes addresses (a scheme
-  // or host in capitals is the same address).
-  const confirmed =
-    options.confirmDefaultAgent === undefined
-      ? undefined
-      : URL.canParse(options.confirmDefaultAgent)
-        ? new URL(options.confirmDefaultAgent).href
-        : options.confirmDefaultAgent;
-  if (confirmed !== undefined && confirmed !== profile.defaultAgent)
-    throw new CliError(
-      "default-agent-mismatch",
-      `The profile names ${printable(profile.defaultAgent)} as the default agent, not the one given.`,
-    );
-
+  const shown = await contactProfile(
+    deps.fetch,
+    checked,
+    options.confirmDefaultAgent,
+  );
   const session = await signInAsOwner(deps.keychain, owner);
   try {
-    // Before anything is asked: a Pod not set up gets no address book.
-    await placeReady(session.fetch, kp);
-    const book = await readAddressBook(session.fetch, kp);
-    if (book.status === "invalid")
-      throw new CliError(
-        "address-book-invalid",
-        "The address book is not in the form of specification 1.2; nothing is written.",
-      );
-    if (book.status !== "ok" && book.status !== "none")
-      throw new CliError(
-        refusalCode(book.status),
-        "The address book cannot be read.",
-      );
-    const contacts = book.status === "ok" ? book.contacts : [];
-    const known = contacts.find((c) => c.person === profile.person);
-    if (known !== undefined && known.defaultAgent === profile.defaultAgent) {
-      deps.err(
-        `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
-      );
-      return { result: { status: "exists", handle: known.handle }, exit: 0 };
-    }
-    if (known !== undefined) {
-      // A report, not an error (specification 1.5); replacing or removing
-      // the old agent comes with part 2 of task 4.1.
-      deps.err(
-        `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it, which comes with a later version of kp contact add.`,
-      );
-      return {
-        result: { status: "default-agent-changed", handle: known.handle },
-        exit: 0,
-      };
-    }
-
-    deps.err(
-      [
-        profile.name ?? "(no name in the profile)",
-        `WebID: ${printable(profile.person)}`,
-        `Default agent: ${printable(profile.defaultAgent)} (its agent document names this WebID)`,
-      ].join("\n"),
-    );
-    const proposed =
-      options.handle ??
-      proposeHandle(
-        profile.name,
-        contacts.map((c) => c.handle),
-      );
-    let handle = proposed;
-    if (confirmed === undefined) {
-      // The command on a line of its own, nothing after it, so that it
-      // can be pasted as it stands.
-      if (!deps.interactive)
-        throw new CliError(
-          "decision-needed",
-          `Check the default agent, then run:\n  kp contact add ${shellWord(profile.person)} --confirm-default-agent ${shellWord(profile.defaultAgent)}${
-            options.handle !== undefined
-              ? ` --handle ${options.handle}`
-              : proposed === null
-                ? " --handle <handle>"
-                : ""
-          }`,
-          2,
-        );
-      if (options.handle === undefined) {
-        const typed = (
-          await deps.ask(
-            proposed === null ? "Handle: " : `Handle [${proposed}]: `,
-            false,
-          )
-        ).trim();
-        handle = typed === "" ? proposed : typed;
-        if (handle !== null && !isHandle(handle))
-          throw new CliError("usage", handleRule, 2);
-      }
-      if (handle !== null) {
-        const yes = (
-          await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
-        ).trim();
-        if (!/^y(es)?$/i.test(yes)) {
-          deps.err("Nothing was added.");
-          return { result: { status: "not-added" }, exit: 0 };
-        }
-      }
-    }
-    // The agent given, and no handle from the name: asked where it can.
-    if (handle === null && deps.interactive) {
-      const typed = (await deps.ask("Handle: ", false)).trim();
-      if (typed !== "" && !isHandle(typed))
-        throw new CliError("usage", handleRule, 2);
-      handle = typed === "" ? null : typed;
-    }
-    if (handle === null)
-      throw new CliError(
-        "usage",
-        "No handle could be made from the name; give one with --handle.",
-        2,
-      );
-    const entry = {
-      handle,
-      name: profile.name,
-      person: profile.person,
-      defaultAgent: profile.defaultAgent,
-    };
-    const added = await addContact(session.fetch, { kp, contact: entry });
-    if (added.status === "added") {
-      deps.err(`Added ${handle}.`);
-      return { result: { status: "added", ...entry }, exit: 0 };
-    }
-    if (added.status === "exists") {
-      deps.err(`${added.handle} is a contact already.`);
-      return { result: { status: "exists", handle: added.handle }, exit: 0 };
-    }
-    if (added.status === "handle-taken")
-      throw new CliError(
-        "handle-taken",
-        `Another contact has the handle ${added.handle}; give another with --handle.`,
-      );
-    if (added.status === "default-agent-changed") {
-      deps.err(
-        `${added.handle}'s profile names another default agent; it gets nothing new.`,
-      );
-      return {
-        result: { status: "default-agent-changed", handle: added.handle },
-        exit: 0,
-      };
-    }
-    if (added.reason === "pod-not-set-up")
-      throw new CliError(
-        "pod-not-set-up",
-        "The Pod is not set up for knowledge-pods. Run kp init first.",
-      );
-    if (added.reason === "address-book-invalid")
-      throw new CliError(
-        "address-book-invalid",
-        "The address book is not in the form of specification 1.2; nothing is written.",
-      );
-    if (added.reason === "changed-elsewhere")
-      throw new CliError(
-        "changed-elsewhere",
-        "Changed on another device; run the command again.",
-      );
-    if (added.reason === "not-confirmed")
-      throw new CliError(
-        "not-confirmed",
-        "The address book may have been written but could not be read back; run kp contact list to see.",
-      );
-    throw new CliError(
-      refusalCode(added.reason),
-      `Nothing was added (${added.reason}); run kp contact add again.`,
+    return await contactAdd(
+      { fetch: session.fetch, owner: session.webId, kp, report: deps.err },
+      shown,
+      {
+        ...(options.handle === undefined ? {} : { handle: options.handle }),
+        ...(given.pod === undefined ? {} : { pod: given.pod }),
+        ...(given.noPod === true ? { noPod: true } : {}),
+        publicFetch: deps.fetch,
+      },
+      deps.interactive
+        ? {
+            handle: async (proposed) => {
+              const typed = (
+                await deps.ask(
+                  proposed === null ? "Handle: " : `Handle [${proposed}]: `,
+                  false,
+                )
+              ).trim();
+              return typed === "" ? proposed : typed;
+            },
+            confirm: async (handle) =>
+              /^y(es)?$/i.test(
+                (
+                  await deps.ask(`Add ${handle} as a contact? [y/N] `, false)
+                ).trim(),
+              ),
+            readsFrom: async (handle, current) => {
+              const typed = (
+                await deps.ask(
+                  `Shall your agents read what ${handle} shares? ${current ? "[Y/n]" : "[y/N]"} `,
+                  false,
+                )
+              ).trim();
+              return typed === "" ? current : /^y(es)?$/i.test(typed);
+            },
+            pod: async (proposed) => {
+              const typed = (
+                await deps.ask(
+                  proposed === null
+                    ? "Pod root: "
+                    : `Pod root [${printable(proposed)}]: `,
+                  false,
+                )
+              ).trim();
+              return typed === "" ? proposed : typed;
+            },
+            enterUnchecked: async (pod) =>
+              /^y(es)?$/i.test(
+                (
+                  await deps.ask(
+                    `${printable(pod)} answers only after sign-in, so it cannot be checked to be a Pod root. Enter it anyway? [y/N] `,
+                    false,
+                  )
+                ).trim(),
+              ),
+          }
+        : undefined,
     );
   } finally {
     await session.close();
   }
 }
 
-// `kp contact list`: handle, name, WebID and default agent of every
-// contact (roles come after the prototype).
-async function contactList(
+// `kp contact list`, printed one contact a line.
+async function contactListCommand(
   deps: Deps,
   json: boolean,
-): Promise<{ result: object; exit: number }> {
-  const values = readStartValues(deps);
-  const webId = startValue(values, "webid");
-  const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
-  const session = await signInAsOwner(deps.keychain, webId);
-  try {
-    await placeReady(session.fetch, kp);
-    const book = await readAddressBook(session.fetch, kp);
-    if (book.status === "invalid")
-      throw new CliError(
-        "address-book-invalid",
-        "The address book is not in the form of specification 1.2.",
+): Promise<CommandResult> {
+  const done = await asOwner(deps, contactList);
+  const { contacts } = done.result as {
+    contacts: (AddressBookEntry & { pod: string | null })[];
+  };
+  if (!json && contacts.length === 0) deps.err("No contacts.");
+  if (!json)
+    for (const c of contacts)
+      deps.out(
+        [
+          c.handle,
+          c.name ?? "-",
+          c.person,
+          c.defaultAgent ?? "-",
+          c.pod ?? "no Pod entered",
+        ]
+          .map(printable)
+          .join("  "),
       );
-    if (book.status !== "ok" && book.status !== "none")
-      throw new CliError(
-        refusalCode(book.status),
-        "The address book cannot be read.",
-      );
-    const contacts = book.status === "ok" ? book.contacts : [];
-    if (!json && contacts.length === 0) deps.err("No contacts.");
-    if (!json)
-      for (const c of contacts)
-        deps.out(
-          [c.handle, c.name ?? "-", c.person, c.defaultAgent ?? "-"]
-            .map(printable)
-            .join("  "),
-        );
-    return { result: { contacts }, exit: 0 };
-  } finally {
-    await session.close();
+  return done;
+}
+
+// The review before the first reader in a terminal (ADR-0014): the
+// items listed, then one answer for all of them, and else item by item,
+// with "release all the rest" (decided by Lukas and Amelia, 2026-11-29).
+async function askDecisions(
+  deps: Deps,
+  items: ReviewItem[],
+  reader: string,
+): Promise<Record<string, Decision>> {
+  const short = (i: ReviewItem) => printable(i.content).slice(0, 80);
+  deps.err(
+    [
+      `${items.length.toString()} items need your decision before ${reader} reads:`,
+      ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
+    ].join("\n"),
+  );
+  const decisions: Record<string, Decision> = {};
+  const all = (
+    await deps.ask(
+      `Release all ${items.length.toString()} to ${reader}? [y/N] `,
+      false,
+    )
+  ).trim();
+  if (/^y(es)?$/i.test(all)) {
+    for (const i of items) decisions[i.identifier] = "release";
+    return decisions;
   }
+  for (const [n, i] of items.entries()) {
+    // An answer that is none of the three is asked again; nothing is
+    // released that was not answered.
+    let answer = "";
+    while (!["r", "k", "a"].includes(answer))
+      answer = (
+        await deps.ask(
+          `${i.identifier} (${short(i)}): [r]elease, [k]eep private, release [a]ll the rest? `,
+          false,
+        )
+      )
+        .trim()
+        .toLowerCase();
+    if (answer === "a") {
+      for (const rest of items.slice(n)) decisions[rest.identifier] = "release";
+      break;
+    }
+    decisions[i.identifier] = answer === "r" ? "release" : "keep-private";
+  }
+  return decisions;
 }
 
 // kp config show (specification 1.5): every start value, its source,
@@ -1059,7 +1078,7 @@ async function configSet(
   value: string,
 ): Promise<{ result: object; exit: number }> {
   if (!isStartValueKey(key))
-    throw new CliError(
+    throw new CommandError(
       "config-key-unknown",
       "Unknown key. Run kp config show to see the keys; the key of the classification is a variable only (KP_CLASSIFICATION_KEY).",
     );
@@ -1083,34 +1102,34 @@ async function configSet(
         case "written":
           break;
         case "missing":
-          throw new CliError(
+          throw new CommandError(
             "preferences-missing",
             "The Pod has no preferences document. Run kp init first.",
           );
         case "invalid":
-          throw new CliError(
+          throw new CommandError(
             "preferences-invalid",
             "The preferences document in the Pod is no Turtle; nothing was changed. Fix or remove it, then run kp init.",
           );
         case "changed-elsewhere":
-          throw new CliError(
+          throw new CommandError(
             "changed-elsewhere",
             "Changed on another device; run the command again.",
           );
         case "not-confirmed":
-          throw new CliError(
+          throw new CommandError(
             "not-confirmed",
             "The preferences may have been written but could not be read back; nothing was written on this machine. Run the command again.",
           );
         case "unreachable":
-          throw new CliError(
+          throw new CommandError(
             "server-unreachable",
             "The Solid server did not answer; nothing was changed. Try again later.",
           );
         default:
           // A refusal (401, 403, 404, another status) or a document sent
           // without a version: nothing was written.
-          throw new CliError(
+          throw new CommandError(
             "preferences-unwritable",
             `The preferences document could not be written (${written.status === "failed" ? `HTTP ${written.httpStatus}` : written.status}); nothing was changed.`,
           );
@@ -1126,7 +1145,7 @@ async function configSet(
     if (!inPod) throw error;
     // The Pod has the new value and this machine the old one: the memory
     // server here holds items back until both agree (ADR-0039).
-    throw new CliError(
+    throw new CommandError(
       "config-file-unwritten",
       "The Pod's preferences hold the new value, but the configuration file on this machine could not be written; until it is, the memory server here holds items back. Run the command again.",
     );
@@ -1138,9 +1157,19 @@ async function configSet(
     `Set ${key} in ${file}${inPod ? " and in the Pod's preferences" : ""}.`,
   );
   const variable = startValueVariable(key);
-  if (variable !== null && (deps.env[variable] ?? "") !== "")
+  const overridden = variable !== null && (deps.env[variable] ?? "") !== "";
+  if (overridden)
     deps.err(
       `${variable} is set and overrides ${key} on this machine until it is unset.`,
+    );
+  // The memory server compares the classification only when it starts
+  // (specification 1.4, "User settings"); a restart alone keeps the
+  // value of the variable.
+  if (inPod)
+    deps.err(
+      overridden
+        ? `Unset ${variable ?? ""}, then restart the memory server in your harness so that it uses the new value.`
+        : "Restart the memory server in your harness so that it uses the new value.",
     );
   return { result: { key, value: checked, file, pod: inPod }, exit: 0 };
 }
@@ -1148,7 +1177,7 @@ async function configSet(
 // The code and message of a failure; never a secret (the messages of
 // the libraries name none).
 function failure(error: unknown): { code: string; message: string } {
-  if (error instanceof CliError || error instanceof SignInError)
+  if (error instanceof CommandError || error instanceof SignInError)
     return { code: error.code, message: error.message };
   if (error instanceof KeychainError)
     return { code: error.code, message: error.message };
@@ -1176,6 +1205,320 @@ function usage(code: string): string {
   }
 }
 
+// ------------------------------------------- the reading commands (O.1)
+// The steps lie in owner-tool; here only the lines a person reads. The
+// text the Pod holds goes through `printable`, so that no control
+// character in an item or a name reaches the terminal.
+
+const line = (parts: (string | number)[]) =>
+  parts.map((p) => printable(String(p))).join("  ");
+
+// The new text of `kp item edit`: given, or read from a file, not both.
+function editText(deps: Deps, text: string | undefined, file: unknown): string {
+  if ((text === undefined) === (typeof file !== "string"))
+    throw new CommandError(
+      "usage",
+      "Give the new text or --file, not both.",
+      2,
+    );
+  if (text !== undefined) return text;
+  const content = deps.readFile(String(file));
+  if (content === null)
+    throw new CommandError(
+      "file-unreadable",
+      `${printable(String(file))} cannot be read.`,
+      2,
+    );
+  return content;
+}
+
+// `kp item list`, one item a line.
+async function itemListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, (ctx) =>
+    itemList(ctx, {
+      waiting: options.waiting === true,
+      declined: options.declined === true,
+      invalid: options.invalid === true,
+      ...(typeof options.topic === "string" ? { topic: options.topic } : {}),
+    }),
+  );
+  if (options.json === true) return done;
+  const result = done.result as {
+    items?: {
+      identifier: string;
+      topic: string | null;
+      memoryType: string;
+      state: string;
+      content: string;
+    }[];
+    invalid?: { address: string; error: string }[];
+  };
+  if (result.invalid !== undefined) {
+    if (result.invalid.length === 0) deps.err("No invalid items.");
+    for (const d of result.invalid) deps.out(line([d.address, d.error]));
+    return done;
+  }
+  const items = result.items ?? [];
+  if (items.length === 0) deps.err("No items.");
+  for (const i of items)
+    deps.out(
+      line([
+        i.identifier,
+        i.topic ?? "without a topic",
+        i.memoryType,
+        i.state,
+        i.content,
+      ]),
+    );
+  return done;
+}
+
+// `kp item show <id>`: the item's keys, then its versions.
+async function itemShowCommand(
+  deps: Deps,
+  id: string,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(
+    deps,
+    (ctx) => itemShow(ctx, id),
+    () => checkItemIdentifier(id),
+  );
+  if (options.json === true) return done;
+  const result = done.result as {
+    status: "ok" | "invalid";
+    item?: Record<string, unknown>;
+    versions?: { identifier: string; state: string; valid: boolean }[];
+    address?: string;
+    error?: string;
+    document?: string;
+  };
+  if (result.status === "invalid") {
+    deps.out(line([result.address ?? "", `fails ${result.error ?? ""}`]));
+    deps.out(printable(result.document ?? ""));
+    return done;
+  }
+  for (const [key, value] of Object.entries(result.item ?? {}))
+    if (key !== "@context") deps.out(line([`${key}:`, JSON.stringify(value)]));
+  deps.out("Versions, oldest first:");
+  for (const v of result.versions ?? [])
+    deps.out(line([v.identifier, v.state, v.valid ? "valid" : "not valid"]));
+  return done;
+}
+
+// How the readers of a topic read in a line.
+function readersText(r: {
+  groups: string[];
+  individual: number | null;
+}): string {
+  const people =
+    r.individual === null
+      ? "readers not known"
+      : r.individual === 1
+        ? "1 person"
+        : `${r.individual.toString()} people`;
+  return [...r.groups, people].join(", ");
+}
+
+// `kp topic list`, one topic a line.
+async function topicListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, topicList);
+  if (options.json === true) return done;
+  const { topics } = done.result as {
+    topics: {
+      identifier: string;
+      label: string;
+      renamed: boolean;
+      readers: {
+        groups: string[];
+        people: string[];
+        individual: number | null;
+      };
+      items: number;
+    }[];
+  };
+  for (const t of topics)
+    deps.out(
+      line([
+        t.identifier,
+        t.label,
+        t.readers.groups.length === 0 && t.readers.individual === null
+          ? "not shared"
+          : readersText(t.readers),
+        `${t.items.toString()} items`,
+        ...(t.renamed ? ["rename pending"] : []),
+      ]),
+    );
+  return done;
+}
+
+// `kp share list [<topic>]`, one topic a line, then its readers.
+async function shareListCommand(
+  deps: Deps,
+  topic: string | undefined,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, (ctx) => shareList(ctx, topic));
+  if (options.json === true) return done;
+  const { topics } = done.result as {
+    topics: {
+      topic: string;
+      groups: string[];
+      individual: number | null;
+      readers: { handle: string | null; person: string; state: string }[];
+      review: boolean;
+    }[];
+  };
+  if (topics.length === 0) deps.err("No topic is shared.");
+  for (const t of topics) {
+    deps.out(
+      line([
+        t.topic,
+        readersText(t),
+        ...(t.review
+          ? ["review not finished: its new items are held back"]
+          : []),
+      ]),
+    );
+    for (const r of t.readers)
+      deps.out(
+        line([
+          " ",
+          r.handle ?? r.person,
+          r.state === "granted" ? "reads" : `${r.state}, not finished`,
+        ]),
+      );
+  }
+  return done;
+}
+
+// `kp agent list`: the default agent and its credentials file here.
+async function agentListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const local =
+    deps.readCredentials(credentialsPath(deps, "default"))?.webId ?? null;
+  const done = await asOwner(deps, (ctx) => agentList(ctx, local));
+  if (options.json === true) return done;
+  const { agents } = done.result as {
+    agents: {
+      name: string;
+      webId: string;
+      default: boolean;
+      credentialsValid: boolean;
+    }[];
+  };
+  if (agents.length === 0)
+    deps.err("No agent. Create one with `kp agent add --default`.");
+  for (const a of agents)
+    deps.out(
+      line([
+        a.name,
+        a.webId,
+        a.default ? "default agent" : "not named in the profile",
+        a.credentialsValid
+          ? "credentials file valid"
+          : "no valid credentials file on this machine",
+      ]),
+    );
+  return done;
+}
+
+// ---------------------------------------------- the item commands (O.2)
+
+// The question of `kp item move` before an item waits: who reads the
+// target (ADR-0044), and release or keep private, asked until answered.
+async function askMove(deps: Deps, q: MoveQuestion): Promise<Decision> {
+  const where =
+    q.readers === null
+      ? `${q.topic}, where it becomes a rule for your agents`
+      : `${q.topic}, read by ${readersText(q.readers)}`;
+  let answer = "";
+  while (!["r", "k"].includes(answer))
+    answer = (
+      await deps.ask(
+        `Move ${q.identifier} (${printable(q.content).slice(0, 80)}) into ${printable(where)}: [r]elease or [k]eep private? `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+  return answer === "r" ? "release" : "keep-private";
+}
+
+// The question of `kp item delete`: what goes, and that it is for good.
+async function askDelete(
+  deps: Deps,
+  q: { identifier: string; earlier: number; keepEarlier: boolean },
+): Promise<boolean> {
+  const also =
+    q.earlier === 0
+      ? ""
+      : q.keepEarlier
+        ? ` and withdraw its ${q.earlier.toString()} earlier versions`
+        : ` with its ${q.earlier.toString()} earlier versions`;
+  const answer = await deps.ask(
+    `Delete ${q.identifier}${also} for good? This cannot be undone. [y/N] `,
+    false,
+  );
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+// `kp privacy edit`: the editor opens privacy.md; an invalid file names
+// what is wrong and opens again with the owner's text, until it is valid
+// or the owner says no (Lukas, 2026-12-05).
+function privacyEditCommand(deps: Deps): Promise<CommandResult> {
+  return asOwner(
+    deps,
+    async (ctx) => {
+      const shown = (await privacyShow(ctx)).result as {
+        content: string;
+        version: string;
+      };
+      let text = shown.content;
+      for (;;) {
+        const edited = await deps.editText!(text);
+        if (edited === null)
+          throw new CommandError(
+            "editor-failed",
+            "The editor did not finish; nothing is written.",
+          );
+        try {
+          return await privacyWrite(ctx, edited, shown.version);
+        } catch (error) {
+          if (
+            !(error instanceof CommandError) ||
+            error.code !== "privacy-invalid"
+          )
+            throw error;
+          deps.err(error.message);
+          const again = await deps.ask(
+            "Open it again with your text? [Y/n] ",
+            false,
+          );
+          if (/^n(o)?$/i.test(again.trim())) throw error;
+          text = edited;
+        }
+      }
+    },
+    () => {
+      if (!deps.interactive || deps.editText === undefined)
+        throw new CommandError(
+          "usage",
+          "kp privacy edit needs a terminal and an editor ($VISUAL or $EDITOR); without one use kp privacy ask and kp privacy threshold.",
+          2,
+        );
+    },
+  );
+}
+
 /** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
@@ -1198,9 +1541,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         exit = done.exit;
       } catch (error) {
         const { code, message } = failure(error);
-        if (json) deps.out(JSON.stringify({ error: { code, message } }));
+        const extra = error instanceof CommandError ? error.extra : {};
+        if (json)
+          deps.out(JSON.stringify({ error: { code, message, ...extra } }));
         else deps.err(message);
-        exit = error instanceof CliError ? error.exit : 1;
+        exit = error instanceof CommandError ? error.exit : 1;
       }
     };
 
@@ -1243,9 +1588,17 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         exit: 0,
       })),
     );
-  program
+  const agent = program
     .command("agent")
-    .description("The owner's agents (specification 1.3)")
+    .description("The owner's agents (specification 1.3)");
+  agent
+    .command("list")
+    .description(
+      "The default agent with its WebID and whether its credentials file is valid",
+    )
+    .option("--json", "print one JSON object")
+    .action(action((options) => agentListCommand(deps, options)));
+  agent
     .command("add")
     .description("Create the default agent")
     .requiredOption("--default", "the default agent (role agents come later)")
@@ -1263,6 +1616,14 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .description("Set up the Pod in the layout of specification 1.2")
     .option("--json", "print one JSON object")
     .action(action(() => init(deps)));
+  program
+    .command("app")
+    .description(
+      "Start the local app on 127.0.0.1 and open it in the browser (ADR-0063)",
+    )
+    .option("--port <n>", "the port on 127.0.0.1", "4280")
+    .option("--no-open", "print the address only")
+    .action(action((options) => appCommand(deps, options)));
   program
     .command("setup")
     .description(
@@ -1285,24 +1646,447 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       "--confirm-default-agent <webid>",
       "the default agent the owner checked (needed without a terminal)",
     )
+    .option(
+      "--pod <url>",
+      "the contact's Pod root your agents read from (ADR-0055)",
+    )
+    .option("--no-pod", "your agents read nothing from the contact's Pod")
     .option("--json", "print one JSON object")
     .action((person: string, options: Record<string, unknown>) =>
       action(() =>
-        contactAdd(deps, person, {
+        contactAddCommand(deps, person, {
           ...(typeof options.handle === "string"
             ? { handle: options.handle }
             : {}),
           ...(typeof options.confirmDefaultAgent === "string"
             ? { confirmDefaultAgent: options.confirmDefaultAgent }
             : {}),
+          ...(typeof options.pod === "string" ? { pod: options.pod } : {}),
+          ...(options.pod === false ? { noPod: true } : {}),
         }),
       )(options),
     );
   contact
     .command("list")
-    .description("Handle, name, WebID and default agent of every contact")
+    .description(
+      "Handle, name, WebID, default agent and Pod read from of every contact",
+    )
     .option("--json", "print one JSON object")
-    .action(action((options) => contactList(deps, options.json === true)));
+    .action(
+      action((options) => contactListCommand(deps, options.json === true)),
+    );
+  contact
+    .command("remove")
+    .description(
+      "Remove a contact who reads nothing; their Pod leaves the source list first",
+    )
+    .argument("<handle>")
+    .option("--json", "print one JSON object")
+    .action((handle: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => contactRemoveCommand(ctx, handle),
+          () => checkHandle(handle),
+        ),
+      )(options),
+    );
+
+  const share = program
+    .command("share")
+    .description("Who reads a topic (specification 1.5, Sharing)");
+  share
+    .command("add")
+    .description(
+      "Give a topic a reader; for its first reader, the review before the first reader runs first",
+    )
+    .argument("<topic>")
+    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--every-role", "the contact's WebID and confirmed default agent")
+    .option("--role <agent>", "one role agent (after the prototype)")
+    .option("--json", "print one JSON object")
+    .action((topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(deps, (ctx) =>
+          shareAddCommand(
+            ctx,
+            topic,
+            {
+              contact: String(options.contact),
+              everyRole: options.everyRole === true,
+              ...(typeof options.role === "string"
+                ? { role: options.role }
+                : {}),
+            },
+            deps.interactive
+              ? (items) => askDecisions(deps, items, String(options.contact))
+              : undefined,
+          ),
+        ),
+      )(options),
+    );
+  share
+    .command("list")
+    .description(
+      "Readers per topic, changes not finished, and reviews not finished",
+    )
+    .argument("[topic]")
+    .option("--json", "print one JSON object")
+    .action((topic: string | undefined, options: Record<string, unknown>) =>
+      action(() => shareListCommand(deps, topic, options))(options),
+    );
+  share
+    .command("remove")
+    .description("Take a topic away from a contact")
+    .argument("<topic>")
+    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--json", "print one JSON object")
+    .action((topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(deps, (ctx) =>
+          shareRemoveCommand(ctx, topic, String(options.contact)),
+        ),
+      )(options),
+    );
+  const item = program
+    .command("item")
+    .description(
+      "The owner's items and decisions on them (specification 1.5, Items)",
+    );
+  item
+    .command("list")
+    .description(
+      "Items with identifier, topic, type, state and the first 80 characters",
+    )
+    .option("--waiting", "only the items that wait for a decision")
+    .option("--declined", "only the items kept private")
+    .option("--invalid", "the documents that fail a check, with the check")
+    .option("--topic <id>", "only the items of one topic")
+    .option("--json", "print one JSON object")
+    .action(action((options) => itemListCommand(deps, options)));
+  item
+    .command("move")
+    .description(
+      "Move an item into another topic; into one others read it waits for your release",
+    )
+    .argument("<id>")
+    .argument("<topic>")
+    .option("--json", "print one JSON object")
+    .action((id: string, topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            itemMoveCommand(
+              ctx,
+              id,
+              topic,
+              deps.interactive ? (q) => askMove(deps, q) : undefined,
+            ),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("assign-topic")
+    .description("Give an item without a topic its topic")
+    .argument("<id>")
+    .argument("<topic>")
+    .option(
+      "--move-if-unread",
+      "move it into the topic at once if nobody reads it; otherwise it waits",
+    )
+    .option("--json", "print one JSON object")
+    .action((id: string, topic: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            itemAssignTopicCommand(ctx, id, topic, {
+              moveIfUnread: options.moveIfUnread === true,
+            }),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("withdraw")
+    .description(
+      "Mark an item withdrawn: kept as an earlier version, no longer used",
+    )
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => itemWithdrawCommand(ctx, id),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("edit")
+    .description(
+      "Write a new version of an item with new text; a released one stays released",
+    )
+    .argument("<id>")
+    .argument("[text]")
+    .option("--file <path>", "read the new text from a file")
+    .option(
+      "--release",
+      "save it in a topic with readers without asking; they see it at once",
+    )
+    .option(
+      "--reader <name>",
+      "with --release, required: a reader you were shown; another set of readers asks again (repeat for each)",
+      (name: string, names: string[] = []) => [...names, name],
+    )
+    .option("--json", "print one JSON object")
+    .action(
+      (
+        id: string,
+        text: string | undefined,
+        options: Record<string, unknown>,
+      ) => {
+        let content = "";
+        return action(() =>
+          asOwner(
+            deps,
+            (ctx) =>
+              itemEditCommand(
+                ctx,
+                id,
+                content,
+                {
+                  release: options.release === true,
+                  ...(Array.isArray(options.reader)
+                    ? { readers: options.reader as string[] }
+                    : {}),
+                },
+                deps.interactive
+                  ? async (topic, readers) =>
+                      /^y(es)?$/i.test(
+                        (
+                          await deps.ask(
+                            `${topic} is read by ${readers.length === 0 ? "others" : readers.join(", ")}; they see the new text at once. Save it? [y/N] `,
+                            false,
+                          )
+                        ).trim(),
+                      )
+                  : undefined,
+              ),
+            () => {
+              checkItemIdentifier(id);
+              content = editText(deps, text, options.file);
+            },
+          ),
+        )(options);
+      },
+    );
+  item
+    .command("delete")
+    .description(
+      "Delete an item for good, with its earlier versions; asks first",
+    )
+    .argument("<id>")
+    .option("--keep-earlier", "withdraw the earlier versions instead")
+    .option(
+      "--confirm-delete <id>",
+      "repeats the identifier (needed without a terminal)",
+    )
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            itemDeleteCommand(ctx, id, {
+              keepEarlier: options.keepEarlier === true,
+              confirmation: deps.interactive
+                ? { ask: (q) => askDelete(deps, q) }
+                : {
+                    repeated:
+                      typeof options.confirmDelete === "string"
+                        ? options.confirmDelete
+                        : undefined,
+                  },
+            }),
+          () => checkItemIdentifier(id),
+        ),
+      )(options),
+    );
+  item
+    .command("show")
+    .description("One item in full, with its chain of versions")
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() => itemShowCommand(deps, id, options))(options),
+    );
+  const privacy = program
+    .command("privacy")
+    .description("privacy.md: the owner's policy (ADR-0010, ADR-0024)");
+  privacy
+    .command("show")
+    .description("Print privacy.md")
+    .option(
+      "--json",
+      "print one JSON object, with its version and what is wrong",
+    )
+    .action(
+      action(async (options) => {
+        const done = await asOwner(deps, privacyShow);
+        if (options.json === true) return done;
+        const shown = done.result as {
+          content: string;
+          problem?: { line: number | null; message: string };
+        };
+        deps.out(shown.content.replace(/\n$/, ""));
+        if (shown.problem !== undefined)
+          deps.err(
+            `privacy.md is not valid${shown.problem.line === null ? "" : ` (line ${shown.problem.line.toString()})`}: ${shown.problem.message}.`,
+          );
+        return { result: {}, exit: 0 };
+      }),
+    );
+  privacy
+    .command("edit")
+    .description("Open privacy.md in $VISUAL or $EDITOR; written only if valid")
+    .option("--json", "print one JSON object")
+    .action(action(() => privacyEditCommand(deps)));
+  const ask = privacy
+    .command("ask")
+    .description("The topics whose items always wait for your confirmation");
+  for (const change of ["add", "remove"] as const)
+    ask
+      .command(change)
+      .description(
+        change === "add"
+          ? "Items of the topic always wait for confirmation once it has readers"
+          : "Items of the topic wait only when a rule of ADR-0014 holds",
+      )
+      .argument("<topic>")
+      .option("--json", "print one JSON object")
+      .action((topic: string, options: Record<string, unknown>) =>
+        action(() =>
+          asOwner(
+            deps,
+            (ctx) => privacyAskCommand(ctx, change, topic),
+            () => checkTopicIdentifier(topic),
+          ),
+        )(options),
+      );
+  privacy
+    .command("threshold")
+    .description("Set confidence_threshold, strictly between 0 and 1")
+    .argument("<number>")
+    .option("--json", "print one JSON object")
+    .action((value: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => privacyThresholdCommand(ctx, value),
+          () => checkThreshold(value),
+        ),
+      )(options),
+    );
+
+  const topic = program
+    .command("topic")
+    .description("The owner's topics (specification 1.5, Topics)");
+  topic
+    .command("list")
+    .description("Topics with label, readers and number of items")
+    .option("--json", "print one JSON object")
+    .action(action((options) => topicListCommand(deps, options)));
+  topic
+    .command("add")
+    .description("Add a topic: its container, then its entry in the list")
+    .argument("<id>")
+    .option("--label <text>", "the name shown for it")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            topicAddCommand(
+              ctx,
+              id,
+              typeof options.label === "string" ? options.label : null,
+            ),
+          () => checkTopicIdentifier(id),
+        ),
+      )(options),
+    );
+  topic
+    .command("rename")
+    .description(
+      "Rename a topic: its items move to a new container with the same readers",
+    )
+    .argument("<old>")
+    .argument("<new>")
+    .option("--json", "print one JSON object")
+    .action((from: string, to: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) =>
+            topicRenameCommand(
+              ctx,
+              from,
+              to,
+              deps.interactive
+                ? async (question) =>
+                    /^y(es)?$/i.test((await deps.ask(question, false)).trim())
+                : undefined,
+            ),
+          () => {
+            checkTopicIdentifier(from);
+            checkTopicIdentifier(to);
+          },
+        ),
+      )(options),
+    );
+  topic
+    .command("remove")
+    .description(
+      "Remove an empty topic; its readers are taken out first (kp share remove)",
+    )
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(
+          deps,
+          (ctx) => topicRemoveCommand(ctx, id),
+          () => checkTopicIdentifier(id),
+        ),
+      )(options),
+    );
+  for (const [name, decision, about] of [
+    [
+      "release",
+      "release",
+      "Release one item: where it lies, or out of private into its topic",
+    ],
+    ["keep-private", "keep-private", "Keep one item private, marked declined"],
+  ] as const)
+    item
+      .command(name)
+      .description(about)
+      .argument("<id>")
+      .option("--json", "print one JSON object")
+      .action((id: string, options: Record<string, unknown>) =>
+        action(() =>
+          asOwner(
+            deps,
+            (ctx) => itemDecisionCommand(ctx, id, decision),
+            () => checkItemIdentifier(id),
+          ),
+        )(options),
+      );
 
   const config = program
     .command("config")

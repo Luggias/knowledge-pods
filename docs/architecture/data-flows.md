@@ -11,6 +11,8 @@ read_when:
 > accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > ADR-0054 (the sharing record) is named where it applies;
+> ADR-0074 (the check before a write also compares with items that
+> wait) is proposed;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -19,7 +21,8 @@ acts as.
 
 ## Remember
 
-Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
+Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029; ADR-0074
+(proposed).
 
 1. The harness calls `remember(content)`.
 2. Memory server: splits `content` into single facts and classifies each
@@ -27,7 +30,8 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    one LLM call.
    For every fact:
 3. Memory server: looks for similar valid items in the topic container
-   (ADR-0017) and lets the LLM decide: add, replace, or nothing. An
+   and for items that wait with that topic (ADR-0017; ADR-0074,
+   proposed) and lets the LLM decide: add, replace, or nothing. An
    episodic item is never replaced, only added (ADR-0029), and an item
    that is not procedural never replaces a procedural one (ADR-0052).
 4. Memory server (default or role agent): reads the list of shared
@@ -46,8 +50,9 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029.
    replaces one.
 7. If the item waits and the client supports elicitation: the memory
    server asks the user inside the call and waits. On `accept` it moves
-   the item to its topic container and marks it as released; on `decline`
-   it marks it as declined; otherwise the item keeps waiting.
+   the item to its topic container and marks it as released; on any
+   other answer the item keeps waiting, and only the owner tool
+   declines it for good (ADR-0058).
 8. The tool returns, per fact, the identifier, what happened and whether
    the item was held back.
 
@@ -62,7 +67,9 @@ Decided in ADR-0012, ADR-0017, ADR-0029.
 2. Memory server (default agent and role agent): works out the
    containers: its own topic containers and `/memory/private/`, and the
    containers listed in the grant directories of its agents in the Pods
-   it was given.
+   it was given (ADR-0004: by hand; ADR-0055: named in the
+   source list of its own Pod, which the owner tool writes and the
+   memory server reads on every `recall`).
 3. Memory server: keeps only the containers of the named topics, if any.
 4. Memory server: lists the containers and fetches every item.
 5. Memory server: drops replaced and withdrawn items; a `supersedes`
@@ -168,6 +175,8 @@ ADR-0054.
 4. Compare entered agents with profiles and role views; report agents
    that are gone or replaced, and the agents of a role view the person
    withdrew. Removing them is preselected; the owner confirms.
+5. Compare the source list with the address book; report and remove an
+   entry without a contact (ADR-0055).
 
 A group block deleted by hand is not noticed by these comparisons; the
 members lose that topic without a report (limit of ADR-0009).

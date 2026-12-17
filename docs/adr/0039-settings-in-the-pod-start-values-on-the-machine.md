@@ -8,7 +8,7 @@ read_when:
 
 # 0039. Settings in the Pod, start values on the machine
 
-- Status: accepted
+- Status: accepted, amended by ADR-0055, ADR-0062 and ADR-0066
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #102
@@ -69,7 +69,8 @@ Preferences:
   cannot change it, which the ACL of `settings/` enforces.
 - In the prototype they are the limits of `recall` of specification
   1.4. Every further preference that bounds what a tool reads or
-  releases is added there.
+  releases is added there. (Amended by ADR-0055: except the source
+  list, a document of its own.)
 - The memory server reads the document when it starts. A missing or
   invalid document means the defaults of specification 1.4, and the
   memory server reports it.
@@ -91,7 +92,9 @@ Start values:
   same for the memory server and the command line: the owner's WebID
   and Pod, the endpoint and model of the classification, the name of
   the default agent, and the name of this machine's owner credentials
-  (specification 1.5).
+  (specification 1.5). (Amended by ADR-0062: also the endpoint and
+  model of the app's chat, and the same file for the app.) (Amended by
+  ADR-0066: also the address of the speech recognizer.)
 - The agent a memory server signs in as is named when it is started
   (ADR-0023): by the harness's MCP configuration, through the
   variable for the agent's name. The file only gives the name used
@@ -203,6 +206,7 @@ Start values:
 
 ## Links
 
+- Amended by ADR-0055 (the source list is a document of its own)
 - ADR-0012 (settings never reachable through a tool call), ADR-0013
   (classification endpoint, model and key), ADR-0023 (configuration
   folder), ADR-0024 (`privacy.md`, read the same way), ADR-0035 (app

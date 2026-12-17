@@ -108,6 +108,7 @@ async function item(
     content: string;
     derivedFrom?: string;
     subject?: string;
+    uncertainty?: string[];
   },
 ): Promise<string> {
   const identifier = `urn:uuid:${crypto.randomUUID()}`;
@@ -126,6 +127,9 @@ async function item(
     onwardSharing: "allowed",
     aboutOtherPerson: false,
     ...(values.subject === undefined ? {} : { subject: values.subject }),
+    ...(values.uncertainty === undefined
+      ? {}
+      : { uncertainty: values.uncertainty }),
     "prov:wasAttributedTo": agents.owner.webId,
     "prov:generatedAtTime": "2026-11-28T10:00:00Z",
     ...(values.derivedFrom === undefined
@@ -270,17 +274,21 @@ test("the owner's answers in the review release one item and keep another privat
   const released = await item(kp, "food", {
     sensitivity: "medium",
     content: "We meet at noon.",
+    uncertainty: ["close-call"],
   });
   const kept = await item(kp, "food", {
     sensitivity: "high",
     content: "An allergy.",
+    subject: "https://pod.example/jonas/profile/card#me",
   });
   const asked: string[] = [];
+  const rules: Record<string, string[]> = {};
 
   const result = await shareAdd(sessions.owner.fetch, {
     ...target(kp),
     decide: (items) => {
       asked.push(...items.map((i) => i.identifier));
+      for (const i of items) rules[i.identifier] = i.rules;
       return Promise.resolve(
         Object.fromEntries(
           items.map((i) => [
@@ -298,6 +306,12 @@ test("the owner's answers in the review release one item and keep another privat
     keptPrivate: 1,
   });
   expect(asked.sort()).toEqual([released, kept].sort());
+  // Each item names the rules of ADR-0014 it met (#150).
+  expect(rules).toEqual({
+    // An uncertain classification stored with the item (ADR-0059).
+    [released]: ["sensitivity", "uncertain-classification"],
+    [kept]: ["sensitivity", "about-other-person"],
+  });
   expect(
     await status(
       sessions.readerAgent,
