@@ -1028,8 +1028,12 @@ levels, worked out in ADR-0006:
   a prompt only. Four rounds of review each found one more form a
   copy could take; the answer is to cut the app's own words for the
   time zone, the one part worth protecting, not to list more copies.
-  Limit: a time the model words anew ("Thursday evening in Zurich")
-  is not caught; no filter can catch every wording.
+  Limits, kept by Lukas (2026-12-17): any clock time the model writes
+  into a memory, copied or worded anew ("Thursday evening in
+  Zurich"), gives the offset of the time zone together with the time
+  the Pod saves; copies with other capitals or apostrophes are not
+  caught. No filter on the text can close this; the filter is a
+  second guard after the system text, not a guarantee.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat

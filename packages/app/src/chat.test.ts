@@ -189,19 +189,34 @@ describe("the app's chat", () => {
     });
 
     it("takes the time zone out of a part of the line, or of an earlier message's line", async () => {
+      // The day and the clock time stay: the documented limit (the
+      // local time, with the saved time, gives the offset).
+      const clock = (line: string) =>
+        line.slice(0, line.indexOf(" in the user's time zone"));
       const part = now().slice("Now it is ".length, -1);
       const earlier = nowText(new Date(at.getTime() - 3_600_000));
-      for (const copy of [
-        `${part}: I drink my coffee black.`,
-        `[From the app, not the user: ${earlier}]\nI drink my coffee black.`,
+      for (const [copy, stored] of [
+        [
+          `${part}: I drink my coffee black.`,
+          `${clock(part)}: I drink my coffee black.`,
+        ],
+        [
+          `[From the app, not the user: ${earlier}]\nI drink my coffee black.`,
+          `[From the app, not the user: ${clock(earlier)}.]\nI drink my coffee black.`,
+        ],
       ]) {
         const { fake } = await remembering(copy);
-        expect(fake.stored).toHaveLength(1);
+        expect(fake.stored).toEqual([stored]);
         expect(fake.stored[0]).not.toContain(zone());
-        expect(fake.stored[0]).not.toContain("time zone");
-        expect(fake.stored[0]).toContain("I drink my coffee black.");
         vi.useRealTimers();
       }
+    });
+
+    it("leaves no space before a punctuation mark after a cut", async () => {
+      const { fake } = await remembering(
+        `The standup is at 09:00 in the user's time zone ${zone()}.`,
+      );
+      expect(fake.stored).toEqual(["The standup is at 09:00."]);
     });
 
     it("keeps the line breaks around a line that is taken out", async () => {

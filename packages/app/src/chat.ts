@@ -152,13 +152,14 @@ const copiesOf = (now: string): string[] => {
 };
 // Cut every copy out and join the two sides: with a line break if
 // one stood next to the copy, else with one space, and with nothing at
-// the start or the end, so that no double space or empty line stays
-// where the time stood.
+// the start, the end or before a punctuation mark, so that no double
+// space, empty line or " ." stays where the time stood.
 const cut = (text: string, copy: string): string =>
   text.split(copy).reduce((left, right) => {
     const before = left.trimEnd();
     const after = right.trimStart();
-    if (before === "" || after === "") return `${before}${after}`;
+    if (before === "" || after === "" || /^[.,;:!?)\]]/.test(after))
+      return `${before}${after}`;
     const gap =
       left.slice(before.length) + right.slice(0, right.length - after.length);
     return `${before}${gap.includes("\n") ? "\n" : " "}${after}`;

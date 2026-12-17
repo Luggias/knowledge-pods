@@ -470,20 +470,24 @@ the demo's stage, its drop and its window frame do not (Lukas,
   time of this message into the text of a `remember`, with or without
   the brackets, the app's words or the final period, or only the part
   "in the user's time zone <zone> (<offset>)", with or without the
-  offset, which a part of the line or an earlier message's line holds
-  as well, the server takes it out before the call, so that no reader
-  of the topic learns the owner's time zone; text the user wrote
-  stays. It joins the text around each cut with a line break if one
-  stood next to it, else with one space. If no letter or digit is
-  left, it makes no call and tells the model that only the app's line
-  was given. A time the model words anew is not caught (Lukas,
-  2026-12-17). A local model has no clock
+  offset, the server takes it out before the call, so that no reader of
+  the topic learns the name of the owner's time zone; text the user
+  wrote stays. It joins the text around each cut with a line break if
+  one stood next to it, with nothing before a punctuation mark, else
+  with one space. If no letter or digit is left, it makes no call and
+  tells the model that only the app's line was given (Lukas,
+  2026-12-17). Limits: the day and the clock time of a part of the line
+  stay, and a clock time, with the time the Pod saves with every memory,
+  gives the offset of the time zone; a time the model words anew, a copy
+  with other capitals or another apostrophe, and the offset of an
+  earlier message's line from before a change to summer or winter time
+  are not caught (kept by Lukas, 2026-12-17). A local model has no clock
   and takes a date of its training for "today". The time stands there
-  and not in the system text, so that the start of the prompt stays
-  the same: Ollama puts every system message at the top, and a time
-  there made it read the tools and the whole history again for every
-  message (qwen3:14b, 1900 tokens: 20 s, against 0.3 s with the time
-  before the newest message, 2026-12-08).
+  and not in the system text, so that the start of the prompt stays the
+  same: Ollama puts every system message at the top, and a time there
+  made it read the tools and the whole history again for every message
+  (qwen3:14b, 1900 tokens: 20 s, against 0.3 s with the time before the
+  newest message, 2026-12-08).
 - The tool calls of an earlier answer reach the model as the calls
   they were, before the answer's text, each with the result "Made
   earlier in this conversation; the result is not kept."; a `recall`
