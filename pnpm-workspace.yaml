@@ -1,4 +1,4 @@
-# pnpm workspace (ADR-0075). demo/ is not part of it and keeps npm.
+# pnpm workspace (ADR-0075).
 # stand/ and test/ are packages too, so that they declare what they
 # import and the root holds only the tools.
 packages:

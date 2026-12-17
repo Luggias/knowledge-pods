@@ -21,7 +21,7 @@ Schema: `docs/agents/metadata.md`. Style: `docs/agents/commit-style.md`.
    them: `/code-review high` with the branch name as target, and
    `/security-review`, the security reads and `pnpm audit` (`npm audit`
    in the folder of a changed package outside the workspace, such as
-   `demo/` or `spikes/*`) where
+   `spikes/*`) where
    section 4 asks for them. If the branch changes specifications
    (`docs/spec/*.md`), the instance also checks that it decides nothing
    beyond its ADRs (`docs/agents/documentation.md`, "Who does what").

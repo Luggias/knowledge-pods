@@ -172,7 +172,7 @@ Coding principles (after Andrej Karpathy's notes on LLM coding pitfalls):
     or `pnpm-workspace.yaml`: also, by the fresh instance, `pnpm audit`
     at the root for the workspace, `npm audit` in the folder of every
     changed `package.json` or `package-lock.json` outside the pnpm
-    workspace (`demo/`, `spikes/*`), and the health check of section 6
+    workspace (`spikes/*`), and the health check of section 6
     for each new dependency.
 
   Findings are fixed, or kept by the person who merges with a
