@@ -31,8 +31,8 @@ evaluation run.
   enforce).
 - Evidence: the spikes in `spikes/css/`, run on Community Solid Server
   7.1.9 locally and on a hosted server, and locally on 7.3.0.
-- Specifications: 1.1 to 1.5, written in phase 1, and the demo
-  design, each with its status in `docs/spec/README.md`.
+- Specifications: 1.1 to 1.5, written in phase 1, each with its
+  status in `docs/spec/README.md`.
 
 ## Scope
 
@@ -181,7 +181,7 @@ errors, examples.
 | Task | Rests on | Done when |
 |---|---|---|
 | 5.1 Each run of the owner tool: complete stopped changes, compare grant directories and the list of shared topics, with its readers, with the ACLs, the group documents and the address book, and the source list with the address book (an entry without a contact is reported and removed) | ADR-0009, ADR-0044, ADR-0054, ADR-0055 | Tests for a stopped change and a hand-edited ACL pass |
-| 5.2 Classification by a model, replacing the placeholder | ADR-0039, ADR-0056, ADR-0059 | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2); a sentence not covered by a found fact is held back in its own words, a close call is stored as uncertain in `uncertainty` (ADR-0059; specification 1.1), which rule 3 reads in `remember`, `promote`, the review and its last step, and moves carry, and the call follows no redirect and stops after its time limit and size bound (specification 1.4, "The classification", steps 4 to 6 confirmed on 2026-12-06, "The call of a model" proposed); no model is called while the endpoint or model differs from the Pod's, the content is held back as one item (specification 1.4, Open points, option A, decided by both); so the demo reset writes the endpoint and model of the documented setup into the Pod's preferences document, otherwise every `remember` of the film is held back whole |
+| 5.2 Classification by a model, replacing the placeholder | ADR-0039, ADR-0056, ADR-0059 | Same tests as 3.1 and 3.2 pass; invalid output still holds back; a fact not found in the content given is held back (specification 1.4, condition of task 5.2); a sentence not covered by a found fact is held back in its own words, a close call is stored as uncertain in `uncertainty` (ADR-0059; specification 1.1), which rule 3 reads in `remember`, `promote`, the review and its last step, and moves carry, and the call follows no redirect and stops after its time limit and size bound (specification 1.4, "The classification", steps 4 to 6 confirmed on 2026-12-06, "The call of a model" proposed); no model is called while the endpoint or model differs from the Pod's, the content is held back as one item (specification 1.4, Open points, option A, decided by both) |
 | 5.3 Check before writing (add, replace, nothing) | ADR-0016, ADR-0052 | Tests with similar items pass; a new item that is not procedural never replaces a procedural one |
 | 5.4a Evaluation data: synthetic software-team scenarios (two or three users, 100 to 150 facts), the utility questions, a set of synthetic secrets; both students label every fact together (topic, about another person, who may read) and hand in one labelling; about 50 utility questions, a third of them with "does not know" as the correct answer, and about 10 answered from B's own memory; the setup writes each user's `sources.ttl` signed in as that person, since no start value names a Pod of others | ADR-0043, ADR-0033, ADR-0025, ADR-0055 | Fixtures committed, invented throughout |
 | 5.4b Measurement points: time, HTTP requests and tokens per call of `remember` and `recall`, written to a results file without any item content | ADR-0043, ADR-0017 | A scripted call writes one record per call; no content in it |
@@ -192,26 +192,15 @@ errors, examples.
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
 | 5.6 Groups (after the presentation, as ADR-0038 set before it was superseded): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
 
-### Demo app for the presentation (in parallel, recordings for the video by 2026-11-30, presentation on 2026-12-08)
-
-Rested on ADR-0038 (accepted 2026-11-25, superseded by ADR-0064 on
-2026-12-14); its tasks go with `demo/` (#265). Built by Lukas, who
-also took the evaluation (ADR-0038, "Who"); Lukas paused the
-evaluation on 2026-12-14 to work on the product first (PR #209, closed).
-
-| Task | Rests on | Done when |
-|---|---|---|
-| D.1 `demo/` with Vite, React and TypeScript; browser sign-in against the local server | ADR-0038, ADR-0021, ADR-0049 | First: the consent page offers an agent's WebID, and one page holds the three sessions of the core flow (or the fallback of ADR-0038 is raised); then a test account's agent signs in and its Pod is read in the browser |
-| D.2 Core flow, live: user A remembers, shares the topic with user B (with the review before the first reader), user B's agent recalls A's memory into its context | ADR-0038, ADR-0051 (the adapter); tasks 3.1, 4.1, 4.3, 4.4 | The flow runs end to end against the local server |
-| D.2b Animation of the core flow: agents as orbs, memory as drops between agent, memory server, Pod and the reader's context, the review as a sheet beside the Pod, each step triggered by the real event (specification `docs/spec/demo-design.md`) | ADR-0038, ADR-0050; D.2 | A viewer can follow store, review, share and recall without explanation; "reduce motion" respected |
-| D.3 Surrounding screens and prepared data: topics and readers, waiting items, seeded example memory, recordings made with `kp ... --json` | ADR-0038, ADR-0051 (the reset script, prepared memories stored through `remember`); specification 1.5 | The story of the presentation is complete |
-| D.4 Run-through of the presentation | D.1 to D.3; 5.2 (the classification by a model), a precondition of the recording, or the story on the placeholder chosen on 2026-11-30 (ADR-0051) | Real recordings made for the 90-second video (due 2026-12-02); rehearsed before the presentation (2026-12-08); on the day, a full run before the talk and a check after the last reset, with a recorded full run of the story as the fallback, said openly; that run is recorded with the recordings for the film |
+Lukas took the evaluation (ADR-0038, "Who", before it was
+superseded) and paused it on 2026-12-14 to work on the product first
+(PR #209, closed).
 
 ### The app, shown live at the presentation
 
 Rests on ADR-0062 to ADR-0070, accepted 2026-12-14, and ADR-0071,
-proposed. ADR-0064 replaces the demo stage of ADR-0038; tasks D.1 to D.4
-above go with `demo/` in a pull request of their own (#265). ADR-0062
+proposed. ADR-0064 replaces the demo stage of ADR-0038; the demo's
+tasks D.1 to D.4 were removed with it (#265). ADR-0062
 amends ADR-0028 so that the local app is built in parallel with the
 remaining tasks of the core prototype. The code of the tasks below, A.8
 aside, was merged by PR #236 on 2026-12-06, before the ADRs were

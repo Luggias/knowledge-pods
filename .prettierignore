@@ -10,5 +10,3 @@ dist/
 coverage/
 package-lock.json
 pnpm-lock.yaml
-demo/test-results/
-demo/playwright-report/
