@@ -12,10 +12,22 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { topicChoices } from "../../../src/topic-choices.ts";
+import { identifierOf } from "../../../src/topic-name.ts";
+import {
+  canEdit,
+  isLocked,
+  listWaits,
+  noRow,
+  problemOf,
+  rowStep,
+  submitOf,
+} from "../../../src/topic-row.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -150,6 +162,7 @@ function Card({
   onSaved,
   onCancelEdit,
   children,
+  below,
 }: {
   item: Item;
   focused: boolean;
@@ -162,6 +175,8 @@ function Card({
   onCancelEdit: () => void;
   /** In place of the two decisions: the topic picker. */
   children?: ReactNode;
+  /** A row across the card under the rest: the name of a new topic. */
+  below?: ReactNode;
 }) {
   const app = useApp();
   const ask = useDialog();
@@ -321,6 +336,7 @@ function Card({
           </DropdownMenu.Root>
         </div>
       )}
+      {!editing && below}
     </li>
   );
 }
@@ -333,6 +349,16 @@ export function Review() {
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [others, setOthers] = useState<string | null>(null);
+  // The item whose topic list is open.
+  const [picking, setPicking] = useState<string | null>(null);
+  // Opened by the key T: on closing, the focus stays with the view.
+  const [byKey, setByKey] = useState(false);
+  // The row of a new topic: its item, the name so far, the topic it
+  // added, and the item whose new topic is being added (topic-row.ts).
+  const [rows, step] = useReducer(rowStep, noRow);
+  // An item assigned a topic and its neighbour, which takes the ring
+  // when the item leaves the view, as after a decision.
+  const [after, setAfter] = useState<{ from: string; to: string } | null>(null);
   // The ring shows once the keys are used, not on every visit.
   const [keyed, setKeyed] = useState(false);
   const pod = app.pod;
@@ -360,7 +386,12 @@ export function Review() {
     ...[...byTopic.values()].flat().map((i) => i.identifier),
     ...loose.map((i) => i.identifier),
   ].filter((id) => !leaving.has(id));
-  const current = focus !== null && order.includes(focus) ? focus : order[0];
+  const current =
+    focus !== null && order.includes(focus)
+      ? focus
+      : after !== null && focus === after.from && order.includes(after.to)
+        ? after.to
+        : order[0];
 
   // A decision on an item of a review before a first reader: when none
   // is left, share add again, which now gives the access. Read from the
@@ -459,6 +490,9 @@ export function Review() {
         ),
       })),
     );
+    // A row open on the item stays with its new version.
+    step({ kind: "renamed", from: item.identifier, to: done.body.identifier });
+    setPicking((id) => (id === item.identifier ? done.body.identifier : id));
     setEditing(null);
     setFocus(done.body.identifier);
     await app.refresh();
@@ -485,7 +519,8 @@ export function Review() {
     await app.refresh();
   };
 
-  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits.
+  // The keys: ↑ ↓ (or J K) walk, I includes, P keeps private, E edits,
+  // T opens the topic list of an item without a topic.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
@@ -494,15 +529,16 @@ export function Review() {
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
+      e.defaultPrevented ||
       el.closest(
-        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox]",
+        "input, textarea, [contenteditable], [role=dialog], [role=menu], [role=listbox], [role=combobox]",
       ) !== null
     )
       return;
     const at = current === undefined ? -1 : order.indexOf(current);
     const item = current === undefined ? undefined : itemOf(current);
     const k = e.key.toLowerCase();
-    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e"].includes(k))
+    if (["arrowdown", "arrowup", "j", "k", "i", "p", "e", "t"].includes(k))
       setKeyed(true);
     if (k === "arrowdown" || k === "j") {
       e.preventDefault();
@@ -518,9 +554,13 @@ export function Review() {
     } else if (k === "p" && item.topic !== null) {
       e.preventDefault();
       void decide(item, "item keep-private");
-    } else if (k === "e") {
+    } else if (k === "e" && canEdit(rows, item.identifier)) {
       e.preventDefault();
       setEditing(item.identifier);
+    } else if (k === "t" && item.topic === null) {
+      e.preventDefault();
+      setByKey(true);
+      setPicking(item.identifier);
     }
   };
   useEffect(() => {
@@ -532,6 +572,53 @@ export function Review() {
       document.removeEventListener("keydown", on);
     };
   }, []);
+
+  const assign = async (item: Item, topic: string) => {
+    const at = order.indexOf(item.identifier);
+    const next = order[at + 1] ?? order[at - 1];
+    setFocus(item.identifier);
+    setAfter(next === undefined ? null : { from: item.identifier, to: next });
+    const done = await app.run("item assign-topic", {
+      id: item.identifier,
+      topic,
+      "move-if-unread": true,
+    });
+    // A topic assigned ends this item's row, not another item's; one
+    // that failed keeps it, with its name, to try again.
+    if (done.ok) step({ kind: "assigned", item: item.identifier });
+    await app.refresh();
+  };
+  const topicIds = (pod?.topics ?? []).map((t) => t.identifier);
+  const problem = problemOf(rows, topicIds);
+  // A second Enter in the same event loop turn, before the state that
+  // marks the add has rendered, adds nothing either.
+  const adding = useRef(false);
+  // The row's field, focused again when "New topic…" is chosen for the
+  // item whose row is open already (the field then stays mounted).
+  const nameField = useRef<HTMLInputElement>(null);
+  // A new topic, named in the card, and the item assigned to it.
+  const addTopic = async (item: Item) => {
+    const submit = submitOf(rows, item.identifier, topicIds);
+    if (submit === null || adding.current || item.topic !== null) return;
+    adding.current = true;
+    step({ kind: "start", item: item.identifier });
+    try {
+      let id: string;
+      if ("add" in submit) {
+        id = submit.add;
+        const added = await app.run("topic add", {
+          id,
+          ...(submit.label === id ? {} : { label: submit.label }),
+        });
+        if (!added.ok) return;
+        step({ kind: "added", item: item.identifier, id });
+      } else id = submit.assign;
+      await assign(item, id);
+    } finally {
+      adding.current = false;
+      step({ kind: "done" });
+    }
+  };
 
   if (pod === null) return null;
   const topicOf = (id: string | null) =>
@@ -555,29 +642,86 @@ export function Review() {
         ? { onDecide: (words) => void decide(i, words) }
         : {})}
       onEdit={() => {
-        setEditing(i.identifier);
+        if (canEdit(rows, i.identifier)) setEditing(i.identifier);
       }}
       onSaved={(text) => save(i, text)}
       onCancelEdit={() => {
         setEditing(null);
       }}
+      below={
+        extra.picker === true && rows.row?.item === i.identifier ? (
+          <form
+            className="crow newtopic"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addTopic(i);
+            }}
+          >
+            <span className="ntag">{Icon.tag}</span>
+            <span className="nfields">
+              <input
+                ref={nameField}
+                aria-label="Name of the new topic"
+                placeholder="Name of the new topic"
+                autoFocus
+                // A topic being added, or added already, keeps its
+                // name: a new one would add a second topic.
+                readOnly={isLocked(rows)}
+                value={rows.row.draft}
+                onChange={(e) => {
+                  step({ kind: "type", text: e.target.value });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") step({ kind: "close" });
+                }}
+                onBlur={() => {
+                  step({ kind: "blur" });
+                }}
+              />
+              <span
+                className={`nid${problem === null ? "" : " bad"}`}
+                aria-live="polite"
+              >
+                {rows.row.added !== null
+                  ? `${rows.row.added} is added; Enter assigns it, Esc cancels`
+                  : rows.row.draft.trim() === ""
+                    ? "Enter to add, Esc to cancel"
+                    : (problem ?? identifierOf(rows.row.draft.trim()))}
+              </span>
+            </span>
+          </form>
+        ) : undefined
+      }
     >
       {extra.picker === true ? (
         <Select
           label="Choose a topic"
-          choices={pod.topics.map((t) => ({
-            value: t.identifier,
-            label: t.label,
+          choices={topicChoices(pod.topics, app.nameOf, (id) =>
+            pod.sharing.some((s) => s.topic === id),
+          ).map((c) => ({
+            ...c,
+            icon: c.shared ? Icon.people : Icon.lock,
           }))}
-          onChange={(topic) =>
-            void app
-              .run("item assign-topic", {
-                id: i.identifier,
-                topic,
-                "move-if-unread": true,
-              })
-              .then(() => app.refresh())
-          }
+          title="Choose a topic (T)"
+          onChange={(topic) => {
+            // Not while a new topic is being added for this item.
+            if (!listWaits(rows, i.identifier)) void assign(i, topic);
+          }}
+          action={{
+            label: "New topic…",
+            onSelect: () => {
+              // Again on the same item: the row stays as it is, and the
+              // field takes the focus back.
+              if (rows.row?.item === i.identifier) nameField.current?.focus();
+              step({ kind: "open", item: i.identifier });
+            },
+          }}
+          open={picking === i.identifier}
+          onOpenChange={(o) => {
+            if (o) setByKey(false);
+            setPicking(o ? i.identifier : null);
+          }}
+          refocus={!byKey}
         />
       ) : undefined}
     </Card>

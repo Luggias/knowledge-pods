@@ -7,7 +7,7 @@ read_when:
 
 # 0051. How the demo runs
 
-- Status: accepted
+- Status: superseded by ADR-0064
 - Date: 2026-11-26
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #125

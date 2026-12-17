@@ -1,5 +1,5 @@
 ---
-summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0071, all proposed.
+summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0070, accepted, and ADR-0071, proposed.
 read_when:
   - Building or changing the app, its server, its views or its chat.
   - Adding an owner command, which the app then offers as well.
@@ -7,8 +7,9 @@ read_when:
 
 # Specification: the local app
 
-Status: proposed, as far as ADR-0062, ADR-0063 and ADR-0065 to
-ADR-0071 are; none of them is accepted.
+Status: accepted, as far as ADR-0062, ADR-0063 and ADR-0065 to
+ADR-0070 are; the chat contexts of ADR-0071, which is proposed, are
+not in it yet (Open points).
 
 The app is the owner tool's local app with the product's chat
 (ADR-0062, ADR-0063). It adds no rule of its own: every action of the
@@ -244,17 +245,53 @@ seen (below).
   else"; a rule the page does not know is shown by its name), its
   readers, and Include, Keep private and a menu (edit, move, delete
   for good). A topic's items can be decided at once, after a
-  confirmation. An item without a topic gets one from a list
-  (`item assign-topic` with `move-if-unread`): into a topic nobody reads it is
-  filed at once and leaves the view; into a topic with readers it
-  waits there, with the readers shown, for Include or Keep private. Keys: up and down (or J and K) move, I
-  includes, P keeps private, E edits. When nothing waits, the view
-  says that all is decided.
-- **Shared with me.** A list of the owners beside their memories:
-  first "Everyone" (all memories, newest first, each with its owner),
-  then each owner with their number of memories or "Cannot be reached"
-  (with "Try again"); an owner's memories by topic; a search over
-  text and topic. Per owner, the items in the containers the grant
+  confirmation. An item without a topic gets one from the list of
+  topics (a dropdown, below), which ends with "New topic…": that
+  opens a row in the card that takes a name as the Pod view's row does
+  and, on Enter, runs `topic add` with it and then `item assign-topic`
+  for the new topic; Esc closes the row, as leaving it empty does, and
+  an assignment that fails keeps it with its name, which can then not
+  be changed, and says that the topic is added: Enter then assigns it
+  instead of adding another; "New topic…" again on the same item
+  keeps the row as it is and puts the focus back in it, on another
+  item it starts the row empty there; while an item's new topic is
+  being added, its name can not be changed, and its topic list, its
+  row's Esc and its editing do nothing; the row stays with the item
+  when the item is edited; an assignment ends only its own item's
+  row. A topic is assigned with
+  `item assign-topic` and `move-if-unread`: into a topic nobody reads
+  it is filed at once and leaves the view, the focus going to its
+  neighbour as after a decision; into a topic with readers it
+  waits there, with the readers shown, for Include or Keep private.
+  Keys: up and down (or J and K) move, I includes, P keeps private, E
+  edits, T opens the topic list of an item without a topic (closed,
+  the list leaves the keys to the view). When
+  nothing waits, the view says that all is decided.
+- **Shared with me.** Four columns, as the Pod view's three with the
+  owners before them:
+  1. the owners: first "Everyone", then each owner with their number
+     of memories or "Cannot be reached" (with "Try again" in the next
+     column), a dot when one of their memories is unseen;
+  2. the topics of the chosen owner, first "All" (every memory of
+     theirs), each with its number; for Everyone, every owner's
+     topics, each with its owner's avatar;
+  3. the memories of the chosen topic, newest first: the first line
+     and the day, a dot when unseen; for Everyone, with the owner's
+     avatar;
+  4. the chosen memory in full: its owner, topic and day, and its
+     text.
+
+  The first three columns can be made wider or narrower as the Pod
+  view's; the fourth takes the rest. Keys: up and down move in a
+  column, right and left move between the columns. A search over
+  text and topic narrows the second and third columns;
+  the owners' numbers stay those of all their memories. In a window
+  too narrow for all four, the columns scroll sideways, and choosing
+  a memory (a click, or right into the memories) brings the fourth
+  into sight; up and down in the memories do not, nor does a search
+  (four columns chosen by Lukas, 2026-12-08; these details confirmed
+  by Lukas, 2026-12-17).
+  Per owner, the items in the containers the grant
   directory of the person's default agent names in each Pod of the
   source list (ADR-0055), read signed in as the person (ADR-0006,
   ADR-0063). Shown only: none of it is passed to the chat's model
@@ -277,7 +314,12 @@ seen (below).
   (`contact remove`, refused while they read a topic). Adding takes a
   WebID, looks it up (`contact add`), shows the profile's name and
   checked default agent, then a handle, whether to read what they
-  share and their Pod. Groups once task 5.6 is built.
+  share and their Pod. What is typed as the handle becomes one as a
+  topic's name becomes its identifier (`@Jonas` is `jonas`, `Müller`
+  is `mueller`); the line under the field, which the field names as
+  its description, says which, or why it cannot be one (no letter a to
+  z, `private`, a handle taken already), and only then can the person
+  be added (Lukas, 2026-12-08). Groups once task 5.6 is built.
 - **Agents.** The person's agents as `kp agent list` gives them: the
   default agent with whether the memory server could sign in as it
   (the agent request, "The chat loop"); the memories it wrote (attributed to its WebID) with the date
@@ -293,9 +335,21 @@ seen (below).
   add`, `privacy ask remove` and `privacy threshold`; a file that is
   not valid is shown with what is wrong and not written (ADR-0024).
   "Always ask" is a switch per topic with its readers. The threshold
-  is a slider from 0.05 to 0.95 over a histogram of the confidences of the person's
-  items, with how many fall below it; it is written 600 ms after the
-  slider stops. privacy.md is shown as its four sections; a click on
+  is a slider from 0.05 to 0.95 over the confidences of the person's
+  items: a dot per item at its confidence, stacked by percent (an item
+  below 0.05 or above 0.95 at that end of the slider; a high stack
+  stands closer so that it stays in its box), and from 8 items on a
+  smoothed curve over the slider, behind the dots. The curve is a
+  kernel density (a Gaussian kernel of Silverman's width, held between
+  0.03 and 0.06 because the rule assumes one hill and would smooth two
+  groups into one; mirrored at 0 and 1 so that no item counts
+  outside), not a
+  fitted normal distribution: the confidences a model gives are bounded
+  and gather near the top, and the curve shows them as they are (the
+  curve and these details confirmed by Lukas, 2026-12-14). What
+  lies below the threshold has the warm colour; under the slider, how
+  many items fall below it. It is written 600 ms after the slider
+  stops. privacy.md is shown as its four sections; a click on
   one opens the Markdown editor of the Pod view at that section, and
   saving runs `privacy edit` with the whole file. A guide explains
   what the file is, why it matters, what goes in each section, how to
@@ -349,7 +403,9 @@ the demo's stage, its drop and its window frame do not (Lukas,
   stands for the person's agent; it turns faster while a tool runs.
 - **Chat.** Messages as bubbles, the person's in their colour; under a
   reply, a chip for each tool call ("Remembered in Product", "Held back
-  for review", "Found 2 memories from Richard"); what was remembered
+  for review", "Found 2 memories from Richard"; "Already in Product"
+  for a fact the topic held already, "Replaced in Product" for one
+  that replaced an item, specification 1.4); what was remembered
   shows only there, without an animation. The composer at the foot,
   without suggestions. A question of the memory server appears as a
   card in place, with its answers as buttons.
@@ -358,6 +414,27 @@ the demo's stage, its drop and its window frame do not (Lukas,
 - **Empty views** show their title, one icon, one line ("No one yet",
   "All caught up") and at most the one action that fills them ("Add a
   person").
+- **Dropdowns.** One dropdown on every view (ADR-0067): the chosen
+  value with a chevron; the list in the glass of the popovers, the
+  chosen entry with a check, and at its foot the keys (up and down
+  move, Enter chooses, Esc closes, a letter jumps to an entry; on the
+  closed dropdown a letter does nothing). A list
+  of topics says who reads each topic, so the choice shows where a
+  memory would go: first the topics only the person reads, under "Only
+  you" and with a lock, then those with readers, under "Shared" and
+  with the people icon, up to two names and "+N" for more people,
+  groups counted. A reader whose grant is still being added counts:
+  `individual` of `topic list` as well as its finished `people`; a
+  topic on the list of shared topics without a count is shared with
+  "Readers not known", beside the readers known, if any; a screen
+  reader reads these readers with the topic. The dropdown,
+  its keys, the readers shown and the key T are confirmed by Lukas
+  (2026-12-14), the new topic's row (after a failed assignment, while
+  it adds, on an edit, on another item's assignment, on "New topic…"
+  again, on another item), the focus after an assignment and the readers read with the
+  topic as well (2026-12-15). The
+  view's own keys do nothing while a dropdown or its list has the
+  focus.
 - **Motion** is short and quiet; with "reduce motion" the orb stands
   still and nothing slides.
 - **Access.** Every control has a label a screen reader reads; every
@@ -450,14 +527,14 @@ Added to the error table of specification 1.5:
 - The question inside the call (task 3.4, #91) is not built yet; until
   it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
-  (ADR-0005; after the prototype; #149).
+  (ADR-0005; after the prototype; #263).
 - What others share with the person is read by the app alone
   (`GET /api/shared`); the command line has no command for it, though
   ADR-0028 asks for every action of the owner tool there. Whether one
-  is added, and what it prints, is open (#149).
+  is added, and what it prints, is open (#263).
 - The chat contexts of ADR-0071 (the chip that names them, and the
   memory server narrowing its calls to them) are not built: they wait
-  for that ADR's open points (task A.8, #149). Until then the chat
+  for that ADR's open points (task A.8, #263). Until then the chat
   works as if no context were set.
 
 ## Links

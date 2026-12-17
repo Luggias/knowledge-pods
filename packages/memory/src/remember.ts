@@ -1,21 +1,29 @@
 // `remember` (task 3.1; specification 1.4, "remember"; ADR-0013,
-// ADR-0014, ADR-0029, ADR-0032, ADR-0045). The check before a write
-// (step 4, ADR-0016) needs the comparison of task 5.3, so every fact is
-// added; the question of step 6 is task 3.4, so nothing is asked.
+// ADR-0014, ADR-0029, ADR-0032, ADR-0045), with the check before a write
+// of task 5.3 (step 4, ADR-0016); the question of step 6 is task 3.4, so
+// nothing is asked.
 import {
   aclAddress,
   checkItem,
+  isTopicIdentifier,
   itemContext,
   itemFileName,
+  list,
+  oncePerIdentifier,
+  readContainers,
   ruleNames,
   rulesMet,
   parsePrivacy,
   parseSharedTopics,
   parseTopicList,
   read,
+  validItems,
   write,
+  type ContainedItem,
   type MemoryItem,
+  type Refusal,
 } from "@knowledge-pods/core";
+import { check as compare, candidates, type Checker } from "./check.js";
 import {
   cautiousFact,
   classify,
@@ -33,6 +41,10 @@ export interface RememberContext {
   /** The WebID of the agent that writes (`prov:wasAttributedTo`). */
   agent: string;
   classifier: Classifier;
+  /** The model of the check before a write (task 5.3). */
+  checker: Checker;
+  /** One line for standard error when the check's model answers out of form. */
+  log?: (line: string) => void;
   /**
    * The classification of the start values differs from the preferences
    * document, or the document names none: no model is called, the whole
@@ -117,6 +129,44 @@ const secretReturned = (kind: string) =>
     "secret-found",
     `The classification returned ${article(kind)} ${kind}, perhaps joined from parts of the content. Nothing was stored; call remember again without it.`,
   );
+
+class Unreachable extends Error {}
+
+// A refusal in the own Pod that is not "does not exist" means the Pod
+// cannot be read, as in `recall`.
+function reachable<T extends { status: string }>(
+  result: T | Refusal,
+): Exclude<T, Refusal> | null {
+  if (result.status === "not-found") return null;
+  if (unreachable(result.status)) throw new Unreachable();
+  return result as Exclude<T, Refusal>;
+}
+
+// The valid own items, one copy per identifier, read from every
+// container as `recall` reads them: an item that replaces another may
+// lie in another container (ADR-0016). Items that fail a check are left
+// out, as `recall` leaves them out.
+async function ownItems(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<ContainedItem[]> {
+  const folder = reachable(await list(fetchFn, `${kp}memory/`));
+  const containers =
+    folder?.status !== "ok"
+      ? []
+      : folder.members
+          .filter((member) => member.endsWith("/"))
+          .map((member) => ({
+            url: member,
+            name: member.slice(0, -1).split("/").pop()!,
+          }))
+          .filter(({ name }) => name === "private" || isTopicIdentifier(name));
+  const read_ = await readContainers(fetchFn, containers, reachable);
+  const found = read_.filter(
+    (entry): entry is ContainedItem => entry !== null && entry !== "invalid",
+  );
+  return validItems(oncePerIdentifier(found, new Map()));
+}
 
 /** Stores what `content` says in the caller's own Pod. */
 export async function remember(
@@ -247,9 +297,8 @@ export async function remember(
     }
   }
 
-  // Step 4 needs the comparison of task 5.3; until then the same fact
-  // twice in one split is written once, the first (Amelia's review of
-  // PR #153).
+  // Step 4, first part: the same fact twice in one split is written
+  // once, the first, without a call (Amelia's review of PR #153).
   facts = facts.filter(
     (fact, index) =>
       facts.findIndex((f) => f.content === fact.content) === index,
@@ -290,10 +339,76 @@ export async function remember(
     return known;
   };
 
+  // Step 4, the check before a write (specification 1.4): the own items
+  // are read once, when the first fact with a topic needs them, and
+  // follow the writes of this call. No model is called while the
+  // content is held back whole (no topic list, `classifier-mismatch`).
+  let own: ContainedItem[] | null = null;
+  let ownUnreadable = false;
+  // A model that gave no answer at all is not asked again in this call:
+  // each fact would wait for its time limit (specification 1.4).
+  let unanswered = false;
+  // An item held already is named once, however many facts it holds.
+  const named = new Set<string>();
+  const checkSkipped = () => {
+    if (!warnings.includes("check-skipped")) warnings.push("check-skipped");
+  };
+
   const now = new Date().toISOString();
   const written: RememberedFact[] = [];
   for (const fact of facts) {
     const { topic } = fact;
+    let replaces: ContainedItem | null = null;
+    if (
+      topic !== null &&
+      topicList.status === "ok" &&
+      !context.classifierMismatch
+    ) {
+      if (own === null && !ownUnreadable) {
+        try {
+          own = await ownItems(fetchFn, kp);
+        } catch (failure) {
+          if (!(failure instanceof Unreachable)) throw failure;
+          // One item or container that cannot be read must not stop
+          // the call: the facts are added unchecked. A Pod that cannot
+          // be reached at all fails at the first write, as before.
+          ownUnreadable = true;
+        }
+      }
+      if (own === null || unanswered) checkSkipped();
+      else {
+        const result = await compare(
+          context.checker,
+          fact,
+          candidates(own, topic),
+          context.log,
+        );
+        if (result.outcome === "unchanged") {
+          const { item, container } = result.item;
+          if (named.has(item.identifier)) continue;
+          named.add(item.identifier);
+          written.push({
+            identifier: item.identifier,
+            content: item.content,
+            memoryType: item.memoryType,
+            // A waiting item names its topic; any other one is in it.
+            topic: container === "private" ? (item.topic ?? topic) : container,
+            outcome: "unchanged",
+            state: container === "private" ? "waiting" : "stored",
+            replaces: null,
+            proposedTopic: null,
+            reasons: [],
+            uncertain: null,
+          });
+          continue;
+        }
+        if (result.outcome === "replaced") replaces = result.item;
+        else if (result.skipped !== null) {
+          checkSkipped();
+          if (result.skipped === "no-answer") unanswered = true;
+        }
+      }
+    }
     // Only `remember` sets it, with the reason of the check (ADR-0059).
     const uncertainty = fact.uncertain === null ? undefined : [fact.uncertain];
     const reasons = reasonsOf(fact, uncertainty);
@@ -302,6 +417,9 @@ export async function remember(
     if (reasons.length === 0 && topic !== null && (await missing(topic)))
       reasons.push("topic-folder-missing");
     const held = reasons.length > 0;
+    // A waiting item is replaced only by an item that does not wait
+    // itself: both waiting, the owner sees both and chooses (ADR-0074).
+    if (held && replaces?.container === "private") replaces = null;
     const identifier = `urn:uuid:${crypto.randomUUID()}`;
     const item: MemoryItem = {
       "@context": itemContext,
@@ -321,6 +439,7 @@ export async function remember(
       aboutOtherPerson: fact.aboutOtherPerson,
       ...(uncertainty === undefined ? {} : { uncertainty }),
       ...(held ? { confirmation: "waiting" as const } : {}),
+      ...(replaces === null ? {} : { supersedes: replaces.item.identifier }),
       "prov:wasAttributedTo": context.agent,
       "prov:generatedAtTime": now,
     };
@@ -335,24 +454,33 @@ export async function remember(
       ifNoneMatch: "*",
     });
     if (result.status !== "written") {
-      if (written.length === 0 && unreachable(result.status))
+      if (
+        !written.some((f) => f.outcome !== "unchanged") &&
+        unreachable(result.status)
+      )
         return ownPodUnreachable();
-      const names = written.map((f) => f.identifier).join(", ");
+      const names = written
+        .filter((f) => f.outcome !== "unchanged")
+        .map((f) => f.identifier);
       return error(
         "write-incomplete",
-        written.length === 0
+        names.length === 0
           ? "No item was stored."
-          : `Stored before the write stopped: ${names}.`,
+          : `Stored before the write stopped: ${names.join(", ")}.`,
       );
     }
+    // What the next facts of this call are compared with: an item a
+    // waiting one replaces still holds (ADR-0016).
+    if (own !== null && container !== null)
+      own = validItems([...own, { item, container }]);
     written.push({
       identifier,
       content: fact.content,
       memoryType: fact.memoryType,
       topic,
-      outcome: "added",
+      outcome: replaces === null ? "added" : "replaced",
       state: held ? "waiting" : "stored",
-      replaces: null,
+      replaces: replaces === null ? null : replaces.item.identifier,
       proposedTopic: fact.proposedTopic,
       reasons,
       uncertain: fact.uncertain,

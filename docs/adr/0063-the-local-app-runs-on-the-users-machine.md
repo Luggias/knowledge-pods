@@ -8,9 +8,9 @@ read_when:
 
 # 0063. The local app runs on the user's machine
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #65
 
 ## Context and problem statement
@@ -205,6 +205,14 @@ Building the page:
   a menu bar). It needs an ADR for Electron or Tauri.
 - The app as the handler of invitation links. Condition: ADR-0019 is
   built.
+
+### Open points
+
+- What others share with the person is read by the app alone
+  (`GET /api/shared`, specification of the app); the command line has
+  no command for it, though ADR-0028 asks for every action of the owner
+  tool there. Whether one is added, or the exception is recorded, is
+  open (#263).
 
 ## Pros and cons of the options
 

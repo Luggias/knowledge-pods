@@ -6,7 +6,8 @@
 // agent the profile names, as `kp contact add` shows it, and removed with
 // `contact remove`.
 import { DropdownMenu } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { handleProblem, identifierOf } from "../../../src/topic-name.ts";
 import type { Contact } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Info } from "../info.tsx";
@@ -44,6 +45,8 @@ function AddPerson({
   const [webId, setWebId] = useState("");
   const [shown, setShown] = useState<Shown | null>(null);
   const [handle, setHandle] = useState("");
+  // The line under the handle field, read as the field's description.
+  const handleLine = useId();
   // Whether the person's agents read what the contact shares: the
   // contact's Pod in the source list (ADR-0055; spec 1.5, `contact add`).
   const [reads, setReads] = useState(true);
@@ -80,20 +83,29 @@ function AddPerson({
       setOpen(false);
     }
   };
-  const ready = handle.trim() !== "" && (!reads || pod.trim() !== "");
+  // What is typed becomes a handle as a topic's name becomes its
+  // identifier; the line under the field says which, or what is wrong.
+  const typed = handle.trim();
+  const id = identifierOf(typed);
+  const problem = handleProblem(
+    typed,
+    app.contacts.map((c) => c.handle),
+  );
+  const ready =
+    typed !== "" && problem === null && (!reads || pod.trim() !== "");
   const confirm = async () => {
     if (shown === null || !ready || busy) return;
     setBusy(true);
     const done = await app.run("contact add", {
       webid: shown.person,
       "confirm-default-agent": shown.defaultAgent,
-      handle: handle.trim(),
+      handle: id,
       ...(reads && pod.trim() !== "" ? { pod: pod.trim() } : {}),
     });
     setBusy(false);
     if (done.ok) {
       await app.refresh();
-      added(handle.trim());
+      added(id);
       setOpen(false);
     }
   };
@@ -200,6 +212,7 @@ function AddPerson({
           <input
             className="input big"
             aria-label="Handle"
+            aria-describedby={handleLine}
             autoFocus
             spellCheck={false}
             value={handle}
@@ -207,6 +220,14 @@ function AddPerson({
               setHandle(e.target.value);
             }}
           />
+          {/* Always there, so that a screen reader reads what changes. */}
+          <span
+            id={handleLine}
+            className={`nid${problem === null ? "" : " bad"}`}
+            aria-live="polite"
+          >
+            {typed === "" ? "" : (problem ?? `Saved as ${id}`)}
+          </span>
           <div className="readrow">
             <span className="tl">
               <b>Read what they share with me</b>

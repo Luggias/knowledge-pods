@@ -70,7 +70,20 @@ interface Fact {
   topic: string | null;
   state: string;
   proposedTopic?: string | null;
+  /** What the check before a write did (specification 1.4). */
+  outcome?: string;
 }
+
+// The chip of a fact that is in a topic: a fact the Pod held already
+// wrote nothing, and one that made an item out of date replaced it.
+const verbOf = (name: string, outcome: string | undefined) =>
+  name === "promote"
+    ? "Promoted"
+    : outcome === "unchanged"
+      ? "Already"
+      : outcome === "replaced"
+        ? "Replaced"
+        : "Remembered";
 
 interface Recalled {
   own?: Record<string, unknown[] | undefined>;
@@ -104,7 +117,7 @@ function chipsOf(
               : {}),
           }
         : {
-            text: `${name === "promote" ? "Promoted" : "Remembered"} in ${labelOf(f.topic)}`,
+            text: `${verbOf(name, f.outcome)} in ${labelOf(f.topic)}`,
             content: f.content,
             owner: me,
           },
