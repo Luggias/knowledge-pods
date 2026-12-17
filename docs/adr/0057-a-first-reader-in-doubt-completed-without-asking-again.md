@@ -222,7 +222,9 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 - Bad: on a healthy topic, a hand edit of its ACL, or a later reader's
   addition that stopped before its ACL write, makes the review run
   for a later reader; it finds nothing to ask, but it lists and reads
-  the topic once more.
+  the topic once more. After a missing ACL, which sets every grant of
+  the topic `adding` (ADR-0054), every contact named again runs the
+  review, not only the first.
 
 ### Limits
 
@@ -280,10 +282,14 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   addresses before the review asks (today it only moves what arrived),
   and the withdrawal when the list cannot be written; and tests that the
   ACL is written only after every listed item is decided and that the
-  last step selects as the second does. Condition: this ADR accepted.
-- `docs/architecture/data-flows.md` ("Sharing a topic") describes
-  ADR-0054's completion until then; it follows with the same change
-  (#205). Condition: this ADR accepted.
+  last step selects as the second does. To settle in #205: the last
+  step on main moves something in the topic that is no item but text
+  to `/memory/private/` instead of stopping with `not-an-item`, as
+  specification 1.5 and the Limit above say. Condition: this ADR
+  accepted.
+- `docs/architecture/data-flows.md` ("Sharing a topic for the first
+  time") describes ADR-0054's completion until then; it follows with the
+  same change (#205). Condition: this ADR accepted.
 
 ## Pros and cons of the options
 
@@ -322,7 +328,8 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   #197), except where Later steps says the code still follows.
 - Bad: on a healthy topic after a hand edit, or after a later reader's
   addition stopped before its ACL write, the review runs for a later
-  reader and finds nothing.
+  reader and finds nothing; after a missing ACL it runs for every
+  contact named again, not only the first.
 - Bad: a longer rule, with a Limit after the ACL write.
 
 ### Option 4: Keep ADR-0054's definition
