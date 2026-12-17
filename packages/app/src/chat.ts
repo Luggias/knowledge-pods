@@ -122,18 +122,23 @@ function recallWithoutTopics(call: ModelToolCall): ModelToolCall {
 }
 
 // The app's line with the time is the app's, not the user's: should
-// the model copy the time this request gave, with or without the
-// brackets, into remember, it is taken out, so that no reader of the
-// topic learns the owner's time zone (enforced here, not only by the
-// system text). Only the time this request sent is taken out, so what
-// the user wrote stays; a time the model words anew is not caught.
-// Emptied: nothing but the time was given, and nothing is stored.
+// the model copy the time this request gave, whole or in part, into
+// remember, it is taken out, so that no reader of the topic learns the
+// owner's time zone (enforced here, not only by the system text).
+// Only the app's own words are taken out, so what the user wrote
+// stays; a time the model words anew is not caught. Emptied: nothing
+// but the time was given (no letter or digit is left), and nothing is
+// stored.
 const timeLineOf = (now: string) => `[From the app, not the user: ${now}]`;
 // What a copy of the time may look like, longest first, so that a
 // shorter one leaves no rest of a longer one: with and without the
-// brackets and the app's words, with and without the final period.
+// brackets and the app's words, with and without the final period;
+// last the part that names the time zone, with and without the
+// offset, which a part of the line or an earlier message's line holds
+// as well.
 const copiesOf = (now: string): string[] => {
   const bare = now.slice(0, -1);
+  const zone = bare.slice(bare.indexOf("in the user's time zone "));
   return [
     timeLineOf(now),
     timeLineOf(bare),
@@ -141,19 +146,23 @@ const copiesOf = (now: string): string[] => {
     `From the app, not the user: ${bare}`,
     now,
     bare,
+    zone,
+    zone.replace(/ \([^)]*\)$/, ""),
   ];
 };
-// Cut every copy out, and join the two sides with one space (none at
-// the start or the end), so that no double space or empty line stays
+// Cut every copy out and join the two sides: with a line break if
+// one stood next to the copy, else with one space, and with nothing at
+// the start or the end, so that no double space or empty line stays
 // where the time stood.
 const cut = (text: string, copy: string): string =>
-  text
-    .split(copy)
-    .reduce((left, right) =>
-      left.trim() === "" || right.trim() === ""
-        ? `${left.trimEnd()}${right.trimStart()}`
-        : `${left.trimEnd()} ${right.trimStart()}`,
-    );
+  text.split(copy).reduce((left, right) => {
+    const before = left.trimEnd();
+    const after = right.trimStart();
+    if (before === "" || after === "") return `${before}${after}`;
+    const gap =
+      left.slice(before.length) + right.slice(0, right.length - after.length);
+    return `${before}${gap.includes("\n") ? "\n" : " "}${after}`;
+  });
 function rememberWithoutTime(
   call: ModelToolCall,
   now: string,
@@ -169,9 +178,10 @@ function rememberWithoutTime(
   if (typeof args !== "object" || args === null || Array.isArray(args))
     return same;
   const content = (args as { content?: unknown }).content;
-  const bare = now.slice(0, -1);
-  if (typeof content !== "string" || !content.includes(bare)) return same;
-  const left = copiesOf(now).reduce(cut, content).trim();
+  const copies = copiesOf(now);
+  if (typeof content !== "string" || !content.includes(copies.at(-1) ?? now))
+    return same;
+  const left = copies.reduce(cut, content).trim();
   return {
     call: {
       ...call,
@@ -180,7 +190,7 @@ function rememberWithoutTime(
         arguments: JSON.stringify({ ...args, content: left }),
       },
     },
-    emptied: left === "",
+    emptied: !/[\p{L}\p{N}]/u.test(left),
   };
 }
 const onlyTheTime =

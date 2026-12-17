@@ -143,6 +143,7 @@ describe("the app's chat", () => {
       return { ...ran, events };
     };
     const now = () => nowText(at);
+    const zone = () => /time zone (.+) \(/.exec(now())?.[1] ?? "";
 
     it("takes the app's line out, should the model copy it with the user's message", async () => {
       const { fake, events } = await remembering(
@@ -173,6 +174,52 @@ describe("the app's chat", () => {
         `I said at ${now().slice(0, -1)} that I drink my coffee black.`,
       );
       expect(fake.stored).toEqual(["I said at that I drink my coffee black."]);
+    });
+
+    it("takes out the other forms of the line", async () => {
+      const bare = now().slice(0, -1);
+      for (const copy of [
+        `[From the app, not the user: ${bare}]`,
+        `From the app, not the user: ${now()}`,
+      ]) {
+        const { fake } = await remembering(`${copy}\nI drink my coffee black.`);
+        expect(fake.stored).toEqual(["I drink my coffee black."]);
+        vi.useRealTimers();
+      }
+    });
+
+    it("takes the time zone out of a part of the line, or of an earlier message's line", async () => {
+      const part = now().slice("Now it is ".length, -1);
+      const earlier = nowText(new Date(at.getTime() - 3_600_000));
+      for (const copy of [
+        `${part}: I drink my coffee black.`,
+        `[From the app, not the user: ${earlier}]\nI drink my coffee black.`,
+      ]) {
+        const { fake } = await remembering(copy);
+        expect(fake.stored).toHaveLength(1);
+        expect(fake.stored[0]).not.toContain(zone());
+        expect(fake.stored[0]).not.toContain("time zone");
+        expect(fake.stored[0]).toContain("I drink my coffee black.");
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps the line breaks around a line that is taken out", async () => {
+      const { fake } = await remembering(
+        `Shopping:\n- milk\n[From the app, not the user: ${now()}]\n- eggs`,
+      );
+      expect(fake.stored).toEqual(["Shopping:\n- milk\n- eggs"]);
+    });
+
+    it("stores nothing when only punctuation is left", async () => {
+      const { fake, model } = await remembering(
+        `[From the app, not the user: ${now()}].`,
+      );
+      expect(fake.stored).toEqual([]);
+      const answer = (
+        model.requests[1]?.body.messages as { role: string; content: string }[]
+      ).at(-1);
+      expect(answer?.content).toMatch(/only the app's line with the time/i);
     });
 
     it("keeps what the user wrote that only looks like the app's line", async () => {

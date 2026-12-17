@@ -1021,9 +1021,13 @@ levels, worked out in ADR-0006:
   shows the day a fact was saved. The line is part of the newest
   message's text, so a model may copy it into `remember`; the server
   takes out the time this message sent, with or without the brackets,
-  the app's words or the final period, since a reader of the topic
-  would otherwise learn the owner's time zone, and the system text's
-  "do not repeat it" is a prompt only.
+  the app's words or the final period, and the part that names the
+  time zone, which also catches a part of the line or an earlier
+  message's line, since a reader of the topic would otherwise learn
+  the owner's time zone, and the system text's "do not repeat it" is
+  a prompt only. Four rounds of review each found one more form a
+  copy could take; the answer is to cut the app's own words for the
+  time zone, the one part worth protecting, not to list more copies.
   Limit: a time the model words anew ("Thursday evening in Zurich")
   is not caught; no filter can catch every wording.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
