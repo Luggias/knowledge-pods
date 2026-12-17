@@ -229,6 +229,13 @@ async function go(page: Page, view: string): Promise<void> {
   );
 }
 
+// Nothing of the markup became an element on the page as it is.
+async function noElements(page: Page): Promise<void> {
+  expect(await page.locator("img[src='x']").count()).toBe(0);
+  expect(await page.locator("#root script").count()).toBe(0);
+  expect(await page.locator("a[href^='javascript:']").count()).toBe(0);
+}
+
 // Nothing of the markup ran or became an element, in any view.
 async function nothingRan(page: Page): Promise<void> {
   for (const view of views) {
@@ -236,9 +243,7 @@ async function nothingRan(page: Page): Promise<void> {
     expect(
       await page.evaluate(() => (window as { __xss?: string }).__xss),
     ).toBe(undefined);
-    expect(await page.locator("img[src='x']").count()).toBe(0);
-    expect(await page.locator("#root script").count()).toBe(0);
-    expect(await page.locator("a[href^='javascript:']").count()).toBe(0);
+    await noElements(page);
   }
 }
 
@@ -394,6 +399,10 @@ test("a message is remembered, shared after the review before the first reader, 
   await poll(() =>
     b.getByText(markup.item.slice(0, 40), { exact: false }).count(),
   ).toBe(1);
+  // Its text in full, as Markdown, shows only once the memory is chosen.
+  await b.locator(".mrow").first().click();
+  await poll(() => b.locator(".preview .memdoc").count()).toBe(1);
+  await noElements(b);
 
   await nothingRan(a);
   await nothingRan(b);
