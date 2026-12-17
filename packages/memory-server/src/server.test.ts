@@ -111,6 +111,27 @@ describe("the agent request", () => {
 });
 
 describe("remember as a tool", () => {
+  it("says when a fact could not be compared with what the memory holds (task 5.3)", async () => {
+    const client = await connect({
+      remember: answering(ok([fact], ["check-skipped"])),
+    });
+
+    const result = await client.callTool({
+      name: "remember",
+      arguments: { content: fact.content },
+    });
+
+    expect(result.structuredContent).toMatchObject({
+      warnings: ["check-skipped"],
+    });
+    expect(text(result)).toBe(
+      [
+        'Stored (work, semantic): "The release is planned for 3 March."',
+        "A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.",
+      ].join("\n"),
+    );
+  });
+
   it("returns the structured result and one line per fact", async () => {
     let given = "";
     const client = await connect({
@@ -158,6 +179,33 @@ describe("remember as a tool", () => {
   });
 
   const cases: [string, Record<string, unknown>, string][] = [
+    [
+      "a fact that replaced an item (task 5.3)",
+      {
+        outcome: "replaced",
+        replaces: "urn:uuid:5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9036",
+      },
+      'Stored (work, semantic), replacing an earlier item: "The release is planned for 3 March."',
+    ],
+    [
+      "a fact that replaced an item and waits",
+      {
+        outcome: "replaced",
+        replaces: "urn:uuid:5f0c9b1e-7a24-4d83-b6f1-2e8a4c7d9036",
+        state: "waiting",
+      },
+      'Stored (work, semantic), replacing an earlier item: "The release is planned for 3 March." - waiting for your confirmation in the owner tool.',
+    ],
+    [
+      "a fact held already",
+      { outcome: "unchanged" },
+      'Stored already (work, semantic): "The release is planned for 3 March."',
+    ],
+    [
+      "a fact held already by an item that waits",
+      { outcome: "unchanged", state: "waiting" },
+      'Stored already (work, semantic): "The release is planned for 3 March." - waiting for your confirmation in the owner tool.',
+    ],
     [
       "a waiting fact with a topic",
       { memoryType: "procedural", state: "waiting" },

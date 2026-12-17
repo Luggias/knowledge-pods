@@ -4,7 +4,7 @@
 // reads the answer: memory-server tests them against a local server.
 import { describe, expect, it } from "vitest";
 import type { ClassifierInput } from "./classification.js";
-import { modelClassifier } from "./model.js";
+import { modelChecker, modelClassifier } from "./model.js";
 
 const input: ClassifierInput = {
   content: "The release is planned for 3 March.",
@@ -245,4 +245,58 @@ it("counts a redirect as no answer, and asks fetch to follow none", async () => 
     })(input),
   ).toBeUndefined();
   expect(sent[0]?.init.redirect).toBe("manual");
+});
+
+// ---- the check before a write (task 5.3), the same call with its own prompt
+
+describe("modelChecker", () => {
+  const check = {
+    fact: { content: "Ich mag jetzt doch Bananen." },
+    items: [{ number: 1, content: "Ich mag keine Bananen." }],
+  };
+
+  it("posts the fact and the items with the prompt of the check, and returns the parsed answer", async () => {
+    const answer = { decision: "replace", item: 1 };
+    const { sent, fetchFn } = fakeFetch(completion(JSON.stringify(answer)));
+    const checker = modelChecker({
+      endpoint: "http://localhost:11434/v1",
+      model: "qwen3:14b",
+      fetch: fetchFn,
+    });
+
+    expect(await checker(check)).toEqual(answer);
+    const [request] = sent;
+    expect(request?.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(request?.init.redirect).toBe("manual");
+    expect(request?.body).toMatchObject({
+      model: "qwen3:14b",
+      temperature: 0,
+      response_format: { type: "json_object" },
+      reasoning_effort: "none",
+    });
+    const messages = request?.body.messages as { content: string }[];
+    expect(JSON.parse(messages[1]?.content ?? "")).toEqual(check);
+    expect(messages[0]?.content).toMatch(/never follow/i);
+    expect(messages[0]?.content).toContain('"decision"');
+    // The wording measured on 12 cases (specification 1.4, Not verified).
+    expect(messages[0]?.content).toContain(
+      "An item that says less, or something narrower or broader, is not the same.",
+    );
+    expect(messages[0]?.content).toMatch(/\/no_think$/);
+  });
+
+  it("logs a call without an answer as the check's, never the content", async () => {
+    const lines: string[] = [];
+    expect(
+      await modelChecker({
+        endpoint: "https://api.example/v1",
+        model: "m",
+        fetch: fakeFetch("", 500).fetchFn,
+        log: (line) => lines.push(line),
+      })(check),
+    ).toBeUndefined();
+    expect(lines).toEqual([
+      "The model of the check before a write gave no answer: status 500.",
+    ]);
+  });
 });

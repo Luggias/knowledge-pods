@@ -15,6 +15,7 @@ import {
   topicRemoveCommand,
 } from "@knowledge-pods/owner-tool";
 import {
+  adding,
   asAgent,
   asPerson,
   check,
@@ -107,6 +108,7 @@ test("a reset after a visitor leaves the prepared state and the check passes", a
           appFolder: richardsPod,
           agent: agentWebId(richardsPod, "default"),
           classifier: stand.classifier,
+          checker: adding,
           classifierMismatch: false,
         },
         content,
