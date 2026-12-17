@@ -474,11 +474,12 @@ the demo's stage, its drop and its window frame do not (Lukas,
   the user wrote stays. If nothing is left, it makes no call and tells
   the model that only the app's line was given. A time the model words
   anew is not caught (Lukas, 2026-12-17). A local model has no clock
-  and takes a date of its training for "today". The time stands there and not in the system text, so that
-  the start of the prompt stays the same: Ollama puts every system
-  message at the top, and a time there made it read the tools and the
-  whole history again for every message (qwen3:14b, 1900 tokens: 20 s,
-  against 0.3 s with the time before the newest message, 2026-12-08).
+  and takes a date of its training for "today". The time stands there
+  and not in the system text, so that the start of the prompt stays
+  the same: Ollama puts every system message at the top, and a time
+  there made it read the tools and the whole history again for every
+  message (qwen3:14b, 1900 tokens: 20 s, against 0.3 s with the time
+  before the newest message, 2026-12-08).
 - The tool calls of an earlier answer reach the model as the calls
   they were, before the answer's text, each with the result "Made
   earlier in this conversation; the result is not kept."; a `recall`
