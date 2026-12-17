@@ -158,11 +158,12 @@ levels, worked out in ADR-0006:
   a `fetch`, since the rule then checks every direct call and nothing
   depends on remembering a line. `core` offering every Solid method is
   a later step. A case where a security rule moved from review into
-  the build. Limits to state: the rule knows a `fetch` only by its
-  name, so an alias or a fetch returned by a call is not seen, and it
-  does not check the app's page, which calls only its own server, or
-  the stand, whose signed-in requests use the sign-in module's
-  connection.
+  the build. Weaknesses to state: the rule knows a `fetch` only by its
+  name and refuses only the ways it lists, so an alias, a fetch
+  returned by a call and the other shapes ADR-0061 names under
+  Consequences are not seen. Limits: it does not check the app's page,
+  which calls only its own server, or the stand, whose signed-in
+  requests use the sign-in module's connection.
 - A reader learns what is shared with it from a grant directory that
   the owner tool writes per reader, derived from the ACLs and deciding
   nothing; the group document lists members only. This resolves the

@@ -74,7 +74,8 @@ at each direct call).
   `session.fetch`, `globalThis.fetch`). Outside Solid access in
   `core` it refuses a call of a fetch by its plain name unless its
   second argument is an object written in the call that holds
-  `redirect: "manual"` itself, with no spread after it. It refuses
+  `redirect: "manual"` itself, with no spread or computed key after
+  it. It refuses
   outright these other ways of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key, `call`,
   `apply`, `bind` or `Reflect`, and as part of a callee that is

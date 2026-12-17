@@ -176,7 +176,7 @@ with read access only in topics that have readers (ADR-0005).
   from the user's environment. So no model is called while the start
   values and the Pod differ; the content is held back as one item
   (specification 1.4, "Open points", option A; ADR-0056). The call
-  itself follows no redirect, as proposed there.
+  itself follows no redirect (ADR-0061).
 - **Decided:** Solid access follows no redirect (ADR-0048,
   #136), built in PR #131. Its Limits: requests sent outside the
   sign-in module's connection and `core`, addresses named in a peer's
@@ -185,11 +185,13 @@ with read access only in topics that have readers (ADR-0005).
   access in `core`, a `fetch` is called only through `noRedirect` from
   `core` or with `redirect: "manual"` in the call, and a lint rule
   fails the build on any other direct call there and on the other ways
-  of reaching a fetch that ADR-0061 lists. Not covered (its Limits): a
-  `fetch` under another name or returned by a call, one handed to a
-  library outside this repository, the app's page, which calls only
-  its own server, and the stand, whose signed-in requests use the
-  sign-in module's connection.
+  of reaching a fetch that ADR-0061 lists. Not covered: a `fetch` the
+  rule does not know by its name or reaches in a way it does not list,
+  such as an alias, one put in an array, passed as a callback,
+  returned by a call or handed to a library outside this repository
+  (the full list: ADR-0061, Consequences); and, among its Limits, the
+  app's page, which calls only its own server, and the stand, whose
+  signed-in requests use the sign-in module's connection.
 - **Proposed (#137):** a server that answers very slowly or with an
   endless body costs at most 30 seconds per request and 10 MiB per
   body in `core` (specification 1.3); `recall` bounds the Pods of
