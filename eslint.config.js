@@ -177,9 +177,9 @@ export default tseslint.config(
   },
   ...packageRules,
   {
-    files: ["packages/*/src/**/*.ts"],
+    files: ["packages/*/src/**/*.{ts,tsx,mts,cts}"],
     // Solid access in core sets the flag itself (ADR-0048).
-    ignores: ["packages/core/src/solid.ts", "**/*.test.ts"],
+    ignores: ["packages/core/src/solid.ts", "**/*.test.{ts,tsx,mts,cts}"],
     rules: { "no-restricted-syntax": ["error", ...noRedirectRule] },
   },
   // The app's page puts text from a Pod, a model or the memory server in

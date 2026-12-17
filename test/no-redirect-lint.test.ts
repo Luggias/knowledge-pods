@@ -113,8 +113,17 @@ async function guarded(file: string): Promise<boolean> {
 }
 
 test("the rule covers the source of every package, in core all but solid.ts, and no test", async () => {
-  const names = readdirSync(new URL("../packages", import.meta.url));
+  const names = readdirSync(new URL("../packages", import.meta.url), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
   expect(names).toContain("app");
+  // A file of another TypeScript kind gets the rule too.
+  for (const file of ["x.tsx", "x.mts", "x.cts"])
+    expect(JSON.stringify(await ruleFor(`packages/app/src/${file}`))).toContain(
+      "ADR-0061",
+    );
   for (const name of names)
     expect([name, await guarded(`packages/${name}/src/index.ts`)]).toEqual([
       name,
