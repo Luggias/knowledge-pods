@@ -8,7 +8,7 @@ read_when:
 
 # 0012. MCP server as the agent interface, on existing harnesses
 
-- Status: accepted
+- Status: accepted, amended by ADR-0062
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #11
@@ -110,7 +110,9 @@ What `recall` returns:
 Harness and CLI:
 
 - The prototype and the demo run on Claude Code and Codex connected to
-  the MCP server. Both students use these harnesses already.
+  the MCP server. (Amended by ADR-0062: the prototype runs on them and
+  on the app's chat, which connects to it in the same way.) Both
+  students use these harnesses already.
 - A CLI wraps the same core, with the same functions and no second
   implementation, so that evaluation scenarios can be scripted and a
   Pod can be inspected without an LLM. This follows the repository's

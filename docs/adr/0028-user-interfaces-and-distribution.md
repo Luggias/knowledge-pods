@@ -8,7 +8,7 @@ read_when:
 
 # 0028. User interfaces and distribution
 
-- Status: accepted
+- Status: accepted, amended by ADR-0062
 - Date: 2026-11-18
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -77,7 +77,8 @@ Interfaces:
   of the owner tool is reachable through a tool call (ADR-0009).
 - The owner tool also works as a web app and as a local app, as
   ADR-0009 requires. Both are built after the prototype; the command
-  line is built first.
+  line is built first. (Amended by ADR-0062: the local app is built
+  now, in parallel with the core prototype; the web app after it.)
 
 Amendment of ADR-0009. This ADR replaces one rule of ADR-0009, under
 "The owner tool":
@@ -114,7 +115,8 @@ Distribution:
 
 - A Homebrew formula. Condition: users without Node are to be reached.
 - The web app and the local app of the owner tool. Condition: the core
-  prototype is done (#39).
+  prototype is done (#39). (The local app is built now, as ADR-0062
+  amends "Interfaces".)
 - MCP over HTTP as a second transport (ADR-0022).
 
 ### Open points
@@ -126,7 +128,8 @@ Distribution:
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#65).
+  app opens a link (#65). (Settled by ADR-0063; the web app's part
+  stays with its later step.)
 
 ## Pros and cons of the options
 

@@ -17,14 +17,15 @@ Rests on: ADR-0012 (tools, what `recall` returns), ADR-0013 (write
 path), ADR-0014 (hold-back rules), ADR-0015 (confirmation), ADR-0016
 (replace, never overwrite), ADR-0017 (retrieval), ADR-0029 (memory
 types), ADR-0030 (no provenance link on items others may read),
-ADR-0032 (secrets), ADR-0035 (paths), ADR-0038 (the placeholder until
-task 5.2), ADR-0036 (search library),
+ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
 fact never replaces a rule), ADR-0053 (the tolerance of a search
-term), ADR-0056 (the model of the classification) and ADR-0059 (an
-uncertain classification stored with the item), all accepted.
+term), ADR-0056 (the model of the classification), ADR-0059 (an
+uncertain classification stored with the item) and ADR-0063 (the
+request `knowledge-pods/agent`), all accepted.
+ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
 ADR-0074 (the check before a write also compares with items that wait
@@ -46,7 +47,7 @@ specification 1.3.
   `knowledge-pods/agent`, with no parameters: `{"webId"}`, the WebID
   of the agent it signed in as. The app uses it to show whether its
   chat's agent can sign in, without reading the agent's credentials
-  file (ADR-0063, proposed). It is no tool, so it is not listed and a
+  file (ADR-0063). It is no tool, so it is not listed and a
   model never sees it; it gives nothing but the WebID.
 - Every tool declares an `inputSchema` and an `outputSchema` (JSON
   Schema, generated from Zod, ADR-0026). A successful result returns
@@ -529,8 +530,8 @@ classifier's output, which may repeat the content.
 
 The placeholder classifier of task 3.2 never answers, so every call
 of `remember` with it holds back its whole content as one fact
-(ADR-0014, ADR-0038). Since task 5.2 neither the memory server nor
-the demo's preparation passes it.
+(ADR-0014; ADR-0038, superseded by ADR-0064). Since task 5.2 neither
+the memory server nor the demo's preparation passes it.
 
 ### The call of a model (task 5.2, ADR-0056)
 
@@ -1504,7 +1505,7 @@ recall(query: "how do we merge", topics: ["work"])
   would let items about that person pass.
 - **Closed by ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
-  #204), decided by both (2026-11-28, #182), not built yet: the memory
+  #204), decided by both (2026-11-28, #182): the memory
   server learns the Pods of others and their owners' WebIDs from a
   document in `settings/` of the own Pod, which the owner tool writes
   with `kp contact add` and removes an entry from when a contact is
@@ -1514,21 +1515,23 @@ recall(query: "how do we merge", topics: ["work"])
   contact's profile at every start). ADR-0055 amends
   ADR-0004, which said "entered by hand"; the format is specification
   1.2, "The source list", and the list is read on every `recall`
-  (Lukas, 2026-11-29, review of the pull request of ADR-0055). Until
-  the memory server's side is built (#97), the library takes the list
-  as an input and the memory server passes none, so `others` stays
-  empty in a harness.
-- **Assumption** (task 4.4, #97, to confirm in the review of its
-  pull request): the `owner` and `pod` of an `unreachable` entry come
-  from the source list, so they get the bound of an author (2048
+  (Lukas, 2026-11-29, review of the pull request of ADR-0055). The
+  memory server reads it on every `recall` and passes the Pods of
+  others to the library (built 2026-12-05, PR #236).
+- **Confirmed by Lukas** (2026-12-15; filled in as an assumption in
+  task 4.4): the `owner` and `pod` of an `unreachable` entry come from
+  the source list, so they get the bound of an author (2048
   characters) and only the characters of an IRI, and an entry beyond
   them makes the list unusable (`sources-unusable`), so that no text
-  of a list written by hand reaches the model.
-- **Assumption** (task 4.4, #97, to confirm in the review of its pull
-  request): the bounds on what is read from the Pod of someone else
-  (10 seconds per Pod, 100 containers, 1000 items per container,
-  1,000,000 bytes per answer and 10,000,000 per Pod, 8000 characters
-  of content, 10 tags of 40 characters, 2048 of author, 40 of date);
+  of a list written by hand reaches the model. The characters of an
+  IRI are checked since PR #236; the bound of 2048 characters is not
+  built yet (#268).
+- **Confirmed by Lukas** (2026-12-15, built in PR #236; filled in as
+  an assumption in task 4.4): the bounds on what is read from the Pod
+  of someone else (10 seconds per Pod, 100 containers, 1000 items per
+  container, 1,000,000 bytes per answer and 10,000,000 per Pod, 8000
+  characters of content, 10 tags of 40 characters, 2048 of author, 40
+  of date);
   the shape of an `unreachable` entry (`owner`, `pod`, `status`), its
   three kinds of status and its sentence; an item of someone else that
   is invalid or held back is left out without a warning; the items of

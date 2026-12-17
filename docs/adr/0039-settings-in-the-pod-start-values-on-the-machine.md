@@ -8,7 +8,7 @@ read_when:
 
 # 0039. Settings in the Pod, start values on the machine
 
-- Status: accepted, amended by ADR-0055
+- Status: accepted, amended by ADR-0055, ADR-0062 and ADR-0066
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #102
@@ -92,7 +92,9 @@ Start values:
   same for the memory server and the command line: the owner's WebID
   and Pod, the endpoint and model of the classification, the name of
   the default agent, and the name of this machine's owner credentials
-  (specification 1.5).
+  (specification 1.5). (Amended by ADR-0062: also the endpoint and
+  model of the app's chat, and the same file for the app.) (Amended by
+  ADR-0066: also the address of the speech recognizer.)
 - The agent a memory server signs in as is named when it is started
   (ADR-0023): by the harness's MCP configuration, through the
   variable for the agent's name. The file only gives the name used

@@ -7,9 +7,9 @@ read_when:
 
 # 0066. The chat takes speech through a local recognizer
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #149
 
 ## Context and problem statement
@@ -66,7 +66,16 @@ its policy and no model of its own.
   by the person, as the local model is (ADR-0056).
 
 Amendment of ADR-0039. This ADR adds to one rule of ADR-0039, under
-"Start values", as ADR-0062 did for the chat: the list of start values
+"Start values", as ADR-0062 did for the chat:
+
+> The start values lie in one file in the configuration folder of
+> ADR-0023 (for example `~/.config/knowledge-pods/config.json`), the
+> same for the memory server and the command line: the owner's WebID
+> and Pod, the endpoint and model of the classification, the name of
+> the default agent, and the name of this machine's owner credentials
+> (specification 1.5).
+
+It now reads as ADR-0062 amended it, and the list of start values
 in the one file now also holds the address of the speech recognizer.
 It is not kept in the Pod and not compared with it, since it decides
 nothing that is read or released. Every other rule of ADR-0039 stays
@@ -92,7 +101,7 @@ in force.
 
 - How well the chosen model recognizes German and English on the
   presentation's laptops, and how long it takes; to be measured when
-  the stand is set up (#149).
+  the stand is set up (#264).
 
 ## Pros and cons of the options
 

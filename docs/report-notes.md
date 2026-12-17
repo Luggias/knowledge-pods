@@ -793,54 +793,54 @@ levels, worked out in ADR-0006:
   item written during a `classifier-mismatch` as confidence 0.
 
 - The product's app and chat (ADR-0062, ADR-0063, ADR-0064, proposed
-  2026-12-05, #149, #65): the product gets a chat of its own, a small
-  harness in a local app started by `kp app`, whose model chooses the
-  memory tools and reaches memory only through the memory server over
-  MCP, so that every guarantee given for harnesses (no owner action
-  through a tool, confirmation by a person, agent without
-  `acl:Control`) holds for it unchanged; the page holds no token. The
-  app was built before the core prototype was complete, a deliberate
-  change of the order ADR-0028 had set, so that the presentation shows
-  the product itself; the demo stage of ADR-0038 was dropped for it.
-  Worth explaining: a first version on 2026-12-05 ran the memory
-  library in the browser page with the agent signed in there; an
-  architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
+  2026-12-05, accepted 2026-12-14 by Lukas, #149, #65): the product gets
+  a chat of its own, a small harness in a local app started by `kp app`,
+  whose model chooses the memory tools and reaches memory only through
+  the memory server over MCP, so that every guarantee given for
+  harnesses (no owner action through a tool, confirmation by a person,
+  agent without `acl:Control`) holds for it unchanged; the page holds no
+  token. The app was built before the core prototype was complete, a
+  deliberate change of the order ADR-0028 had set, so that the
+  presentation shows the product itself; the demo stage of ADR-0038 was
+  dropped for it. Worth explaining: a first version on 2026-12-05 ran
+  the memory library in the browser page with the agent signed in there;
+  an architecture review found it broke ADR-0008, ADR-0022 and ADR-0028
   and switched off the check of ADR-0039, and it was rebuilt on MCP
   (Lukas: no second-rate version for the presentation). At the stand
-  nothing typed into the app leaves the two laptops (local model),
-  but Claude Code, shown beside it, sends its conversation and what
-  `recall` returns to Anthropic; this is said at the stand, as the
-  limitation "sharing with a person means sharing with that person's
-  tools" applies to the presenters' own harness too (ADR-0064).
+  nothing typed into the app leaves the two laptops (local model), but
+  Claude Code, shown beside it, sends its conversation and what `recall`
+  returns to Anthropic; this is said at the stand, as the limitation
+  "sharing with a person means sharing with that person's tools" applies
+  to the presenters' own harness too (ADR-0064).
 
 - The composer's effects and the microphone (ADR-0065, ADR-0066,
-  proposed 2026-12-06, #149): the chat shows the film's beam while the
-  agent works and a glow while the microphone listens, with the two
-  packages the film used; because they write styles with names per
-  instance, the page's policy allows inline styles, while scripts stay
-  limited to its own files. Speech becomes text in whisper.cpp on the
-  same machine, so a spoken message stays as local as a typed one; the
-  browser's own recognition was not taken because Chrome sends the
-  audio to Google.
+  proposed 2026-12-06, accepted 2026-12-14 by Lukas, #149): the chat
+  shows the film's beam while the agent works and a glow while the
+  microphone listens, with the two packages the film used; because they
+  write styles with names per instance, the page's policy allows inline
+  styles, while scripts stay limited to its own files. Speech becomes
+  text in whisper.cpp on the same machine, so a spoken message stays as
+  local as a typed one; the browser's own recognition was not taken
+  because Chrome sends the audio to Google.
 
-- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069,
-  proposed 2026-12-06, #149): after the first Pod view was judged too
-  weak, four variants were drafted as a mockup and the column view of
-  the Finder chosen, so that a topic with many memories stays easy to
-  use (search, filters, grouping by state, multi-select, drag to move).
-  Menus, dialogs and popovers build on Radix primitives, unstyled; a
-  memory's raw Markdown is edited in CodeMirror with GitHub's toolbar
-  and keys; Markdown is rendered with `react-markdown`, which builds
-  React elements, so the rule that the page writes no HTML holds.
-  Editing writes a new version, since an item's content is never
-  changed (ADR-0016); a new version the owner writes of an item in a
-  topic with readers is released at once once the owner has seen the
-  readers' names and said yes (ADR-0070, amending ADR-0016), while what
-  a model writes is still reviewed. The review of the branch showed
-  that releasing without naming the readers would let readers added
-  since the last release see an edit unasked, so the names are shown
-  first; the rules of ADR-0014 do not run over the owner's own text,
-  which is stated as a limit.
+- The Pod view as a column view (ADR-0067, ADR-0068, ADR-0069, proposed
+  2026-12-06, accepted 2026-12-14 by Lukas, #149): after the first Pod
+  view was judged too weak, four variants were drafted as a mockup and
+  the column view of the Finder chosen, so that a topic with many
+  memories stays easy to use (search, filters, grouping by state,
+  multi-select, drag to move). Menus, dialogs and popovers build on
+  Radix primitives, unstyled; a memory's raw Markdown is edited in
+  CodeMirror with GitHub's toolbar and keys; Markdown is rendered with
+  `react-markdown`, which builds React elements, so the rule that the
+  page writes no HTML holds. Editing writes a new version, since an
+  item's content is never changed (ADR-0016); a new version the owner
+  writes of an item in a topic with readers is released at once once the
+  owner has seen the readers' names and said yes (ADR-0070, amending
+  ADR-0016), while what a model writes is still reviewed. The review of
+  the branch showed that releasing without naming the readers would let
+  readers added since the last release see an edit unasked, so the names
+  are shown first; the rules of ADR-0014 do not run over the owner's own
+  text, which is stated as a limit.
 
 - The chat works in a chat context (ADR-0071, proposed 2026-12-06,
   #149): the film's chip "Richard · Founder" became a choice of a
@@ -863,7 +863,8 @@ levels, worked out in ADR-0006:
   app on proposed ADRs against `docs/agents/documentation.md`. The
   students kept the rule: the app's tasks stay blocked and the demo's
   rows stay until ADR-0062 to ADR-0071 are accepted, and the code built
-  ahead on `feat/app` merges only after them. The same review bound the
+  ahead on `feat/app` was to merge only after them; it was merged
+  before, by PR #236 on 2026-12-06 (below). The same review bound the
   owner's yes to the readers it named (an edit asks again if they
   change), named as a Limit that an edited item keeps the old keys the
   policy reads, and closed three gaps of the chat context: `promote`
@@ -969,23 +970,23 @@ levels, worked out in ADR-0006:
   for the one who writes can mislead the one who reads; the attribution
   has to travel with the shared item, and a field printed into a
   prompt needs the narrowest form that still does the job.
-- The chat's `recall` has no `topics` (ADR-0062, proposed, changed
-  2026-12-06): in the run on two laptops (task A.6) the chat did not
-  find what Jonas had shared, though "Shared with me" showed it.
-  qwen3:14b narrowed `recall` to topics it guessed, a person's name,
-  "Essen" for food, `work` for the product, and a wrong topic finds
-  nothing without the model noticing (ADR-0017). A probe of four
-  variants: giving the model the user's topic list fixed those, but
+- The chat's `recall` has no `topics` (ADR-0062, changed 2026-12-06,
+  accepted 2026-12-14 by Lukas): in the run on two laptops (task A.6)
+  the chat did not find what Jonas had shared, though "Shared with me"
+  showed it. qwen3:14b narrowed `recall` to topics it guessed, a
+  person's name, "Essen" for food, `work` for the product, and a wrong
+  topic finds nothing without the model noticing (ADR-0017). A probe of
+  four variants: giving the model the user's topic list fixed those, but
   then it narrowed a question about a person to `personal` and missed
-  again; a sentence against that made it ignore the list. Lukas chose
-  to take `topics` away from the chat's model, so that its behaviour
-  no longer rests on how a small model reads a prompt; other harnesses
-  keep it. Limits: the chat never narrows, so items of unrelated
-  topics reach its model, also a hosted one, until a chat context
-  narrows on the server (ADR-0071); and with many items the `limit`
-  the model sets cuts what comes back. To report as a lesson:
-  tests checked the text the model gets; only a probe against the
-  model showed what it does with it.
+  again; a sentence against that made it ignore the list. Lukas chose to
+  take `topics` away from the chat's model, so that its behaviour no
+  longer rests on how a small model reads a prompt; other harnesses keep
+  it. Limits: the chat never narrows, so items of unrelated topics reach
+  its model, also a hosted one, until a chat context narrows on the
+  server (ADR-0071); and with many items the `limit` the model sets cuts
+  what comes back. To report as a lesson: tests checked the text the
+  model gets; only a probe against the model showed what it does with
+  it.
 - pnpm instead of npm (ADR-0075, accepted 2026-12-11 by Lukas): ADR-0026 had
   rejected pnpm as one more tool, while ADR-0027 already required that
   a package imports only what it declares, a rule npm's flat
@@ -1010,6 +1011,28 @@ levels, worked out in ADR-0006:
   check only, and CI runs the tests. Weighed: only the tests a change
   touches, several Solid servers (a later step), a longer local
   timeout.
+- The app's ADRs accepted (ADR-0062 to ADR-0070, accepted 2026-12-14
+  by Lukas): the code that rests on them had been merged before
+  acceptance, by PR #236 on 2026-12-06, although the rule kept that
+  day was to merge it only after them (above). #149 and #65 had been
+  closed while the ADRs were only proposed, so their open points and
+  Not verified items pointed to closed issues: the decisions still
+  open moved to #263 (the four open points of ADR-0071, and that
+  `GET /api/shared` has no command of the command line, against
+  ADR-0028), the measurements to #264 (speech, console errors under
+  the page's policy, the bundle size). That the second laptop holds
+  qwen3:14b with the app, the memory server and a browser running was
+  shown by the run on both laptops on 2026-12-07 (task A.6, Lukas), so
+  ADR-0064 no longer lists it as Not verified.
+  ADR-0064's open point on HTTPS at the stand was decided as built:
+  the stand's own certificate authority, given to Node through
+  `NODE_EXTRA_CA_CERTS`. A certificate authority of one's own as a
+  feature of the product, so that Pods without a public domain can
+  share, is a later step (#262). ADR-0071 (chat contexts) stays
+  proposed. With the acceptance, ADR-0064 supersedes ADR-0038,
+  ADR-0049, ADR-0050 and ADR-0051, and the rules that ADR-0062,
+  ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
+  ADR-0028 and ADR-0039 carry a note.
 
 ## Rejected alternatives worth a sentence
 
@@ -1106,8 +1129,9 @@ Current list:
 - Open points of accepted ADRs: latency of reading across two Pods
   (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
-  differs between the web app and the local app (ADR-0009, ADR-0028,
-  #65).
+  differs between the web app and the local app: the local app's part
+  is settled by ADR-0063 (accepted 2026-12-14), the web app's part
+  stays with its later step (ADR-0009, ADR-0028).
 - The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
   lifecycle of the Project Pod (#36), confirmation modes; the prototype
@@ -1117,6 +1141,8 @@ Current list:
   prototype is built by 2026-12-08 (ADR-0064); the project film also
   showed teams and a role choice, which come with task 5.6 and after
   the prototype.
+- The evaluation (tasks 5.4a to 5.4f, #198) is paused: Lukas paused
+  it on 2026-12-14 to work on the product first (PR #209, closed).
 
 Remove an entry when the point is decided.
 
