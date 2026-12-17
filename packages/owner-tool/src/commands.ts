@@ -487,16 +487,17 @@ async function podStep(
   // A new entry needs room; running the command again would not make
   // any, so the owner is told how to.
   const full = current === null && found.entries.length >= maxSourceEntries;
-  const makeRoom = `remove another contact's Pod first (kp contact remove <handle>, or kp contact add <webid> --no-pod)`;
+  const makeRoom = `remove another contact's Pod first (kp contact add <webid> --no-pod; kp contact remove <handle> removes the contact as well)`;
   const invalid = (pod: string, what: string) =>
     new CommandError(
       "contact-pod-invalid",
       `${printable(pod)} cannot be entered for ${handle}: ${what}. ${
-        current !== null
-          ? `The entry ${printable(current)} stays as it is.`
-          : // Also when the list filled up on another device meanwhile.
-            full || what === sourceListFull
-            ? `No Pod is entered; ${makeRoom}.`
+        // The writer's reason first: the list may have filled up, and
+        // the contact's entry gone, on another device meanwhile.
+        full || what === sourceListFull
+          ? `No Pod is entered; ${makeRoom}.`
+          : current !== null
+            ? `The entry ${printable(current)} stays as it is.`
             : `No Pod is entered; run kp contact add again to enter one.`
       }`,
     );

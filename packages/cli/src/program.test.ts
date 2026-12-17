@@ -2419,6 +2419,43 @@ test("kp contact add says how to make room when the source list filled up on ano
   await revoke(stored(h));
 });
 
+test("kp contact add says how to make room when, while it ran, the contact's entry went and the list filled up", async () => {
+  const amelia = await contactPerson("Amelia Example");
+  const h = await ownerWithPod({ interactive: false });
+  await turtleIn(
+    h,
+    "settings/sources.ttl",
+    sourceListOf(19, [
+      `[ kp:sourceOwner <${amelia.webId}> ; kp:sourcePod <https://old.example/> ]`,
+    ]),
+  );
+  // Another device removes the contact's entry and fills the list.
+  contactRootAsked.set(new URL(amelia.pod).pathname, () =>
+    turtleIn(h, "settings/sources.ttl", sourceListOf(20)),
+  );
+
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        amelia.agent,
+        "--pod",
+        amelia.pod,
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(1);
+  contactRootAsked.delete(new URL(amelia.pod).pathname);
+  const { message } = (lastJson(h) as { error: { message: string } }).error;
+  expect(message).toContain("remove another contact's Pod first");
+  expect(message).not.toContain("stays as it is");
+  await revoke(stored(h));
+});
+
 test("kp contact add --no-pod with a full source list enters nothing and is no error", async () => {
   const amelia = await contactPerson("Amelia Example");
   const h = await ownerWithPod({ interactive: false });
