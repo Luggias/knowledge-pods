@@ -97,6 +97,9 @@ export type SourceEntryWrite =
   | { status: "refused"; reason: string }
   | { status: "stopped"; reason: string };
 
+/** Why a new entry is refused for a full source list. */
+export const sourceListFull = `the source list holds ${maxSourceEntries.toString()} entries already`;
+
 /**
  * Enters, changes (`pod` given) or removes (`pod` null) the entry of
  * the contact `owner`, with the `handle` the owner gave them if one is
@@ -145,10 +148,7 @@ export async function setSourceEntry(
       // A new entry may not make the list unusable (specification 1.2);
       // a changed one keeps the count.
       if (current === undefined && entries.length >= maxSourceEntries)
-        return {
-          status: "refused",
-          reason: `the source list holds ${maxSourceEntries.toString()} entries already`,
-        };
+        return { status: "refused", reason: sourceListFull };
       const refused = checkSourceEntry(entry, own, rest);
       if (refused !== null) return { status: "refused", reason: refused };
       // A changed entry keeps its place; a new one comes last.
