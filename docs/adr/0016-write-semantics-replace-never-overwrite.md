@@ -8,7 +8,7 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029, ADR-0041 and ADR-0052
+- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052 and ADR-0070
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -122,6 +122,10 @@ A new version of an item that readers can see:
 
 - The new version is an item like any other. It passes the rules of
   ADR-0014 and does not inherit the release of the item it replaces.
+  (Amended by ADR-0070: this holds for a version that `remember`
+  writes; one the owner writes in the owner tool, in a topic with
+  readers, is released at once after the owner said yes to the named
+  readers.)
 - Until it is released it lies in `/memory/private/`, and readers see
   the old version as valid. If the owner declines the new version, the
   old one stays visible; the owner tool shows that a declined version

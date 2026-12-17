@@ -1,15 +1,16 @@
 // Starting the memory server (specification 1.4, "User settings";
 // ADR-0039): sign in as the agent, read the preferences document once,
 // compare its classification with the start values, and build the
-// server. Until task 5.2 the classifier is the placeholder of task 3.2,
-// which holds every item back.
+// server with the model of task 5.2 as its classifier (ADR-0056).
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
-  placeholderClassifier,
+  modelChecker,
+  modelClassifier,
   promote,
   readPreferences,
   recall,
   remember,
+  sourcesOf,
   type RecallInput,
 } from "@knowledge-pods/memory";
 import {
@@ -26,7 +27,22 @@ export interface StartOptions {
   signIn: (credentials: string) => Promise<SignedIn>;
   /** One line for standard error; never the content of a call. */
   log?: (line: string) => void;
+  /**
+   * The call of the model: `KP_CLASSIFICATION_KEY` (a variable only,
+   * specification 1.5), and the fetch, by default the global one, never
+   * the agent's session, whose token the endpoint must not see.
+   */
+  classification?: { key?: string | undefined; fetch?: typeof fetch };
 }
+
+// Two endpoints, compared as the URL parser writes them; a value that
+// cannot be parsed, or none, counts as differing (specification 1.4).
+const sameEndpoint = (a: string | undefined, b: string | undefined) =>
+  a !== undefined &&
+  b !== undefined &&
+  URL.canParse(a) &&
+  URL.canParse(b) &&
+  new URL(a).href === new URL(b).href;
 
 /** The Pod's root as a URL ending with a slash, or a StartValuesError. */
 function podRoot(pod: string | undefined): URL {
@@ -45,6 +61,7 @@ export async function startMemoryServer({
   values,
   signIn,
   log,
+  classification,
 }: StartOptions): Promise<{
   server: Server;
   close: () => Promise<void>;
@@ -53,7 +70,7 @@ export async function startMemoryServer({
   const appFolder = new URL("knowledge-pods/", podRoot(values.pod)).href;
   const session = await signIn(values.credentials);
   try {
-    return await afterSignIn(session, values, appFolder, log);
+    return await afterSignIn(session, values, appFolder, log, classification);
   } catch (error) {
     // The session keeps a timer for its token; left open, it would keep
     // a process alive that failed to start.
@@ -67,6 +84,7 @@ async function afterSignIn(
   values: StartValues,
   appFolder: string,
   log: StartOptions["log"],
+  call: StartOptions["classification"],
 ): Promise<{
   server: Server;
   close: () => Promise<void>;
@@ -102,10 +120,22 @@ async function afterSignIn(
   const local = values.classification;
   const pod = preferences.classification;
   const classifierMismatch =
-    local.endpoint === undefined ||
+    !sameEndpoint(local.endpoint, pod.endpoint) ||
     local.model === undefined ||
-    local.endpoint !== pod.endpoint ||
     local.model !== pod.model;
+  // Built from the values of this machine; while they differ from the
+  // Pod's, `remember` calls no model (option A), so it is never called.
+  const model = {
+    endpoint: local.endpoint ?? "",
+    model: local.model ?? "",
+    key: call?.key,
+    fetch: call?.fetch ?? globalThis.fetch,
+    ...(log === undefined ? {} : { log }),
+  };
+  const classifier = modelClassifier(model);
+  // The check before a write calls the same endpoint and model (task
+  // 5.3), and like the classifier only while the Pod agrees.
+  const checker = modelChecker(model);
 
   // The calls still running, so that a shutdown on the end of standard
   // input can wait for them.
@@ -138,6 +168,7 @@ async function afterSignIn(
   };
 
   const server = createMemoryServer({
+    agent: session.webId,
     remember: (content) =>
       track(
         remember(
@@ -145,26 +176,39 @@ async function afterSignIn(
             fetch: session.fetch,
             appFolder,
             agent: session.webId,
-            classifier: placeholderClassifier,
+            classifier,
+            checker,
             classifierMismatch,
+            ...(log === undefined ? {} : { log }),
           },
           content,
         ),
       ),
     // recall checks the arguments itself and carries the warnings of
     // the start in its result.
+    // The Pods of others come from the source list, read on every call,
+    // so that a contact removed from it is not read on the next one
+    // (ADR-0055; specification 1.4).
     recall: (args) =>
       track(
-        recall(args as unknown as RecallInput, {
-          fetch: session.fetch,
-          memory: `${appFolder}memory/`,
-          settings: preferences.settings,
-          warnings: preferences.warnings,
-          // The Pods of others: where the memory server learns them is
-          // not decided yet (#97, ADR-0004 "entered by hand"), so none.
-          agent: session.webId,
-          others: [],
-        }),
+        (async () => {
+          const sources = await sourcesOf(
+            session.fetch,
+            appFolder,
+            session.webId,
+          );
+          return recall(args as unknown as RecallInput, {
+            fetch: session.fetch,
+            memory: `${appFolder}memory/`,
+            settings: preferences.settings,
+            warnings: sources.unusable
+              ? [...preferences.warnings, "sources-unusable"]
+              : preferences.warnings,
+            agent: session.webId,
+            own: sources.own,
+            others: sources.others,
+          });
+        })(),
       ),
     promote: (args) =>
       track(

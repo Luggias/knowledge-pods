@@ -105,28 +105,78 @@ const recallDefaults: [term: string, value: number][] = [
   ["recallMaxResultChars", 8000],
 ];
 
+/**
+ * The free text of the template of ADR-0024, below its front matter:
+ * the four sections, each with its guidance and an example as a
+ * comment, so that nothing in it is a wish the person did not write.
+ * The app offers it to a person whose file still holds the short one.
+ */
+export const privacyTemplateBody = `
+# My privacy policy
+
+<!--
+In your own words: how your agents should treat what they remember
+about you. They read this when they decide whether something is worth
+keeping, how sensitive it is, and whether to ask you first. It grants
+and removes no access: who reads what is set only by sharing topics.
+
+Write in any language. The comments are guidance; delete them as you
+fill in a section, or leave them.
+-->
+
+## My data
+
+<!--
+What about you may be shared, with whom, and what never. Say why you
+treat a kind of data as you do, and any nuance.
+
+For example: Diagnoses are private. Allergies may be shared with
+anyone I cook with.
+-->
+
+## People
+
+<!--
+Whom you are comfortable sharing which kinds of data with: groups
+(family, close friends, colleagues), people from your address book,
+and kinds of people (doctors, clients). Naming someone here grants
+them nothing, and your agents can read what you write.
+
+For example: The closer someone is to me, the more I share.
+Colleagues only learn about our projects.
+-->
+
+## Contexts
+
+<!--
+Situations in which other rules hold, such as work or family: your
+role, their role, the project and its kind (for a client, internal,
+open source), and what is confidential. Anything confidential belongs
+in a topic of its own, since sharing is decided per topic.
+
+For example: In a client project, nothing about other clients and
+nothing about my private life.
+-->
+
+## In general
+
+<!--
+What to do in every case the sections above do not cover: your
+overall stance, what to do when in doubt, people, contexts and topics
+you have not described, information about others, passing on, time,
+combining and inferring, how often to ask you, exceptions.
+
+For example: When in doubt, keep it private and ask me later, not
+while I am busy. Do not store guesses about my relationships.
+-->
+`;
+
 // The template of ADR-0024; `always_ask` names only topics of the list.
 const privacyTemplate = (ask: string[]) => `---
 confidence_threshold: 0.7
 always_ask:${ask.length === 0 ? " []" : ask.map((topic) => `\n  - ${topic}`).join("")}
 ---
-
-## My data
-
-<!-- What about you may be shared, with whom, and what never. -->
-
-## People
-
-<!-- The people and groups you share with, and what each may know. -->
-
-## Contexts
-
-<!-- Situations in which other rules hold, such as work or family. -->
-
-## In general
-
-<!-- What to do in every other case, and when in doubt. -->
-`;
+${privacyTemplateBody}`;
 
 const ns = {
   acl: "http://www.w3.org/ns/auth/acl#",

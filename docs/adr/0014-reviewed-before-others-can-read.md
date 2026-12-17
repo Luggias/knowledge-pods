@@ -8,7 +8,7 @@ read_when:
 
 # 0014. An item is reviewed before others can read it
 
-- Status: accepted, amended by ADR-0029 and ADR-0044
+- Status: accepted, amended by ADR-0029, ADR-0044 and ADR-0059
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -68,7 +68,8 @@ can read it if at least one holds:
 2. its sensitivity is `medium` or `high`;
 3. its classification is uncertain: the confidence is below the
    threshold in `privacy.md`, or the result did not pass validation
-   (ADR-0013);
+   (ADR-0013); (Amended by ADR-0059: rule 3 reads the mark of an
+   uncertain classification that `remember` stored with the item.)
 4. it is about a person other than the owner.
 
 Rule 1 is the dependable one, because the owner writes it. Rules 2 to
@@ -261,6 +262,8 @@ The list of shared topics:
 - Amended by ADR-0029 (procedural items are always held back)
 - Amended by ADR-0044 (the list of shared topics names reading groups
   and counts people)
+- Amended by ADR-0059 (rule 3 reads the stored mark of an uncertain
+  classification)
 - Issue #9; related #14 (evaluation), #37 (confirmation modes)
 - ADR-0002 (topics), ADR-0005 (rights of agents), ADR-0009 (owner
   tool), ADR-0010 (`privacy.md`), ADR-0011 (fields of an item),
