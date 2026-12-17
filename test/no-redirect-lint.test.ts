@@ -1,5 +1,6 @@
 // The lint rule of ADR-0061: outside core, a fetch is called only
 // through noRedirect or with redirect "manual" written in the call.
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ESLint, Linter } from "eslint";
 import tseslint from "typescript-eslint";
@@ -91,12 +92,27 @@ test("a direct fetch call outside core needs redirect manual in its own options"
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
 });
 
-test("the rule covers the source of every package but core, and no test", async () => {
-  for (const name of ["memory", "owner-tool", "cli", "memory-server", "signin"])
-    expect(await ruleFor(`packages/${name}/src/x.ts`)).toBeDefined();
-  expect(await ruleFor("packages/core/src/solid.ts")).toBeUndefined();
-  expect(await ruleFor("packages/core/src/grants.ts")).toBeDefined();
-  expect(
-    await ruleFor("packages/owner-tool/src/share.test.ts"),
-  ).toBeUndefined();
+// Whether the repository's configuration refuses a call without the
+// flag in `file` by the rule of ADR-0061. Another entry for
+// no-restricted-syntax that matches the file would replace this one as
+// a whole, so the message is checked, not only that a rule is there.
+async function guarded(file: string): Promise<boolean> {
+  const [result] = await eslint.lintText(
+    "declare const fetchFn: typeof fetch;\nexport const x = fetchFn('u');\n",
+    { filePath: file },
+  );
+  return (result?.messages ?? []).some((m) => m.message.includes("ADR-0061"));
+}
+
+test("the rule covers the source of every package, in core all but solid.ts, and no test", async () => {
+  const names = readdirSync(new URL("../packages", import.meta.url));
+  expect(names).toContain("app");
+  for (const name of names)
+    expect([name, await guarded(`packages/${name}/src/index.ts`)]).toEqual([
+      name,
+      true,
+    ]);
+  expect(await guarded("packages/core/src/grants.ts")).toBe(true);
+  expect(await guarded("packages/core/src/solid.ts")).toBe(false);
+  expect(await guarded("packages/owner-tool/src/share.test.ts")).toBe(false);
 });
