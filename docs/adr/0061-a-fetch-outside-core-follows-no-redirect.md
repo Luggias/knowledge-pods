@@ -77,9 +77,11 @@ at each direct call).
   outright any other way of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key, `call`,
   `apply`, `bind` or `Reflect`, and as part of a callee that is
-  neither a name, a member nor a call (`??`, `||`, `?:`, `await`, a
-  comma). A call through `noRedirect(…)` is not a call of a fetch by
-  its name. The rule covers the packages' source, not their tests
+  neither a name, a member, a call nor a function written in place
+  (`??`, `||`, `?:`, `await`, a comma). A call through
+  `noRedirect(…)` is not a call of a fetch by its name, and neither is
+  a function called where it is written; the calls inside it are
+  checked as any other. The rule covers the packages' source, not their tests
   (which reach only the local test server) and not the demo, whose
   lint runs in `demo/` (ADR-0049).
 - The one exception is where the sign-in module creates its raw

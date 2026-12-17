@@ -80,6 +80,12 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["list(session.fetch, url);", false],
     ["recall(input, { fetch: fetchFn });", false],
     ["const f: typeof fetch = x as typeof fetch;", false],
+    // A function called where it is written is no fetch; the calls
+    // inside it are checked as any other.
+    ["(async () => read(session.fetch, url))();", false],
+    ["(async () => { await recall(input, { fetch: fetchFn }); })();", false],
+    ["(function () { return list(fetchFn, url); })();", false],
+    ["(async () => fetchFn(url))();", true],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);

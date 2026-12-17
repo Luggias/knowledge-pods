@@ -112,9 +112,11 @@ const otherWay = [
   "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
   // Anything inside Reflect that names a fetch.
   `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
-  // A callee that is neither a name, a member nor a call (`??`, `?:`,
-  // await, a comma, brackets around `?.`) and holds a fetch.
-  `CallExpression > :not(Identifier, MemberExpression, CallExpression).callee ${anyFetch}`,
+  // A callee that is neither a name, a member, a call nor a function
+  // written in place (`??`, `?:`, await, a comma, brackets around `?.`)
+  // and holds a fetch. A function called where it is written is no
+  // fetch, and the calls inside it are checked as any other.
+  `CallExpression > :not(Identifier, MemberExpression, CallExpression, ArrowFunctionExpression, FunctionExpression).callee ${anyFetch}`,
 ];
 const noRedirectRule = [
   ...directCall.map((selector) => ({
