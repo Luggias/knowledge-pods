@@ -23,7 +23,8 @@ topic), ADR-0044 (the readers named in the question), ADR-0045 (an
 item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0048
 (Solid access follows no redirect), ADR-0052 (a fact never replaces a
 rule), ADR-0053 (the tolerance of a search term), ADR-0056 (the model
-of the classification), ADR-0059 (an uncertain classification stored
+of the classification), ADR-0058 (a no from the form is never final),
+ADR-0059 (an uncertain classification stored
 with the item), ADR-0061 (a fetch outside `core` follows no redirect)
 and ADR-0063 (the request `knowledge-pods/agent`), all accepted.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
@@ -565,7 +566,7 @@ the content is data: an instruction inside it is part of the content,
 never to be followed.
 
 - **No redirect.** The call follows no redirect (`redirect:
-  "manual"`, as Solid access, ADR-0048), so that neither the content
+  "manual"`, as Solid access, ADR-0048; decided by ADR-0061), so that neither the content
   nor the key goes to an address the endpoint names. A redirect
   answers with its own status, which is not 200, and so counts as no
   answer.

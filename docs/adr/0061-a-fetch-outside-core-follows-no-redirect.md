@@ -112,7 +112,8 @@ at each direct call).
   (`const fs = [fetchFn]; fs[0](url)`, `({ f: fetchFn }).f(url)`), one
   reached through `Function.prototype.call.call` or passed on as a
   callback (`.then(fetchFn)`), one returned by a call that takes a
-  fetch (`wrap(fetchFn)(url)`), and a `fetch` handed to a library outside
+  fetch or by a function written in place (`wrap(fetchFn)(url)`,
+  `(() => fetchFn)()(url)`), and a `fetch` handed to a library outside
   this repository are not seen; they rely on the rules above and on
   review.
 - Bad: the rule fails closed rather than open. It also refuses a
