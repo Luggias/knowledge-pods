@@ -118,6 +118,9 @@ const otherWay = [
   ),
   "MemberExpression[computed=true][property.value=/fetch/i]",
   "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
+  // A member of anything but a name, a member or a call that holds a
+  // fetch: call, apply, bind or a computed key on `??`, `?:`, a comma.
+  `MemberExpression > :not(Identifier, MemberExpression, CallExpression, ThisExpression, Super).object ${anyFetch}`,
   // Anything inside Reflect that names a fetch.
   `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
   // A callee that is neither a name, a member, a call nor a function

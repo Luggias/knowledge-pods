@@ -95,6 +95,18 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["fetchFns[0](url);", true],
     ['fetchFn(url, { redirect: "manual", [k]: "follow" });', true],
     ['fetchFn(url, { [k]: v, redirect: "manual" });', false],
+    // A member of anything but a name, a member or a call that holds a
+    // fetch: call, apply, bind or a computed key on `??`, `?:`, `||`, a
+    // comma or brackets around `?.`.
+    ["(a ?? fetchFn).call(null, url);", true],
+    ["(a ?? fetchFn).apply(null, [url]);", true],
+    ["(a ?? fetchFn).bind(null)(url);", true],
+    ["(c ? fetchFn : a.fetch).call(null, url);", true],
+    ["(0, fetchFn).call(null, url);", true],
+    ['(a ?? fetchFn)["call"](null, url);', true],
+    ["(a || session.fetch).call(session, url);", true],
+    ["(session?.fetch)?.call(session, url);", true],
+    ["(a ?? b).length;", false],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
