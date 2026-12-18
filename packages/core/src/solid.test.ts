@@ -62,6 +62,14 @@ test("a redirect is not followed, so a foreign server cannot send the agent to t
         status: "failed",
         httpStatus: 307,
       });
+      expect(await remove(fetchFn, `${foreign.url}a.txt`)).toEqual({
+        status: "failed",
+        httpStatus: 307,
+      });
+      expect(await aclAddress(fetchFn, `${foreign.url}a.txt`)).toEqual({
+        status: "failed",
+        httpStatus: 307,
+      });
     }
   } finally {
     await foreign.close();
