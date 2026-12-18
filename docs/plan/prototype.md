@@ -170,7 +170,7 @@ errors, examples.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044, ADR-0054; 1.2 (the sharing record), 1.5 ("Sharing") | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the sharing record and the list's entry at the first step, so a stop never shows fewer readers; the stop points of specification 1.5, "Sharing" | Tests pass |
+| 4.1 Owner tool: share a topic with a reader, with the review before the first reader | ADR-0007, ADR-0009, ADR-0014, ADR-0044, ADR-0054, ADR-0057; 1.2 (the sharing record), 1.5 ("Sharing") | The reader is entered in the address book with WebID and default agent (ADR-0007), so that the reader can be counted; declined items move to private before the ACL is written; the ACL write is conditional and read back; the reader enters the sharing record and the list's entry at the first step, so a stop never shows fewer readers; the stop points of specification 1.5, "Sharing"; a first reader stopped after its ACL write is completed by any run without the review again (ADR-0057, #205) | Tests pass |
 | 4.2 ACL with the reader's own WebID and default agent, written out per topic | ADR-0003, ADR-0006 | Both read the topic; a WebID not entered is refused by the Solid server | Tests pass against the Solid server |
 | 4.3 Grant directory per reading agent | ADR-0004 | The reader finds exactly the granted containers | Tests pass |
 | 4.4 `recall` across Pods: items of others apart, marked as data, with author and `onwardSharing`; the Pods of others from the source list (the bound of 2048 characters on a source entry is not built yet, #268) | ADR-0004, ADR-0012, ADR-0017, ADR-0055; 1.2 ("The source list") | A revoked topic is no longer returned on the next call | Tests pass |
@@ -265,7 +265,6 @@ written, not added afterwards.
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
-| Completing a stopped first reader without the review again (4.1), in specification 1.5, specification 1.2 (invariant 6) and the owner tool | ADR-0057 proposed; the work is its Later steps | #190, #205 |
 
 ## From plan to work
 

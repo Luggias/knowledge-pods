@@ -8,9 +8,9 @@ read_when:
 
 # 0057. A first reader in doubt, completed without asking again
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
-- Deciders: Lukas Kapferer, Amelia Gasser
+- Deciders: Lukas Kapferer
 - Issue: #190
 
 ## Context and problem statement

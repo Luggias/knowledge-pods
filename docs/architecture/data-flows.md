@@ -11,8 +11,7 @@ read_when:
 > accepted.
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > ADR-0054 (the sharing record) is named where it applies;
-> ADR-0057 (a first reader in doubt) is proposed and named where it
-> applies;
+> ADR-0057 (a first reader in doubt) is named where it applies;
 > ADR-0074 (the check before a write also compares with items that
 > wait) is proposed;
 > what rests on them can still change. Each flow names the ADR that
@@ -111,12 +110,12 @@ A stop at any step is completed on the next run, starting again at step
 before step 6 is completed only when the owner names the reader again
 (`kp share add`); a stop after it is completed by any run, which first
 runs step 7 and then starts again at step 2, or, where it cannot ask,
-stops after step 7 and reports the review as not finished. The
-proposed ADR-0057 replaces this: where the ACL grants the WebID and
-every agent of the grant, any run completes such a stop without the
-review again (it puts the topic back on the list, runs step 7 and
-removes source addresses), and the review runs whenever the owner tool
-cannot rule out a first reader; this flow follows once it is accepted.
+stops after step 7 and reports the review as not finished. ADR-0057
+replaces this: where the ACL grants the WebID and every agent of the
+grant, any run completes such a stop without the review again (it puts
+the topic back on the list, runs step 7 and removes source addresses),
+and the review runs whenever the owner tool cannot rule out a first
+reader; this flow follows with #205.
 
 ## Changing a group
 

@@ -8,7 +8,7 @@ read_when:
 
 # 0054. A sharing record for individual grants
 
-- Status: accepted
+- Status: accepted, amended by ADR-0057
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #176 (decision), #139
@@ -90,7 +90,8 @@ record.
   asking; then the review again from its step 1 (ADR-0014), which asks
   only about items not released yet, before the grant becomes
   `granted`. Where it cannot ask, it stops after that last step and
-  reports it as a review not finished. "Any run" is the
+  reports it as a review not finished. (Amended by ADR-0057: any run
+  completes such a grant without the review again.) "Any run" is the
   comparison of ADR-0009 that every command changing access runs
   first, and `kp sync`. It completes every removal before anything
   else, never completes a grant the command itself removes, and no
@@ -146,9 +147,12 @@ record.
   directories are rewritten with the ACL. A topic's ACL counts as
   missing when it is absent while the record holds a grant `granted`
   or `removing` for it, and the topic is not being removed; a run
-  writes a missing ACL before it completes any grant.
+  writes a missing ACL before it completes any grant. (Amended by
+  ADR-0057: the review runs where ADR-0057 makes such a grant a first
+  reader.)
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
+  (Amended by ADR-0057: only a review stopped before that write.)
 - Groups keep their group document as the record (ADR-0009); this
   record holds individual grants only, until groups are specified
   (task 5.6, #139).
@@ -290,6 +294,8 @@ and each replaced rule there has a one-line note pointing here
 
 ## Links
 
+- Amended by ADR-0057 (a first reader in doubt, completed without
+  asking again)
 - Amends ADR-0009 (the owner tool is the only writer of access) and
   ADR-0042 (unfinished changes that give access are asked again)
 - ADR-0044 (the readers in the list of shared topics), ADR-0014 (the
