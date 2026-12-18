@@ -77,8 +77,9 @@ at each direct call).
   `redirect: "manual"` itself, with no spread or computed key after
   it. It refuses
   outright these other ways of reaching a fetch: behind `!`, `as`,
-  `satisfies` or a type assertion, through a computed key, `call`,
-  `apply`, `bind` or `Reflect`, and as part of a callee that is
+  `satisfies` or a type assertion, through a computed key on a fetch
+  or one that names a fetch, `call`, `apply`, `bind` or `Reflect`,
+  and as part of a callee that is
   neither a name, a member, a call nor a function written in place
   (`??`, `||`, `?:`, `await`, a comma). A call through
   `noRedirect(…)` is not a call of a fetch by its name, and neither is
@@ -106,6 +107,7 @@ at each direct call).
 - Bad: the rule knows a `fetch` only by its name and refuses only the
   ways listed above. A `fetch` under another name
   (`const get = fetchFn; get(url)`, `const { fetch: get } = session`),
+  one reached through a key held in a variable (`globalThis[key](url)`),
   one put in an array or object and called from there
   (`[fetchFn][0](url)`, `({ f: fetchFn }).f(url)`), one reached
   through `Function.prototype.call.call` or passed on as a callback

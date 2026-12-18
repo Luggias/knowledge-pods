@@ -347,7 +347,8 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   fetch repeats a redirected request at the target, signed in, when
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
-  Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+  Lukas and Amelia on 2026-11-24 (#136): ADR-0048; `remove` and
+  `aclAddress`, as Solid access in `core`: ADR-0061.
 - `noRedirect(fetch)` in `core` returns a fetch that sends every
   request with `redirect: "manual"`, whatever the caller asks. Outside
   Solid access in `core` (`solid.ts`), the source of a package under
