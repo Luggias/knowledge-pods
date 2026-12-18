@@ -84,9 +84,10 @@ lets items that nobody held back reach a later reader unseen.
 - A first reader whose topic's ACL grants others (the rules above, not
   ADR-0054's definition, make it one) and whose review stops before its
   ACL write is an addition not finished, not a review not finished:
-  `kp share cancel` does not end it, since that would take a topic that
-  others read off the list, and `kp share remove` for that contact is
-  its no (specification 1.5).
+  `kp share cancel` does not end it, since it ends only a review not
+  finished (ADR-0054) and would take a topic that others read off the
+  list, and `kp share remove` for that contact is its no (specification
+  1.5).
 - The ACL of a first reader is written only after every item the
   review listed is decided: released, or moved to `/memory/private/`
   as declined.
@@ -224,7 +225,9 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   under both rules, no item that meets a rule and is not released stays
   readable, within the Limits below.
 - Bad: one more write of the list of shared topics, and one more pass
-  over the items for their source addresses, on every completion.
+  over the items for their source addresses, on every completion, and
+  on every run for a grant whose ACL grants only some of its addresses,
+  until the owner runs `kp share add`.
 - Bad: on a healthy topic, a hand edit of its ACL, or a later reader's
   addition that stopped before its ACL write, makes the review run
   for a later reader; it finds nothing to ask, but it lists and reads
@@ -313,6 +316,9 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 - Bad: what the review again did on the side, putting the topic back on
   the list and removing source addresses, must now be stated as steps
   of the completion, or it is lost.
+- Bad: those steps cost a write of the list and a pass over the items
+  on every completion, and on every run for a grant whose ACL grants
+  only some of its addresses, until `kp share add`.
 
 ### Option 2: Keep ADR-0054's review again
 
