@@ -146,6 +146,38 @@ test("the rule covers the source of every package, in core all but solid.ts, and
   expect(await guarded("packages/owner-tool/src/share.test.ts")).toBe(false);
 });
 
+const packages = new URL("../packages/", import.meta.url);
+
+// Every source file of every package, tests left out, relative to
+// packages/.
+function sources(): string[] {
+  return readdirSync(packages, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) =>
+      readdirSync(new URL(`${entry.name}/src/`, packages), {
+        recursive: true,
+        encoding: "utf8",
+      }).map((path) => `${entry.name}/src/${path}`),
+    )
+    .filter((path) => /\.[mc]?tsx?$/.test(path))
+    .filter((path) => !/\.test\.[mc]?tsx?$/.test(path));
+}
+
+test("every source file but core's solid.ts gets the rule, not a rule put in its place", async () => {
+  const files = sources();
+  expect(files.length).toBeGreaterThan(50);
+  const covered = await Promise.all(
+    files.map(async (path) =>
+      String(JSON.stringify(await ruleFor(`packages/${path}`))).includes(
+        "ADR-0061",
+      ),
+    ),
+  );
+  expect(files.map((path, i) => [path, covered[i]])).toEqual(
+    files.map((path) => [path, path !== "core/src/solid.ts"]),
+  );
+});
+
 // How many comments in `code` turn the rule off: a disable that names
 // it or names no rule at all, or inline configuration of it.
 function turnsOff(code: string): number {
@@ -163,21 +195,10 @@ function turnsOff(code: string): number {
 }
 
 test("the sign-in module's raw connection is the one place the rule is turned off", () => {
-  const packages = new URL("../packages/", import.meta.url);
-  const places = readdirSync(packages, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) =>
-      readdirSync(new URL(`${entry.name}/src/`, packages), {
-        recursive: true,
-        encoding: "utf8",
-      }).map((path) => `${entry.name}/src/${path}`),
-    )
-    .filter((path) => /\.[mc]?tsx?$/.test(path))
-    .filter((path) => !/\.test\.[mc]?tsx?$/.test(path))
-    .flatMap((path) =>
-      Array<string>(
-        turnsOff(readFileSync(new URL(path, packages), "utf8")),
-      ).fill(path),
-    );
+  const places = sources().flatMap((path) =>
+    Array<string>(turnsOff(readFileSync(new URL(path, packages), "utf8"))).fill(
+      path,
+    ),
+  );
   expect(places).toEqual(["signin/src/index.ts"]);
 });
