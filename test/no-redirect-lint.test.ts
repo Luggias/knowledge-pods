@@ -107,6 +107,16 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["(a || session.fetch).call(session, url);", true],
     ["(session?.fetch)?.call(session, url);", true],
     ["(a ?? b).length;", false],
+    // A fetch only handed on inside such an expression is no call of it.
+    ["(await read(fetchFn, url)).status;", false],
+    ["(await recall(input, { fetch: session.fetch })).items;", false],
+    ["(x ?? read(fetchFn, u)).then(f);", false],
+    ['(await fetchFn(url, { redirect: "manual" })).status;', false],
+    ["(await fetchFn(url)).status;", true],
+    ["(a ?? (b ?? fetchFn)).call(null, url);", true],
+    // A fetch used as the tag of a template is called too.
+    ["fetchFn`x`;", true],
+    ["session.fetch`x`;", true],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
@@ -143,7 +153,13 @@ test("the rule covers the source of every package, in core all but solid.ts, and
     ]);
   expect(await guarded("packages/core/src/grants.ts")).toBe(true);
   expect(await guarded("packages/core/src/solid.ts")).toBe(false);
-  expect(await guarded("packages/owner-tool/src/share.test.ts")).toBe(false);
+  // A test is read from the configuration only: linting it builds the
+  // whole test project, which takes minutes.
+  expect(
+    String(
+      JSON.stringify(await ruleFor("packages/owner-tool/src/share.test.ts")),
+    ),
+  ).not.toContain("ADR-0061");
 });
 
 const packages = new URL("../packages/", import.meta.url);

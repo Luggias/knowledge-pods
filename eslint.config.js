@@ -100,10 +100,18 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
     // A spread or a computed key after the flag can set it back.
     `${options}:has(> ${manual} ~ SpreadElement)`,
     `${options}:has(> ${manual} ~ Property[computed=true])`,
+    // A fetch as the tag of a template is called with no options.
+    `TaggedTemplateExpression[tag.${callee}=/fetch/i]`,
   ];
 });
 const anyFetch =
   ":matches(Identifier[name=/fetch/i], MemberExpression[property.name=/fetch/i], Literal[value=/fetch/i])";
+// A fetch held in `expression`: its direct operand, or one deeper that
+// is not only handed to a call or a property there, nor a member's name.
+const heldIn = (expression) => [
+  `${expression} > ${anyFetch}`,
+  `${expression} :not(CallExpression, NewExpression, TaggedTemplateExpression, Property, MemberExpression) > ${anyFetch}`,
+];
 const typeWrapper =
   ":matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)";
 const otherWay = [
@@ -120,14 +128,18 @@ const otherWay = [
   "MemberExpression[computed=true] > TemplateLiteral.property > TemplateElement[value.raw=/fetch/i]",
   // A member of anything but a name, a member or a call that holds a
   // fetch: call, apply, bind or a computed key on `??`, `?:`, a comma.
-  `MemberExpression > :not(Identifier, MemberExpression, CallExpression, ThisExpression, Super).object ${anyFetch}`,
+  ...heldIn(
+    "MemberExpression > :not(Identifier, MemberExpression, CallExpression, ThisExpression, Super).object",
+  ),
   // Anything inside Reflect that names a fetch.
   `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
   // A callee that is neither a name, a member, a call nor a function
   // written in place (`??`, `?:`, await, a comma, brackets around `?.`)
   // and holds a fetch. A function called where it is written is no
   // fetch, and the calls inside it are checked as any other.
-  `CallExpression > :not(Identifier, MemberExpression, CallExpression, ArrowFunctionExpression, FunctionExpression).callee ${anyFetch}`,
+  ...heldIn(
+    "CallExpression > :not(Identifier, MemberExpression, CallExpression, ArrowFunctionExpression, FunctionExpression).callee",
+  ),
 ];
 const noRedirectRule = [
   ...directCall.map((selector) => ({
