@@ -90,8 +90,10 @@ record.
   asking; then the review again from its step 1 (ADR-0014), which asks
   only about items not released yet, before the grant becomes
   `granted`. Where it cannot ask, it stops after that last step and
-  reports it as a review not finished. (Amended by ADR-0057: any run
-  completes such a grant without the review again.) "Any run" is the
+  reports it as a review not finished. (Amended by ADR-0057: a first
+  reader is any grant the owner tool cannot rule out; one whose ACL
+  grants the WebID and every agent is completed by any run without the
+  review again.) "Any run" is the
   comparison of ADR-0009 that every command changing access runs
   first, and `kp sync`. It completes every removal before anything
   else, never completes a grant the command itself removes, and no
@@ -143,13 +145,12 @@ record.
   `granted` of that topic to `adding`. Each is then an addition not
   finished, completed only as above, by `kp share add`, with the
   review before the first reader when the ACL grants nobody yet
-  (ADR-0009). A grant `removing` is not written back. The grant
-  directories are rewritten with the ACL. A topic's ACL counts as
-  missing when it is absent while the record holds a grant `granted`
-  or `removing` for it, and the topic is not being removed; a run
-  writes a missing ACL before it completes any grant. (Amended by
-  ADR-0057: the review runs where ADR-0057 makes such a grant a first
-  reader.)
+  (ADR-0009). (Amended by ADR-0057: with the review where ADR-0057
+  makes the grant a first reader.) A grant `removing` is not written
+  back. The grant directories are rewritten with the ACL. A topic's ACL
+  counts as missing when it is absent while the record holds a grant
+  `granted` or `removing` for it, and the topic is not being removed; a
+  run writes a missing ACL before it completes any grant.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
   (Amended by ADR-0057: only a review stopped before that write.)
