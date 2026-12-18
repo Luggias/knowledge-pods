@@ -127,7 +127,7 @@ Agents sign in with client credentials, never through a browser
 |---|---|---|---|
 | Harness | Memory server | MCP tools `remember(content)`, `recall(query, topics)`, `promote(item, target)`; MCP elicitation for questions to the user | ADR-0012, ADR-0015 |
 | App's page | App's server | HTTP on 127.0.0.1 with the token of this start; every action on memory and access an owner command of specification 1.5, besides the chat, the microphone and signing out | ADR-0063 |
-| App's server | Speech recognizer | HTTP to `speech.endpoint`, a recording in, its text out, no redirect followed | ADR-0066 |
+| App's server | Speech recognizer | HTTP to `speech.endpoint`, a recording in, its text out, no redirect followed | ADR-0066, ADR-0061 |
 | App's chat | Memory server | As a harness: MCP over stdio, the memory server a child process of the app; besides the tools, the request `knowledge-pods/agent` for the agent's WebID | ADR-0062, ADR-0022 |
 | App's chat | Chat model | OpenAI-compatible chat with tool calling; the documented one local; no redirect followed | ADR-0062, ADR-0061 |
 | Memory server | Solid server | HTTP with a token of an agent WebID; no redirect followed | ADR-0005, ADR-0008, ADR-0048, ADR-0061 |

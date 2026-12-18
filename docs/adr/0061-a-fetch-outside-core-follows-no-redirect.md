@@ -60,7 +60,7 @@ at each direct call).
 - `core` exports `noRedirect(fetch)`, which returns a `fetch` that
   sends every request with `redirect: "manual"`, whatever the caller
   asks.
-- Outside `core`, a package calls a `fetch` it holds only through
+- Outside Solid access in `core`, a package calls a `fetch` it holds only through
   `noRedirect(fetch)(…)`, or with `redirect: "manual"` written in the
   options object of the call. This holds in the source of every
   package under `packages/`, the sign-in module and the libraries
@@ -102,22 +102,24 @@ at each direct call).
 - Good: no package gains a dependency. The direct calls in the
   packages, those of `kp` and the owner tool to Solid servers and
   accounts and those of `memory` and the app to a model or the speech
-  recognizer (ADR-0056, ADR-0066), carry the flag already and are now
+  recognizer (ADR-0056, ADR-0062, ADR-0066), carry the flag already and are now
   checked.
 - Bad: the rule knows a `fetch` only by its name and refuses only the
   ways listed above. A `fetch` under another name
   (`const get = fetchFn; get(url)`, `const { fetch: get } = session`),
   one reached through a key held in a variable (`globalThis[key](url)`),
   one put in an array or object and called from there
-  (`[fetchFn][0](url)`, `({ f: fetchFn }).f(url)`), one reached
-  through `Function.prototype.call.call` or passed on as a callback
-  (`.then(fetchFn)`), one returned by a call (`makeFetch()(url)`,
-  `wrap(fetchFn)(url)`), and a `fetch` handed to a library outside
+  (`const fs = [fetchFn]; fs[0](url)`, `({ f: fetchFn }).f(url)`), one
+  reached through `Function.prototype.call.call` or passed on as a
+  callback (`.then(fetchFn)`), one returned by a call that takes a
+  fetch (`wrap(fetchFn)(url)`), and a `fetch` handed to a library outside
   this repository are not seen; they rely on the rules above and on
   review.
 - Bad: the rule fails closed rather than open. It also refuses a
   function that only has "fetch" in its name and sends no request
-  (`prefetch(…)`), a fetch behind `!` or `as` even with the flag, and
+  (`prefetch(…)`), a call of `Reflect` that only names a fetch
+  (`Reflect.has(options, "fetch")`), a fetch behind `!` or `as` even
+  with the flag, and
   the flag written as a string key or with `as const`; such code needs
   another name or the plain form.
 
@@ -203,8 +205,8 @@ at each direct call).
 - ADR-0048 (Solid access follows no redirect), given a rule; ADR-0027
   (packages and lint rules); ADR-0008 and ADR-0034 (the sign-in
   module and its `fetch`); ADR-0063 (the local app and its page);
-  ADR-0064 (the stand); ADR-0056 and ADR-0066 (the model and the
-  speech recognizer); ADR-0075 (pnpm)
+  ADR-0064 (the stand); ADR-0056, ADR-0062 and ADR-0066 (the models
+  and the speech recognizer); ADR-0075 (pnpm)
 - Issue #141 (the list of requests outside `core`, the options, the
   choice); issue #70 (the hosted server after an update)
 - Fetch standard, `redirect` mode:
