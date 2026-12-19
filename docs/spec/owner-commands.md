@@ -725,14 +725,16 @@ finished as an individual one is.
   holds another grant of the topic that is `granted` and that the ACL
   still grants: a contact's grant whose WebID the block for individual
   grants names ("A first reader", above), or a group grant whose block
-  the ACL holds, with or without members. A group grant already
+  the ACL holds and names at least one WebID: a group without members
+  reads nothing (the proposed ADR-0078). A group grant already
   `adding` when a run begins, whose block the ACL does not hold, is
   handled as a first reader, whatever the list says. A review that runs
   only for this reason and stops before its ACL write is an addition
   not finished, as for a contact: `kp share cancel` refuses it while
   the ACL grants others (`review-has-reader`). For `kp share cancel` and
-  `review-has-reader`, an ACL that holds a group block grants the topic
-  a reader, with or without members (ADR-0003, ADR-0044, Limits).
+  `review-has-reader`, a group block grants the topic a reader only
+  when it names a WebID; the block of a group without members, which
+  ADR-0003 keeps, grants no one (the proposed ADR-0078).
 - **Adding a member** (`kp group member add`). Refused, writing
   nothing, for an invalid group (`group-invalid`), for a contact the
   address book does not hold (`contact-unknown`) or with no confirmed
@@ -745,7 +747,15 @@ finished as an individual one is.
   group, for a grant `granted` or for one `adding` whose block the ACL
   holds, gets the same WebIDs, read back; (3) their grant directories
   are written; (4) the entries of those topics are written: where the
-  person has a contact grant, they leave the count. An addition that stopped
+  person has a contact grant, they leave the count. For every topic of
+  the group that no reader reads but through the group's block without
+  members, the person is the first reader (ADR-0009, "A change of
+  membership"; the proposed ADR-0078): for that topic, steps 2 to 4 of
+  the review run before step 2, the checks of its step 5 come before
+  that topic's block is written in step 2, and its step 6 follows, as
+  steps 3 to 5 of "Sharing a topic with a group" run them; a review
+  that stops leaves that topic's block without the person, an addition
+  not finished. An addition that stopped
   after step 1 is asked again by the next run, one change at a time
   ("Global rules"; ADR-0042): yes completes steps 2 to 4, no runs
   "Removing a member" for that person.
@@ -1208,6 +1218,11 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   groups; a mark in the group document). Until it is accepted, every
   rule of "How an entry is kept, for groups" that names a group grant
   is proposed, and task 5.6 is blocked by it.
+- **Confirmed** (Lukas, 2026-12-19, in the session on #139): a group
+  without members reads nothing, so the first member of a group that
+  is a topic's only reader runs the review before the first reader for
+  that topic (ADR-0009; recorded in the proposed ADR-0078; alternative,
+  not taken: the review only when the group gets the topic).
 - **Confirmed** (Lukas, 2026-12-19): a group rename has no pending
   record; the entry is written from the record, so a stop leaves the
   old name only until the next write of the list (alternative, not

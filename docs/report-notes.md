@@ -1161,6 +1161,10 @@ levels, worked out in ADR-0006:
   does not show the look yet (#272).
 - Group grants in the sharing record (ADR-0078, proposed; chosen by
   Lukas on 2026-12-19 while groups were specified for task 5.6, #139):
+  a group without members reads nothing, so its first member runs the
+  review before the first reader where the group is a topic's only
+  reader, as ADR-0009 says, rather than the owner releasing items
+  before anyone who will read them is known (Lukas, 2026-12-19);
   writing out the stop points of sharing a topic with a group showed
   that, with only the ACL recording which topics a group reads, a
   removal that stops before its ACL write leaves nothing that says it

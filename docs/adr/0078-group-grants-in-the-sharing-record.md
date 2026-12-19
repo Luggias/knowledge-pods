@@ -115,7 +115,11 @@ list of topics in the group document that ADR-0003 rejected.
   record holds another grant of the topic that is `granted` and that
   the ACL still grants: for a contact's grant, its WebID in the block
   for individual grants (ADR-0057); for a group's grant, the group's
-  block, with or without members. A group grant that is already
+  block naming at least one WebID. A group without members reads
+  nothing, so its block grants no one: a member added to a group is
+  the first reader of every topic of the group that no other reader
+  reads, and the review runs for that topic before the block gets the
+  member, as ADR-0009 says for a change of membership. A group grant that is already
   `adding` when a run begins and whose block the ACL does not hold yet
   is handled as a first reader, whatever the list says. A first
   reader's group grant whose ACL already holds the group's block is
@@ -240,6 +244,12 @@ open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/a
 - Bad: every run reads the record, every group document and every ACL
   to write the entries (ADR-0009 already reads them).
 - Bad: one more kind of grant in the record's logic for resuming.
+- Bad: a topic shared with a group without members has its review
+  when the group gets it and again when the first member joins; the
+  second asks only about items not released yet. (Weighed and not
+  taken: the review only when the group gets the topic, which asks one
+  question less but has the owner release items before anyone who
+  will read them is known.)
 
 ### Limits
 
@@ -253,8 +263,10 @@ open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/a
 - A missing ACL is written from the group document (ADR-0009), so a
   member whose addition stopped after the group document was written
   reads that topic without the yes ADR-0042 asks for when the addition
-  is asked again; the owner was shown what the member would read
-  before the addition started.
+  is asked again, and, where the group was the topic's only reader and
+  had no members, without the review before the first reader; the
+  owner was shown what the member would read before the addition
+  started.
 
 ## Pros and cons of the options
 
