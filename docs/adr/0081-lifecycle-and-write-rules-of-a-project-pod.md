@@ -190,7 +190,10 @@ Write rules:
   vouches for the author, or only items written under the person's own
   WebID counting for a withdrawal (#10).
 - How a reader maps an agent to its person, when members may not read
-  the member list (ADR-0079, Open points) (#10).
+  the member list (ADR-0079, Open points), including after the author
+  has left, when nothing in the Project Pod lists their WebIDs any
+  more; until then a withdrawal made before leaving may stop counting
+  (#10).
 - With which tool and under which WebID a withdrawal is written: the
   owner tool under the person's own WebID, as ADR-0016 has it for a
   personal Pod, or also the memory server (#10).
