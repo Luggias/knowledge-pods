@@ -64,7 +64,7 @@ read_when:
 | The servers of the reader's contacts, or many contacts, take up the memory or the time of the reader's memory server | What `recall` reads from a Pod of someone else is bounded (specification 1.4: among them 10 seconds, 1000 items per container, 1,000,000 bytes per answer and 10,000,000 per Pod), and a source list holds at most 20 entries: one with more is unusable as a whole, and no Pod of it is read. One call may still read about 200 MB, all at once (report notes, limitations) | Our code (`memory`) | Specifications 1.2 and 1.4 (#97) |
 | A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |
 | A copy of another owner's memory outlives a revocation | Nothing is kept between requests | Our code | ADR-0017 |
-| Group membership becomes public | Group documents readable by the owner only; groups written out in ACLs | Solid server | ADR-0003 |
+| Group membership becomes public | A personal group's document readable by the owner only; a shared group's by its owners, the owners of its Pod and the people they granted it to; groups written out in ACLs | Solid server | ADR-0003, ADR-0079 |
 | Others learn which roles a person has | Role views per contact; profile names the default agent only | Solid server | ADR-0007 |
 | A contact sends a message in the name of another | One inbox container per contact | Solid server | ADR-0018 |
 | A sender changes a message already in the inbox, or a team member adds to another's item | `acl:Append` on the container only, never inherited | Solid server | ADR-0018, ADR-0001 |
@@ -127,7 +127,11 @@ These are accepted limits. Each is stated in the ADR named.
 | A hook that answers the question by itself (`Elicitation`) or rewrites a person's real answer before it reaches the server (`ElicitationResult`), in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Its `accept` releases an item without a person, in every topic, also in a topic in `always_ask`, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. An agent with a shell can also run `kp item release` or `kp item keep-private` with the person's credentials (ADR-0031), so it can release an item or decline it for good, and write an item into a topic in `always_ask`, or mark a waiting item declined, directly with its own credentials file, past the memory server (ADR-0005) | ADR-0058 |
 | A misled model that asks again after a no in the conversation | The item keeps waiting, so the model can `promote` it or `remember` its content again as often as it likes; it is released once a tired person answers "release". The person sees every question | ADR-0058 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
-| The host of a Project Pod; an owner who removes the other owners or deletes every item and container | WAC has no joint decision; owners are few and named | ADR-0001, ADR-0079 |
+| The host of a Project Pod; an owner who removes the other owners or deletes every item and container | WAC has no joint decision; only owners hold `acl:Control`, fewer people than under ADR-0001, accepted for a small team whose managers trust each other | ADR-0001, ADR-0079 |
+| A removal from a Project Pod that stops half-way | The removed owner, member or group keeps the rights they held, `acl:Control` included, on the containers not yet rewritten; the next run does not reliably complete or show it | ADR-0079 |
+| A misled agent in the Project Pod | It holds `acl:Append` and can add a withdrawal of its own person's item; the Solid server does not stop it | ADR-0081 |
+| A withdrawn item in the Project Pod | Stays readable to every member until an owner deletes it | ADR-0081 |
+| A WebID the owners of a shared group list for a member | The review shows a new WebID, not whether it belongs to the person it is listed for | ADR-0080 |
 | The creator of a Project Pod | Holds the account's credentials; on Community Solid Server the account changes the Pod's owners and can sign in as its WebID | ADR-0081 |
 | A member removed from an organisation's group | Keeps reading each Project Pod until its owner tool runs, and a personal topic shared with the group until that owner runs the owner tool; without notice if the group's owners withdrew the read grant on the group document | ADR-0079, ADR-0080 |
 | Whoever shares with or owns a shared group | Learns its members; a read grant on a group document outlives its reason until the group's owners withdraw it | ADR-0079, ADR-0080 |
@@ -159,8 +163,8 @@ WAC has no notion of role; the role is an identity.
 
 | Enforced by | Rules |
 |---|---|
-| Solid server | Who reads a topic; which agent reads in which role; agents cannot change access; group membership private; sender of a message |
-| Our code | Hold-back rule; review before a grant; confirmation never from the model; replace, never overwrite; nothing kept between requests; outgoing messages from confirmed fields; the last owner of a Project Pod stays; a new member of a shared group reads only after a yes; replacing and withdrawing only one's own items in a Project Pod |
+| Solid server | Who reads a topic; which agent reads in which role; agents cannot change access; membership of personal groups private; sender of a message |
+| Our code | Hold-back rule; review before a grant; confirmation never from the model; replace, never overwrite; nothing kept between requests; outgoing messages from confirmed fields; the last owner of a Project Pod stays; a new member of a group of an organisation Pod reads only after a yes; replacing and withdrawing only one's own items in a Project Pod |
 | A model | Respecting `onwardSharing`; treating items of others as data |
 | A person | Every confirmation; every grant; deleting for good |
 

@@ -220,8 +220,12 @@ Shared groups:
 - A new WebID in a shared group's document, for a new member or a new
   agent of a member, counts as an addition.
 - Members of a shared group are written out as `acl:agent` lines into
-  the ACLs of the Project Pod, one block per group with a reference to
-  its group document, as ADR-0003 does for personal groups.
+  the ACLs of the Project Pod, with a reference to its group document,
+  as ADR-0003 does for personal groups: one block per group for a
+  reader; for a contributor, group or person, a block with `acl:Read`
+  inherited by the items and a block with `acl:Append` on the
+  container only, since one block grants all its modes to all its
+  targets (Rights in the Project Pod).
 - An addition to a group of an organisation Pod gives access in a
   Project Pod only once an owner of that Project Pod says yes in the
   owner tool (ADR-0042). Until then the owner tool shows it as an
@@ -253,7 +257,8 @@ Shared groups:
   Project Pod; the Project Pod's owners say yes to every addition.
 - Bad: with owners only there is no restricted manager: whoever may
   add a member can also remove the other owners or delete every item
-  and container. Acceptable for a small team whose managers trust each
+  and container. Acceptable for a small team whose managers trust
+  each
   other.
 - Bad: a person removed from a group of an organisation Pod keeps
   reading every Project Pod that has the group until an owner of that

@@ -181,10 +181,11 @@ Write rules:
   author and replaces or withdraws that person's item. The rules above
   hold against members who follow them, not against one who forges an
   author (Open points).
-- Deleting a withdrawal or a replacement also deletes the items it
-  names. A mistaken or forged withdrawal therefore cannot be undone by
-  deleting it, and a forged withdrawal or replacement steers what the
-  owner tool deletes (Open points, forged authorship).
+- Deleting a withdrawal also deletes the item it names, and deleting
+  an item in the middle of a chain its earlier versions. A mistaken or
+  forged withdrawal therefore cannot be undone by deleting it, and a
+  forged withdrawal, or a forged replacement in the middle of a chain,
+  steers what the owner tool deletes (Open points, forged authorship).
 - An agent holds `acl:Append` in the Project Pod, so a misled agent
   can add a withdrawal of its own person's item; the Solid server does
   not stop it (ADR-0016 keeps withdrawing with the owner tool; Open
@@ -306,8 +307,9 @@ Write rules:
 - Good: a delete for an emergency cannot bring private data back
   through an earlier version.
 - Bad: harmless earlier versions go too.
-- Bad: deleting a forged or mistaken withdrawal or replacement takes
-  the real item it names with it.
+- Bad: deleting a forged or mistaken withdrawal takes the real item it
+  names with it; deleting a forged replacement in the middle of a chain
+  takes the real earlier versions.
 
 ### Q7, Option 2: ask
 
@@ -337,6 +339,7 @@ these rules there:
 
 ## Links
 
+- Amends ADR-0016 (write rules in the Project Pod)
 - ADR-0001 (Project Pod, append-only), ADR-0003 (shared credentials
   rejected), ADR-0009 (owner tool), ADR-0011 and ADR-0030 (provenance),
   ADR-0016 (replace, never overwrite; withdraw and delete), ADR-0017

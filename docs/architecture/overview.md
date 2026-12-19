@@ -13,7 +13,8 @@ read_when:
 > ADR-0018 and ADR-0019 (contact agent,
 > invitation) are still proposed;
 > what rests on them can still change. The Project Pod's members,
-> owners and write rules follow ADR-0079 to ADR-0081, accepted. This
+> owners and write rules, and sharing from a personal Pod with a group
+> of an organisation Pod, follow ADR-0079 to ADR-0081, accepted. This
 > document decides nothing; every statement links to the ADR that does.
 
 Pods of Knowledge is a memory layer for LLM agents. Each person's memory
@@ -121,7 +122,7 @@ only through MCP (ADR-0028).
 | Default agent | All sessions of the person | Every memory server of the person | No | ADR-0005 |
 | Role agent | Sessions in one role | A memory server in that role | No | ADR-0005 |
 | Contact agent | Requests to and from others | The contact agent (after the prototype) | No | ADR-0018 |
-| Project Pod | The project | Nobody in daily work; only its creator holds the account's credentials, for setup and recovery (after the prototype) | No; its owners do, people only (on Community Solid Server also the owners the Pod's account lists) | ADR-0001, ADR-0079, ADR-0081 |
+| Project Pod | The project | Nobody in daily work; its creator, who alone holds the account's credentials, can (after the prototype) | Its owners, people only, hold it; on Community Solid Server also this WebID, as the owner the Pod's account lists by default | ADR-0001, ADR-0079, ADR-0081 |
 
 Agents sign in with client credentials, never through a browser
 (ADR-0008).

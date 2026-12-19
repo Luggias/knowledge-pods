@@ -63,7 +63,8 @@ Rules:
   person alike (ADR-0003).
 - The owner tool reads the default agent from the person's profile and
   the role agents from the role view the person showed to the owner
-  (ADR-0007). (Amended by ADR-0080: not for a member of a shared group.) An owner can therefore share in one role only if the
+  (ADR-0007). (Amended by ADR-0080: not for a member of a shared
+  group.) An owner can therefore share in one role only if the
   person has shown that role.
 - When no fitting role is shown, the owner shares in every role or
   asks the person for a role. In the prototype that request is made

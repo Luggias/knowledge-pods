@@ -894,7 +894,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["A reader reads a topic not shared with them", "ACL per topic", "solid", 3],
     ["A session in one role reads what was shared for another", "The grant names the role agent; the session has no credentials for it", "solid", 5],
     ["A misled model changes who reads what", "Agents hold no control; only the owner tool changes access", "solid", 9],
-    ["Group membership or a person's roles become public", "Private group documents; role views per contact", "solid", 7],
+    ["Group membership or a person's roles become public", "Private personal group documents, shared ones readable by their owners and grantees (ADR-0079); role views per contact", "solid", 7],
     ["A contact sends a message in another's name", "One inbox container per contact", "solid", 18],
     ["A sender changes a message already in the inbox", "Append on the container only, never inherited", "solid", 18],
     ["A model claims the user agreed", "No parameter for a confirmation; the answer comes from the person", "code", 15],
@@ -933,7 +933,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["Third parties an owner writes about", "Their own rules never apply; the owner is asked.", 14],
     ["Changes made with another Solid client", "They skip the owner tool's review.", 9],
     ["Anyone who copies an agent's secret", "It works until deleted, without control over access.", 8],
-    ["The host of a Project Pod; an owner who removes the others", "WAC has no joint decision; owners are few and named (ADR-0079).", 1],
+    ["The host of a Project Pod; an owner who removes the others", "WAC has no joint decision; only owners hold control (ADR-0079).", 1],
     ["A model that re-stores private content", "It can recall a private item and remember it as new.", 14],
     ["A group block deleted by hand", "Nothing is left to compare it with.", 9]
   ];

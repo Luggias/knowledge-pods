@@ -276,12 +276,15 @@ ADR-0042 and ADR-0044. It replaces these rules:
   name the owner did not give and that need not be unique; how two are
   told apart is an open point above.
 
-With Q3, Option 2 it also amends ADR-0044 ("the owner's agents learn
-group names, never members") and ADR-0079 (who reads a group
-document).
+An ADR that decides Q3 for Option 2 would also amend ADR-0044 ("the
+owner's agents learn group names, never members") and ADR-0079 (who
+reads a group document).
 
 ## Links
 
+- Amends ADR-0003 (group documents of another Pod), ADR-0006 (no choice
+  per member of a shared group), ADR-0042 (a no to a new member) and
+  ADR-0044 (names of shared groups)
 - ADR-0079 (shared groups, organisation Pods), ADR-0003 (group
   documents), ADR-0006 (roles per person), ADR-0009 (owner tool),
   ADR-0014 and ADR-0057 (review before the first reader), ADR-0018
