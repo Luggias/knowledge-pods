@@ -1,7 +1,7 @@
 ---
-summary: Anyone creates a Project Pod with the owner tool on a server the team chooses and becomes its first owner; nobody signs in as the project in daily work, and only the creator holds the account's credentials, for setup and recovery; a member's items stay when the member leaves; a member replaces and withdraws only their own items, each by a new item; contradicting items both stay and recall returns both, the newer first; only owners delete for good.
+summary: Anyone creates a Project Pod with the owner tool on a server the team chooses and becomes its first owner; nobody signs in as the project in daily work, and only the creator holds the account's credentials, for setup and recovery; a member's items stay when the member leaves; a member replaces and withdraws only their own items, each by a new item; contradicting items both stay and recall returns both, the newer first; only owners delete for good, an item in the middle of a chain with its earlier versions.
 read_when:
-  - Creating a Project Pod or an organisation Pod, or handling its credentials.
+  - Creating a Project Pod, or handling its credentials.
   - A member joins or leaves a Project Pod.
   - Writing, replacing, withdrawing or deleting items in a Project Pod, or reading contradicting items there.
 ---
@@ -73,10 +73,18 @@ Q6. How an item is taken back:
    owners delete for good
 2. Only owners withdraw or delete
 
+Q7. What happens to the earlier versions when an owner deletes an item
+in the middle of a chain in a Project Pod, where only their author can
+withdraw them:
+
+1. The owner tool deletes them as well
+2. The owner tool shows them and asks whether to delete them too
+
 ## Decision outcome
 
 Chosen: Option 1 for every question. The maintainer Lukas Kapferer
-chose these on 2026-12-19.
+chose these on 2026-12-19 and confirmed the rules below that follow
+from them.
 
 Lifecycle:
 
@@ -109,7 +117,11 @@ Write rules:
   anyone but the author has no effect. A withdrawn item is no longer
   returned by `recall`.
 - Only owners delete an item for good, through the owner tool, for
-  emergencies such as private data shared by mistake.
+  emergencies such as private data shared by mistake. When the item
+  stands in the middle of a chain, the owner tool deletes the earlier
+  versions as well, since they would become valid again and the owner
+  cannot withdraw them; when it is a withdrawal, it deletes the
+  withdrawn item with it, for the same reason.
 - Whether an item replaces or withdraws another is worked out when it
   is read, from the authors of both; the Solid server cannot check it,
   since `acl:Append` lets every contributor add any item.
@@ -139,12 +151,9 @@ Write rules:
 
 ### Limits
 
-- ADR-0016 lets the owner tool withdraw the earlier versions of an
-  item it deletes in the middle of a chain, since those would become
-  valid again. In a Project Pod an owner who is not their author
-  cannot withdraw them, and deleting a withdrawal makes the withdrawn
-  item valid again. An owner who deletes one item of a chain can thus
-  bring an earlier version back to every member (Open points).
+- Deleting an item in the middle of a chain also deletes the earlier
+  versions, harmless ones included; an owner who wants to keep one has
+  to ask its author to write it again.
 - The creator, holding the credentials of the Project Pod's account,
   can act outside every rule of ADR-0079 and this ADR, for example
   change the Pod's owners on the server or delete every item and
@@ -178,7 +187,7 @@ Write rules:
 - `recall` ranks by relevance (ADR-0036) and does not detect a
   contradiction; how "the newer first" combines with that ranking is
   open (Open points).
-- In the Project Pod a withdrawal cannot be changed; whether a mistaken
+- In the Project Pod a withdrawal cannot be edited; whether a mistaken
   one can be withdrawn in turn is open (Open points).
 
 ### Later steps
@@ -190,9 +199,6 @@ Write rules:
 
 ### Open points
 
-- What the owner tool does when an owner deletes an item in the middle
-  of a chain in a Project Pod, where withdrawing the earlier versions
-  has no effect: delete them as well, or ask (ADR-0016) (#10).
 - Whether the same rules hold for an organisation Pod: who creates it
   and who holds its credentials (#36).
 - Whether the user can have an item withdrawn from the conversation,
@@ -290,11 +296,26 @@ Write rules:
 - Good: one kind of person changes what is valid.
 - Bad: an author depends on an owner to take back their own mistake.
 
+### Q7, Option 1: delete them as well (chosen)
+
+- Good: a delete for an emergency cannot bring private data back
+  through an earlier version.
+- Bad: harmless earlier versions go too.
+
+### Q7, Option 2: ask
+
+- Good: the owner keeps what is harmless.
+- Bad: one more question in an emergency; an owner who keeps the wrong
+  version brings the data back.
+
 ## Amended rules
 
 On acceptance this ADR amends ADR-0016 for the Project Pod. It replaces
 these rules there:
 
+- "The owner tool therefore shows the chain; by default it deletes the
+  earlier versions as well, and otherwise it withdraws them." Now, in
+  a Project Pod: it always deletes them (Write rules).
 - "Withdrawing marks an item as no longer valid (`invalidatedAt`) and
   leaves it where it is. It changes no content. The owner does it in
   the owner tool." Now, in a Project Pod: the author withdraws an item
@@ -310,5 +331,6 @@ these rules there:
 - ADR-0001 (Project Pod, append-only), ADR-0003 (shared credentials
   rejected), ADR-0009 (owner tool), ADR-0011 and ADR-0030 (provenance),
   ADR-0016 (replace, never overwrite; withdraw and delete), ADR-0017
-  (retrieval), ADR-0036 (ranking in `recall`), ADR-0079 (members and owners)
+  (retrieval), ADR-0036 (ranking in `recall`), ADR-0079 (members and
+  owners)
 - Issues #36 (lifecycle of the Project Pod), #10 (write rules)

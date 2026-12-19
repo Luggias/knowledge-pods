@@ -72,7 +72,8 @@ personal Pod:
 Chosen: a personal Pod may share with a shared group, its members
 written out (Q1, Option 2), and the owner is asked before a new member
 reads (Q2, Option 1). The maintainer Lukas Kapferer chose these on
-2026-12-19. Q3 is open (Open points).
+2026-12-19 and confirmed the rules below that follow from them. Q3
+is open (Open points).
 
 - An owner may give a topic to a group of an organisation Pod as a
   reader, next to personal groups and individual people, once that
@@ -123,13 +124,12 @@ reads (Q2, Option 1). The maintainer Lukas Kapferer chose these on
 
 ### Limits
 
-- If the group's owners withdraw the owner's
-  `acl:Read` on the group document, the owner tool no longer sees
-  removals, and removed members keep reading the topic without notice
-  (Open points).
-- The owner trusts the group's owners to list the
-  right WebIDs for each member: the review shows a new WebID, not
-  whether it really belongs to the person it is listed for.
+- If the group's owners withdraw the owner's `acl:Read` on the group
+  document, the owner tool no longer sees removals, and removed members
+  keep reading the topic without notice (Open points).
+- The owner trusts the group's owners to list the right WebIDs for each
+  member: the review shows a new WebID, not whether it really belongs
+  to the person it is listed for.
 
 ### Later steps
 
@@ -285,5 +285,5 @@ document).
   (inbox), ADR-0042 (a change that gives access is asked again),
   ADR-0044 (the question names reading groups), ADR-0054 (sharing
   record), ADR-0078 (group grants in the sharing record; proposed,
-  branch docs/personal-groups-spec), ADR-0079 (shared groups)
+  branch docs/personal-groups-spec)
 - Issues #36, #139

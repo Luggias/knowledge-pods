@@ -17,7 +17,8 @@ Terms are in alphabetical order.
 | Agent | Software that acts for a person under a WebID of its own. Here: the default agent, the role agents and the contact agent of a user | ADR-0005 |
 | App | The owner tool's local app with the product's chat, started by `kp app`: a server of ours on 127.0.0.1 that signs in as the person and starts the memory server for the chat; the page in the browser holds no Solid token | ADR-0062, ADR-0063 |
 | App folder | The folder `/knowledge-pods/` in a Pod that holds everything the framework keeps there, grouped by who may read it. Paths such as `/memory/` are relative to it | ADR-0035 |
-| Author (of a change) | The person responsible for a change to the repository, who has reviewed it, also when an agent wrote it; never an agent. Not the author of an item, which is an agent (ADR-0007, ADR-0030); in a Project Pod's write rules, the person that agent acts for (ADR-0081, proposed) | `AGENTS.md` section 3 |
+| Author (of a change) | The person responsible for a change to the repository, who has reviewed it, also when an agent wrote it; never an agent. Not the author of an item, which is an agent (ADR-0007, ADR-0030); see Author (of an item) | `AGENTS.md` section 3 |
+| Author (of an item) | In a Project Pod's write rules, the person whose agent or own WebID wrote an item; the item itself names the agent (ADR-0007, ADR-0030). Proposed | ADR-0081 |
 | Chat | The app's harness: a loop in which a model chooses the memory server's tools; it reaches memory only through the memory server over MCP and keeps nothing beyond the open window | ADR-0062 |
 | Chat context | A named set of the owner's topics, such as "Founder at Merrin" or "Private", that a session of the memory server works in, set by the app's chat or a harness when the session starts: it recalls from and remembers into those topics only. Kept in the owner's Pod. Applies the idea of contextual integrity to the chat; not to be confused with context boundaries. Proposed | ADR-0071 |
 | Contact agent | The agent that exchanges requests with other users' contact agents through the inbox. Reads no memory; only proposes. After the prototype | ADR-0018 |
@@ -31,7 +32,7 @@ Terms are in alphabetical order.
 | Item | One memory item: one JSON-LD resource with natural-language content and metadata | ADR-0011 |
 | List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |
 | Maintainer | A person listed for `*` in `.github/CODEOWNERS` on `main`; maintainers decide, accept ADRs and merge. Not the owner of a Pod | `AGENTS.md` section 3 |
-| Membership level | What a member of a Project Pod may do there: owner, contributor or reader; there is no admin level. Owners are people; a shared group is a contributor or a reader. Not a role (ADR-0005). In German "Verwaltungsrecht"; the English term is not decided yet. Proposed | ADR-0079 |
+| Membership level | What a member of a Project Pod may do there: owner, contributor or reader; there is no admin level. Owners are people; a shared group is a contributor or a reader. Not a role (ADR-0005). In German "Verwaltungsrecht". Proposed | ADR-0079 |
 | Memory type | The CoALA kind of an item: semantic (a fact), episodic (an event at a time, only ever added) or procedural (a rule the agent follows, in effect only once the owner confirmed it) | ADR-0011, ADR-0029 |
 | Memory server | Our MCP server. Runs once per session of a harness, acts for one user, signs in as that user's agents | ADR-0005, ADR-0012 |
 | Organisation Pod | A Pod of its own that holds shared groups reused by several Project Pods, and no memory; managed by its owners. After the prototype. Proposed | ADR-0079 |

@@ -1184,7 +1184,11 @@ levels, worked out in ADR-0006:
   admin level; a personal Pod may share with a shared group of an
   organisation Pod, the owner
   asked before each new member reads; the German term
-  "Verwaltungsrecht". The dialog answers stay as considered options.
+  "Verwaltungsrecht", with "membership level" in English. For the
+  personal Pod the agent had recommended No; Lukas chose to share. The
+  dialog answers stay as considered options. Deleting an item in the
+  middle of a chain in a Project Pod deletes its earlier versions too,
+  since only their author could withdraw them.
   The clean admin level, the recommended later step, worth a
   sentence: admins write only group documents that the server reads
   through `acl:agentGroup`, under ADR-0003's condition. Not taken by
