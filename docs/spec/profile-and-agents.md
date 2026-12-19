@@ -16,8 +16,9 @@ Rests on: ADR-0005 (agents and roles), ADR-0007 (profile and role
 views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
 agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
-ADR-0034 (the `signin` package) and ADR-0035 (the app folder), all
-accepted.
+ADR-0034 (the `signin` package), ADR-0035 (the app folder),
+ADR-0048 (Solid access follows no redirect) and ADR-0061 (a fetch
+outside `core`), all accepted.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -339,13 +340,28 @@ Node-only package `signin` that `memory-server` and `cli` depend on
   scheme is not checked. Text from the server in an error message
   loses its control characters.
 - No redirect is followed, neither by the signed-in fetch nor by Solid
-  access in `core` (`read`, `write`, `list`); a 3xx answer is returned
+  access in `core` (`read`, `write`, `remove`, `list`,
+  `aclAddress`); a 3xx answer is returned
   as it is, and `core` reports it as the refusal `failed` (in a
   browser, which hides the redirect, with `httpStatus` 0). Inrupt's
   fetch repeats a redirected request at the target, signed in, when
   the target answers 401 or 403, so a foreign server could otherwise
   send the agent to read or overwrite the user's own Pod. Decided by
-  Lukas and Amelia on 2026-11-24 (#136): ADR-0048.
+  Lukas and Amelia on 2026-11-24 (#136): ADR-0048; `remove` and
+  `aclAddress`, as Solid access in `core`: ADR-0048, on which
+  ADR-0061 relies (Limits).
+- `noRedirect(fetch)` in `core` returns a fetch that sends every
+  request with `redirect: "manual"`, whatever the caller asks. Outside
+  Solid access in `core` (`solid.ts`), the source of a package under
+  `packages/`, its tests and the app's page aside, calls a fetch only
+  through it or with `redirect: "manual"` in the options object of the
+  call, and wraps a fetch with it before handing it to a library
+  outside this repository; a lint rule refuses any other direct call
+  of a fetch it knows by name, and the other ways of reaching one that
+  ADR-0061 lists, except on the line where the sign-in module creates
+  its raw connection, which leaves the module only inside the
+  connection that sets the flag (ADR-0061). The app's page and the
+  stand are left out of both, among the Limits ADR-0061 names (#141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body
