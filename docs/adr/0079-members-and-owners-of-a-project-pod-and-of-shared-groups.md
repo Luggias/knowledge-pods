@@ -382,8 +382,8 @@ running is available to the team (#23).
 - How a lost container ACL of a Project Pod is rebuilt: from the root
   ACL's members and levels, or from a record of its own; and whether a
   group block is written in full from its group document (ADR-0009),
-  which would let members of an organisation's group read whose
-  addition still awaits an owner's yes (#36).
+  which would let members of an organisation's group whose addition
+  still awaits an owner's yes read the Project Pod (#36).
 - Whether owners hold `acl:Write` permanently or only for a delete for
   good (#36).
 - Where a Project Pod keeps a stopped change of a member or a group,
