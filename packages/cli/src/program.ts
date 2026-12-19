@@ -27,7 +27,9 @@ import {
   printable,
   readIssuer,
   type Decision,
+  type ReleasedItem,
   type ReviewItem,
+  type SecondLook,
   setClassification,
   setUpPod,
   type Account,
@@ -998,15 +1000,15 @@ async function contactListCommand(
 // The review before the first reader in a terminal (ADR-0014): the
 // items listed, then one answer for all of them, and else item by item,
 // with "release all the rest" (decided by Lukas and Amelia, 2026-11-29).
+// `reader` names every reader of the topic (specification 1.5, step 1).
 async function askDecisions(
   deps: Deps,
   items: ReviewItem[],
   reader: string,
 ): Promise<Record<string, Decision>> {
-  const short = (i: ReviewItem) => printable(i.content).slice(0, 80);
   deps.err(
     [
-      `${items.length.toString()} items need your decision before ${reader} reads:`,
+      `${items.length === 1 ? "1 item needs" : `${items.length.toString()} items need`} your decision before ${reader} ${reader.includes(" and ") ? "read" : "reads"}:`,
       ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
     ].join("\n"),
   );
@@ -1041,6 +1043,32 @@ async function askDecisions(
     decisions[i.identifier] = answer === "r" ? "release" : "keep-private";
   }
   return decisions;
+}
+
+const short = (i: ReleasedItem) => printable(i.content).slice(0, 80);
+
+// The second look in a terminal (specification 1.5, "A review that
+// stopped"), at items the owner tool listed: "stays released" or "keep
+// private" for each; an empty answer leaves the item released.
+async function askSecondLook(
+  deps: Deps,
+  items: ReleasedItem[],
+): Promise<Record<string, SecondLook>> {
+  const answers: Record<string, SecondLook> = {};
+  for (const i of items) {
+    let answer = "x";
+    while (!["", "s", "k"].includes(answer))
+      answer = (
+        await deps.ask(
+          `${i.identifier}: [s]tays released, [k]eep private? `,
+          false,
+        )
+      )
+        .trim()
+        .toLowerCase();
+    answers[i.identifier] = answer === "k" ? "keep-private" : "stays-released";
+  }
+  return answers;
 }
 
 // kp config show (specification 1.5): every start value, its source,
@@ -1719,7 +1747,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
                 : {}),
             },
             deps.interactive
-              ? (items) => askDecisions(deps, items, String(options.contact))
+              ? (items, readers) => askDecisions(deps, items, readers)
+              : undefined,
+            deps.interactive
+              ? (items) => askSecondLook(deps, items)
               : undefined,
           ),
         ),

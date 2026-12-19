@@ -1134,6 +1134,31 @@ levels, worked out in ADR-0006:
   ADR-0049, ADR-0050 and ADR-0051, and the rules that ADR-0062,
   ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
   ADR-0028 and ADR-0039 carry a note.
+- A second look owed is marked in the sharing record (ADR-0077,
+  accepted 2026-12-19 by Lukas):
+  agent reviews of #219 found
+  that a run stopping after the owner answered keep private on the
+  second look (specification 1.5) left nothing that recorded the
+  answer, so the next run granted the new reader an item the owner had
+  declined for them. A first fix took the reader's grant out of the
+  record again on such a stop; the next review round showed it broke
+  ADR-0054 and missed an item that meets no rule and the case where the
+  earlier reader's review finished in between. The lesson for the
+  report: only a mark written before the owner is asked survives every
+  stop; anything written after the answer can be the write that stops.
+  Round 4 then showed that the mark alone was not enough: a next run
+  without a terminal (the app, a script, an agent) cannot ask, and a
+  run for the earlier reader offers no look, so both granted an item
+  the owner had declined. Lukas chose (2026-12-18) to record the keep
+  private answers in the sharing record before anything moves, so that
+  every later addition or removal of the topic moves them first.
+  Weighed and rejected: the mark alone, the grant out of the record,
+  the declined copy as the mark (finishing only half-done moves), only
+  the error message or only documenting the limit, asking before the
+  entry, and stopping every run without a terminal. Limits: the mark
+  and the answers protect only while the ACL does not grant the
+  contact; a stop at the write of the answers records nothing; the app
+  does not show the look yet (#272).
 
 ## Rejected alternatives worth a sentence
 

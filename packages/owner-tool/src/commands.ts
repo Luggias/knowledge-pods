@@ -68,7 +68,9 @@ import {
   shareRemove,
   topicHasReader,
   type Decision,
+  type ReleasedItem,
   type ReviewItem,
+  type SecondLook,
   type ShareStop,
   type StoppedDone,
 } from "./share.js";
@@ -710,6 +712,36 @@ const failedMessages: Record<string, string> = {
 };
 
 function stopError(stop: ShareStop, retry?: string): CommandError {
+  const error = stopErrorOf(stop, retry);
+  const extra = {
+    ...error.extra,
+    ...(stop.stayReleased === undefined
+      ? {}
+      : { stayReleased: stop.stayReleased }),
+  };
+  // The second look stopped after the owner's answers (specification
+  // 1.5): the items not kept private yet. Recorded, they move with the
+  // next addition of the topic or the removal of this grant (ADR-0077);
+  // not recorded, the grant still owes the look, which only a terminal
+  // asks.
+  const left = stop.notKeptPrivate ?? [];
+  if (left.length === 0)
+    return stop.stayReleased === undefined
+      ? error
+      : new CommandError(error.code, error.message, error.exit, extra);
+  const ids = left.join(", ");
+  const next = stop.reason.startsWith("withdraw-failed")
+    ? `The contact may read ${ids} now: kp item keep-private <id> moves each at once.`
+    : stop.recorded === true
+      ? `Your keep private for ${ids} is recorded: the next kp share add of this topic, or kp share remove of this contact, moves them before anyone else is given it, or kp item keep-private <id> moves each now.`
+      : `Your keep private for ${ids} could not be recorded: kp item keep-private <id> declines each now, or kp share add for the same contact in a terminal asks again.`;
+  return new CommandError(error.code, `${error.message} ${next}`, error.exit, {
+    ...extra,
+    notKeptPrivate: left,
+  });
+}
+
+function stopErrorOf(stop: ShareStop, retry?: string): CommandError {
   const reason = stop.reason.split(" ")[0] ?? stop.reason;
   // A missing topic list or list of shared topics: kp init did not
   // finish, though /knowledge-pods/ may be there.
@@ -1386,17 +1418,63 @@ export async function contactRemoveCommand(
   return { result: { status: "removed", handle }, exit: 0 };
 }
 
+// Readers as a person says them: "amelia", "amelia and bob",
+// "amelia, bob and carol".
+const spoken = (names: string[]) =>
+  names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+
+// The second look of a review continued with another reader
+// (specification 1.5, "A review that stopped"): the items released while
+// the review named others (or, when those are not known, before it named
+// every reader), then in a terminal "stays released" or "keep private"
+// for each. Without a terminal the items are named and the run goes on.
+async function secondLook(
+  ctx: OwnerCommandContext,
+  items: ReleasedItem[],
+  readers: string,
+  known: boolean,
+  recheck:
+    | ((items: ReleasedItem[]) => Promise<Record<string, SecondLook>>)
+    | undefined,
+): Promise<Record<string, SecondLook>> {
+  const count =
+    items.length === 1 ? "1 item was" : `${items.length.toString()} items were`;
+  ctx.report(
+    [
+      `${count} released ${known ? "while" : "before"} the review named ${readers}:`,
+      ...items.map(
+        (i) =>
+          `  ${i.identifier}  [${i.sensitivity}]  ${printable(i.content).slice(0, 80)}`,
+      ),
+      ...(recheck === undefined
+        ? ["They stay released; kp item keep-private <id> declines one."]
+        : []),
+    ].join("\n"),
+  );
+  return recheck === undefined ? {} : recheck(items);
+}
+
 /**
  * `kp share add <topic> --contact <handle> --every-role` (specification
  * 1.5, "Sharing"): any run first, then the addition. The review before
- * the first reader is asked through `decide`; without it, the items
- * that need a decision are returned as `decision-needed`.
+ * the first reader is asked through `decide`, with every reader of the
+ * topic as a person says them (specification 1.5, step 1); without it,
+ * the items that need a decision are returned as `decision-needed`. The
+ * second look of a review continued with another reader (specification
+ * 1.5, "A review that stopped") lists its items and asks each through
+ * `recheck`; without it, they are named and keep their release.
  */
 export async function shareAddCommand(
   ctx: OwnerCommandContext,
   topic: string,
   options: { contact: string; everyRole: boolean; role?: string },
-  decide?: (items: ReviewItem[]) => Promise<Record<string, Decision>>,
+  decide?: (
+    items: ReviewItem[],
+    readers: string,
+  ) => Promise<Record<string, Decision>>,
+  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>,
 ): Promise<CommandResult> {
   if (options.role !== undefined)
     throw new CommandError(
@@ -1415,6 +1493,7 @@ export async function shareAddCommand(
       "no-default-agent",
       `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
     );
+  const handles = await handlesOf(ctx);
   reportAnyRun(
     ctx,
     await completeStopped(ctx.fetch, {
@@ -1422,23 +1501,47 @@ export async function shareAddCommand(
       owner: ctx.owner,
       except: [{ topic, person: contact.person }],
     }),
-    await handlesOf(ctx),
+    handles,
   );
   await completeRenames(ctx);
   await refusePendingRename(ctx, topic);
+  // Readers by handle, in the order of their handles; the contact by
+  // the handle given here.
+  const named = (webIds: string[]) =>
+    spoken(
+      webIds
+        .map((w) =>
+          w === contact.person
+            ? options.contact
+            : (handles.get(w) ?? printable(w)),
+        )
+        .sort(),
+    );
   const added = await shareAdd(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
     topic,
     contact,
-    ...(decide !== undefined ? { decide } : {}),
+    recheck: (items, readers, known) =>
+      secondLook(ctx, items, named(readers), known, recheck),
+    ...(decide !== undefined
+      ? {
+          decide: (items: ReviewItem[], readers: string[]) =>
+            decide(items, named(readers)),
+        }
+      : {}),
   });
   if (added.status === "decision-needed")
     throw new CommandError(
       "decision-needed",
       `${added.items.length.toString()} items need your decision: ${added.items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp share add again.`,
       2,
-      { items: added.items },
+      {
+        items: added.items,
+        ...(added.stayReleased === undefined
+          ? {}
+          : { stayReleased: added.stayReleased }),
+      },
     );
   if (added.status === "stopped")
     throw stopError(
@@ -1455,6 +1558,9 @@ export async function shareAddCommand(
       released: added.released,
       keptPrivate: added.keptPrivate,
       movedAway: added.movedAway,
+      ...(added.stayReleased === undefined
+        ? {}
+        : { stayReleased: added.stayReleased }),
     },
     exit: 0,
   };

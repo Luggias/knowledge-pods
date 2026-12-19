@@ -8,7 +8,7 @@ read_when:
 
 # 0054. A sharing record for individual grants
 
-- Status: accepted, amended by ADR-0057
+- Status: accepted, amended by ADR-0057 and ADR-0077
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #176 (decision), #139
@@ -64,7 +64,8 @@ record.
   readable by the owner only. It holds one grant per topic and
   contact: the contact's WebID, every agent of theirs the topic's ACL
   grants or is about to grant, and the state `adding`, `granted` or
-  `removing`. Only the owner tool writes it, with conditional writes;
+  `removing`. (Amended by ADR-0077: also the mark "second look owed"
+  and the keep private answers of that look.) Only the owner tool writes it, with conditional writes;
   no agent reads it. Its format is specification 1.2.
 - As long as a topic has no group block (groups come with task 5.6),
   its entry in the list of shared topics counts the topic's grants, in
@@ -104,7 +105,8 @@ record.
 - Cancelling a review not finished, also one stopped before the topic
   was entered in the list, removes the topic's grants in state
   `adding` from the record, and completes those in state `removing`,
-  before it takes the topic off the list.
+  before it takes the topic off the list. (Amended by ADR-0077: a
+  grant leaves once its keep private answers have moved.)
 - A removal removes from every block of the topic's ACL that is not a
   group block the contact's WebID and every agent of theirs: those of the grant, the
   default agent of the address book, and any agent the check of
@@ -116,7 +118,8 @@ record.
   removal sets the entry to the record's count less this grant, or
   takes the topic off the list when no grant is left and its ACL grants
   nobody but the owner and the owner's agents, and only then the grant
-  leaves the record. The entry is thus the last write of the list in
+  leaves the record (amended by ADR-0077: after its keep private
+  answers have moved). The entry is thus the last write of the list in
   a removal, as ADR-0044's invariant 1 asks; the record is not the
   list, and clearing the grant from it after that changes no entry. So
   a removal stopped at any step still has its grant `removing`, and any
@@ -297,6 +300,8 @@ and each replaced rule there has a one-line note pointing here
 
 - Amended by ADR-0057 (a first reader in doubt, completed without
   asking again)
+- Amended by ADR-0077 (the second look owed, and its keep private
+  answers, in the sharing record)
 - Amends ADR-0009 (the owner tool is the only writer of access) and
   ADR-0042 (unfinished changes that give access are asked again)
 - ADR-0044 (the readers in the list of shared topics), ADR-0014 (the

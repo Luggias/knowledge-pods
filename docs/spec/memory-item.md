@@ -520,6 +520,7 @@ every term of the vocabulary findable in one place.
 | `kp:grantedContainer` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 | `kp:source`, `kp:sourceOwner`, `kp:sourcePod` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0055) | The source list |
 | `kp:sourceHandle` | Pod layout and documents (`pod-layout.md`, "The source list"; ADR-0073, proposed) | The handle the reader gave the person of an entry |
+| `kp:secondLookOwed`, `kp:keepPrivate` | Pod layout and documents (`pod-layout.md`, "The sharing record"; ADR-0077) | The second look a grant owes, and the keep private answers on it not moved yet |
 | `kp:roleAgent` | Pod layout and documents (`pod-layout.md`, PR #84) | See there |
 
 `kp:` is the default namespace above. The file names become links once
