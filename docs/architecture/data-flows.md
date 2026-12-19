@@ -52,10 +52,13 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029; ADR-0074
 6. Memory server (agent): writes the item; with `supersedes` if it
    replaces one.
 7. If the item waits and the client supports elicitation: the memory
-   server asks the user inside the call and waits. On `accept` it moves
-   the item to its topic container and marks it as released; on any
-   other answer the item keeps waiting, and only the owner tool
-   declines it for good (ADR-0058).
+   server asks the user inside the call and waits. On an `accept` that
+   releases the item it moves it to its topic container and marks it
+   as released, and on one that adopts a rule it moves it without the
+   mark (ADR-0029); on any other answer the item keeps waiting, and
+   only the owner tool declines it for good (ADR-0058). What happens
+   when the topic, its readers or the item changed while the question
+   was open is in specification 1.4 ("The confirmation question").
 8. The tool returns, per fact, the identifier, what happened and whether
    the item was held back.
 
