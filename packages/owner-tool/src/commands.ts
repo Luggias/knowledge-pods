@@ -713,18 +713,31 @@ const failedMessages: Record<string, string> = {
 
 function stopError(stop: ShareStop, retry?: string): CommandError {
   const error = stopErrorOf(stop, retry);
+  const extra = {
+    ...error.extra,
+    ...(stop.stayReleased === undefined
+      ? {}
+      : { stayReleased: stop.stayReleased }),
+  };
   // The second look stopped after the owner's answers (specification
-  // 1.5): the items not kept private yet. The grant still owes the look
-  // (ADR-0077), so kp share add asks about them again, unless the
-  // contact is removed first, which takes the mark with the grant.
+  // 1.5): the items not kept private yet. Recorded, they move with the
+  // next addition or removal of the topic (ADR-0077); not recorded, the
+  // grant still owes the look, which only a terminal asks.
   const left = stop.notKeptPrivate ?? [];
-  if (left.length === 0) return error;
-  return new CommandError(
-    error.code,
-    `${error.message} You answered keep private for ${left.join(", ")}; kp share add for the same contact asks about them again, or kp item keep-private <id> declines each now. Removing the contact first drops the question.`,
-    error.exit,
-    { ...error.extra, items: left },
-  );
+  if (left.length === 0)
+    return stop.stayReleased === undefined
+      ? error
+      : new CommandError(error.code, error.message, error.exit, extra);
+  const ids = left.join(", ");
+  const next = stop.reason.startsWith("withdraw-failed")
+    ? `The contact may read ${ids} now: kp item keep-private <id> moves each at once.`
+    : stop.recorded === true
+      ? `Your keep private for ${ids} is recorded: the next kp share add or kp share remove of this topic moves them before anyone else is given it, or kp item keep-private <id> moves each now.`
+      : `Your keep private for ${ids} could not be recorded: kp item keep-private <id> declines each now, or kp share add for the same contact in a terminal asks again.`;
+  return new CommandError(error.code, `${error.message} ${next}`, error.exit, {
+    ...extra,
+    notKeptPrivate: left,
+  });
 }
 
 function stopErrorOf(stop: ShareStop, retry?: string): CommandError {

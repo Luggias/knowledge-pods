@@ -91,7 +91,9 @@ ADR-0028); the command line only reads arguments, prompts and prints.
 - With `--json`, a command that fails (exit 1 or 2) prints
   `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
   where the error table names them (`items` for `decision-needed`, or
-  `topic` and `readers` for `kp item edit`).
+  `topic` and `readers` for `kp item edit`; for `kp share add`, also
+  `stayReleased`, and `notKeptPrivate` on a stop after the second
+  look, specification 1.5, "A review that stopped").
   `code` is the one in the error table. A command that is done in part
   (exit 3) prints its result with `notInEffect`, the changes still
   missing. These are the command line's own forms; the MCP tools have
@@ -315,7 +317,7 @@ standard error, also with `--json`, and the write goes on.
 | Command | Does |
 |---|---|
 | `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet, with the contact whose grant is `adding` in the sharing record; its new items are held back |
-| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader, whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
+| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader, whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record, each once the keep private answers it holds have moved (ADR-0077, proposed), and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first. In the prototype `--every-role` grants the contact's WebID and confirmed default agent; role agents come after the prototype ("How an entry is kept") |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). In a review not finished, the contact's grant leaves the sharing record and the entry; with no grant left, the review ends as with `kp share cancel` ("How an entry is kept") |
 
@@ -570,7 +572,12 @@ can finish what a stopped one began and the entry can be counted.
   leaves the old agent only until a run
   completes steps 4 and 5, and the new agent with access only after
   step 3; at every stop the entry names at least the people the ACL
-  grants.
+  grants; the second look (ADR-0077, proposed) stopped before the
+  owner answers, at the write of the answers, or in a move, then
+  `kp share add` with or without a terminal, for the same contact or
+  the earlier reader, or `kp share remove` of the contact, never
+  grants an item whose keep private was recorded, and asks again
+  where it was not.
 
 Example: the owner shares `food`, not yet shared, with the contact
 `amelia`. The record gets a grant for Amelia as `adding`, the entry
@@ -676,25 +683,37 @@ state: the topic's ACL already grants others. `kp share list` and
 `kp status` show a review not finished; `kp share add` again starts it
 at its step 1, `kp share cancel` ends it. A `kp share add` run again with a
 reader the entry did not name adds them to the entry and lists the
-items of the topic that were released while the review named other
-readers, for example "3 items were released while the review named
-amelia". For each the owner chooses "stays released" or "keep
-private", which moves it to `/memory/private/` as declined (step 3).
+items of the topic that are released, for example "3 items were
+released while the review named amelia" (or "before", when the entry
+did not know its readers). For each the owner chooses "stays released"
+or "keep private", which moves it to `/memory/private/` as declined
+(step 3).
 A release covers the topic (ADR-0014), so an item the owner leaves
 keeps its release; the list only offers the owner a second look
 (Lukas, 2026-11-25). Without a terminal it names the items and goes
 on; `kp item keep-private` declines one. With `--json` the answer
 names the items that keep their release in `stayReleased`, also when
-the review then waits (`decision-needed`). The reader's grant carries
-the mark "second look owed" from the record write that enters it
-until the look is done (ADR-0077, proposed): every item kept private has left
-the topic, the look found nothing released, or it ran without a
-terminal. A run that stops before that, before or after the answers,
+the review then waits (`decision-needed`) or the run stops after the
+look. What follows rests on ADR-0077, which is proposed. The reader's
+grant carries the mark "second look owed" from the record write of
+this run that enters it or adds agents to it until the look is done:
+every item kept private has left the topic, the look found nothing
+released, or it ran without a terminal. A run that stops before that
 keeps the mark, and the next `kp share add` for the contact offers the
 look again before the ACL grants them, also when the topic's first
-reader was granted in between. A stop after the answers names the
-items not kept private yet; a removal of the contact before the look
-is done takes the mark with it.
+reader was granted in between. The items answered keep private enter
+the record on the grant (`kp:keepPrivate`) before the first of them
+moves. Every later `kp share add` of the topic, for any contact and
+with or without a terminal, moves those still in the topic before its
+ACL write, and every removal of the grant (`kp share remove`, `kp
+share cancel`, a run that completes a removal) before the grant leaves
+the record; a stop leaves them recorded. A stop after the answers
+names the items not kept private yet in `notKeptPrivate`, and says
+whether their answer is recorded; a stop at the write of the answers
+records nothing, and only a next run in a terminal asks again. A
+removal of the contact before the owner answered takes the mark with
+it. **Assumption** (agent, #219, to confirm): the field names
+`stayReleased` and `notKeptPrivate`.
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
@@ -751,7 +770,7 @@ content. Examples:
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
 | A document `kp init` writes is missing: the topic list or the list of shared topics (`kp share`, `kp item release`) | `pod-not-set-up` | "The Pod is not fully set up. Run `kp init`." | 1 |
-| Decision needed without terminal | `decision-needed` (with `items`) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
+| Decision needed without terminal | `decision-needed` (with `items`; for `kp share add` also `stayReleased`, where the second look left items released) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
 | Unfinished addition, no terminal; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
@@ -1066,7 +1085,8 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 ## Links
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
-  0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045, 0054
+  0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045, 0054; 0077
+  (proposed)
 - Specifications 1.1, 1.2, 1.3 and 1.4
 - Plan task 5.6 (groups, M4)
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)

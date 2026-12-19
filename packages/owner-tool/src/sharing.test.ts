@@ -116,6 +116,36 @@ test("a grant adding that owes the second look keeps its mark through a write an
   expect(read.status === "ok" && read.grants).toEqual([owed]);
 });
 
+test("the keep private answers of a second look stay on their grant through a write and a read, also on one removing (ADR-0077)", async () => {
+  const kp = await appFolder();
+  const later = "urn:uuid:00000000-0000-4000-8000-000000000002";
+  const first = "urn:uuid:00000000-0000-4000-8000-000000000001";
+  const owed: Grant = {
+    ...amelia,
+    state: "adding",
+    secondLookOwed: true,
+    keepPrivate: [later, first],
+  };
+  const leaving: Grant = {
+    ...amelia,
+    id: "g-2",
+    topic: "work",
+    state: "removing",
+    keepPrivate: [first],
+  };
+  await writeSharingRecord(owner.fetch, {
+    kp,
+    grants: [owed, leaving],
+    basedOn: "none",
+  });
+
+  const read = await readSharingRecord(owner.fetch, kp);
+  expect(read.status === "ok" && read.grants).toEqual([
+    { ...owed, keepPrivate: [first, later] },
+    leaving,
+  ]);
+});
+
 test("a record written when one exists already, or gone since it was read, changes nothing", async () => {
   const kp = await appFolder();
   await writeSharingRecord(owner.fetch, {
@@ -160,6 +190,14 @@ test.each([
   [
     "a second look owed that is not true",
     `kp:grantState kp:adding ; kp:secondLookOwed false`,
+  ],
+  [
+    "a keep private that is no item's identifier",
+    `kp:grantState kp:adding ; kp:keepPrivate <https://example.org/item>`,
+  ],
+  [
+    "a keep private as text",
+    `kp:grantState kp:adding ; kp:keepPrivate "urn:uuid:00000000-0000-4000-8000-000000000001"`,
   ],
 ])("a record with %s is invalid, not read as no grant", async (_, extra) => {
   const kp = await appFolder();

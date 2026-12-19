@@ -1095,11 +1095,19 @@ levels, worked out in ADR-0006:
   earlier reader's review finished in between. The lesson for the
   report: only a mark written before the owner is asked survives every
   stop; anything written after the answer can be the write that stops.
-  Weighed and rejected: the grant out of the record, the declined copy
-  as the mark, only the error message, asking before the entry. Limits:
-  the mark protects only while the ACL does not grant the contact and
-  the grant stays in the record; the app does not show the look yet
-  (#272).
+  Round 4 then showed that the mark alone was not enough: a next run
+  without a terminal (the app, a script, an agent) cannot ask, and a
+  run for the earlier reader offers no look, so both granted an item
+  the owner had declined. Lukas chose (2026-12-18) to record the keep
+  private answers in the sharing record before anything moves, so that
+  every later addition or removal of the topic moves them first.
+  Weighed and rejected: the mark alone, the grant out of the record,
+  the declined copy as the mark (finishing only half-done moves), only
+  the error message or only documenting the limit, asking before the
+  entry, and stopping every run without a terminal. Limits: the mark
+  and the answers protect only while the ACL does not grant the
+  contact; a stop at the write of the answers records nothing; the app
+  does not show the look yet (#272).
 
 ## Rejected alternatives worth a sentence
 

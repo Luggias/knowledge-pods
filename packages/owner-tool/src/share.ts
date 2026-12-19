@@ -173,6 +173,14 @@ function withoutMark(g: Grant): Grant {
   return copy;
 }
 
+// A grant without the keep private answers `done` names (ADR-0077).
+function withoutAnswers(g: Grant, done: Set<string>): Grant {
+  const left = (g.keepPrivate ?? []).filter((i) => !done.has(i));
+  const copy = { ...g };
+  delete copy.keepPrivate;
+  return left.length === 0 ? copy : { ...copy, keepPrivate: left };
+}
+
 // Reads the record, applies `change`, writes it on the version read;
 // again on a change elsewhere, three times at most.
 async function updateRecord(
@@ -955,6 +963,43 @@ async function sweep(
   return withoutSources(fetchFn, kp, topic);
 }
 
+// The keep private answers of a second look that the sharing record
+// holds for a grant of the topic (ADR-0077): each item still in the
+// topic moves to /memory/private/ as declined, then the answers leave
+// the record. Every addition does this before the ACL grants anyone,
+// and every removal before its grant leaves the record, with or without
+// a terminal. Returns how many moved.
+async function finishKeptPrivate(
+  fetchFn: typeof fetch,
+  kp: string,
+  topic: string,
+  grants: Grant[],
+): Promise<number | ShareStop> {
+  const answered = new Set(
+    grants.filter((g) => g.topic === topic).flatMap((g) => g.keepPrivate ?? []),
+  );
+  if (answered.size === 0) return 0;
+  const found = await itemsOf(fetchFn, kp, topic);
+  if ("status" in found) return found;
+  const left = found.items.filter((s) => answered.has(s.item.identifier));
+  for (const [i, s] of left.entries()) {
+    const moved = await moveToPrivate(fetchFn, kp, s, "declined");
+    if (moved.status !== "moved")
+      return {
+        ...moved,
+        notKeptPrivate: left
+          .slice(i)
+          .map((d) => d.item.identifier)
+          .sort(),
+        recorded: true,
+      };
+  }
+  const cleared = await updateRecord(fetchFn, kp, "record", (all) =>
+    all.map((g) => (g.topic === topic ? withoutAnswers(g, answered) : g)),
+  );
+  return Array.isArray(cleared) ? left.length : cleared;
+}
+
 const asReleasedItem = (p: StoredItem): ReleasedItem => ({
   identifier: p.item.identifier,
   content: p.item.content,
@@ -985,13 +1030,30 @@ async function secondLook(
     readers,
     known,
   );
-  // An item stays released in the topic until its move finished: a run
-  // that stops leaves the grant's mark (ADR-0077), and the next run lists
-  // it again. The stop names every item whose keep private did not
-  // finish.
+  // The answers enter the record before anything moves (ADR-0077): a
+  // run that stops after this write leaves them there, and the next
+  // addition or removal of the topic moves them, with or without a
+  // terminal. A stop at this write records nothing; the mark stays, and
+  // the stop names the answers as not recorded.
   const declined = released.filter(
     (s) => answers[s.item.identifier] === "keep-private",
   );
+  const ids = declined.map((d) => d.item.identifier).sort();
+  if (ids.length > 0) {
+    const noted = await updateRecord(fetchFn, target.kp, "record", (all) =>
+      all.map((g) =>
+        sameGrant(g, target)
+          ? {
+              ...g,
+              keepPrivate: [
+                ...new Set([...(g.keepPrivate ?? []), ...ids]),
+              ].sort(),
+            }
+          : g,
+      ),
+    );
+    if (!Array.isArray(noted)) return { ...noted, notKeptPrivate: ids };
+  }
   for (const [i, s] of declined.entries()) {
     const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
     if (moved.status !== "moved")
@@ -1001,6 +1063,7 @@ async function secondLook(
           .slice(i)
           .map((d) => d.item.identifier)
           .sort(),
+        recorded: true,
       };
     result.keptPrivate += 1;
   }
@@ -1113,13 +1176,28 @@ export async function shareAdd(
   target: ShareTarget & ReviewQuestions,
 ): Promise<ShareAddResult> {
   checkTarget(target);
-  const result: {
-    released: number;
-    keptPrivate: number;
-    movedAway: number;
-    stayReleased?: string[];
-  } = { released: 0, keptPrivate: 0, movedAway: 0 };
+  const result: AddCounts = { released: 0, keptPrivate: 0, movedAway: 0 };
+  const added = await addGrant(fetchFn, target, result);
+  // The look is done and its mark gone once it named these: every
+  // answer names them, since no later run names them again.
+  const stay = result.stayReleased;
+  return stay === undefined || added.status === "shared"
+    ? added
+    : { ...added, stayReleased: stay };
+}
 
+interface AddCounts {
+  released: number;
+  keptPrivate: number;
+  movedAway: number;
+  stayReleased?: string[];
+}
+
+async function addGrant(
+  fetchFn: typeof fetch,
+  target: ShareTarget & ReviewQuestions,
+  result: AddCounts,
+): Promise<ShareAddResult> {
   const before = await aclState(fetchFn, target);
   if ("status" in before) return before;
   const missing = await recordMissing(fetchFn, target, before);
@@ -1270,6 +1348,25 @@ export async function shareAdd(
   if (!Array.isArray(entered)) return entered;
 
   if (!aclGrants) {
+    // Keep private answers a second look of the topic recorded and did
+    // not finish move first, whoever this run is for (ADR-0077).
+    const finished = await finishKeptPrivate(
+      fetchFn,
+      target.kp,
+      target.topic,
+      grants,
+    );
+    if (typeof finished !== "number") {
+      if (![...granting].some((r) => before.readers.includes(r)))
+        return finished;
+      const out = await withdrawn(fetchFn, target, finished);
+      return {
+        ...out,
+        notKeptPrivate: finished.notKeptPrivate,
+        recorded: true,
+      };
+    }
+    result.keptPrivate += finished;
     if (firstReader) {
       // The WebID or one of the agents may read already (a stop after
       // the ACL write, then a hand edit or a changed agent): what arrived
@@ -1307,21 +1404,20 @@ export async function shareAdd(
           ? out
           : { ...out, notKeptPrivate: looked.notKeptPrivate };
       }
-      // The look is done: the mark leaves before the ACL grants anyone.
+      // The look is done: the mark and the answers it moved leave
+      // before the ACL grants anyone.
       const cleared = await updateRecord(fetchFn, target.kp, "record", (all) =>
-        all.map((g) => (sameGrant(g, target) ? withoutMark(g) : g)),
+        all.map((g) =>
+          sameGrant(g, target)
+            ? withoutAnswers(withoutMark(g), new Set(g.keepPrivate ?? []))
+            : g,
+        ),
       );
       if (!Array.isArray(cleared)) return cleared;
     }
     if (firstReader) {
       const reviewed = await review(fetchFn, target, readers, result);
-      // The look is done and its mark gone: what it left released is
-      // named in this answer, since no later run names it again.
-      if (reviewed !== null)
-        return reviewed.status === "decision-needed" &&
-          result.stayReleased !== undefined
-          ? { ...reviewed, stayReleased: result.stayReleased }
-          : reviewed;
+      if (reviewed !== null) return reviewed;
     }
 
     // Step 3: the ACL grants the contact's WebID and agents.
@@ -1568,6 +1664,13 @@ export async function shareRemove(
     return withEntry(entries, entryFor(target.topic, rest, after, current));
   });
   if (!Array.isArray(entered)) return entered;
+
+  // The keep private answers the grant holds move before it leaves the
+  // record with them (ADR-0077); a stop leaves the grant `removing`.
+  const finished = await finishKeptPrivate(fetchFn, target.kp, target.topic, [
+    own,
+  ]);
+  if (typeof finished !== "number") return finished;
 
   // Step 5: only now the grant leaves the record.
   const done = await updateRecord(fetchFn, target.kp, "record", (all) =>

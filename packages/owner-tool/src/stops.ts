@@ -14,6 +14,13 @@ export interface ShareStop {
    * keep-private <id>` finishes each.
    */
   notKeptPrivate?: string[];
+  /**
+   * The answers are in the sharing record (ADR-0077): the next
+   * `kp share add` or `kp share remove` of the topic moves them.
+   */
+  recorded?: true;
+  /** Items the second look named that keep their release. */
+  stayReleased?: string[];
 }
 
 export const stopped = (

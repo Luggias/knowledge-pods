@@ -2397,7 +2397,7 @@ const lookingAt =
   (method, url) =>
     method === "GET" && url === `${kp}memory/food/`;
 
-test("a keep private of the second look whose move stops leaves the item released and the look owed, and the next run asks again before the ACL grants", async () => {
+test("a keep private of the second look whose move stops is recorded with the look owed, and the next run moves it before the ACL grants, without asking again", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);
   let looks = 0;
@@ -2416,12 +2416,17 @@ test("a keep private of the second look whose move stops leaves the item release
       ),
       { ...target(kp, bob), decide, recheck },
     ),
-  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  ).toMatchObject({
+    status: "stopped",
+    notKeptPrivate: [released],
+    recorded: true,
+  });
   expect(await grantsOf(kp)).toContainEqual(
     expect.objectContaining({
       person: bob.person,
       state: "adding",
       secondLookOwed: true,
+      keepPrivate: [released],
     }),
   );
   expect(
@@ -2431,17 +2436,17 @@ test("a keep private of the second look whose move stops leaves the item release
       recheck,
     }),
   ).toMatchObject({ status: "shared", keptPrivate: 1 });
-  expect(looks).toBe(2);
+  expect(looks).toBe(1);
   expect(
     await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
   ).toBe(404);
   await declinedInPrivate(kp, released);
-  expect(
-    (await grantsOf(kp)).find((g) => g.person === bob.person),
-  ).not.toHaveProperty("secondLookOwed");
+  const bobs = (await grantsOf(kp)).find((g) => g.person === bob.person);
+  expect(bobs).not.toHaveProperty("secondLookOwed");
+  expect(bobs).not.toHaveProperty("keepPrivate");
 });
 
-test("a stop in the moves of the second look names every item not kept private yet, and the next run asks about them again", async () => {
+test("a stop in the moves of the second look names every item not kept private yet, and the next run moves them without asking again", async () => {
   const kp = await appFolder();
   const first = await item(kp, "food", {
     sensitivity: "high",
@@ -2482,14 +2487,12 @@ test("a stop in the moves of the second look names every item not kept private y
     status: "stopped",
     notKeptPrivate: [first, second].sort(),
   });
-  // Both are still released: the look lists them again and moves them.
+  // Both are recorded: the next run moves them before it looks again,
+  // and then nothing released is left to ask about.
   expect(
     await shareAdd(sessions.owner.fetch, { ...target(kp, bob), recheck }),
   ).toEqual({ status: "decision-needed", items: [open] });
-  expect(listed.map((l) => [...l].sort())).toEqual([
-    [first, second].sort(),
-    [first, second].sort(),
-  ]);
+  expect(listed.map((l) => [...l].sort())).toEqual([[first, second].sort()]);
   for (const id of [first, second]) {
     expect(
       await status(sessions.owner, `${kp}memory/food/${itemFileName(id)}`),
@@ -2498,7 +2501,7 @@ test("a stop in the moves of the second look names every item not kept private y
   }
 });
 
-test("a keep private of the second look whose first write stops is asked again on the next run, never granted", async () => {
+test("a keep private of the second look whose first move stops is moved by the next run, never granted", async () => {
   const kp = await appFolder();
   const { released, open } = await stoppedReviewWithARelease(kp);
   let looks = 0;
@@ -2508,14 +2511,18 @@ test("a keep private of the second look whose first write stops is asked again o
   };
   const decide = () => Promise.resolve({ [open]: "release" as const });
 
-  // Nothing of the answer is written: the server stops at the copy.
+  // The answer is recorded; the server stops at the private copy.
   expect(
     await shareAdd(stoppingAt(sessions.owner.fetch, put("memory/private/")()), {
       ...target(kp, bob),
       decide,
       recheck,
     }),
-  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  ).toMatchObject({
+    status: "stopped",
+    notKeptPrivate: [released],
+    recorded: true,
+  });
   expect(
     await shareAdd(sessions.owner.fetch, {
       ...target(kp, bob),
@@ -2523,7 +2530,7 @@ test("a keep private of the second look whose first write stops is asked again o
       recheck,
     }),
   ).toMatchObject({ status: "shared", keptPrivate: 1 });
-  expect(looks).toBe(2);
+  expect(looks).toBe(1);
   expect(
     await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
   ).toBe(404);
@@ -2599,7 +2606,7 @@ test("the second look stays owed when the earlier reader's review finishes in be
   ).toBe(404);
 });
 
-test("an item that meets no rule, kept private on the second look, whose move stops, is listed again and never granted", async () => {
+test("an item that meets no rule, kept private on the second look, whose move stops, is moved by the next run and never granted", async () => {
   const kp = await appFolder();
   const plain = await item(kp, "food", {
     sensitivity: "low",
@@ -2630,6 +2637,140 @@ test("an item that meets no rule, kept private on the second look, whose move st
     await status(sessions.owner, `${kp}memory/food/${itemFileName(plain)}`),
   ).toBe(404);
   await declinedInPrivate(kp, plain);
+});
+
+// Bob's second look answered keep private for the released item, and
+// the run stopped at the delete of its copy in the topic: the answer is
+// in the record, the item still released in the topic.
+async function keepPrivateNotFinished(kp: string) {
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  expect(
+    await shareAdd(
+      stoppingAt(
+        sessions.owner.fetch,
+        deleting(`memory/food/${itemFileName(released)}`)(),
+      ),
+      {
+        ...target(kp, bob),
+        recheck: () => Promise.resolve({ [released]: "keep-private" as const }),
+      },
+    ),
+  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  return { released, open };
+}
+
+test("a keep private that did not finish is moved by the next run without a terminal, before the ACL grants", async () => {
+  const kp = await appFolder();
+  const { released, open } = await keepPrivateNotFinished(kp);
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+    }),
+  ).toMatchObject({ status: "shared", keptPrivate: 1 });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(404);
+  await declinedInPrivate(kp, released);
+  for (const g of await grantsOf(kp))
+    expect(g).not.toHaveProperty("keepPrivate");
+});
+
+test("a keep private that did not finish is moved before the earlier reader is granted", async () => {
+  const kp = await appFolder();
+  const { released, open } = await keepPrivateNotFinished(kp);
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+    }),
+  ).toMatchObject({ status: "shared", keptPrivate: 1 });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(404);
+  await declinedInPrivate(kp, released);
+});
+
+test("a removal of the contact moves a keep private that did not finish before the grant leaves the record", async () => {
+  const kp = await appFolder();
+  const { released } = await keepPrivateNotFinished(kp);
+
+  // The move stops again: the grant stays, `removing`, with the answer.
+  expect(
+    await shareRemove(
+      stoppingAt(
+        sessions.owner.fetch,
+        deleting(`memory/food/${itemFileName(released)}`)(),
+      ),
+      target(kp, bob),
+    ),
+  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  expect(await grantsOf(kp)).toContainEqual(
+    expect.objectContaining({
+      person: bob.person,
+      state: "removing",
+      keepPrivate: [released],
+    }),
+  );
+  expect(
+    await shareRemove(sessions.owner.fetch, target(kp, bob)),
+  ).toMatchObject({ status: "removed" });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(404);
+  await declinedInPrivate(kp, released);
+  expect((await grantsOf(kp)).map((g) => g.person)).toEqual([amelia.person]);
+});
+
+test("a second look whose answers cannot be recorded names them as not recorded, moves nothing, and stays owed", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+  let looks = 0;
+  const recheck = () => {
+    looks += 1;
+    return Promise.resolve({ [released]: "keep-private" as const });
+  };
+
+  // The first record write enters the grant, the second the answers.
+  expect(
+    await shareAdd(stoppingAt(sessions.owner.fetch, secondRecordPut()), {
+      ...target(kp, bob),
+      recheck,
+    }),
+  ).toMatchObject({ status: "stopped", notKeptPrivate: [released] });
+  expect(
+    await status(sessions.owner, `${kp}memory/food/${itemFileName(released)}`),
+  ).toBe(200);
+  expect(await grantsOf(kp)).toContainEqual(
+    expect.objectContaining({ person: bob.person, secondLookOwed: true }),
+  );
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp, bob),
+      decide: () => Promise.resolve({ [open]: "release" as const }),
+      recheck,
+    }),
+  ).toMatchObject({ status: "shared", keptPrivate: 1 });
+  expect(looks).toBe(2);
+  await declinedInPrivate(kp, released);
+});
+
+test("what the second look leaves released is named in a stop after it", async () => {
+  const kp = await appFolder();
+  const { released, open } = await stoppedReviewWithARelease(kp);
+
+  expect(
+    await shareAdd(
+      stoppingAt(sessions.owner.fetch, put("memory/food/.acl")()),
+      {
+        ...target(kp, bob),
+        decide: () => Promise.resolve({ [open]: "release" as const }),
+        recheck: noQuestions,
+      },
+    ),
+  ).toMatchObject({ status: "stopped", stayReleased: [released] });
 });
 
 test("a new reader whose topic entry already misses another reader gets the look naming every reader", async () => {

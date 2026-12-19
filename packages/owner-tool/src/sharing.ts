@@ -8,6 +8,7 @@
 // "invalid", never read as "no grant" or "not shared".
 import {
   isTopicIdentifier,
+  itemFileName,
   parseSharedTopics,
   read,
   webId,
@@ -42,6 +43,12 @@ export interface Grant {
    * written only there.
    */
   secondLookOwed?: true;
+  /**
+   * The items the owner answered keep private on that look whose move
+   * to /memory/private/ has not finished (ADR-0077), by identifier,
+   * sorted; on a grant in any state.
+   */
+  keepPrivate?: string[];
 }
 
 /** A new fragment for a grant. */
@@ -101,13 +108,15 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
     const [person] = of("person");
     const [state] = of("grantState");
     const owed = of("secondLookOwed");
+    const kept = of("keepPrivate");
     const known =
       type.length +
       of("topic").length +
       of("person").length +
       of("grantState").length +
       of("grantedAgent").length +
-      owed.length;
+      owed.length +
+      kept.length;
     const stateName = state?.object.value.startsWith(kpNs)
       ? state.object.value.slice(kpNs.length)
       : null;
@@ -134,6 +143,9 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
           q.object.termType !== "Literal" ||
           q.object.value !== "true" ||
           q.object.datatype.value !== xsdBoolean,
+      ) ||
+      kept.some(
+        (q) => q.object.termType !== "NamedNode" || !isItemId(q.object.value),
       )
     )
       return null;
@@ -146,10 +158,22 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
         .sort(),
       state: stateName as GrantState,
       ...(owed.length === 1 ? { secondLookOwed: true as const } : {}),
+      ...(kept.length > 0
+        ? { keepPrivate: kept.map((q) => q.object.value).sort() }
+        : {}),
     });
   }
   if (!unique(grants)) return null;
   return grants.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function isItemId(value: string): boolean {
+  try {
+    itemFileName(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isWebId(value: string): boolean {
@@ -201,6 +225,9 @@ function recordQuads(url: string, grants: Grant[]): Quad[] {
             ),
           ]
         : []),
+      ...[...new Set(g.keepPrivate ?? [])]
+        .sort()
+        .map((i) => quad(`${kpNs}keepPrivate`, namedNode(i))),
     ];
   });
 }

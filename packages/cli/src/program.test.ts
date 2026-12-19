@@ -2850,10 +2850,11 @@ test("kp share add names the items a stopped second look did not keep private, w
 
   expect(await run(shareBob, h.deps)).toBe(1);
   const failed = lastJson(h) as {
-    error: { code: string; message: string; items: string[] };
+    error: { code: string; message: string; notKeptPrivate: string[] };
   };
   expect(failed.error.code).toBe("target-exists");
-  expect(failed.error.items).toEqual([released]);
+  expect(failed.error.notKeptPrivate).toEqual([released]);
+  expect(failed.error.message).toContain("is recorded");
   expect(failed.error.message).toContain("kp item keep-private <id>");
   await revoke(stored(h));
 });
