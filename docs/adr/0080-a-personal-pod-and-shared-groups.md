@@ -1,5 +1,5 @@
 ---
-summary: A personal Pod may give a topic to a shared group of an organisation Pod; its members are written out, a new member reads only after the owner confirms in a review on the next run, and how a removal reaches the personal Pod is open; amends ADR-0003, ADR-0006, ADR-0042 and ADR-0044.
+summary: A personal Pod may give a topic to a shared group of an organisation Pod; its members are written out, a new member reads only after the owner confirms in a review on the next run, and how a removal reaches the personal Pod is open; amends ADR-0003, ADR-0006, ADR-0042, ADR-0044 and ADR-0078.
 read_when:
   - Sharing a topic of a personal Pod with a group the owner does not manage.
   - Changing the review before the first reader, or the list of shared topics, for groups.
@@ -133,9 +133,6 @@ is open (Open points).
 - The owner trusts the group's owners to list the right WebIDs for each
   member: the review shows a new WebID, not whether it really belongs
   to the person it is listed for.
-- Until the open point on a pending addition is settled, ADR-0078's
-  rule for a missing ACL writes a shared group's block in full from its
-  group document, so members the owner never confirmed read the topic.
 - A member who leaves a shared group and is not the owner's contact is
   "no known person" under ADR-0078, so the topic's entry in the list of
   shared topics can turn to "readers not known" and, under ADR-0054,
@@ -162,6 +159,11 @@ is open (Open points).
   one grant per topic and group (ADR-0078, accepted in PR #280); how a
   single new member of a shared group is held next to it is open
   (#139).
+- How a missing ACL of a topic shared with a group of an organisation
+  Pod is rebuilt: ADR-0078 writes each group's block in full from its
+  group document, which would let members the owner never confirmed
+  read, against the rule above; or the block waits and the grant is
+  `adding`, as ADR-0078 does for an invalid group (#139).
 - How the owner tool tells a removal under way from "no known person"
   for a member of a shared group who is not the owner's contact, for
   example by the previous version of the group document (#139).
@@ -268,7 +270,9 @@ It replaces these rules:
 
 - ADR-0078: "a member added to a group is the first reader of every
   topic of the group unless the topic is on the list and the record
-  holds a grant of it that is `granted`". Now, for a group of an
+  holds a grant of it that is `granted` and that the ACL still grants,
+  as above, the member's own group counting where its block already
+  names a WebID besides the new member's". Now, for a group of an
   organisation Pod: every new WebID is reviewed before it reads each
   topic, as the review before the first reader runs (Decision outcome).
 

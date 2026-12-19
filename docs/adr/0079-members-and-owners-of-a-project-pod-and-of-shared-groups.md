@@ -302,10 +302,10 @@ Shared groups:
   person or group keeps the rights they held (an owner `acl:Control`)
   on the containers not yet rewritten. For the same reason a container
   ACL deleted with another client, or lost between a delete and a
-  create, cannot be rebuilt in full: the next run restores the group
-  blocks from their group documents, not the individual members and
-  the owners; meanwhile the container falls back to the root ACL's
-  `acl:default`.
+  create, cannot be rebuilt in full from a record: the individual
+  members and the owners are not held anywhere else; meanwhile the
+  container falls back to the nearest ancestor ACL with `acl:default`
+  (Open points).
 - A read grant on a group document outlives its reason: when a person
   stops being an owner of the Project Pod or the Project Pod drops the
   group, they keep reading who is in the group until the group's
@@ -379,6 +379,11 @@ running is available to the team (#23).
   block, or ask the group's owners for a grant (#36).
 - Whether ADR-0042's question applies when one owner's tool completes
   an addition another owner began (#36).
+- How a lost container ACL of a Project Pod is rebuilt: from the root
+  ACL's members and levels, or from a record of its own; and whether a
+  group block is written in full from its group document (ADR-0009),
+  which would let members of an organisation's group read whose
+  addition still awaits an owner's yes (#36).
 - Whether owners hold `acl:Write` permanently or only for a delete for
   good (#36).
 - Where a Project Pod keeps a stopped change of a member or a group,
