@@ -12,25 +12,28 @@ specific people, groups or agents, depending on the context.
 > command line and a local app run end to end against a Solid server.
 > What is built and what is only designed is stated in
 > [docs/plan/prototype.md](docs/plan/prototype.md) and in the ADRs. This
-> README follows README-driven design: the sections below were written
-> before the code they describe, and "Getting started" shows how to run it.
+> README follows README-driven design: the sections below describe the
+> intended outcome, say where something is only designed, and "Getting
+> started" shows how to run what exists.
 
 ## Intended outcome
 
 **A user** has one memory for all their LLM assistants, and it is theirs.
 What an assistant learns about them (facts, decisions, rules they work by)
-is written to their own Solid Pod and read back in the next session, in any
-agent application that speaks MCP. They decide which topics others may
-read. To share a topic with a person, they grant that person read access;
+is written to their own Solid Pod and read back in the next session, in an
+MCP-capable agent application (Claude Code is the one tested so far).
+They decide which topics others may read. To share a topic with a person, they grant that person read access;
 before the first reader gets access, they see which items would become
-readable and decide for each one. Private things, such as health, stay
-private unless the owner releases them. The Solid server enforces who can
-read; a prompt never does.
+readable and decide which of them to release. A topic's access is
+enforced by the Solid server, never by a prompt. Sensitive items, such as
+health, are held back for the owner's decision by classification and
+review; that is a safeguard, not a guarantee.
 
 **A developer** gets memory that is not tied to one agent harness: an MCP
 server with three tools (`remember`, `recall`, `promote`), a command line
 and a local app for what only the owner may do (topics, readers, review),
-and a Pod layout that any Solid server can host.
+and a Pod layout on standard Solid and Web Access Control, tested against
+Community Solid Server.
 
 Sharing starts as read access to another person's Pod. Pods that several
 people write to together come later.
@@ -43,13 +46,13 @@ the project. Their agents remember facts ("the test server runs Community
 Solid Server 7.3.0"), decisions ("on 2026-11-03 the team chose JSON-LD")
 and conventions ("commits follow Conventional Commits"). Each member grants
 the other read access to the project topic, and the other's agent, in a
-different harness, recalls it. Everything in their other topics stays
-unreadable, and an item about health that was filed under the project is
-held back for the owner to decide (ADR-0033).
+different harness, recalls it. Their other topics stay unreadable, and an item about health that
+was filed under the project is held back for the owner to decide, by
+classification and review (ADR-0033).
 
 **A personal assistant respects the preferences of family and friends.**
-This case is worked out on paper (Pod layout, grants, a walk-through) and
-not built. A person's assistant plans a dinner for the family. A family
+This case is only described in ADR-0033; its Pod layout and walk-through
+are still to be written for the project report, and it is not built. A person's assistant plans a dinner for the family. A family
 member has granted read access to their `food` topic, so the assistant
 knows what they like to eat. Their `health` topic is not shared, so an
 allergy reaches the assistant only if that family member released it in
