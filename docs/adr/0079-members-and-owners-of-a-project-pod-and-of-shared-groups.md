@@ -226,7 +226,8 @@ Shared groups:
   member, on its next run, without asking (ADR-0009).
 - An ACL of a Project Pod refers only to group documents of the
   Project Pod or of an organisation Pod. A personal Pod stays under
-  ADR-0003 unless ADR-0080 changes it.
+  ADR-0003, except where ADR-0080 lets it share with a group of an
+  organisation Pod.
 
 ### Consequences
 

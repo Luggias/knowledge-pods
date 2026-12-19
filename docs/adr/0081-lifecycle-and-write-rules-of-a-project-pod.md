@@ -139,6 +139,12 @@ Write rules:
 
 ### Limits
 
+- ADR-0016 lets the owner tool withdraw the earlier versions of an
+  item it deletes in the middle of a chain, since those would become
+  valid again. In a Project Pod an owner who is not their author
+  cannot withdraw them, and deleting a withdrawal makes the withdrawn
+  item valid again. An owner who deletes one item of a chain can thus
+  bring an earlier version back to every member (Open points).
 - The creator, holding the credentials of the Project Pod's account,
   can act outside every rule of ADR-0079 and this ADR, for example
   change the Pod's owners on the server or delete every item and
@@ -184,6 +190,9 @@ Write rules:
 
 ### Open points
 
+- What the owner tool does when an owner deletes an item in the middle
+  of a chain in a Project Pod, where withdrawing the earlier versions
+  has no effect: delete them as well, or ask (ADR-0016) (#10).
 - Whether the same rules hold for an organisation Pod: who creates it
   and who holds its credentials (#36).
 - Whether the user can have an item withdrawn from the conversation,
