@@ -324,8 +324,8 @@ standard error, also with `--json`, and the write goes on.
 
 | Command | Does |
 |---|---|
-| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet, with the contact or group whose grant is `adding` in the sharing record; its new items are held back (the proposed ADR-0078) |
-| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader, whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record, each once the keep private answers it holds have moved (ADR-0077), and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
+| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet and for which the record holds no grant `granted` (a topic whose only reader is a group without members has finished its review), with the contact or group whose grant is `adding` in the sharing record; its new items are held back (the proposed ADR-0078) |
+| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader and for which the sharing record holds no grant `granted` (under the proposed ADR-0078 a group without members grants no one, yet its grant `granted` keeps the topic on the list: such a topic has no review to end), whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record, each once the keep private answers it holds have moved (ADR-0077), and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
 | `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first. In the prototype `--every-role` grants the contact's WebID and confirmed default agent; role agents come after the prototype ("How an entry is kept"). With `--group`, the steps of "Sharing a topic with a group" ("How an entry is kept, for groups"; the proposed ADR-0078) |
 | `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). In a review not finished, the contact's or group's grant leaves the sharing record and the entry; with no grant left, the review ends as with `kp share cancel` ("How an entry is kept"; for a group, "Taking a group away") (the proposed ADR-0078) |
 
@@ -385,8 +385,8 @@ can finish what a stopped one began and the entry can be counted.
   topic is on the list of shared topics and the record holds another
   grant of the topic that is `granted` and whose WebID the ACL's block
   for individual grants names, or, under the proposed ADR-0078, a group
-  grant `granted` whose block the ACL holds ("How an entry is kept, for
-  groups"): the review then runs once too often
+  grant `granted` whose block the ACL holds and names at least one
+  WebID ("How an entry is kept, for groups"): the review then runs once too often
   rather than once too seldom (fail closed). A grant that is already
   `adding` when a run begins (an earlier run entered it and stopped)
   and whose WebID the ACL does not grant yet is handled as a first
