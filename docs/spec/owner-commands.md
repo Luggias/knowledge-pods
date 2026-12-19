@@ -1026,9 +1026,12 @@ it. **Assumption** (agent, #219, to confirm): the field names
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
-ADR-0058 makes the owner tool the only place that declines for
-good; this section and the terminal question of `kp remember` and
-`kp promote` do not follow it yet (its Later steps).
+Only the owner tool marks an item declined (ADR-0058), for example
+`kp item keep-private`, the answer "keep private" in the review before
+the first reader (step 3 above) and in `kp item add`, and `kp item
+edit` of an item already declined. No answer to the question of the memory
+server or of `kp remember` and `kp promote` declines (specification
+1.4, "The confirmation question").
 
 | Command | Does |
 |---|---|
@@ -1058,7 +1061,14 @@ the first reader in a terminal, step 2 above (2026-11-29).
 (default `default`). They call the same functions as the MCP tools and
 print the same result: text by default, the `structuredContent` of
 specification 1.4 with `--json`. The confirmation question of `remember`
-and `promote` is asked on the terminal instead of through elicitation.
+and `promote` is asked on the terminal instead of through elicitation,
+with the same table of answers (specification 1.4, "The confirmation
+question"; ADR-0058): "release" and "adopt as rule" act as there;
+"keep private", a question broken off (Ctrl-C) and an end of standard
+input leave the item waiting, never declined. The terminal question
+has no time limit of its own. **Assumption** (agent, review of
+specification 1.4, 2026-12-19): no time limit on the terminal. The owner
+then decides it with `kp item release` or `kp item keep-private`.
 
 ## Other
 
