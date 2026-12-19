@@ -1066,8 +1066,8 @@ with the same table of answers (specification 1.4, "The confirmation
 question"; ADR-0058): "release" and "adopt as rule" act as there;
 "keep private", a question broken off (Ctrl-C) and an end of standard
 input leave the item waiting, never declined. The terminal question
-has no time limit of its own. **Assumption** (agent, review of
-specification 1.4, 2026-12-19): no time limit on the terminal. The owner
+has no time limit of its own. **Confirmed** (Lukas Kapferer, 2026-12-19; proposed by an
+agent in the review of specification 1.4): no time limit on the terminal. The owner
 then decides it with `kp item release` or `kp item keep-private`.
 
 ## Other

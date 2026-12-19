@@ -527,8 +527,8 @@ not (Lukas, 2026-12-06).
   `cancel`. A question the memory server gives up on (after 10
   minutes, specification 1.4, "The confirmation question") or cancels
   is taken off the page, and a later answer to it gets `question-gone`:
-  the items it asked about wait for the Review view. **Assumption**
-  (agent, review of specification 1.4, 2026-12-19): the app learns it
+  the items it asked about wait for the Review view. **Confirmed** (Lukas Kapferer, 2026-12-19; proposed by
+  an agent in the review of specification 1.4): the app learns it
   from the MCP notification `notifications/cancelled` for the
   elicitation request, or from the call ending. Neither the question nor the answer is passed to the model
   or appears in a `tool` event.
