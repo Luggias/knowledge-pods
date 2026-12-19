@@ -300,7 +300,12 @@ Shared groups:
   stops half-way is not reliably completed or shown by the next run,
   short of ADR-0009 ("completed or shown, never silent"): the removed
   person or group keeps the rights they held (an owner `acl:Control`)
-  on the containers not yet rewritten.
+  on the containers not yet rewritten. For the same reason a container
+  ACL deleted with another client, or lost between a delete and a
+  create, cannot be rebuilt in full: the next run restores the group
+  blocks from their group documents, not the individual members and
+  the owners; meanwhile the container falls back to the root ACL's
+  `acl:default`.
 - A read grant on a group document outlives its reason: when a person
   stops being an owner of the Project Pod or the Project Pod drops the
   group, they keep reading who is in the group until the group's

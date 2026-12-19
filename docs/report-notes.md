@@ -288,9 +288,10 @@ levels, worked out in ADR-0006:
   the private container until it is released. For `recall` the
   result is the same as an update. Limits to state: items
   accumulate; a replaced version stays readable; the check is an
-  estimate and costs a second LLM call; rules for the Project Pod
-  (who replaces whose item, contradictions, taking back) are open:
-  ADR-0016.
+  estimate and costs a second LLM call; the rules for the Project Pod
+  (who replaces whose item, contradictions, taking back) are ADR-0081's;
+  how "the newer first" combines with ranking and forged authorship
+  stay open (#10).
 - Nothing is kept between requests (agreed 2026-11-11 in #33,
   recorded 2026-11-15). `recall` fetches the items fresh from the
   Pods, selects in memory and discards them: with few items it
@@ -1320,15 +1321,16 @@ Current list:
   accepted for the prototype; whether it is the fitting way in Solid is
   still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
-  (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
+  (ADR-0017, #33); write semantics in the Project Pod, settled by
+  ADR-0081 except ordering in `recall` and forged authorship (#10);
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
   differs between the web app and the local app: the local app's part
   is settled by ADR-0063 (accepted 2026-12-14), the web app's part
   stays with its later step (ADR-0009, ADR-0028).
 - The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
-  lifecycle of the Project Pod (#36), confirmation modes; the prototype
-  has none (#37).
+  the lifecycle of an organisation Pod (the Project Pod's is ADR-0081,
+  #36), confirmation modes; the prototype has none (#37).
 
 - The stand at the presentation shows the app as far as the core
   prototype is built by 2026-12-08 (ADR-0064); the project film also

@@ -8,7 +8,7 @@ read_when:
 
 # 0078. Group grants in the sharing record
 
-- Status: accepted
+- Status: accepted, amended by ADR-0080
 - Date: 2026-12-19
 - Deciders: Lukas Kapferer
 - Issue: #139
@@ -120,8 +120,9 @@ list of topics in the group document that ADR-0003 rejected.
   the first reader of every topic of the group unless the topic is on
   the list and the record holds a grant of it that is `granted` and
   that the ACL still grants, as above, the member's own group counting
-  where its block already names a WebID besides the new member's; the
-  review then runs for
+  where its block already names a WebID besides the new member's
+  (amended by ADR-0080: for a group of an organisation Pod every new
+  WebID is reviewed); the review then runs for
   that topic before the block gets the member, as ADR-0009 says for a
   change of membership. A group grant that is already
   `adding` when a run begins and whose block the ACL does not hold yet
@@ -330,6 +331,8 @@ open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/a
 
 ## Links
 
+- Amended by ADR-0080 (a new member of a shared group is always
+  reviewed)
 - Amends ADR-0009 (the owner tool, a missing ACL, the Limit on a
   deleted group block), ADR-0042 (unfinished changes that give access),
   ADR-0054 (the sharing record) and ADR-0057 (the first reader)

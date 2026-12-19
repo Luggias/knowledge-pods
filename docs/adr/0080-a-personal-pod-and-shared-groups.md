@@ -133,6 +133,13 @@ is open (Open points).
 - The owner trusts the group's owners to list the right WebIDs for each
   member: the review shows a new WebID, not whether it really belongs
   to the person it is listed for.
+- Until the open point on a pending addition is settled, ADR-0078's
+  rule for a missing ACL writes a shared group's block in full from its
+  group document, so members the owner never confirmed read the topic.
+- A member who leaves a shared group and is not the owner's contact is
+  "no known person" under ADR-0078, so the topic's entry in the list of
+  shared topics can turn to "readers not known" and, under ADR-0054,
+  keep it (Open points).
 
 ### Later steps
 
@@ -155,6 +162,9 @@ is open (Open points).
   one grant per topic and group (ADR-0078, accepted in PR #280); how a
   single new member of a shared group is held next to it is open
   (#139).
+- How the owner tool tells a removal under way from "no known person"
+  for a member of a shared group who is not the owner's contact, for
+  example by the previous version of the group document (#139).
 - What the owner tool does when it cannot read a shared group it has
   written out: report it on every run, offer to remove the group's
   block, or remove it (#139).
@@ -253,8 +263,14 @@ is open (Open points).
 
 ## Amended rules
 
-This ADR amends ADR-0003, ADR-0006,
-ADR-0042 and ADR-0044. It replaces these rules:
+This ADR amends ADR-0003, ADR-0006, ADR-0042, ADR-0044 and ADR-0078.
+It replaces these rules:
+
+- ADR-0078: "a member added to a group is the first reader of every
+  topic of the group unless the topic is on the list and the record
+  holds a grant of it that is `granted`". Now, for a group of an
+  organisation Pod: every new WebID is reviewed before it reads each
+  topic, as the review before the first reader runs (Decision outcome).
 
 - ADR-0003: "An ACL refers only to group documents in the owner's own
   Pod." (as ADR-0079 words it for a personal Pod). Now: an ACL of a
@@ -283,8 +299,9 @@ reads a group document).
 ## Links
 
 - Amends ADR-0003 (group documents of another Pod), ADR-0006 (no choice
-  per member of a shared group), ADR-0042 (a no to a new member) and
-  ADR-0044 (names of shared groups)
+  per member of a shared group), ADR-0042 (a no to a new member),
+  ADR-0044 (names of shared groups) and ADR-0078 (a new member of a
+  shared group is always reviewed)
 - ADR-0079 (shared groups, organisation Pods), ADR-0003 (group
   documents), ADR-0006 (roles per person), ADR-0009 (owner tool),
   ADR-0014 and ADR-0057 (review before the first reader), ADR-0018
