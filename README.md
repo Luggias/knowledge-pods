@@ -8,19 +8,56 @@ framework for LLM agents in which memory lives in users' Solid Pods: each
 user keeps control of their data and can share selected memories with
 specific people, groups or agents, depending on the context.
 
-> **Status:** pre-alpha. Requirements and architecture are being defined;
-> there is no code yet. This README follows README-driven design: the
-> sections below describe the intended outcome and are filled in before
-> the code they describe.
+> **Status:** pre-alpha, a research prototype. The memory server, the
+> command line and a local app run end to end against a Solid server.
+> What is built and what is only designed is stated in
+> [docs/plan/prototype.md](docs/plan/prototype.md) and in the ADRs. This
+> README follows README-driven design: the sections below were written
+> before the code they describe, and "Getting started" shows how to run it.
 
 ## Intended outcome
 
-_To be written: what a user and a developer can do with the framework._
+**A user** has one memory for all their LLM assistants, and it is theirs.
+What an assistant learns about them (facts, decisions, rules they work by)
+is written to their own Solid Pod and read back in the next session, in any
+agent application that speaks MCP. They decide which topics others may
+read. To share a topic with a person, they grant that person read access;
+before the first reader gets access, they see which items would become
+readable and decide for each one. Private things, such as health, stay
+private unless the owner releases them. The Solid server enforces who can
+read; a prompt never does.
+
+**A developer** gets memory that is not tied to one agent harness: an MCP
+server with three tools (`remember`, `recall`, `promote`), a command line
+and a local app for what only the owner may do (topics, readers, review),
+and a Pod layout that any Solid server can host.
+
+Sharing starts as read access to another person's Pod. Pods that several
+people write to together come later.
 
 ## Use cases
 
-_To be written: software team memory; personal assistant respecting
-preferences of family and friends._
+**A software team shares project memory.** This is the case the prototype
+is built for. Two team members each have their own Pod and add a topic for
+the project. Their agents remember facts ("the test server runs Community
+Solid Server 7.3.0"), decisions ("on 2026-11-03 the team chose JSON-LD")
+and conventions ("commits follow Conventional Commits"). Each member grants
+the other read access to the project topic, and the other's agent, in a
+different harness, recalls it. Everything in their other topics stays
+unreadable, and an item about health that was filed under the project is
+held back for the owner to decide (ADR-0033).
+
+**A personal assistant respects the preferences of family and friends.**
+This case is worked out on paper (Pod layout, grants, a walk-through) and
+not built. A person's assistant plans a dinner for the family. A family
+member has granted read access to their `food` topic, so the assistant
+knows what they like to eat. Their `health` topic is not shared, so an
+allergy reaches the assistant only if that family member released it in
+`food` or shared it on purpose (ADR-0033).
+
+How the tools and commands behave exactly, with examples, is in the
+specifications [MCP tools](docs/spec/mcp-tools.md) (1.4) and
+[Owner tool commands](docs/spec/owner-commands.md) (1.5).
 
 ## How it works
 
