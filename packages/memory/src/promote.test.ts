@@ -903,3 +903,122 @@ describe("promote, a move that stops half way", () => {
     ).toMatchObject({ status: "error", code: "secret-found" });
   });
 });
+
+describe("promote, the confirmation question (task 3.4)", () => {
+  type Answer = import("./question.js").Answer;
+  type Question = import("./question.js").Question;
+  const asking = (answer: Answer, asked: Question[] = []) => ({
+    asking: {
+      ask: (question: Question) => {
+        asked.push(question);
+        return Promise.resolve(answer);
+      },
+    },
+  });
+
+  it("asks about one item moved into a topic with readers and releases it", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", {
+      sensitivity: "high",
+      "prov:wasDerivedFrom": "https://pod.example/julia/chats/1",
+    });
+    const asked: Question[] = [];
+    const result = await promote(
+      context(
+        kp,
+        asking({ action: "accept", content: { item1: "release" } }, asked),
+      ),
+      { item: id, target: "product" },
+    );
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.message).toContain(
+      "item1: product: shared, readers not known",
+    );
+    expect(result).toEqual({
+      status: "ok",
+      output: {
+        identifier: id,
+        topic: "product",
+        state: "released",
+        asked: true,
+        warnings: [],
+        answer: "released",
+      },
+    });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+    const moved = await read(
+      session.fetch,
+      `${kp}memory/product/${id.slice(9)}.jsonld`,
+    );
+    const item =
+      moved.status === "ok"
+        ? (JSON.parse(moved.body) as Record<string, unknown>)
+        : {};
+    expect(typeof item.releasedAt).toBe("string");
+    expect(item).not.toHaveProperty("confirmation");
+    expect(item).not.toHaveProperty("prov:wasDerivedFrom");
+  });
+
+  it("asks about a rule moved into a topic without readers and adopts it", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "private", {
+      memoryType: "procedural",
+      confirmation: "waiting",
+    });
+    const result = await promote(
+      context(
+        kp,
+        asking({ action: "accept", content: { item1: "adopt as rule" } }),
+      ),
+      { item: id, target: "product" },
+    );
+
+    expect(result).toMatchObject({
+      status: "ok",
+      output: { state: "stored", asked: true, answer: "adopted" },
+    });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("keeps the item waiting after a decline, never declined", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const result = await promote(context(kp, asking({ action: "decline" })), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      status: "ok",
+      output: { state: "waiting", asked: true, answer: null },
+    });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("asks nothing when the target has no container", async () => {
+    const kp = await setUp({
+      sharedTopics: shared("product"),
+      folders: ["work", "private"],
+    });
+    const id = await store(kp, "work");
+    const asked: Question[] = [];
+    const result = await promote(
+      context(kp, asking({ action: "decline" }, asked)),
+      {
+        item: id,
+        target: "product",
+      },
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({
+      status: "ok",
+      output: {
+        state: "waiting",
+        asked: false,
+        warnings: ["topic-folder-missing"],
+      },
+    });
+  });
+});
