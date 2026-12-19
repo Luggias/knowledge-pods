@@ -10,24 +10,27 @@ specific people, groups or agents, depending on the context.
 
 > **Status:** pre-alpha, a research prototype. The memory server, the
 > command line and a local app run end to end against a Solid server.
-> What is built and what is only designed is stated in
-> [docs/plan/prototype.md](docs/plan/prototype.md) and in the ADRs. This
-> README follows README-driven design: the sections below describe the
-> intended outcome, say where something is only designed, and "Getting
+> [docs/plan/prototype.md](docs/plan/prototype.md) lists the tasks and
+> their criteria, and each ADR states its own status. This README follows
+> README-driven design: the sections below describe the intended
+> outcome and say where something is only designed, and "Getting
 > started" shows how to run what exists.
 
 ## Intended outcome
 
 **A user** has one memory for all their LLM assistants, and it is theirs.
-What an assistant learns about them (facts, decisions, rules they work by)
-is written to their own Solid Pod and read back in the next session, in an
-MCP-capable agent application (Claude Code is the one tested so far).
-They decide which topics others may read. To share a topic with a person, they grant that person read access;
-before the first reader gets access, they see which items would become
-readable and decide which of them to release. A topic's access is
-enforced by the Solid server, never by a prompt. Sensitive items, such as
-health, are held back for the owner's decision by classification and
-review; that is a safeguard, not a guarantee.
+What an assistant learns about them (facts, decisions, rules they work
+by) is written to their own Solid Pod and read back in the next session,
+in an MCP-capable agent application (Claude Code is the one tested so
+far). They decide which topics others may read. To share a topic with a
+person, they grant that person read access in the owner tool. Before the
+first reader gets access, the owner sees the items that meet a hold-back
+rule and decides which of those to release. A topic's access is
+enforced by the Solid server, never by a prompt. Sensitive items, such
+as health, are held back for the owner's decision by classification and
+review; that is a safeguard, not a guarantee. The review runs only
+through the owner tool: a reader added with another Solid client gets no
+review.
 
 **A developer** gets memory that is not tied to one agent harness: an MCP
 server with three tools (`remember`, `recall`, `promote`), a command line
@@ -41,22 +44,27 @@ people write to together come later.
 ## Use cases
 
 **A software team shares project memory.** This is the case the prototype
-is built for. Two team members each have their own Pod and add a topic for
-the project. Their agents remember facts ("the test server runs Community
-Solid Server 7.3.0"), decisions ("on 2026-11-03 the team chose JSON-LD")
-and conventions ("commits follow Conventional Commits"). Each member grants
-the other read access to the project topic, and the other's agent, in a
-different harness, recalls it. Their other topics stay unreadable, and an item about health that
-was filed under the project is held back for the owner to decide, by
-classification and review (ADR-0033).
+is built for. Two team members each have their own Pod and add a topic
+for the project. Their agents remember facts ("the test server runs
+Community Solid Server 7.3.0"), decisions ("on 2026-11-03 the team chose
+JSON-LD") and conventions ("commits follow Conventional Commits"; a
+convention waits for its owner's confirmation, and another agent sees it
+only as data to adopt). Each member grants the other read access to the
+project topic, and the other's agent recalls it, also in another harness
+(designed; only Claude Code is tested so far). Their other topics stay unreadable, and
+an item about health that was filed under the project is held back for
+the owner to decide, by classification and review (ADR-0014, ADR-0033).
 
 **A personal assistant respects the preferences of family and friends.**
 This case is only described in ADR-0033; its Pod layout and walk-through
-are still to be written for the project report, and it is not built. A person's assistant plans a dinner for the family. A family
-member has granted read access to their `food` topic, so the assistant
-knows what they like to eat. Their `health` topic is not shared, so an
-allergy reaches the assistant only if that family member released it in
-`food` or shared it on purpose (ADR-0033).
+are still to be written for the project report, and it is not built. A
+person's assistant plans a dinner for the family. A family member has
+granted read access to their `food` topic, so the assistant knows what
+they like to eat. Their `health` topic is not shared, so an allergy
+reaches the assistant only if that family member released it in `food` or
+shared it on purpose, or if the classifier filed it under `food` and did
+not hold it back; marking `food` in `privacy.md` makes the hold-back
+dependable (ADR-0033).
 
 How the tools and commands behave exactly, with examples, is in the
 specifications [MCP tools](docs/spec/mcp-tools.md) (1.4) and
