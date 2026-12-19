@@ -316,7 +316,7 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call, or moved into a topic in the owner tool while the question was open; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item that still waits at a new address after the owner moved it in the owner tool while the question was open; reported `waiting` although gone for an item deleted or withdrawn meanwhile; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
+| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call, or answered "release" for a topic no longer on the list of shared topics, or moved into a topic in the owner tool while the question was open; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item that still waits at a new address after the owner moved it in the owner tool while the question was open; reported `waiting` although gone for an item deleted or withdrawn meanwhile; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
@@ -877,19 +877,6 @@ rather than asked and then kept waiting.
   - its topic carries `kp:renamedTo` or is no longer on the topic
     list: a pending rename (ADR-0041), under whose old name the item
     would land; or the topic list cannot be read;
-  - for "release": the readers the list now names for its topic
-    (the group names and the number of people, rendered as in the
-    question) differ from those the question showed, or the list
-    cannot be read. A yes holds for the readers it was shown, in the
-    spirit of ADR-0070, which binds the yes of `kp item edit` to the
-    readers named; and no item is marked released in a topic that
-    lost its readers (Lukas, 2026-12-19, review of this
-    specification). Limit: the memory server sees only what the list
-    names (ADR-0044), so one person swapped for another, or a change
-    of members inside a named group, leaves the rendering as it was
-    and the item is released to readers the owner was not shown. A
-    reader added after the move was not part of the decision and is
-    not asked about again (ADR-0044; ADR-0014);
   - for "adopt as rule": its topic is now on the list, or the list
     cannot be read (every topic then counts as shared, step 2): its
     topic got readers after the question, and in their container it
@@ -898,8 +885,23 @@ rather than asked and then kept waiting.
     ran while it waited.
   **Assumption** (agent, review of this specification, 2026-12-19;
   Lukas chose the check over stating the window as a Limit): the
-  check again and its effects, except the rule on changed readers,
-  which Lukas decided.
+  check again and its effects.
+- An item answered "release" is moved whatever the entries of the
+  list now say: the entries are only shown, and whether an item is
+  held back depends only on whether its topic is on the list, never on
+  them (ADR-0044); a reader added while the question was open was not
+  part of the decision and is not asked about again (ADR-0044;
+  ADR-0014). It is marked released (`releasedAt`) if its topic is
+  still on the list, or the list cannot be read (every topic then
+  counts as shared, step 2); a topic no longer on the list lost its
+  readers, so the item is moved without the mark, `state` `stored`, as
+  `kp item release` does (specification 1.5), and the review before
+  the topic's next first reader lists it (Lukas, 2026-12-19, choosing
+  this over a release that waits when the entries changed, which
+  ADR-0044 does not allow). Limit: a reader the owner adds in the
+  owner tool while the question is open reads the item once it is
+  released, though the question did not name them; only the owner
+  adds readers (ADR-0009).
 - An item that is no longer as this call wrote it (another version
   than the one written, `confirmation` no longer `waiting`, moved,
   deleted or withdrawn) was decided in the owner tool while the
@@ -1647,10 +1649,11 @@ recall(query: "how do we merge", topics: ["work"])
   `kp item assign-topic --move-if-unread` in specification 1.5); a
   `write-incomplete` after the answers names the other facts of the
   call and their state (alternative: the message as for any other
-  stop). After the second review: a "release" whose readers changed
-  while the question was open waits (alternative: release anyway, as a
-  reader added after the question was not part of the decision,
-  ADR-0044); an item changed in the owner tool meanwhile is not moved
+  stop). After the second review and the merge with #280: a
+  "release" is moved whatever the entries of the list now say, marked
+  released only while its topic is on the list (alternative: a release
+  that waits when the entries changed, which uses the entries for a
+  decision and would need an ADR amending ADR-0044); an item changed in the owner tool meanwhile is not moved
   and reports the state it has now, `declined` among them
   (alternative: `waiting` with a note); the 10 minutes keep a short
   call's result ahead of the app, a long call stays a Limit
