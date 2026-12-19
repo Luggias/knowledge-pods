@@ -949,16 +949,37 @@ test("a sharing record that is absent leaves every group block, and the topic's 
   expect(await teamBlock(kp)).toEqual([]);
 });
 
-test("kp group member remove goes on for a group that is not valid", async () => {
+test("kp group member remove goes on for a group that is not valid, with every agent tied to the person", async () => {
   const kp = await appFolder();
   await shareAddGroup(sessions.owner.fetch, team(kp));
+  // An older agent of hers, which the address book no longer names.
+  const older = `${base}reader/knowledge-pods/agents/older#id`;
+  const acl = await aclOf(sessions.owner.fetch, team(kp));
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  expect(
+    (
+      await setGroupBlock(
+        sessions.owner.fetch,
+        `${kp}memory/work/`,
+        {
+          owner,
+          ownerAgents: acl.ownerAgents,
+          seeAlso: `${kp}owner/groups/team.ttl#group`,
+          fragment: "group-team",
+          agents: [amelia.person, amelia.agent, older],
+        },
+        { basedOn: { etag: acl.own.etag } },
+      )
+    ).status,
+  ).toBe("written");
   const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
     method: "PUT",
     headers: { "content-type": "text/turtle" },
     body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
   <http://www.w3.org/2006/vcard/ns#fn> "Team", "Other" ;
-  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}> .
-<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${older}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .
+<${older}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
   });
   await put.body?.cancel();
   expect(put.ok).toBe(true);

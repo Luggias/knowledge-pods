@@ -12,6 +12,7 @@ import { groupName, read, sameGroupName } from "@knowledge-pods/core";
 import { readAddressBook, readContactProfile } from "./contacts.js";
 import {
   deleteGroup,
+  agentsTiedIn,
   listGroups,
   peopleOf,
   readGroup,
@@ -1062,18 +1063,21 @@ export async function memberRemove(
   if (current.status === "invalid") {
     if (book.status !== "ok" && book.status !== "none")
       return stopped("contacts", book);
+    // Every agent the document ties to the person, read leniently; a
+    // document that is no Turtle names none, and the removal is refused
+    // rather than reported done while an older agent may still read.
+    const tied = await agentsTiedIn(fetchFn, kp, group, person);
+    if (tied === null) return stopped("check", { status: "group-invalid" });
+    const actsFor = await principals(fetchFn, kp, null);
     const leaving = new Set([
       person,
+      ...tied,
+      ...Object.keys(actsFor).filter((a) => actsFor[a] === person),
       ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
         ? []
         : [contact.defaultAgent]),
     ]);
-    return removeFromBlocks(
-      fetchFn,
-      target,
-      leaving,
-      await principals(fetchFn, kp, null),
-    );
+    return removeFromBlocks(fetchFn, target, leaving, actsFor);
   }
   if (current.status !== "ok") return stopped("check", current);
   const leaving = new Set([
