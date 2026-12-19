@@ -289,6 +289,10 @@ ADR-0042 and ADR-0044. It replaces these rules:
   name the owner did not give and that need not be unique; how two are
   told apart is an open point above.
 
+With Q3, Option 2 it also amends ADR-0044 ("the owner's agents learn
+group names, never members") and ADR-0079 (who reads a group
+document).
+
 With Q1, Option 1 it amends nothing.
 
 ## Links

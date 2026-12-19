@@ -278,9 +278,11 @@ Shared groups:
 - The ACLs are the only record of individual members and levels, and
   an owner stands in the root ACL and in every memory container's ACL.
   Until the open point on a stopped change is settled, a removal of an
-  owner or an individual member that stops half-way is not reliably
-  completed by the next run: the removed person keeps `acl:Control` on
-  the containers not yet rewritten.
+  owner, an individual member or a group, or a lowered level, that
+  stops half-way is not reliably completed or shown by the next run,
+  short of ADR-0009 ("completed or shown, never silent"): the removed
+  person or group keeps the rights they held (an owner `acl:Control`)
+  on the containers not yet rewritten.
 - The levels and the read grants are self-asserted where nothing else
   checks them: the Solid server enforces the ACL as written, whoever
   wrote it.

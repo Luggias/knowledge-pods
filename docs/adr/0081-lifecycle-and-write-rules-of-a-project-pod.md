@@ -156,6 +156,9 @@ Write rules:
 - A withdrawal hides an item from `recall`; the item still lies in the
   Pod, readable by every member who reads the container, until an
   owner deletes it.
+- A withdrawal made before leaving counts only while a reader can map
+  the withdrawing agent to the author; after the member has left this
+  may fail (Open points).
 - The author an item names is written by its writer (ADR-0011); under
   `acl:Append` the Solid server records no creator. A contributor or
   an agent can therefore add an item that claims another person as
