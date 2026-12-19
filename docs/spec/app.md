@@ -581,8 +581,6 @@ Added to the error table of specification 1.5:
 
 ## Open points
 
-- The question inside the call (task 3.4, #91) is not built yet; until
-  it is, every held-back item waits for the Review view.
 - How the person picks the agent of the chat once role agents exist
   (ADR-0005; after the prototype; #263).
 - What others share with the person is read by the app alone

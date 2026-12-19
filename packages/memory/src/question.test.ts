@@ -563,3 +563,52 @@ describe("the confirmation question, what changed while it was open", () => {
     expect(result.facts).toMatchObject([{ state: "waiting", answer: "gone" }]);
   });
 });
+
+describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
+  const withEntry = `@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+<> kp:sharedTopic "work" .
+<#work> kp:readingGroupName "Team" ; kp:individualReaders "1"^^xsd:integer .
+`;
+
+  it.each<[string, () => Answer | Promise<Answer>]>([
+    ["released", () => ({ action: "accept", content: { item1: "release" } })],
+    ["declined", () => ({ action: "decline" })],
+    ["cancelled", () => ({ action: "cancel" })],
+    ["failed", () => Promise.reject(new Error("no answer"))],
+  ])(
+    "returns, logs and writes nothing that names them when the question is %s",
+    async (_, answer) => {
+      const kp = await setUp(withEntry);
+      const logged: string[] = [];
+      const { ask } = person(answer);
+      const result = await remember(
+        {
+          ...context(kp, answering(fact), ask),
+          log: (line) => logged.push(line),
+        },
+        fact.content,
+      );
+
+      const written = [
+        ...(await items(kp, "private")),
+        ...(await items(kp, "work")),
+      ];
+      for (const text of [
+        JSON.stringify(result),
+        ...logged,
+        JSON.stringify(written),
+      ]) {
+        expect(text).not.toContain("Team");
+        expect(text).not.toMatch(/1 person/);
+      }
+    },
+  );
+
+  it("returns nothing that names them without elicitation either", async () => {
+    const kp = await setUp(withEntry);
+    const result = await remember(context(kp, answering(fact)), fact.content);
+
+    expect(JSON.stringify(result)).not.toContain("Team");
+  });
+});
