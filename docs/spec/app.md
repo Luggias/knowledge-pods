@@ -1,5 +1,5 @@
 ---
-summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063 and ADR-0065 to ADR-0070, accepted, and ADR-0071 and ADR-0077, proposed.
+summary: The local app (package `app`, `kp app`) - how it starts, its server on 127.0.0.1 with the token and host check, the interface in which every action is an owner command of specification 1.5 with the same arguments, results and error codes, the views and what each reads, the chat loop over MCP with the chat's start values, and the questions of the memory server shown as forms; follows ADR-0062, ADR-0063, ADR-0065 to ADR-0070 and ADR-0077, accepted, and ADR-0071, proposed.
 read_when:
   - Building or changing the app, its server, its views or its chat.
   - Adding an owner command, which the app then offers as well.
@@ -7,10 +7,9 @@ read_when:
 
 # Specification: the local app
 
-Status: accepted, as far as ADR-0062, ADR-0063 and ADR-0065 to
-ADR-0070 are; the chat contexts of ADR-0071, which is proposed, are
-not in it yet (Open points); the second look of `share add` rests on
-ADR-0077, which is proposed.
+Status: accepted, as far as ADR-0062, ADR-0063, ADR-0065 to ADR-0070
+and ADR-0077 are; the chat contexts of ADR-0071, which is proposed,
+are not in it yet (Open points).
 
 The app is the owner tool's local app with the product's chat
 (ADR-0062, ADR-0063). It adds no rule of its own: every action of the
@@ -158,7 +157,7 @@ Actions:
   from the command line with `kp share cancel`, or stays, with the
   topic unshared.
 - The second look of `share add` (specification 1.5, "A review that
-  stopped"; ADR-0077, proposed) runs in the app as without a terminal:
+  stopped"; ADR-0077) runs in the app as without a terminal:
   the items keep their release, and the answer names them in
   `stayReleased`, also when the run stops after the look. The page
   does not show them yet (#272); until it does, the person sees them

@@ -8,9 +8,9 @@ read_when:
 
 # 0077. A second look owed is marked in the sharing record
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #218
 
 ## Context and problem statement

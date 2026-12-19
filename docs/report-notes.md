@@ -1119,7 +1119,7 @@ levels, worked out in ADR-0006:
   ADR-0066 and ADR-0070 amend in ADR-0012, ADR-0016, ADR-0027,
   ADR-0028 and ADR-0039 carry a note.
 - A second look owed is marked in the sharing record (ADR-0077,
-  proposed 2026-12-18; Lukas chose the option, acceptance follows):
+  accepted 2026-12-19 by Lukas):
   agent reviews of #219 found
   that a run stopping after the owner answered keep private on the
   second look (specification 1.5) left nothing that recorded the
