@@ -312,7 +312,7 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item the owner changed, deleted or withdrew in the owner tool while the question was open; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
+| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call, or moved into a topic in the owner tool while the question was open; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item that still waits at a new address after the owner moved it in the owner tool while the question was open; reported `waiting` although gone for an item deleted or withdrawn meanwhile; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
@@ -336,7 +336,7 @@ in the text; they decide which line is used:
 | Released in the owner tool while the question was open (`released`) | `Stored (work, semantic): "..." - released in the owner tool meanwhile.` |
 | Moved into a topic in the owner tool meanwhile (`stored`) | `Stored (food, semantic): "..." - filed in the owner tool meanwhile.`, with the topic it lies in now |
 | Declined in the owner tool meanwhile (`declined`) | `Stored (health, semantic): "..." - declined in the owner tool meanwhile.` |
-| Changed in the owner tool meanwhile and still waiting (`waiting`) | `Stored (work, semantic): "..." - changed in the owner tool meanwhile; still waiting for your confirmation in the owner tool.` |
+| Still waiting at a new address after `kp item move` meanwhile (`waiting`) | `Stored (work, semantic): "..." - changed in the owner tool meanwhile; still waiting for your confirmation in the owner tool.` |
 | Deleted or withdrawn in the owner tool meanwhile (`waiting`) | `Stored (work, semantic): "..." - deleted or withdrawn in the owner tool meanwhile.` |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
@@ -852,8 +852,8 @@ rather than asked and then kept waiting.
   call whose other steps are short, with the items waiting, still
   reaches the chat. Limit: the classification and the check before a
   write come before the question and can take minutes of their own,
-  so the app may still give up a long call first. Items not answered
-  yet then wait. When the client cancels the call (MCP
+  so the app may still give up a long call first. Items not moved yet
+  then wait. When the client cancels the call (MCP
   `notifications/cancelled`), the memory server makes no further move;
   a move under way is finished or stops as any move does (ADR-0016),
   so an item answered "release" just before may already be released
@@ -901,17 +901,20 @@ rather than asked and then kept waiting.
   question was open, and is not moved. Its fact reports the state the
   item has now: `released`, `stored` (moved into a topic without a
   release), `declined` (the only case in which a fact or `promote`
-  reports `declined`), or `waiting` for a new version that still
-  waits, each with its line under the text rendering of `remember`
+  reports `declined`), or `waiting` for an item that still waits at a
+  new address after `kp item move`, each with its line under the text rendering of `remember`
   (`promote`: "Released in product meanwhile.", "Filed under product
   meanwhile.", "Declined in the owner tool meanwhile.", "Changed in
   the owner tool meanwhile; still waiting."). An item deleted or
-  withdrawn meanwhile has no state left; it is reported `waiting`,
+  withdrawn meanwhile, also by `kp item edit`, which writes a new
+  version and withdraws the old one (specification 1.5), gets the
+  line of an item gone, which wins over every other line; it has no
+  state left and is reported `waiting`,
   since no other value fits, with a line that says it is gone
   ("Deleted or withdrawn in the owner tool meanwhile." for `promote`),
   so that the model does not ask the person to confirm it (Lukas,
   2026-12-19, review of this specification; **Assumption** (agent):
-  the lines, and `waiting` for an item gone). Limit: a change in the owner tool
+  the lines, their order, and `waiting` for an item gone). Limit: a change in the owner tool
   between this read and the move is not seen; the delete on the
   version read then fails and the call reports `write-incomplete`,
   with the item at two addresses until ADR-0016 resolves them.

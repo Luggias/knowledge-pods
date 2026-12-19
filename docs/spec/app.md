@@ -542,7 +542,7 @@ not (Lukas, 2026-12-06).
   than the 10 minutes the memory server waits for an answer to its
   question, so that the result of a call whose other steps are short
   arrives first; a long call may still be given up first, with the
-  items not answered yet waiting and an item answered just before
+  items not moved yet waiting and an item answered just before
   possibly released (specification 1.4, "The confirmation question",
   Limit). Stop ends the turn
   before the next tool call.
