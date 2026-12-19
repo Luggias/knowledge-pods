@@ -118,8 +118,10 @@ list of topics in the group document that ADR-0003 rejected.
   block naming at least one WebID. A group without members reads
   nothing, so its block grants no one: a member added to a group is
   the first reader of every topic of the group unless the topic is on
-  the list and the record holds another grant of it that is `granted`
-  and that the ACL still grants, as above; the review then runs for
+  the list and the record holds a grant of it that is `granted` and
+  that the ACL still grants, as above, the member's own group counting
+  where its block already names a WebID besides the new member's; the
+  review then runs for
   that topic before the block gets the member, as ADR-0009 says for a
   change of membership. A group grant that is already
   `adding` when a run begins and whose block the ACL does not hold yet

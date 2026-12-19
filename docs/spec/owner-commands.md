@@ -751,9 +751,11 @@ finished as an individual one is.
   the group, the person is the first reader unless the topic is on the
   list and the record holds another grant of it that is `granted` and
   that the ACL still grants ("A first reader", for both kinds of grant:
-  a contact's WebID in the block for individual grants, or another
-  group's block naming at least one WebID); readers added to the ACL by
-  hand do not count (ADR-0009, "A change of membership"; the proposed
+  a contact's WebID in the block for individual grants, or a group's
+  block naming at least one WebID, the person's own group included
+  where its block, for a grant `granted`, already names a WebID besides
+  the person's, so only the first member runs the review); readers
+  added to the ACL by hand do not count (ADR-0009, "A change of membership"; the proposed
   ADR-0078): for that topic, steps 2 to 4 of
   the review run before step 2; just before that topic's block gets the
   person in step 2, the run checks that the topic is still on the list,
@@ -1113,7 +1115,7 @@ content. Examples:
 | A secret in `kp remember` (ADR-0032) | `secret-found` | Names the kind, never the value; if the text was an argument, adds that it may be in the shell history | 1 |
 | A flag that `kp item add` needs without a terminal is missing | `flag-missing` (with `flag`) | "No --sensitivity given; without a terminal every value must be set by a flag." | 2 |
 | A group name that exists already, or is empty | `group-name-taken`, `group-name-empty` | "A group named Team exists already. Choose another name." | 1 |
-| A group name with a refused character (a control or format character, a line break, `"`) or more than 100 characters (specification 1.2, "Names") | `group-name-invalid` | "A group name may not hold quotation marks, control characters or line breaks, and has at most 100 characters." | 1 |
+| A group name with a refused character (a control or format character that is no white space, `"`) or more than 100 characters, after white space is collapsed (specification 1.2, "Names") | `group-name-invalid` | "A group name may not hold quotation marks or control characters, and has at most 100 characters." | 1 |
 | `kp group add` with an identifier that exists | `group-exists` | "A group team exists already; choose another identifier or rename it with `kp group rename`." | 1 |
 | `kp share add --group`, `kp share remove --group` or `kp group member ...` naming a group that no group document, no grant and no block has (a group whose document is missing while a grant or block names it is invalid instead) | `group-unknown` | "No group team. Create it with `kp group add`." | 1 |
 | A group document missing while a block or a grant names it, unreadable or not valid, or two groups with one name ("Invalid groups") | `group-invalid` | As a report: "The group team is not valid (two groups are named Team); topics it reads show \"shared, readers not known\" and it gets nothing new until it is put right." For `kp share add --group` and `kp group member add` the same, and nothing is written | 0 as a report; 1 for a command it refuses |
