@@ -117,9 +117,11 @@ list of topics in the group document that ADR-0003 rejected.
   for individual grants (ADR-0057); for a group's grant, the group's
   block naming at least one WebID. A group without members reads
   nothing, so its block grants no one: a member added to a group is
-  the first reader of every topic of the group that no other reader
-  reads, and the review runs for that topic before the block gets the
-  member, as ADR-0009 says for a change of membership. A group grant that is already
+  the first reader of every topic of the group unless the topic is on
+  the list and the record holds another grant of it that is `granted`
+  and that the ACL still grants, as above; the review then runs for
+  that topic before the block gets the member, as ADR-0009 says for a
+  change of membership. A group grant that is already
   `adding` when a run begins and whose block the ACL does not hold yet
   is handled as a first reader, whatever the list says. A first
   reader's group grant whose ACL already holds the group's block is
@@ -182,9 +184,18 @@ and, in its amendment of ADR-0014, the clause:
 > starts again at step 1 (ADR-0009), and how it counts as a first
 > reader follows with task 5.6 (#139).
 
+It also replaces, under "Limits", the bullet:
+
+> The rule that rules out a first reader counts only individual grants
+> in the sharing record. A topic read only through a group (task 5.6)
+> has none, so every individual grant of it is handled as a first reader
+> and the review runs; how a group grant counts follows with task 5.6
+> (#139).
+
 They now read as this ADR states the first reader for both kinds of
-grant, and an interrupted group grant is completed as above. Every
-other rule of ADR-0057 stays as decided.
+grant: a group grant `granted` whose block names at least one WebID
+rules out a first reader too, and an interrupted group grant is
+completed as above. Every other rule of ADR-0057 stays as decided.
 
 Amendment of ADR-0042. This ADR replaces, under "Decision outcome", in
 the second bullet as ADR-0054 amended it, "It now holds for groups as

@@ -748,9 +748,13 @@ finished as an individual one is.
   holds, gets the same WebIDs, read back; (3) their grant directories
   are written; (4) the entries of those topics are written: where the
   person has a contact grant, they leave the count. For every topic of
-  the group that no reader reads but through the group's block without
-  members, the person is the first reader (ADR-0009, "A change of
-  membership"; the proposed ADR-0078): for that topic, steps 2 to 4 of
+  the group, the person is the first reader unless the topic is on the
+  list and the record holds another grant of it that is `granted` and
+  that the ACL still grants ("A first reader", for both kinds of grant:
+  a contact's WebID in the block for individual grants, or another
+  group's block naming at least one WebID); readers added to the ACL by
+  hand do not count (ADR-0009, "A change of membership"; the proposed
+  ADR-0078): for that topic, steps 2 to 4 of
   the review run before step 2; just before that topic's block gets the
   person in step 2, the run checks that the topic is still on the list,
   that the group's grant of it is still `granted` (or `adding` with its
@@ -821,7 +825,9 @@ finished as an individual one is.
   next run; the entries stay "readers not known" until task 5.1.
 - **A group block without a grant.** A group block whose group the
   record holds no grant of for that topic, or whose `rdfs:seeAlso`
-  names no group document of the owner, is a change made by hand: it
+  names an address outside `<kp>owner/groups/`, is a change made by
+  hand (a block naming a group document there that is missing, while a
+  grant names it, is an invalid group, "Invalid groups"): it
   makes the entry "readers not known", and the run takes the block out
   without asking, reads the ACL back and reports it (ADR-0009: the next
   run overwrites a group block changed by hand; the proposed ADR-0078).

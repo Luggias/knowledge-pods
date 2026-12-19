@@ -29,8 +29,8 @@ with the item), ADR-0061 (a fetch outside `core` follows no redirect)
 and ADR-0063 (the request `knowledge-pods/agent`), all accepted.
 ADR-0078 (group grants in the sharing record, from which the owner
 tool writes the entries the question shows) is proposed; nothing in
-this specification depends on it beyond the form of the entries
-(specification 1.2).
+this specification depends on it: the memory server only reads the
+entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
