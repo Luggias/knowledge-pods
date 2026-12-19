@@ -30,8 +30,8 @@ what the system does about each.
 | Memory poisoning: shared items are text from someone else in the reader's agent | Foreign items are returned apart and marked as data; procedural memory only after adoption; a sandbox is the harness's job | ADR-0012 |
 | Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | ADR-0017, `docs/architecture/threat-model.md` |
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
-| No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+| No joint decision in WAC: any owner of a Project Pod can remove the other owners or delete every item and container; a removal from an organisation's group lags until each Project Pod's owner tool runs, and each personal Pod's that shares with the group (ADR-0080) | Accepted (ADR-0079): only owners hold `acl:Control`, fewer people than under ADR-0001, for a small team whose managers trust each other; an admin level the server enforces is a later step | ADR-0001, ADR-0079, ADR-0080, #36 |
 | The cap per `recall` on the items of all Pods of others ends at the first item that does not fit it: that item and every later one of every Pod is omitted, short ones that would still fit included | The Pods take turns under the cap, so one Pod cannot use it up before the others had their first turns; what is cut off is counted as `omitted` | Specification 1.4 (#220), Amelia's review of #223 |
 | Once one Pod of others is above its part of `returnAllUpTo`, `limit` holds for every Pod: a contact that adds one item can cut another contact's items from all of them to its turns of `limit`, for example from 15 to 10 with the defaults | The Pods take equal turns under `limit`, and whether a Pod is searched depends only on its own number of items; an equal part of `limit` per Pod was rejected for the places it loses to rounding | Specification 1.4 (#220), fifth agent review of #223 |
 | An owner reads from at most 20 contacts: a source list with more is unusable as a whole, and one `recall` may still read 20 Pods of up to 10,000,000 bytes each, about 200 MB, all at once | No contact drops out because of where it stands in the list; fewer Pods read at once was weighed and not taken | Specifications 1.2 and 1.4 (#97), Amelia's review of #223 |
@@ -288,9 +288,11 @@ levels, worked out in ADR-0006:
   the private container until it is released. For `recall` the
   result is the same as an update. Limits to state: items
   accumulate; a replaced version stays readable; the check is an
-  estimate and costs a second LLM call; rules for the Project Pod
-  (who replaces whose item, contradictions, taking back) are open:
-  ADR-0016.
+  estimate and costs a second LLM call; the rules for the Project Pod
+  (who replaces whose item, contradictions, taking back) are ADR-0081's,
+  except its open points: ordering in `recall`, forged authorship, who
+  writes a withdrawal, linking agents to persons, mistaken withdrawals
+  and withdrawing from the conversation (#10).
 - Nothing is kept between requests (agreed 2026-11-11 in #33,
   recorded 2026-11-15). `recall` fetches the items fresh from the
   Pods, selects in memory and discards them: with few items it
@@ -1178,6 +1180,59 @@ levels, worked out in ADR-0006:
   a mark in the group document (the list of topics there that ADR-0003
   rejected). Cost: a second place that names which topics a group
   reads, next to the ACL the Solid server checks.
+- Members, owners and shared groups of a Project Pod (ADR-0079),
+  sharing from a personal Pod with a shared group (ADR-0080), and the
+  Project Pod's lifecycle and write rules (ADR-0081), all accepted by
+  Lukas on 2026-12-19 (#36, #10, #23): Lukas asked that a Project Pod belong to
+  no single group but have members of its own, shared groups and
+  individual people, with several managers, and that groups be
+  reusable beyond one project. The point worth a paragraph in the
+  report: WAC has four modes, and whoever may change an ACL holds
+  `acl:Control` and can remove an owner; "may add members, may not
+  remove an owner" cannot be said in WAC, nor, on Community Solid
+  Server 7.3.0, in ACP, whose policies are read only from the access
+  control resource. Decided: several owners, people only, the last
+  unable to leave; shared groups in organisation Pods and in the
+  Project Pod; an addition to an organisation's group reaches a
+  Project Pod only after its owner's yes, a removal on its next run;
+  no group agent now, since it would need a shared server that is
+  always running; anyone creates a Project Pod and is its first owner,
+  only the creator holds the account's credentials, items stay when a
+  member leaves, members replace and withdraw only their own items,
+  contradicting items both stay, only owners delete for good. Lukas
+  gave two answers on three points the same day, in selection dialogs
+  and in a voice call, and settled them for the call: owners only, no
+  admin level; a personal Pod may share with a shared group of an
+  organisation Pod, the owner
+  asked before each new member reads; the German term
+  "Verwaltungsrecht", with "membership level" in English. For the
+  personal Pod the agent had recommended No; Lukas chose to share. The
+  dialog answers stay as considered options. Deleting an item in the
+  middle of a chain in a Project Pod deletes its earlier versions too,
+  since only their author could withdraw them.
+  After acceptance, a review of the merge with ADR-0078 showed that
+  rebuilding a missing ACL in full from a shared group's document lets
+  members read whom the owner never confirmed; Lukas chose that such a
+  group waits until the owner says yes again, in a personal Pod and in
+  a Project Pod (ADR-0080, Q4; ADR-0079).
+  The clean admin level, the recommended later step, worth a
+  sentence: admins write only group documents that the server reads
+  through `acl:agentGroup`, under ADR-0003's condition. Not taken by
+  Lukas: shared credentials among owners, removing a leaving member's
+  items, any member replacing any item, asking before deleting the
+  earlier versions of a chain. Weighed and not recommended
+  for the later admin level: a project agent holding
+  `acl:Control` alone (a hidden super owner), ACP (no narrower right
+  on Community Solid Server 7.3.0), groups as admins; the server's own
+  record of Pod owners can back the owner level on that server only.
+  Limits: any owner can remove the others, except the owners the
+  Pod's account lists on Community Solid Server; authorship of an
+  item is self-asserted; a removal from an organisation's group lags
+  until each Project Pod's owner tool runs, and in a personal Pod that
+  shares with the group until its owner runs the owner tool, without
+  notice if the group's owners withdraw the owner's read grant; whoever
+  shares with a group learns its members; the creator's credentials
+  give a power the other owners lack (ADR-0079 to ADR-0081).
 
 ## Rejected alternatives worth a sentence
 
@@ -1272,15 +1327,16 @@ Current list:
   accepted for the prototype; whether it is the fitting way in Solid is
   still to ask the supervisors (#32).
 - Open points of accepted ADRs: latency of reading across two Pods
-  (ADR-0017, #33); write semantics in the Project Pod (ADR-0016, #10);
+  (ADR-0017, #33); write semantics in the Project Pod, settled by
+  ADR-0081 except its open points (#10);
   reading a `privacy.md` back into the web form (ADR-0024, #65); what
   differs between the web app and the local app: the local app's part
   is settled by ADR-0063 (accepted 2026-12-14), the web app's part
   stays with its later step (ADR-0009, ADR-0028).
 - The licence of the project film's music is still to be confirmed.
 - Not decided by any ADR: context-aware sharing beyond topics (#34),
-  lifecycle of the Project Pod (#36), confirmation modes; the prototype
-  has none (#37).
+  the lifecycle of an organisation Pod (the Project Pod's is ADR-0081,
+  except a creator who leaves, #36), confirmation modes; the prototype has none (#37).
 
 - The stand at the presentation shows the app as far as the core
   prototype is built by 2026-12-08 (ADR-0064); the project film also

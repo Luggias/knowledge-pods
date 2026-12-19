@@ -211,6 +211,18 @@ the members read the topic again only after `kp share add --group`
 - Invitation: five steps between two owner tools (ADR-0019).
 - Writing into the Project Pod: `remember(content, target)` or
   `promote` with a target there, always confirmed (ADR-0013, ADR-0014).
+- Members of a Project Pod: its owners add and remove shared groups
+  and individual people and set their level in the Project Pod's ACLs;
+  a new WebID in a group of an organisation Pod gets access only after
+  a Project Pod owner's yes, and a removal is carried over on the next
+  run of the owner tool (ADR-0079).
+- Sharing a personal topic with a group of an organisation Pod: the
+  owner tool writes its members out; a new member reads only after the
+  owner confirms in a review on the next run (ADR-0080).
+- Replacing, withdrawing and deleting in the Project Pod: a member
+  replaces or withdraws only their own items, each by a new item; only
+  owners delete for good, an item in the middle of a chain with its
+  earlier versions (ADR-0081).
 
 ## Links
 
