@@ -8,9 +8,9 @@ read_when:
 
 # 0079. Members and owners of a Project Pod and of shared groups
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #36 (question 3), related #23
 
 ## Context and problem statement
@@ -372,8 +372,7 @@ running is available to the team (#23).
   good (#36).
 - Where a Project Pod keeps a stopped change of a member or a group,
   next to its ACLs; for a personal Pod the sharing record does it
-  (ADR-0054; groups: ADR-0078, proposed, branch
-  docs/personal-groups-spec) (#36).
+  (ADR-0054; groups: ADR-0078, accepted in PR #280) (#36).
 
 ### Not verified
 
@@ -634,7 +633,7 @@ generated from").
 
 ## Amended rules
 
-On acceptance this ADR amends ADR-0001, ADR-0003, ADR-0006 and
+This ADR amends ADR-0001, ADR-0003, ADR-0006 and
 ADR-0042. It replaces these rules:
 
 - ADR-0001: "The team gets `acl:Read` on the memory containers of the

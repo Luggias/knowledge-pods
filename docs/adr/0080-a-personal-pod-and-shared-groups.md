@@ -8,9 +8,9 @@ read_when:
 
 # 0080. A personal Pod and shared groups
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #36 (related), #139
 
 ## Context and problem statement
@@ -152,9 +152,9 @@ is open (Open points).
   group, or a narrower set, under the contextual-integrity view (#36).
 - How a pending addition through a shared group is held, so that a
   stopped run neither drops it nor grants it. The sharing record holds
-  one grant per topic and group (ADR-0078, proposed, branch
-  docs/personal-groups-spec); how a single new member of a shared
-  group is held next to it is open (#139).
+  one grant per topic and group (ADR-0078, accepted in PR #280); how a
+  single new member of a shared group is held next to it is open
+  (#139).
 - What the owner tool does when it cannot read a shared group it has
   written out: report it on every run, offer to remove the group's
   block, or remove it (#139).
@@ -253,7 +253,7 @@ is open (Open points).
 
 ## Amended rules
 
-On acceptance this ADR amends ADR-0003, ADR-0006,
+This ADR amends ADR-0003, ADR-0006,
 ADR-0042 and ADR-0044. It replaces these rules:
 
 - ADR-0003: "An ACL refers only to group documents in the owner's own
@@ -287,6 +287,5 @@ document).
   ADR-0014 and ADR-0057 (review before the first reader), ADR-0018
   (inbox), ADR-0042 (a change that gives access is asked again),
   ADR-0044 (the question names reading groups), ADR-0054 (sharing
-  record), ADR-0078 (group grants in the sharing record; proposed,
-  branch docs/personal-groups-spec)
+  record), ADR-0078 (group grants in the sharing record; PR #280)
 - Issues #36, #139

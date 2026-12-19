@@ -8,9 +8,9 @@ read_when:
 
 # 0081. Lifecycle and write rules of a Project Pod
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #36 (questions 1, 2 and 4), #10
 
 ## Context and problem statement
@@ -318,7 +318,7 @@ Write rules:
 
 ## Amended rules
 
-On acceptance this ADR amends ADR-0016 for the Project Pod. It replaces
+This ADR amends ADR-0016 for the Project Pod. It replaces
 these rules there:
 
 - "The owner tool therefore shows the chain; by default it deletes the
