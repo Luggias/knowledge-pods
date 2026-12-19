@@ -108,8 +108,7 @@ are specification 1.3.
   full case folding, statuses C and F of `CaseFolding.txt`), so
   `Team`, `team`, `TEAM` and a decomposed `Café` and a precomposed
   `café` are one name. A name is unique among the owner's groups under
-  this comparison (ADR-0044). **Assumption** (agent, #139; Lukas,
-  2026-12-19, to confirm at the merge): the collapsing of white space,
+  this comparison (ADR-0044). **Confirmed** (Lukas Kapferer, 2026-12-19, #139): the collapsing of white space,
   the 100 characters, the refused characters and the refused `"`.
 - **Derived name:** the SHA-256 of a WebID, taken over the exact
   WebID string in UTF-8 (fragment included, nothing normalised),

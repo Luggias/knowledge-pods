@@ -847,8 +847,7 @@ The memory server renders an entry of the list of shared topics
   refuses `"`, controls and line breaks (specification 1.2, "Names"),
   so a name can neither end the quotation nor start a line of its own,
   and a name such as `Team and 3 people` stays inside its quotation
-  marks. **Assumption** (agent, #139; Lukas, 2026-12-19, to confirm at
-  the merge): the quotation marks, the order and the wording `person`
+  marks. **Confirmed** (Lukas Kapferer, 2026-12-19, #139): the quotation marks, the order and the wording `person`
   and `people`.
 
 Invariant 2 of ADR-0044, as the memory server keeps it:
