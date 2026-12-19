@@ -861,7 +861,7 @@ rather than asked and then kept waiting.
   then wait. When the client cancels the call (MCP
   `notifications/cancelled`), the memory server makes no further move;
   a move under way is finished or stops as any move does (ADR-0016),
-  so an item answered "release" just before may already be released
+  so an item answered "release" just before may already be moved
   while the chat shows `memory-server-failed`, and the model does not
   learn the state of the items (review of this specification,
   2026-12-19; **Assumption** (agent): no move after a cancel).
@@ -931,8 +931,9 @@ rather than asked and then kept waiting.
   topic is no longer on the list of shared topics, above) and without
   `confirmation`, read back, and only then is the copy in
   `/memory/private/` deleted on the version read. An item moved into
-  a topic on the list of shared topics loses `prov:wasDerivedFrom`
-  (ADR-0030). The moves are made one item after the other, in the
+  a topic on the list of shared topics, or where the list cannot be
+  read, loses `prov:wasDerivedFrom` (ADR-0030; as `kp item release`,
+  specification 1.5). The moves are made one item after the other, in the
   order of the question. **Assumption** (agent, review of this
   specification, 2026-12-19): `releasedAt` is the time of the answer,
   and the order of the question. A move that stops half-way ends the call with

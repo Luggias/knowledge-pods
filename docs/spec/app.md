@@ -543,7 +543,7 @@ not (Lukas, 2026-12-06).
   question, so that the result of a call whose other steps are short
   arrives first; a long call may still be given up first, with the
   items not moved yet waiting and an item answered just before
-  possibly released (specification 1.4, "The confirmation question",
+  possibly moved (specification 1.4, "The confirmation question",
   Limit). Stop ends the turn
   before the next tool call.
 - Thinking is switched off for qwen3 (`/no_think` and
