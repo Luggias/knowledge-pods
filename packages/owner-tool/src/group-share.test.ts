@@ -925,6 +925,18 @@ test("a sharing record that is absent leaves every group block, and the topic's 
   });
   expect(await teamBlock(kp)).toEqual([amelia.agent, amelia.person].sort());
   expect(await lineOf(kp, "work")).toBe("work: shared, readers not known");
+  // Nothing new is granted until the record is put right.
+  expect(
+    await shareAddGroup(sessions.owner.fetch, team(kp, "food")),
+  ).toMatchObject({ status: "stopped", reason: "record-missing" });
+  expect(
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      ...bob,
+    }),
+  ).toMatchObject({ status: "stopped", reason: "record-missing" });
   // A member removed then leaves the block, found through the ACL.
   expect(
     await memberRemove(sessions.owner.fetch, {
@@ -935,6 +947,45 @@ test("a sharing record that is absent leaves every group block, and the topic's 
     }),
   ).toMatchObject({ status: "removed", topics: ["work"] });
   expect(await teamBlock(kp)).toEqual([]);
+});
+
+test("kp group member remove goes on for a group that is not valid", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team", "Other" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({ status: "removed", topics: ["work"] });
+  expect(await teamBlock(kp)).toEqual([]);
+  expect(await reads()(kp)).toBe(403);
+});
+
+test("kp share remove --group whose record cannot be written stops before the block goes", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await shareRemoveGroup(
+      stoppingAt(sessions.owner.fetch, twice("PUT", "owner/sharing.ttl")()),
+      team(kp),
+    ),
+  ).toMatchObject({ status: "stopped" });
+  expect(await teamBlock(kp)).toEqual([amelia.agent, amelia.person].sort());
+  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+  expect(await lineOf(kp, "work")).toBe('work: "Team"');
 });
 
 test("a group document naming a member that is no WebID is not valid", async () => {

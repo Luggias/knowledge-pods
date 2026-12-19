@@ -2985,6 +2985,9 @@ test("kp group commands share a topic with a group, list it, and take it away ag
     code: 1,
     out: { error: { code: "contact-in-use" } },
   });
+  expect(JSON.stringify(lastJson(h))).toContain(
+    "kp group member remove team amelia",
+  );
   expect(await json(["group", "remove", "team"])).toMatchObject({
     code: 1,
     out: { error: { code: "group-has-topics", topics: ["food"] } },

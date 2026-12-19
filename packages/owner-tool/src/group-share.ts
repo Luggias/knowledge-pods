@@ -482,6 +482,18 @@ export async function shareAddGroup(
     target.checkProfile ?? readProfileCheck,
   );
   if (profiles !== null) return stopped("check", { status: profiles });
+  // No record while a topic has readers or a group block: nothing is
+  // granted (specification 1.5, Errors, record-missing; ADR-0078).
+  const { recordMissing } = await import("./share.js");
+  const missing = await recordMissing(
+    fetchFn,
+    { ...target, contact: { person: target.owner, agents: [] } },
+    before,
+  );
+  if (missing !== null) return missing;
+  // Only the block of this grant's earlier run counts as written; one
+  // without a grant is rewritten after the review.
+  const ownBlock = grantBefore?.state === "adding" ? blockBefore : undefined;
   const listedBefore = await readSharedTopicsList(fetchFn, kp);
   const onList =
     listedBefore.status === "ok" &&
@@ -531,7 +543,7 @@ export async function shareAddGroup(
   // ACL does not hold, is a first reader whatever the list says.
   const firstReader =
     firstReaderOf(kp, topic, entered, before, onList, { group }) ||
-    (stoppedBefore && blockBefore === undefined);
+    (stoppedBefore && ownBlock === undefined);
   const reviewTarget: ReviewTarget = {
     kp,
     owner: target.owner,
@@ -546,7 +558,7 @@ export async function shareAddGroup(
   const named = await writeEntry(fetchFn, target, { enter: true });
   if (named !== null) return named;
 
-  if (blockBefore === undefined) {
+  if (ownBlock === undefined) {
     // Keep private answers a second look of the topic recorded move
     // first, whoever this run is for (ADR-0077).
     const finished = await finishKeptPrivate(fetchFn, kp, topic, [
@@ -615,7 +627,7 @@ export async function shareAddGroup(
       return stopped("check", { status: "group-invalid" });
     const members = [...current.group.members].sort();
     if (
-      JSON.stringify([...blockBefore.agents].sort()) !== JSON.stringify(members)
+      JSON.stringify([...ownBlock.agents].sort()) !== JSON.stringify(members)
     ) {
       const acl = await aclOf(fetchFn, target);
       if ("status" in acl) return acl;
@@ -704,7 +716,6 @@ export async function shareRemoveGroup(
   const before = await readSharingRecord(fetchFn, kp);
   const lost = before.status !== "ok" && before.status !== "none";
   let own: GroupGrant | undefined;
-  let recordStop: ShareStop | null = null;
   if (!lost) {
     const recorded = await updateBoth(fetchFn, kp, "record", (r) => ({
       grants: r.grants,
@@ -714,17 +725,26 @@ export async function shareRemoveGroup(
           : g,
       ),
     }));
-    if ("status" in recorded) {
-      if (recorded.reason === "shared-list-busy") return recorded;
-      recordStop = recorded;
-    } else own = recorded.groupGrants.find(isGroupGrant(topic, group));
+    // A record that cannot be written stops before the block goes: the
+    // grant stays as it was, and so does the entry that counts it.
+    if ("status" in recorded) return recorded;
+    own = recorded.groupGrants.find(isGroupGrant(topic, group));
   }
 
   // Step 2: the entry; a person with a contact grant who read only
-  // through this group is counted again.
-  if (own !== undefined && recordStop === null) {
+  // through this group is counted again. Without a record to count, the
+  // entry's readers are not known before the block goes, so it never
+  // shows too few (ADR-0044).
+  if (own !== undefined) {
     const counted = await writeEntry(fetchFn, target);
     if (counted !== null) return counted;
+  } else if (lost) {
+    const unknown = await updateList(fetchFn, kp, "list", (entries) =>
+      entries.some((e) => e.topic === topic)
+        ? withEntry(entries, { topic, groups: [], individual: null })
+        : entries,
+    );
+    if (!Array.isArray(unknown)) return unknown;
   }
 
   // Step 3: the ACL without the group's block.
@@ -754,7 +774,6 @@ export async function shareRemoveGroup(
     );
     if (dirs !== null) return dirs;
   }
-  if (recordStop !== null) return recordStop;
 
   if (lost) {
     // No record to count: the entry's readers are not known, or the
@@ -992,6 +1011,18 @@ export async function memberAdd(
     target.agent,
   );
   if (claimed !== null) return claimed;
+  const { recordMissing } = await import("./share.js");
+  const missing = await recordMissing(
+    fetchFn,
+    {
+      kp: target.kp,
+      owner: target.owner,
+      topic: "",
+      contact: { person: target.owner, agents: [] },
+    },
+    null,
+  );
+  if (missing !== null) return missing;
   const next = withMember(state.group, {
     person: target.person,
     agent: target.agent,
@@ -1020,13 +1051,31 @@ export async function memberRemove(
   const current = await readGroup(fetchFn, kp, group);
   if (current.status === "none")
     return stopped("check", { status: "group-unknown" });
-  if (current.status !== "ok")
-    return stopped("check", { status: "group-invalid" });
   const book = await readAddressBook(fetchFn, kp);
   const contact =
     book.status === "ok"
       ? book.contacts.find((c) => c.person === person)
       : undefined;
+  // An invalid group gets nothing new while removals go on (specification
+  // 1.5, "Invalid groups"): its document is left as it is, and the person
+  // with their agent leaves every block.
+  if (current.status === "invalid") {
+    if (book.status !== "ok" && book.status !== "none")
+      return stopped("contacts", book);
+    const leaving = new Set([
+      person,
+      ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
+        ? []
+        : [contact.defaultAgent]),
+    ]);
+    return removeFromBlocks(
+      fetchFn,
+      target,
+      leaving,
+      await principals(fetchFn, kp, null),
+    );
+  }
+  if (current.status !== "ok") return stopped("check", current);
   const leaving = new Set([
     person,
     ...tiedTo(current.group, person),
@@ -1681,6 +1730,8 @@ export async function compareGroups(
     ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
     /** Checks a member's profile before a yes completes their addition. */
     checkProfile?: ProfileCheck;
+    /** The review a yes runs where the member is a first reader. */
+    review?: ReviewQuestions;
     /** The topics of the topic list; read when not given. */
     topics?: string[];
   },
@@ -2042,6 +2093,7 @@ export async function compareGroups(
       const answered = yes
         ? await completeMemberAddition(fetchFn, {
             ...where,
+            ...options.review,
             group: g.id,
             person,
           })

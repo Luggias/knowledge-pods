@@ -44,6 +44,7 @@ import {
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  type ReviewQuestions,
   type SecondLook,
   type ShareStop,
 } from "./share.js";
@@ -112,6 +113,29 @@ async function anyRun(
 }
 
 // A group the command names, or `group-unknown` / `group-invalid`.
+// The review a yes to a member addition not in effect runs, with the
+// readers named by handle.
+function reviewQuestions(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+): ReviewQuestions {
+  const named = async (readers: string[]) => {
+    const handles = await handlesOf(ctx);
+    return spoken(readers.map((w) => handles.get(w) ?? printable(w)).sort());
+  };
+  const decide = ask.decide;
+  return {
+    recheck: async (items, readers, known) =>
+      askSecondLook(ctx, items, await named(readers), known, ask.recheck),
+    ...(decide === undefined
+      ? {}
+      : {
+          decide: async (items: ReviewItem[], readers: string[]) =>
+            decide(items, await named(readers)),
+        }),
+  };
+}
+
 async function knownGroup(ctx: OwnerCommandContext, group: string) {
   const found = await readGroup(ctx.fetch, ctx.kp, group);
   if (found.status === "none")
@@ -380,6 +404,7 @@ export async function groupMemberAddCommand(
     ...(ask.checkProfile === undefined
       ? {}
       : { checkProfile: ask.checkProfile }),
+    review: reviewQuestions(ctx, ask),
   });
   const doc = await knownGroup(ctx, group);
   const profile = await (ask.checkProfile ?? readProfileCheck)(
@@ -517,6 +542,7 @@ export async function shareAddGroupCommand(
     ...(ask.checkProfile === undefined
       ? {}
       : { checkProfile: ask.checkProfile }),
+    review: reviewQuestions(ctx, ask),
   });
   await refusePendingRename(ctx, topic);
   const handles = await handlesOf(ctx);
@@ -706,6 +732,7 @@ export async function syncCommand(
     ...(ask.checkProfile === undefined
       ? {}
       : { checkProfile: ask.checkProfile }),
+    review: reviewQuestions(ctx, ask),
   });
   ctx.report(
     "Compared groups, blocks, grant directories and the list of shared topics.",

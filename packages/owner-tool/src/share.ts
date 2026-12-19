@@ -1138,15 +1138,22 @@ function isFirstReader(
 // was lost, and a count from an empty record would name fewer people
 // than read (ADR-0044, invariant 1). Nothing is granted until it is put
 // right.
-async function recordMissing(
+/**
+ * `record-missing` while the record is absent and the topic's ACL
+ * (`before`, where read) or that of a topic on the list grants a reader
+ * or has a group block (ADR-0078).
+ */
+export async function recordMissing(
   fetchFn: typeof fetch,
   target: ShareTarget,
-  before: AclState,
+  before: AclState | null,
 ): Promise<ShareStop | null> {
   const record = await readSharingRecord(fetchFn, target.kp);
   if (record.status !== "none") return null;
   const lost = stopped("record", { status: "record-missing" });
-  if (before.readers.length > 0) return lost;
+  const reads = (s: AclState) =>
+    s.readers.length > 0 || s.groupBlocks.length > 0;
+  if (before !== null && reads(before)) return lost;
   const listed = await readSharedTopicsList(fetchFn, target.kp);
   if (listed.status === "invalid" || listed.status === "none")
     return stopped("list", { status: `list-${listed.status}` });
@@ -1154,7 +1161,7 @@ async function recordMissing(
   for (const entry of listed.entries) {
     const state = await aclState(fetchFn, { ...target, topic: entry.topic });
     if ("status" in state) return state;
-    if (state.readers.length > 0) return lost;
+    if (reads(state)) return lost;
   }
   return null;
 }

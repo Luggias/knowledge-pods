@@ -77,6 +77,7 @@ import {
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  type ReviewQuestions,
   type SecondLook,
   type ShareStop,
   type StoppedDone,
@@ -904,6 +905,8 @@ export interface GroupRunOptions {
   ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
   /** Checks a member's profile before a yes completes their addition. */
   checkProfile?: ProfileCheck;
+  /** The review a yes runs where the member is a first reader. */
+  review?: ReviewQuestions;
   /**
    * A command that only removes: a member addition not in effect is
    * reported and does not stop it (no question stops a removal).
@@ -1535,6 +1538,19 @@ export async function contactRemoveCommand(
       refusalCode(found.status),
       "The address book cannot be read.",
     );
+  // A member of a group reads through its blocks (ADR-0078): asked
+  // first, since kp share remove --contact does not end that.
+  const groups = await listGroups(ctx.fetch, ctx.kp);
+  if (groups.status !== "ok") throw stopError(stopped("groups", groups));
+  const member = groups.groups.find(
+    (g) =>
+      g.status === "valid" && peopleOf(g.group).includes(found.contact.person),
+  );
+  if (member !== undefined)
+    throw new CommandError(
+      "contact-in-use",
+      `${handle} is a member of ${member.id}; take them out with kp group member remove ${member.id} ${handle} first.`,
+    );
   const listed = await readTopicList(ctx.fetch, ctx.kp);
   if ("status" in listed) throw stopError(listed);
   const reads = await contactReads(ctx.fetch, {
@@ -1551,18 +1567,6 @@ export async function contactRemoveCommand(
       reads === "memory"
         ? `${handle} reads memory/ as a whole; take them out of memory/.acl first.`
         : `${handle} reads ${reads}; remove them with kp share remove ${reads} --contact ${handle} first.`,
-    );
-  // A member of a group reads through its blocks (ADR-0078).
-  const groups = await listGroups(ctx.fetch, ctx.kp);
-  if (groups.status !== "ok") throw stopError(stopped("groups", groups));
-  const member = groups.groups.find(
-    (g) =>
-      g.status === "valid" && peopleOf(g.group).includes(found.contact.person),
-  );
-  if (member !== undefined)
-    throw new CommandError(
-      "contact-in-use",
-      `${handle} is a member of ${member.id}; take them out with kp group member remove ${member.id} ${handle} first.`,
     );
   const entry = await setSourceEntry(ctx.fetch, {
     kp: ctx.kp,
