@@ -312,7 +312,7 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058). No fact of `remember` is `declined`: only the owner tool declines |
+| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058); `declined`: only for an item the owner declined in the owner tool while the question was open ("The confirmation question"), since no answer to the question declines |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
@@ -333,6 +333,7 @@ in the text; they decide which line is used:
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.`, also after any no or no answer to the question |
 | Released in this call (`released`) | `Stored (work, semantic), released: "..."`; written with `supersedes`: `Stored (work, semantic), replacing an earlier item, released: "..."` |
 | Adopted as a rule in this call | `Stored (work, procedural), adopted as a rule: "..."`; written with `supersedes`: `Stored (work, procedural), replacing an earlier item, adopted as a rule: "..."` |
+| Decided in the owner tool while the question was open | The line of the state it has now with the tail ` - changed in the owner tool meanwhile.`; for `declined`: `Stored (health, semantic): "..." - declined in the owner tool meanwhile.` ("The confirmation question") |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
 | Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, `classifier-mismatch`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
@@ -843,25 +844,59 @@ rather than asked and then kept waiting.
   merge; from ADR-0015: the write path fails closed).
 - The memory server waits at most 10 minutes for the answer (Lukas,
   2026-12-19): less than the 15 minutes after which the app gives up
-  a call (specification `docs/spec/app.md`), so that the result,
-  with the items waiting, still reaches the chat.
-- Before the moves, the memory server reads the list of shared
-  topics again and asks about each container again (a `HEAD`, once
-  per topic), since up to 10 minutes may have passed. An item whose
-  container is gone stays waiting, and the result carries
-  `topic-folder-missing`: a move would make the container without an
-  ACL of its own (step 5). An item answered "adopt as rule" whose
-  topic is now on the list, or for which the list cannot be read
-  (every topic then counts as shared, step 2), stays waiting: its
-  topic got readers after the question, and in their container it
-  would reach them neither asked as a procedural item always is
-  (ADR-0029) nor seen by the review before the first reader, which
-  ran while it waited. An item answered "release" is moved even if
-  the readers changed: the question named the readers as the list
-  stated them then, and a reader added afterwards was not part of the
-  decision (ADR-0044; ADR-0014). **Assumption** (agent, review of this
-  specification, 2026-12-19; Lukas chose the check over stating the
-  window as a Limit): the check again and its effects.
+  a call (specification `docs/spec/app.md`), so that the result of a
+  call whose other steps are short, with the items waiting, still
+  reaches the chat. Limit: the classification and the check before a
+  write come before the question and can take minutes of their own,
+  so the app may still give up a long call first; its items then
+  wait, and the model does not learn their state (review of this
+  specification, 2026-12-19).
+- Before the moves, since up to 10 minutes may have passed, the
+  memory server reads the topic list, the list of shared topics and
+  each item answered "release" or "adopt as rule" again, and asks
+  about each container again (a `HEAD`, once per topic). Such an item
+  stays waiting if:
+  - its container is gone; the result carries `topic-folder-missing`,
+    since a move would make the container without an ACL of its own
+    (step 5);
+  - its topic carries `kp:renamedTo` or is no longer on the topic
+    list: a pending rename (ADR-0041), under whose old name the item
+    would land;
+  - for "release": the readers the list now names for its topic,
+    rendered as in the question, differ from those the question
+    showed, or the list cannot be read. A yes holds for the readers
+    it was given, as ADR-0070 binds the yes of `kp item edit`, so a
+    reader added while the question was open never reads an item the
+    owner was not shown them for, and no item is marked released in
+    a topic that lost its readers (Lukas, 2026-12-19, review of this
+    specification). A reader added after the move was not part of
+    the decision and is not asked about again (ADR-0044; ADR-0014);
+  - for "adopt as rule": its topic is now on the list, or the list
+    cannot be read (every topic then counts as shared, step 2): its
+    topic got readers after the question, and in their container it
+    would reach them neither asked as a procedural item always is
+    (ADR-0029) nor seen by the review before the first reader, which
+    ran while it waited.
+  **Assumption** (agent, review of this specification, 2026-12-19;
+  Lukas chose the check over stating the window as a Limit): the
+  check again and its effects, except the rule on changed readers,
+  which Lukas decided.
+- An item that is no longer as this call wrote it (another version
+  than the one written, `confirmation` no longer `waiting`, moved,
+  deleted or withdrawn) was decided in the owner tool while the
+  question was open, and is not moved. Its fact reports the state the
+  item has now: `waiting`, `released`, `stored`, or `declined`
+  (declined in the owner tool meanwhile, the only case in which a
+  fact or `promote` reports `declined`), with the line of that state
+  and the tail ` - changed in the owner tool meanwhile.`; an item
+  deleted or withdrawn meanwhile is reported `waiting` with that tail
+  (Lukas, 2026-12-19, review of this specification; **Assumption**
+  (agent): the tail, the line of a `declined` fact, `Stored (health,
+  semantic): "..." - declined in the owner tool meanwhile.`, and
+  `waiting` for an item gone). Limit: a change in the owner tool
+  between this read and the move is not seen; the delete on the
+  version read then fails and the call reports `write-incomplete`,
+  with the item at two addresses until ADR-0016 resolves them.
 - A move after `release` or `adopt as rule` is the move of `promote`
   (ADR-0016): the item is written into its topic container with
   `releasedAt`, the time of the answer, for `release` and without
@@ -869,11 +904,13 @@ rather than asked and then kept waiting.
   `/memory/private/` deleted on the version read. An item moved into
   a topic on the list of shared topics loses `prov:wasDerivedFrom`
   (ADR-0030). The moves are made one item after the other, in the
-  order of the question. A move that stops half-way ends the call with
+  order of the question. **Assumption** (agent, review of this
+  specification, 2026-12-19): `releasedAt` is the time of the answer,
+  and the order of the question. A move that stops half-way ends the call with
   `write-incomplete` ("Errors"); the items after it are not moved and
   stay waiting. Its message names, besides the item that stopped, the
   identifier and state of every other fact of the call (`stored`,
-  `released` or `waiting`, for `remember` also the facts not in the
+  `released`, `waiting` or, as above, `declined`, for `remember` also the facts not in the
   question), so that the model still learns what became of them, for
   example `write-incomplete: urn:uuid:5f0c... stopped half-way and may
   lie in two places; urn:uuid:8c1f... released; urn:uuid:b27a...
@@ -1157,7 +1194,9 @@ topics loses `prov:wasDerivedFrom` (ADR-0030).
 
 Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting", "asked": boolean, "warnings": [] }`.
 No answer to the question declines (ADR-0058), and `promote` refuses
-an item the owner tool declined, so the result is never `declined`.
+an item the owner tool declined, so the result is `declined` only for
+an item the owner declined in the owner tool while the question was
+open ("The confirmation question").
 
 Where `promote` asks, the item is first held back in
 `/memory/private/` with the target as its `topic` and `confirmation`
@@ -1529,15 +1568,23 @@ recall(query: "how do we merge", topics: ["work"])
   minutes, as the app, which may then give up first; the 60 seconds of
   the SDK, too short to read several items). The message ends with the
   sentence that what is kept private or left unanswered waits for the
-  owner tool (alternative: the message without it). No fact of
-  `remember` and no result of `promote` is `declined` (ADR-0058).
+  owner tool (alternative: the message without it). No answer to
+  the question makes a fact of `remember` or the result of `promote`
+  `declined` (ADR-0058).
   From the review of this specification, the same day: before the
   moves the memory server checks the list and the containers again
   (alternative: the window of up to 10 minutes as a Limit, as for
   `kp item assign-topic --move-if-unread` in specification 1.5); a
   `write-incomplete` after the answers names the other facts of the
   call and their state (alternative: the message as for any other
-  stop).
+  stop). After the second review: a "release" whose readers changed
+  while the question was open waits (alternative: release anyway, as a
+  reader added after the question was not part of the decision,
+  ADR-0044); an item changed in the owner tool meanwhile is not moved
+  and reports the state it has now, `declined` among them
+  (alternative: `waiting` with a note); the 10 minutes keep a short
+  call's result ahead of the app, a long call stays a Limit
+  (alternative: the app's budget pauses while a question is open).
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back

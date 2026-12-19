@@ -527,7 +527,10 @@ not (Lukas, 2026-12-06).
   `cancel`. A question the memory server gives up on (after 10
   minutes, specification 1.4, "The confirmation question") or cancels
   is taken off the page, and a later answer to it gets `question-gone`:
-  the items it asked about wait for the Review view. Neither the question nor the answer is passed to the model
+  the items it asked about wait for the Review view. **Assumption**
+  (agent, review of specification 1.4, 2026-12-19): the app learns it
+  from the MCP notification `notifications/cancelled` for the
+  elicitation request, or from the call ending. Neither the question nor the answer is passed to the model
   or appears in a `tool` event.
 - The app asks the memory server which agent it signed in as with the
   MCP request `knowledge-pods/agent` (no parameters), which answers
@@ -537,7 +540,9 @@ not (Lukas, 2026-12-06).
 - A memory call that fails ends the turn with `error`
   `memory-server-failed`; a call is given up after 15 minutes, longer
   than the 10 minutes the memory server waits for an answer to its
-  question, so that its result arrives first. Stop ends the turn
+  question, so that the result of a call whose other steps are short
+  arrives first; a long call may still be given up first, and its
+  items then wait (specification 1.4, "The confirmation question"). Stop ends the turn
   before the next tool call.
 - Thinking is switched off for qwen3 (`/no_think` and
   `reasoning_effort: "none"`, as ADR-0056 for the classification).
