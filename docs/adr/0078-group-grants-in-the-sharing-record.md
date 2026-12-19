@@ -134,7 +134,9 @@ list of topics in the group document that ADR-0003 rejected.
 - When a topic's ACL is missing (absent while the record holds a grant
   of the topic `granted` or `removing`, of any kind), the owner tool
   writes the block of every group whose grant is `granted` in full from
-  its group document (ADR-0009). A group grant `adding` or `removing`
+  its group document (ADR-0009) (amended by ADR-0080: not for a group
+  of an organisation Pod, whose grant becomes `adding` until the owner
+  says yes again). A group grant `adding` or `removing`
   gets no block, and neither does a group that is invalid: its grant
   `granted` becomes `adding`, as for a block deleted by hand. A grant `granted` whose group's block is absent from
   an ACL that exists (a block deleted by hand) becomes `adding` in the
@@ -332,7 +334,7 @@ open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/a
 ## Links
 
 - Amended by ADR-0080 (a new member of a shared group is always
-  reviewed)
+  reviewed; a missing ACL is rebuilt without a shared group's block)
 - Amends ADR-0009 (the owner tool, a missing ACL, the Limit on a
   deleted group block), ADR-0042 (unfinished changes that give access),
   ADR-0054 (the sharing record) and ADR-0057 (the first reader)

@@ -67,13 +67,22 @@ personal Pod:
 5. The reader's memory server checks the group on every `recall` and
    stops reading what it is no longer meant to read
 
+Q4. How a missing ACL of a topic shared with a group of an
+organisation Pod is rebuilt:
+
+1. In full: the group's block from its group document, as ADR-0078
+   does for every group
+2. The group waits: its grant becomes `adding` and its block is
+   written only after the owner says yes again
+
 ## Decision outcome
 
 Chosen: a personal Pod may share with a shared group, its members
 written out (Q1, Option 2), and the owner is asked before a new member
-reads (Q2, Option 1). The maintainer Lukas Kapferer chose these on
-2026-12-19 and confirmed the rules below that follow from them. Q3
-is open (Open points).
+reads (Q2, Option 1); a missing ACL is rebuilt without the group's
+block until the owner says yes again (Q4, Option 2). The maintainer
+Lukas Kapferer chose these on 2026-12-19 and confirmed the rules below
+that follow from them. Q3 is open (Open points).
 
 - An owner may give a topic to a group of an organisation Pod as a
   reader, next to personal groups and individual people, once that
@@ -96,6 +105,10 @@ is open (Open points).
   member, the group document lists them, and the owner tool shows the
   addition as not in effect (ADR-0042). The entry of the topic in the
   list of shared topics names the group and does not change.
+- When the ACL of such a topic is missing, the owner tool writes no
+  block for the group: its grant becomes `adding`, and the block is
+  written once the owner says yes again (Q4). The other grants of the
+  topic are rebuilt as ADR-0054 and ADR-0078 say.
 - Under Q3, Options 1 to 3, a removal from the group is completed by
   the owner tool's next run without asking (ADR-0009).
 - The confirmation question names the group by its name and its
@@ -159,11 +172,6 @@ is open (Open points).
   one grant per topic and group (ADR-0078, accepted in PR #280); how a
   single new member of a shared group is held next to it is open
   (#139).
-- How a missing ACL of a topic shared with a group of an organisation
-  Pod is rebuilt: ADR-0078 writes each group's block in full from its
-  group document, which would let members the owner never confirmed
-  read, against the rule above; or the block waits and the grant is
-  `adding`, as ADR-0078 does for an invalid group (#139).
 - How the owner tool tells a removal under way from "no known person"
   for a member of a shared group who is not the owner's contact, for
   example by the previous version of the group document (#139).
@@ -263,11 +271,28 @@ is open (Open points).
   reader who wants to read on does not run the check. Access is still
   granted by the ACL.
 
+### Q4, Option 1: in full
+
+- Good: the group reads again at once, without a question.
+- Bad: members the group's owners added and the owner never confirmed
+  read the topic, against the owner's yes before every new member
+  (Q2).
+
+### Q4, Option 2: the group waits (chosen)
+
+- Good: nobody reads a personal topic without the owner's yes.
+- Bad: the group's members lose the topic until the owner answers,
+  also those the owner had confirmed.
+
 ## Amended rules
 
 This ADR amends ADR-0003, ADR-0006, ADR-0042, ADR-0044 and ADR-0078.
 It replaces these rules:
 
+- ADR-0078: "the owner tool writes the block of every group whose
+  grant is `granted` in full from its group document (ADR-0009)". Now,
+  for a group of an organisation Pod: it writes no block, and the grant
+  becomes `adding` until the owner says yes again (Q4).
 - ADR-0078: "a member added to a group is the first reader of every
   topic of the group unless the topic is on the list and the record
   holds a grant of it that is `granted` and that the ACL still grants,

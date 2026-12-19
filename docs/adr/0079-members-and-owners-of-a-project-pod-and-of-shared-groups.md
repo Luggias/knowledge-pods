@@ -1,5 +1,5 @@
 ---
-summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; there is no admin level now; the levels are called "membership level", in German "Verwaltungsrecht"; an admin level built on acl:agentGroup is the recommended later step; amends ADR-0001, ADR-0003, ADR-0006 and ADR-0042.
+summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; there is no admin level now; the levels are called "membership level", in German "Verwaltungsrecht"; an admin level built on acl:agentGroup is the recommended later step; amends ADR-0001, ADR-0003, ADR-0006, ADR-0009 and ADR-0042.
 read_when:
   - Designing the Project Pod, its members or who manages it (stage 2 of ADR-0001).
   - Designing shared groups, an organisation Pod, or a group that more than one person manages.
@@ -183,6 +183,12 @@ Rights in the Project Pod:
   entered. A shared group's members are entered with the WebIDs its
   group document lists for them; the group's owners chose those, as
   ADR-0006 says, when they added the member (Amended rules).
+- When a container ACL is missing, a group of an organisation Pod gets
+  no block back until an owner of the Project Pod says yes again, as
+  in ADR-0080 (Q4) for a personal Pod; rebuilding it in full from its
+  group document was rejected, since members nobody confirmed would
+  read. The maintainer Lukas Kapferer chose this on 2026-12-19
+  (Amended rules).
 - The last owner rule rests on conditional writes (ADR-0009): the owner
   tool removes an owner only by a write of the root ACL conditional on
   the version in which it counted more than one owner, so two owners
@@ -379,11 +385,9 @@ running is available to the team (#23).
   block, or ask the group's owners for a grant (#36).
 - Whether ADR-0042's question applies when one owner's tool completes
   an addition another owner began (#36).
-- How a lost container ACL of a Project Pod is rebuilt: from the root
-  ACL's members and levels, or from a record of its own; and whether a
-  group block is written in full from its group document (ADR-0009),
-  which would let members of an organisation's group whose addition
-  still awaits an owner's yes read the Project Pod (#36).
+- How a lost container ACL of a Project Pod gets its individual members
+  and owners back: from the root ACL's members and levels, or from a
+  record of its own (#36).
 - Whether owners hold `acl:Write` permanently or only for a delete for
   good (#36).
 - Where a Project Pod keeps a stopped change of a member or a group,
@@ -649,8 +653,14 @@ generated from").
 
 ## Amended rules
 
-This ADR amends ADR-0001, ADR-0003, ADR-0006 and
+This ADR amends ADR-0001, ADR-0003, ADR-0006, ADR-0009 and
 ADR-0042. It replaces these rules:
+
+- ADR-0009: "When the ACL of a topic is missing, the owner tool writes
+  it in full from the group documents and the readers of the topic".
+  Now, for a container of a Project Pod: a group of an organisation
+  Pod gets no block until an owner of the Project Pod says yes again
+  (Members).
 
 - ADR-0001: "The team gets `acl:Read` on the memory containers of the
   Project Pod, inherited by the items (`acl:default`), and
@@ -688,8 +698,8 @@ ADR-0042. It replaces these rules:
 - Amends ADR-0001 (the team's rights, who holds `acl:Control` in the
   Project Pod, one Pod per team), ADR-0003 (which group documents an
   ACL refers to, and who reads a group document), ADR-0006 (who chooses
-  the agents of a shared group's member) and ADR-0042 (taking a no
-  back)
+  the agents of a shared group's member), ADR-0009 (rebuilding a
+  missing ACL) and ADR-0042 (taking a no back)
 - ADR-0080 (a personal Pod shares with a shared group), ADR-0081
   (lifecycle and write rules of the Project Pod)
 - ADR-0005 (no agent holds `acl:Control`; roles), ADR-0006 (who is
