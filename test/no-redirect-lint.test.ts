@@ -121,6 +121,19 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     ["session.fetch`x`;", true],
     ["(c ? fetchFn : f)`x`;", true],
     ["(0, fetchFn)`${url}`;", true],
+    // A function written in place as the tag is no fetch either.
+    ["(() => fetchFn)`x`;", false],
+    // A later `redirect` sets the flag back (a JavaScript file has no
+    // type check that refuses it).
+    ['fetchFn(url, { redirect: "manual", redirect: "follow" });', true],
+    ['fetchFn(url, { redirect: "manual", "redirect": "follow" });', true],
+    ['fetchFn(url, { redirect: "manual", redirect });', true],
+    [
+      'fetchFn(url, { redirect: "manual", get redirect() { return "follow"; } });',
+      true,
+    ],
+    ['fetchFn(url, { redirect: "manual", signal });', false],
+    ['globalThis["Reflect"].apply(fetchFn, null, [url]);', true],
     // A type or a text that only mentions a fetch is none.
     ["(response as FetchResult).status;", false],
     ["(response as Awaited<ReturnType<typeof fetch>>).ok;", false],

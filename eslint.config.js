@@ -82,8 +82,10 @@ const packageRules = Object.entries(packages).map(([name, allowed]) => {
 // redirect "manual" written in its own options, so that a foreign
 // server cannot send a signed-in request to the user's own Pod
 // (ADR-0048, ADR-0061). A fetch is known by its name: any name that
-// contains "fetch". It may be called only by that plain name, so any
-// other way of reaching it is refused outright.
+// contains "fetch". A call by that plain name needs the flag, and the
+// other ways of reaching a fetch listed below are refused outright.
+// What the rule does not see (a fetch under another name, among
+// others) is listed in ADR-0061, Consequences.
 const manual =
   'Property[computed=false][key.name="redirect"][value.value="manual"]';
 const named = (field) => [
@@ -97,9 +99,11 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
   return [
     `${call}:not([arguments.1.type="ObjectExpression"])`,
     `${options}:not(:has(> ${manual}))`,
-    // A spread or a computed key after the flag can set it back.
+    // A spread, a computed key or another `redirect` after the flag can
+    // set it back.
     `${options}:has(> ${manual} ~ SpreadElement)`,
     `${options}:has(> ${manual} ~ Property[computed=true])`,
+    `${options}:has(> ${manual} ~ Property:matches([key.name="redirect"], [key.value="redirect"]))`,
     // A fetch as the tag of a template is called with no options.
     `TaggedTemplateExpression[tag.${callee}=/fetch/i]`,
   ];
@@ -135,7 +139,7 @@ const otherWay = [
     "MemberExpression > :not(Identifier, MemberExpression, CallExpression, ThisExpression, Super).object",
   ),
   // Anything inside Reflect that names a fetch.
-  `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"]) ${anyFetch}`,
+  `CallExpression:matches([callee.object.name="Reflect"], [callee.object.property.name="Reflect"], [callee.object.property.value="Reflect"]) ${anyFetch}`,
   // A callee that is neither a name, a member, a call nor a function
   // written in place (`??`, `?:`, await, a comma, brackets around `?.`)
   // and holds a fetch. A function called where it is written is no
@@ -145,7 +149,7 @@ const otherWay = [
   ),
   // The same for the tag of a template, which is called too.
   ...heldIn(
-    "TaggedTemplateExpression > :not(Identifier, MemberExpression, CallExpression).tag",
+    "TaggedTemplateExpression > :not(Identifier, MemberExpression, CallExpression, ArrowFunctionExpression, FunctionExpression).tag",
   ),
 ];
 const noRedirectRule = [

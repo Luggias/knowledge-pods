@@ -74,8 +74,8 @@ at each direct call).
   `session.fetch`, `globalThis.fetch`). Outside Solid access in
   `core` it refuses a call of a fetch by its plain name unless its
   second argument is an object written in the call that holds
-  `redirect: "manual"` itself, with no spread or computed key after
-  it. It refuses
+  `redirect: "manual"` itself, with no spread, computed key or other
+  `redirect` after it. It refuses
   outright these other ways of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key on a fetch
   or one that names a fetch, `call`, `apply`, `bind` or `Reflect`,
@@ -107,6 +107,7 @@ at each direct call).
 - Bad: the rule knows a `fetch` only by its name and refuses only the
   ways listed above. A `fetch` under another name
   (`const get = fetchFn; get(url)`, `const { fetch: get } = session`),
+  one reached through `Reflect` under another name (`const R = Reflect`),
   one reached through a key held in a variable (`globalThis[key](url)`),
   one put in an array or object and called from there
   (`const fs = [fetchFn]; fs[0](url)`, `({ f: fetchFn }).f(url)`), one
