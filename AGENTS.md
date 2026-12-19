@@ -27,7 +27,8 @@ Gasser, supervised by Andrei Ciortea and Jannis Strecker-Bischoff.
   assistant that respects preferences of family or friends. One is built,
   the other at least instantiated conceptually, to show generality.
 
-Status: pre-alpha, no code yet. The stack is decided (see section 5).
+Status: pre-alpha, a research prototype. The product's packages under
+`packages/` exist and run end to end. The stack is decided (see section 5).
 
 ## 2. How to work with us
 

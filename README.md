@@ -8,19 +8,68 @@ framework for LLM agents in which memory lives in users' Solid Pods: each
 user keeps control of their data and can share selected memories with
 specific people, groups or agents, depending on the context.
 
-> **Status:** pre-alpha. Requirements and architecture are being defined;
-> there is no code yet. This README follows README-driven design: the
-> sections below describe the intended outcome and are filled in before
-> the code they describe.
+> **Status:** pre-alpha, a research prototype. The memory server, the
+> command line and a local app run end to end against a Solid server.
+> [docs/plan/prototype.md](docs/plan/prototype.md) lists the tasks and
+> their criteria, and each ADR states its own status. This README follows
+> README-driven design: the sections below describe the intended
+> outcome and say where something is only designed, and "Getting
+> started" shows how to run what exists.
 
 ## Intended outcome
 
-_To be written: what a user and a developer can do with the framework._
+**A user** has one memory for all their LLM assistants, and it is theirs.
+What an assistant learns about them (facts, decisions, rules they work
+by) is written to their own Solid Pod and read back in the next session,
+in an MCP-capable agent application (Claude Code is the one tested so
+far). They decide which topics others may read. To share a topic with a
+person, they grant that person read access in the owner tool. Before the
+first reader gets access, the owner sees the items that meet a hold-back
+rule and decides which of those to release. A topic's access is
+enforced by the Solid server, never by a prompt. Sensitive items, such
+as health, are held back for the owner's decision by classification and
+review; that is a safeguard, not a guarantee. The review runs only
+through the owner tool: a reader added with another Solid client gets no
+review.
+
+**A developer** gets memory that is not tied to one agent harness: an MCP
+server with three tools (`remember`, `recall`, `promote`), a command line
+and a local app for what only the owner may do (topics, readers, review),
+and a Pod layout on standard Solid and Web Access Control, tested against
+Community Solid Server.
+
+Sharing starts as read access to another person's Pod. Pods that several
+people write to together come later.
 
 ## Use cases
 
-_To be written: software team memory; personal assistant respecting
-preferences of family and friends._
+**A software team shares project memory.** This is the case the prototype
+is built for. Two team members each have their own Pod and add a topic
+for the project. Their agents remember facts ("the test server runs
+Community Solid Server 7.3.0"), decisions ("on 2026-11-03 the team chose
+JSON-LD") and conventions ("commits follow Conventional Commits"; a
+convention waits for its owner's confirmation, and another agent sees it
+only as data to adopt). Each member grants the other read access to the
+project topic, and the other's agent recalls it, also in another harness
+(designed; only Claude Code is tested so far). Their other topics stay
+unreadable, and an item about health that was filed under the project is
+held back for the owner to decide, by classification and review
+(ADR-0014, ADR-0033).
+
+**A personal assistant respects the preferences of family and friends.**
+This case is only described in ADR-0033; its Pod layout and walk-through
+are still to be written for the project report, and it is not built. A
+person's assistant plans a dinner for the family. A family member has
+granted read access to their `food` topic, so the assistant knows what
+they like to eat. Their `health` topic is not shared, so an allergy
+reaches the assistant only if that family member released it in `food` or
+shared it on purpose, or if the classifier filed it under `food` and did
+not hold it back; marking `food` in `privacy.md` makes the hold-back
+dependable against the classifier's estimate (ADR-0033).
+
+How the tools and commands behave exactly, with examples, is in the
+specifications [MCP tools](docs/spec/mcp-tools.md) (1.4) and
+[Owner tool commands](docs/spec/owner-commands.md) (1.5).
 
 ## How it works
 
