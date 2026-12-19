@@ -1159,6 +1159,25 @@ levels, worked out in ADR-0006:
   and the answers protect only while the ACL does not grant the
   contact; a stop at the write of the answers records nothing; the app
   does not show the look yet (#272).
+- Group grants in the sharing record (ADR-0078, accepted by Lukas on
+  2026-12-19; chosen by Lukas on 2026-12-19 while groups were specified for task 5.6, #139):
+  a group without members reads nothing, so its first member runs the
+  review before the first reader where the group is a topic's only
+  reader, as ADR-0009 says, rather than the owner releasing items
+  before anyone who will read them is known (Lukas, 2026-12-19);
+  writing out the stop points of sharing a topic with a group showed
+  that, with only the ACL recording which topics a group reads, a
+  removal that stops before its ACL write leaves nothing that says it
+  was ordered, so the group keeps reading and no later run completes
+  it. Recording each group grant with its state, as ADR-0054 does for
+  single people, closes this, and writing every entry of the list of
+  shared topics from the record also heals a group rename that stopped
+  half-way, so Lukas dropped the "renamed from" mark he had first
+  chosen. Weighed and rejected: no record for groups (a stopped removal
+  is lost, stale names stay, the review runs again for every group) and
+  a mark in the group document (the list of topics there that ADR-0003
+  rejected). Cost: a second place that names which topics a group
+  reads, next to the ACL the Solid server checks.
 
 ## Rejected alternatives worth a sentence
 

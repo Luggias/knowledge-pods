@@ -8,7 +8,7 @@ read_when:
 
 # 0057. A first reader in doubt, completed without asking again
 
-- Status: accepted
+- Status: accepted, amended by ADR-0078
 - Date: 2026-11-29
 - Deciders: Lukas Kapferer
 - Issue: #190
@@ -75,7 +75,8 @@ lets items that nobody held back reach a later reader unseen.
   list of shared topics and the sharing record holds another grant of
   the topic that is `granted` and whose WebID the ACL's block for
   individual grants names. The review then runs once too often rather
-  than once too seldom.
+  than once too seldom. (Amended by ADR-0078: or a group grant
+  `granted` whose block names a WebID.)
 - A grant that is already `adding` when a run begins (an earlier run
   entered it and stopped) and whose WebID the topic's ACL does not
   grant yet is handled as a first reader as well, whatever the list
@@ -155,7 +156,8 @@ and every agent of the grant is completed as this ADR says, and one
 whose ACL grants only some of them is an addition not finished,
 completed by `kp share add`; a group grant that was interrupted and is
 completed on a later run starts again at step 1 (ADR-0009), and how it
-counts as a first reader follows with task 5.6 (#139).
+counts as a first reader follows with task 5.6 (#139). (Amended by
+ADR-0078: a group grant is completed and counted as stated there.)
 
 Amendment of ADR-0054. This ADR replaces three passages under
 "Decision outcome". In the rule on a grant in state `adding`:
@@ -270,7 +272,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
   in the sharing record. A topic read only through a group (task 5.6)
   has none, so every individual grant of it is handled as a first reader
   and the review runs; how a group grant counts follows with task 5.6
-  (#139).
+  (#139). (Amended by ADR-0078: a group grant counts too.)
 
 ### Later steps
 
@@ -357,6 +359,7 @@ under "Links" (`docs/agents/adr-workflow.md`, rule 7).
 
 - Amends ADR-0014 (the review before the first reader, its last step)
   and ADR-0054 (the sharing record, completing a grant)
+- Amended by ADR-0078 (group grants in the sharing record)
 - ADR-0009 (the owner tool, any run), ADR-0030 (no source address
   where others read), ADR-0042 (a current yes for every reader),
   ADR-0044 (the list of shared topics)

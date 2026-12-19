@@ -8,7 +8,7 @@ read_when:
 
 # 0054. A sharing record for individual grants
 
-- Status: accepted, amended by ADR-0057 and ADR-0077
+- Status: accepted, amended by ADR-0057, ADR-0077 and ADR-0078
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #176 (decision), #139
@@ -72,7 +72,8 @@ record.
   any state, while the topic's ACL grants nobody the record does not
   hold, the owner and the owner's agents aside; otherwise the entry is
   "readers not known", and no addition or removal gives it a number
-  again. A grant enters the record before the ACL grants the
+  again. (Amended by ADR-0078: the entry is written from the record,
+  group grants included.) A grant enters the record before the ACL grants the
   contact, and leaves it only after the ACL without the contact was
   read back. How ADR-0044's rule that a person who also reads through
   a named group is not counted again is kept follows with task 5.6
@@ -124,7 +125,8 @@ record.
   list, and clearing the grant from it after that changes no entry. So
   a removal stopped at any step still has its grant `removing`, and any
   run finishes it; no run lowers an entry for a reader it did not
-  itself just take out of the ACL (ADR-0044, invariant 1). Removing a
+  itself just take out of the ACL (ADR-0044, invariant 1) (amended by
+  ADR-0078: except a person who reads through a named group). Removing a
   topic removes its grants this way before its container is removed.
 - A grant names every agent of the contact that the ACL grants or is
   about to grant. When a contact's default agent changes, the owner
@@ -159,7 +161,7 @@ record.
   (Amended by ADR-0057: only a review stopped before that write.)
 - Groups keep their group document as the record (ADR-0009); this
   record holds individual grants only, until groups are specified
-  (task 5.6, #139).
+  (task 5.6, #139). (Amended by ADR-0078: it holds group grants too.)
 
 Amendment of ADR-0009. This ADR replaces two rules of ADR-0009. The
 first, under "Source of truth":
@@ -254,6 +256,7 @@ and each replaced rule there has a one-line note pointing here
   between the record, the ACLs and the list: task 5.1 (#139).
 - Groups, renames and names, and how a person who reads both through a
   group and individually is counted once (ADR-0044): task 5.6 (#139).
+  (Settled by ADR-0078 and specifications 1.2 and 1.5.)
 
 ### Not verified
 
@@ -302,6 +305,7 @@ and each replaced rule there has a one-line note pointing here
   asking again)
 - Amended by ADR-0077 (the second look owed, and its keep private
   answers, in the sharing record)
+- Amended by ADR-0078 (group grants in the sharing record)
 - Amends ADR-0009 (the owner tool is the only writer of access) and
   ADR-0042 (unfinished changes that give access are asked again)
 - ADR-0044 (the readers in the list of shared topics), ADR-0014 (the

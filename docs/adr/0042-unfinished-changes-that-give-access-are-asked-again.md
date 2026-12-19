@@ -7,7 +7,7 @@ read_when:
 
 # 0042. Unfinished changes that give access are asked again
 
-- Status: accepted, amended by ADR-0054
+- Status: accepted, amended by ADR-0054 and ADR-0078
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #69
@@ -48,7 +48,9 @@ access arises without a current yes, at the cost of a rare question.
   tool shows it, for example "addition of Lukas to family not in
   effect in 2 of 5 topics", and asks the owner, one change at a time.
   (Amended by ADR-0054: for an individual grant `adding` it asks
-  nothing; `kp share add` is the yes.)
+  nothing; `kp share add` is the yes. Amended by ADR-0078: so for a
+  group grant `adding` without its block; `kp share add --group` is
+  the yes; it holds for a change of membership.)
 - On yes the change is completed. On no it is taken back: the owner
   tool removes the addition from the group document, so that the
   desired state and the ACLs agree again. The ACLs that already name
@@ -113,6 +115,7 @@ no longer holds. Every other rule of ADR-0009 stays as decided.
 - Amends ADR-0009 (runs of the owner tool; settles its open point on
   unfinished changes)
 - Amended by ADR-0054 (a sharing record for individual grants)
+- Amended by ADR-0078 (group grants in the sharing record)
 - ADR-0003 (removal as the critical direction), ADR-0014 (review
   before the first reader)
 - Issue #69; specification 1.5 (PR #101)
