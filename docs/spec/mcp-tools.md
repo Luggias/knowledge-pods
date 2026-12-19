@@ -316,10 +316,10 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call, or answered "release" for a topic no longer on the list of shared topics, or moved into a topic in the owner tool while the question was open; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item that still waits at a new address after the owner moved it in the owner tool while the question was open; reported `waiting` although gone for an item deleted or withdrawn meanwhile; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
+| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call, or answered "release" for a topic no longer on the list of shared topics, or moved into a topic in the owner tool while the question was open; `released`: the person answered "release" in this call and its topic was still on the list of shared topics, or the list could not be read; or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item that still waits at a new address after the owner moved it in the owner tool while the question was open; reported `waiting` although gone for an item deleted or withdrawn meanwhile; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
-| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
+| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact answered "release" or "adopt as rule" in this call keeps the reasons it was asked for, also when it ends `stored`. Not in the text rendering: the line of a waiting fact stays as below |
 | `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
@@ -836,7 +836,7 @@ rather than asked and then kept waiting.
 
 | Answer | Effect |
 |---|---|
-| `accept` with `release` | Moved to its topic container, marked released (ADR-0014): `state` `released` |
+| `accept` with `release` | Moved to its topic container; marked released (ADR-0014), `state` `released`, while its topic is on the list of shared topics or the list cannot be read; otherwise moved without the mark, `state` `stored` (below) |
 | `accept` with `adopt as rule` | Moved to its topic container and in effect as a rule; not marked released, since nobody reads the topic yet: `state` `stored`. When the topic gets its first readers, the review of ADR-0014 asks about it again if it meets one of the four rules (ADR-0029) |
 | `accept` with `keep private` | Stays in `/memory/private/`, waiting; not marked declined (ADR-0058) |
 | `decline` | Every item of the question: stays waiting (ADR-0058) |
@@ -927,7 +927,8 @@ rather than asked and then kept waiting.
   with the item at two addresses until ADR-0016 resolves them.
 - A move after `release` or `adopt as rule` is the move of `promote`
   (ADR-0016): the item is written into its topic container with
-  `releasedAt`, the time of the answer, for `release` and without
+  `releasedAt`, the time of the answer, for `release` (unless its
+  topic is no longer on the list of shared topics, above) and without
   `confirmation`, read back, and only then is the copy in
   `/memory/private/` deleted on the version read. An item moved into
   a topic on the list of shared topics loses `prov:wasDerivedFrom`
@@ -1307,8 +1308,9 @@ that already lies in the target's container is left as it is, with its
 state. A held item keeps `prov:wasDerivedFrom` until the owner decides;
 only an item that lands in a topic on the list of shared topics loses it.
 The text rendering is one sentence for where the item lies now ("Filed
-under product.", "Filed under product and released." after the
-answer "release", "Filed under product as a rule." after "adopt as
+under product.", also after the answer "release" into a topic no
+longer on the list of shared topics, "Filed under product and
+released." after the answer "release", "Filed under product as a rule." after "adopt as
 rule" (Lukas, 2026-12-19, as the lines of `remember`), "Held back for
 product - waiting for your confirmation in the owner tool.", also
 after any no or no answer to the question, "Already in product, where
