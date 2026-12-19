@@ -751,11 +751,16 @@ finished as an individual one is.
   the group that no reader reads but through the group's block without
   members, the person is the first reader (ADR-0009, "A change of
   membership"; the proposed ADR-0078): for that topic, steps 2 to 4 of
-  the review run before step 2, the checks of its step 5 come before
-  that topic's block is written in step 2, and its step 6 follows, as
-  steps 3 to 5 of "Sharing a topic with a group" run them; a review
-  that stops leaves that topic's block without the person, an addition
-  not finished. An addition that stopped
+  the review run before step 2; just before that topic's block gets the
+  person in step 2, the run checks that the topic is still on the list,
+  that the group's grant of it is still `granted` (or `adding` with its
+  block in the ACL) and that the group document still names the person
+  (`review-changed` otherwise, and that topic's block stays as it is);
+  after that block is read back, step 6 of the review runs, and if it
+  fails, the person's WebIDs are taken out of that block again, read
+  back, while the block itself stays (ADR-0003). A review that stops
+  leaves that topic's block without the person: a member addition not
+  in effect, asked again (ADR-0042). An addition that stopped
   after step 1 is asked again by the next run, one change at a time
   ("Global rules"; ADR-0042): yes completes steps 2 to 4, no runs
   "Removing a member" for that person.
@@ -786,13 +791,18 @@ finished as an individual one is.
   the address book names the new agent; (2) every group document that
   names the contact gets the new agent, with `prov:actedOnBehalfOf`;
   (3) every block of those groups, for a grant `granted` or for one
-  `adding` whose block the ACL holds, gets it, read back; (4) the group documents lose the old agent; (5) the blocks lose
-  it, read back. Removing: steps 1, 4 and 5. The entries do not change,
-  since the people are the same. A block naming an agent its group
-  document does not name is a removal under way (above); a group
-  document naming an agent a block lacks is an addition not finished,
-  asked again (ADR-0042), and the owner's confirmation of the new agent
-  is that yes.
+  `adding` whose block the ACL holds, gets it, read back; (4) the
+  blocks lose the old agent, read back; (5) the group documents lose
+  it. Removing: steps 1, 4 and 5. The blocks lose the old agent before
+  the group documents do, so that at every stop a block names no agent
+  that neither its group document nor the address book holds. The
+  entries do not change, since the people are the same. A group
+  document naming an agent of a contact that the address book no
+  longer holds, or the contact's new agent where a block lacks it, is
+  such a change under way: any run completes it in order, from step 2
+  (removing: from step 4), without asking, since the owner's
+  confirmation of the new agent is the yes for it (ADR-0042). **Assumption**
+  (agent, #139, to confirm): this order of steps 4 and 5.
 - **A person who reads both ways.** A contact may read a topic through
   a group and through a contact grant: the ACL names them in the
   group's block and in the block for individual grants, and they lose
