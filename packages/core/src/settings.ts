@@ -11,6 +11,7 @@ import {
   parseDocument,
 } from "yaml";
 import { isTopicIdentifier } from "./item.js";
+import { caselessName, isGroupName, type ReadersEntry } from "./names.js";
 
 export interface ListedTopic {
   identifier: string;
@@ -105,6 +106,55 @@ export function parseSharedTopics(
   if ([...described].some((topic) => !topics.includes(topic)))
     return { status: "invalid" };
   return { status: "ok", topics };
+}
+
+const xsdString = "http://www.w3.org/2001/XMLSchema#string";
+
+/**
+ * The entries of a valid list of shared topics, by topic: the reading
+ * groups and the number of individual people, or null for a topic whose
+ * entry is missing or not in the form of specification 1.2 (exactly one
+ * `kp:individualReaders`, a non-negative `xsd:integer`, and group names
+ * as strings in their stored form, no two the same), which reads as
+ * "readers not known" for that topic only. Null for a list that
+ * `parseSharedTopics` calls invalid.
+ */
+export function sharedEntries(
+  turtle: string,
+  url: string,
+): Map<string, ReadersEntry | null> | null {
+  const valid = parseSharedTopics(turtle, url);
+  if (valid.status !== "ok") return null;
+  const all = quads(turtle, url) ?? [];
+  const entries = new Map<string, ReadersEntry | null>();
+  for (const topic of valid.topics) {
+    const own = all.filter((q) => q.subject.value === `${url}#${topic}`);
+    const counts = own.filter(
+      (q) => q.predicate.value === `${kp}individualReaders`,
+    );
+    const names = own.filter(
+      (q) => q.predicate.value === `${kp}readingGroupName`,
+    );
+    const [count] = counts;
+    const groups = names.map((q) => q.object.value);
+    const inForm =
+      counts.length === 1 &&
+      count?.object.termType === "Literal" &&
+      count.object.datatype.value === xsdInteger &&
+      /^(0|[1-9][0-9]*)$/.test(count.object.value) &&
+      names.every(
+        (q) =>
+          q.object.termType === "Literal" &&
+          q.object.datatype.value === xsdString &&
+          isGroupName(q.object.value),
+      ) &&
+      new Set(groups.map(caselessName)).size === groups.length;
+    entries.set(
+      topic,
+      inForm ? { groups, individual: Number(count.object.value) } : null,
+    );
+  }
+  return entries;
 }
 
 const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;

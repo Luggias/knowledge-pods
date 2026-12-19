@@ -7,6 +7,7 @@ import {
   parsePreferences,
   parsePrivacy,
   parseSharedTopics,
+  sharedEntries,
   checkPrivacy,
   parseTopicList,
   withAlwaysAsk,
@@ -280,5 +281,61 @@ describe("withThreshold", () => {
       "---\nconfidence_threshold: 0.55 # start\nalways_ask: []\n---\n\nText\n",
     );
     expect(withThreshold(file, [], 1)).toBeNull();
+  });
+});
+
+describe("sharedEntries", () => {
+  const url = `${settings}shared-topics.ttl`;
+
+  it("reads each entry: its groups and its count", () => {
+    const turtle = `${prefixes}
+<> kp:sharedTopic "project-x", "food", "work" .
+<#project-x> kp:readingGroupName "Team", "Design" ; kp:individualReaders 1 .
+<#food> kp:individualReaders 0 ; kp:readingGroupName "Family" .`;
+
+    expect(sharedEntries(turtle, url)).toEqual(
+      new Map([
+        ["project-x", { groups: ["Team", "Design"], individual: 1 }],
+        ["food", { groups: ["Family"], individual: 0 }],
+        ["work", null],
+      ]),
+    );
+  });
+
+  // Invalid for its own topic only (specification 1.2): the list stays
+  // valid, and the other entries are read.
+  it.each([
+    ["no count", '<#food> kp:readingGroupName "Family" .'],
+    ["two counts", "<#food> kp:individualReaders 1, 2 ."],
+    ["a count that is no integer", '<#food> kp:individualReaders "1" .'],
+    ["a negative count", "<#food> kp:individualReaders -1 ."],
+    [
+      "a name not in its stored form",
+      '<#food> kp:individualReaders 0 ; kp:readingGroupName " Family" .',
+    ],
+    [
+      "two names that are the same",
+      '<#food> kp:individualReaders 0 ; kp:readingGroupName "Family", "FAMILY" .',
+    ],
+    [
+      "a name with a language",
+      '<#food> kp:individualReaders 0 ; kp:readingGroupName "Family"@en .',
+    ],
+  ])("reads an entry with %s as not known, and the others", (_, entry) => {
+    const turtle = `${prefixes}
+<> kp:sharedTopic "food", "work" .
+<#work> kp:individualReaders 2 .
+${entry}`;
+
+    expect(sharedEntries(turtle, url)).toEqual(
+      new Map([
+        ["food", null],
+        ["work", { groups: [], individual: 2 }],
+      ]),
+    );
+  });
+
+  it("gives nothing for a list that is not valid", () => {
+    expect(sharedEntries("<<", url)).toBeNull();
   });
 });
