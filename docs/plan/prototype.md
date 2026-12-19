@@ -162,8 +162,8 @@ errors, examples.
 | 3.1 `remember`: split, classify, choose container, write | 1.4, ADR-0013, ADR-0014 | No topic: private; topic with readers and a rule met: private and waiting; failing list of shared topics: every topic counts as shared | Tests pass |
 | 3.2 Placeholder classifier that holds every item back | ADR-0014 | Invalid or missing output holds the item back | Tests pass |
 | 3.3 Replace, never overwrite: `supersedes`, valid items only in `recall` | ADR-0016, ADR-0052 | A replaced item is not returned; the old resource still exists; a `supersedes` link from a semantic or episodic item to a procedural one has no effect, so that no fact takes a rule out of effect | Tests pass |
-| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, 1.4, 1.5 | Accept moves and marks released; decline marks declined; no answer keeps it waiting; the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
-| 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks (until task 3.4 brings the question, it holds the item back without asking); a declined item and one the owner put into `/memory/private/` cannot be promoted | Tests pass |
+| 3.4 Confirmation inside the call, and in the owner tool | ADR-0015, ADR-0044, ADR-0058, 1.4, 1.5 | Accept moves and marks released; decline, cancel, "keep private" and no answer within 10 minutes keep it waiting, never declined (ADR-0058); the question shows the readers from the list, "readers not known" when the entry is missing or invalid, and the entries appear in no tool result, error or log | Tests pass |
+| 3.5 `promote` | ADR-0013 | Out of `/memory/private/` into a topic with readers always asks (until task 3.4 brings the question, it holds the item back without asking); a declined item (declined in the owner tool, the only place that declines, ADR-0058) and one the owner put into `/memory/private/` cannot be promoted | Tests pass |
 | 3.6 Memory types | ADR-0029, 3.1 | Every item has `memoryType`, an episodic one `occurredAt`; a procedural item is held back also in a topic without readers; `recall` returns own confirmed rules apart, waiting ones as proposed, rules of others as data; an episodic item is never replaced (holds once the check of 5.3 exists) | Tests pass |
 
 ### Phase 4: Sharing a topic with one reader (2026-11-24 to 2026-11-27, M3)
@@ -263,7 +263,6 @@ written, not added afterwards.
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
 | Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
-| Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
 | Completing a stopped first reader without the review again (4.1) | Specifications 1.5 ("Sharing") and 1.2 (invariant 6) do not yet follow ADR-0057 (accepted 2026-12-19, its Later steps) | #205 |
 
