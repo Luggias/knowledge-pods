@@ -318,8 +318,10 @@ owner's agents:
   known) or exactly one `kp:individualReaders`, a non-negative
   `xsd:integer`, and any number of `kp:readingGroupName`, each a string
   that is a group name in its stored form ("Names"), no two of them the
-  same under the comparison there. An entry of another form is invalid,
-  which the memory server treats as the rule below says.
+  same under the comparison there. An entry of another form is invalid
+  for its own topic only: the question shows that topic as "shared,
+  readers not known" (ADR-0044), and the rule below, for statements
+  outside the form of the list, does not apply to it.
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
@@ -637,10 +639,9 @@ owner's agents read from. The memory server reads it on every
    it has no members.
 8. After every completed run of the owner tool, a topic's ACL has the
    block of every group whose grant for the topic in the sharing
-   record is `kp:granted`, and no other group block, except a block
-   of a grant `kp:adding` that the run could not complete (an invalid
-   group) and every block the run left because the sharing record
-   could not be read or was invalid (the proposed ADR-0078).
+   record is `kp:granted`, and no other group block, except every
+   block the run left because the sharing record could not be read or
+   was invalid (the proposed ADR-0078).
 
 ## Errors
 

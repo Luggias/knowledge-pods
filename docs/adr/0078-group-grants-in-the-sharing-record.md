@@ -250,6 +250,11 @@ open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/a
   run took the block out.
 - An over-count left by a removal made by hand stays until the owner
   acts (ADR-0044, Consequences).
+- A missing ACL is written from the group document (ADR-0009), so a
+  member whose addition stopped after the group document was written
+  reads that topic without the yes ADR-0042 asks for when the addition
+  is asked again; the owner was shown what the member would read
+  before the addition started.
 
 ## Pros and cons of the options
 
