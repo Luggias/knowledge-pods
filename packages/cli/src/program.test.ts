@@ -2050,7 +2050,8 @@ test("kp contact add with a WebID no IRI may hold is a usage error", async () =>
 
 test("kp contact add for a contact whose profile names another default agent reports it and changes nothing", async () => {
   const amelia = await contactPerson("Amelia Example");
-  const h = await ownerWithPod({ answers: ["", "y", "n", "n"] });
+  // The second run is asked about the new agent first: later.
+  const h = await ownerWithPod({ answers: ["", "y", "n", "l", "n"] });
   expect(await run(["contact", "add", amelia.webId], h.deps)).toBe(0);
   switchAgent(amelia, "Amelia Example");
 
@@ -2064,6 +2065,44 @@ test("kp contact add for a contact whose profile names another default agent rep
   expect(lastJson(h)).toMatchObject({
     contacts: [{ defaultAgent: amelia.agent }],
   });
+  await revoke(stored(h));
+});
+
+test("kp contact add --confirm-default-agent replaces a changed default agent in the address book, the grants and the group", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  expect(await run(["group", "add", "team", "--name", "Team"], h.deps)).toBe(0);
+  expect(
+    await run(
+      ["group", "member", "add", "team", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(await run(["share", "add", "food", "--group", "team"], h.deps)).toBe(
+    0,
+  );
+  const second = switchAgent(amelia, "Amelia Example");
+  expect(
+    await run(
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--confirm-default-agent",
+        second,
+        "--json",
+      ],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    status: "default-agent-replaced",
+    handle: "amelia",
+  });
+  const acl = await aclOf(h, "food");
+  expect(acl).toContain(second);
+  expect(acl).not.toContain(amelia.agent);
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [{ defaultAgent: second }] });
   await revoke(stored(h));
 });
 
@@ -2875,6 +2914,122 @@ test("kp share add refuses role agents, a missing choice, an unknown contact and
   await revoke(stored(h));
 });
 
+test("kp group commands share a topic with a group, list it, and take it away again", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  const json = async (argv: string[]) => {
+    const code = await run([...argv, "--json"], h.deps);
+    return { code, out: lastJson(h) };
+  };
+  expect(await json(["group", "add", "team", "--name", " Team "])).toEqual({
+    code: 0,
+    out: { status: "added", group: "team", name: "Team" },
+  });
+  expect(await json(["group", "add", "other", "--name", "TEAM"])).toMatchObject(
+    { code: 1, out: { error: { code: "group-name-taken" } } },
+  );
+  expect(
+    await json(["group", "member", "add", "team", "amelia", "--every-role"]),
+  ).toMatchObject({ code: 0, out: { status: "added", group: "team" } });
+  expect(await json(["share", "add", "food", "--group", "team"])).toMatchObject(
+    {
+      code: 0,
+      out: {
+        status: "shared",
+        topic: "food",
+        group: "team",
+        firstReader: true,
+      },
+    },
+  );
+  expect(await aclOf(h, "food")).toContain(amelia.agent);
+  expect(await json(["share", "list"])).toMatchObject({
+    code: 0,
+    out: {
+      topics: [
+        {
+          topic: "food",
+          groups: ["Team"],
+          individual: 0,
+          groupReaders: [{ group: "team", state: "granted" }],
+          review: false,
+        },
+      ],
+    },
+  });
+  expect(await json(["group", "list"])).toMatchObject({
+    code: 0,
+    out: {
+      groups: [
+        {
+          id: "team",
+          name: "Team",
+          valid: true,
+          members: [{ handle: "amelia", person: amelia.webId }],
+          topics: [{ topic: "food", state: "granted" }],
+        },
+      ],
+    },
+  });
+  expect(await json(["contact", "remove", "amelia"])).toMatchObject({
+    code: 1,
+    out: { error: { code: "contact-in-use" } },
+  });
+  expect(await json(["group", "remove", "team"])).toMatchObject({
+    code: 1,
+    out: { error: { code: "group-has-topics", topics: ["food"] } },
+  });
+  expect(
+    await json([
+      "share",
+      "add",
+      "food",
+      "--contact",
+      "amelia",
+      "--group",
+      "team",
+    ]),
+  ).toMatchObject({ code: 2, out: { error: { code: "usage" } } });
+  expect(await json(["share", "remove", "food", "--group", "team"])).toEqual({
+    code: 0,
+    out: { status: "removed", topic: "food", group: "team", hadGrant: true },
+  });
+  expect(await aclOf(h, "food")).toBe("(404)");
+  expect(
+    await json(["group", "member", "remove", "team", "amelia"]),
+  ).toMatchObject({ code: 0, out: { status: "removed" } });
+  expect(await json(["group", "remove", "team"])).toEqual({
+    code: 0,
+    out: { status: "removed", group: "team" },
+  });
+  expect(await json(["sync"])).toEqual({ code: 0, out: { status: "synced" } });
+  await revoke(stored(h));
+});
+
+test("kp share cancel ends a group's review that waits for decisions", async () => {
+  const { h } = await ownerWithContact({ interactive: false });
+  await itemIn(h, "food");
+  expect(await run(["group", "add", "team", "--name", "Team"], h.deps)).toBe(0);
+  expect(
+    await run(
+      ["group", "member", "add", "team", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(
+    await run(["share", "add", "food", "--group", "team", "--json"], h.deps),
+  ).toBe(2);
+  expect(lastJson(h)).toMatchObject({ error: { code: "decision-needed" } });
+  expect(await run(["share", "cancel", "food", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toEqual({
+    status: "cancelled",
+    topic: "food",
+    removed: 1,
+  });
+  expect(await run(["share", "cancel", "food", "--json"], h.deps)).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "no-review" } });
+  await revoke(stored(h));
+});
+
 test("kp share remove takes the contact out of the ACL", async () => {
   const { h, amelia } = await ownerWithContact();
   expect(
@@ -3603,6 +3758,7 @@ test("kp topic list and kp share list name the readers, and share list a review 
         groups: [],
         individual: 1,
         readers: [{ handle: "amelia", person: amelia.webId, state: "granted" }],
+        groupReaders: [],
         review: false,
       },
     ],
@@ -4723,22 +4879,26 @@ test("kp topic rename moves the items into a new container, rewrites topic in pr
   await revoke(stored(h));
 });
 
-test("kp topic rename refuses a topic with a grant, a name taken and a topic it does not know", async () => {
+test("kp topic rename refuses a topic with a grant not finished, a name taken and a topic it does not know", async () => {
   const { h } = await ownerWithContact({ interactive: false });
+  await itemIn(h, "hobbies", {
+    sensitivity: "high",
+    fields: { topic: "hobbies" },
+  });
   expect(
     await run(
       ["share", "add", "hobbies", "--contact", "amelia", "--every-role"],
       h.deps,
     ),
-  ).toBe(0);
+  ).toBe(2);
   const code = async (argv: string[]) => {
     expect(await run([...argv, "--json"], h.deps)).toBe(1);
     return (lastJson(h) as { error: { code: string; message: string } }).error;
   };
   expect(await code(["topic", "rename", "hobbies", "games"])).toEqual({
-    code: "rename-has-grants",
+    code: "rename-grant-unfinished",
     message:
-      "hobbies is shared with single people; remove them with kp share remove before renaming it.",
+      "A change of who reads hobbies is not finished; complete it with kp share add, or take it back with kp share remove or kp share cancel, before renaming it.",
   });
   expect((await code(["topic", "rename", "food", "work"])).code).toBe(
     "topic-exists",

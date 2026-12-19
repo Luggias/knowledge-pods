@@ -70,6 +70,18 @@ import {
   shareAddCommand,
   podRootVerdict,
   shareRemoveCommand,
+  groupAddCommand,
+  groupList,
+  groupMemberAddCommand,
+  groupMemberRemoveCommand,
+  groupRemoveCommand,
+  groupRenameCommand,
+  profileCheckWith,
+  shareAddGroupCommand,
+  shareCancelCommand,
+  shareRemoveGroupCommand,
+  syncCommand,
+  type GroupQuestions,
 } from "@knowledge-pods/owner-tool";
 import {
   checkAddress,
@@ -885,6 +897,7 @@ async function contactAddCommand(
   given: {
     handle?: string;
     confirmDefaultAgent?: string;
+    removeOldAgent?: boolean;
     pod?: string;
     noPod?: boolean;
   },
@@ -913,6 +926,7 @@ async function contactAddCommand(
       shown,
       {
         ...(options.handle === undefined ? {} : { handle: options.handle }),
+        ...(options.removeOldAgent === true ? { removeOldAgent: true } : {}),
         ...(given.pod === undefined ? {} : { pod: given.pod }),
         ...(given.noPod === true ? { noPod: true } : {}),
         publicFetch: deps.fetch,
@@ -953,6 +967,21 @@ async function contactAddCommand(
                 )
               ).trim();
               return typed === "" ? proposed : typed;
+            },
+            agentChange: async (handle, agent) => {
+              const typed = (
+                await deps.ask(
+                  `${handle}'s profile names another default agent, ${printable(agent)}. Remove the old agent (r), replace it with the new one (n), or later (l)? [R/n/l] `,
+                  false,
+                )
+              )
+                .trim()
+                .toLowerCase();
+              return typed === "n"
+                ? "replace"
+                : typed === "l"
+                  ? "later"
+                  : "remove";
             },
             enterUnchecked: async (pod) =>
               /^y(es)?$/i.test(
@@ -1387,6 +1416,81 @@ async function topicListCommand(
 }
 
 // `kp share list [<topic>]`, one topic a line, then its readers.
+// Which reader a sharing command names: exactly one of --contact and
+// --group.
+function oneReader(options: Record<string, unknown>): "contact" | "group" {
+  const contact = typeof options.contact === "string";
+  const group = typeof options.group === "string";
+  if (contact === group)
+    throw new CommandError(
+      "usage",
+      "Name the reader with --contact <handle> or --group <group>, one of them.",
+      2,
+    );
+  return group ? "group" : "contact";
+}
+
+// How a group command asks in a terminal; without one, nothing is asked.
+function groupQuestions(deps: Deps): GroupQuestions {
+  return {
+    checkProfile: profileCheckWith(deps.fetch),
+    ...(deps.interactive
+      ? {
+          decide: (items, readers) => askDecisions(deps, items, readers),
+          recheck: (items) => askSecondLook(deps, items),
+          ask: async (groupId, person, topics) =>
+            /^y(es)?$/i.test(
+              (
+                await deps.ask(
+                  `The addition of ${printable(person)} to ${groupId} is not in effect in ${topics.join(", ")}. Complete it (y), or take them out of ${groupId} (n)? [y/N] `,
+                  false,
+                )
+              ).trim(),
+            ),
+        }
+      : {}),
+  };
+}
+
+// `kp group list`, one group a line, its members and topics below.
+async function groupListCommand(
+  deps: Deps,
+  options: Record<string, unknown>,
+): Promise<CommandResult> {
+  const done = await asOwner(deps, groupList);
+  if (options.json === true) return done;
+  const { groups } = done.result as {
+    groups: {
+      id: string;
+      name: string | null;
+      valid: boolean;
+      problem?: string;
+      members: { handle: string | null; person: string }[];
+      topics: { topic: string; state: string }[];
+    }[];
+  };
+  if (groups.length === 0) deps.err("No groups.");
+  for (const g of groups) {
+    deps.out(
+      line([
+        g.id,
+        g.name === null ? "-" : `"${g.name}"`,
+        ...(g.valid ? [] : [`not valid (${g.problem ?? ""})`]),
+      ]),
+    );
+    for (const m of g.members) deps.out(line([" ", m.handle ?? m.person]));
+    for (const t of g.topics)
+      deps.out(
+        line([
+          " ",
+          t.topic,
+          t.state === "granted" ? "reads" : `${t.state}, not finished`,
+        ]),
+      );
+  }
+  return done;
+}
+
 async function shareListCommand(
   deps: Deps,
   topic: string | undefined,
@@ -1400,6 +1504,7 @@ async function shareListCommand(
       groups: string[];
       individual: number | null;
       readers: { handle: string | null; person: string; state: string }[];
+      groupReaders?: { group: string; state: string }[];
       review: boolean;
     }[];
   };
@@ -1414,6 +1519,14 @@ async function shareListCommand(
           : []),
       ]),
     );
+    for (const g of t.groupReaders ?? [])
+      deps.out(
+        line([
+          " ",
+          `group ${g.group}`,
+          g.state === "granted" ? "reads" : `${g.state}, not finished`,
+        ]),
+      );
     for (const r of t.readers)
       deps.out(
         line([
@@ -1675,6 +1788,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       "the default agent the owner checked (needed without a terminal)",
     )
     .option(
+      "--remove-old-agent",
+      "for a contact whose profile names another default agent: remove the old one",
+    )
+    .option(
       "--pod <url>",
       "the contact's Pod root your agents read from (ADR-0055)",
     )
@@ -1689,6 +1806,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
           ...(typeof options.confirmDefaultAgent === "string"
             ? { confirmDefaultAgent: options.confirmDefaultAgent }
             : {}),
+          ...(options.removeOldAgent === true ? { removeOldAgent: true } : {}),
           ...(typeof options.pod === "string" ? { pod: options.pod } : {}),
           ...(options.pod === false ? { noPod: true } : {}),
         }),
@@ -1729,31 +1847,41 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
       "Give a topic a reader; for its first reader, the review before the first reader runs first",
     )
     .argument("<topic>")
-    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--contact <handle>", "the contact who reads it")
+    .option("--group <group>", "the group that reads it")
     .option("--every-role", "the contact's WebID and confirmed default agent")
     .option("--role <agent>", "one role agent (after the prototype)")
     .option("--json", "print one JSON object")
     .action((topic: string, options: Record<string, unknown>) =>
       action(() =>
-        asOwner(deps, (ctx) =>
-          shareAddCommand(
-            ctx,
-            topic,
-            {
-              contact: String(options.contact),
-              everyRole: options.everyRole === true,
-              ...(typeof options.role === "string"
-                ? { role: options.role }
-                : {}),
-            },
-            deps.interactive
-              ? (items, readers) => askDecisions(deps, items, readers)
-              : undefined,
-            deps.interactive
-              ? (items) => askSecondLook(deps, items)
-              : undefined,
-          ),
-        ),
+        oneReader(options) === "group"
+          ? asOwner(deps, (ctx) =>
+              shareAddGroupCommand(
+                ctx,
+                topic,
+                String(options.group),
+                groupQuestions(deps),
+              ),
+            )
+          : asOwner(deps, (ctx) =>
+              shareAddCommand(
+                ctx,
+                topic,
+                {
+                  contact: String(options.contact),
+                  everyRole: options.everyRole === true,
+                  ...(typeof options.role === "string"
+                    ? { role: options.role }
+                    : {}),
+                },
+                deps.interactive
+                  ? (items, readers) => askDecisions(deps, items, readers)
+                  : undefined,
+                deps.interactive
+                  ? (items) => askSecondLook(deps, items)
+                  : undefined,
+              ),
+            ),
       )(options),
     );
   share
@@ -1768,16 +1896,128 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     );
   share
     .command("remove")
-    .description("Take a topic away from a contact")
+    .description("Take a topic away from a contact or a group")
     .argument("<topic>")
-    .requiredOption("--contact <handle>", "the contact who reads it")
+    .option("--contact <handle>", "the contact who reads it")
+    .option("--group <group>", "the group that reads it")
     .option("--json", "print one JSON object")
     .action((topic: string, options: Record<string, unknown>) =>
       action(() =>
-        asOwner(deps, (ctx) =>
-          shareRemoveCommand(ctx, topic, String(options.contact)),
-        ),
+        oneReader(options) === "group"
+          ? asOwner(deps, (ctx) =>
+              shareRemoveGroupCommand(ctx, topic, String(options.group)),
+            )
+          : asOwner(deps, (ctx) =>
+              shareRemoveCommand(ctx, topic, String(options.contact)),
+            ),
       )(options),
+    );
+  share
+    .command("cancel")
+    .description("End a review before the first reader that is not finished")
+    .argument("<topic>")
+    .option("--json", "print one JSON object")
+    .action((topic: string, options: Record<string, unknown>) =>
+      action(() => asOwner(deps, (ctx) => shareCancelCommand(ctx, topic)))(
+        options,
+      ),
+    );
+
+  const group = program
+    .command("group")
+    .description("Personal groups of readers (specification 1.5, Groups)");
+  group
+    .command("list")
+    .description("Groups, their names, members and the topics they read")
+    .option("--json", "print one JSON object")
+    .action(action((options) => groupListCommand(deps, options)));
+  group
+    .command("add")
+    .description("Create an empty group with a required, unique name")
+    .argument("<id>")
+    .requiredOption("--name <text>", "the name your agents see")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() =>
+        asOwner(deps, (ctx) => groupAddCommand(ctx, id, String(options.name))),
+      )(options),
+    );
+  group
+    .command("rename")
+    .description("Give a group another name")
+    .argument("<id>")
+    .argument("<name>")
+    .option("--json", "print one JSON object")
+    .action((id: string, name: string, options: Record<string, unknown>) =>
+      action(() => asOwner(deps, (ctx) => groupRenameCommand(ctx, id, name)))(
+        options,
+      ),
+    );
+  group
+    .command("remove")
+    .description("Delete a group that reads no topic")
+    .argument("<id>")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      action(() => asOwner(deps, (ctx) => groupRemoveCommand(ctx, id)))(
+        options,
+      ),
+    );
+  const member = group.command("member").description("The people of a group");
+  member
+    .command("add")
+    .description("Add a contact to a group; they read every topic it reads")
+    .argument("<group>")
+    .argument("<handle>")
+    .option("--every-role", "the contact's WebID and confirmed default agent")
+    .option("--role <agent>", "one role agent (after the prototype)")
+    .option("--json", "print one JSON object")
+    .action(
+      (groupId: string, handle: string, options: Record<string, unknown>) =>
+        action(() =>
+          asOwner(deps, (ctx) =>
+            groupMemberAddCommand(
+              ctx,
+              groupId,
+              handle,
+              {
+                everyRole: options.everyRole === true,
+                ...(typeof options.role === "string"
+                  ? { role: options.role }
+                  : {}),
+              },
+              groupQuestions(deps),
+            ),
+          ),
+        )(options),
+    );
+  member
+    .command("remove")
+    .description("Take a contact out of a group, and out of its topics")
+    .argument("<group>")
+    .argument("<handle>")
+    .option("--json", "print one JSON object")
+    .action(
+      (groupId: string, handle: string, options: Record<string, unknown>) =>
+        action(() =>
+          asOwner(deps, (ctx) =>
+            groupMemberRemoveCommand(ctx, groupId, handle),
+          ),
+        )(options),
+    );
+  program
+    .command("sync")
+    .description(
+      "Compare and correct group blocks, grant directories and the list of shared topics",
+    )
+    .option("--json", "print one JSON object")
+    .action(
+      action(() =>
+        asOwner(deps, (ctx) => {
+          const { ask } = groupQuestions(deps);
+          return syncCommand(ctx, ask === undefined ? {} : { ask });
+        }),
+      ),
     );
   const item = program
     .command("item")
