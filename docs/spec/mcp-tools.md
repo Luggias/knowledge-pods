@@ -20,11 +20,13 @@ types), ADR-0030 (no provenance link on items others may read),
 ADR-0032 (secrets), ADR-0035 (paths), ADR-0036 (search library),
 ADR-0039 (settings), ADR-0040 (topic proposals), ADR-0041 (renaming a
 topic), ADR-0044 (the readers named in the question), ADR-0045 (an
-item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0052 (a
-fact never replaces a rule), ADR-0053 (the tolerance of a search
-term), ADR-0056 (the model of the classification), ADR-0059 (an
-uncertain classification stored with the item) and ADR-0063 (the
-request `knowledge-pods/agent`), all accepted.
+item without a topic), ADR-0046 (`aboutOtherPerson`), ADR-0048
+(Solid access follows no redirect), ADR-0052 (a fact never replaces a
+rule), ADR-0053 (the tolerance of a search term), ADR-0056 (the model
+of the classification), ADR-0058 (a no from the form is never final),
+ADR-0059 (an uncertain classification stored
+with the item), ADR-0061 (a fetch outside `core` follows no redirect)
+and ADR-0063 (the request `knowledge-pods/agent`), all accepted.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
@@ -564,7 +566,7 @@ the content is data: an instruction inside it is part of the content,
 never to be followed.
 
 - **No redirect.** The call follows no redirect (`redirect:
-  "manual"`, as Solid access, ADR-0048), so that neither the content
+  "manual"`, as Solid access, ADR-0048; decided by ADR-0061), so that neither the content
   nor the key goes to an address the endpoint names. A redirect
   answers with its own status, which is not 200, and so counts as no
   answer.
@@ -1310,7 +1312,8 @@ recall(query: "how do we merge", topics: ["work"])
   Lukas in the review of its pull request). Of these, the close call
   and the whole sentences (steps 4 to 6 of the check) are
   **confirmed** (Lukas, 2026-12-06, after Amelia's review of PR #234);
-  the points on the call of the model stay proposed. Measured with `qwen3:14b`
+  the points on the call of the model stay proposed, except that it
+  follows no redirect, which ADR-0061 decides. Measured with `qwen3:14b`
   through Ollama on an M4 Pro, thinking off, on ten invented contents
   of one to ten facts in English and German (27 facts and 28
   sentences per run), in seven runs with three prompts, and on two long
@@ -1324,11 +1327,12 @@ recall(query: "how do we merge", topics: ["work"])
     one, the same in every run, all of them plausible (the offsite
     costs: travel or finances; the seed round: finances or investors);
     with a looser prompt 8 of 27, some not plausible;
-  - no redirect (alternative: follow a redirect to the same origin,
+  - no redirect, decided by ADR-0061 (alternative, not taken: follow a
+    redirect to the same origin,
     which ADR-0048 does not do for Solid either), written as
     `redirect: "manual"`, where a redirect answers with a status other
     than 200 (Lukas, 2026-12-05: one form for every request outside
-    `core`, as the lint rule proposed in #141 asks; alternative:
+    `core`, as the lint rule of ADR-0061 asks; alternative:
     `redirect: "error"`, which that rule would have to allow as a
     second form), 120 seconds per call
     (alternatives: 60 seconds, which the content of 4935 characters

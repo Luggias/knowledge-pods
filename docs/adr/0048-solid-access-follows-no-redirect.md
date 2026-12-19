@@ -101,6 +101,10 @@ the prototype uses (Lukas and Amelia, 2026-11-24; Not verified below).
 
 - Whether every Solid request of the libraries has to go through
   `core` or set `redirect: "manual"`, and how that is checked (#141).
+  Note: decided by ADR-0061 (accepted 2026-12-18), which adds a rule
+  to this ADR and replaces none: outside Solid access in `core`, a
+  `fetch` is called only through `noRedirect` or with the flag in the
+  call, and a lint rule checks it.
 
 ### Not verified
 

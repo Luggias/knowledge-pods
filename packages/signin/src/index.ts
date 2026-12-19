@@ -163,6 +163,9 @@ async function connect(
       `The credentials in ${path} sign in as ${clean(webId)}, not as ${clean(credentials.webId)}.`,
     );
   }
+  // The raw connection, which leaves this module only inside `renewing`:
+  // that sends every request with redirect "manual" (ADR-0048, ADR-0061).
+  // eslint-disable-next-line no-restricted-syntax
   const signedInFetch: typeof fetch = session.fetch.bind(session);
   return {
     fetch: signedInFetch,

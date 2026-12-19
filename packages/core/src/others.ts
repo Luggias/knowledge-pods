@@ -6,7 +6,7 @@
 // bounds. A gate says what a refusal means for the Pod being read.
 import { readGrantDirectory } from "./grants.js";
 import { parseItem, type MemoryItem } from "./item.js";
-import { list, read, type Refusal } from "./solid.js";
+import { list, noRedirect, read, type Refusal } from "./solid.js";
 import { validItems, type ContainedItem } from "./valid.js";
 
 /** Why the Pod of someone else could not be read (specification 1.4). */
@@ -212,9 +212,10 @@ export async function readSharedPod(
     }),
   );
   const budget = { left: otherBounds.bytesPerPod };
+  const safe = noRedirect(fetchFn);
   const bounded: typeof fetch = async (input, init) =>
     capped(
-      await fetchFn(input, { ...init, signal }),
+      await safe(input, { ...init, signal }),
       otherBounds.bytesPerAnswer,
       budget,
     );
