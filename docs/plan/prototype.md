@@ -128,7 +128,7 @@ is still blocked.
 | 0.3 Accept the ADRs for the agent runtime (ADR-0022) and credential storage (ADR-0023) | #40, #31 | Done: both accepted 2026-11-17 |
 | 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17, ADR-0004 accepted 2026-11-25 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
-| 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
+| 0.6 Protect `main`: pull request and green CI required, merge commits only | #20 | Done 2026-12-11: ruleset 24324982 active on the default branch, no bypass: a pull request with 0 approvals, merge commits only, the checks `test`, `lint`, `typecheck` and `checks` required and up to date, no force push, no deletion; the repository is public, so GitHub enforces it |
 
 ### Phase 1: Specifications (2026-11-18 to 2026-11-21)
 
