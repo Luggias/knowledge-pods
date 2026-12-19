@@ -57,8 +57,9 @@ access arises without a current yes, at the cost of a rare question.
   the reader then differ from the desired state in the direction of a
   removal, and the same run removes the reader from them without
   asking. Until that run ends, the reader can read those topics.
-  (Amended by ADR-0079 and ADR-0080: for a shared group the owner
-  cannot change the group document; what a no means is open.)
+  (Amended by ADR-0079 and ADR-0080: for a group of an organisation
+  Pod the owner cannot change the group document; what a no means is
+  open.)
 - A change that gives a topic its first readers still passes the
   review of ADR-0014.
 - An individual reader has no group document: the ACL of the topic is

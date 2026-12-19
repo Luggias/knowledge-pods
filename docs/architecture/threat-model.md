@@ -65,7 +65,7 @@ read_when:
 | A reader passes an item on | `onwardSharing` returned with every item | Model; not enforceable | ADR-0011, ADR-0012 |
 | A copy of another owner's memory outlives a revocation | Nothing is kept between requests | Our code | ADR-0017 |
 | Group membership becomes public | A personal group's document readable by the owner only; a shared group's by its owners, the owners of its Pod and the people they granted it to; groups written out in ACLs | Solid server | ADR-0003, ADR-0079 |
-| Others learn which roles a person has | Role views per contact; profile names the default agent only | Solid server | ADR-0007 |
+| Others learn which roles a person has | Role views per contact; profile names the default agent only; a shared group's document shows the agents listed for each member to everyone it is granted to | Solid server | ADR-0007, ADR-0079 |
 | A contact sends a message in the name of another | One inbox container per contact | Solid server | ADR-0018 |
 | A sender changes a message already in the inbox, or a team member adds to another's item | `acl:Append` on the container only, never inherited | Solid server | ADR-0018, ADR-0001 |
 | A model moves a private or declined item into a shared topic | `promote` out of `/memory/private/` always asks; a declined item cannot be promoted | Our code | ADR-0013 |

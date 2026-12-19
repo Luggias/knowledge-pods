@@ -201,9 +201,11 @@ Shared groups:
 - A shared group lives in an organisation Pod or in the Project Pod.
   An organisation Pod is a Pod of its own that holds shared groups and
   no memory. Its owners, several, people only, the last unable to
-  leave, create and remove its groups. Since they hold `acl:Control`
-  on the organisation Pod, they can read and change every group's
-  document in it.
+  leave, create and remove its groups. They stand in the ACL of every
+  group document of the organisation Pod and can read and change it;
+  since a group document has an ACL of its own, the group's owners,
+  who hold `acl:Control` on it, can take them out (WAC has no joint
+  decision).
 - A group of an organisation Pod has owners of its own, with the same
   meaning for that group: they appoint its owners and add and remove
   its members. They hold `acl:Control` on its group document, which
@@ -258,8 +260,7 @@ Shared groups:
 - Bad: with owners only there is no restricted manager: whoever may
   add a member can also remove the other owners or delete every item
   and container. Acceptable for a small team whose managers trust
-  each
-  other.
+  each other.
 - Bad: a person removed from a group of an organisation Pod keeps
   reading every Project Pod that has the group until an owner of that
   Project Pod runs the owner tool. The critical direction lags behind,
