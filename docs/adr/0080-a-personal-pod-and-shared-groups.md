@@ -127,6 +127,9 @@ is open (Open points).
 - If the group's owners withdraw the owner's `acl:Read` on the group
   document, the owner tool no longer sees removals, and removed members
   keep reading the topic without notice (Open points).
+- When the owner stops sharing with the group, the read grant on its
+  group document stays until the group's owners withdraw it, and the
+  owner keeps seeing who is in the group (ADR-0079, Open points).
 - The owner trusts the group's owners to list the right WebIDs for each
   member: the review shows a new WebID, not whether it really belongs
   to the person it is listed for.

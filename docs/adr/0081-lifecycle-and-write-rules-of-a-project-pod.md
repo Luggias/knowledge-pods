@@ -102,8 +102,8 @@ Lifecycle:
 Write rules:
 
 - The author of an item, for these rules, is the person whose agent or
-  own WebID wrote it; the item itself names the agent (ADR-0011,
-  ADR-0030).
+  own WebID wrote it; the item itself names the agent or the person's
+  own WebID (ADR-0011, ADR-0030).
 - A member replaces only their own items (ADR-0016). A `supersedes`
   link in an item of one person to an item of another person has no
   effect. A member who knows that someone else's fact changed adds a
@@ -121,7 +121,8 @@ Write rules:
   stands in the middle of a chain, the owner tool deletes the earlier
   versions as well, since they would become valid again and the owner
   cannot withdraw them; when it is a withdrawal, it deletes the
-  withdrawn item with it, for the same reason.
+  withdrawn item with it, and that item's earlier versions, for the
+  same reason. The owner tool shows what it deletes before it does.
 - Whether an item replaces or withdraws another is worked out when it
   is read, from the authors of both; the Solid server cannot check it,
   since `acl:Append` lets every contributor add any item.
@@ -180,6 +181,10 @@ Write rules:
   author and replaces or withdraws that person's item. The rules above
   hold against members who follow them, not against one who forges an
   author (Open points).
+- Deleting a withdrawal or a replacement also deletes the items it
+  names. A mistaken or forged withdrawal therefore cannot be undone by
+  deleting it, and a forged withdrawal or replacement steers what the
+  owner tool deletes (Open points, forged authorship).
 - An agent holds `acl:Append` in the Project Pod, so a misled agent
   can add a withdrawal of its own person's item; the Solid server does
   not stop it (ADR-0016 keeps withdrawing with the owner tool; Open
@@ -301,10 +306,13 @@ Write rules:
 - Good: a delete for an emergency cannot bring private data back
   through an earlier version.
 - Bad: harmless earlier versions go too.
+- Bad: deleting a forged or mistaken withdrawal or replacement takes
+  the real item it names with it.
 
 ### Q7, Option 2: ask
 
-- Good: the owner keeps what is harmless.
+- Good: the owner keeps what is harmless, and can delete a forged
+  withdrawal without losing the item it names.
 - Bad: one more question in an emergency; an owner who keeps the wrong
   version brings the data back.
 
@@ -315,7 +323,8 @@ these rules there:
 
 - "The owner tool therefore shows the chain; by default it deletes the
   earlier versions as well, and otherwise it withdraws them." Now, in
-  a Project Pod: it always deletes them (Write rules).
+  a Project Pod: it shows the chain and always deletes them (Write
+  rules).
 - "Withdrawing marks an item as no longer valid (`invalidatedAt`) and
   leaves it where it is. It changes no content. The owner does it in
   the owner tool." Now, in a Project Pod: the author withdraws an item

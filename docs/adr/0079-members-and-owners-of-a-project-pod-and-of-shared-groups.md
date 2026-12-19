@@ -186,7 +186,10 @@ Rights in the Project Pod:
 - The last owner rule rests on conditional writes (ADR-0009): the owner
   tool removes an owner only by a write of the root ACL conditional on
   the version in which it counted more than one owner, so two owners
-  who remove each other at once cannot both succeed.
+  who remove each other at once cannot both succeed. It writes the
+  root ACL first and rewrites the container ACLs only after that write
+  succeeded, so that the owner who stays is not taken out of the
+  containers by the removal that failed.
 - The ACLs of the Project Pod are the record of its individual members
   and their levels, as the ACL of a topic is for individual readers
   (ADR-0003, ADR-0009); group blocks refer to their group documents.
@@ -292,6 +295,10 @@ Shared groups:
   short of ADR-0009 ("completed or shown, never silent"): the removed
   person or group keeps the rights they held (an owner `acl:Control`)
   on the containers not yet rewritten.
+- A read grant on a group document outlives its reason: when a person
+  stops being an owner of the Project Pod or the Project Pod drops the
+  group, they keep reading who is in the group until the group's
+  owners withdraw the grant by hand (Open points).
 - The levels and the read grants are self-asserted where nothing else
   checks them: the Solid server enforces the ACL as written, whoever
   wrote it.
@@ -314,8 +321,9 @@ Option 1). Condition and recommendation:
   storage, and only when the WebIDs that hold `acl:Control` on the
   referring ACL may read that document under its ACL; otherwise
   anyone with a Pod on the server could point `acl:agentGroup` at a
-  private group and learn its members from the answers. Across two servers it would need credentials of its own,
-  which no server we know has, so such groups stay written out. The
+  private group and learn its members from the answers. Across two
+  servers it would need credentials of its own, which no server we
+  know has, so such groups stay written out. The
   same server behaviour lets personal groups switch (ADR-0003, Later
   steps). The addition rule (Q7) then needs a form of its own, since a
   group the server reads gives access as soon as it changes. Adding or
@@ -345,6 +353,10 @@ running is available to the team (#23).
 
 ### Open points
 
+- Whether the owner tool asks the owners of a group to withdraw a read
+  grant on its group document that is no longer needed, from a former
+  owner of a Project Pod or a personal Pod that stopped sharing with
+  the group (#36).
 - Whether the members of a Project Pod or of a shared group may read
   its member list, or only its owners (#36).
 - What a no to an addition through an organisation's group means: an
@@ -522,9 +534,9 @@ generated from").
 ### Q4, Option 1: admins hold `acl:Control` only where they manage
 
 - Good: an admin cannot change who is owner or admin in the root ACL,
-  from any client: the Solid server refuses it. On a memory container
-  where the admin holds `acl:Control`, the admin can still give a third
-  person `acl:Control` there.
+  from any client: the Solid server refuses it.
+- Bad: on a memory container where the admin holds `acl:Control`, the
+  admin can still give a third person `acl:Control` there.
 - Bad: an admin can still lock an owner out of a memory container.
 - Bad: two sets of ACLs to keep apart, those with admins and those
   without.

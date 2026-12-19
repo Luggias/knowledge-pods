@@ -1193,7 +1193,8 @@ levels, worked out in ADR-0006:
   sentence: admins write only group documents that the server reads
   through `acl:agentGroup`, under ADR-0003's condition. Not taken by
   Lukas: shared credentials among owners, removing a leaving member's
-  items, any member replacing any item. Weighed and not recommended
+  items, any member replacing any item, asking before deleting the
+  earlier versions of a chain. Weighed and not recommended
   for the later admin level: a project agent holding
   `acl:Control` alone (a hidden super owner), ACP (no narrower right
   on Community Solid Server 7.3.0), groups as admins; the server's own
