@@ -804,8 +804,9 @@ asked about is not asked again). An item whose topic has no container
 (the `HEAD` answers 404) is not in the question: an answer "release"
 could not be carried out, since the server would make the container
 on the way without an ACL of its own. It waits, and the result
-carries `topic-folder-missing`. **Assumption** (agent, task 3.4, to
-confirm at the merge): such an item is left out of the question
+carries `topic-folder-missing`. **Confirmed** (Lukas, 2026-12-19;
+proposed by an agent for task 3.4): such an item is left out of the
+question
 rather than asked and then kept waiting.
 
 - `message`: `"Your agent wants to store <n> item(s) that others could
@@ -849,8 +850,8 @@ rather than asked and then kept waiting.
   (`promote`).
 - An `accept` whose content leaves out an item, or gives it a value
   not in its `enum`, leaves that item waiting; the other items take
-  their answers. **Assumption** (agent, task 3.4, to confirm at the
-  merge; from ADR-0015: the write path fails closed).
+  their answers. **Confirmed** (Lukas, 2026-12-19; proposed by
+  an agent for task 3.4; from ADR-0015: the write path fails closed).
 - The memory server waits at most 10 minutes for the answer (Lukas,
   2026-12-19): less than the 15 minutes after which the app gives up
   a call (specification `docs/spec/app.md`), so that the result of a
@@ -864,7 +865,8 @@ rather than asked and then kept waiting.
   so an item answered "release" just before may already be moved
   while the chat shows `memory-server-failed`, and the model does not
   learn the state of the items (review of this specification,
-  2026-12-19; **Assumption** (agent): no move after a cancel).
+  2026-12-19; **Confirmed** (Lukas, 2026-12-19; proposed by an
+  agent): no move after a cancel).
 - Before the moves, since up to 10 minutes may have passed, the
   memory server reads the topic list, the list of shared topics and
   each item answered "release" or "adopt as rule" again, and asks
@@ -883,9 +885,9 @@ rather than asked and then kept waiting.
     would reach them neither asked as a procedural item always is
     (ADR-0029) nor seen by the review before the first reader, which
     ran while it waited.
-  **Assumption** (agent, review of this specification, 2026-12-19;
-  Lukas chose the check over stating the window as a Limit): the
-  check again and its effects.
+  **Confirmed** (Lukas, 2026-12-19; proposed by an agent in the review
+  of this specification; Lukas chose the check over stating the window
+  as a Limit): the check again and its effects.
 - An item answered "release" is moved whatever the entries of the
   list now say: the entries are only shown, and whether an item is
   held back depends only on whether its topic is on the list, never on
@@ -920,8 +922,9 @@ rather than asked and then kept waiting.
   since no other value fits, with a line that says it is gone
   ("Deleted or withdrawn in the owner tool meanwhile." for `promote`),
   so that the model does not ask the person to confirm it (Lukas,
-  2026-12-19, review of this specification; **Assumption** (agent):
-  the lines, their order, and `waiting` for an item gone). Limit: a change in the owner tool
+  2026-12-19, review of this specification; **Confirmed** (Lukas,
+  2026-12-19; proposed by an agent): the lines, their order, and
+  `waiting` for an item gone). Limit: a change in the owner tool
   between this read and the move is not seen; the delete on the
   version read then fails and the call reports `write-incomplete`,
   with the item at two addresses until ADR-0016 resolves them.
@@ -934,8 +937,9 @@ rather than asked and then kept waiting.
   a topic on the list of shared topics, or where the list cannot be
   read, loses `prov:wasDerivedFrom` (ADR-0030; as `kp item release`,
   specification 1.5). The moves are made one item after the other, in the
-  order of the question. **Assumption** (agent, review of this
-  specification, 2026-12-19): `releasedAt` is the time of the answer,
+  order of the question. **Confirmed** (Lukas, 2026-12-19; proposed by
+  an agent in the review of this specification): `releasedAt` is the
+  time of the answer,
   and the order of the question. A move that stops half-way ends the call with
   `write-incomplete` ("Errors"); the items after it are not moved and
   stay waiting. Its message names, besides the item that stopped, the
@@ -946,7 +950,8 @@ rather than asked and then kept waiting.
   lie in two places; urn:uuid:8c1f... released; urn:uuid:b27a...
   waiting.` It names neither their content (invariant 5) nor their
   readers (ADR-0044) (Lukas, 2026-12-19, review of this
-  specification; **Assumption** (agent): the wording).
+  specification; **Confirmed** (Lukas, 2026-12-19; proposed by an
+  agent): the wording).
 
 ### Readers in the question (ADR-0044, #139)
 
