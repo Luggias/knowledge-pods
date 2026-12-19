@@ -118,8 +118,8 @@ at each direct call).
   this repository are not seen; they rely on the rules above and on
   review.
 - Bad: the rule fails closed rather than open. It also refuses a
-  function that only has "fetch" in its name and sends no request
-  (`prefetch(…)`), a call of `Reflect` that only names a fetch
+  function or value that only has "fetch" in its name and sends no
+  request (`prefetch(…)`, `fetched!.ok`), a call of `Reflect` that only names a fetch
   (`Reflect.has(options, "fetch")`), a fetch behind `!` or `as` even
   with the flag, and
   the flag written as a string key or with `as const`; such code needs

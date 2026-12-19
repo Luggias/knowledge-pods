@@ -353,13 +353,15 @@ Node-only package `signin` that `memory-server` and `cli` depend on
 - `noRedirect(fetch)` in `core` returns a fetch that sends every
   request with `redirect: "manual"`, whatever the caller asks. Outside
   Solid access in `core` (`solid.ts`), the source of a package under
-  `packages/`, the app's page aside, calls a fetch only through it or
-  with `redirect: "manual"` in the options object of the call, and
-  wraps a fetch with it before handing it to a library outside this
-  repository; a lint rule refuses any other direct call of a fetch it
-  knows by name, and the other ways of reaching one that ADR-0061
-  lists. The app's page and the stand are left out of both, among the
-  Limits ADR-0061 names (#141).
+  `packages/`, its tests and the app's page aside, calls a fetch only
+  through it or with `redirect: "manual"` in the options object of the
+  call, and wraps a fetch with it before handing it to a library
+  outside this repository; a lint rule refuses any other direct call
+  of a fetch it knows by name, and the other ways of reaching one that
+  ADR-0061 lists, except on the line where the sign-in module creates
+  its raw connection, which leaves the module only inside the
+  connection that sets the flag (ADR-0061). The app's page and the
+  stand are left out of both, among the Limits ADR-0061 names (#141).
 - Every request of Solid access in `core` (`read`, `write`, `remove`,
   `list`, `aclAddress`) has a time limit of 30 seconds, its body
   included; past it the result is the refusal `unreachable`. A body
