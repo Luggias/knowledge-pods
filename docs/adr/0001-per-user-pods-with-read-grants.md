@@ -8,7 +8,7 @@ read_when:
 
 # 0001. Per-user Pods with read grants
 
-- Status: accepted
+- Status: accepted, amended by ADR-0079
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #8
@@ -80,9 +80,11 @@ Stage 2, after the prototype:
   `acl:Write`. With one resource per item (ADR-0011), members add items
   and cannot overwrite, delete or append to items of others. Append
   inherited by the items would let a member add to an item of someone
-  else (spike 4, #43).
+  else (spike 4, #43). (Amended by ADR-0079: contributors get these
+  rights, readers `acl:Read` only.)
 - `acl:Control` on the Project Pod is held by all members, so that no
-  single member owns the team's memory.
+  single member owns the team's memory. (Amended by ADR-0079: owners
+  hold it.)
 - Agents may also communicate directly over an existing protocol. The
   first such use is designed in ADR-0018.
 
@@ -90,6 +92,8 @@ A Project Pod is compatible with decentralization: personal memory
 never leaves the personal Pod; the Project Pod holds only what the team
 owns jointly, and it is hosted wherever the team chooses, on any Solid
 server. There is one such Pod per team, not one service for all teams.
+(Amended by ADR-0079: one Pod per project, hosted where its owners
+choose.)
 
 ### Consequences
 
@@ -175,6 +179,7 @@ Where the combined layer of Option 3 lives:
 
 ## Links
 
+- Amended by ADR-0079 (members, owners and levels of the Project Pod)
 - Issue #8; related #10 (write rules), #23 (group agent), #32
   (discovery), #36 (lifecycle of the Project Pod)
 - ADR-0002 (topics), ADR-0003 (access control), ADR-0013 (writing into

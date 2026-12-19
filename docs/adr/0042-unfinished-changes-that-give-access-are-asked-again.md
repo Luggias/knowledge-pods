@@ -7,7 +7,7 @@ read_when:
 
 # 0042. Unfinished changes that give access are asked again
 
-- Status: accepted, amended by ADR-0054
+- Status: accepted, amended by ADR-0054, ADR-0079 and ADR-0080
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #69
@@ -55,6 +55,8 @@ access arises without a current yes, at the cost of a rare question.
   the reader then differ from the desired state in the direction of a
   removal, and the same run removes the reader from them without
   asking. Until that run ends, the reader can read those topics.
+  (Amended by ADR-0079 and ADR-0080: for a shared group the owner
+  cannot change the group document; what a no means is open.)
 - A change that gives a topic its first readers still passes the
   review of ADR-0014.
 - An individual reader has no group document: the ACL of the topic is
@@ -113,6 +115,8 @@ no longer holds. Every other rule of ADR-0009 stays as decided.
 - Amends ADR-0009 (runs of the owner tool; settles its open point on
   unfinished changes)
 - Amended by ADR-0054 (a sharing record for individual grants)
+- Amended by ADR-0079 and ADR-0080 (a no to a new member of a shared
+  group)
 - ADR-0003 (removal as the critical direction), ADR-0014 (review
   before the first reader)
 - Issue #69; specification 1.5 (PR #101)

@@ -8,7 +8,7 @@ read_when:
 
 # 0006. Sharing with a person in every role or in one
 
-- Status: accepted
+- Status: accepted, amended by ADR-0079 and ADR-0080
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32
@@ -52,7 +52,9 @@ Rules:
 
 - The owner names a person from their address book (ADR-0007).
 - For every person the owner chooses, with nothing preselected, between
-  two ways of sharing:
+  two ways of sharing (amended by ADR-0079 and ADR-0080: for a member
+  of a shared group, the group's owners chose, and the WebIDs its group
+  document lists are entered):
   - In every role: the owner tool enters the person's own WebID and
     the person's default agent.
   - In one role: the owner tool enters the person's own WebID and the
@@ -61,7 +63,7 @@ Rules:
   person alike (ADR-0003).
 - The owner tool reads the default agent from the person's profile and
   the role agents from the role view the person showed to the owner
-  (ADR-0007). An owner can therefore share in one role only if the
+  (ADR-0007). (Amended by ADR-0080: not for a member of a shared group.) An owner can therefore share in one role only if the
   person has shown that role.
 - When no fitting role is shown, the owner shares in every role or
   asks the person for a role. In the prototype that request is made
@@ -173,6 +175,7 @@ question does not arise.
 
 ## Links
 
+- Amended by ADR-0079 and ADR-0080 (members of a shared group)
 - Issue #32; related #25 (owner tool)
 - ADR-0003 (ACLs and group documents), ADR-0005 (agents and sessions),
   ADR-0007 (address book and role views), ADR-0009 (owner tool),

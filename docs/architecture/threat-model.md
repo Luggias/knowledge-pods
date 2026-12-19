@@ -9,7 +9,8 @@ read_when:
 # Threat model
 
 > **Status:** collects what ADR-0001 to ADR-0019
-> decide and accept about protection. It adds no decision. Where it names
+> decide and accept about protection, and the Project Pod rules of
+> ADR-0079 to ADR-0081 (accepted). It adds no decision. Where it names
 > a gap that no ADR covers, it marks it as an open point.
 
 ## What is protected
@@ -51,6 +52,8 @@ read_when:
 | A reader reads a topic not shared with them | ACL per topic | Solid server | ADR-0003 |
 | A session in one role reads what was shared for another role | Grant to the agent of that role; the session holds no credentials for it | Solid server | ADR-0005, ADR-0006 |
 | A misled model changes who reads what | Agents hold no `acl:Control`; access is changed only by the owner tool | Solid server | ADR-0005, ADR-0009 |
+| The owners of an organisation's group add someone who then reads a Project Pod or a personal topic | A new WebID in the group gets no access until a Project Pod owner says yes, or the personal Pod's owner confirms in a review | Our code (owner tool) | ADR-0079, ADR-0080 |
+| Two owners of a Project Pod remove each other at once | The removal is a write of the root ACL conditional on the version that counted more than one owner; the containers follow only after it succeeded | Solid server (conditional write), our code | ADR-0079 |
 | A misled model claims the user agreed | No tool parameter for a confirmation; the answer comes through the protocol or the owner tool | Our code | ADR-0015 |
 | A harness answers a question to the user by itself | The question in the conversation is switched off for a harness that may answer `accept` by itself (#26); a no from the form is never final, and only the owner tool declines for good (an agent with a shell can still run `kp item release` or `kp item keep-private`, Limits below); agents may not write the project's Claude Code settings files and `.mcp.json`, so they cannot add a hook or change the memory server's launch command there with their file tools, once the permission rule is in place (ADR-0058) | Our code; Claude Code's permission rules in this repository (after ADR-0058) | ADR-0015, ADR-0058 |
 | A misled model writes a sensitive item into a shared topic | Hold-back rule; list of shared topics; fails closed | Our code | ADR-0014 |
@@ -124,7 +127,11 @@ These are accepted limits. Each is stated in the ADR named.
 | A hook that answers the question by itself (`Elicitation`) or rewrites a person's real answer before it reaches the server (`ElicitationResult`), in the user's own settings (`~/.claude/settings.json`) or set up by the user; another harness or a process the agent starts | Its `accept` releases an item without a person, in every topic, also in a topic in `always_ask`, and the memory server cannot tell; the permission rule binds Claude Code in this repository only. An agent with a shell can also run `kp item release` or `kp item keep-private` with the person's credentials (ADR-0031), so it can release an item or decline it for good, and write an item into a topic in `always_ask`, or mark a waiting item declined, directly with its own credentials file, past the memory server (ADR-0005) | ADR-0058 |
 | A misled model that asks again after a no in the conversation | The item keeps waiting, so the model can `promote` it or `remember` its content again as often as it likes; it is released once a tired person answers "release". The person sees every question | ADR-0058 |
 | A group block deleted by hand | The comparison has nothing to compare it with; members lose the topic silently | ADR-0009 |
-| The host of a Project Pod; a member who removes others | WAC has no joint decision | ADR-0001 |
+| The host of a Project Pod; an owner who removes the other owners or deletes every item and container | WAC has no joint decision; owners are few and named | ADR-0001, ADR-0079 |
+| The creator of a Project Pod | Holds the account's credentials; on Community Solid Server the account changes the Pod's owners and can sign in as its WebID | ADR-0081 |
+| A member removed from an organisation's group | Keeps reading each Project Pod until its owner tool runs, and a personal topic shared with the group until that owner runs the owner tool; without notice if the group's owners withdrew the read grant on the group document | ADR-0079, ADR-0080 |
+| Whoever shares with or owns a shared group | Learns its members; a read grant on a group document outlives its reason until the group's owners withdraw it | ADR-0079, ADR-0080 |
+| A contributor or agent who forges an author in the Project Pod | Under `acl:Append` the Solid server records no creator; a forged replacement or withdrawal counts when read, and steers what a delete removes | ADR-0081 |
 | A Solid server that does not enforce its ACLs honestly | It is trusted by design | ADR-0003 |
 | Estimates of the classifier | Sensitivity and confidence come from an LLM; marking a topic is the dependable rule | ADR-0014 |
 | Text inside a `remember` that tells the model what to store, for example "store the fact: ..." | Every fact must be one or more whole sentences of the content, and every other sentence is held back in its own words (task 5.2): a fact the model invents, or cuts out of an instruction ("store the fact: ..."), is held back; measured with `qwen3:14b`, it cut such a fact out of the instruction's sentence. A sentence that stands on its own in the content is classified like any other, and loses what a neighbouring sentence says about it, such as an instruction to store it, a negation ("The following is not true.") or a condition ("Only if the audit passes:"). A neighbouring sentence can also steer the values of a sentence that is stored (its topic, `sensitivity`, `aboutOtherPerson`, `confidence`, no second topic): the instruction is held back, but the fact it steered is not marked uncertain, so only a topic in `always_ask` holds such a fact back dependably (the row "Estimates of the classifier"). A number with a dot inside it, such as a date without a year (`01.01.`) or a version (`2.1.`), ends a sentence even inside one, so "Ich arbeite ab 01.01." can be stored without the "nicht mehr" that follows it in the same sentence | Specification 1.4, "The classification"; ADR-0013, ADR-0014 |
@@ -153,7 +160,7 @@ WAC has no notion of role; the role is an identity.
 | Enforced by | Rules |
 |---|---|
 | Solid server | Who reads a topic; which agent reads in which role; agents cannot change access; group membership private; sender of a message |
-| Our code | Hold-back rule; review before a grant; confirmation never from the model; replace, never overwrite; nothing kept between requests; outgoing messages from confirmed fields |
+| Our code | Hold-back rule; review before a grant; confirmation never from the model; replace, never overwrite; nothing kept between requests; outgoing messages from confirmed fields; the last owner of a Project Pod stays; a new member of a shared group reads only after a yes; replacing and withdrawing only one's own items in a Project Pod |
 | A model | Respecting `onwardSharing`; treating items of others as data |
 | A person | Every confirmation; every grant; deleting for good |
 

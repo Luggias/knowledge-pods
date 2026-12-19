@@ -8,7 +8,7 @@ read_when:
 
 # 0003. WAC with groups written out per topic
 
-- Status: accepted
+- Status: accepted, amended by ADR-0079 and ADR-0080
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -52,8 +52,10 @@ Rules:
 - There is one group document per group, for example
   `/owner/groups/family.ttl` (relative to the app folder, ADR-0035): a `vcard:Group` with one `vcard:hasMember` per
   WebID. It lists members only and records which person each agent
-  WebID belongs to. It is readable by the owner and by nobody else. The
-  Solid server never reads it.
+  WebID belongs to. It is readable by the owner and by nobody else.
+  (Amended by ADR-0079: for a personal group; a shared group's
+  document is readable by its owners, the owners of its Pod and the
+  people they granted it to.) The Solid server never reads it.
 - The ACL of a topic has one authorization block per group that reads
   the topic. The block carries one `acl:agent` line per member,
   `acl:Read`, `acl:default` so that the items in the container inherit
@@ -68,6 +70,10 @@ Rules:
   stay assigned to the group (tested in spike 6, #43). Without the
   block, the ACLs would no longer record which topics the group reads.
 - An ACL refers only to group documents in the owner's own Pod.
+  (Amended by ADR-0079: an ACL of a Project Pod refers to group
+  documents of the Project Pod or of an organisation Pod; amended by
+  ADR-0080: an ACL of a personal Pod also to a group of an
+  organisation Pod, written out.)
 - Which WebIDs are entered for a person is ADR-0006. Who writes group
   documents and ACLs, and how the two are kept in line, is ADR-0009.
 - A reader cannot read an ACL: that needs `acl:Control`, the right
@@ -187,6 +193,7 @@ What does not change:
   agent concerned by a change of membership, so it can still lag
   behind. Access cannot: the directory decides nothing.
 - ACLs refer only to group documents in the owner's own Pod.
+  (Amended by ADR-0079 and ADR-0080, as above.)
 
 What Option 1 costs: the server reads the group document on every
 check, a cost per request unless the server caches it, and it sees the
@@ -257,6 +264,8 @@ against ADR-0001).
 
 ## Links
 
+- Amended by ADR-0079 (shared groups in a Project Pod) and ADR-0080
+  (a personal Pod shares with a group of an organisation Pod)
 - Issue #9; related #12 (Solid server)
 - ADR-0002 (topics), ADR-0004 (how a reader learns its grants),
   ADR-0006 (which WebIDs are entered for a person), ADR-0009 (who

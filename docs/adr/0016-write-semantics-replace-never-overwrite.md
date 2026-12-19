@@ -8,7 +8,8 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052 and ADR-0070
+- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052, ADR-0070 and
+  ADR-0081
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -93,7 +94,9 @@ Replacing:
   where an old item cannot be marked at all.
 - The rule holds per reader. A reader who can read the old version and
   not the new one still sees the old one as valid.
-- Only the owner's own items are replaced. A `supersedes` link to an
+- Only the owner's own items are replaced (amended by ADR-0081: in a
+  Project Pod, only the author's own items, the author being a person).
+  A `supersedes` link to an
   item of another owner has no effect, and the memory server writes
   none in the user's own Pod.
 - `recall` returns valid items (ADR-0017). Earlier versions are shown
@@ -135,13 +138,15 @@ Withdrawing and deleting:
 
 - Withdrawing marks an item as no longer valid (`invalidatedAt`) and
   leaves it where it is. It changes no content. The owner does it in
-  the owner tool.
+  the owner tool. (Amended by ADR-0081: in a Project Pod the author
+  withdraws an item by a new item that names it.)
 - Deleting for good removes the resource. Only the owner tool does it,
   signed in as the user (ADR-0009).
 - Deleting an item in the middle of a chain of versions would make the
   version before it valid again. The owner tool therefore shows the
   chain; by default it deletes the earlier versions as well, and
-  otherwise it withdraws them.
+  otherwise it withdraws them. (Amended by ADR-0081: in a Project Pod
+  it always deletes them.)
 - The tools stay `remember`, `recall` and `promote` (ADR-0012).
 
 Identifier, links and moves:
@@ -331,6 +336,7 @@ effect yet (ADR-0029). Deleted is not a state: the item is gone.
 
 - Amended by ADR-0029 (episodic items are never replaced)
 - Amended by ADR-0041 (the copies of a pending rename)
+- Amended by ADR-0081 (write rules in the Project Pod)
 - Issue #10; related #24 (use of Mem0), #36 (lifecycle of the Project
   Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0009 (owner tool), ADR-0011

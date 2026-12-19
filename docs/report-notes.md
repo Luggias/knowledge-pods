@@ -31,7 +31,7 @@ what the system does about each.
 | Revocation works for the future only: what a reader fetched can live on in its context, cache or own memory | None possible; stated | ADR-0017, `docs/architecture/threat-model.md` |
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
-| No joint decision in WAC: any owner of a Project Pod can remove the other owners or delete every item and container; a removal from an organisation's group lags until each Project Pod's owner tool runs, and each personal Pod's that shares with the group (ADR-0080) | Proposed (ADR-0079): owners are few and named; an admin level the server enforces is a later step | ADR-0001, ADR-0079, ADR-0080, #36 |
+| No joint decision in WAC: any owner of a Project Pod can remove the other owners or delete every item and container; a removal from an organisation's group lags until each Project Pod's owner tool runs, and each personal Pod's that shares with the group (ADR-0080) | Accepted (ADR-0079): owners are few and named; an admin level the server enforces is a later step | ADR-0001, ADR-0079, ADR-0080, #36 |
 | The cap per `recall` on the items of all Pods of others ends at the first item that does not fit it: that item and every later one of every Pod is omitted, short ones that would still fit included | The Pods take turns under the cap, so one Pod cannot use it up before the others had their first turns; what is cut off is counted as `omitted` | Specification 1.4 (#220), Amelia's review of #223 |
 | Once one Pod of others is above its part of `returnAllUpTo`, `limit` holds for every Pod: a contact that adds one item can cut another contact's items from all of them to its turns of `limit`, for example from 15 to 10 with the defaults | The Pods take equal turns under `limit`, and whether a Pod is searched depends only on its own number of items; an equal part of `limit` per Pod was rejected for the places it loses to rounding | Specification 1.4 (#220), fifth agent review of #223 |
 | An owner reads from at most 20 contacts: a source list with more is unusable as a whole, and one `recall` may still read 20 Pods of up to 10,000,000 bytes each, about 200 MB, all at once | No contact drops out because of where it stands in the list; fewer Pods read at once was weighed and not taken | Specifications 1.2 and 1.4 (#97), Amelia's review of #223 |
@@ -1161,8 +1161,8 @@ levels, worked out in ADR-0006:
   does not show the look yet (#272).
 - Members, owners and shared groups of a Project Pod (ADR-0079),
   sharing from a personal Pod with a shared group (ADR-0080), and the
-  Project Pod's lifecycle and write rules (ADR-0081), all proposed
-  2026-12-19 (#36, #10, #23): Lukas asked that a Project Pod belong to
+  Project Pod's lifecycle and write rules (ADR-0081), all accepted by
+  Lukas on 2026-12-19 (#36, #10, #23): Lukas asked that a Project Pod belong to
   no single group but have members of its own, shared groups and
   individual people, with several managers, and that groups be
   reusable beyond one project. The point worth a paragraph in the
