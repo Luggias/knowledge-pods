@@ -312,7 +312,7 @@ Result (`structuredContent`):
 | `facts[].memoryType` | `semantic`, `episodic`, `procedural` | |
 | `facts[].topic` | string or null | null when no topic could be chosen (ADR-0014); the stored item then has no `topic` and waits in `/memory/private/` (ADR-0045; specification 1.1) |
 | `facts[].outcome` | `added`, `replaced`, `unchanged` | ADR-0016 |
-| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058); `declined`: only for an item the owner declined in the owner tool while the question was open ("The confirmation question"), since no answer to the question declines |
+| `facts[].state` | `stored`, `released`, `waiting`, `declined` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call, or the owner released the item in the owner tool while the question was open; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058), and for an item the owner changed, deleted or withdrew in the owner tool while the question was open; `declined`: only for an item the owner declined in the owner tool while the question was open, since no answer to the question declines. The cases "while the question was open": "The confirmation question" |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
 | `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
@@ -333,7 +333,11 @@ in the text; they decide which line is used:
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.`, also after any no or no answer to the question |
 | Released in this call (`released`) | `Stored (work, semantic), released: "..."`; written with `supersedes`: `Stored (work, semantic), replacing an earlier item, released: "..."` |
 | Adopted as a rule in this call | `Stored (work, procedural), adopted as a rule: "..."`; written with `supersedes`: `Stored (work, procedural), replacing an earlier item, adopted as a rule: "..."` |
-| Decided in the owner tool while the question was open | The line of the state it has now with the tail ` - changed in the owner tool meanwhile.`; for `declined`: `Stored (health, semantic): "..." - declined in the owner tool meanwhile.` ("The confirmation question") |
+| Released in the owner tool while the question was open (`released`) | `Stored (work, semantic): "..." - released in the owner tool meanwhile.` |
+| Moved into a topic in the owner tool meanwhile (`stored`) | `Stored (food, semantic): "..." - filed in the owner tool meanwhile.`, with the topic it lies in now |
+| Declined in the owner tool meanwhile (`declined`) | `Stored (health, semantic): "..." - declined in the owner tool meanwhile.` |
+| Changed in the owner tool meanwhile and still waiting (`waiting`) | `Stored (work, semantic): "..." - changed in the owner tool meanwhile; still waiting for your confirmation in the owner tool.` |
+| Deleted or withdrawn in the owner tool meanwhile (`waiting`) | `Stored (work, semantic): "..." - deleted or withdrawn in the owner tool meanwhile.` |
 | Without a topic, a topic proposed | `Held back (no topic fits): "..." - proposed new topic "travel"; the owner can add it with kp topic add travel.` |
 | Without a topic, the classification found none (`no-topic`), none proposed | `Held back (no topic fits): "..." - the owner gives it a topic in the owner tool.` |
 | Without a topic for another reason (`no-answer`, `split-unusable`, `fact-invalid`, `topic-not-in-list`, `not-in-content`, `left-out`, `classifier-mismatch`, an unreadable topic list) | `Held back (no topic could be chosen): "..." - the owner gives it a topic in the owner tool.` |
@@ -848,29 +852,39 @@ rather than asked and then kept waiting.
   call whose other steps are short, with the items waiting, still
   reaches the chat. Limit: the classification and the check before a
   write come before the question and can take minutes of their own,
-  so the app may still give up a long call first; its items then
-  wait, and the model does not learn their state (review of this
-  specification, 2026-12-19).
+  so the app may still give up a long call first. Items not answered
+  yet then wait. When the client cancels the call (MCP
+  `notifications/cancelled`), the memory server makes no further move;
+  a move under way is finished or stops as any move does (ADR-0016),
+  so an item answered "release" just before may already be released
+  while the chat shows `memory-server-failed`, and the model does not
+  learn the state of the items (review of this specification,
+  2026-12-19; **Assumption** (agent): no move after a cancel).
 - Before the moves, since up to 10 minutes may have passed, the
   memory server reads the topic list, the list of shared topics and
   each item answered "release" or "adopt as rule" again, and asks
-  about each container again (a `HEAD`, once per topic). Such an item
-  stays waiting if:
+  about each container again (a `HEAD`, once per topic). If the Pod
+  does not answer, the call ends with `own-pod-unreachable` and every
+  item not moved yet waits. Such an item stays waiting if:
   - its container is gone; the result carries `topic-folder-missing`,
     since a move would make the container without an ACL of its own
     (step 5);
   - its topic carries `kp:renamedTo` or is no longer on the topic
     list: a pending rename (ADR-0041), under whose old name the item
-    would land;
-  - for "release": the readers the list now names for its topic,
-    rendered as in the question, differ from those the question
-    showed, or the list cannot be read. A yes holds for the readers
-    it was given, as ADR-0070 binds the yes of `kp item edit`, so a
-    reader added while the question was open never reads an item the
-    owner was not shown them for, and no item is marked released in
-    a topic that lost its readers (Lukas, 2026-12-19, review of this
-    specification). A reader added after the move was not part of
-    the decision and is not asked about again (ADR-0044; ADR-0014);
+    would land; or the topic list cannot be read;
+  - for "release": the readers the list now names for its topic
+    (the group names and the number of people, rendered as in the
+    question) differ from those the question showed, or the list
+    cannot be read. A yes holds for the readers it was shown, in the
+    spirit of ADR-0070, which binds the yes of `kp item edit` to the
+    readers named; and no item is marked released in a topic that
+    lost its readers (Lukas, 2026-12-19, review of this
+    specification). Limit: the memory server sees only what the list
+    names (ADR-0044), so one person swapped for another, or a change
+    of members inside a named group, leaves the rendering as it was
+    and the item is released to readers the owner was not shown. A
+    reader added after the move was not part of the decision and is
+    not asked about again (ADR-0044; ADR-0014);
   - for "adopt as rule": its topic is now on the list, or the list
     cannot be read (every topic then counts as shared, step 2): its
     topic got readers after the question, and in their container it
@@ -885,15 +899,19 @@ rather than asked and then kept waiting.
   than the one written, `confirmation` no longer `waiting`, moved,
   deleted or withdrawn) was decided in the owner tool while the
   question was open, and is not moved. Its fact reports the state the
-  item has now: `waiting`, `released`, `stored`, or `declined`
-  (declined in the owner tool meanwhile, the only case in which a
-  fact or `promote` reports `declined`), with the line of that state
-  and the tail ` - changed in the owner tool meanwhile.`; an item
-  deleted or withdrawn meanwhile is reported `waiting` with that tail
-  (Lukas, 2026-12-19, review of this specification; **Assumption**
-  (agent): the tail, the line of a `declined` fact, `Stored (health,
-  semantic): "..." - declined in the owner tool meanwhile.`, and
-  `waiting` for an item gone). Limit: a change in the owner tool
+  item has now: `released`, `stored` (moved into a topic without a
+  release), `declined` (the only case in which a fact or `promote`
+  reports `declined`), or `waiting` for a new version that still
+  waits, each with its line under the text rendering of `remember`
+  (`promote`: "Released in product meanwhile.", "Filed under product
+  meanwhile.", "Declined in the owner tool meanwhile.", "Changed in
+  the owner tool meanwhile; still waiting."). An item deleted or
+  withdrawn meanwhile has no state left; it is reported `waiting`,
+  since no other value fits, with a line that says it is gone
+  ("Deleted or withdrawn in the owner tool meanwhile." for `promote`),
+  so that the model does not ask the person to confirm it (Lukas,
+  2026-12-19, review of this specification; **Assumption** (agent):
+  the lines, and `waiting` for an item gone). Limit: a change in the owner tool
   between this read and the move is not seen; the delete on the
   version read then fails and the call reports `write-incomplete`,
   with the item at two addresses until ADR-0016 resolves them.
@@ -1192,7 +1210,7 @@ procedural item always asks (ADR-0029); move (ADR-0016), writing
 of the target set the state again. An item moved into a topic on the list of shared
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
-Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting", "asked": boolean, "warnings": [] }`.
+Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`, `declined` only as said below.
 No answer to the question declines (ADR-0058), and `promote` refuses
 an item the owner tool declined, so the result is `declined` only for
 an item the owner declined in the owner tool while the question was
@@ -1298,7 +1316,7 @@ same bound ("The check before a write", #137).
 | Code | When | State after |
 |---|---|---|
 | `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item); the message names the kind, never the value (ADR-0032) | Nothing written |
-| `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned |
+| `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned; after the confirmation question, as far as it got, and every item not moved yet waits ("The confirmation question") |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
 | `topic-unknown` | `promote`: the target is not in the owner's list, or is the old name of a pending rename (ADR-0041; specification 1.2) | Unchanged |

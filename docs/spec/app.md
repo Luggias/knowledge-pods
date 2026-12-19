@@ -541,8 +541,10 @@ not (Lukas, 2026-12-06).
   `memory-server-failed`; a call is given up after 15 minutes, longer
   than the 10 minutes the memory server waits for an answer to its
   question, so that the result of a call whose other steps are short
-  arrives first; a long call may still be given up first, and its
-  items then wait (specification 1.4, "The confirmation question"). Stop ends the turn
+  arrives first; a long call may still be given up first, with the
+  items not answered yet waiting and an item answered just before
+  possibly released (specification 1.4, "The confirmation question",
+  Limit). Stop ends the turn
   before the next tool call.
 - Thinking is switched off for qwen3 (`/no_think` and
   `reasoning_effort: "none"`, as ADR-0056 for the classification).
