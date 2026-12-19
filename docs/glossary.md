@@ -31,11 +31,11 @@ Terms are in alphabetical order.
 | Item | One memory item: one JSON-LD resource with natural-language content and metadata | ADR-0011 |
 | List of shared topics | A document in the owner's Pod that names the topics with readers. Tells the memory server what to hold back | ADR-0014 |
 | Maintainer | A person listed for `*` in `.github/CODEOWNERS` on `main`; maintainers decide, accept ADRs and merge. Not the owner of a Pod | `AGENTS.md` section 3 |
-| Membership level | What a member of a Project Pod may do there: owner, admin, contributor or reader. Owners and admins are people; a shared group is a contributor or a reader. Not a role (ADR-0005). Proposed | ADR-0078 |
+| Membership level | What a member of a Project Pod may do there: owner, contributor or reader (an admin level is open). Owners are people; a shared group is a contributor or a reader. Not a role (ADR-0005). The term itself is not decided yet. Proposed | ADR-0078 |
 | Memory type | The CoALA kind of an item: semantic (a fact), episodic (an event at a time, only ever added) or procedural (a rule the agent follows, in effect only once the owner confirmed it) | ADR-0011, ADR-0029 |
 | Memory server | Our MCP server. Runs once per session of a harness, acts for one user, signs in as that user's agents | ADR-0005, ADR-0012 |
-| Organisation Pod | A Pod of its own that holds shared groups for several Project Pods and no memory, managed by owners and admins. After the prototype. Proposed | ADR-0078 |
-| Owner | The person whose Pod an item lies in. In a Project Pod, a shared group or an organisation Pod: the membership level that appoints owners and admins (ADR-0078, proposed) | ADR-0001 |
+| Organisation Pod | A Pod of its own that holds shared groups reused by several Project Pods, and no memory; managed by its owners. After the prototype. Proposed | ADR-0078 |
+| Owner | The person whose Pod an item lies in. In a Project Pod, a shared group or an organisation Pod: a person who manages it and holds `acl:Control`; there can be several, and the last cannot leave (ADR-0078, proposed) | ADR-0001 |
 | Owner tool | The person's tool for everything that changes access: the command line, the local app (the app, ADR-0063) and, after the prototype, a web app. Signed in as the user; the only writer of access | ADR-0009, ADR-0028, ADR-0063 |
 | Pod | A user's personal data store on a Solid server. Memory lives in the owner's Pod | ADR-0001 |
 | Preferences | The user's settings that bound what a tool does, such as the limits of `recall`. They lie in the Pod, in `settings/`; the agents read them and cannot change them. Not to be confused with start values | ADR-0039 |
@@ -50,7 +50,7 @@ Terms are in alphabetical order.
 | Second look | When a review before the first reader that stopped goes on with a reader it did not name, the owner's look at the items released while it named others: each stays released or is kept private. The reader's grant owes it, marked in the sharing record, until it is done, and the record holds each keep private until the item has moved (ADR-0077) | Specification 1.5, ADR-0077 |
 | Session | One run of a harness with one memory server, signed in as the default agent and at most one role agent; in the app, one run of the chat's memory server, from its start to its stop or restart (ADR-0062) | ADR-0005, ADR-0062 |
 | Sharing record | A document in the owner's Pod, readable by the owner only, that holds each individual grant the owner tool made or is making: topic, contact, their agents, and the state adding, granted or removing, and for a grant adding whether it owes the second look, and, on a grant in any state, the keep private answers on that look not moved yet (ADR-0077). The list of shared topics counts its grants. Decides no access; the ACL does | ADR-0054 |
-| Shared group | A group that people other than one owner manage, kept in an organisation Pod or a Project Pod; a member of a Project Pod. Never a reader in a personal Pod. Not a group document of ADR-0003. Proposed | ADR-0078 |
+| Shared group | A group that its own owners manage, kept in an organisation Pod or a Project Pod; a member of a Project Pod. Whether a personal Pod may share with one is open (ADR-0079). Not a personal group of ADR-0003. Proposed | ADR-0078 |
 | Solid | The protocol for decentralised data in Pods. Solid server, Solid Pod, Solid-OIDC | ADR-0001 |
 | Solid server | The server that hosts Pods and enforces their ACLs. Not ours | ADR-0012 |
 | Source list | A document in a user's own Pod that names the Pods of the contacts the user chose to read from, each with its owner's WebID and, optionally, the handle the user gave that person (ADR-0073, proposed). Written by the owner tool; decides nothing about access. Proposed | ADR-0055 |

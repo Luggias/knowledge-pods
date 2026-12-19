@@ -1,17 +1,17 @@
 ---
-summary: A Project Pod has members of its own, shared groups and individual people, each with a membership level (owner, admin, contributor, reader); owners and admins are people, several of each; shared groups live in organisation Pods and in the Project Pod; admins hold acl:Control only where they manage members, and what they may not do there is a rule of the owner tool; a personal Pod shares only with its own groups; amends ADR-0001 and ADR-0003.
+summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; whether an admin level exists now, and what the levels are called, is open; an admin level built on acl:agentGroup is the later step; amends ADR-0001 and ADR-0003.
 read_when:
   - Designing the Project Pod, its members or who manages it (stage 2 of ADR-0001).
   - Designing shared groups, an organisation Pod, or a group that more than one person manages.
   - Changing who holds acl:Control in a Pod that is not one person's own.
 ---
 
-# 0078. Members and membership levels of a Project Pod
+# 0078. Members and owners of a Project Pod and of shared groups
 
 - Status: proposed
 - Date: 2026-12-19
 - Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
-- Issue: #36 (question 3), related #10, #23
+- Issue: #36 (question 3), related #23
 
 ## Context and problem statement
 
@@ -24,11 +24,9 @@ maintainers (2026-12-19) do not fit that picture:
   concern a whole organisation or single teams, so a Project Pod has
   members of its own, made of groups and of individual people.
   Individual people are always possible next to groups.
-- There are levels of management: who manages a Project Pod, who is an
-  admin, who is an owner. A Project Pod and a shared group can each
-  have several owners and several admins.
-- Admins may add and remove members, of the Project Pod and of a
-  shared group.
+- There are levels of management, and a Project Pod and a shared group
+  can each have several people who manage them.
+- Groups are reusable beyond a single project.
 
 Personal groups (ADR-0003) are private: a group document in the
 owner's Pod, readable by the owner only, written out as `acl:agent`
@@ -61,9 +59,11 @@ of WAC.
 Q1. What the levels are called (the word "role" is taken: a role is an
 area of life with a role agent, ADR-0005, glossary):
 
-1. "membership level" (level for short)
-2. "permission level"
-3. "standing"
+1. "membership level" (German "Mitgliedsstufe")
+2. "access level"
+3. "management right" (German "Verwaltungsrecht")
+4. "permission level"
+5. "standing"
 
 Q2. Which levels exist and who can hold them:
 
@@ -71,10 +71,11 @@ Q2. Which levels exist and who can hold them:
    only for individual people, contributor and reader for people and
    groups alike
 2. As 1, but a group can also be an admin
-3. Three levels: owner, contributor, reader; no admin distinct from an
-   owner
+3. Three levels: owner, contributor, reader; everyone who manages is
+   an owner; owner only for individual people
 
-Q3. How the admin level is enforced, given the four modes of WAC:
+Q3. If an admin level exists, how it is enforced, given the four modes
+of WAC:
 
 - A. Owners and admins hold `acl:Control`; what an admin may not do
   (remove an owner, appoint an admin or an owner) is a rule of the
@@ -89,6 +90,8 @@ Q3. How the admin level is enforced, given the four modes of WAC:
   Solid Server's own record of who owns a Pod); admins hold
   `acl:Control`, and the server always gives the owners `acl:Control`
   back
+- E. Access Control Policy (ACP) instead of WAC, with a management
+  right narrower than `acl:Control`
 
 Q4. Under Option A, where admins hold `acl:Control`:
 
@@ -111,71 +114,51 @@ to those of an organisation Pod:
 Q7. Whether a person added to a group of an organisation Pod gains
 access to a Project Pod that has that group as a member:
 
-1. Not before an owner or admin of the Project Pod says yes
+1. Not before an owner of the Project Pod says yes
 2. Yes, the Project Pod follows the group in both directions
 
 Q8. Who carries a removal from a group of an organisation Pod into the
 Project Pods that have that group as a member:
 
-1. The owner tool of an owner or admin of each Project Pod, on its
-   next run
-2. The owner tool of the organisation's admin, at once, in every
-   Project Pod that has the group
+1. The owner tool of an owner of each Project Pod, on its next run
+2. The owner tool of an owner of the organisation Pod, at once, in
+   every Project Pod that has the group
 
-Q9. Whether a personal Pod may share a topic with a shared group
-(ADR-0003 allows only group documents in the owner's own Pod):
+Q9. Whether a group agent, a third actor next to the members, is part
+of the design now (#23):
 
-1. No; an owner who wants the same people makes a personal group with
-   them
-2. Yes, written out: the owner tool copies the shared group's members
-   into the owner's ACLs and follows its changes on every run
-3. Yes, by reference: the owner's ACL refers to the shared group with
-   `acl:agentGroup`
+1. No; a later step
+2. Yes, as the project agent of Q3, Option B
 
 ## Decision outcome
 
-Chosen: "membership level" (Q1, Option 1); four levels with
-management by people only (Q2, Option 1); admins hold `acl:Control`
-and their limit is a rule of the owner tool (Q3, Option A), with
-`acl:agentGroup` as a later step (Q3, Option C); admins hold it only
-where they manage members (Q4, Option 1); shared groups in
-organisation Pods now (Q5, Option 2) and in the Project Pod as well
-(Q6, Option 1); an addition needs a yes of the Project Pod (Q7, Option
-1); a removal is carried over by the Project Pod's next run (Q8,
-Option 1); a personal Pod shares only with its own groups (Q9, Option
-1). The maintainers chose each option on 2026-12-19, the
-recommendation in each case except Q5, where they chose the
-organisation Pod now over the Project Pod with an organisation Pod
-later.
+Chosen: shared groups in organisation Pods (Q5, Option 2) and in the
+Project Pod as well (Q6, Option 1); an addition needs a yes of the
+Project Pod (Q7, Option 1); a removal is carried over by the Project
+Pod's next run (Q8, Option 1); no group agent now (Q9, Option 1).
+The maintainers chose these on 2026-12-19. Q1 and Q2 are not decided
+(Open points); Q3 and Q4 matter only if Q2 keeps an admin level, and
+Q3 is answered for the later step below.
 
-Members and levels:
+Members:
 
 - A Project Pod has members. A member is a shared group or an
   individual person; individual people are always possible next to
   groups.
-- Every member has one membership level:
-  - Owner: appoints and removes owners and admins, and does everything
-    an admin does. A Project Pod has one or more owners. The person
-    who creates a Project Pod is its first owner. The last owner can
-    neither leave nor be removed.
-  - Admin: adds and removes contributors and readers, and adds shared
-    groups to the Project Pod as members or removes them; creates and
-    removes the Project Pod's own shared groups and manages their
-    members. A Project Pod has none, one or several admins.
+- Every member has one level: owner, contributor or reader, and admin
+  if Q2 keeps it.
+  - Owner: appoints and removes owners, adds and removes members and
+    sets their levels, creates and removes the Project Pod's own
+    shared groups and manages their members. A Project Pod has one or
+    more owners. The last owner can neither leave nor be removed. Who
+    becomes the first owner is ADR-0080.
   - Contributor: reads the memory of the Project Pod and adds items to
     it.
   - Reader: reads the memory of the Project Pod.
-- Owner and admin are held by individual people only. A shared group
-  is a contributor or a reader; it is never an owner or an admin.
+- Owner (and admin, if it exists) is held by individual people only. A
+  shared group is a contributor or a reader; it is never an owner.
 - A person who is a member individually and through a group, or
   through two groups, holds the highest of these levels.
-- A shared group of an organisation Pod has owners and admins of its
-  own, with the same meaning for that group: owners appoint owners and
-  admins of the group, admins add and remove its members. A shared
-  group of the Project Pod is managed by the Project Pod's owners and
-  admins. The members of a shared group hold no level in the group;
-  what they may do in a Project Pod is the level the Project Pod gives
-  the group.
 
 Rights in the Project Pod:
 
@@ -183,154 +166,181 @@ Rights in the Project Pod:
   memory containers, inherited by the items (`acl:default`), and
   `acl:Append` on each container itself only (`acl:accessTo`, not
   inherited), never `acl:Write`. Readers get `acl:Read` only.
-- Owners hold `acl:Control` on the Project Pod: its root, every memory
-  container, the document of members and levels, and its own shared
-  groups.
-- Admins hold `acl:Control` only where they manage members: on the
-  memory containers and on the group documents of the Project Pod's
-  own shared groups. They hold none on the root of the Project Pod and
-  none on the document of members and levels. What an admin may not do
-  where they hold `acl:Control`, remove an owner's entry or enter a
-  manager, is a rule of the owner tool.
-- Owners and admins manage through the owner tool, signed in as
-  themselves (ADR-0009). Only a person's own WebID is entered where a
-  level manages, never an agent (ADR-0005). Contributors and readers
-  are entered as ADR-0006 says: the person's WebID and the agent of
-  every role or of one role.
+- Owners hold `acl:Control` on the whole Project Pod: its root, every
+  memory container, the document of members and levels, and its own
+  shared groups.
+- Owners manage through the owner tool, signed in as themselves
+  (ADR-0009). Only a person's own WebID is entered where a level
+  manages, never an agent (ADR-0005). Contributors and readers are
+  entered as ADR-0006 says: the person's WebID and the agent of every
+  role or of one role.
 - The document of members and levels lists every member and their
   level. It is the desired state, as a group document is for a
-  personal group (ADR-0009): the owner tool of an owner or admin
-  brings the ACLs of the Project Pod in line with it on every run.
+  personal group (ADR-0009): the owner tool of an owner brings the
+  ACLs of the Project Pod in line with it on every run.
 
 Shared groups:
 
 - A shared group lives in an organisation Pod or in the Project Pod.
   An organisation Pod is a Pod of its own that holds shared groups and
-  is managed by owners and admins with the meanings above; it holds no
-  memory.
+  no memory. Its owners, several, people only, the last unable to
+  leave, create and remove its groups.
+- A group of an organisation Pod has owners of its own, with the same
+  meaning for that group: they appoint its owners and add and remove
+  its members. A group of the Project Pod is managed by the Project
+  Pod's owners. The members of a shared group hold no level in the
+  group; what they may do in a Project Pod is the level the Project
+  Pod gives the group.
 - A group of an organisation Pod is a member of a Project Pod only
-  once its owners or admins granted the owners and admins of that
-  Project Pod `acl:Read` on its group document, so that their owner
-  tool can write its members out.
+  once its owners granted the owners of that Project Pod `acl:Read` on
+  its group document, so that their owner tool can write its members
+  out. A group document is readable by the group's owners and by the
+  people they granted it to, and by nobody else.
 - Members of a shared group are written out as `acl:agent` lines into
   the ACLs of the Project Pod, one block per group with a reference to
   its group document, as ADR-0003 does for personal groups.
 - An addition to a group of an organisation Pod gives access in a
-  Project Pod only once an owner or admin of that Project Pod says yes
-  in the owner tool (ADR-0042). Until then the owner tool shows it as
-  an addition not in effect.
+  Project Pod only once an owner of that Project Pod says yes in the
+  owner tool (ADR-0042). Until then the owner tool shows it as an
+  addition not in effect.
 - A removal from a group of an organisation Pod is carried over by the
-  owner tool of any owner or admin of each Project Pod that has the
-  group as a member, on its next run, without asking (ADR-0009).
-- An ACL of a Project Pod refers only to group documents of the
-  Project Pod itself or of an organisation Pod.
-
-Personal Pods:
-
-- A personal Pod shares only with the owner's personal groups and with
-  individual people (ADR-0003). An owner who wants the people of a
-  shared group makes a personal group with them; it does not follow
-  the shared group.
+  owner tool of any owner of each Project Pod that has the group as a
+  member, on its next run, without asking (ADR-0009).
+- An ACL refers only to group documents of its own Pod or of an
+  organisation Pod. When a personal Pod refers to a group of an
+  organisation Pod is ADR-0079.
 
 ### Consequences
 
 - Good: a project can have a whole organisation, single teams and
   single people as members, and several people manage it.
 - Good: a team is kept once, in its organisation Pod, and reused by
-  every Project Pod it works in.
-- Good: works on every WAC server today, with nothing new to run or to
-  host; the owner tool already compares and corrects ACLs on every run
-  (ADR-0009).
-- Good: fewer people hold `acl:Control` than under ADR-0001, and no
-  admin holds it where the levels stand: an admin cannot make anyone
-  an owner or admin, nor remove one, from any client.
-- Good: an organisation's admin cannot give anyone access to a Project
-  Pod; the Project Pod's managers say yes to every addition.
-- Good: a personal Pod keeps ADR-0003 unchanged; nobody else's change
-  of a group widens who reads personal memory.
-- Bad: the admin's limit inside the memory containers is enforced by
-  our code, not by the Solid server, against the principle in
-  `docs/architecture/overview.md`. An admin who uses another Solid
-  client can remove an owner from a memory container's ACL. The owner
-  tool of that owner notices that it can no longer read that ACL and
-  reports it; it cannot undo it.
+  every Project Pod it works in; a project without an organisation
+  still has groups, in the Project Pod.
+- Good: with owners only, WAC expresses every level: nothing about
+  access rests on a rule of our code, and it works on every WAC
+  server.
+- Good: fewer people hold `acl:Control` than under ADR-0001: owners,
+  not every member.
+- Good: an organisation's owners cannot give anyone access to a
+  Project Pod; the Project Pod's owners say yes to every addition.
+- Bad: with owners only there is no restricted manager: whoever may
+  add a member can also remove the other owners or delete the Pod.
+  Acceptable for a small team whose managers trust each other.
 - Bad: a person removed from a group of an organisation Pod keeps
-  reading every Project Pod that has the group until an owner or admin
-  of that Project Pod runs the owner tool. The critical direction lags
-  behind, Project Pod by Project Pod.
+  reading every Project Pod that has the group until an owner of that
+  Project Pod runs the owner tool. The critical direction lags behind,
+  Project Pod by Project Pod, and a run can stop half-way (ADR-0009
+  completes it on the next run).
 - Bad: membership stands in three places: the group document, the
   document of members and levels, and the blocks of the ACLs. The
   comparison on every run keeps them in line.
+- Bad: everyone a group document is granted to sees the group's
+  members; the more Project Pods use a group, the more people know who
+  is in it.
 - Bad: an organisation Pod is one more Pod, with an identity, a host
-  and managers of its own; shared groups stand in two kinds of place.
-- Bad: an owner who wants to share personal memory with a team keeps
-  a personal copy of the team by hand.
+  and owners of its own; shared groups stand in two kinds of place.
 
 ### Limits
 
 - WAC has no joint decision (ADR-0001). Several owners can each act
-  alone; no change waits for a second owner.
-- An owner can remove every other owner, as under ADR-0001 every
-  member could. The rule that the last owner cannot leave is enforced
-  by the owner tool, not by the Solid server.
-- An admin can lock an owner out of a memory container (see Bad
-  above). The owner keeps `acl:Control` on the root and on the
-  document of members and levels, so the admin can be removed as an
-  admin there; the ACL of that container stays as the admin left it
-  until someone who still holds `acl:Control` on it corrects it.
-- The managers of an organisation Pod decide which people stand in a
+  alone; no change waits for a second owner. Any owner can remove
+  every other owner.
+- The rule that the last owner cannot leave is enforced by the owner
+  tool, not by the Solid server.
+- The owners of an organisation Pod decide which people stand in a
   group, and so, after the Project Pod's yes to each addition, who
   reads the Project Pod. A Project Pod trusts the organisation Pod of
   every group it has as a member.
 
 ### Later steps
 
-- `acl:agentGroup` for shared groups (Q3, Option C): admins then hold
-  `acl:Write` on the group documents they manage and no `acl:Control`;
-  a removal is one write, in effect at once in every Project Pod. The
-  condition is the one of ADR-0003 for personal groups: the Solid
-  server reads a group document from its own storage, whatever its
-  ACL says, and passes ADR-0003's test. For a group of an organisation
-  Pod the server also has to read a document of another Pod; across
-  two servers that needs credentials of the server, which no server
-  we know has. Until then such groups stay written out. The addition
-  rule (Q7) then needs its own form, since a group the server reads
-  gives access as soon as it changes; it is decided when the step is
-  taken.
+An admin level that the Solid server enforces. Condition and
+recommendation, for the case that Q2 does not keep an admin level now
+or keeps it with Option A:
+
+- Recommended: Option C. Admins hold `acl:Write` on the group
+  documents they manage and no `acl:Control`; the ACLs refer to the
+  groups with `acl:agentGroup`; owners keep `acl:Control`. An admin can
+  then change members and nothing else, from any client, and a removal
+  is one write, in effect at once in every Project Pod. The condition
+  is ADR-0003's for personal groups: the Solid server reads a group
+  document from its own storage, whatever its ACL says, and passes
+  ADR-0003's test. For a group of an organisation Pod on the same
+  server the server reads a document of another Pod from its own
+  storage; across two servers it would need credentials of its own,
+  which no server we know has, so such groups stay written out. The
+  same server behaviour lets personal groups switch (ADR-0003, Later
+  steps). The addition rule (Q7) then needs a form of its own, since a
+  group the server reads gives access as soon as it changes.
+- Not recommended: Option B, a project agent that alone holds
+  `acl:Control` (the group agent of #23, Q9). It needs a shared server
+  that is always running whenever members change, and whoever runs it
+  holds its credentials and is a hidden super owner. Condition: a host
+  the team trusts more than any single owner.
+- Not recommended: Option E, ACP. Community Solid Server 7.3.0 reads
+  policies and matchers only from the access control resource itself,
+  and whoever may write that resource controls all of it; ACP has no
+  group concept either (ADR-0003, Option 3). It offers no right
+  narrower than `acl:Control` on this server.
+- Interim, if an admin level is needed before Option C's condition
+  holds: Option A with admins holding `acl:Control` only where they
+  manage members (Q4, Option 1), the limit named as a rule of the
+  owner tool.
+- Option D (the server's own record of Pod owners) can back the owner
+  level on Community Solid Server under any of these; it is not WAC,
+  and only the account that created the Pod changes that record.
+
+A group agent (Q9): a later step, when a shared server that is always
+running is available to the team (#23).
 
 ### Open points
 
-- Question 1 of #36 (who creates the Project Pod and the organisation
-  Pod, and on which server), question 2 (who holds the credentials of
-  their WebIDs) and question 4 (what happens to a member's items after
-  they leave) stay open (#36).
-- Who may replace whose item, and whether admins can set write rules,
-  stays with #10.
-- Whether members may read the member list of the Project Pod and of
-  a shared group, or only its owners and admins (#36).
-- Whether the group agent of #23 takes on a part of managing the
-  Project Pod (#23).
+- Q1, what the levels are called. Recommended: "membership level"
+  (German "Mitgliedsstufe"), since it fits every level; "management
+  right" fits owners only, as readers and contributors manage nothing
+  (#36).
+- Q2, whether an admin level exists now: four levels with admins
+  holding `acl:Control` only where they manage members and their limit
+  a rule of the owner tool (Q2, Option 1; Q3, Option A; Q4, Option 1),
+  or owners only (Q2, Option 3) with the admin level as the later step
+  above (#36).
+- Whether the members of a Project Pod or of a shared group may read
+  its member list, or only its owners (#36).
 
 ### Not verified
 
-- That Community Solid Server lets an admin with `acl:Control` on a
-  memory container and none on the root remove the owners from that
-  container's ACL, and that an owner without `acl:Control` there is
-  refused (#36).
 - Option D rests on the source of Community Solid Server 7.3.0
   (`OwnerPermissionReader`): it gives `acl:Control` on every ACL of a
   Pod to the WebIDs its account store records as the Pod's owners;
   only the account that created the Pod adds or removes owners, and
-  the last owner cannot be removed. Not tested with a spike; not
-  known for the hosted server, whose version is not visible (#70).
+  the last owner cannot be removed. Option E rests on the same source
+  (`AcpUtil`): policies and matchers are read from the access control
+  resource only. Neither tested with a spike; not known for the hosted
+  server, whose version is not visible (#70).
+- Under Option A with Q4, Option 1: that Community Solid Server lets
+  an admin with `acl:Control` on a memory container and none on the
+  root remove the owners from that container's ACL, and that an owner
+  without `acl:Control` there is refused (#36).
 
 ## Pros and cons of the options
 
-### Q1, term: "membership level" (chosen)
+### Q1, term: "membership level"
 
-- Good: says what it is, a level of a member; reads well in German
-  ("Mitgliedsstufe"); no clash with "role" or "group".
+- Good: says what it is, a level of a member, for every level; no
+  clash with "role" or "group".
 - Bad: long; "level" alone could be confused with a sensitivity level.
+
+### Q1, term: "access level"
+
+- Good: short and familiar.
+- Bad: suggests a WAC mode; an owner's level is more than access.
+
+### Q1, term: "management right"
+
+- Good: names what an owner holds.
+- Bad: fits owners (and admins) only; a reader or a contributor
+  manages nothing.
 
 ### Q1, term: "permission level"
 
@@ -343,12 +353,18 @@ Personal Pods:
 - Good: short; free in this repository.
 - Bad: unusual in English for this meaning; translates badly.
 
-### Q2, Option 1: four levels, management by people only (chosen)
+### Q2, Option 1: four levels, management by people only
 
-- Good: meets the requirements; management stays with named people,
-  so a change of a group's members never changes who manages.
-- Bad: four levels to explain and to show; the admin level is the
-  hard part of Q3.
+- The admin: several or none; adds and removes contributors and
+  readers, adds shared groups as members or removes them, creates and
+  removes the Project Pod's own shared groups and manages their
+  members; appoints and removes no owner and no admin. The owner does
+  this as well.
+- Good: meets the requirement of a manager who cannot remove owners;
+  management stays with named people, so a change of a group's members
+  never changes who manages.
+- Bad: four levels to explain and to show; WAC cannot express the
+  admin level (Q3).
 
 ### Q2, Option 2: groups can be admins
 
@@ -357,20 +373,18 @@ Personal Pods:
   group the admins themselves change; a loop of delegation that is
   hard to show and to check.
 
-### Q2, Option 3: no admin level
+### Q2, Option 3: owners only
 
 - Good: WAC expresses it: every manager holds `acl:Control`, and Q3
-  disappears.
-- Bad: does not meet the requirement of a separate admin level; every
-  manager can remove every other one.
+  does not arise; works on every server.
+- Bad: no restricted manager; every manager can remove every other
+  one or delete the Pod; it rests on trust between the managers.
 
-### Q3, Option A: admins hold `acl:Control`, the limit is in the owner tool (chosen)
+### Q3, Option A: admins hold `acl:Control`, the limit is in the owner tool
 
 - Good: works on every WAC server today; nothing new to run or to
   host; the owner tool already checks and corrects ACLs on every run
   (ADR-0009).
-- Good: smaller than ADR-0001: only managers hold `acl:Control`, not
-  every member.
 - Bad: against the principle that access is enforced by the Solid
   server, not by our code. An admin who uses another Solid client can
   remove an owner, appoint an admin or lock the owners out of a
@@ -389,12 +403,12 @@ Personal Pods:
   person can do everything the agent can: a hidden super owner. Hosted
   elsewhere, the host is.
 - Bad: a component that has to run whenever a member is added or
-  removed; ADR-0003 rejected "a service in front of the Pod that
-  checks groups" for this reason.
+  removed, on a shared server; ADR-0003 rejected "a service in front
+  of the Pod that checks groups" for this reason.
 - Bad: owners and admins need a way to ask it (an inbox, ADR-0018) and
   a way for it to tell who asked; much to build after the prototype.
 
-### Q3, Option C: membership in group documents, admins write them (later step)
+### Q3, Option C: membership in group documents, admins write them
 
 - Good: the Solid server enforces the levels: an admin can change
   members and nothing else; an owner keeps `acl:Control`. A change of
@@ -422,12 +436,22 @@ Personal Pods:
 - Bad: only the account that created the Pod adds or removes owners.
   "Owners appoint owners" then holds for one person, the creator, or
   for an account whose password several owners share (rejected for a
-  group WebID in ADR-0003).
+  group WebID in ADR-0003, and in ADR-0080).
 - Bad: admins still hold `acl:Control`; between owners and admins
   everything of Option A applies, except that an owner can always
   repair it.
 
-### Q4, Option 1: admins hold `acl:Control` only where they manage (chosen)
+### Q3, Option E: ACP
+
+- Good: some servers default to ACP; policies can be reused across
+  resources in the specification.
+- Bad: on Community Solid Server 7.3.0 policies and matchers are read
+  from the access control resource only, and writing that resource is
+  all or nothing: no narrower management right than `acl:Control`.
+- Bad: no group concept; another vocabulary for no gain (ADR-0003,
+  Option 3); the development server defaults to WAC.
+
+### Q4, Option 1: admins hold `acl:Control` only where they manage
 
 - Good: an admin cannot change who is owner or admin, from any client:
   the Solid server refuses it.
@@ -444,15 +468,16 @@ Personal Pods:
 ### Q5, Option 1: shared groups in the Project Pod
 
 - Good: an ACL refers only to group documents of its own Pod, as
-  ADR-0003 requires; the managers of the Project Pod manage its
-  groups; nothing across Pods.
+  ADR-0003 requires; the owners of the Project Pod manage its groups;
+  nothing across Pods.
 - Bad: a team that works on three projects is kept three times, and a
   change has to be made in each.
 
 ### Q5, Option 2: an organisation Pod (chosen)
 
 - Good: "Team Backend" is kept once and reused; matches "a project
-  can concern a whole organisation".
+  can concern a whole organisation" and groups that are reusable
+  beyond one project.
 - Bad: an ACL of the Project Pod then depends on a document in another
   Pod: whoever manages the organisation Pod decides who reads the
   project's memory (ADR-0003 rejected this for personal Pods). Written
@@ -460,13 +485,13 @@ Personal Pods:
   only when that Project Pod's owner tool runs; by reference, the
   server has to read a document of another Pod, which Community Solid
   Server does only without credentials.
-- Bad: one more Pod, with an identity, a host and managers of its own.
+- Bad: one more Pod, with an identity, a host and owners of its own.
 
 ### Q5, Option 3: in the Project Pod now, an organisation Pod later
 
 - Good: as Option 1 now, and the organisation Pod stays open, with the
   condition under which it is taken.
-- Bad: as Option 1 until then.
+- Bad: as Option 1 until then; groups are not reusable now.
 
 ### Q6, Option 1: groups in the Project Pod as well (chosen)
 
@@ -485,55 +510,45 @@ Personal Pods:
 
 - Good: as ADR-0042 for a personal Pod: what gives access is decided
   by someone who manages the Pod it gives access to.
-- Bad: a new team member waits until a manager of each Project Pod
+- Bad: a new team member waits until an owner of each Project Pod
   says yes.
 
 ### Q7, Option 2: the Project Pod follows the group
 
 - Good: nothing to confirm; the team in the project is the team in the
   organisation.
-- Bad: the managers of the organisation Pod decide alone who reads the
+- Bad: the owners of the organisation Pod decide alone who reads the
   project's memory.
 
 ### Q8, Option 1: the Project Pod's next run removes (chosen)
 
-- Good: the organisation's admins need no rights in any Project Pod.
-- Bad: the removed person reads on until a manager of each Project Pod
+- Good: the organisation's owners need no rights in any Project Pod.
+- Bad: the removed person reads on until an owner of each Project Pod
   runs the owner tool; the critical direction lags.
 
-### Q8, Option 2: the organisation's admin removes everywhere at once
+### Q8, Option 2: the organisation's owner removes everywhere at once
 
 - Good: a removal is in effect at once in every Project Pod that the
-  admin's owner tool reaches.
-- Bad: the organisation's admins need `acl:Control` on every Project
+  owner tool reaches.
+- Bad: the organisation's owners need `acl:Control` on every Project
   Pod that has their group, and with it the power to change everything
   there.
 - Bad: the organisation Pod has to know every Project Pod that has its
   group.
 
-### Q9, Option 1: no shared groups in a personal Pod (chosen)
+### Q9, Option 1: no group agent now (chosen)
 
-- Good: ADR-0003 stays as it is: the owner decides every reader of
-  their own memory, and nobody else's change of a group widens it.
-- Bad: an owner who wants "my project team" keeps a copy by hand, and
-  the copy does not follow the team.
+- Good: nothing has to run on a shared server; no identity whose
+  credentials someone else holds.
+- Bad: the collaborative agent of the project proposal stays an
+  outlook.
 
-### Q9, Option 2: written out, following the shared group
+### Q9, Option 2: a group agent now
 
-- Good: an owner shares with "the team" as the team is managed.
-- Bad: the managers of the shared group decide who reads the owner's
-  personal memory; an addition there gives access without the owner's
-  current yes (against ADR-0042).
-- Bad: a removal from the shared group is in effect in the personal
-  Pod only when that owner's tool runs; the critical direction lags.
-- Bad: the owner has to be able to read the shared group's members.
-
-### Q9, Option 3: by reference
-
-- Good: a removal is in effect at once.
-- Bad: as Option 2 for who decides; in addition the server has to read
-  a group document of another Pod, which Community Solid Server does
-  only without credentials (ADR-0003, Option 1).
+- Good: covers the proposal's collaborative agent; could check levels
+  (Q3, Option B).
+- Bad: has to run on a shared, always running server, which the team
+  does not have; its host holds its credentials.
 
 ## Amended rules
 
@@ -547,32 +562,32 @@ rules:
   readers `acl:Read` only (Rights in the Project Pod).
 - ADR-0001: "`acl:Control` on the Project Pod is held by all members,
   so that no single member owns the team's memory." Now: owners hold
-  it, admins only where they manage members (Rights in the Project
-  Pod).
+  it (Rights in the Project Pod).
 - ADR-0003: "An ACL refers only to group documents in the owner's own
-  Pod." Now: this holds for a personal Pod; an ACL of a Project Pod
-  refers to group documents of the Project Pod or of an organisation
-  Pod (Shared groups).
+  Pod." Now: an ACL refers only to group documents of its own Pod or
+  of an organisation Pod (Shared groups; for a personal Pod,
+  ADR-0079).
 - ADR-0003, of the group document: "It is readable by the owner and by
   nobody else." Now: this holds for a personal group; a shared group's
-  document is readable by its owners and admins and by the owners and
-  admins of the Project Pods it was granted to (Shared groups).
+  document is readable by its owners and by the people they granted it
+  to (Shared groups).
 
 ## Links
 
 - Amends ADR-0001 (the team's rights and who holds `acl:Control` in
   the Project Pod) and ADR-0003 (which group documents an ACL refers
   to, and who reads a group document)
+- ADR-0079 (a personal Pod shares with a shared group), ADR-0080
+  (lifecycle and write rules of the Project Pod)
 - ADR-0005 (no agent holds `acl:Control`; roles), ADR-0006 (who is
   entered for a person), ADR-0009 (the owner tool writes access, the
-  desired state, every run compares), ADR-0013 and ADR-0014 (writing
-  into the Project Pod), ADR-0016 (replace, never overwrite), ADR-0018
-  (inbox), ADR-0021 (Solid server), ADR-0042 (a change that gives
-  access is asked again)
-- Issues #36 (lifecycle of the Project Pod), #10 (write rules), #23
-  (group agent), #70 (hosted server version)
-- Community Solid Server 7.3.0, `OwnerPermissionReader` and the pod
-  owner interface of its account API
+  desired state, every run compares), ADR-0018 (inbox), ADR-0021
+  (Solid server), ADR-0042 (a change that gives access is asked again)
+- Issues #36 (lifecycle of the Project Pod), #23 (group agent), #70
+  (hosted server version)
+- Community Solid Server 7.3.0: `OwnerPermissionReader`, the pod owner
+  interface of its account API, `AcpReader` and `AcpUtil`
 - WAC: https://solidproject.org/TR/wac
+- ACP: https://solidproject.org/TR/acp
 - Solid Protocol, storage owner:
   https://solidproject.org/TR/2022/protocol-20221231#server-storage-track-owner

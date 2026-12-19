@@ -1,0 +1,243 @@
+---
+summary: Anyone creates a Project Pod with the owner tool on a server the team chooses and becomes its first owner; nobody signs in as the project in daily work, and only the creator holds the account's credentials, for setup and recovery; a member's items stay when the member leaves; a member replaces and withdraws only their own items, each by a new item; contradicting items both stay and recall returns both, the newer first; only owners delete for good.
+read_when:
+  - Creating a Project Pod or an organisation Pod, or handling its credentials.
+  - A member joins or leaves a Project Pod.
+  - Writing, replacing, withdrawing or deleting items in a Project Pod, or reading contradicting items there.
+---
+
+# 0080. Lifecycle and write rules of a Project Pod
+
+- Status: proposed
+- Date: 2026-12-19
+- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Issue: #36 (questions 1, 2 and 4), #10
+
+## Context and problem statement
+
+ADR-0001 makes a dedicated, append-only Project Pod the place of team
+memory after the prototype, and ADR-0078 says who its members and
+owners are. Still open are how a Project Pod comes into being, who
+holds its credentials, what happens to a member's items when the
+member leaves (#36), and the write rules that an append-only Pod
+leaves open: who may replace whose item, what holds when two valid
+items contradict each other, and how an author takes back an item they
+cannot remove (ADR-0001, ADR-0016, #10).
+
+## Decision drivers
+
+- No single member owns the team's memory (ADR-0001)
+- Owners act under their own WebIDs; no shared secret (ADR-0003
+  rejected a group WebID with shared credentials)
+- What a model decides must be reversible; content is never
+  overwritten (ADR-0016)
+- A member's agent never changes memory of another person (ADR-0016)
+- Private data written by mistake can be removed for good
+- Effort after the prototype; no live users, no migration
+
+## Considered options
+
+Q1. Who creates a Project Pod:
+
+1. Anyone, with the owner tool, on a Solid server the team chooses;
+   the creator is the first owner
+2. Only an organisation, from its organisation Pod
+
+Q2. Who holds the credentials of the Project Pod's account:
+
+1. Only its creator, for setup and recovery; nobody signs in as the
+   project in daily work, owners act with their own WebIDs
+2. All owners share them
+
+Q3. What happens to a member's items when the member leaves:
+
+1. They stay, with the author named; before leaving, the member can
+   withdraw them
+2. They are removed
+
+Q4. Who may replace whose item:
+
+1. A member replaces only their own items; others add a new item that
+   says the fact changed
+2. Any member replaces any item
+
+Q5. What holds when two valid items contradict each other:
+
+1. Both stay; `recall` returns both with author and date, the newer
+   first, and the model points out the contradiction
+2. The newer one replaces the older one automatically
+
+Q6. How an item is taken back:
+
+1. Its author withdraws it by a new item, which is an append; only
+   owners delete for good
+2. Only owners withdraw or delete
+
+## Decision outcome
+
+Chosen: Option 1 for every question. The maintainers chose these on
+2026-12-19.
+
+Lifecycle:
+
+- Anyone can create a Project Pod with the owner tool, on a Solid
+  server the team chooses. The person who creates it is its first
+  owner (ADR-0078).
+- Nobody signs in as the project in daily work. Owners act with their
+  own WebIDs (ADR-0078, ADR-0009). The credentials of the Project Pod's
+  account on its Solid server are held only by its creator, and used
+  only for setup and recovery.
+- When a member leaves, their items stay, with the author named,
+  because the team owns them (ADR-0001). Before leaving, the member can
+  withdraw their items.
+
+Write rules:
+
+- A member replaces only their own items (ADR-0016). A `supersedes`
+  link in an item of one person to an item of another person has no
+  effect. A member who knows that someone else's fact changed adds a
+  new item that says so.
+- When two valid items contradict each other, both stay. `recall`
+  returns both, each with author and date, the newer first, and the
+  model points out the contradiction.
+- The author takes an item back by withdrawing it. In the Project Pod,
+  where an item cannot be changed (ADR-0001), the withdrawal is a new
+  item that names the withdrawn one; it is an append. A withdrawal by
+  anyone but the author has no effect. A withdrawn item is no longer
+  returned by `recall`.
+- Only owners delete an item for good, through the owner tool, for
+  emergencies such as private data shared by mistake.
+- Whether an item replaces or withdraws another is worked out when it
+  is read, from the authors of both; the Solid server cannot check it,
+  since `acl:Append` lets every contributor add any item.
+
+### Consequences
+
+- Good: no shared secret; every action in the Project Pod is made
+  under the WebID of the person who made it.
+- Good: the team's memory survives a member who leaves, and still
+  names who wrote what.
+- Good: no member's agent can make another person's item invalid; a
+  wrong replacement is undone by its own author.
+- Good: a contradiction is shown, not resolved by a model's estimate
+  of which fact holds.
+- Bad: the creator holds the account's credentials, a power over the
+  Pod the other owners do not have (Limits).
+- Bad: items of a member who left stay unless they withdrew them
+  first; a member who leaves in a hurry leaves everything.
+- Bad: two contradicting items stand until their authors act; a reader
+  sees both.
+- Bad: whether a replacement or a withdrawal counts is decided by the
+  reader's software, not by the Solid server.
+
+### Limits
+
+- The creator, holding the credentials of the Project Pod's account,
+  can act outside every rule of ADR-0078 and this ADR, for example
+  change the Pod's owners on the server or delete the Pod. The other
+  owners cannot take that away. Shared credentials among the owners
+  were rejected because they are less secure (see Q2, Option 2).
+- "The newer first" orders by the date an item carries, which comes
+  from the author's machine and is not reliably comparable across
+  members (ADR-0001, #10).
+- That the model points out a contradiction is a soft guardrail.
+- A withdrawal hides an item from `recall`; the item still lies in the
+  Pod, readable by every member who reads the container, until an
+  owner deletes it.
+
+### Later steps
+
+- Owners configure such rules per project, for example who may replace
+  or withdraw which items, or whether a write needs a confirmation. Not
+  decided; condition: a project whose needs the rules above do not
+  meet (#10).
+
+### Open points
+
+- Whether the same rules hold for an organisation Pod: who creates it
+  and who holds its credentials (#36).
+- Whether the user can have an item withdrawn from the conversation,
+  with a confirmation; this point of #10 is not answered here (#10).
+
+## Pros and cons of the options
+
+### Q1, Option 1: anyone creates it (chosen)
+
+- Good: no organisation needed; a team on any server can start one.
+- Bad: nothing stops two Project Pods for the same project.
+
+### Q1, Option 2: only an organisation
+
+- Good: one place knows every Project Pod of the organisation.
+- Bad: a project without an organisation cannot have one.
+
+### Q2, Option 1: only the creator holds the credentials (chosen)
+
+- Good: no shared secret; one person, known to all, for setup and
+  recovery.
+- Bad: that person holds a power the other owners lack.
+
+### Q2, Option 2: all owners share them
+
+- Good: no single person holds more power than the other owners.
+- Bad: less secure: one leak exposes the Pod; nothing tells which
+  owner acted; removing an owner means new credentials for all
+  (ADR-0003 rejected a group WebID with shared credentials for this).
+
+### Q3, Option 1: items stay (chosen)
+
+- Good: the team owns what was given to it (ADR-0001); its memory does
+  not lose facts when people change.
+- Bad: a member cannot take their items with them, only withdraw them
+  before leaving.
+
+### Q3, Option 2: items are removed
+
+- Good: a member's contributions leave with them.
+- Bad: the team loses facts it relies on; contradicts ADR-0001's "the
+  team owns them".
+
+### Q4, Option 1: own items only (chosen)
+
+- Good: matches ADR-0016; no agent can make another person's item
+  invalid.
+- Bad: an outdated item of a member who is away stays valid next to
+  the new one.
+
+### Q4, Option 2: any member replaces any item
+
+- Good: the team keeps its memory current without waiting for the
+  author.
+- Bad: one member's agent, misled or wrong, can make everyone's items
+  invalid; against ADR-0016.
+
+### Q5, Option 1: both stay, the newer first (chosen)
+
+- Good: nothing is decided by an estimate; the reader sees both.
+- Bad: the order rests on dates from different machines.
+
+### Q5, Option 2: the newer replaces the older
+
+- Good: one answer for the reader.
+- Bad: a replacement of another person's item (against Q4); a wrong
+  date decides which fact holds.
+
+### Q6, Option 1: the author withdraws, owners delete (chosen)
+
+- Good: an author can take back a mistake without an owner; deleting
+  for good stays an emergency.
+- Bad: a withdrawn item still lies in the Pod until an owner deletes
+  it.
+
+### Q6, Option 2: only owners withdraw or delete
+
+- Good: one kind of person changes what is valid.
+- Bad: an author depends on an owner to take back their own mistake.
+
+## Links
+
+- ADR-0001 (Project Pod, append-only), ADR-0003 (shared credentials
+  rejected), ADR-0009 (owner tool), ADR-0011 and ADR-0030 (provenance),
+  ADR-0016 (replace, never overwrite; withdraw and delete), ADR-0017
+  (retrieval), ADR-0078 (members and owners)
+- Issues #36 (lifecycle of the Project Pod), #10 (write rules)
