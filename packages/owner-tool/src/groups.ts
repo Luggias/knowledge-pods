@@ -20,6 +20,15 @@ import {
 import { DataFactory, Parser, Writer, type Quad } from "n3";
 import type { DocumentWrite } from "./sharing.js";
 
+function isWebId(value: string): boolean {
+  try {
+    webId(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const ns = {
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
   vcard: "http://www.w3.org/2006/vcard/ns#",
@@ -158,7 +167,11 @@ function parseGroup(
     name?.object.termType !== "Literal" ||
     name.object.language !== "" ||
     !isGroupName(name.object.value) ||
-    memberQuads.some((q) => q.object.termType !== "NamedNode")
+    // Every member is a WebID the ACL can name (as in the sharing
+    // record), so that no later write of a block fails on it.
+    memberQuads.some(
+      (q) => q.object.termType !== "NamedNode" || !isWebId(q.object.value),
+    )
   )
     return null;
   const members = [...new Set(memberQuads.map((q) => q.object.value))].sort();

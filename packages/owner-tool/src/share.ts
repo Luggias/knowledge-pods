@@ -314,14 +314,26 @@ export async function entryContext(
     return stopped("record", { status: "record-invalid" });
   if (record.status !== "ok" && record.status !== "none")
     return stopped("record", record);
+  // A read that is refused stops the write: "readers not known" stays
+  // until task 5.1, so only content that is there and not valid gives it.
   const listed = await listGroups(fetchFn, kp);
+  if (listed.status !== "ok") return stopped("groups", listed);
+  if (
+    listed.groups.some(
+      (g) => g.status === "invalid" && g.problem === "unreadable",
+    )
+  )
+    return stopped("groups", { status: "group-unreadable" });
   const book = await readAddressBook(fetchFn, kp);
+  if (
+    book.status !== "ok" &&
+    book.status !== "none" &&
+    book.status !== "invalid"
+  )
+    return stopped("contacts", book);
   return {
     groupGrants: record.status === "ok" ? record.groupGrants : [],
-    groups:
-      listed.status === "ok"
-        ? new Map(listed.groups.map((g) => [g.id, g]))
-        : null,
+    groups: new Map(listed.groups.map((g) => [g.id, g])),
     book:
       book.status === "ok"
         ? new Set(

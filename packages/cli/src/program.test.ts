@@ -2970,6 +2970,17 @@ test("kp group commands share a topic with a group, list it, and take it away ag
       ],
     },
   });
+  // Removing her own grant keeps the group's, and says so.
+  expect(
+    await json(["share", "add", "food", "--contact", "amelia", "--every-role"]),
+  ).toMatchObject({ code: 0 });
+  expect(
+    await json(["share", "remove", "food", "--contact", "amelia"]),
+  ).toMatchObject({ code: 0, out: { status: "removed" } });
+  expect(h.err.join("\n")).toContain(
+    "amelia still reads food through the group team",
+  );
+  expect(await aclOf(h, "food")).toContain(amelia.agent);
   expect(await json(["contact", "remove", "amelia"])).toMatchObject({
     code: 1,
     out: { error: { code: "contact-in-use" } },

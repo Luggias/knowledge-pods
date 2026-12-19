@@ -609,16 +609,32 @@ async function moveDirectories(
     contact: { person: owner, agents: [] },
   });
   if ("status" in acl) return acl;
+  // A read that is refused stops the rename half-way, so that the next
+  // run moves the directories it could not.
   const actsFor: Record<string, string> = {};
   const book = await readAddressBook(fetchFn, kp);
+  if (
+    book.status !== "ok" &&
+    book.status !== "none" &&
+    book.status !== "invalid"
+  )
+    return stopped("contacts", book);
   if (book.status === "ok")
     for (const c of book.contacts)
       if (c.defaultAgent !== null) actsFor[c.defaultAgent] = c.person;
   const groups = await listGroups(fetchFn, kp);
-  if (groups.status === "ok")
-    for (const g of groups.groups)
-      if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
+  if (groups.status !== "ok") return stopped("groups", groups);
+  for (const g of groups.groups)
+    if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
+    else if (g.problem === "unreadable")
+      return stopped("groups", { status: "group-unreadable" });
   const record = await readSharingRecord(fetchFn, kp);
+  if (
+    record.status !== "ok" &&
+    record.status !== "none" &&
+    record.status !== "invalid"
+  )
+    return stopped("record", record);
   if (record.status === "ok")
     for (const g of record.grants)
       if (g.topic === to) for (const a of g.agents) actsFor[a] = g.person;

@@ -195,6 +195,51 @@ async function groupsOf(
   return new Map(listed.groups.map((g) => [g.id, g]));
 }
 
+/**
+ * Refuses an agent that would be tied to `person` while it is the owner,
+ * another contact, or another person's agent in a grant, a group or the
+ * address book: a later removal of either would take it from both, as
+ * kp share add refuses it (specification 1.5, "Adding a reader", step
+ * 1). Null when the agent is free; a read that fails refuses.
+ */
+async function agentClaimed(
+  fetchFn: typeof fetch,
+  where: GroupWhere,
+  person: string,
+  agent: string,
+): Promise<ShareStop | null> {
+  const claimed = stopped("check", { status: "agent-of-another-grant" });
+  if (agent === where.owner || person === where.owner)
+    return stopped("check", { status: "contact-is-owner" });
+  const record = await recordOf(fetchFn, where.kp, "check");
+  if ("status" in record) return record;
+  const groups = await groupsOf(fetchFn, where.kp);
+  if ("status" in groups) return groups;
+  const book = await readAddressBook(fetchFn, where.kp);
+  if (book.status !== "ok" && book.status !== "none")
+    return stopped("contacts", book);
+  const others = (p: string) => p !== person;
+  if (
+    record.grants.some(
+      (g) =>
+        others(g.person) && (g.person === agent || g.agents.includes(agent)),
+    ) ||
+    (book.status === "ok" &&
+      book.contacts.some(
+        (c) =>
+          others(c.person) && (c.person === agent || c.defaultAgent === agent),
+      )) ||
+    [...groups.values()].some(
+      (g) =>
+        g.status === "valid" &&
+        g.group.members.includes(agent) &&
+        g.group.actsFor[agent] !== person,
+    )
+  )
+    return claimed;
+  return null;
+}
+
 async function recordOf(
   fetchFn: typeof fetch,
   kp: string,
@@ -561,6 +606,22 @@ export async function shareAddGroup(
     if ("status" in acl) return acl;
     const put = await groupBlock(fetchFn, target, acl, current.group.members);
     if (put !== null) return put;
+  } else {
+    // A block an earlier run wrote is rewritten from the group document
+    // as it is now (specification 1.5), so no stray agent gets a grant
+    // directory in step 6.
+    const current = await readGroup(fetchFn, kp, group);
+    if (current.status !== "ok")
+      return stopped("check", { status: "group-invalid" });
+    const members = [...current.group.members].sort();
+    if (
+      JSON.stringify([...blockBefore.agents].sort()) !== JSON.stringify(members)
+    ) {
+      const acl = await aclOf(fetchFn, target);
+      if ("status" in acl) return acl;
+      const put = await groupBlock(fetchFn, target, acl, members);
+      if (put !== null) return put;
+    }
   }
 
   // Step 5: for a first reader, the review's step 6.
@@ -924,6 +985,13 @@ export async function memberAdd(
   if (state === undefined) return stopped("check", { status: "group-unknown" });
   if (state.status !== "valid" || state.etag === null)
     return stopped("check", { status: "group-invalid" });
+  const claimed = await agentClaimed(
+    fetchFn,
+    target,
+    target.person,
+    target.agent,
+  );
+  if (claimed !== null) return claimed;
   const next = withMember(state.group, {
     person: target.person,
     agent: target.agent,
@@ -999,10 +1067,21 @@ async function removeFromBlocks(
   };
   const record = await recordOf(fetchFn, kp, "record");
   if ("status" in record) return record;
+  // The topics of the group's grants, and every topic whose ACL carries
+  // the group's block without a grant (a record lost or edited by
+  // hand), both names of a pending rename included.
+  const { readTopicList } = await import("./topics.js");
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return stopped("topics", listed);
   const topics = [
-    ...new Set(
-      record.groupGrants.filter((g) => g.group === group).map((g) => g.topic),
-    ),
+    ...new Set([
+      ...record.groupGrants
+        .filter((g) => g.group === group)
+        .map((g) => g.topic),
+      ...listed.topics.map((t) => t.identifier),
+      ...listed.renamedTo.keys(),
+      ...listed.renamedTo.values(),
+    ]),
   ].sort();
   for (const topic of topics) {
     const where = { kp, owner: target.owner, topic };
@@ -1256,6 +1335,21 @@ export async function shareCancel(
   for (const g of adding) {
     const finished = await finishKeptPrivate(fetchFn, kp, topic, [g]);
     if (typeof finished !== "number") return finished;
+    // The block a stopped addition already wrote (it grants no one,
+    // above) leaves before its grant, so no run finds it without one.
+    if ("group" in g) {
+      const now = await aclOf(fetchFn, where);
+      if ("status" in now) return now;
+      if (blockOf(now, kp, g.group) !== undefined) {
+        const out = await groupBlock(
+          fetchFn,
+          { ...where, group: g.group },
+          now,
+          null,
+        );
+        if (out !== null) return out;
+      }
+    }
     const gone = await updateBoth(fetchFn, kp, "record", (r) => ({
       grants: r.grants.filter((o) => o.id !== g.id),
       groupGrants: r.groupGrants.filter((o) => o.id !== g.id),
@@ -1513,29 +1607,14 @@ export async function replaceDefaultAgent(
   const contact = book.contacts.find((c) => c.handle === where.handle);
   if (contact === undefined)
     return stopped("contacts", { status: "contact-unknown" });
-  // As for kp share add (specification 1.5, "Adding a reader", step 1):
-  // an agent another person's grant or group membership names would be
-  // taken from both by a later removal, and is granted nothing; nor is
-  // the owner's own WebID.
-  const agent = where.agent;
-  if (agent !== null) {
-    if (agent === where.owner)
-      return stopped("check", { status: "agent-of-another-grant" });
-    const record = await recordOf(fetchFn, where.kp, "check");
-    if ("status" in record) return record;
-    const groups = await groupsOf(fetchFn, where.kp);
-    if ("status" in groups) return groups;
-    const claimed =
-      record.grants.some(
-        (g) => g.person !== contact.person && g.agents.includes(agent),
-      ) ||
-      [...groups.values()].some(
-        (g) =>
-          g.status === "valid" &&
-          g.group.members.includes(agent) &&
-          g.group.actsFor[agent] !== contact.person,
-      );
-    if (claimed) return stopped("check", { status: "agent-of-another-grant" });
+  if (where.agent !== null) {
+    const claimed = await agentClaimed(
+      fetchFn,
+      where,
+      contact.person,
+      where.agent,
+    );
+    if (claimed !== null) return claimed;
   }
   const { setDefaultAgent } = await import("./contacts.js");
   const set = await setDefaultAgent(fetchFn, {
@@ -1762,6 +1841,30 @@ export async function compareGroups(
         done.stops.push(...changed.stops.map((s) => ({ ...s })));
       else done.completed += 1;
     }
+  // A contact grant without the contact's default agent is a replacement
+  // not finished (specification 1.5, "A changed default agent"): every
+  // run reports it; only kp contact add --confirm-default-agent ends it.
+  const afterAgents = await recordOf(fetchFn, kp, "record");
+  if (book.status === "ok" && !("status" in afterAgents))
+    for (const g of afterAgents.grants) {
+      const agent = book.contacts.find(
+        (c) => c.person === g.person,
+      )?.defaultAgent;
+      if (
+        g.state === "granted" &&
+        agent !== undefined &&
+        agent !== null &&
+        !g.agents.includes(agent)
+      )
+        done.stops.push({
+          topic: g.topic,
+          stop: stopped("record", { status: "replacement-unfinished" }),
+        });
+    }
+  // A record that is absent holds no grant to check a block against
+  // (ADR-0078): every block stays, and its topic's readers are not known.
+  const recordMissing =
+    (await readSharingRecord(fetchFn, kp)).status === "none";
   record = await recordOf(fetchFn, kp, "record");
   if ("status" in record) {
     done.recordUnusable = true;
@@ -1792,6 +1895,10 @@ export async function compareGroups(
         const entry = await writeEntry(fetchFn, where2);
         if (entry !== null) {
           done.stops.push({ topic, stop: entry });
+          continue;
+        }
+        if (recordMissing) {
+          done.recordUnusable = true;
           continue;
         }
         const fresh = await aclOf(fetchFn, where2);

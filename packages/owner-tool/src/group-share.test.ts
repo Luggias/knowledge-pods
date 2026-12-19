@@ -13,7 +13,7 @@ import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import { accountLogin, accountLogout } from "./account.js";
 import { enterAgent } from "./agent.js";
-import { addContact } from "./contacts.js";
+import { addContact, setDefaultAgent } from "./contacts.js";
 import {
   aclOf,
   addGroup,
@@ -903,11 +903,119 @@ test.each([
     });
     expect(refused).toMatchObject({
       status: "stopped",
-      reason: "agent-of-another-grant",
+      reason: whose === "owner" ? "contact-is-owner" : "agent-of-another-grant",
     });
     const group = await readGroup(sessions.owner.fetch, kp, "team");
     expect(group.status === "ok" && group.group.actsFor[amelia.agent]).toBe(
       amelia.person,
+    );
+  },
+);
+
+test("a sharing record that is absent leaves every group block, and the topic's readers are not known", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const gone = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(await sync(kp)).toMatchObject({
+    recordUnusable: true,
+    blocksRemoved: [],
+  });
+  expect(await teamBlock(kp)).toEqual([amelia.agent, amelia.person].sort());
+  expect(await lineOf(kp, "work")).toBe("work: shared, readers not known");
+  // A member removed then leaves the block, found through the ACL.
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({ status: "removed", topics: ["work"] });
+  expect(await teamBlock(kp)).toEqual([]);
+});
+
+test("a group document naming a member that is no WebID is not valid", async () => {
+  const kp = await appFolder();
+  const put = await sessions.owner.fetch(`${kp}owner/groups/odd.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Odd" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <urn:example:someone> .`,
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+  expect(
+    await shareAddGroup(sessions.owner.fetch, { ...team(kp), group: "odd" }),
+  ).toMatchObject({ status: "stopped", reason: "group-invalid" });
+  expect(await groupGrantsOf(kp)).toEqual([]);
+});
+
+test("kp share cancel takes out the empty block of a group grant still adding", async () => {
+  const kp = await appFolder();
+  expect(
+    await addGroup(sessions.owner.fetch, { kp, group: "solo", name: "Solo" }),
+  ).toEqual({ status: "added", name: "Solo" });
+  const solo = { ...team(kp), group: "solo" };
+  expect(
+    await shareAddGroup(
+      stoppingAt(sessions.owner.fetch, nth("PUT", "owner/sharing.ttl", 2)()),
+      solo,
+    ),
+  ).toMatchObject({ status: "stopped" });
+  const acl = await aclOf(sessions.owner.fetch, solo);
+  if ("status" in acl) throw new Error(acl.reason);
+  expect(blockOf(acl, kp, "solo")?.agents).toEqual([]);
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "work" }),
+  ).toEqual({ status: "cancelled", removed: 1 });
+  const after = await aclOf(sessions.owner.fetch, solo);
+  if ("status" in after) throw new Error(after.reason);
+  expect(blockOf(after, kp, "solo")).toBeUndefined();
+  expect(await sync(kp)).toMatchObject({ blocksRemoved: [], stops: [] });
+});
+
+test("every run reports a contact grant without the contact's new default agent", async () => {
+  const kp = await appFolder();
+  expect(await bobReadsWork(kp)).toMatchObject({ status: "shared" });
+  const second = `${base}member/knowledge-pods/agents/second#id`;
+  expect(
+    await setDefaultAgent(sessions.owner.fetch, {
+      kp,
+      handle: "bob",
+      agent: second,
+    }),
+  ).toMatchObject({ status: "written" });
+  expect(await sync(kp)).toMatchObject({
+    stops: [{ topic: "work", stop: { reason: "replacement-unfinished" } }],
+  });
+});
+
+test.each([
+  ["another person's agent", "agent"],
+  ["the owner", "owner"],
+] as const)(
+  "kp group member add refuses %s and writes nothing",
+  async (_, what) => {
+    const kp = await appFolder();
+    const refused = await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      ...(what === "owner"
+        ? { person: owner, agent: agents.owner.webId }
+        : { person: bob.person, agent: amelia.agent }),
+    });
+    expect(refused).toMatchObject({
+      status: "stopped",
+      reason: what === "owner" ? "contact-is-owner" : "agent-of-another-grant",
+    });
+    const group = await readGroup(sessions.owner.fetch, kp, "team");
+    expect(group.status === "ok" && group.group.members).toEqual(
+      [amelia.agent, amelia.person].sort(),
     );
   },
 );

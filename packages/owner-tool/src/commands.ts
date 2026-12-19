@@ -61,6 +61,7 @@ import {
 } from "./sharing.js";
 import { stopped } from "./stops.js";
 import {
+  aclOf,
   compareGroups,
   type GroupRunDone,
   type ProfileCheck,
@@ -1791,6 +1792,15 @@ export async function shareRemoveCommand(
     ctx.report(
       `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
     );
+  // Removing either way keeps the other (specification 1.5, "A person
+  // who reads both ways"): the owner is told which groups still give it.
+  const acl = await aclOf(ctx.fetch, { kp: ctx.kp, owner: ctx.owner, topic });
+  if (!("status" in acl))
+    for (const block of acl.groupBlocks)
+      if (block.group !== null && block.agents.includes(contact.person))
+        ctx.report(
+          `${handle} still reads ${topic} through the group ${block.group}; kp share remove ${topic} --group ${block.group} or kp group member remove ${block.group} ${handle} ends it.`,
+        );
   return {
     result: {
       status: "removed",
