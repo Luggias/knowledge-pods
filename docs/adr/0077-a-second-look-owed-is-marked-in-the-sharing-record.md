@@ -1,5 +1,5 @@
 ---
-summary: A grant whose reader joins a review not finished carries a mark in the sharing record that a second look is owed, written in the same write that enters the grant; the owner's keep private answers on that look enter the record before anything moves, and every later kp share add of the topic, and every removal of the grant, moves them out of the topic before anyone is given it, with or without a terminal. While the mark stands, the next kp share add for that contact offers the look again before the ACL grants them. Amends ADR-0054.
+summary: A grant whose reader joins a review not finished carries a mark in the sharing record that a second look is owed, written in the run's record write for the grant, before anything is asked; the owner's keep private answers on that look enter the record before anything moves, and every later kp share add of the topic, and every removal of the grant, moves them out of the topic before anyone is given it, with or without a terminal. While the mark stands, the next kp share add for that contact in a terminal offers the look again before the ACL grants them; without a terminal it names the items, which keep their release. Amends ADR-0054.
 read_when:
   - Sharing a topic with a contact while its review before the first reader is not finished (specification 1.5, "A review that stopped").
   - Changing the sharing record or its format (specification 1.2).
@@ -89,9 +89,11 @@ private, and an amendment of ADR-0054.
   its readers, while the topic's ACL grants nobody but the owner and
   the owner's agents (a review before the first reader not finished)
   and another grant of the topic is `adding` and its contact is not
-  granted by the ACL yet. The mark is written in the conditional write
-  of the record with which this run enters the grant or adds agents to
-  it, before the topic's entry and before anything is asked.
+  granted by the ACL yet. The mark is written in this run's
+  conditional write of the record for the grant (entering it, adding
+  agents to it, setting it from `granted` back to `adding`, or adding
+  only the mark), before the topic's entry and before anything is
+  asked.
 - While a grant carries the mark, `kp share add` for that topic and
   contact offers the second look before the ACL grants the contact,
   whether or not the run still counts as the topic's first reader. The
@@ -133,11 +135,35 @@ Amendment of ADR-0054. This ADR replaces one rule of ADR-0054, under
 
 It now holds with two additions: a grant in state `adding` also
 carries the mark "second look owed", and a grant in any state the
-items its look's owner kept private and that have not moved yet, as
-stated above. The rest of the bullet stays as it is. ADR-0054's status
-is therefore `accepted, amended by ADR-0077`, and the replaced rule
-there has a one-line note pointing here (`docs/agents/adr-workflow.md`,
-rule 7).
+items the owner kept private on its look that have not moved yet, as
+stated above. The rest of the bullet stays as it is.
+
+It also replaces, under the same heading, the bullet on cancelling:
+
+> Cancelling a review not finished, also one stopped before the topic
+> was entered in the list, removes the topic's grants in state
+> `adding` from the record, and completes those in state `removing`,
+> before it takes the topic off the list.
+
+It now holds with one addition: a grant in state `adding` leaves the
+record only once the keep private items it holds have moved, as
+stated above.
+
+And, in the bullet on a removal, the sentence:
+
+> Once the ACL without the contact was read back, the removal sets
+> the entry to the record's count less this grant, or takes the topic
+> off the list when no grant is left and its ACL grants nobody but the
+> owner and the owner's agents, and only then the grant leaves the
+> record.
+
+It now holds with one addition: before the grant leaves the record,
+the removal moves the keep private items it holds; a stop there
+leaves the grant `removing`, and any run completes it as before.
+
+ADR-0054's status is therefore `accepted, amended by ADR-0077`, and
+each of the three replaced rules there has a one-line note pointing
+here (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
 
@@ -147,7 +173,8 @@ rule 7).
   the grant move the item before anyone is given the topic.
 - Good: a stop before the owner answers keeps the look owed: as long
   as the grant stays in the record, the next `kp share add` for the
-  contact asks again before the ACL grants them.
+  contact asks again in a terminal before the ACL grants them; without
+  a terminal it names the items, which keep their release (Limits).
 - Good: the look survives the earlier reader's review finishing in
   between, since the mark belongs to the new reader's grant, not to
   whether the topic still has no reader.

@@ -732,7 +732,7 @@ function stopError(stop: ShareStop, retry?: string): CommandError {
   const next = stop.reason.startsWith("withdraw-failed")
     ? `The contact may read ${ids} now: kp item keep-private <id> moves each at once.`
     : stop.recorded === true
-      ? `Your keep private for ${ids} is recorded: the next kp share add or kp share remove of this topic moves them before anyone else is given it, or kp item keep-private <id> moves each now.`
+      ? `Your keep private for ${ids} is recorded: the next kp share add of this topic, or kp share remove of this contact, moves them before anyone else is given it, or kp item keep-private <id> moves each now.`
       : `Your keep private for ${ids} could not be recorded: kp item keep-private <id> declines each now, or kp share add for the same contact in a terminal asks again.`;
   return new CommandError(error.code, `${error.message} ${next}`, error.exit, {
     ...extra,

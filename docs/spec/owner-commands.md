@@ -92,8 +92,10 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
   where the error table names them (`items` for `decision-needed`, or
   `topic` and `readers` for `kp item edit`; for `kp share add`, also
-  `stayReleased`, and `notKeptPrivate` on a stop after the second
-  look, specification 1.5, "A review that stopped").
+  `stayReleased`, and `notKeptPrivate` on a stop of any command that
+  moves keep private answers of a second look, `kp share add`,
+  `kp share remove` and `kp topic remove`; specification 1.5, "A
+  review that stopped", which rests on ADR-0077, proposed).
   `code` is the one in the error table. A command that is done in part
   (exit 3) prints its result with `notInEffect`, the changes still
   missing. These are the command line's own forms; the MCP tools have
@@ -576,8 +578,9 @@ can finish what a stopped one began and the entry can be counted.
   owner answers, at the write of the answers, or in a move, then
   `kp share add` with or without a terminal, for the same contact or
   the earlier reader, or `kp share remove` of the contact, never
-  grants an item whose keep private was recorded, and asks again
-  where it was not.
+  grants an item whose keep private was recorded, and, in a terminal,
+  asks again where it was not; without a terminal those items keep
+  their release.
 
 Example: the owner shares `food`, not yet shared, with the contact
 `amelia`. The record gets a grant for Amelia as `adding`, the entry
@@ -683,7 +686,7 @@ state: the topic's ACL already grants others. `kp share list` and
 `kp status` show a review not finished; `kp share add` again starts it
 at its step 1, `kp share cancel` ends it. A `kp share add` run again with a
 reader the entry did not name adds them to the entry and lists the
-items of the topic that are released, for example "3 items were
+items of the topic that are released (ADR-0077, proposed), for example "3 items were
 released while the review named amelia" (or "before", when the entry
 did not know its readers). For each the owner chooses "stays released"
 or "keep private", which moves it to `/memory/private/` as declined
@@ -695,8 +698,8 @@ on; `kp item keep-private` declines one. With `--json` the answer
 names the items that keep their release in `stayReleased`, also when
 the review then waits (`decision-needed`) or the run stops after the
 look. What follows rests on ADR-0077, which is proposed. The reader's
-grant carries the mark "second look owed" from the record write of
-this run that enters it or adds agents to it until the look is done:
+grant carries the mark "second look owed" from this run's record write
+for it until the look is done:
 every item kept private has left the topic, the look found nothing
 released, or it ran without a terminal. A run that stops before that
 keeps the mark, and the next `kp share add` for the contact offers the
