@@ -51,9 +51,10 @@ JSON-LD") and conventions ("commits follow Conventional Commits"; a
 convention waits for its owner's confirmation, and another agent sees it
 only as data to adopt). Each member grants the other read access to the
 project topic, and the other's agent recalls it, also in another harness
-(designed; only Claude Code is tested so far). Their other topics stay unreadable, and
-an item about health that was filed under the project is held back for
-the owner to decide, by classification and review (ADR-0014, ADR-0033).
+(designed; only Claude Code is tested so far). Their other topics stay
+unreadable, and an item about health that was filed under the project is
+held back for the owner to decide, by classification and review
+(ADR-0014, ADR-0033).
 
 **A personal assistant respects the preferences of family and friends.**
 This case is only described in ADR-0033; its Pod layout and walk-through
@@ -64,7 +65,7 @@ they like to eat. Their `health` topic is not shared, so an allergy
 reaches the assistant only if that family member released it in `food` or
 shared it on purpose, or if the classifier filed it under `food` and did
 not hold it back; marking `food` in `privacy.md` makes the hold-back
-dependable (ADR-0033).
+dependable against the classifier's estimate (ADR-0033).
 
 How the tools and commands behave exactly, with examples, is in the
 specifications [MCP tools](docs/spec/mcp-tools.md) (1.4) and
