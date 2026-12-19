@@ -234,8 +234,9 @@ Condition for each: this ADR accepted.
   (`demo/scripts/prepare.ts`). Condition: this ADR accepted and task
   5.2 (#115) done.
 - ADR-0057 (proposed) names this gap in its Limits. Its Limit "The
-  rules reach only what the items store" stays; its example "(an
-  uncertain classification)" points to this ADR (added by #202).
+  rules reach only what the items store" stays; it names the uncertain
+  classification as stored by this ADR and points here (added by
+  #202).
 - The plan (`docs/plan/prototype.md`) lists the work resting on this
   ADR under "Blocked by" (#195) until it is accepted.
 
