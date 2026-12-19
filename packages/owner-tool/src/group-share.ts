@@ -328,19 +328,30 @@ const isGroupGrant = (topic: string, group: string) => (g: GroupGrant) =>
   g.topic === topic && g.group === group;
 
 // The members whose profile names another default agent, or cannot be
-// read (specification 1.5, "A changed default agent").
+// read (specification 1.5, "A changed default agent"). The agents come
+// from the group document, the ones the block grants, so that nothing
+// the block grants goes unchecked when the address book cannot be read.
 async function membersChecked(
-  fetchFn: typeof fetch,
-  kp: string,
   group: GroupDocument,
   check: ProfileCheck,
 ): Promise<string | null> {
-  const book = await readAddressBook(fetchFn, kp);
-  if (book.status !== "ok") return null;
   for (const person of peopleOf(group)) {
-    const contact = book.contacts.find((c) => c.person === person);
-    if (contact === undefined) continue;
-    const found = await check(person, contact.defaultAgent);
+    const found = await memberChecked(group, person, check);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+async function memberChecked(
+  group: GroupDocument,
+  person: string,
+  check: ProfileCheck,
+): Promise<string | null> {
+  const agents = Object.keys(group.actsFor).filter(
+    (a) => group.actsFor[a] === person,
+  );
+  for (const agent of agents.length === 0 ? [null] : agents) {
+    const found = await check(person, agent);
     if (found !== "ok") return found;
   }
   return null;
@@ -422,8 +433,6 @@ export async function shareAddGroup(
     return stopped("check", { status: "removal-not-finished" });
   if (grantBefore?.state === "granted") return shared(false, true);
   const profiles = await membersChecked(
-    fetchFn,
-    kp,
     state.group,
     target.checkProfile ?? readProfileCheck,
   );
@@ -1504,6 +1513,30 @@ export async function replaceDefaultAgent(
   const contact = book.contacts.find((c) => c.handle === where.handle);
   if (contact === undefined)
     return stopped("contacts", { status: "contact-unknown" });
+  // As for kp share add (specification 1.5, "Adding a reader", step 1):
+  // an agent another person's grant or group membership names would be
+  // taken from both by a later removal, and is granted nothing; nor is
+  // the owner's own WebID.
+  const agent = where.agent;
+  if (agent !== null) {
+    if (agent === where.owner)
+      return stopped("check", { status: "agent-of-another-grant" });
+    const record = await recordOf(fetchFn, where.kp, "check");
+    if ("status" in record) return record;
+    const groups = await groupsOf(fetchFn, where.kp);
+    if ("status" in groups) return groups;
+    const claimed =
+      record.grants.some(
+        (g) => g.person !== contact.person && g.agents.includes(agent),
+      ) ||
+      [...groups.values()].some(
+        (g) =>
+          g.status === "valid" &&
+          g.group.members.includes(agent) &&
+          g.group.actsFor[agent] !== contact.person,
+      );
+    if (claimed) return stopped("check", { status: "agent-of-another-grant" });
+  }
   const { setDefaultAgent } = await import("./contacts.js");
   const set = await setDefaultAgent(fetchFn, {
     kp: where.kp,
@@ -1567,6 +1600,8 @@ export async function compareGroups(
     exceptGrants?: { topic: string; group: string }[];
     exceptMembers?: { group: string; person: string }[];
     ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
+    /** Checks a member's profile before a yes completes their addition. */
+    checkProfile?: ProfileCheck;
     /** The topics of the topic list; read when not given. */
     topics?: string[];
   },
@@ -1869,6 +1904,27 @@ export async function compareGroups(
           ? null
           : await options.ask(g.id, person, missing);
       if (yes === null) {
+        done.additionsNotInEffect.push({
+          group: g.id,
+          person,
+          topics: missing,
+        });
+        continue;
+      }
+      // As for kp group member add: a profile that names another
+      // default agent, or cannot be read, grants nothing.
+      const profile = yes
+        ? await memberChecked(
+            g.group,
+            person,
+            options.checkProfile ?? readProfileCheck,
+          )
+        : null;
+      if (profile !== null) {
+        done.stops.push({
+          group: g.id,
+          stop: stopped("check", { status: profile }),
+        });
         done.additionsNotInEffect.push({
           group: g.id,
           person,

@@ -377,6 +377,9 @@ export async function groupMemberAddCommand(
   await anyRun(ctx, {
     exceptMembers: [{ group, person: contact.person }],
     ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
   });
   const doc = await knownGroup(ctx, group);
   const profile = await (ask.checkProfile ?? readProfileCheck)(
@@ -511,6 +514,9 @@ export async function shareAddGroupCommand(
   await anyRun(ctx, {
     exceptGrants: [{ topic, group }],
     ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
   });
   await refusePendingRename(ctx, topic);
   const handles = await handlesOf(ctx);
@@ -692,10 +698,15 @@ export async function shareCancelCommand(
  */
 export async function syncCommand(
   ctx: OwnerCommandContext,
-  ask: Pick<GroupQuestions, "ask"> = {},
+  ask: Pick<GroupQuestions, "ask" | "checkProfile"> = {},
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
-  await anyRun(ctx, ask.ask === undefined ? {} : { ask: ask.ask });
+  await anyRun(ctx, {
+    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
+  });
   ctx.report(
     "Compared groups, blocks, grant directories and the list of shared topics.",
   );

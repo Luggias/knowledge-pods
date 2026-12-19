@@ -529,6 +529,7 @@ const sync = (kp: string, ask?: (g: string, p: string) => Promise<boolean>) =>
   compareGroups(sessions.owner.fetch, {
     kp,
     owner,
+    checkProfile,
     ...(ask === undefined ? {} : { ask }),
   });
 
@@ -820,6 +821,94 @@ test.each([
     );
     expect(await reads()(kp)).toBe(403);
     expect(await entryOf(kp, "work")).toMatchObject({ individual: 0 });
+  },
+);
+
+// ---- from the security review of this branch
+
+test("a yes to a member addition not in effect grants nothing when the member's profile names another agent", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await memberAdd(
+    stoppingAt(sessions.owner.fetch, nth("PUT", "memory/work/.acl")()),
+    {
+      kp,
+      owner,
+      group: "team",
+      ...bob,
+    },
+  );
+  const done = await compareGroups(sessions.owner.fetch, {
+    kp,
+    owner,
+    ask: () => Promise.resolve(true),
+    checkProfile: (person) =>
+      Promise.resolve(
+        person === bob.person ? "default-agent-changed" : ("ok" as const),
+      ),
+  });
+  expect(done).toMatchObject({
+    stops: [{ group: "team", stop: { reason: "default-agent-changed" } }],
+    additionsNotInEffect: [
+      { group: "team", person: bob.person, topics: ["work"] },
+    ],
+  });
+  expect((await teamBlock(kp))?.includes(bob.person)).toBe(false);
+});
+
+test("kp share add --group checks the agents the group document names, also when the address book cannot be read", async () => {
+  const kp = await appFolder();
+  const gone = await sessions.owner.fetch(`${kp}owner/contacts.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  const checked: [string, string | null][] = [];
+  const refused = await shareAddGroup(sessions.owner.fetch, {
+    ...team(kp),
+    checkProfile: (person, agent) => {
+      checked.push([person, agent]);
+      return Promise.resolve("contact-profile-unreadable");
+    },
+  });
+  expect(refused).toMatchObject({
+    status: "stopped",
+    reason: "contact-profile-unreadable",
+  });
+  expect(checked).toEqual([[amelia.person, amelia.agent]]);
+  expect(await groupGrantsOf(kp)).toEqual([]);
+});
+
+test.each([
+  ["another contact's grant", "grant"],
+  ["another group member", "group"],
+  ["the owner", "owner"],
+] as const)(
+  "the replacement of a default agent by one that %s names is refused and writes nothing",
+  async (_, whose) => {
+    const kp = await appFolder();
+    if (whose === "grant")
+      expect(await bobReadsWork(kp)).toMatchObject({ status: "shared" });
+    if (whose === "group")
+      await memberAdd(sessions.owner.fetch, {
+        kp,
+        owner,
+        group: "team",
+        ...bob,
+      });
+    const refused = await replaceDefaultAgent(sessions.owner.fetch, {
+      kp,
+      owner,
+      handle: "amelia",
+      agent: whose === "owner" ? owner : bob.agent,
+    });
+    expect(refused).toMatchObject({
+      status: "stopped",
+      reason: "agent-of-another-grant",
+    });
+    const group = await readGroup(sessions.owner.fetch, kp, "team");
+    expect(group.status === "ok" && group.group.actsFor[amelia.agent]).toBe(
+      amelia.person,
+    );
   },
 );
 

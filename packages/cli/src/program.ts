@@ -2014,8 +2014,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .action(
       action(() =>
         asOwner(deps, (ctx) => {
-          const { ask } = groupQuestions(deps);
-          return syncCommand(ctx, ask === undefined ? {} : { ask });
+          const { ask, checkProfile } = groupQuestions(deps);
+          return syncCommand(ctx, {
+            ...(ask === undefined ? {} : { ask }),
+            ...(checkProfile === undefined ? {} : { checkProfile }),
+          });
         }),
       ),
     );

@@ -60,7 +60,11 @@ import {
   type SharedEntry,
 } from "./sharing.js";
 import { stopped } from "./stops.js";
-import { compareGroups, type GroupRunDone } from "./group-share.js";
+import {
+  compareGroups,
+  type GroupRunDone,
+  type ProfileCheck,
+} from "./group-share.js";
 import { listGroups, peopleOf } from "./groups.js";
 import {
   completeStopped,
@@ -897,6 +901,8 @@ export interface GroupRunOptions {
   exceptMembers?: { group: string; person: string }[];
   /** Asks about a member addition not in effect (a terminal). */
   ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
+  /** Checks a member's profile before a yes completes their addition. */
+  checkProfile?: ProfileCheck;
   /**
    * A command that only removes: a member addition not in effect is
    * reported and does not stop it (no question stops a removal).
