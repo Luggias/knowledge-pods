@@ -69,6 +69,9 @@ const classification = {
 };
 const lisbon = "We fly to Lisbon in May.";
 const approvals = "A deploy needs two approvals.";
+// A rule in a topic nobody reads: remember asks whether to adopt it
+// (task 3.4).
+const rule = "Always name the sources of a recipe.";
 
 // One fact without a topic, as a model answers that finds none: with a
 // new topic proposed for the trip, without one otherwise.
@@ -82,10 +85,10 @@ const classify: typeof fetch = (_input, init) => {
   const facts = [
     {
       content,
-      topic: null,
+      topic: content === rule ? "hobbies" : null,
       secondTopic: null,
       proposedTopic: content === lisbon ? "travel" : null,
-      memoryType: "semantic",
+      memoryType: content === rule ? "procedural" : "semantic",
       sensitivity: "low",
       confidence: 0.9,
       aboutOtherPerson: false,
@@ -458,5 +461,54 @@ test("a chat model that is not on this computer is named before the first messag
   expect(
     await page.locator(".msg.theirs .link-host").allTextContents(),
   ).toEqual([" (evil.example)", " (evil.example)"]);
+  await page.close();
+});
+
+test("the memory server's question appears in the chat, and the answer adopts the rule inside the call (task 3.4)", async () => {
+  const owners = await app(owner, [
+    { calls: [{ name: "remember", arguments: { content: rule } }] },
+    { reply: "Adopted." },
+  ]);
+  running.push(owners);
+  const page = await browser.newPage();
+  await page.goto(owners.server.url);
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.fill("Remember: always name the sources of a recipe.");
+  await field.press("Enter");
+
+  const card = page.getByRole("group", { name: "Question" });
+  await poll(() => card.count()).toBe(1);
+  const text = (await card.textContent()) ?? "";
+  expect(text).toContain("Your agent wants to store 1 item(s)");
+  expect(text).toContain(
+    "hobbies: no readers on the list of shared topics; becomes a rule for your agents",
+  );
+  expect(text).toContain(rule);
+  await card.getByRole("button", { name: "adopt as rule" }).click();
+  await poll(() =>
+    page.locator(".msg.theirs .bubble").last().textContent(),
+  ).toBe("Adopted.");
+
+  // In effect: in its topic, without a confirmation, and not released.
+  const session = await signedIn(owner.account);
+  try {
+    const listed = await session.fetch(`${owner.kp}memory/hobbies/`);
+    const files = (await listed.text()).match(/[0-9a-f-]{36}\.jsonld/g) ?? [];
+    const items = await Promise.all(
+      [...new Set(files)].map(async (file) => {
+        const got = await session.fetch(`${owner.kp}memory/hobbies/${file}`);
+        return (await got.json()) as Record<string, unknown>;
+      }),
+    );
+    const adopted = items.find((item) => item.content === rule);
+    expect(adopted).toMatchObject({
+      memoryType: "procedural",
+      topic: "hobbies",
+    });
+    expect(adopted).not.toHaveProperty("confirmation");
+    expect(adopted).not.toHaveProperty("releasedAt");
+  } finally {
+    await session.close();
+  }
   await page.close();
 });

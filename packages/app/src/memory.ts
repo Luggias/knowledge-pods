@@ -85,19 +85,22 @@ const unusable = (agent: string) =>
 /**
  * Connects as an MCP client that declares elicitation, and checks that
  * the tools are exactly remember, recall and promote. `ask` answers a
- * question of the memory server.
+ * question of the memory server; `gaveUp` is aborted when the memory
+ * server gives it up.
  */
 export async function connectMemoryServer(
   transport: Transport,
   agent: string,
-  ask: (question: Question) => Promise<ElicitResult>,
+  ask: (question: Question, gaveUp: AbortSignal) => Promise<ElicitResult>,
 ): Promise<MemoryConnection> {
   const client = new Client(
     { name: "knowledge-pods-app", version: "0.0.0" },
     { capabilities: { elicitation: {} } },
   );
-  client.setRequestHandler(ElicitRequestSchema, (request) =>
-    ask(request.params),
+  // The signal is aborted when the memory server cancels its request:
+  // it gave the question up (after 10 minutes, specification 1.4).
+  client.setRequestHandler(ElicitRequestSchema, (request, extra) =>
+    ask(request.params, extra.signal),
   );
   let open = true;
   client.onclose = () => {
