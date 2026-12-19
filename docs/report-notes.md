@@ -1179,20 +1179,23 @@ levels, worked out in ADR-0006:
   only the creator holds the account's credentials, items stay when a
   member leaves, members replace and withdraw only their own items,
   contradicting items both stay, only owners delete for good. Lukas
-  gave two answers on three points the same day (an admin level now or
-  owners only; whether a personal Pod may share with a shared group;
-  the term for the levels); the ADRs keep both versions as options
-  until he settles them. The clean admin level, worth a sentence:
-  admins write only group documents that the server reads through
-  `acl:agentGroup`, under ADR-0003's condition. Not taken by
+  gave two answers on three points the same day, in selection dialogs
+  and in a voice call, and settled them for the call: owners only, no
+  admin level; a personal Pod may share with a shared group, the owner
+  asked before each new member reads; the German term
+  "Verwaltungsrecht". The dialog answers stay as considered options.
+  The clean admin level, the recommended later step, worth a
+  sentence: admins write only group documents that the server reads
+  through `acl:agentGroup`, under ADR-0003's condition. Not taken by
   Lukas: shared credentials among owners, removing a leaving member's
-  items, any member replacing any item. Weighed and not recommended,
-  still open with the admin question: a project agent holding
+  items, any member replacing any item. Weighed and not recommended
+  for the later admin level: a project agent holding
   `acl:Control` alone (a hidden super owner), ACP (no narrower right
   on Community Solid Server 7.3.0), groups as admins; the server's own
   record of Pod owners can back the owner level on that server only.
   Limits: any owner can remove the others, except the owners the
-  Pod's account lists on Community Solid Server; authorship of an item is self-asserted;
+  Pod's account lists on Community Solid Server; authorship of an
+  item is self-asserted;
   a removal from an organisation's group lags until each Project Pod's
   owner tool runs; the creator's credentials give a power the other
   owners lack.

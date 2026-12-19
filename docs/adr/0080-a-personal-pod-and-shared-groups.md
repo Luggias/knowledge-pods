@@ -1,5 +1,5 @@
 ---
-summary: Whether a personal Pod may give a topic to a shared group of an organisation Pod is open; if it may, the members are written out, a new member reads only after the owner confirms in a review on the next run, and a removal waits for the owner's next run; otherwise the owner keeps a personal group with the same people; would amend ADR-0003.
+summary: A personal Pod may give a topic to a shared group of an organisation Pod; its members are written out, a new member reads only after the owner confirms in a review on the next run, and how a removal reaches the personal Pod is open; amends ADR-0003, ADR-0006, ADR-0042 and ADR-0044.
 read_when:
   - Sharing a topic of a personal Pod with a group the owner does not manage.
   - Changing the review before the first reader, or the list of shared topics, for groups.
@@ -69,13 +69,10 @@ personal Pod:
 
 ## Decision outcome
 
-Q1 is not decided (Open points). Q2 is decided for the case that Q1
-allows it: Option 1, the owner is asked. The maintainer Lukas
-Kapferer chose this on 2026-12-19. Q3 is open. The rules below are
-written for Q1, Option 2, and any of Q3, Options 1 to 3.
-
-If a personal Pod may share with a shared group (Q1, Option 2), these
-rules hold:
+Chosen: a personal Pod may share with a shared group, its members
+written out (Q1, Option 2), and the owner is asked before a new member
+reads (Q2, Option 1). The maintainer Lukas Kapferer chose these on
+2026-12-19. Q3 is open (Open points).
 
 - An owner may give a topic to a group of an organisation Pod as a
   reader, next to personal groups and individual people, once that
@@ -105,11 +102,7 @@ rules hold:
   not name it (ADR-0044). A person who reads only through it is not
   counted among the individual people.
 
-If a personal Pod may not (Q1, Option 1), ADR-0003 stays as it is.
-
 ### Consequences
-
-Under Q1, Option 2:
 
 - Good: an owner shares with "the team" as the team is managed, and
   does not keep its list by hand.
@@ -128,22 +121,13 @@ Under Q1, Option 2:
 - Bad: one more trigger for the review before the first reader, and
   one confirmation per new member and topic.
 
-Under Q1, Option 1:
-
-- Good: ADR-0003 stays; only the owner changes who reads personal
-  memory, and no other person learns from the owner's tool who is in a
-  group.
-- Bad: the owner's personal group does not follow the team; a person
-  who leaves the team keeps reading until the owner removes them, and
-  the owner has to notice it.
-
 ### Limits
 
-- Under Q1, Option 2, if the group's owners withdraw the owner's
+- If the group's owners withdraw the owner's
   `acl:Read` on the group document, the owner tool no longer sees
   removals, and removed members keep reading the topic without notice
   (Open points).
-- Under Q1, Option 2, the owner trusts the group's owners to list the
+- The owner trusts the group's owners to list the
   right WebIDs for each member: the review shows a new WebID, not
   whether it really belongs to the person it is listed for.
 
@@ -156,12 +140,8 @@ Under Q1, Option 1:
 
 ### Open points
 
-- Q1: whether a personal Pod may give a topic to a shared group at
-  all. Recommended: No (Option 1), because the owner then decides
-  every reader of personal memory and no removal waits for a run the
-  owner may never start (#36).
 - Q3: how a removal from a shared group reaches the personal Pod.
-  Recommended, if Q1 allows it: Option 1 now, Option 4 as the later
+  Recommended: Option 1 now, Option 4 as the later
   step. Option 2 would let the owner's agents read the group document,
   so it would also amend ADR-0044 ("never members") and ADR-0079's
   rule on who reads a group document (#36).
@@ -189,10 +169,14 @@ Under Q1, Option 1:
 
 - Good: ADR-0003 stays as it is: the owner decides every reader of
   their own memory, and nobody else's change of a group widens it.
+- Good: no other person learns from the owner's tool who is in a
+  group.
 - Bad: an owner who wants "my project team" keeps a copy by hand, and
-  the copy does not follow the team.
+  the copy does not follow the team: a person who leaves the team
+  keeps reading until the owner removes them, and the owner has to
+  notice it.
 
-### Q1, Option 2: written out, following the shared group
+### Q1, Option 2: written out, following the shared group (chosen)
 
 - Good: an owner shares with "the team" as the team is managed.
 - Bad: the owners of the shared group co-decide who reads the owner's
@@ -266,7 +250,7 @@ Under Q1, Option 1:
 
 ## Amended rules
 
-If accepted with Q1, Option 2, this ADR amends ADR-0003, ADR-0006,
+On acceptance this ADR amends ADR-0003, ADR-0006,
 ADR-0042 and ADR-0044. It replaces these rules:
 
 - ADR-0003: "An ACL refers only to group documents in the owner's own
@@ -292,8 +276,6 @@ ADR-0042 and ADR-0044. It replaces these rules:
 With Q3, Option 2 it also amends ADR-0044 ("the owner's agents learn
 group names, never members") and ADR-0079 (who reads a group
 document).
-
-With Q1, Option 1 it amends nothing.
 
 ## Links
 

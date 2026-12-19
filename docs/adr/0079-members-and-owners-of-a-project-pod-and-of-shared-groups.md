@@ -1,5 +1,5 @@
 ---
-summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; whether an admin level exists now, and what the levels are called, is open; an admin level built on acl:agentGroup is the recommended later step; amends ADR-0001, ADR-0003, ADR-0006 and ADR-0042.
+summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; there is no admin level now; the German term for the levels is "Verwaltungsrecht", the English one is open; an admin level built on acl:agentGroup is the recommended later step; amends ADR-0001, ADR-0003, ADR-0006 and ADR-0042.
 read_when:
   - Designing the Project Pod, its members or who manages it (stage 2 of ADR-0001).
   - Designing shared groups, an organisation Pod, or a group that more than one person manages.
@@ -135,18 +135,21 @@ of the design now (#23):
 Chosen: shared groups in organisation Pods (Q5, Option 2) and in the
 Project Pod as well (Q6, Option 1); an addition needs a yes of the
 Project Pod (Q7, Option 1); a removal is carried over by the Project
-Pod's next run (Q8, Option 1); no group agent now (Q9, Option 1).
-The maintainer Lukas Kapferer chose these on 2026-12-19. Q1 and Q2
-are not decided (Open points); Q3 and Q4 matter only if Q2 keeps an
-admin level, and Q3 has a recommendation for the later step below.
+Pod's next run (Q8, Option 1); no group agent now (Q9, Option 1);
+owners only, no admin level (Q2, Option 3); the German term
+"Verwaltungsrecht" (Q1, Option 3, in German). The maintainer Lukas
+Kapferer chose these on 2026-12-19. The English term is open (Open
+points). Q3 and Q4 apply to the admin level of the later step below,
+for which Q3 has a recommendation.
 
 Members:
 
 - A Project Pod has members. A member is a shared group or an
   individual person; individual people are always possible next to
   groups.
-- Every member has one level: owner, contributor or reader, and admin
-  if Q2 keeps it.
+- Every member has one level: owner, contributor or reader. There is
+  no admin level: everyone who manages a Project Pod or a shared group
+  is an owner.
   - Owner: appoints and removes owners, adds and removes members and
     sets their levels, creates and removes the Project Pod's own
     shared groups and manages their members. A Project Pod has one or
@@ -155,7 +158,7 @@ Members:
   - Contributor: reads the memory of the Project Pod and adds items to
     it.
   - Reader: reads the memory of the Project Pod.
-- Owner (and admin, if it exists) is held by individual people only. A
+- Owner is held by individual people only. A
   shared group is a contributor or a reader; it is never an owner.
 - A person who is a member individually and through a group, or
   through two groups, holds the highest of these levels.
@@ -289,9 +292,9 @@ Shared groups:
 
 ### Later steps
 
-An admin level that the Solid server enforces. Condition and
-recommendation, for the case that Q2 does not keep an admin level now
-or keeps it with Option A:
+An admin level that the Solid server enforces: a manager who adds and
+removes members but cannot remove an owner (Q2, Option 1). Condition
+and recommendation:
 
 - Recommended: Option C. Admins hold `acl:Write` on the group
   documents they manage and no `acl:Control`; the ACLs refer to the
@@ -336,15 +339,10 @@ running is available to the team (#23).
 
 ### Open points
 
-- Q1, what the levels are called. Recommended: "membership level"
-  (German "Mitgliedsstufe"), since it fits every level; "management
-  right" fits owners only, as readers and contributors manage nothing
-  (#36).
-- Q2, whether an admin level exists now: four levels with admins
-  holding `acl:Control` only where they manage members and their limit
-  a rule of the owner tool (Q2, Option 1; Q3, Option A; Q4, Option 1),
-  or owners only (Q2, Option 3) with the admin level as the later step
-  above (#36).
+- Q1, the English term for the levels in the repository. Recommended:
+  "membership level", since it fits every level; "management right",
+  the literal English of "Verwaltungsrecht", fits owners only, as
+  readers and contributors manage nothing (#36).
 - Whether the members of a Project Pod or of a shared group may read
   its member list, or only its owners (#36).
 - What a no to an addition through an organisation's group means: an
@@ -391,7 +389,7 @@ running is available to the team (#23).
 - Good: short and familiar.
 - Bad: suggests a WAC mode; an owner's level is more than access.
 
-### Q1, term: "management right"
+### Q1, term: "management right" (German "Verwaltungsrecht", chosen in German)
 
 - Good: names what an owner holds.
 - Bad: fits owners (and admins) only; a reader or a contributor
@@ -428,7 +426,7 @@ running is available to the team (#23).
   group the admins themselves change; a loop of delegation that is
   hard to show and to check.
 
-### Q2, Option 3: owners only
+### Q2, Option 3: owners only (chosen)
 
 - Good: WAC expresses it: every manager holds `acl:Control`, and Q3
   does not arise; works on every server.
