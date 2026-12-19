@@ -472,7 +472,10 @@ can finish what a stopped one began and the entry can be counted.
   it, any run that finds a grant `removing` goes on from step 2,
   without asking (ADR-0009), whatever step the removal reached. No run
   lowers an entry for a reader it did not itself just take out of the
-  ACL (ADR-0044, invariant 1).
+  ACL (ADR-0044, invariant 1), except a person it leaves out because a
+  named group's document and block both name them, who still reads
+  through that group (the proposed ADR-0078; "How an entry is kept,
+  for groups").
 - **An agent that cannot be checked.** When the check of
   specification 1.3 cannot be run for an agent in the block for
   individual grants, because its agent document cannot be read, the
@@ -651,8 +654,11 @@ finished as an individual one is.
   <group>`). Refused, writing nothing, when neither a group document,
   nor a grant, nor a block has that identifier (`group-unknown`), when
   the group is invalid, its document missing included (`group-invalid`),
-  and when the group's grant of the topic is `removing`
-  (`removal-not-finished`). When the group's grant of the topic is
+  when the group's grant of the topic is `removing`
+  (`removal-not-finished`), and when a member's profile names another
+  default agent not yet confirmed (`default-agent-changed`) or cannot
+  be read (`contact-profile-unreadable`), since such a contact gets
+  nothing new ("A changed default agent"). When the group's grant of the topic is
   already `granted`, it writes nothing and says so ("team already reads
   food", exit 0): the comparison of every run keeps its block in line
   with the group document.
@@ -738,7 +744,9 @@ finished as an individual one is.
 - **Adding a member** (`kp group member add`). Refused, writing
   nothing, for an invalid group (`group-invalid`), for a contact the
   address book does not hold (`contact-unknown`) or with no confirmed
-  default agent (`no-default-agent`), and with `--role`
+  default agent (`no-default-agent`), whose profile names another
+  default agent not yet confirmed (`default-agent-changed`) or cannot
+  be read (`contact-profile-unreadable`), and with `--role`
   (`role-agents-later`). Before step 1 the command says how many
   released items the person will read, in which topics, and offers the
   list (ADR-0014). (1) The group document gets the person's
@@ -1124,11 +1132,11 @@ content. Examples:
 | `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
 | The sharing record or the list of shared topics changed three times while a run wrote it | `shared-list-busy` | "The sharing record or the list of shared topics kept changing; run the command again." The run stops at the step it reached; running it again goes on from there | 1 |
 | `kp share add --role`, `kp group member add --role` | `role-agents-later` | "Sharing with a role agent comes after the prototype; use --every-role." | 1 |
-| A contact's profile names another default agent than the address book | `default-agent-changed` | A report, not an error: "amelia's profile names another default agent; it gets nothing until you confirm it with `kp contact add`; removing the old one is preselected." Only a command that would grant that contact something new stops, with exit 1 | 0, or 1 for a new grant |
+| A contact's profile names another default agent than the address book (for `kp share add --group` and `kp group member add`, a refusal, writing nothing) | `default-agent-changed` | A report, not an error: "amelia's profile names another default agent; it gets nothing until you confirm it with `kp contact add`; removing the old one is preselected." Only a command that would grant that contact something new stops, with exit 1 | 0, or 1 for a new grant |
 | A topic's ACL grants a mode to someone the sharing record holds no grant for, the owner and the owner's agents aside (or to a class, a foreign group, an origin) | `readers-not-known` | A report: names the topic, and that the question now says "shared, readers not known" | 0 |
 | A grant `granted` that lacks the default agent the address book names, or names that agent while its ACL does not grant it | `replacement-unfinished` | A report: "amelia's new default agent is not in effect in 2 topics; run `kp contact add` with `--confirm-default-agent`." | 0 |
 | `kp share add --contact` or `kp group member add` for a contact whose default agent was removed and none confirmed since | `no-default-agent` | "amelia has no confirmed default agent; confirm one with `kp contact add --confirm-default-agent`." | 1 |
-| A contact's profile cannot be read | `contact-profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
+| A contact's profile cannot be read (for `kp share add --group` and `kp group member add`, a refusal, writing nothing) | `contact-profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
 | `kp contact add`: the contact's profile cannot be read as Turtle, or answers with a redirect, too slowly or too much | `contact-profile-unreadable` | "The profile cannot be read as Turtle at that address." Nothing is entered | 1 |
 | `kp contact add`: the profile names no default agent | `no-default-agent` | "The profile names no default agent; the person creates one with `kp agent add --default`." | 1 |
 | `kp contact add`: the profile names more than one default agent, or one whose address is not accepted (Open points) | `default-agent-unclear` | "The profile names more than one default agent, or one whose address is not accepted; nothing is guessed." | 1 |
@@ -1247,7 +1255,9 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   taken: a mark "renamed from" in the group document until the rename
   is done, which only made sense without ADR-0078).
 - **Assumption** (agent, #139; Lukas, 2026-12-19, to confirm at the
-  merge): the codes `group-name-invalid`, `group-exists`,
+  merge): the refusal of `kp share add --group` and `kp group member add` for a
+  member with a changed default agent or a profile that cannot be read;
+  the codes `group-name-invalid`, `group-exists`,
   `group-unknown`, `group-invalid`, `group-has-topics` and
   `rename-grant-unfinished` and their messages; the numbered steps of
   "Sharing a topic with a group", "Taking a group away", "Adding a

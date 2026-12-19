@@ -167,8 +167,17 @@ of membership (ADR-0009). And it replaces the rule:
 > again.
 
 It now reads as this ADR states the entry, with "no addition or
-removal gives it a number again" kept for "readers not known". Every
-other rule of ADR-0054, ADR-0077's amendments included, stays as
+removal gives it a number again" kept for "readers not known". It
+also replaces, in the same section, the sentence:
+
+> no run lowers an entry for a reader it did not itself just take out
+> of the ACL (ADR-0044, invariant 1).
+
+It now reads: no run lowers an entry for a reader it did not itself
+just take out of the ACL, except a person it leaves out of the count
+because a named group's document and block both name them, who still
+reads through that group (ADR-0044, invariant 1). Every other rule of
+ADR-0054, ADR-0077's amendments included, stays as
 decided.
 
 Amendment of ADR-0057. This ADR replaces, under "Decision outcome", the
