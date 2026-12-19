@@ -32,6 +32,7 @@ what the system does about each.
 | Classification is an estimate: topic, sensitivity and confidence come from an LLM | Rule by topic is the hard rule, the estimates only add triggers; invalid output holds the item back | ADR-0014, ADR-0013 |
 | No joint decision in WAC: every member holding control of the Project Pod can remove the others | Named; mitigations not decided | ADR-0001, #36 |
 | Whoever hosts the Project Pod controls the infrastructure | Named, with the argument why it is still decentralized | ADR-0001 |
+| An admin of a Project Pod holds `acl:Control` on the memory containers and can, with another Solid client, lock an owner out of one; a removal from an organisation's group lags until each Project Pod's owner tool runs | Admins hold no `acl:Control` where the levels stand; the owner tool reports a lost ACL; `acl:agentGroup` as a later step (proposed) | ADR-0078, #36 |
 | The cap per `recall` on the items of all Pods of others ends at the first item that does not fit it: that item and every later one of every Pod is omitted, short ones that would still fit included | The Pods take turns under the cap, so one Pod cannot use it up before the others had their first turns; what is cut off is counted as `omitted` | Specification 1.4 (#220), Amelia's review of #223 |
 | Once one Pod of others is above its part of `returnAllUpTo`, `limit` holds for every Pod: a contact that adds one item can cut another contact's items from all of them to its turns of `limit`, for example from 15 to 10 with the defaults | The Pods take equal turns under `limit`, and whether a Pod is searched depends only on its own number of items; an equal part of `limit` per Pod was rejected for the places it loses to rounding | Specification 1.4 (#220), fifth agent review of #223 |
 | An owner reads from at most 20 contacts: a source list with more is unusable as a whole, and one `recall` may still read 20 Pods of up to 10,000,000 bytes each, about 200 MB, all at once | No contact drops out because of where it stands in the list; fewer Pods read at once was weighed and not taken | Specifications 1.2 and 1.4 (#97), Amelia's review of #223 |
@@ -1159,6 +1160,30 @@ levels, worked out in ADR-0006:
   and the answers protect only while the ACL does not grant the
   contact; a stop at the write of the answers records nothing; the app
   does not show the look yet (#272).
+- Members and membership levels of a Project Pod (ADR-0078, proposed
+  2026-12-19, #36): Lukas asked (2026-12-19) that a Project Pod belong
+  to no single group but have members of its own, shared groups and
+  individual people, with several owners and several admins, for the
+  Project Pod and for shared groups. The point worth a paragraph in
+  the report: WAC has four modes, and whoever may change an ACL holds
+  `acl:Control` and can remove an owner; "may add members, may not
+  remove an owner" cannot be said in WAC. Lukas chose four membership
+  levels (owner, admin, contributor, reader; managers are people,
+  never groups), admins holding `acl:Control` only where they manage
+  members and their limit there a rule of the owner tool,
+  `acl:agentGroup` as the later step under ADR-0003's condition, shared
+  groups in organisation Pods and in the Project Pod, an addition to an
+  organisation's group given access only after the Project Pod's yes
+  (as ADR-0042), a removal carried over by the Project Pod's next run,
+  and no shared groups in a personal Pod. Weighed and rejected: a
+  project agent that alone holds `acl:Control` (#23; whoever runs it is
+  a hidden super owner), a Solid server extension now, the server's own
+  record of Pod owners (Community Solid Server only; only the creating
+  account changes it), groups as admins, no admin level, and following
+  shared groups from a personal Pod. Limits: an admin with another
+  client can lock an owner out of a memory container; a removal from
+  an organisation's group lags until each Project Pod's owner tool
+  runs; the last owner rule is the owner tool's.
 
 ## Rejected alternatives worth a sentence
 
