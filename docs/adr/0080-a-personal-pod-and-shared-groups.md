@@ -71,7 +71,8 @@ personal Pod:
 
 Q1 is not decided (Open points). Q2 is decided for the case that Q1
 allows it: Option 1, the owner is asked. The maintainer Lukas
-Kapferer chose this on 2026-12-19. Q3 is open.
+Kapferer chose this on 2026-12-19. Q3 is open. The rules below are
+written for Q1, Option 2, and any of Q3, Options 1 to 3.
 
 If a personal Pod may share with a shared group (Q1, Option 2), these
 rules hold:
@@ -138,6 +139,10 @@ Under Q1, Option 1:
 
 ### Limits
 
+- Under Q1, Option 2, if the group's owners withdraw the owner's
+  `acl:Read` on the group document, the owner tool no longer sees
+  removals, and removed members keep reading the topic without notice
+  (Open points).
 - Under Q1, Option 2, the owner trusts the group's owners to list the
   right WebIDs for each member: the review shows a new WebID, not
   whether it really belongs to the person it is listed for.
@@ -165,6 +170,9 @@ Under Q1, Option 1:
   one grant per topic and group (ADR-0078, proposed, branch
   docs/personal-groups-spec); how a single new member of a shared
   group is held next to it is open (#139).
+- What the owner tool does when it cannot read a shared group it has
+  written out: report it on every run, offer to remove the group's
+  block, or remove it (#139).
 - What a no to a new member means: the owner cannot take the person
   out of the shared group, as ADR-0042 does for a personal group, so
   the owner tool would ask again on every run; whether it records the
@@ -226,7 +234,13 @@ Under Q1, Option 1:
   usually soon; the memory server already reads the owner's documents.
 - Bad: a soft guardrail: it asks the owner to act and removes nothing
   itself, since agents hold no `acl:Control` (ADR-0005). The memory
-  server would need `acl:Read` on the group document.
+  server would need `acl:Read` on the group document, granted by the
+  group's owners to the owner's agents.
+- Bad: the owner's agents would then learn the group's members,
+  against ADR-0044 ("the owner's agents learn group names, never
+  members"); their context can reach a model provider. A narrower form
+  keeps only the document's version, stored by the owner tool, for the
+  memory server to compare; it still needs that read access.
 
 ### Q3, Option 3: a notice through the inbox
 
@@ -250,8 +264,8 @@ Under Q1, Option 1:
 
 ## Amended rules
 
-If accepted with Q1, Option 2, this ADR amends ADR-0003, ADR-0006 and
-ADR-0042. It replaces these rules:
+If accepted with Q1, Option 2, this ADR amends ADR-0003, ADR-0006,
+ADR-0042 and ADR-0044. It replaces these rules:
 
 - ADR-0003: "An ACL refers only to group documents in the owner's own
   Pod." (as ADR-0079 words it for a personal Pod). Now: an ACL of a
@@ -263,9 +277,15 @@ ADR-0042. It replaces these rules:
   the role view the person showed to the owner". Now: for a member of
   a shared group the owner tool enters the WebIDs the group document
   lists; the owner chooses nothing per member.
-- ADR-0042, which takes a no to an addition back by changing the group
-  document: for a shared group the owner cannot change it; what a no
-  means is an open point above.
+- ADR-0042: "On no it is taken back: the owner tool removes the
+  addition from the group document, so that the desired state and the
+  ACLs agree again." Now, for a shared group: the owner cannot change
+  the group document; what a no means is an open point above.
+- ADR-0044: "the groups that read the topic, by the names the owner
+  gave them" and "names are unique among the owner's groups". Now: a
+  shared group is named by its own name and its organisation Pod, a
+  name the owner did not give and that need not be unique; how two are
+  told apart is an open point above.
 
 With Q1, Option 1 it amends nothing.
 

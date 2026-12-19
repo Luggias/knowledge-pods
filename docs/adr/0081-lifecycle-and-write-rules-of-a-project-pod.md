@@ -93,8 +93,9 @@ Lifecycle:
 
 Write rules:
 
-- The author of an item is the person whose agent or own WebID wrote
-  it (ADR-0011, ADR-0030).
+- The author of an item, for these rules, is the person whose agent or
+  own WebID wrote it; the item itself names the agent (ADR-0011,
+  ADR-0030).
 - A member replaces only their own items (ADR-0016). A `supersedes`
   link in an item of one person to an item of another person has no
   effect. A member who knows that someone else's fact changed adds a
@@ -141,11 +142,13 @@ Write rules:
 - The creator, holding the credentials of the Project Pod's account,
   can act outside every rule of ADR-0079 and this ADR, for example
   change the Pod's owners on the server or delete every item and
-  container. On Community Solid Server the creating WebID is recorded
-  as the Pod's owner and always gets `acl:Control` back, so the other
-  owners cannot remove the creator. The other
-  owners cannot take that away. Shared credentials among the owners
-  were rejected because they are less secure (see Q2, Option 2).
+  container. On Community Solid Server that account keeps the Pod's
+  list of owners on the server, by default the WebID made with the
+  Pod, the Project Pod's own (ADR-0001), and can change it; every
+  listed owner always gets `acl:Control` back, and whoever holds the
+  account can sign in as the Project Pod's WebID. The other owners
+  cannot take that away. Shared credentials among the owners were
+  rejected because they are less secure (see Q2, Option 2).
 - "The newer first" orders by the date an item carries, which comes
   from the author's machine and is not reliably comparable across
   members (ADR-0001, #10).

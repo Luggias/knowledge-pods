@@ -1,5 +1,5 @@
 ---
-summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; whether an admin level exists now, and what the levels are called, is open; an admin level built on acl:agentGroup is the later step; amends ADR-0001 and ADR-0003.
+summary: A Project Pod has members of its own, shared groups and individual people; several owners, always people, hold acl:Control and the last cannot leave; contributors read and append, readers read; shared groups live in organisation Pods, reused by several Project Pods, and in the Project Pod itself; an addition to an organisation's group needs a Project Pod owner's yes, a removal is carried over on the next run; whether an admin level exists now, and what the levels are called, is open; an admin level built on acl:agentGroup is the later step; amends ADR-0001, ADR-0003, ADR-0006 and ADR-0042.
 read_when:
   - Designing the Project Pod, its members or who manages it (stage 2 of ADR-0001).
   - Designing shared groups, an organisation Pod, or a group that more than one person manages.
@@ -168,14 +168,21 @@ Rights in the Project Pod:
   inherited), never `acl:Write`. Readers get `acl:Read` only.
 - Owners hold the rights of a contributor and `acl:Control` on the
   whole Project Pod: its root, every memory container and its own
-  shared groups. How the owner tool obtains `acl:Write` for a delete
-  for good (ADR-0081) is the specification's.
+  shared groups. Whether they also hold `acl:Write`, which a delete
+  for good needs (ADR-0081), permanently or only for a delete, is open.
 - Owners manage through the owner tool, signed in as themselves
   (ADR-0009). Only a person's own WebID is entered where a level
-  manages, never an agent (ADR-0005). An individual contributor or
-  reader is entered as ADR-0006 says: the person's WebID and the agent
-  of every role or of one role. A shared group's members are entered
-  with the WebIDs its group document lists for them.
+  manages, never an agent (ADR-0005). For reading and adding, an
+  owner, an individual contributor and an individual reader are each
+  entered as ADR-0006 says: the person's WebID and the agent of every
+  role or of one role; for `acl:Control` only the owner's own WebID is
+  entered. A shared group's members are entered with the WebIDs its
+  group document lists for them; the group's owners chose those, as
+  ADR-0006 says, when they added the member (Amended rules).
+- The last owner rule rests on conditional writes (ADR-0009): the owner
+  tool removes an owner only by a write of the root ACL conditional on
+  the version in which it counted more than one owner, so two owners
+  who remove each other at once cannot both succeed.
 - The ACLs of the Project Pod are the record of its individual members
   and their levels, as the ACL of a topic is for individual readers
   (ADR-0003, ADR-0009); group blocks refer to their group documents.
@@ -187,7 +194,9 @@ Shared groups:
 - A shared group lives in an organisation Pod or in the Project Pod.
   An organisation Pod is a Pod of its own that holds shared groups and
   no memory. Its owners, several, people only, the last unable to
-  leave, create and remove its groups.
+  leave, create and remove its groups. Since they hold `acl:Control`
+  on the organisation Pod, they can read and change every group's
+  document in it.
 - A group of an organisation Pod has owners of its own, with the same
   meaning for that group: they appoint its owners and add and remove
   its members. A group of the Project Pod is managed by the Project
@@ -197,8 +206,9 @@ Shared groups:
 - A group of an organisation Pod is a member of a Project Pod only
   once its owners granted the owners of that Project Pod `acl:Read` on
   its group document, so that their owner tool can write its members
-  out. A group document is readable by the group's owners and by the
-  people they granted it to, and by nobody else.
+  out. A group document is readable by the group's owners, by the
+  organisation Pod's owners, and by the people they granted it to, and
+  by nobody else.
 - A new WebID in a shared group's document, for a new member or a new
   agent of a member, counts as an addition.
 - Members of a shared group are written out as `acl:agent` lines into
@@ -251,9 +261,10 @@ Shared groups:
 
 - WAC has no joint decision (ADR-0001). Several owners can each act
   alone; no change waits for a second owner. Any owner can remove
-  every other owner from the ACLs. On Community Solid Server the Pod's
-  creator is an exception: the server records the creating WebID as
-  the Pod's owner and always gives it `acl:Control` back (ADR-0081).
+  every other owner from the ACLs. On Community Solid Server the
+  account that created the Pod keeps a list of owners on the server,
+  by default the WebID made with the Pod, and can change it; every
+  listed owner always gets `acl:Control` back (ADR-0081).
 - The rule that the last owner cannot leave is enforced by the owner
   tool, not by the Solid server.
 - The owners of an organisation Pod decide which people stand in a
@@ -283,14 +294,17 @@ or keeps it with Option A:
   document from its own storage, whatever its ACL says, and passes
   ADR-0003's test. For a group of an organisation Pod on the same
   server the server reads a document of another Pod from its own
-  storage, and only when the ACL's own Pod may read that document
-  under its ACL; otherwise anyone with a Pod on the server could point
+  storage, and only when the WebIDs that hold `acl:Control` on the
+  referring ACL may read that document under its ACL; otherwise anyone with a Pod on the server could point
   `acl:agentGroup` at a private group and learn its members from the
   answers. Across two servers it would need credentials of its own,
   which no server we know has, so such groups stay written out. The
   same server behaviour lets personal groups switch (ADR-0003, Later
   steps). The addition rule (Q7) then needs a form of its own, since a
-  group the server reads gives access as soon as it changes.
+  group the server reads gives access as soon as it changes. Adding or
+  removing a whole group, or an individual person, still changes an
+  ACL, so it stays with owners unless each level keeps a group
+  document of its own for individual members.
 - Not recommended: Option B, a project agent that alone holds
   `acl:Control` (the group agent of #23, Q9). It needs a shared server
   that is always running whenever members change, and whoever runs it
@@ -334,6 +348,8 @@ running is available to the team (#23).
   block, or ask the group's owners for a grant (#36).
 - Whether ADR-0042's question applies when one owner's tool completes
   an addition another owner began (#36).
+- Whether owners hold `acl:Write` permanently or only for a delete for
+  good (#36).
 - Where a Project Pod keeps a stopped change of a member or a group,
   next to its ACLs; for a personal Pod the sharing record does it
   (ADR-0054; groups: ADR-0078, proposed, branch
@@ -457,6 +473,9 @@ running is available to the team (#23).
 - Bad: the server reads the group document on every check (ADR-0003).
 - Bad: a group in an organisation Pod on another server cannot be read
   this way at all.
+- Bad: an admin without `acl:Control` cannot add or remove a whole
+  group or an individual person, since that changes an ACL and WAC has
+  no nested groups; only members of existing groups.
 
 ### Q3, Option D: owners are the Pod's owners on the server
 
@@ -593,8 +612,8 @@ generated from").
 
 ## Amended rules
 
-On acceptance this ADR amends ADR-0001 and ADR-0003. It replaces these
-rules:
+On acceptance this ADR amends ADR-0001, ADR-0003, ADR-0006 and
+ADR-0042. It replaces these rules:
 
 - ADR-0001: "The team gets `acl:Read` on the memory containers of the
   Project Pod, inherited by the items (`acl:default`), and
@@ -611,14 +630,29 @@ rules:
   or of an organisation Pod (Shared groups).
 - ADR-0003, of the group document: "It is readable by the owner and by
   nobody else." Now: this holds for a personal group; a shared group's
-  document is readable by its owners and by the people they granted it
-  to (Shared groups).
+  document is readable by its owners, the organisation Pod's owners and
+  the people they granted it to (Shared groups).
+- ADR-0001: "There is one such Pod per team, not one service for all
+  teams." Now: there is one such Pod per project, hosted where its
+  owners choose, not one service for all teams.
+- ADR-0006: "For every person the owner chooses, with nothing
+  preselected, between two ways of sharing". Now, for a member of a
+  shared group in a Project Pod: the group's owners made that choice
+  when they added the member, and the Project Pod enters the WebIDs
+  the group document lists.
+- ADR-0042: "On no it is taken back: the owner tool removes the
+  addition from the group document, so that the desired state and the
+  ACLs agree again." Now, for a group of an organisation Pod: an owner
+  of the Project Pod cannot change the group document; what a no means
+  is an open point.
 
 ## Links
 
-- Amends ADR-0001 (the team's rights and who holds `acl:Control` in
-  the Project Pod) and ADR-0003 (which group documents an ACL refers
-  to, and who reads a group document)
+- Amends ADR-0001 (the team's rights, who holds `acl:Control` in the
+  Project Pod, one Pod per team), ADR-0003 (which group documents an
+  ACL refers to, and who reads a group document), ADR-0006 (who chooses
+  the agents of a shared group's member) and ADR-0042 (taking a no
+  back)
 - ADR-0080 (a personal Pod shares with a shared group), ADR-0081
   (lifecycle and write rules of the Project Pod)
 - ADR-0005 (no agent holds `acl:Control`; roles), ADR-0006 (who is
