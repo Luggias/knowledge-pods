@@ -24,7 +24,11 @@ ADR-0054 (a sharing record for individual grants), all accepted; and
 ADR-0055 (the Pods of others in a source list), accepted 2026-12-05;
 and ADR-0077 (a second look owed, `kp:secondLookOwed`,
 `kp:keepPrivate`), accepted 2026-12-19. Proposed, not accepted:
-ADR-0073 (the handle in the source list, `kp:sourceHandle`).
+ADR-0073 (the handle in the source list, `kp:sourceHandle`), and
+ADR-0078 (group grants in the sharing record, `kp:group`, and the
+entries of the list of shared topics written from the record). Every
+sentence that rests on ADR-0078 names it and holds only once it is
+accepted.
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -89,6 +93,25 @@ are specification 1.3.
 - **Group identifier:** the same characters; the file name of the
   group document without `.ttl`. It lies in `owner/`, which only the
   owner can list, so it may be readable (`family`).
+- **Group name** (ADR-0044; the exact rules: #139): the owner tool
+  takes the name as typed and stores it in this form: white space
+  (the Unicode property `White_Space`) removed at both ends, each run
+  of white space inside replaced by one space (U+0020), then
+  normalised to NFC; case stays as typed. It refuses a name that is
+  empty after that (`group-name-empty`), longer than 100 characters
+  (code points), or holding a control, format or separator character
+  other than that space (general categories `Cc`, `Cf`, `Zl`, `Zp`),
+  a surrogate, a private-use or unassigned code point, or the quotation
+  mark `"` (U+0022), which the question uses to quote names
+  (specification 1.4) (`group-name-invalid`). Two names are the same
+  when their stored forms match caselessly and canonically (Unicode
+  Standard, section 3.13, D145: `NFD(toCasefold(NFD(x)))` equal, with
+  full case folding, statuses C and F of `CaseFolding.txt`), so
+  `Team`, `team`, `TEAM` and a decomposed `Café` and a precomposed
+  `café` are one name. A name is unique among the owner's groups under
+  this comparison (ADR-0044). **Assumption** (agent, #139; Lukas,
+  2026-12-19, to confirm at the merge): the collapsing of white space,
+  the 100 characters, the refused characters and the refused `"`.
 - **Derived name:** the SHA-256 of a WebID, taken over the exact
   WebID string in UTF-8 (fragment included, nothing normalised),
   written as 64 lowercase hex digits, followed by `.ttl`.
@@ -208,7 +231,21 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
   the person it belongs to, so that the owner tool shows people
   (ADR-0003), with the same term as the agent document
   (specification 1.3).
-- `vcard:fn` is the name the owner gave the group.
+- `vcard:fn` is the name the owner gave the group, in the stored form
+  of "Names".
+- A group document is valid when it holds exactly one `<#group> a
+  vcard:Group`, exactly one `vcard:fn` on it, a string that is a group
+  name in its stored form ("Names") and that no other group document
+  of the owner holds under the comparison there, `vcard:hasMember`
+  only with IRIs, and for every member that is an agent exactly one
+  `prov:actedOnBehalfOf` naming a member that is a person. A group
+  document that is missing while the sharing record or a block names
+  it, that cannot be read, or that is not valid makes the group
+  invalid: every topic whose ACL has its block, or for which the
+  record holds a grant of it, gets the entry "readers not known"
+  (ADR-0044, invariant 3; the proposed ADR-0078), and specification
+  1.5 says what the owner tool refuses meanwhile ("Groups"). Two
+  group documents with the same name make both invalid.
 
 ## The topic list
 
@@ -271,10 +308,23 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- For individual readers, each entry counts the grants of the sharing
-  record (below); when the owner tool removes an entry's statements so
-  that the topic reads as "readers not known" is specification 1.5,
-  "Sharing".
+- Each entry is written from the sharing record (below; the proposed
+  ADR-0078; for individual readers ADR-0054): `kp:readingGroupName`
+  once for each group that has a grant of the topic in the record, in
+  any state, holding the stored form of the name its group document
+  holds when the entry is written; `kp:individualReaders` the number
+  of the topic's individual grants, in any state, less the people both
+  the group document and the topic's block of a group whose grant is
+  `kp:adding` or `kp:granted` name (specification 1.5, "How an entry
+  is kept, for groups"). When the owner tool removes an entry's
+  statements so that the topic reads as "readers not known" is
+  specification 1.5, "Sharing".
+- An entry is in this form when it holds either nothing (readers not
+  known) or exactly one `kp:individualReaders`, a non-negative
+  `xsd:integer`, and any number of `kp:readingGroupName`, each a string
+  that is a group name in its stored form ("Names"), no two of them the
+  same under the comparison there. An entry of another form is invalid,
+  which the memory server treats as the rule below says.
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
@@ -401,7 +451,7 @@ owner's Pod (ADR-0007).
 
 ## The sharing record
 
-`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; specification 1.5, "Sharing"; part of #139):
+`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; group grants: the proposed ADR-0078; specification 1.5, "Sharing"; part of #139):
 
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .
@@ -411,16 +461,30 @@ owner's Pod (ADR-0007).
   kp:person <https://server.example/amelia/profile/card#me> ;
   kp:grantedAgent <https://server.example/amelia/knowledge-pods/agents/default#id> ;
   kp:grantState kp:granted .
+
+<#g-9a3d2c71> a kp:Grant ;
+  kp:topic "project-x" ;
+  kp:group <groups/team.ttl#group> ;
+  kp:grantState kp:adding .
 ```
 
-- One `kp:Grant` per topic and contact the owner tool shares it with;
-  its fragment is free, unique in the document.
+- One `kp:Grant` per topic and contact the owner tool shares it with,
+  and one per topic and group (the proposed ADR-0078); its fragment is
+  free, unique in the document.
+- A grant names exactly one of `kp:person` (a contact's grant) or
+  `kp:group` (a group grant): the `<#group>` of a group document in
+  `<kp>owner/groups/`, written relative to the record. A group grant
+  names no member and has no `kp:grantedAgent`: its members are those
+  of the group document (ADR-0009). Two grants for one topic and
+  group, a grant with both terms or neither, or a `kp:group` that is
+  no such address make the record invalid.
 - `kp:topic` is a topic identifier; `kp:person` the contact's WebID
   as in the address book; `kp:grantedAgent` each agent of theirs the
   topic's ACL grants or is about to grant, a replaced default agent
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
 - `kp:secondLookOwed true` (an `xsd:boolean`; ADR-0077) marks a grant `kp:adding`
+  (of a contact, or of a group, the proposed ADR-0078)
   whose reader joined a review not finished and still owes the owner
   the second look (ADR-0077; specification 1.5, "A review that
   stopped"); absent otherwise. A grant in another state, or with any
@@ -576,6 +640,11 @@ owner's agents read from. The memory server reads it on every
 7. Group blocks are identified by `rdfs:seeAlso`, and every group
    document is named by the blocks of the topics it reads, also when
    it has no members.
+8. After every completed run of the owner tool, a topic's ACL has the
+   block of every group whose grant for the topic in the sharing
+   record is `kp:granted`, and no other group block but one written
+   by hand, which makes the entry "readers not known" (the proposed
+   ADR-0078).
 
 ## Errors
 
@@ -592,6 +661,8 @@ owner's agents read from. The memory server reads it on every
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
+| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid: the entries of its topics become "readers not known", nothing new is granted to it, removals go on (specification 1.5, "Groups"; ADR-0044, invariant 3) |
+| A group block for a group the sharing record holds no grant of for that topic | The entry becomes "readers not known"; the owner tool reports it and leaves the block (the proposed ADR-0078) |
 | `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
 
 ## Open points
@@ -657,7 +728,7 @@ Built as one Pod in this layout on CSS 7.3.0 in memory
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035, 0039, 0040, 0054, 0077
+  0030, 0035, 0039, 0040, 0044, 0054, 0077, 0078 (proposed)
 - Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
   (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)
