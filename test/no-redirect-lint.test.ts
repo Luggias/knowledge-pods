@@ -133,6 +133,11 @@ test("a direct fetch call outside core needs redirect manual in its own options"
       true,
     ],
     ['fetchFn(url, { redirect: "manual", signal });', false],
+    // A spread argument moves the options out of their place.
+    ['fetchFn(...args, { redirect: "manual" });', true],
+    ['session.fetch(...args, { redirect: "manual" });', true],
+    ['fetchFn(url, { redirect: "manual" }, ...rest);', true],
+    ["noRedirect(fetchFn)(...args);", false],
     ['globalThis["Reflect"].apply(fetchFn, null, [url]);', true],
     // A type or a text that only mentions a fetch is none.
     ["(response as FetchResult).status;", false],

@@ -72,10 +72,10 @@ at each direct call).
 - A lint rule (`no-restricted-syntax` in `eslint.config.js`) knows a
   fetch by its name: any name that contains "fetch" (`fetchFn`,
   `session.fetch`, `globalThis.fetch`). Outside Solid access in
-  `core` it refuses a call of a fetch by its plain name unless its
-  second argument is an object written in the call that holds
-  `redirect: "manual"` itself, with no spread, computed key or other
-  `redirect` after it. It refuses
+  `core` it refuses a call of a fetch by its plain name unless the
+  call has no spread argument and its second argument is an object
+  written in the call that holds `redirect: "manual"` itself, with no
+  spread, computed key or other `redirect` after it. It refuses
   outright these other ways of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key on a fetch
   or one that names a fetch, `call`, `apply`, `bind` or `Reflect`,
@@ -108,7 +108,8 @@ at each direct call).
   ways listed above. A `fetch` under another name
   (`const get = fetchFn; get(url)`, `const { fetch: get } = session`),
   one reached through `Reflect` under another name (`const R = Reflect`),
-  one reached through a key held in a variable (`globalThis[key](url)`),
+  one reached through a key held in a variable (`globalThis[key](url)`)
+  or computed from an expression (`globalThis["fe" + "tch"](url)`),
   one put in an array or object and called from there
   (`const fs = [fetchFn]; fs[0](url)`, `({ f: fetchFn }).f(url)`), one
   reached through `Function.prototype.call.call` or passed on as a

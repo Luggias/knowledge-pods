@@ -98,6 +98,8 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
   const options = `${call} > ObjectExpression.arguments:nth-child(2)`;
   return [
     `${call}:not([arguments.1.type="ObjectExpression"])`,
+    // A spread argument can move the options out of their place.
+    `${call} > SpreadElement.arguments`,
     `${options}:not(:has(> ${manual}))`,
     // A spread, a computed key or another `redirect` after the flag can
     // set it back.
