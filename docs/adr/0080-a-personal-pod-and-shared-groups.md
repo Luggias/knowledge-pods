@@ -6,7 +6,7 @@ read_when:
   - Designing how a change in a shared group reaches personal Pods.
 ---
 
-# 0079. A personal Pod and shared groups
+# 0080. A personal Pod and shared groups
 
 - Status: proposed
 - Date: 2026-12-19
@@ -15,7 +15,7 @@ read_when:
 
 ## Context and problem statement
 
-ADR-0078 introduces shared groups: groups that several people manage,
+ADR-0079 introduces shared groups: groups that several people manage,
 kept in an organisation Pod and reused by several Project Pods.
 ADR-0003 lets a personal Pod share only with the owner's own groups,
 whose documents lie in the owner's Pod and only the owner changes. An
@@ -63,15 +63,15 @@ personal Pod:
 3. As 1, and the owners of the shared group send a notice to everyone
    who shares with it, through the inbox (ADR-0018)
 4. By reference, as in Q1, Option 3, once the Solid server can read
-   the group document (ADR-0078, Later steps)
+   the group document (ADR-0079, Later steps)
 5. The reader's memory server checks the group on every `recall` and
    stops reading what it is no longer meant to read
 
 ## Decision outcome
 
 Q1 is not decided (Open points). Q2 is decided for the case that Q1
-allows it: Option 1, the owner is asked. The maintainers chose this on
-2026-12-19. Q3 is open.
+allows it: Option 1, the owner is asked. The maintainer Lukas
+Kapferer chose this on 2026-12-19. Q3 is open.
 
 If a personal Pod may share with a shared group (Q1, Option 2), these
 rules hold:
@@ -79,12 +79,14 @@ rules hold:
 - An owner may give a topic to a group of an organisation Pod as a
   reader, next to personal groups and individual people, once that
   group's owners granted the owner `acl:Read` on its group document
-  (ADR-0078).
+  (ADR-0079).
 - The owner tool writes the group's members out as `acl:agent` lines
   into one block per group with a reference to the group document, as
   ADR-0003 does for personal groups. It enters the WebIDs the group
   document lists for each member; the owner does not choose a role
-  per member (ADR-0006).
+  per member (ADR-0006, Amended rules).
+- A new WebID in the group document, for a new member or a new agent
+  of a member, counts as a new member below.
 - A new member of the group gets no access to the topic until the
   owner confirms, in a review on the owner tool's next run, as the
   review before the first reader runs for a new reader (ADR-0014,
@@ -95,8 +97,8 @@ rules hold:
   member, the group document lists them, and the owner tool shows the
   addition as not in effect (ADR-0042). The entry of the topic in the
   list of shared topics names the group and does not change.
-- A removal from the group is completed by the owner tool's next run
-  without asking (ADR-0009).
+- Under Q3, Options 1 to 3, a removal from the group is completed by
+  the owner tool's next run without asking (ADR-0009).
 - The confirmation question names the group by its name and its
   organisation Pod, for example "Backend (Acme)", since the owner did
   not name it (ADR-0044). A person who reads only through it is not
@@ -111,7 +113,7 @@ Under Q1, Option 2:
 - Good: an owner shares with "the team" as the team is managed, and
   does not keep its list by hand.
 - Good: the group's owners cannot widen who reads the owner's memory:
-  every addition waits for the owner's yes.
+  every new WebID in the group waits for the owner's yes.
 - Bad: a removal from the group is in effect in the personal Pod only
   when the owner runs the owner tool, and only the owner starts it
   (ADR-0009). A removed member can keep reading the topic for a long
@@ -137,7 +139,8 @@ Under Q1, Option 1:
 ### Limits
 
 - Under Q1, Option 2, the owner trusts the group's owners to list the
-  right WebIDs for each member.
+  right WebIDs for each member: the review shows a new WebID, not
+  whether it really belongs to the person it is listed for.
 
 ### Later steps
 
@@ -157,9 +160,18 @@ Under Q1, Option 1:
   step (#36).
 - Who may read a shared group's document: everyone who shares with the
   group, or a narrower set, under the contextual-integrity view (#36).
-- How a pending addition through a shared group is held, in the
-  sharing record of ADR-0054 or in the group blocks only, so that a
-  stopped run neither drops it nor grants it (#139).
+- How a pending addition through a shared group is held, so that a
+  stopped run neither drops it nor grants it. The sharing record holds
+  one grant per topic and group (ADR-0078, proposed, branch
+  docs/personal-groups-spec); how a single new member of a shared
+  group is held next to it is open (#139).
+- What a no to a new member means: the owner cannot take the person
+  out of the shared group, as ADR-0042 does for a personal group, so
+  the owner tool would ask again on every run; whether it records the
+  no, and where (#139).
+- How the owner tells two shared groups of the same name apart: names
+  of the owner's own groups are unique by the owner tool (ADR-0044),
+  names of shared groups are not (#139).
 
 ## Pros and cons of the options
 
@@ -225,7 +237,7 @@ Under Q1, Option 1:
 ### Q3, Option 4: by reference later
 
 - Good: a removal is in effect at once, with no run at all.
-- Bad: depends on ADR-0078's later step and its server condition;
+- Bad: depends on ADR-0079's later step and its server condition;
   additions then need a form of their own, since a referenced group
   gives access as soon as it changes.
 
@@ -238,19 +250,32 @@ Under Q1, Option 1:
 
 ## Amended rules
 
-If accepted with Q1, Option 2, this ADR amends ADR-0003. Under ADR-0078
-"An ACL refers only to group documents of its own Pod or of an
-organisation Pod"; this ADR adds that a personal Pod refers to a group
-of an organisation Pod only as stated above. With Q1, Option 1 it
-amends nothing, and ADR-0078's amendment of that rule says "of its own
-Pod" for a personal Pod.
+If accepted with Q1, Option 2, this ADR amends ADR-0003, ADR-0006 and
+ADR-0042. It replaces these rules:
+
+- ADR-0003: "An ACL refers only to group documents in the owner's own
+  Pod." (as ADR-0079 words it for a personal Pod). Now: an ACL of a
+  personal Pod refers to group documents of the owner's own Pod and of
+  an organisation Pod, the latter only as stated above.
+- ADR-0006: "For every person the owner chooses, with nothing
+  preselected, between two ways of sharing" and "The owner tool reads
+  the default agent from the person's profile and the role agents from
+  the role view the person showed to the owner". Now: for a member of
+  a shared group the owner tool enters the WebIDs the group document
+  lists; the owner chooses nothing per member.
+- ADR-0042, which takes a no to an addition back by changing the group
+  document: for a shared group the owner cannot change it; what a no
+  means is an open point above.
+
+With Q1, Option 1 it amends nothing.
 
 ## Links
 
-- ADR-0078 (shared groups, organisation Pods), ADR-0003 (group
+- ADR-0079 (shared groups, organisation Pods), ADR-0003 (group
   documents), ADR-0006 (roles per person), ADR-0009 (owner tool),
   ADR-0014 and ADR-0057 (review before the first reader), ADR-0018
   (inbox), ADR-0042 (a change that gives access is asked again),
   ADR-0044 (the question names reading groups), ADR-0054 (sharing
-  record)
+  record), ADR-0078 (group grants in the sharing record; proposed,
+  branch docs/personal-groups-spec), ADR-0079 (shared groups)
 - Issues #36, #139

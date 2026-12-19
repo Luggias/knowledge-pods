@@ -6,7 +6,7 @@ read_when:
   - Writing, replacing, withdrawing or deleting items in a Project Pod, or reading contradicting items there.
 ---
 
-# 0080. Lifecycle and write rules of a Project Pod
+# 0081. Lifecycle and write rules of a Project Pod
 
 - Status: proposed
 - Date: 2026-12-19
@@ -16,7 +16,7 @@ read_when:
 ## Context and problem statement
 
 ADR-0001 makes a dedicated, append-only Project Pod the place of team
-memory after the prototype, and ADR-0078 says who its members and
+memory after the prototype, and ADR-0079 says who its members and
 owners are. Still open are how a Project Pod comes into being, who
 holds its credentials, what happens to a member's items when the
 member leaves (#36), and the write rules that an append-only Pod
@@ -75,16 +75,16 @@ Q6. How an item is taken back:
 
 ## Decision outcome
 
-Chosen: Option 1 for every question. The maintainers chose these on
-2026-12-19.
+Chosen: Option 1 for every question. The maintainer Lukas Kapferer
+chose these on 2026-12-19.
 
 Lifecycle:
 
 - Anyone can create a Project Pod with the owner tool, on a Solid
   server the team chooses. The person who creates it is its first
-  owner (ADR-0078).
+  owner (ADR-0079).
 - Nobody signs in as the project in daily work. Owners act with their
-  own WebIDs (ADR-0078, ADR-0009). The credentials of the Project Pod's
+  own WebIDs (ADR-0079, ADR-0009). The credentials of the Project Pod's
   account on its Solid server are held only by its creator, and used
   only for setup and recovery.
 - When a member leaves, their items stay, with the author named,
@@ -93,6 +93,8 @@ Lifecycle:
 
 Write rules:
 
+- The author of an item is the person whose agent or own WebID wrote
+  it (ADR-0011, ADR-0030).
 - A member replaces only their own items (ADR-0016). A `supersedes`
   link in an item of one person to an item of another person has no
   effect. A member who knows that someone else's fact changed adds a
@@ -110,6 +112,9 @@ Write rules:
 - Whether an item replaces or withdraws another is worked out when it
   is read, from the authors of both; the Solid server cannot check it,
   since `acl:Append` lets every contributor add any item.
+- These rules answer the open points of ADR-0001 on who may replace
+  whose item, on contradictions and on deletion, and the open points
+  of ADR-0016 for the Project Pod.
 
 ### Consequences
 
@@ -117,8 +122,9 @@ Write rules:
   under the WebID of the person who made it.
 - Good: the team's memory survives a member who leaves, and still
   names who wrote what.
-- Good: no member's agent can make another person's item invalid; a
-  wrong replacement is undone by its own author.
+- Good: a member's agent that follows these rules does not make
+  another person's item invalid; a wrong replacement is undone by its
+  own author.
 - Good: a contradiction is shown, not resolved by a model's estimate
   of which fact holds.
 - Bad: the creator holds the account's credentials, a power over the
@@ -133,8 +139,11 @@ Write rules:
 ### Limits
 
 - The creator, holding the credentials of the Project Pod's account,
-  can act outside every rule of ADR-0078 and this ADR, for example
-  change the Pod's owners on the server or delete the Pod. The other
+  can act outside every rule of ADR-0079 and this ADR, for example
+  change the Pod's owners on the server or delete every item and
+  container. On Community Solid Server the creating WebID is recorded
+  as the Pod's owner and always gets `acl:Control` back, so the other
+  owners cannot remove the creator. The other
   owners cannot take that away. Shared credentials among the owners
   were rejected because they are less secure (see Q2, Option 2).
 - "The newer first" orders by the date an item carries, which comes
@@ -144,6 +153,21 @@ Write rules:
 - A withdrawal hides an item from `recall`; the item still lies in the
   Pod, readable by every member who reads the container, until an
   owner deletes it.
+- The author an item names is written by its writer (ADR-0011); under
+  `acl:Append` the Solid server records no creator. A contributor or
+  an agent can therefore add an item that claims another person as
+  author and replaces or withdraws that person's item. The rules above
+  hold against members who follow them, not against one who forges an
+  author (Open points).
+- An agent holds `acl:Append` in the Project Pod, so a misled agent
+  can add a withdrawal of its own person's item; the Solid server does
+  not stop it (ADR-0016 keeps withdrawing with the owner tool; Open
+  points).
+- `recall` ranks by relevance (ADR-0036) and does not detect a
+  contradiction; how "the newer first" combines with that ranking is
+  open (Open points).
+- In the Project Pod a withdrawal cannot be changed; whether a mistaken
+  one can be withdrawn in turn is open (Open points).
 
 ### Later steps
 
@@ -158,6 +182,20 @@ Write rules:
   and who holds its credentials (#36).
 - Whether the user can have an item withdrawn from the conversation,
   with a confirmation; this point of #10 is not answered here (#10).
+- How a reader tells forged authorship: for example one container per
+  member that only that member may append to, so that the Solid server
+  vouches for the author, or only items written under the person's own
+  WebID counting for a withdrawal (#10).
+- How a reader maps an agent to its person, when members may not read
+  the member list (ADR-0079, Open points) (#10).
+- With which tool and under which WebID a withdrawal is written: the
+  owner tool under the person's own WebID, as ADR-0016 has it for a
+  personal Pod, or also the memory server (#10).
+- How "the newer first" is ordered within `recall`'s relevance ranking
+  (ADR-0036) (#10).
+- Whether a mistaken withdrawal can be withdrawn in turn (#10).
+- What happens when the creator leaves the team or hands over the
+  account's credentials (#36).
 
 ## Pros and cons of the options
 
@@ -234,10 +272,25 @@ Write rules:
 - Good: one kind of person changes what is valid.
 - Bad: an author depends on an owner to take back their own mistake.
 
+## Amended rules
+
+On acceptance this ADR amends ADR-0016 for the Project Pod. It replaces
+these rules there:
+
+- "Withdrawing marks an item as no longer valid (`invalidatedAt`) and
+  leaves it where it is. It changes no content. The owner does it in
+  the owner tool." Now, in a Project Pod: the author withdraws an item
+  by a new item that names it (Write rules). That needs a link
+  ADR-0011's item format does not have yet; how it is added is open
+  (#10).
+- "Only the owner's own items are replaced." Now, in a Project Pod:
+  only the author's own items, the author being a person (Write
+  rules).
+
 ## Links
 
 - ADR-0001 (Project Pod, append-only), ADR-0003 (shared credentials
   rejected), ADR-0009 (owner tool), ADR-0011 and ADR-0030 (provenance),
   ADR-0016 (replace, never overwrite; withdraw and delete), ADR-0017
-  (retrieval), ADR-0078 (members and owners)
+  (retrieval), ADR-0036 (ranking in `recall`), ADR-0079 (members and owners)
 - Issues #36 (lifecycle of the Project Pod), #10 (write rules)
