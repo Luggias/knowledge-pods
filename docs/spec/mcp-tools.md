@@ -98,8 +98,8 @@ specification 1.3.
   - `topic-list-unreadable`: `remember` could not read the topic list
     and held the content back as one item (step 2);
   - `topic-folder-missing`: `remember` held back an item whose topic is
-    on the list but has no container (step 5), or `promote` one whose
-    target has none;
+    on the list but has no container (step 5, or found by the
+    confirmation question), or `promote` one whose target has none;
   - `classifier-mismatch`: the classification endpoint or model of the
     start values differs from the preferences document, or the
     document names none, so `remember` called no model and held the
@@ -277,8 +277,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    a topic (ADR-0045) is never in the question: it has no topic to
    show or to release into, and declining it would leave a declined
    item without a topic, which ADR-0045 does not allow. It waits for
-   `kp item assign-topic` (specification 1.5). If no item is left for
-   the question, none is sent and `asked` is `false`.
+   `kp item assign-topic` (specification 1.5). Nor is an item whose
+   topic has no container ("The confirmation question"). If no item
+   is left for the question, none is sent and `asked` is `false`.
 
 Result (`structuredContent`):
 
@@ -314,7 +315,7 @@ Result (`structuredContent`):
 | `facts[].state` | `stored`, `released`, `waiting` | `stored`: in its topic container, nobody else reads it or no rule met, or adopted as a rule in this call; `released`: the person answered "release" in this call; `waiting`: held back in `/memory/private/`, also after any no or no answer to the question (ADR-0058). No fact of `remember` is `declined`: only the owner tool declines |
 | `facts[].replaces` | string or null | The identifier named in `supersedes` |
 | `facts[].proposedTopic` | string or null | A new topic the classification proposes when `topic` is null; kept nowhere else (ADR-0040) |
-| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since the container is asked about only then. A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
+| `facts[].reasons` | array of strings | Why the fact was held back, empty when it was not (#150), in this order: `no-topic-chosen` (the fact has no topic, for whatever reason of "The classification"; then the only one), `procedural` (ADR-0029), and in a topic that counts as shared (step 2) the rules of ADR-0014 the stored values meet, the same as in the review before the first reader (specification 1.5): `always-ask`, `sensitivity`, `confidence`, `uncertain-classification` (rule 3 as amended by ADR-0059: the item carries `uncertainty`; for a fact with a topic, a close call, step 6 of the check), `about-other-person`; a `classifier-mismatch` holds the whole content back without a topic (user settings, above), so it gives `no-topic-chosen`; `topic-folder-missing` (step 5) only when no other reason holds it back, since step 5 asks about the container only then, and after the other reasons when the confirmation question found no container for the item's topic ("The confirmation question"). A fact `released` or adopted as a rule in this call keeps the reasons it was asked for. Not in the text rendering: the line of a waiting fact stays as below |
 | `facts[].note` | string | What happened to the fact, in words: its line of the text rendering without the fact itself, for example `Held back (no topic could be chosen) - the owner gives it a topic in the owner tool.` |
 | `asked` | boolean | Whether an elicitation question was sent in this call |
 | `warnings` | array of strings | Common rules |
@@ -787,9 +788,11 @@ declines for good (specification 1.5).
 
 Sent only if the client declared the elicitation capability, in form
 mode, after the items are written to `/memory/private/`, inside the
-`remember` or `promote` call that wrote them. An item whose topic has
-no container (a `HEAD` answers 404, asked once per topic and call, as
-in step 5 of `remember`) is not in the question: an answer "release"
+`remember` or `promote` call that wrote them. Before it is sent, the
+memory server asks about the container of every topic of its items (a
+`HEAD`, once per topic and call; a topic step 5 of `remember` already
+asked about is not asked again). An item whose topic has no container
+(the `HEAD` answers 404) is not in the question: an answer "release"
 could not be carried out, since the server would make the container
 on the way without an ACL of its own. It waits, and the result
 carries `topic-folder-missing`. **Assumption** (agent, task 3.4, to
@@ -842,14 +845,41 @@ rather than asked and then kept waiting.
   2026-12-19): less than the 15 minutes after which the app gives up
   a call (specification `docs/spec/app.md`), so that the result,
   with the items waiting, still reaches the chat.
+- Before the moves, the memory server reads the list of shared
+  topics again and asks about each container again (a `HEAD`, once
+  per topic), since up to 10 minutes may have passed. An item whose
+  container is gone stays waiting, and the result carries
+  `topic-folder-missing`: a move would make the container without an
+  ACL of its own (step 5). An item answered "adopt as rule" whose
+  topic is now on the list, or for which the list cannot be read
+  (every topic then counts as shared, step 2), stays waiting: its
+  topic got readers after the question, and in their container it
+  would reach them neither asked as a procedural item always is
+  (ADR-0029) nor seen by the review before the first reader, which
+  ran while it waited. An item answered "release" is moved even if
+  the readers changed: the question named the readers as the list
+  stated them then, and a reader added afterwards was not part of the
+  decision (ADR-0044; ADR-0014). **Assumption** (agent, review of this
+  specification, 2026-12-19; Lukas chose the check over stating the
+  window as a Limit): the check again and its effects.
 - A move after `release` or `adopt as rule` is the move of `promote`
   (ADR-0016): the item is written into its topic container with
   `releasedAt`, the time of the answer, for `release` and without
   `confirmation`, read back, and only then is the copy in
   `/memory/private/` deleted on the version read. An item moved into
   a topic on the list of shared topics loses `prov:wasDerivedFrom`
-  (ADR-0030). A move that stops half-way is `write-incomplete`
-  ("Errors").
+  (ADR-0030). The moves are made one item after the other, in the
+  order of the question. A move that stops half-way ends the call with
+  `write-incomplete` ("Errors"); the items after it are not moved and
+  stay waiting. Its message names, besides the item that stopped, the
+  identifier and state of every other fact of the call (`stored`,
+  `released` or `waiting`, for `remember` also the facts not in the
+  question), so that the model still learns what became of them, for
+  example `write-incomplete: urn:uuid:5f0c... stopped half-way and may
+  lie in two places; urn:uuid:8c1f... released; urn:uuid:b27a...
+  waiting.` It names neither their content (invariant 5) nor their
+  readers (ADR-0044) (Lukas, 2026-12-19, review of this
+  specification; **Assumption** (agent): the wording).
 
 ## `recall`
 
@@ -1238,7 +1268,7 @@ same bound ("The check before a write", #137).
 | `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
 | `item-parked` | `promote`: the item lies in `/memory/private/` without `confirmation`, put there by the owner; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none) | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none), and after the answers to the question also the other facts and their state ("The confirmation question") | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be
@@ -1501,6 +1531,13 @@ recall(query: "how do we merge", topics: ["work"])
   sentence that what is kept private or left unanswered waits for the
   owner tool (alternative: the message without it). No fact of
   `remember` and no result of `promote` is `declined` (ADR-0058).
+  From the review of this specification, the same day: before the
+  moves the memory server checks the list and the containers again
+  (alternative: the window of up to 10 minutes as a Limit, as for
+  `kp item assign-topic --move-if-unread` in specification 1.5); a
+  `write-incomplete` after the answers names the other facts of the
+  call and their state (alternative: the message as for any other
+  stop).
 - **Condition of task 5.2** (#115; Amelia's review of PR #153, Lukas):
   before a model replaces the placeholder, every fact it returns is
   checked against `content`, and a fact not found there is held back
@@ -1769,7 +1806,9 @@ recall(query: "how do we merge", topics: ["work"])
   Code extension and the terminal in another permission mode were not
   tested, and the desktop app only once (task 2.3, #26). A `decline`
   or `cancel` it gives by itself does no harm, since no answer from
-  the form declines (ADR-0058, its Assumption). A hook in the user's
+  the form declines (ADR-0058). That no variant answers `accept` by
+  itself is the Assumption of ADR-0058 under "When the first way is
+  switched off". A hook in the user's
   settings can still answer `accept` (ADR-0058, Limits).
 - That Claude Code and Codex use `structuredContent` or show only the
   text; both are returned, so either works.

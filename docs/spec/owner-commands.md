@@ -721,10 +721,10 @@ it. **Assumption** (agent, #219, to confirm): the field names
 
 ## Items (ADR-0014, ADR-0015, ADR-0016, ADR-0029)
 
-Only the owner tool marks an item declined (ADR-0058): `kp item
-keep-private`, the answer "keep private" in the review before the
-first reader (step 3 above) and in `kp item add`, and `kp item edit`
-of an item already declined. No answer to the question of the memory
+Only the owner tool marks an item declined (ADR-0058), for example
+`kp item keep-private`, the answer "keep private" in the review before
+the first reader (step 3 above) and in `kp item add`, and `kp item
+edit` of an item already declined. No answer to the question of the memory
 server or of `kp remember` and `kp promote` declines (specification
 1.4, "The confirmation question").
 
