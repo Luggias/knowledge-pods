@@ -23,6 +23,7 @@ import {
   type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
+import type { FactAnswer } from "./remember.js";
 import { findSecret } from "./secrets.js";
 
 export interface PromoteContext {
@@ -53,6 +54,12 @@ export interface PromoteOutput {
   state: "stored" | "released" | "waiting" | "declined";
   asked: boolean;
   warnings: string[];
+  /**
+   * What the question made of the item, for its sentence of the text
+   * rendering (specification 1.4); null when nothing. Not part of the
+   * tool's structured result.
+   */
+  answer: FactAnswer | null;
 }
 
 export type PromoteResult =
@@ -282,6 +289,7 @@ export async function promote(
         state: item.releasedAt !== undefined ? "released" : "stored",
         asked: false,
         warnings,
+        answer: null,
       },
     };
 
@@ -352,7 +360,14 @@ export async function promote(
   const state: PromoteOutput["state"] = held ? "waiting" : "stored";
   const done = (): PromoteResult => ({
     status: "ok",
-    output: { identifier, topic: target, state, asked: false, warnings },
+    output: {
+      identifier,
+      topic: target,
+      state,
+      asked: false,
+      warnings,
+      answer: null,
+    },
   });
   const body = JSON.stringify(moved);
   if (etag === null)

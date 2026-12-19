@@ -167,6 +167,7 @@ describe("promote, where an item goes", () => {
         state: "stored",
         asked: false,
         warnings: [],
+        answer: null,
       },
     });
     expect(await whereIs(kp, id)).toEqual(["product"]);
