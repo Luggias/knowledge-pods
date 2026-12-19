@@ -12,8 +12,8 @@ read_when:
 > ADR-0018 and ADR-0019 (contact agent, invitation) are still proposed;
 > ADR-0054 (the sharing record) is named where it applies;
 > ADR-0057 (a first reader in doubt) is named where it applies;
-> ADR-0078 (group grants in the sharing record) is proposed and named
-> where it applies;
+> ADR-0078 (group grants in the sharing record) is named where it
+> applies;
 > ADR-0074 (the check before a write also compares with items that
 > wait) is proposed;
 > what rests on them can still change. Each flow names the ADR that
@@ -118,7 +118,7 @@ replaces this: where the ACL grants the WebID and every agent of the
 grant, any run completes such a stop without the review again (it puts
 the topic back on the list, runs step 7 and removes source addresses),
 and the review runs whenever the owner tool cannot rule out a first
-reader; this flow follows with #205. Under the proposed ADR-0078 a
+reader; this flow follows with #205. Under ADR-0078 a
 group's grant is completed as ADR-0057 says: a stop before step 6 only
 by the owner naming the group again, a stop after it by any run,
 without the review again.
@@ -132,7 +132,7 @@ Decided in ADR-0003, ADR-0009.
    conditional on the version read, and reads each back. A removal
    whose write fails is retried at once. A group without members keeps
    an empty block, so its topics stay assigned. A missing ACL gets its
-   group blocks in full (under the proposed ADR-0078, those of the
+   group blocks in full (under ADR-0078, those of the
    group grants that are granted); its block for individual grants
    follows specification 1.5 (ADR-0054).
 3. Owner tool: rewrites the grant directories concerned.
@@ -144,7 +144,7 @@ The entries of the list of shared topics are written before an ACL
 write that takes a member out of a group block and after one that puts
 a member in, so that a stop names too many readers, never too few
 (ADR-0044; specification 1.5). Taking a topic away from a group is a
-removal of its grant (proposed ADR-0078): the grant becomes removing,
+removal of its grant (ADR-0078): the grant becomes removing,
 the ACL is written without the group's block and read back, the entry
 follows, and only then the grant leaves the sharing record; any run
 completes a stopped one.
@@ -185,7 +185,7 @@ ADR-0054.
    before completing a change that stopped half-way and would add a
    reader. An individual grant that stopped before its ACL write is
    not asked: only the owner naming the reader again completes it
-   (ADR-0054); under the proposed ADR-0078 the same holds for a group
+   (ADR-0054); under ADR-0078 the same holds for a group
    grant.
 2. Compare group blocks with group documents.
 3. Compare grant directories and the list of shared topics with the
@@ -196,10 +196,10 @@ ADR-0054.
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 
-A group block deleted by hand is not noticed by these comparisons; the
-members lose that topic without a report (limit of ADR-0009). Under the
-proposed ADR-0078 the sharing record holds the group's grant, so the
-run notices it and reports the grant as an addition not finished.
+A group block deleted by hand is noticed: the sharing record holds the
+group's grant, so the run reports it as an addition not finished, and
+the members read the topic again only after `kp share add --group`
+(ADR-0078, which amends the limit of ADR-0009).
 
 ## After the prototype
 

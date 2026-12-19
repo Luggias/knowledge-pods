@@ -23,12 +23,11 @@ topic), ADR-0044 (the reading groups in the list of shared topics),
 ADR-0054 (a sharing record for individual grants), all accepted; and
 ADR-0055 (the Pods of others in a source list), accepted 2026-12-05;
 and ADR-0077 (a second look owed, `kp:secondLookOwed`,
-`kp:keepPrivate`), accepted 2026-12-19. Proposed, not accepted:
-ADR-0073 (the handle in the source list, `kp:sourceHandle`), and
-ADR-0078 (group grants in the sharing record, `kp:group`, and the
-entries of the list of shared topics written from the record). Every
-sentence that rests on ADR-0078 names it and holds only once it is
-accepted.
+`kp:keepPrivate`), accepted 2026-12-19; and ADR-0078 (group grants
+in the sharing record, `kp:group`, and the entries of the list of
+shared topics written from the record), accepted 2026-12-19. Proposed,
+not accepted: ADR-0073 (the handle in the source list,
+`kp:sourceHandle`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -205,7 +204,7 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
 - Every write of an ACL is conditional on the version read
   (`If-Match`, ADR-0009); a missing ACL is written as specification
   1.5, "Sharing", says: its group blocks in full (ADR-0009; under the
-  proposed ADR-0078 those of the group grants `kp:granted`), its block
+  ADR-0078 those of the group grants `kp:granted`), its block
   for individual grants only through `kp share add` (ADR-0054).
 
 ## Group documents
@@ -308,7 +307,7 @@ owner's agents:
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
 - Each entry is written from the sharing record (below; ADR-0054, and
-  for groups the proposed ADR-0078): `kp:readingGroupName` holds a
+  for groups ADR-0078): `kp:readingGroupName` holds a
   group's name in the stored form of "Names". Which groups it names,
   what `kp:individualReaders` counts, and when the owner tool removes
   an entry's statements so that the topic reads as "readers not known"
@@ -448,7 +447,7 @@ owner's Pod (ADR-0007).
 
 ## The sharing record
 
-`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; group grants: the proposed ADR-0078; specification 1.5, "Sharing"; part of #139):
+`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; group grants: ADR-0078; specification 1.5, "Sharing"; part of #139):
 
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .
@@ -466,10 +465,10 @@ owner's Pod (ADR-0007).
 ```
 
 - One `kp:Grant` per topic and contact the owner tool shares it with,
-  and one per topic and group (the proposed ADR-0078); its fragment is
+  and one per topic and group (ADR-0078); its fragment is
   free, unique in the document.
 - A grant names exactly one of `kp:person` (a contact's grant) or
-  `kp:group` (a group grant; the proposed ADR-0078): the `<#group>` of a group document in
+  `kp:group` (a group grant; ADR-0078): the `<#group>` of a group document in
   `<kp>owner/groups/`, written relative to the record. A group grant
   names no member and has no `kp:grantedAgent`: its members are those
   of the group document (ADR-0009). Two grants for one topic and
@@ -481,7 +480,7 @@ owner's Pod (ADR-0007).
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
 - `kp:secondLookOwed true` (an `xsd:boolean`; ADR-0077) marks a grant `kp:adding`
-  (of a contact, or of a group, the proposed ADR-0078)
+  (of a contact, or of a group, ADR-0078)
   whose reader joined a review not finished and still owes the owner
   the second look (ADR-0077; specification 1.5, "A review that
   stopped"); absent otherwise. A grant in another state, or with any
@@ -641,7 +640,7 @@ owner's agents read from. The memory server reads it on every
    block of every group whose grant for the topic in the sharing
    record is `kp:granted`, and no other group block, except every
    block the run left because the sharing record could not be read or
-   was invalid (the proposed ADR-0078).
+   was invalid (ADR-0078).
 
 ## Errors
 
@@ -658,9 +657,9 @@ owner's agents read from. The memory server reads it on every
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
-| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups"; for a grant naming it, the proposed ADR-0078) |
-| A group block for a group the sharing record holds no grant of for that topic | A change made by hand (specification 1.5, "A group block without a grant"; the proposed ADR-0078) |
-| `owner/sharing.ttl` missing while a topic ACL grants an individual reader or has a group block, unreadable, or invalid (an unknown state, two grants for one topic and contact or for one topic and group, a grant with both or neither of `kp:person` and `kp:group`, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader or a group block becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054; for groups the proposed ADR-0078) |
+| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups"; for a grant naming it, ADR-0078) |
+| A group block for a group the sharing record holds no grant of for that topic | A change made by hand (specification 1.5, "A group block without a grant"; ADR-0078) |
+| `owner/sharing.ttl` missing while a topic ACL grants an individual reader or has a group block, unreadable, or invalid (an unknown state, two grants for one topic and contact or for one topic and group, a grant with both or neither of `kp:person` and `kp:group`, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader or a group block becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054; for groups ADR-0078) |
 
 ## Open points
 
@@ -725,7 +724,7 @@ Built as one Pod in this layout on CSS 7.3.0 in memory
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035, 0039, 0040, 0044, 0054, 0077, 0078 (proposed)
+  0030, 0035, 0039, 0040, 0044, 0054, 0077, 0078
 - Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
   (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)

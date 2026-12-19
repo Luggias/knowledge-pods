@@ -8,9 +8,9 @@ read_when:
 
 # 0078. Group grants in the sharing record
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #139
 
 ## Context and problem statement

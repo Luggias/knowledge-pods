@@ -1159,8 +1159,8 @@ levels, worked out in ADR-0006:
   and the answers protect only while the ACL does not grant the
   contact; a stop at the write of the answers records nothing; the app
   does not show the look yet (#272).
-- Group grants in the sharing record (ADR-0078, proposed; chosen by
-  Lukas on 2026-12-19 while groups were specified for task 5.6, #139):
+- Group grants in the sharing record (ADR-0078, accepted by Lukas on
+  2026-12-19; chosen by Lukas on 2026-12-19 while groups were specified for task 5.6, #139):
   a group without members reads nothing, so its first member runs the
   review before the first reader where the group is a topic's only
   reader, as ADR-0009 says, rather than the owner releasing items

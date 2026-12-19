@@ -29,14 +29,14 @@ Pods of others in a source list), accepted 2026-12-05; and ADR-0062
 in the app, where it has no terminal), ADR-0066 (`speech.endpoint`)
 and ADR-0070 (`kp item edit`, which amends ADR-0016), accepted
 2026-12-14; and ADR-0077 (a second look owed is marked in the sharing
-record, which amends ADR-0054), accepted 2026-12-19.
+record, which amends ADR-0054), accepted 2026-12-19; and ADR-0078
+(group grants in the sharing record, and the entries of the list of
+shared topics written from the record; it amends ADR-0009, ADR-0042,
+ADR-0054 and ADR-0057), accepted 2026-12-19.
 
 Proposed, not accepted: ADR-0073 (`kp contact add` writes the handle
-into the source list), and ADR-0078 (group grants in the sharing
-record, and the entries of the list of shared topics written from the
-record; it amends ADR-0009, ADR-0042, ADR-0054 and ADR-0057). Every row
-and sentence that rests on one of them says that it is proposed, and
-holds only once that ADR is accepted.
+into the source list). Every row and sentence that rests on it says
+that it is proposed, and holds only once it is accepted.
 
 Choices made while drafting (Lukas, 2026-11-22): the command is `kp`
 with the alias `knowledge-pods`; commands are noun then verb; owner
@@ -93,7 +93,7 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   only `kp share add` completes it ("Sharing", below; ADR-0054); so does
   a group grant `adding` whose topic's ACL has no block of the group
   yet, completed only by `kp share add --group` ("How an entry is kept,
-  for groups"; the proposed ADR-0078). Removals are completed without asking.
+  for groups"; ADR-0078). Removals are completed without asking.
 - With `--json`, a command that fails (exit 1 or 2) prints
   `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
   where the error table names them (`items` for `decision-needed`, or
@@ -290,8 +290,8 @@ standard error, also with `--json`, and the write goes on.
 |---|---|
 | `kp topic list` | Topics with label, readers (people and groups) and number of items |
 | `kp topic add <id> [--label <text>]` | Adds a topic (identifier rules of specification 1.2) |
-| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. The grants of the sharing record follow the rename (#139): a topic with a grant that is not `granted`, or that owes the second look or holds keep private answers (ADR-0077), is refused with `rename-grant-unfinished` until that grant is completed, cancelled or removed; otherwise, after the rename is recorded as pending and before the new name enters the list of shared topics, every grant of the old topic, of a contact or of a group (the proposed ADR-0078), is copied to the new name, with its state and agents, in one write of the record, read back, so that the new name's entry is written from them; after the old container is deleted (its ACL with it), the old name's grants leave the record, before the old name leaves the lists. A run that completes the rename forward does the step it reached; until the last step, both names have their grants and their entries, each written from its own grants. **Assumption** (agent, #139, to confirm): this place of the two record writes in the seven steps of ADR-0041, the refusal of a grant not `granted`, and that neither name of a pending rename counts as a missing ACL ("A missing ACL"). When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
-| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. Before the container is removed, every grant of the topic leaves the sharing record as a removal does: a contact's, steps 1 to 5 ("How an entry is kept"; ADR-0054), a group's, steps 1 to 6 of "Taking a group away" ("How an entry is kept, for groups"; the proposed ADR-0078); the topic's entry then names no reader. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
+| `kp topic rename <old> <new>` | Renames in the seven steps of ADR-0041: records the rename as pending (`kp:renamedTo`, specification 1.2) and, if the topic has readers or a review not finished (below), enters the new name with its entry (the readers of ADR-0044) in the list of shared topics; a topic without either stays off the list. Then a new container with the same readers; every item copied with its identifier, content and release state, only `topic` rewritten to the new name; every item in `/memory/private/` that names the old topic rewritten too; grant directories brought in line; the copied items deleted, then the old container; last, the old name and the pending record removed. Every write is conditional. A rename that stopped half-way exits 3; the next run completes it forward and resolves its two copies of an item by keeping the one under the new name. The grants of the sharing record follow the rename (#139): a topic with a grant that is not `granted`, or that owes the second look or holds keep private answers (ADR-0077), is refused with `rename-grant-unfinished` until that grant is completed, cancelled or removed; otherwise, after the rename is recorded as pending and before the new name enters the list of shared topics, every grant of the old topic, of a contact or of a group (ADR-0078), is copied to the new name, with its state and agents, in one write of the record, read back, so that the new name's entry is written from them; after the old container is deleted (its ACL with it), the old name's grants leave the record, before the old name leaves the lists. A run that completes the rename forward does the step it reached; until the last step, both names have their grants and their entries, each written from its own grants. **Assumption** (agent, #139, to confirm): this place of the two record writes in the seven steps of ADR-0041, the refusal of a grant not `granted`, and that neither name of a pending rename counts as a missing ACL ("A missing ACL"). When it finishes, it says that `tags` and `privacy.md` are not rewritten, names how many tags and lines still hold the old name, and offers to replace them: it shows what would change and writes only after the owner's yes, one yes for the tags and one for `privacy.md`, `privacy.md` only if it is still valid (ADR-0024); without a terminal it only reports. It scans the items of the renamed topic and of `/memory/private/`; a tag is replaced in place, conditional on the version read, not as a new version (ADR-0041, as for `topic`); a replacement that stops is offered again on the next rename report (ADR-0041) |
+| `kp topic remove <id>` | Removes an empty topic in the order of ADR-0024 (ADR-0041), its entry in the list of shared topics last, after its ACL was read back. Before the container is removed, every grant of the topic leaves the sharing record as a removal does: a contact's, steps 1 to 5 ("How an entry is kept"; ADR-0054), a group's, steps 1 to 6 of "Taking a group away" ("How an entry is kept, for groups"; ADR-0078); the topic's entry then names no reader. A topic that holds items is refused with exit 1, naming how many; the owner moves them with `kp item move` or deletes them with `kp item delete` first |
 | `kp privacy show` | Prints `privacy.md`; with `--json` `{content, version, valid, problem}`, `version` naming the version read (its ETag) and `problem` (`{line, message}`) only when it is not valid |
 | `kp privacy edit` | Opens `privacy.md` in `$EDITOR`, validates it (ADR-0024) and writes it only if valid; a file that is not valid is not written, with `privacy-invalid` naming the line. Without a terminal the command line has no editor to open and is refused with `usage`. In the app (ADR-0063) it takes `content`, the whole file, and `version`, as `privacy show` gave it, and writes it only if it is valid and still that version (If-Match); otherwise nothing is written, with `privacy-invalid` naming the line, or `changed-elsewhere` |
 | `kp privacy ask add <topic>` / `ask remove <topic>` | Changes `always_ask` (ADR-0024) |
@@ -313,10 +313,10 @@ standard error, also with `--json`, and the write goes on.
 
 | Command | Does |
 |---|---|
-| `kp group list` | Groups, their names, members (people) and the topics they read, with each group grant's state; an invalid group is listed with what makes it invalid (specification 1.2, "Group documents") (the proposed ADR-0078) |
+| `kp group list` | Groups, their names, members (people) and the topics they read, with each group grant's state; an invalid group is listed with what makes it invalid (specification 1.2, "Group documents") (ADR-0078) |
 | `kp group add <id> --name <text>` | Creates an empty group: writes its group document with `If-None-Match: *` and reads it back; an identifier that exists is refused with `group-exists`. The name is required, stored and compared as specification 1.2 says ("Names"; ADR-0044): an empty one is refused with `group-name-empty`, one with a refused character or more than 100 characters with `group-name-invalid`, one that another group holds under the comparison with `group-name-taken`. Says that the group's name is shown to the owner's agents in the confirmation question, so a name like a person's or a diagnosis tells them more than "Team" |
 | `kp group rename <id> <name>` | Gives the group another name under the same rules and with the same hint; renaming to its own name in another case or Unicode form is allowed and changes only the stored form. Writes the group document, then the entries of the group's topics ("How an entry is kept, for groups") |
-| `kp group remove <id>` | Refused with `group-has-topics` while the sharing record holds a grant of the group or a topic's ACL has its block; `kp share remove --group` first. Otherwise deletes the group document (the proposed ADR-0078) |
+| `kp group remove <id>` | Refused with `group-has-topics` while the sharing record holds a grant of the group or a topic's ACL has its block; `kp share remove --group` first. Otherwise deletes the group document (ADR-0078) |
 | `kp group member add <group> <handle> (--every-role \| --role <agent>)` | Adds a person in every role or in one role; nothing is preselected (ADR-0006). Without either option it asks, or exits 2 without a terminal. In the prototype `--role` is refused with `role-agents-later`, as for `kp share add`. Writes the group document, then the block of every topic the group reads, read back ("How an entry is kept, for groups") |
 | `kp group member remove <group> <handle>` | Removes the person; writes the group document, then every ACL of the group's topics, and reads them back (ADR-0009; "How an entry is kept, for groups") |
 
@@ -324,10 +324,10 @@ standard error, also with `--json`, and the write goes on.
 
 | Command | Does |
 |---|---|
-| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet and for which the record holds no grant `granted` (a topic whose only reader is a group without members has finished its review), with the contact or group whose grant is `adding` in the sharing record; its new items are held back (the proposed ADR-0078) |
-| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader and for which the sharing record holds no grant `granted` (under the proposed ADR-0078 a group without members grants no one, yet its grant `granted` keeps the topic on the list: such a topic has no review to end), whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record, each once the keep private answers it holds have moved (ADR-0077), and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
-| `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first. In the prototype `--every-role` grants the contact's WebID and confirmed default agent; role agents come after the prototype ("How an entry is kept"). With `--group`, the steps of "Sharing a topic with a group" ("How an entry is kept, for groups"; the proposed ADR-0078) |
-| `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). In a review not finished, the contact's or group's grant leaves the sharing record and the entry; with no grant left, the review ends as with `kp share cancel` ("How an entry is kept"; for a group, "Taking a group away") (the proposed ADR-0078) |
+| `kp share list [<topic>]` | Readers per topic, unfinished changes, and reviews not finished: a topic on the list of shared topics whose ACL grants no reader yet and for which the record holds no grant `granted` (a topic whose only reader is a group without members has finished its review), with the contact or group whose grant is `adding` in the sharing record; its new items are held back (ADR-0078) |
+| `kp share cancel <topic>` | Ends a review that was not finished: a topic on the list of shared topics whose ACL grants no reader and for which the sharing record holds no grant `granted` (under ADR-0078 a group without members grants no one, yet its grant `granted` keeps the topic on the list: such a topic has no review to end), whatever its entry names, or a topic whose grants in the sharing record are all `adding` while its ACL grants nobody, on the list or not. Removes the topic's grants in state `adding` from the sharing record, each once the keep private answers it holds have moved (ADR-0077), and completes those in state `removing` (from their step 2), then takes the topic and its entry off the list ("How an entry is kept"). Refused with `review-has-reader` once an ACL grants the topic a reader, and with `no-review` on a topic that is neither |
+| `kp share add <topic> (--group <group> \| --contact <handle> (--every-role \| --role <agent>))` | Gives the topic a reader. If it is the topic's first reader, runs the review below first. In the prototype `--every-role` grants the contact's WebID and confirmed default agent; role agents come after the prototype ("How an entry is kept"). With `--group`, the steps of "Sharing a topic with a group" ("How an entry is kept, for groups"; ADR-0078) |
+| `kp share remove <topic> (--group <group> \| --contact <handle>)` | Takes the reader away; the topic leaves the list of shared topics only after the last reader is gone and the ACL was read back (ADR-0014). In a review not finished, the contact's or group's grant leaves the sharing record and the entry; with no grant left, the review ends as with `kp share cancel` ("How an entry is kept"; for a group, "Taking a group away") (ADR-0078) |
 
 Every command that adds or removes a reader, renames a group or changes
 its members rewrites the entry of the topics concerned in the list of
@@ -365,7 +365,7 @@ can finish what a stopped one began and the entry can be counted.
   long as the ACL grants nobody the record does not hold (otherwise
   "Readers not known", below); with group grants, the entry is written
   as "How an entry is kept, for groups" says, which leaves out a person
-  who also reads through a named group (the proposed ADR-0078). Since a grant enters the record before the ACL grants
+  who also reads through a named group (ADR-0078). Since a grant enters the record before the ACL grants
   it and leaves only after the ACL without it was read back, the entry
   never names fewer people than read.
 - **Any run.** Every command that changes access runs the comparison
@@ -384,7 +384,7 @@ can finish what a stopped one began and the entry can be counted.
   ACL and any later one, handles a grant as a first reader unless the
   topic is on the list of shared topics and the record holds another
   grant of the topic that is `granted` and whose WebID the ACL's block
-  for individual grants names, or, under the proposed ADR-0078, a group
+  for individual grants names, or, under ADR-0078, a group
   grant `granted` whose block the ACL holds and names at least one
   WebID ("How an entry is kept, for groups"): the review then runs once too often
   rather than once too seldom (fail closed). A grant that is already
@@ -474,7 +474,7 @@ can finish what a stopped one began and the entry can be counted.
   lowers an entry for a reader it did not itself just take out of the
   ACL (ADR-0044, invariant 1), except a person it leaves out because a
   named group's document and block both name them, who still reads
-  through that group (the proposed ADR-0078; "How an entry is kept,
+  through that group (ADR-0078; "How an entry is kept,
   for groups").
 - **An agent that cannot be checked.** When the check of
   specification 1.3 cannot be run for an agent in the block for
@@ -540,7 +540,7 @@ can finish what a stopped one began and the entry can be counted.
   Such a topic is never taken off the list while its ACL grants anyone
   but the owner and the owner's agents. For group blocks the rule is
   restated in "How an entry is kept, for groups": a group block is held
-  by its group's grant (the proposed ADR-0078).
+  by its group's grant (ADR-0078).
 - **A missing ACL.** A topic's ACL is missing when it is absent while
   the record holds a grant `granted` or `removing` for the topic, and
   the topic is in the topic list, not being removed and neither name of
@@ -732,7 +732,7 @@ finished as an individual one is.
   still grants: a contact's grant whose WebID the block for individual
   grants names ("A first reader", above), or a group grant whose block
   the ACL holds and names at least one WebID: a group without members
-  reads nothing (the proposed ADR-0078). A group grant already
+  reads nothing (ADR-0078). A group grant already
   `adding` when a run begins, whose block the ACL does not hold, is
   handled as a first reader, whatever the list says. A review that runs
   only for this reason and stops before its ACL write is an addition
@@ -740,7 +740,7 @@ finished as an individual one is.
   the ACL grants others (`review-has-reader`). For `kp share cancel` and
   `review-has-reader`, a group block grants the topic a reader only
   when it names a WebID; the block of a group without members, which
-  ADR-0003 keeps, grants no one (the proposed ADR-0078).
+  ADR-0003 keeps, grants no one (ADR-0078).
 - **Adding a member** (`kp group member add`). Refused, writing
   nothing, for an invalid group (`group-invalid`), for a contact the
   address book does not hold (`contact-unknown`) or with no confirmed
@@ -840,7 +840,7 @@ finished as an individual one is.
   grant names it, is an invalid group, "Invalid groups"): it
   makes the entry "readers not known", and the run takes the block out
   without asking, reads the ACL back and reports it (ADR-0009: the next
-  run overwrites a group block changed by hand; the proposed ADR-0078).
+  run overwrites a group block changed by hand; ADR-0078).
   It does so only from a sharing record it read and found valid: with
   the record missing, unreadable or invalid, every block stays and
   every topic with a group block is "readers not known"
@@ -1082,7 +1082,7 @@ content. Examples:
 | Decision needed without terminal | `decision-needed` (with `items`; for `kp share add` also `stayReleased`, where the second look left items released) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
-| Unfinished addition, no terminal; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." For a group grant (the proposed ADR-0078): "Sharing project-x with team is not in effect; run `kp share add project-x --group team`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
+| Unfinished addition, no terminal; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." For a group grant (ADR-0078): "Sharing project-x with team is not in effect; run `kp share add project-x --group team`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | A start value that cannot be used (a broken file, a machine that is no UUID, an agent name that is no local name, an empty model, a WebID, Pod, classification, `chat.endpoint` or `speech.endpoint` that is no https address, http only on this machine, or one that holds a user name or a password; a Pod or endpoint with a query or fragment; `kp app` checks `chat.endpoint`, `chat.model` and `speech.endpoint` when it starts, before it signs in, and stops) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
@@ -1127,8 +1127,8 @@ content. Examples:
 | `kp group add` with an identifier that exists | `group-exists` | "A group team exists already; choose another identifier or rename it with `kp group rename`." | 1 |
 | `kp share add --group`, `kp share remove --group` or `kp group member ...` naming a group that no group document, no grant and no block has (a group whose document is missing while a grant or block names it is invalid instead) | `group-unknown` | "No group team. Create it with `kp group add`." | 1 |
 | A group document missing while a block or a grant names it, unreadable or not valid, or two groups with one name ("Invalid groups") | `group-invalid` | As a report: "The group team is not valid (two groups are named Team); topics it reads show \"shared, readers not known\" and it gets nothing new until it is put right." For `kp share add --group` and `kp group member add` the same, and nothing is written | 0 as a report; 1 for a command it refuses |
-| `kp group remove` of a group with a grant or a block (the proposed ADR-0078) | `group-has-topics` | "team reads project-x and food; take them away with `kp share remove --group team` first." | 1 |
-| A group block whose group has no grant of the topic in the sharing record (the proposed ADR-0078) | `readers-not-known` | A report that names the topic and the group, and that the block was taken out | 0 |
+| `kp group remove` of a group with a grant or a block (ADR-0078) | `group-has-topics` | "team reads project-x and food; take them away with `kp share remove --group team` first." | 1 |
+| A group block whose group has no grant of the topic in the sharing record (ADR-0078) | `readers-not-known` | A report that names the topic and the group, and that the block was taken out | 0 |
 | `kp share cancel` on a topic with a granted reader | `review-has-reader` | "project-x has a reader; use `kp share remove`." | 1 |
 | The sharing record or the list of shared topics changed three times while a run wrote it | `shared-list-busy` | "The sharing record or the list of shared topics kept changing; run the command again." The run stops at the step it reached; running it again goes on from there | 1 |
 | `kp share add --role`, `kp group member add --role` | `role-agents-later` | "Sharing with a role agent comes after the prototype; use --every-role." | 1 |
@@ -1159,8 +1159,8 @@ content. Examples:
 | `kp item edit --release` without `--reader` | `usage` | "Give --reader <name> for each reader you were shown, with --release." | 2 |
 | `kp privacy edit` with a file that is not valid (ADR-0024) | `privacy-invalid`, with `line` | "privacy.md line 4: <what is wrong>; nothing is written." | 1 |
 | `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
-| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL; no group block is taken out) (the proposed ADR-0078) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
-| No sharing record while a topic's ACL grants a reader or has a group block (the proposed ADR-0078) | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
+| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL; no group block is taken out) (ADR-0078) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
+| No sharing record while a topic's ACL grants a reader or has a group block (ADR-0078) | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
 | The list of shared topics is not in the form of specification 1.2 | `list-invalid` | "The list of shared topics is not in the form of specification 1.2." | 1 |
 | A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written." | 1 |
 | The review before the first reader finds something in the topic that is no item, or a member the listing cannot name | `not-an-item` | "food holds something that is no item; nothing is granted until it is moved or deleted." | 1 |
@@ -1171,7 +1171,7 @@ content. Examples:
 | `kp share add` for a contact whose agent another grant of the topic names ("Adding a reader", step 1) | `agent-of-another-grant` | "Another contact who reads this topic has the same agent; nothing is granted, since removing either would take that agent from both." | 1 |
 | A document to change came without a version (no ETag), so a conditional write or delete is not possible | `no-version` | "A document came without a version, so nothing was changed on it; run the command again." | 1 |
 | A change of a topic's ACL would take the owner's WebID out of it (a guard only: a contact who names the owner is refused before, `contact-is-owner`) | `removes-owner` | "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written." | 1 |
-| `kp share add` for a contact or a group whose removal from the topic is not finished (the proposed ADR-0078) | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
+| `kp share add` for a contact or a group whose removal from the topic is not finished (ADR-0078) | `removal-not-finished` | "The removal of amelia from food is not finished; run `kp share remove` first." | 1 |
 | A grant in the sharing record names the owner as contact (a hand edit) | `grant-invalid` | A report: names the topic; the run goes on with the other grants | 0 |
 | `kp item release` of a waiting item whose topic has no container (specification 1.2); a topic whose rename is pending is `topic-unknown` (ADR-0041) | `topic-folder-missing` | "The item's topic has no container. Run `kp init` to set the Pod up again." Nothing is moved | 1 |
 | `kp share cancel` on a topic without a review to end | `no-review` | "project-x has no review that is not finished." | 1 |
@@ -1238,7 +1238,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   of a group that reads the topic is no longer refused (#139): ADR-0044
   counts a person who reads both ways once.
 - **Decided** (Lukas, 2026-12-19, in the session on #139; recorded as
-  the proposed ADR-0078, which he accepts or rejects): group grants are
+  ADR-0078, which he accepts or rejects): group grants are
   kept in the sharing record with their state, as individual grants
   are (alternatives with their drawbacks in the ADR: no record for
   groups; a mark in the group document). Until it is accepted, every
@@ -1247,7 +1247,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 - **Confirmed** (Lukas, 2026-12-19, in the session on #139): a group
   without members reads nothing, so the first member of a group that
   is a topic's only reader runs the review before the first reader for
-  that topic (ADR-0009; recorded in the proposed ADR-0078; alternative,
+  that topic (ADR-0009; recorded in ADR-0078; alternative,
   not taken: the review only when the group gets the topic).
 - **Confirmed** (Lukas, 2026-12-19): a group rename has no pending
   record; the entry is written from the record, so a stop leaves the
@@ -1431,7 +1431,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
 
 - ADR-0002, 0003, 0006, 0007, 0009, 0014, 0015, 0016, 0024, 0028,
   0029, 0031, 0032, 0035, 0039, 0041, 0042, 0044, 0045, 0054, 0077,
-  0078 (proposed)
+  0078
 - Specifications 1.1, 1.2, 1.3 and 1.4
-- Plan task 5.6 (groups, M4); ADR-0078 (proposed)
+- Plan task 5.6 (groups, M4); ADR-0078
 - Plan tasks 2.0 (#99), 3.4 (#91), 4.1 (#94)
