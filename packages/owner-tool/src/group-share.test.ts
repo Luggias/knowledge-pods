@@ -1,0 +1,1038 @@
+// Sharing with personal groups (task 5.6; specification 1.5, "How an
+// entry is kept, for groups"; ADR-0003, ADR-0044, ADR-0054, ADR-0078):
+// the group grant, the group's block in the ACL, the entry with the
+// group's name and the count of individual people, the members, the
+// name, and what the next run does after a stop.
+import {
+  itemContext,
+  itemFileName,
+  readGrantDirectory,
+  readersLine,
+} from "@knowledge-pods/core";
+import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { signedIn } from "../../../test/signed-in.js";
+import { accountLogin, accountLogout } from "./account.js";
+import { enterAgent } from "./agent.js";
+import { addContact } from "./contacts.js";
+import {
+  aclOf,
+  addGroup,
+  blockOf,
+  compareGroups,
+  memberAdd,
+  memberRemove,
+  removeGroup,
+  renameGroup,
+  replaceDefaultAgent,
+  shareAddGroup,
+  shareCancel,
+  shareRemoveGroup,
+} from "./group-share.js";
+import { readGroup } from "./groups.js";
+import { setGroupBlock } from "./topic-acl.js";
+import { completePendingRenames, removeTopic, renameTopic } from "./topics.js";
+import { setUpPod } from "./pod-setup.js";
+import { shareAdd, shareRemove } from "./share.js";
+import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+const sessions: Record<string, Session> = {};
+
+beforeAll(async () => {
+  sessions.owner = await signedIn(accounts.owner);
+  sessions.readerAgent = await signedIn(agents.reader);
+});
+
+afterAll(async () => {
+  for (const session of Object.values(sessions)) await session.close();
+});
+
+const owner = accounts.owner.webId;
+const amelia = { person: accounts.reader.webId, agent: agents.reader.webId };
+// The member's account has no agent in the test setup; the address book
+// names one that only the ACLs and grant directories use.
+const bob = {
+  person: accounts.member.webId,
+  agent: `${base}member/knowledge-pods/agents/default#id`,
+};
+// Every profile names the agent the address book holds.
+const checkProfile = () => Promise.resolve("ok" as const);
+
+async function newPod(): Promise<string> {
+  const login = await accountLogin(
+    fetch,
+    base,
+    "owner@example.test",
+    "local-test-only",
+  );
+  if (login.status !== "ok") throw new Error(login.status);
+  const index = (await (
+    await fetch(`${base}.account/`, {
+      headers: { authorization: login.account.token },
+    })
+  ).json()) as { controls: { account: { pod: string } } };
+  const response = await fetch(index.controls.account.pod, {
+    method: "POST",
+    headers: {
+      authorization: login.account.token,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      name: `g${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`,
+      settings: { webId: owner },
+    }),
+  });
+  const created = (await response.json()) as { pod?: string };
+  await accountLogout(fetch, login.account);
+  if (created.pod === undefined) throw new Error(`pod: ${response.status}`);
+  return created.pod;
+}
+
+// A Pod set up with the owner's agent, the contacts amelia and bob, and
+// the group team ("Team") with amelia.
+async function appFolder(): Promise<string> {
+  const pod = await newPod();
+  expect((await setUpPod(sessions.owner.fetch, { pod, owner })).status).toBe(
+    "set-up",
+  );
+  const kp = `${pod}knowledge-pods/`;
+  expect(
+    (await enterAgent(sessions.owner.fetch, kp, agents.owner.webId)).status,
+  ).toBe("entered");
+  for (const [handle, c] of [
+    ["amelia", amelia],
+    ["bob", bob],
+  ] as const)
+    expect(
+      (
+        await addContact(sessions.owner.fetch, {
+          kp,
+          contact: {
+            handle,
+            name: handle,
+            person: c.person,
+            defaultAgent: c.agent,
+          },
+        })
+      ).status,
+    ).toBe("added");
+  expect(
+    await addGroup(sessions.owner.fetch, { kp, group: "team", name: "Team" }),
+  ).toEqual({ status: "added", name: "Team" });
+  expect(
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      ...amelia,
+    }),
+  ).toMatchObject({ status: "added", notInEffect: [] });
+  return kp;
+}
+
+async function item(
+  kp: string,
+  topic: string,
+  sensitivity: "low" | "high",
+  content: string,
+): Promise<string> {
+  const identifier = `urn:uuid:${crypto.randomUUID()}`;
+  const response = await sessions.owner.fetch(
+    `${kp}memory/${topic}/${itemFileName(identifier)}`,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body: JSON.stringify({
+        "@context": itemContext,
+        "@id": "",
+        "@type": "MemoryItem",
+        identifier,
+        memoryType: "semantic",
+        topic,
+        content,
+        tags: [],
+        sensitivity,
+        confidence: 0.9,
+        onwardSharing: "allowed",
+        aboutOtherPerson: false,
+        "prov:wasAttributedTo": agents.owner.webId,
+        "prov:generatedAtTime": "2026-12-19T10:00:00Z",
+      }),
+    },
+  );
+  await response.body?.cancel();
+  expect(response.ok).toBe(true);
+  return identifier;
+}
+
+const status = async (session: Session, url: string) => {
+  const response = await session.fetch(url);
+  await response.body?.cancel();
+  return response.status;
+};
+
+async function entryOf(kp: string, topic: string) {
+  const list = await readSharedTopicsList(sessions.owner.fetch, kp);
+  if (list.status !== "ok") throw new Error(list.status);
+  return list.entries.find((e) => e.topic === topic);
+}
+
+async function lineOf(kp: string, topic: string) {
+  const entry = await entryOf(kp, topic);
+  return readersLine(topic, entry ?? "not-listed");
+}
+
+async function groupGrantsOf(kp: string) {
+  const record = await readSharingRecord(sessions.owner.fetch, kp);
+  if (record.status === "none") return [];
+  if (record.status !== "ok") throw new Error(record.status);
+  return record.groupGrants;
+}
+
+async function aclText(kp: string, topic: string) {
+  const response = await sessions.owner.fetch(`${kp}memory/${topic}/.acl`);
+  return response.status === 404 ? null : response.text();
+}
+
+const team = (kp: string, topic = "work") => ({
+  kp,
+  owner,
+  topic,
+  group: "team",
+  checkProfile,
+});
+
+test("a topic shared with a group gets the group's block, its grant and an entry naming the group", async () => {
+  const kp = await appFolder();
+  const plain = await item(kp, "work", "low", "We ship on Fridays.");
+
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+    status: "shared",
+    firstReader: true,
+    already: false,
+  });
+
+  expect(await groupGrantsOf(kp)).toMatchObject([
+    { topic: "work", group: "team", state: "granted" },
+  ]);
+  expect(await entryOf(kp, "work")).toEqual({
+    topic: "work",
+    groups: ["Team"],
+    individual: 0,
+  });
+  expect(await lineOf(kp, "work")).toBe('work: "Team"');
+  const acl = await aclText(kp, "work");
+  expect(acl).toContain("group-team");
+  expect(acl).toContain("owner/groups/team.ttl#group");
+  const folder = `${kp}memory/work/`;
+  expect(
+    await status(sessions.readerAgent, `${folder}${itemFileName(plain)}`),
+  ).toBe(200);
+  const directory = await readGrantDirectory(
+    sessions.readerAgent.fetch,
+    kp,
+    agents.reader.webId,
+    { asReader: true },
+  );
+  expect(directory.status === "ok" && directory.containers).toEqual([folder]);
+
+  // Again: the group reads it already, nothing is written.
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+    status: "shared",
+    already: true,
+  });
+});
+
+test("a person who reads through a named group leaves the count, and is counted again when they leave it", async () => {
+  const kp = await appFolder();
+  // project-x is no topic of a new Pod.
+  await sessions.owner.fetch(`${kp}memory/project-x/`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+  });
+  expect(
+    await shareAddGroup(sessions.owner.fetch, team(kp, "project-x")),
+  ).toMatchObject({ status: "shared" });
+  for (const c of [amelia, bob])
+    expect(
+      await shareAdd(sessions.owner.fetch, {
+        kp,
+        owner,
+        topic: "project-x",
+        contact: { person: c.person, agents: [c.agent] },
+      }),
+    ).toMatchObject({ status: "shared" });
+  // The example of specification 1.5: Amelia reads through "Team".
+  expect(await entryOf(kp, "project-x")).toEqual({
+    topic: "project-x",
+    groups: ["Team"],
+    individual: 1,
+  });
+  expect(await lineOf(kp, "project-x")).toBe('project-x: "Team" and 1 person');
+
+  // Out of the group, she reads on through her own grant and is counted.
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({
+    status: "removed",
+    topics: ["project-x"],
+    notInEffect: [],
+  });
+  expect(await entryOf(kp, "project-x")).toEqual({
+    topic: "project-x",
+    groups: ["Team"],
+    individual: 2,
+  });
+  const acl = await aclText(kp, "project-x");
+  expect(acl).toContain("group-team");
+  expect(await status(sessions.readerAgent, `${kp}memory/project-x/`)).toBe(
+    200,
+  );
+
+  // A contact removal keeps a group member's access through the group.
+  await memberAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    group: "team",
+    ...amelia,
+  });
+  expect(await entryOf(kp, "project-x")).toMatchObject({ individual: 1 });
+  expect(
+    await shareRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      topic: "project-x",
+      contact: { person: amelia.person, agents: [amelia.agent] },
+    }),
+  ).toMatchObject({ status: "removed", stillReads: false });
+  expect(await status(sessions.readerAgent, `${kp}memory/project-x/`)).toBe(
+    200,
+  );
+  expect(await entryOf(kp, "project-x")).toMatchObject({
+    groups: ["Team"],
+    individual: 1,
+  });
+  const directory = await readGrantDirectory(
+    sessions.readerAgent.fetch,
+    kp,
+    agents.reader.webId,
+    { asReader: true },
+  );
+  expect(directory.status === "ok" && directory.containers).toEqual([
+    `${kp}memory/project-x/`,
+  ]);
+});
+
+test("a renamed group's entries name its new name; its own name in another case is allowed, another group's is not", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await renameGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      name: "  Devs ",
+    }),
+  ).toEqual({ status: "renamed", name: "Devs", entriesNotWritten: [] });
+  expect(await entryOf(kp, "work")).toMatchObject({ groups: ["Devs"] });
+  expect(
+    await renameGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      name: "DEVS",
+    }),
+  ).toMatchObject({ status: "renamed", name: "DEVS" });
+  await addGroup(sessions.owner.fetch, { kp, group: "family", name: "Family" });
+  for (const name of [
+    "devs",
+    "De\u0301vs".normalize("NFC") === "Dévs" ? "DEVS" : "DEVS",
+  ])
+    expect(
+      await addGroup(sessions.owner.fetch, { kp, group: "other", name }),
+    ).toEqual({ status: "group-name-taken" });
+  expect(
+    await renameGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "family",
+      name: "devs",
+    }),
+  ).toEqual({ status: "group-name-taken" });
+  expect(
+    await addGroup(sessions.owner.fetch, { kp, group: "family", name: "X" }),
+  ).toEqual({ status: "group-exists" });
+  expect(
+    await addGroup(sessions.owner.fetch, { kp, group: "x", name: " " }),
+  ).toEqual({ status: "group-name-empty" });
+});
+
+test("taking a group away removes its block, its directories and its name, and the last reader takes the topic off the list", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await removeGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      topics: ["work"],
+    }),
+  ).toEqual({ status: "group-has-topics", topics: ["work"] });
+
+  expect(await shareRemoveGroup(sessions.owner.fetch, team(kp))).toEqual({
+    status: "removed",
+    hadGrant: true,
+  });
+  expect(await groupGrantsOf(kp)).toEqual([]);
+  expect(await entryOf(kp, "work")).toBeUndefined();
+  expect(await aclText(kp, "work")).toBeNull();
+  expect(await status(sessions.readerAgent, `${kp}memory/work/`)).toBe(403);
+  const directory = await readGrantDirectory(
+    sessions.readerAgent.fetch,
+    kp,
+    agents.reader.webId,
+    { asReader: true },
+  );
+  expect(directory.status).not.toBe("ok");
+
+  expect(
+    await removeGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      topics: ["work"],
+    }),
+  ).toEqual({ status: "removed" });
+  expect(await readGroup(sessions.owner.fetch, kp, "team")).toEqual({
+    status: "none",
+  });
+});
+
+test("an item that meets a rule stops the group's first reader until the owner decides", async () => {
+  const kp = await appFolder();
+  const secret = await item(kp, "work", "high", "A salary.");
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toEqual({
+    status: "decision-needed",
+    items: [secret],
+  });
+  expect(await entryOf(kp, "work")).toEqual({
+    topic: "work",
+    groups: ["Team"],
+    individual: 0,
+  });
+  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "adding" }]);
+  expect(await aclText(kp, "work")).toBeNull();
+
+  expect(
+    await shareAddGroup(sessions.owner.fetch, {
+      ...team(kp),
+      decide: () => Promise.resolve({ [secret]: "release" as const }),
+    }),
+  ).toMatchObject({ status: "shared", released: 1, firstReader: true });
+  expect(
+    await status(
+      sessions.readerAgent,
+      `${kp}memory/work/${itemFileName(secret)}`,
+    ),
+  ).toBe(200);
+});
+
+test("a group without members keeps its block, reads nothing, and is not the topic's first reader for a later member", async () => {
+  const kp = await appFolder();
+  await addGroup(sessions.owner.fetch, { kp, group: "empty", name: "Empty" });
+  expect(
+    await shareAddGroup(sessions.owner.fetch, {
+      ...team(kp),
+      group: "empty",
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(await aclText(kp, "work")).toContain("group-empty");
+  expect(await entryOf(kp, "work")).toEqual({
+    topic: "work",
+    groups: ["Empty"],
+    individual: 0,
+  });
+  // Bob joins: the topic's first reader, so its review runs first.
+  const secret = await item(kp, "work", "high", "A plan.");
+  expect(
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "empty",
+      ...bob,
+    }),
+  ).toMatchObject({ status: "added", notInEffect: ["work"] });
+  expect(await aclText(kp, "work")).not.toContain("member/profile/card#me");
+  expect(
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "empty",
+      ...bob,
+      decide: () => Promise.resolve({ [secret]: "keep-private" as const }),
+    }),
+  ).toMatchObject({ status: "added", topics: ["work"], notInEffect: [] });
+  expect(await aclText(kp, "work")).toContain("member/profile/card#me");
+});
+
+// ------------------------------------------------------- stop points
+
+// A fetch that fails, as a stopped run, at each request `matches`
+// picks; every other request goes through.
+function stoppingAt(
+  fetchFn: typeof fetch,
+  matches: (method: string, url: string) => boolean,
+): typeof fetch {
+  return (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? "GET";
+    if (matches(method, url)) {
+      return Promise.reject(
+        Object.assign(new TypeError("fetch failed"), {
+          cause: new Error("stop"),
+        }),
+      );
+    }
+    return fetchFn(input, init);
+  };
+}
+
+// Where a run stops: the nth request of `method` to an address that
+// ends with `part` (a factory, so that each run counts from its start).
+type StopAt = () => (method: string, url: string) => boolean;
+const nth =
+  (method: string, part: string, n = 1): StopAt =>
+  () => {
+    let seen = 0;
+    return (m, url) =>
+      m === method && url.split("?")[0].includes(part) && ++seen === n;
+  };
+
+// The first two such requests: a step tried again once stops too.
+const twice =
+  (method: string, part: string): StopAt =>
+  () => {
+    let seen = 0;
+    return (m, url) =>
+      m === method && url.split("?")[0].includes(part) && ++seen <= 2;
+  };
+
+const sync = (kp: string, ask?: (g: string, p: string) => Promise<boolean>) =>
+  compareGroups(sessions.owner.fetch, {
+    kp,
+    owner,
+    ...(ask === undefined ? {} : { ask }),
+  });
+
+async function teamBlock(kp: string, topic = "work") {
+  const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic });
+  if ("status" in acl) throw new Error(acl.reason);
+  const agents = blockOf(acl, kp, "team")?.agents;
+  return agents === undefined ? null : [...agents].sort();
+}
+
+const reads =
+  (topic = "work") =>
+  (kp: string) =>
+    status(sessions.readerAgent, `${kp}memory/${topic}/`);
+
+// At every stop the entry names the group whose block grants anyone.
+async function namesTheGroup(kp: string, topic = "work") {
+  const block = await teamBlock(kp, topic);
+  if (block !== null && block.length > 0)
+    expect((await entryOf(kp, topic))?.groups).toContain("Team");
+}
+
+const bobReadsWork = (kp: string) =>
+  shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "work",
+    contact: { person: bob.person, agents: [bob.agent] },
+  });
+
+const addStops = [
+  ["after step 1", nth("PUT", "settings/shared-topics.ttl"), false],
+  ["after steps 2 and 3", nth("PUT", "memory/work/.acl"), false],
+  ["after steps 4 and 5", nth("PUT", "grants/"), true],
+  ["after steps 6 and 7", nth("PUT", "owner/sharing.ttl", 2), true],
+] as const;
+
+test.each(
+  addStops.flatMap(([step, at, readable]) =>
+    (
+      [
+        ["a first reader", false],
+        ["a topic with readers", true],
+      ] as const
+    ).map(([kind, others]) => [step, kind, at, readable, others] as const),
+  ),
+)(
+  "kp share add --group stopped %s, for %s, is completed by the next run and by the command again",
+  async (_, __, at, readable, others) => {
+    const kp = await appFolder();
+    if (others)
+      expect(await bobReadsWork(kp)).toMatchObject({ status: "shared" });
+    const stopped = await shareAddGroup(
+      stoppingAt(sessions.owner.fetch, at()),
+      team(kp),
+    );
+    expect(stopped.status).toBe("stopped");
+    expect(await reads()(kp)).toBe(readable ? 200 : 403);
+    await namesTheGroup(kp);
+    if (others)
+      expect(await entryOf(kp, "work")).toMatchObject({ individual: 1 });
+
+    expect(await sync(kp)).toMatchObject({ status: "done", stops: [] });
+    await namesTheGroup(kp);
+    expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+      status: "shared",
+    });
+    expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+    expect(await entryOf(kp, "work")).toEqual({
+      topic: "work",
+      groups: ["Team"],
+      individual: others ? 1 : 0,
+    });
+    expect(await reads()(kp)).toBe(200);
+  },
+);
+
+test.each([
+  ["after step 1", nth("PUT", "memory/work/.acl"), true],
+  ["after steps 2 and 3", nth("DELETE", "grants/"), false],
+  ["after step 4", nth("PUT", "settings/shared-topics.ttl"), false],
+  ["after step 5", nth("PUT", "owner/sharing.ttl", 2), false],
+] as const)(
+  "kp share remove --group stopped %s leaves no grant removing after the next run",
+  async (_, at, readable) => {
+    const kp = await appFolder();
+    await bobReadsWork(kp);
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const stopped = await shareRemoveGroup(
+      stoppingAt(sessions.owner.fetch, at()),
+      team(kp),
+    );
+    expect(stopped.status).toBe("stopped");
+    expect(await reads()(kp)).toBe(readable ? 200 : 403);
+    await namesTheGroup(kp);
+    expect(await entryOf(kp, "work")).toMatchObject({ individual: 1 });
+
+    expect(await sync(kp)).toMatchObject({ status: "done", stops: [] });
+    expect(await groupGrantsOf(kp)).toEqual([]);
+    expect(await entryOf(kp, "work")).toEqual({
+      topic: "work",
+      groups: [],
+      individual: 1,
+    });
+    expect(await reads()(kp)).toBe(403);
+    expect(
+      (await readGrantDirectory(sessions.owner.fetch, kp, agents.reader.webId))
+        .status,
+    ).toBe("none");
+  },
+);
+
+test("kp share cancel of a review with a group grant, stopped after removing the grants, takes the topic off the list when run again", async () => {
+  const kp = await appFolder();
+  await item(kp, "work", "high", "A salary.");
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+    status: "decision-needed",
+  });
+  expect(
+    await shareCancel(
+      stoppingAt(
+        sessions.owner.fetch,
+        nth("PUT", "settings/shared-topics.ttl")(),
+      ),
+      { kp, owner, topic: "work" },
+    ),
+  ).toMatchObject({ status: "stopped" });
+  expect(await groupGrantsOf(kp)).toEqual([]);
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "work" }),
+  ).toEqual({ status: "cancelled", removed: 0 });
+  expect(await entryOf(kp, "work")).toBeUndefined();
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "work" }),
+  ).toEqual({ status: "no-review" });
+});
+
+test("kp share cancel is refused once the group's block grants a reader", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "work" }),
+  ).toEqual({ status: "review-has-reader" });
+});
+
+test.each([
+  ["after step 1", nth("PUT", "memory/work/.acl"), true],
+  ["after step 1", nth("PUT", "memory/work/.acl"), false],
+  ["after step 2", nth("PUT", "grants/"), true],
+])(
+  "kp group member add stopped %s, answered %s by a later run",
+  async (_, at, yes) => {
+    const kp = await appFolder();
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const stopped = await memberAdd(stoppingAt(sessions.owner.fetch, at()), {
+      kp,
+      owner,
+      group: "team",
+      ...bob,
+    });
+    expect(stopped).toMatchObject({ status: "added", notInEffect: ["work"] });
+    await namesTheGroup(kp);
+    const blockAfterStop = await teamBlock(kp);
+    if (blockAfterStop?.includes(bob.person)) {
+      // The block has the member: any run completes the rest.
+      expect(await sync(kp)).toMatchObject({
+        stops: [],
+        additionsNotInEffect: [],
+      });
+    } else {
+      // Not in effect: reported without a terminal, asked with one.
+      expect(await sync(kp)).toMatchObject({
+        additionsNotInEffect: [
+          { group: "team", person: bob.person, topics: ["work"] },
+        ],
+      });
+      expect(await sync(kp, () => Promise.resolve(yes))).toMatchObject({
+        stops: [],
+        additionsNotInEffect: [],
+      });
+    }
+    const group = await readGroup(sessions.owner.fetch, kp, "team");
+    const members = group.status === "ok" ? group.group.members : [];
+    expect(members.includes(bob.person)).toBe(yes);
+    expect((await teamBlock(kp))?.includes(bob.person)).toBe(yes);
+    expect(await entryOf(kp, "work")).toEqual({
+      topic: "work",
+      groups: ["Team"],
+      individual: 0,
+    });
+  },
+);
+
+test.each([
+  ["after step 1", twice("PUT", "memory/work/.acl"), true],
+  ["after step 3", nth("DELETE", "grants/"), false],
+])(
+  "kp group member remove stopped %s is completed by the next run",
+  async (_, at, readable) => {
+    const kp = await appFolder();
+    await memberAdd(sessions.owner.fetch, { kp, owner, group: "team", ...bob });
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const stopped = await memberRemove(stoppingAt(sessions.owner.fetch, at()), {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    });
+    expect(stopped).toMatchObject({ notInEffect: ["work"] });
+    expect(await reads()(kp)).toBe(readable ? 200 : 403);
+    await namesTheGroup(kp);
+    expect(await sync(kp)).toMatchObject({ stops: [] });
+    expect(await teamBlock(kp)).toEqual([bob.agent, bob.person].sort());
+    expect(await reads()(kp)).toBe(403);
+    expect(
+      (await readGrantDirectory(sessions.owner.fetch, kp, agents.reader.webId))
+        .status,
+    ).toBe("none");
+  },
+);
+
+test("a member removed from a group whose contact grant they hold is counted again, one too many at a stop, never too few", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "work",
+    contact: { person: amelia.person, agents: [amelia.agent] },
+  });
+  expect(await entryOf(kp, "work")).toMatchObject({ individual: 0 });
+  await memberRemove(
+    stoppingAt(sessions.owner.fetch, twice("PUT", "memory/work/.acl")()),
+    { kp, owner, group: "team", person: amelia.person },
+  );
+  expect(await entryOf(kp, "work")).toMatchObject({
+    groups: ["Team"],
+    individual: 1,
+  });
+  expect(await sync(kp)).toMatchObject({ stops: [] });
+  expect(await teamBlock(kp)).toEqual([]);
+  expect(await entryOf(kp, "work")).toMatchObject({ individual: 1 });
+  expect(await reads()(kp)).toBe(200);
+});
+
+test("kp group rename stopped after the group document shows the old name until the next run", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await renameGroup(
+      stoppingAt(
+        sessions.owner.fetch,
+        nth("PUT", "settings/shared-topics.ttl")(),
+      ),
+      { kp, owner, group: "team", name: "Devs" },
+    ),
+  ).toEqual({ status: "renamed", name: "Devs", entriesNotWritten: ["work"] });
+  expect(await lineOf(kp, "work")).toBe('work: "Team"');
+  await sync(kp);
+  expect(await lineOf(kp, "work")).toBe('work: "Devs"');
+});
+
+test.each([
+  ["after step 1", nth("PUT", "owner/groups/team.ttl")],
+  ["after step 2", nth("PUT", "memory/work/.acl")],
+  ["after step 3, the ACL", nth("PUT", "grants/")],
+  ["after step 3", nth("PUT", "memory/work/.acl", 2)],
+  ["after step 4, the ACL", nth("DELETE", "grants/")],
+  ["after step 5, the record", nth("PUT", "owner/groups/team.ttl", 2)],
+] as const)(
+  "the replacement of a member's default agent stopped %s is completed by the next run",
+  async (_, at) => {
+    const second = `${base}reader/knowledge-pods/agents/second#id`;
+    const kp = await appFolder();
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const stopped = await replaceDefaultAgent(
+      stoppingAt(sessions.owner.fetch, at()),
+      { kp, owner, handle: "amelia", agent: second },
+    );
+    expect("stops" in stopped && stopped.stops.length === 0).toBe(false);
+    // No block names an agent nobody knows: the readers stay known.
+    expect((await entryOf(kp, "work"))?.individual).toBe(0);
+    await namesTheGroup(kp);
+    expect(await sync(kp)).toMatchObject({ stops: [] });
+    expect(await teamBlock(kp)).toEqual([amelia.person, second].sort());
+    const group = await readGroup(sessions.owner.fetch, kp, "team");
+    expect(group.status === "ok" && group.group.members).toEqual(
+      [amelia.person, second].sort(),
+    );
+    expect(await reads()(kp)).toBe(403);
+    expect(await entryOf(kp, "work")).toMatchObject({ individual: 0 });
+  },
+);
+
+test("any run writes a missing ACL again with the block of the group's grant", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const gone = await sessions.owner.fetch(`${kp}memory/work/.acl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(await reads()(kp)).toBe(403);
+  expect(await sync(kp)).toMatchObject({ stops: [] });
+  expect(await teamBlock(kp)).toEqual([amelia.agent, amelia.person].sort());
+  expect(await reads()(kp)).toBe(200);
+  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+});
+
+test("a group block deleted by hand makes the grant an addition not finished, completed by kp share add --group", async () => {
+  const kp = await appFolder();
+  await bobReadsWork(kp);
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic: "work" });
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  const edited = await setGroupBlock(
+    sessions.owner.fetch,
+    `${kp}memory/work/`,
+    {
+      owner,
+      ownerAgents: acl.ownerAgents,
+      seeAlso: `${kp}owner/groups/team.ttl#group`,
+      fragment: "group-team",
+      agents: null,
+    },
+    { basedOn: { etag: acl.own.etag } },
+  );
+  expect(edited.status).toBe("written");
+  expect(await reads()(kp)).toBe(403);
+
+  expect(await sync(kp)).toMatchObject({
+    additionUnfinished: [{ topic: "work", group: "team" }],
+    stops: [],
+  });
+  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "adding" }]);
+  // Too many readers named, never too few.
+  expect(await entryOf(kp, "work")).toEqual({
+    topic: "work",
+    groups: ["Team"],
+    individual: 1,
+  });
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+    status: "shared",
+  });
+  expect(await reads()(kp)).toBe(200);
+  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+});
+
+test("a group block added by hand, without a grant, is taken out, and the entry's readers are not known", async () => {
+  const kp = await appFolder();
+  await bobReadsWork(kp);
+  await addGroup(sessions.owner.fetch, { kp, group: "family", name: "Family" });
+  const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic: "work" });
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  await setGroupBlock(
+    sessions.owner.fetch,
+    `${kp}memory/work/`,
+    {
+      owner,
+      ownerAgents: acl.ownerAgents,
+      seeAlso: `${kp}owner/groups/family.ttl#group`,
+      fragment: "group-family",
+      agents: [amelia.agent],
+    },
+    { basedOn: { etag: acl.own.etag } },
+  );
+  expect(await reads()(kp)).toBe(200);
+  expect(await sync(kp)).toMatchObject({
+    blocksRemoved: [
+      { topic: "work", seeAlso: `${kp}owner/groups/family.ttl#group` },
+    ],
+    stops: [],
+  });
+  expect(await reads()(kp)).toBe(403);
+  expect(await lineOf(kp, "work")).toBe("work: shared, readers not known");
+});
+
+test("an invalid group makes its topics 'shared, readers not known'", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const broken = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<#group> a <http://www.w3.org/2006/vcard/ns#Group> .",
+  });
+  await broken.body?.cancel();
+  expect(await sync(kp)).toMatchObject({
+    invalid: [{ id: "team", problem: "not-valid" }],
+  });
+  expect(await lineOf(kp, "work")).toBe("work: shared, readers not known");
+  expect(
+    await shareAddGroup(sessions.owner.fetch, { ...team(kp), topic: "food" }),
+  ).toMatchObject({ status: "stopped", reason: "group-invalid" });
+});
+
+test("two runs at once that leave a readable topic off the list are repaired by the next run", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  // Another device's kp share cancel took the topic off the list.
+  const { readSharedTopicsList: list, writeSharedTopicsList } =
+    await import("./sharing.js");
+  const listed = await list(sessions.owner.fetch, kp);
+  if (listed.status !== "ok" || listed.etag === null) throw new Error("list");
+  await writeSharedTopicsList(sessions.owner.fetch, {
+    kp,
+    entries: listed.entries.filter((e) => e.topic !== "work"),
+    basedOn: { etag: listed.etag },
+  });
+  expect(await sync(kp)).toMatchObject({ repaired: ["work"], stops: [] });
+  expect(await entryOf(kp, "work")).toEqual({
+    topic: "work",
+    groups: ["Team"],
+    individual: 0,
+  });
+});
+
+async function grantTopics(kp: string) {
+  const record = await readSharingRecord(sessions.owner.fetch, kp);
+  if (record.status !== "ok") throw new Error(record.status);
+  return [...record.grants, ...record.groupGrants].map((g) => g.topic).sort();
+}
+
+test.each([
+  ["without a stop", null],
+  ["at the copy of the grants", nth("PUT", "owner/sharing.ttl", 1)],
+  ["after the copy of the grants", nth("PUT", "settings/shared-topics.ttl", 1)],
+  ["at the removal of the old grants", nth("PUT", "owner/sharing.ttl", 2)],
+  ["after the removal of the old grants", nth("PUT", "settings/topics.ttl", 2)],
+] as const)(
+  "kp topic rename takes the grants of contacts and groups along, %s, and is completed forward",
+  async (_, at) => {
+    const kp = await appFolder();
+    await bobReadsWork(kp);
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const renamed = await renameTopic(
+      at === null
+        ? sessions.owner.fetch
+        : stoppingAt(sessions.owner.fetch, at()),
+      { kp, owner, from: "work", to: "job" },
+    );
+    if (at === null) expect(renamed).toEqual({ status: "renamed" });
+    else {
+      expect(renamed.status).toBe("half-way");
+      // Until the last step, each name has its grants and its entry.
+      for (const topic of ["work", "job"]) {
+        const entry = await entryOf(kp, topic);
+        if ((await grantTopics(kp)).includes(topic) && entry !== undefined)
+          expect(entry).toEqual({ topic, groups: ["Team"], individual: 1 });
+        if ((await reads(topic)(kp)) === 200)
+          expect(entry?.groups).toContain("Team");
+      }
+      const done = await completePendingRenames(sessions.owner.fetch, {
+        kp,
+        owner,
+      });
+      expect(done).toMatchObject([{ from: "work", to: "job", stop: null }]);
+      expect(await sync(kp)).toMatchObject({ stops: [] });
+    }
+    expect(await grantTopics(kp)).toEqual(["job", "job"]);
+    expect(await groupGrantsOf(kp)).toMatchObject([
+      { topic: "job", group: "team", state: "granted" },
+    ]);
+    expect(await entryOf(kp, "work")).toBeUndefined();
+    expect(await entryOf(kp, "job")).toEqual({
+      topic: "job",
+      groups: ["Team"],
+      individual: 1,
+    });
+    expect(await reads("job")(kp)).toBe(200);
+    const directory = await readGrantDirectory(
+      sessions.readerAgent.fetch,
+      kp,
+      agents.reader.webId,
+      { asReader: true },
+    );
+    expect(directory.status === "ok" && directory.containers).toEqual([
+      `${kp}memory/job/`,
+    ]);
+  },
+);
+
+test("kp topic rename refuses a topic whose group grant is not granted", async () => {
+  const kp = await appFolder();
+  await item(kp, "work", "high", "A salary.");
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  expect(
+    await renameTopic(sessions.owner.fetch, {
+      kp,
+      owner,
+      from: "work",
+      to: "job",
+    }),
+  ).toEqual({ status: "rename-grant-unfinished" });
+});
+
+test("kp topic remove takes a group's grant away first", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp, "education"));
+  expect(
+    await removeTopic(sessions.owner.fetch, { kp, owner, topic: "education" }),
+  ).toEqual({ status: "removed" });
+  expect(await groupGrantsOf(kp)).toEqual([]);
+  expect(await entryOf(kp, "education")).toBeUndefined();
+  expect(
+    (await readGrantDirectory(sessions.owner.fetch, kp, agents.reader.webId))
+      .status,
+  ).toBe("none");
+});

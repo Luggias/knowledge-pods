@@ -2,11 +2,13 @@
 // containers and their ACL", built on ADR-0003 (written out per topic),
 // ADR-0005 (the owner's agents read and write, never control) and
 // ADR-0006 (a reader is a person's WebID and the agent of the chosen
-// way of sharing). Group blocks follow with groups (task 5.6, M4).
+// way of sharing). Group blocks (task 5.6): one per group that reads the
+// topic, identified by its `rdfs:seeAlso` (specification 1.2).
 import {
   aclAddress,
   notInIri,
   read,
+  remove,
   webId,
   write,
   type Refusal,
@@ -21,6 +23,7 @@ const aclNs = "http://www.w3.org/ns/auth/acl#";
 const turtleType = "text/turtle";
 const rdfType = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
 const term = (local: string) => namedNode(`${aclNs}${local}`);
+const seeAlso = namedNode("http://www.w3.org/2000/01/rdf-schema#seeAlso");
 
 /** Who may do what in a topic container. */
 export interface TopicAccess {
@@ -86,7 +89,11 @@ export type TopicAclWrite =
 export interface TopicAclEdit {
   /** The owner's WebID, which no edit takes out (`removes-owner`). */
   owner: string;
-  /** Agents that leave every block. */
+  /**
+   * Agents that leave every block but the group blocks: a person who
+   * reads through a group keeps that (specification 1.5, "A person who
+   * reads both ways").
+   */
   remove: string[];
   /** Agents the block for individual grants names in addition. */
   add: string[];
@@ -428,8 +435,20 @@ export async function editTopicAcl(
   }
   const agent = term("agent");
   const individual = namedNode(`${acl}#individual`);
+  // A group block is any block with `rdfs:seeAlso` (specification 1.2);
+  // its members are its group's, kept by the group commands.
+  const groupBlocks = new Set(
+    quadsNow
+      .filter((q) => q.predicate.equals(seeAlso))
+      .map((q) => q.subject.value),
+  );
   const kept = quadsNow.filter(
-    (q) => !(q.predicate.equals(agent) && leaving.has(q.object.value)),
+    (q) =>
+      !(
+        q.predicate.equals(agent) &&
+        leaving.has(q.object.value) &&
+        !groupBlocks.has(q.subject.value)
+      ),
   );
   const hasBlock = kept.some(
     (q) =>
@@ -444,11 +463,14 @@ export async function editTopicAcl(
   );
   const fresh = adding.filter((a) => !named.has(a));
   // A reader another block names already would keep what that block
-  // grants besides reading.
+  // grants besides reading. A group block grants reading only, written
+  // so by the owner tool, so a member of a group may hold a contact's
+  // grant as well (specification 1.5, "A person who reads both ways").
   const elsewhere = kept.some(
     (q) =>
       q.predicate.equals(agent) &&
       !q.subject.equals(individual) &&
+      !groupBlocks.has(q.subject.value) &&
       adding.includes(q.object.value),
   );
   if (
@@ -476,6 +498,168 @@ export async function editTopicAcl(
   const written = await write(fetchFn, acl, turtle, {
     contentType: turtleType,
     ifMatch: options.basedOn.etag,
+  });
+  if (
+    written.status === "unreachable" ||
+    (written.status === "failed" && written.httpStatus >= 500)
+  )
+    return { status: "not-confirmed" };
+  if (written.status !== "written") return written;
+  return confirmed(fetchFn, acl, turtle);
+}
+
+/** The group block a write sets: its group and exactly these agents. */
+export interface GroupBlockChange {
+  /** The owner's WebID: `#owner` of a new ACL. */
+  owner: string;
+  /** The owner's agents: `#agents` of a new ACL. */
+  ownerAgents: string[];
+  /**
+   * The address the block's `rdfs:seeAlso` names, by which it is found:
+   * a group document's `#group`, or what a hand edit wrote.
+   */
+  seeAlso: string;
+  /** The block's fragment for a new block, `group-<group>`. */
+  fragment: string;
+  /**
+   * The agents the block names afterwards (none for a group without
+   * members, whose block stays: ADR-0003); null takes the block out.
+   */
+  agents: string[] | null;
+}
+
+export type GroupBlockWrite =
+  | TopicAclWrite
+  /** The ACL is gone: nobody but the owner and the owner's agents was left. */
+  | { status: "deleted" };
+
+/**
+ * Sets one group block of the topic's ACL, on the version it is based
+ * on (`"none"`: the topic has no ACL of its own yet), and reads it back
+ * (specification 1.5, "How an entry is kept, for groups"). Every other
+ * statement stays. A new ACL gets `#owner`, `#agents` and the block, as
+ * specification 1.2 writes it. Taking out the last block of an ACL that
+ * then grants nobody but the owner and the owner's agents deletes it, so
+ * that the topic inherits `memory/.acl` again (specification 1.2).
+ */
+export async function setGroupBlock(
+  fetchFn: typeof fetch,
+  topicUrl: string,
+  change: GroupBlockChange,
+  options: WriteTopicAclOptions,
+): Promise<GroupBlockWrite> {
+  const topic = container(topicUrl);
+  const owner = webId(change.owner);
+  const agents =
+    change.agents === null ? null : [...new Set(change.agents.map(webId))];
+  if (agents?.includes(owner))
+    throw new TypeError(`${owner} is the owner, not a reader`);
+  if (!/^group-[a-z][a-z0-9-]{0,39}$/.test(change.fragment))
+    throw new TypeError(`${change.fragment} is no group block's fragment`);
+  if (notInIri.test(change.seeAlso))
+    throw new TypeError(`${change.seeAlso} holds a character no IRI may hold`);
+  const address = await aclAddress(fetchFn, topic);
+  if (address.status !== "ok") return address;
+  if (!inside(topic, address.url)) return { status: "no-acl" };
+  const acl = aclOf(topic, address.url);
+  let before: Quad[] = [];
+  if (options.basedOn === "none") {
+    if (agents === null) return { status: "written" };
+    before = quads(
+      {
+        owner,
+        agents: [...new Set(change.ownerAgents.map(webId))],
+        readers: [],
+      },
+      topic,
+      acl,
+    ).filter((q) => !q.subject.equals(namedNode(`${acl}#individual`)));
+  } else {
+    const current = await read(fetchFn, acl, { accept: turtleType });
+    // Gone since it was read: CSS 7.3.0 would create it whatever If-Match
+    // says (see writeTopicAcl).
+    if (current.status === "not-found") return { status: "changed-elsewhere" };
+    if (current.status !== "ok") return current;
+    if (current.etag !== options.basedOn.etag)
+      return { status: "changed-elsewhere" };
+    try {
+      before = new Parser({ baseIRI: acl }).parse(current.body);
+    } catch {
+      return { status: "not-turtle" };
+    }
+  }
+  // The block found by its rdfs:seeAlso, whatever its fragment.
+  const subjects = new Set(
+    before
+      .filter(
+        (q) => q.predicate.equals(seeAlso) && q.object.value === change.seeAlso,
+      )
+      .map((q) => q.subject.value),
+  );
+  const rest = before.filter((q) => !subjects.has(q.subject.value));
+  const [found] = [...subjects];
+  const subject = namedNode(found ?? `${acl}#${change.fragment}`);
+  // A fragment another block holds already would merge two blocks.
+  if (
+    found === undefined &&
+    agents !== null &&
+    rest.some((q) => q.subject.equals(subject))
+  )
+    return { status: "individual-block-differs" };
+  const next =
+    agents === null
+      ? rest
+      : [
+          ...rest,
+          quad(subject, rdfType, term("Authorization")),
+          ...agents.map((a) => quad(subject, term("agent"), namedNode(a))),
+          quad(subject, seeAlso, namedNode(change.seeAlso)),
+          quad(subject, term("accessTo"), namedNode(topic)),
+          quad(subject, term("default"), namedNode(topic)),
+          quad(subject, term("mode"), term("Read")),
+        ];
+  if (options.basedOn !== "none") {
+    // Nobody left but the owner and the owner's agents: the ACL goes.
+    const ownerBlocks = new Set([`${acl}#owner`, `${acl}#agents`]);
+    const grantsMore = next.some(
+      (q) =>
+        !ownerBlocks.has(q.subject.value) &&
+        (q.predicate.equals(term("agent")) ||
+          q.predicate.equals(term("agentClass")) ||
+          q.predicate.equals(term("agentGroup")) ||
+          q.predicate.equals(term("origin")) ||
+          q.predicate.equals(seeAlso)),
+    );
+    if (!grantsMore) {
+      const gone = await remove(fetchFn, acl, {
+        ifMatch: options.basedOn.etag,
+      });
+      if (gone.status !== "deleted" && gone.status !== "not-found")
+        return gone.status === "changed-elsewhere"
+          ? { status: "changed-elsewhere" }
+          : { status: "not-confirmed" };
+      const back = await read(fetchFn, acl, { accept: turtleType });
+      return back.status === "not-found"
+        ? { status: "deleted" }
+        : { status: "not-confirmed" };
+    }
+  }
+  const writer = new Writer({
+    prefixes: { acl: aclNs, rdfs: "http://www.w3.org/2000/01/rdf-schema#" },
+    baseIRI: acl,
+  });
+  writer.addQuads(next);
+  const turtle = await new Promise<string>((resolve, reject) => {
+    writer.end((error, result: string) => {
+      if (error) reject(error);
+      else resolve(result);
+    });
+  });
+  const written = await write(fetchFn, acl, turtle, {
+    contentType: turtleType,
+    ...(options.basedOn === "none"
+      ? { ifNoneMatch: "*" as const }
+      : { ifMatch: options.basedOn.etag }),
   });
   if (
     written.status === "unreachable" ||

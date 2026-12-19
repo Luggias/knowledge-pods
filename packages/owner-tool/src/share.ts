@@ -9,6 +9,7 @@
 // people than read (ADR-0044, invariant 1).
 import {
   isTopicIdentifier,
+  isGroupName,
   itemFileName,
   list,
   meetsRule,
@@ -26,15 +27,19 @@ import {
   type Rule,
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
+import { readAddressBook } from "./contacts.js";
 import { writeGrantDirectory } from "./grants.js";
+import { listGroups, type GroupState } from "./groups.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
 import {
+  groupIri,
   newGrantId,
   readSharedTopicsList,
   readSharingRecord,
   writeSharedTopicsList,
   writeSharingRecord,
   type Grant,
+  type GroupGrant,
   type SharedEntry,
 } from "./sharing.js";
 import { editTopicAcl, readTopicAcl, writeTopicAcl } from "./topic-acl.js";
@@ -148,7 +153,9 @@ export type ShareRemoveResult =
     }
   | ShareStop;
 
-const topicFolder = (kp: string, topic: string) => `${kp}memory/${topic}/`;
+/** A topic's container. Internal to the package. */
+export const topicFolder = (kp: string, topic: string) =>
+  `${kp}memory/${topic}/`;
 
 /** A contact no command may share with: the owner. */
 class NotAContact extends TypeError {}
@@ -166,40 +173,61 @@ function checkTarget(target: ShareTarget): void {
 
 type RecordChange = Grant[] | ShareStop;
 
+/** Both kinds of grant the record holds. */
+export interface RecordGrants {
+  grants: Grant[];
+  groupGrants: GroupGrant[];
+}
+
 // A grant without the mark that it owes the second look (ADR-0077).
-function withoutMark(g: Grant): Grant {
+function withoutMark<G extends Grant | GroupGrant>(g: G): G {
   const copy = { ...g };
   delete copy.secondLookOwed;
   return copy;
 }
 
 // A grant without the keep private answers `done` names (ADR-0077).
-function withoutAnswers(g: Grant, done: Set<string>): Grant {
+function withoutAnswers<G extends Grant | GroupGrant>(
+  g: G,
+  done: Set<string>,
+): G {
   const left = (g.keepPrivate ?? []).filter((i) => !done.has(i));
   const copy = { ...g };
   delete copy.keepPrivate;
   return left.length === 0 ? copy : { ...copy, keepPrivate: left };
 }
 
-// Reads the record, applies `change`, writes it on the version read;
-// again on a change elsewhere, three times at most.
-async function updateRecord(
+/**
+ * Reads the record, applies `change` to both kinds of grant, writes it
+ * on the version read; again on a change elsewhere, three times at most
+ * (`shared-list-busy`). Internal to the package.
+ */
+export async function updateBoth(
   fetchFn: typeof fetch,
   kp: string,
   at: string,
-  change: (grants: Grant[]) => Grant[],
-): Promise<RecordChange> {
+  change: (record: RecordGrants) => RecordGrants,
+): Promise<RecordGrants | ShareStop> {
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const record = await readSharingRecord(fetchFn, kp);
     if (record.status === "invalid")
       return stopped(at, { status: "record-invalid" });
     if (record.status !== "ok" && record.status !== "none")
       return stopped(at, record);
-    const before = record.status === "ok" ? record.grants : [];
+    const before: RecordGrants =
+      record.status === "ok"
+        ? { grants: record.grants, groupGrants: record.groupGrants }
+        : { grants: [], groupGrants: [] };
+    const changed = change(before);
     // Only a grant `adding` owes the second look (ADR-0077).
-    const after = change(before).map((g) =>
-      g.state === "adding" ? g : withoutMark(g),
-    );
+    const after: RecordGrants = {
+      grants: changed.grants.map((g) =>
+        g.state === "adding" ? g : withoutMark(g),
+      ),
+      groupGrants: changed.groupGrants.map((g) =>
+        g.state === "adding" ? g : withoutMark(g),
+      ),
+    };
     if (JSON.stringify(after) === JSON.stringify(before)) return before;
     const basedOn =
       record.status === "none"
@@ -210,7 +238,8 @@ async function updateRecord(
     if (basedOn === null) return stopped(at, { status: "no-version" });
     const written = await writeSharingRecord(fetchFn, {
       kp,
-      grants: after,
+      grants: after.grants,
+      groupGrants: after.groupGrants,
       basedOn,
     });
     if (written.status === "written") return after;
@@ -219,9 +248,24 @@ async function updateRecord(
   return stopped(at, { status: "shared-list-busy" });
 }
 
+// The contact grants only; the group grants stay as they are.
+async function updateRecord(
+  fetchFn: typeof fetch,
+  kp: string,
+  at: string,
+  change: (grants: Grant[]) => Grant[],
+): Promise<RecordChange> {
+  const done = await updateBoth(fetchFn, kp, at, (r) => ({
+    grants: change(r.grants),
+    groupGrants: r.groupGrants,
+  }));
+  return "status" in done ? done : done.grants;
+}
+
 // ------------------------------------------------------------------ list
 
-async function updateList(
+/** The list read, changed and written on its version. Internal. */
+export async function updateList(
   fetchFn: typeof fetch,
   kp: string,
   at: string,
@@ -247,33 +291,123 @@ async function updateList(
   return stopped(at, { status: "shared-list-busy" });
 }
 
-// The entry of `topic` counted from the record (ADR-0054), as long as
-// the ACL grants nobody outside it, the owner and the owner's agents
-// aside; else "readers not known", which no addition or removal turns
-// back into a number (specification 1.5).
-function entryFor(
+/**
+ * What an entry is written from besides the contact grants and the ACL:
+ * the group grants of the record, the owner's groups as their documents
+ * state them (null when they could not be listed), and the WebIDs the
+ * address book holds as contacts or their agents (null when it could not
+ * be read). Internal to the package.
+ */
+export interface EntryContext {
+  groupGrants: GroupGrant[];
+  groups: Map<string, GroupState> | null;
+  book: Set<string> | null;
+}
+
+/** Reads what `entryFor` needs besides the record's contact grants. */
+export async function entryContext(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<EntryContext | ShareStop> {
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status !== "ok" && record.status !== "none")
+    return stopped("record", record);
+  const listed = await listGroups(fetchFn, kp);
+  const book = await readAddressBook(fetchFn, kp);
+  return {
+    groupGrants: record.status === "ok" ? record.groupGrants : [],
+    groups:
+      listed.status === "ok"
+        ? new Map(listed.groups.map((g) => [g.id, g]))
+        : null,
+    book:
+      book.status === "ok"
+        ? new Set(
+            book.contacts.flatMap((c) =>
+              c.defaultAgent === null ? [c.person] : [c.person, c.defaultAgent],
+            ),
+          )
+        : book.status === "none"
+          ? new Set()
+          : null,
+  };
+}
+
+/**
+ * The entry of `topic` as the record gives it (specification 1.5, "How an
+ * entry is kept, for groups"): the current name of every group with a
+ * grant of the topic, in any state, and the number of the topic's
+ * contact grants in any state, less each person whom both the group
+ * document and the topic's block of a group whose grant is `adding` or
+ * `granted` name. "Readers not known" (null, no names) when the ACL
+ * grants anyone the record does not account for, a group with a grant or
+ * a block is invalid, a group block has no grant of its group, or the
+ * entry is "readers not known" already, which no write turns back into a
+ * number before task 5.1. Internal to the package.
+ */
+export function entryFor(
   topic: string,
   grants: Grant[],
   acl: Readers,
   current: SharedEntry | undefined,
+  ctx: EntryContext,
 ): SharedEntry {
+  const unknown: SharedEntry = { topic, groups: [], individual: null };
+  if (current !== undefined && current.individual === null) return unknown;
   const own = grants.filter((g) => g.topic === topic);
+  const ownGroups = ctx.groupGrants.filter((g) => g.topic === topic);
   const known = new Set(own.flatMap((g) => [g.person, ...g.agents]));
-  const outsider =
+  if (
     acl.foreign ||
     acl.forced.length > 0 ||
-    acl.others.some((r) => !known.has(r));
+    acl.plain.some((r) => !known.has(r))
+  )
+    return unknown;
+  const groupOf = (id: string) => {
+    const found = ctx.groups?.get(id);
+    return found?.status === "valid" ? found.group : null;
+  };
+  if (
+    (ctx.groups === null &&
+      (ownGroups.length > 0 || acl.groupBlocks.length > 0)) ||
+    ownGroups.some((g) => groupOf(g.group) === null)
+  )
+    return unknown;
+  for (const block of acl.groupBlocks) {
+    const group = block.group === null ? null : groupOf(block.group);
+    if (
+      group === null ||
+      !ownGroups.some((g) => g.group === block.group) ||
+      block.agents.some(
+        (a) => !group.members.includes(a) && ctx.book?.has(a) !== true,
+      )
+    )
+      return unknown;
+  }
+  const throughGroup = (person: string) =>
+    ownGroups.some((g) => {
+      if (g.state === "removing") return false;
+      const group = groupOf(g.group);
+      const block = acl.groupBlocks.find((b) => b.group === g.group);
+      return (
+        group !== null &&
+        group.members.includes(person) &&
+        block?.agents.includes(person) === true
+      );
+    });
+  const names = ownGroups.map((g) => groupOf(g.group)?.name ?? "");
+  if (!names.every(isGroupName)) return unknown;
   return {
     topic,
-    groups: current?.groups ?? [],
-    individual:
-      (current !== undefined && current.individual === null) || outsider
-        ? null
-        : own.length,
+    groups: [...new Set(names)].sort(),
+    individual: own.filter((g) => !throughGroup(g.person)).length,
   };
 }
 
-const withEntry = (entries: SharedEntry[], entry: SharedEntry) =>
+/** The list with `entry` in place of the topic's own. Internal. */
+export const withEntry = (entries: SharedEntry[], entry: SharedEntry) =>
   [...entries.filter((e) => e.topic !== entry.topic), entry].sort((a, b) =>
     a.topic.localeCompare(b.topic),
   );
@@ -281,9 +415,9 @@ const withEntry = (entries: SharedEntry[], entry: SharedEntry) =>
 // ------------------------------------------------------------------- ACL
 
 const aclTerm = (local: string) => `${aclNs}${local}`;
-// Statements that grant more than named agents: a class, a group (none
-// is the owner's until task 5.6), an origin (specification 1.5,
-// "Readers not known").
+// Statements that grant more than named agents: a class, a group of
+// another kind than the owner tool writes (`acl:agentGroup`), an origin
+// (specification 1.5, "Readers not known").
 const wider = new Set(["agentClass", "agentGroup", "origin"].map(aclTerm));
 
 function parseAcl(turtle: string, aclUrl: string): Quad[] | null {
@@ -303,8 +437,21 @@ const agentsOf = (quads: Quad[], block: string) =>
     )
     .map((q) => q.object.value);
 
+/** A block of an ACL with `rdfs:seeAlso`: a group block. */
+export interface GroupBlock {
+  /** The address `rdfs:seeAlso` names. */
+  seeAlso: string;
+  /**
+   * The group it names, or null for an address that is no group
+   * document's `#group` in `owner/groups/` (a hand edit).
+   */
+  group: string | null;
+  /** The agents it names, owner and owner's agents left out. */
+  agents: string[];
+}
+
 /** Who an ACL grants besides the owner and the owner's agents. */
-interface Readers {
+export interface Readers {
   /** Every agent any block names. */
   others: string[];
   /**
@@ -312,21 +459,55 @@ interface Readers {
    * holds (specification 1.5, "Readers not known").
    */
   forced: string[];
+  /**
+   * Agents the other blocks without `rdfs:seeAlso` name, the block for
+   * individual grants among them.
+   */
+  plain: string[];
+  /** The group blocks (specification 1.2). */
+  groupBlocks: GroupBlock[];
   /** A block grants a class, a group or an origin. */
   foreign: boolean;
 }
 
-const isNobody = (r: Readers) => r.others.length === 0 && !r.foreign;
+/** No block grants anyone: a group block without members grants no one. */
+export const isNobody = (r: Readers) => r.others.length === 0 && !r.foreign;
+
+const rdfsSeeAlso = "http://www.w3.org/2000/01/rdf-schema#seeAlso";
+
+// The group a group block's rdfs:seeAlso names, or null.
+function groupNamed(kp: string, iri: string): string | null {
+  const prefix = `${kp}owner/groups/`;
+  if (!iri.startsWith(prefix) || !iri.endsWith(".ttl#group")) return null;
+  const id = iri.slice(prefix.length, -".ttl#group".length);
+  return isTopicIdentifier(id) ? id : null;
+}
 
 function readersOf(
   quads: Quad[],
   aclUrl: string,
   owner: string,
   ownerAgents: string[],
+  kp: string,
 ): Readers {
   const outside = (a: string) => a !== owner && !ownerAgents.includes(a);
   const named = quads
     .filter((q) => q.predicate.value === aclTerm("agent"))
+    .map((q) => q.object.value);
+  const linked = new Map<string, string[]>();
+  for (const q of quads.filter((q) => q.predicate.value === rdfsSeeAlso))
+    linked.set(q.subject.value, [
+      ...(linked.get(q.subject.value) ?? []),
+      q.object.value,
+    ]);
+  const ownerBlocks = new Set([`${aclUrl}#owner`, `${aclUrl}#agents`]);
+  const plain = quads
+    .filter(
+      (q) =>
+        q.predicate.value === aclTerm("agent") &&
+        !linked.has(q.subject.value) &&
+        !ownerBlocks.has(q.subject.value),
+    )
     .map((q) => q.object.value);
   return {
     others: [...new Set(named)].filter(outside),
@@ -336,11 +517,19 @@ function readersOf(
         ...agentsOf(quads, `${aclUrl}#agents`),
       ]),
     ].filter(outside),
+    plain: [...new Set(plain)].filter(outside),
+    // A block that names two addresses names no one group: a hand edit.
+    groupBlocks: [...linked].map(([subject, also]) => ({
+      seeAlso: also[0] ?? "",
+      group: also.length === 1 ? groupNamed(kp, also[0] ?? "") : null,
+      agents: [...new Set(agentsOf(quads, subject))].filter(outside),
+    })),
     foreign: quads.some((q) => wider.has(q.predicate.value)),
   };
 }
 
-interface AclState extends Readers {
+/** A topic's ACL as the sharing code reads it. Internal to the package. */
+export interface AclState extends Readers {
   /** The topic's own ACL; null when it has none and inherits memory/.acl. */
   own: { url: string; etag: string } | null;
   /** The owner's agents: those `memory/.acl#agents` names (`enterAgent`). */
@@ -357,8 +546,8 @@ interface AclState extends Readers {
 // The topic's ACL as it is, every block of it; without one of its own,
 // what it inherits from memory/.acl. One that cannot be read as Turtle
 // stops the run: read as "no readers" it would let a removal report
-// success and an addition skip the count (fail closed).
-async function aclState(
+// success and an addition skip the count (fail closed). Internal.
+export async function aclState(
   fetchFn: typeof fetch,
   target: ShareTarget,
 ): Promise<AclState | ShareStop> {
@@ -373,9 +562,15 @@ async function aclState(
     memoryAcl,
     target.owner,
     ownerAgents,
+    target.kp,
   );
   // Nothing in memory/.acl is the owner tool's grant of a reader.
-  const inherited = { ...fromMemory, forced: fromMemory.others };
+  const inherited: Readers = {
+    ...fromMemory,
+    forced: fromMemory.others,
+    plain: fromMemory.others,
+    groupBlocks: [],
+  };
   const acl = await readTopicAcl(fetchFn, topicFolder(target.kp, target.topic));
   if (acl.status === "none")
     return { own: null, ownerAgents, readers: [], ...inherited, inherited };
@@ -389,7 +584,7 @@ async function aclState(
     own: { url: acl.url, etag: acl.etag },
     ownerAgents,
     readers: agentsOf(quads, `${acl.url}#individual`),
-    ...readersOf(quads, acl.url, target.owner, ownerAgents),
+    ...readersOf(quads, acl.url, target.owner, ownerAgents, target.kp),
     inherited,
   };
 }
@@ -410,18 +605,25 @@ export async function topicHasReader(
   return "status" in acl ? acl : !isNobody(acl);
 }
 
-// Who reads once `leaving` is out of the ACL: with nobody left in the
-// topic's own ACL it is deleted, and what memory/.acl grants reads.
+// Who reads once `leaving` is out of the blocks a contact's removal
+// writes: with nobody left in the topic's own ACL it is deleted, and what
+// memory/.acl grants reads. The group blocks stay as they are.
 function readersAfter(state: AclState, leaving: Set<string>): Readers {
   // Without an ACL of its own nothing was written: memory/.acl grants
   // what it granted.
   if (state.own === null) return state.inherited;
+  const inGroup = (a: string) =>
+    state.groupBlocks.some((b) => b.agents.includes(a));
   const left: Readers = {
-    others: state.others.filter((a) => !leaving.has(a)),
+    others: state.others.filter((a) => !leaving.has(a) || inGroup(a)),
     forced: state.forced.filter((a) => !leaving.has(a)),
+    plain: state.plain.filter((a) => !leaving.has(a)),
+    groupBlocks: state.groupBlocks,
     foreign: state.foreign,
   };
-  return isNobody(left) ? state.inherited : left;
+  return isNobody(left) && left.groupBlocks.length === 0
+    ? state.inherited
+    : left;
 }
 
 // Writes the topic's ACL. One that exists is changed and keeps what the
@@ -447,11 +649,15 @@ async function writeAcl(
     );
     return created.status === "written" ? null : stopped("acl", created);
   }
+  const inGroup = (a: string) =>
+    state.groupBlocks.some((b) => b.agents.includes(a));
   const left = [
-    ...state.others.filter((a) => !change.remove.has(a)),
+    ...state.others.filter((a) => !change.remove.has(a) || inGroup(a)),
     ...change.add,
   ];
-  if (left.length === 0 && !state.foreign) {
+  // A group block stays, the block of a group without members too
+  // (ADR-0003): the ACL goes only with nobody and no group left.
+  if (left.length === 0 && !state.foreign && state.groupBlocks.length === 0) {
     const gone = await remove(fetchFn, state.own.url, {
       ifMatch: state.own.etag,
     });
@@ -545,9 +751,10 @@ const isWebId = (value: string) => {
 
 // --------------------------------------------------------- grant directory
 
-async function changeDirectory(
+/** Adds or removes the topic in one agent's grant directory. Internal. */
+export async function changeDirectory(
   fetchFn: typeof fetch,
-  target: ShareTarget,
+  target: Pick<ShareTarget, "kp" | "owner" | "topic">,
   agent: string,
   person: string,
   add: boolean,
@@ -613,7 +820,7 @@ interface Stray {
 // kind, an item that does not pass the checks of specification 1.1, or
 // a container. The review cannot judge a stray, so it never passes one
 // unasked (fail closed).
-async function itemsOf(
+export async function itemsOf(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
@@ -810,7 +1017,7 @@ async function moveToPrivate(
 // is no valid item, as it lies, since nothing can say it may be read. A
 // stray that cannot be moved as text (a container, binary data) stops
 // the run before the grant counts as granted.
-async function moveArrivals(
+export async function moveArrivals(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
@@ -858,20 +1065,61 @@ const sameGrant = (g: Grant, target: ShareTarget) =>
 // is on the list of shared topics and another grant of the record is
 // `granted` and read through the ACL (specification 1.5, "A first
 // reader"): once too often rather than once too seldom.
+// A group grant reads through the ACL when its block names a WebID: a
+// group without members reads nothing (ADR-0078).
+export function groupReads(kp: string, g: GroupGrant, acl: Readers): boolean {
+  return acl.groupBlocks.some(
+    (b) => b.seeAlso === groupIri(kp, g.group) && b.agents.length > 0,
+  );
+}
+
+/**
+ * Whether a grant is the topic's first reader (specification 1.5, "A
+ * first reader, for both kinds of grant"): unless the topic is on the
+ * list and another grant of it is `granted` and read through the ACL.
+ * `other` tells the grant itself apart. Internal to the package.
+ */
+export function firstReaderOf(
+  kp: string,
+  topic: string,
+  record: RecordGrants,
+  acl: AclState,
+  onList: boolean,
+  other: { person?: string; group?: string },
+): boolean {
+  const anotherReads =
+    record.grants.some(
+      (g) =>
+        g.topic === topic &&
+        g.state === "granted" &&
+        g.person !== other.person &&
+        acl.readers.includes(g.person),
+    ) ||
+    record.groupGrants.some(
+      (g) =>
+        g.topic === topic &&
+        g.state === "granted" &&
+        g.group !== other.group &&
+        groupReads(kp, g, acl),
+    );
+  return !(onList && anotherReads);
+}
+
 function isFirstReader(
   grants: Grant[],
   target: ShareTarget,
   acl: AclState,
   onList: boolean,
+  groupGrants: GroupGrant[],
 ): boolean {
-  const anotherReads = grants.some(
-    (g) =>
-      g.topic === target.topic &&
-      g.state === "granted" &&
-      !sameGrant(g, target) &&
-      acl.readers.includes(g.person),
+  return firstReaderOf(
+    target.kp,
+    target.topic,
+    { grants, groupGrants },
+    acl,
+    onList,
+    { person: target.contact.person },
   );
-  return !(onList && anotherReads);
 }
 
 // No record while an ACL of a shared topic grants a reader: the record
@@ -927,7 +1175,7 @@ async function withdrawn(
 
 // Every item of the topic written again without `prov:wasDerivedFrom`,
 // on the version read (ADR-0030).
-async function withoutSources(
+export async function withoutSources(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
@@ -952,7 +1200,7 @@ async function withoutSources(
 // Review step 6 as any run does it for a first reader who may already
 // read: what arrived and meets a rule is moved away, and what stays
 // loses its source address (ADR-0030), as in `shareAdd`.
-async function sweep(
+export async function sweep(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
@@ -969,11 +1217,11 @@ async function sweep(
 // the record. Every addition does this before the ACL grants anyone,
 // and every removal before its grant leaves the record, with or without
 // a terminal. Returns how many moved.
-async function finishKeptPrivate(
+export async function finishKeptPrivate(
   fetchFn: typeof fetch,
   kp: string,
   topic: string,
-  grants: Grant[],
+  grants: { topic: string; keepPrivate?: string[] }[],
 ): Promise<number | ShareStop> {
   const answered = new Set(
     grants.filter((g) => g.topic === topic).flatMap((g) => g.keepPrivate ?? []),
@@ -994,10 +1242,15 @@ async function finishKeptPrivate(
         recorded: true,
       };
   }
-  const cleared = await updateRecord(fetchFn, kp, "record", (all) =>
-    all.map((g) => (g.topic === topic ? withoutAnswers(g, answered) : g)),
-  );
-  return Array.isArray(cleared) ? left.length : cleared;
+  const cleared = await updateBoth(fetchFn, kp, "record", (r) => ({
+    grants: r.grants.map((g) =>
+      g.topic === topic ? withoutAnswers(g, answered) : g,
+    ),
+    groupGrants: r.groupGrants.map((g) =>
+      g.topic === topic ? withoutAnswers(g, answered) : g,
+    ),
+  }));
+  return "status" in cleared ? cleared : left.length;
 }
 
 const asReleasedItem = (p: StoredItem): ReleasedItem => ({
@@ -1013,9 +1266,36 @@ const asReleasedItem = (p: StoredItem): ReleasedItem => ({
 // moves to `/memory/private/` as declined (step 3), which drops its
 // release with it; every other keeps its release, since a release covers
 // the topic (ADR-0014). Without `recheck` nothing is asked.
-async function secondLook(
-  fetchFn: typeof fetch,
+/** Which grant a second look or a review is for. Internal. */
+export type GrantRef = { person: string } | { group: string };
+
+/** Where a review runs, and the questions it asks. Internal. */
+export type ReviewTarget = Pick<ShareTarget, "kp" | "owner" | "topic"> &
+  ReviewQuestions & {
+    ref: GrantRef;
+    /**
+     * Whether the grant may still be given its reader at step 5; by
+     * default, whether it is still `adding`. A member's addition asks
+     * instead whether the group's grant still reads (specification 1.5,
+     * "Adding a member").
+     */
+    still?: (record: RecordGrants) => boolean;
+  };
+
+const isRef = (ref: GrantRef, topic: string) => ({
+  grant: (g: Grant) =>
+    "person" in ref && g.topic === topic && g.person === ref.person,
+  group: (g: GroupGrant) =>
+    "group" in ref && g.topic === topic && g.group === ref.group,
+});
+
+const asReviewTarget = (
   target: ShareTarget & ReviewQuestions,
+): ReviewTarget => ({ ...target, ref: { person: target.contact.person } });
+
+export async function secondLook(
+  fetchFn: typeof fetch,
+  target: ReviewTarget,
   readers: string[],
   known: boolean,
   result: { keptPrivate: number; stayReleased?: string[] },
@@ -1040,19 +1320,16 @@ async function secondLook(
   );
   const ids = declined.map((d) => d.item.identifier).sort();
   if (ids.length > 0) {
-    const noted = await updateRecord(fetchFn, target.kp, "record", (all) =>
-      all.map((g) =>
-        sameGrant(g, target)
-          ? {
-              ...g,
-              keepPrivate: [
-                ...new Set([...(g.keepPrivate ?? []), ...ids]),
-              ].sort(),
-            }
-          : g,
-      ),
-    );
-    if (!Array.isArray(noted)) return { ...noted, notKeptPrivate: ids };
+    const is = isRef(target.ref, target.topic);
+    const answered = <G extends Grant | GroupGrant>(g: G): G => ({
+      ...g,
+      keepPrivate: [...new Set([...(g.keepPrivate ?? []), ...ids])].sort(),
+    });
+    const noted = await updateBoth(fetchFn, target.kp, "record", (r) => ({
+      grants: r.grants.map((g) => (is.grant(g) ? answered(g) : g)),
+      groupGrants: r.groupGrants.map((g) => (is.group(g) ? answered(g) : g)),
+    }));
+    if ("status" in noted) return { ...noted, notKeptPrivate: ids };
   }
   for (const [i, s] of declined.entries()) {
     const moved = await moveToPrivate(fetchFn, target.kp, s, "declined");
@@ -1080,9 +1357,9 @@ async function secondLook(
 // that meet a rule and are not released go to `decide`, declined ones
 // first; then the list must still name the topic and the grant still be
 // `adding`. Null when it is done and the ACL may grant the contact.
-async function review(
+export async function review(
   fetchFn: typeof fetch,
-  target: ShareTarget & ReviewQuestions,
+  target: ReviewTarget,
   readers: string[],
   result: { released: number; keptPrivate: number },
 ): Promise<ShareAddResult | null> {
@@ -1152,13 +1429,35 @@ async function review(
     return stopped("review", { status: "record-missing" });
   if (record.status !== "ok") return stopped("review", record);
   const entry = listed.entries.find((e) => e.topic === target.topic);
-  const still = record.grants.find((g) => sameGrant(g, target));
+  const is = isRef(target.ref, target.topic);
+  const still =
+    record.grants.find(is.grant)?.state ??
+    record.groupGrants.find(is.group)?.state;
   if (
     entry === undefined ||
-    still?.state !== "adding" ||
-    (entry.individual !== null &&
-      entry.individual <
-        record.grants.filter((g) => g.topic === target.topic).length)
+    (target.still === undefined
+      ? still !== "adding"
+      : !target.still({
+          grants: record.grants,
+          groupGrants: record.groupGrants,
+        }))
+  )
+    return stopped("review", { status: "review-changed" });
+  // The entry still names every reader the record gives: a count or a
+  // group name missing means the record changed since step 1.
+  const ctx = await entryContext(fetchFn, target.kp);
+  if ("status" in ctx) return stopped("review", { status: ctx.reason });
+  const acl = await aclState(fetchFn, {
+    ...target,
+    contact: { person: target.owner, agents: [] },
+  });
+  if ("status" in acl) return acl;
+  const expected = entryFor(target.topic, record.grants, acl, entry, ctx);
+  if (
+    entry.individual !== null &&
+    expected.individual !== null &&
+    (entry.individual < expected.individual ||
+      expected.groups.some((n) => !entry.groups.includes(n)))
   )
     return stopped("review", { status: "review-changed" });
   return null;
@@ -1234,7 +1533,9 @@ async function addGrant(
   // An agent another grant of the topic names would be taken from both
   // people by a removal of either: such a contact is refused.
   let claimed = false;
-  const grants = await updateRecord(fetchFn, target.kp, "record", (all) => {
+  // The group grants as the record held them when the grant entered.
+  let groupsNow: GroupGrant[] = [];
+  const change = (all: Grant[]): Grant[] => {
     replacement = false;
     const own = all.find((g) => sameGrant(g, target));
     stoppedBefore = own?.state === "adding";
@@ -1252,13 +1553,19 @@ async function addGrant(
     const owes =
       unnamed &&
       isNobody(before) &&
-      all.some(
+      (all.some(
         (g) =>
           g.topic === target.topic &&
           !sameGrant(g, target) &&
           g.state === "adding" &&
           !before.readers.includes(g.person),
-      );
+      ) ||
+        groupsNow.some(
+          (g) =>
+            g.topic === target.topic &&
+            g.state === "adding" &&
+            !before.groupBlocks.some((b) => b.group === g.group),
+        ));
     const mark = (g: Grant): Grant =>
       owes ? { ...g, secondLookOwed: true } : g;
     claimed = all.some(
@@ -1298,8 +1605,15 @@ async function addGrant(
       );
     }
     return all.map((g) => (g === own ? mark({ ...g, agents }) : g));
+  };
+  const both = await updateBoth(fetchFn, target.kp, "record", (r) => {
+    groupsNow = r.groupGrants;
+    return { grants: change(r.grants), groupGrants: r.groupGrants };
   });
-  if (!Array.isArray(grants)) return grants;
+  if ("status" in both) return both;
+  const grants = both.grants;
+  const ctx = await entryContext(fetchFn, target.kp);
+  if ("status" in ctx) return ctx;
   if (claimed) return stopped("record", { status: "agent-of-another-grant" });
   if (replacement)
     return stopped("record", { status: "replacement-unfinished" });
@@ -1312,14 +1626,26 @@ async function addGrant(
   // whatever the list says now: the list no longer tells whether its
   // review finished.
   const firstReader =
-    isFirstReader(grants, target, before, onList) ||
+    isFirstReader(grants, target, before, onList, ctx.groupGrants) ||
     (stoppedBefore && !before.readers.includes(target.contact.person));
   // Every reader the record names for the topic, for the question; and
   // those a review not finished named before this reader.
   const ofTopic = grants.filter(
     (g) => g.topic === target.topic && g.state !== "removing",
   );
-  const readers = ofTopic.map((g) => g.person).sort();
+  // The people of the topic's groups too, so that the question names
+  // every reader the record gives.
+  const groupPeople = ctx.groupGrants
+    .filter((g) => g.topic === target.topic && g.state !== "removing")
+    .flatMap((g) => {
+      const found = ctx.groups?.get(g.group);
+      return found?.status === "valid"
+        ? found.group.members.filter((m) => !(m in found.group.actsFor))
+        : [];
+    });
+  const readers = [
+    ...new Set([...ofTopic.map((g) => g.person), ...groupPeople]),
+  ].sort();
   const earlier = ofTopic
     .filter(
       (g) =>
@@ -1342,6 +1668,7 @@ async function addGrant(
         grants,
         before,
         entries.find((e) => e.topic === target.topic),
+        ctx,
       ),
     ),
   );
@@ -1391,7 +1718,7 @@ async function addGrant(
       const named = known && earlier.length > 0;
       const looked = await secondLook(
         fetchFn,
-        target,
+        asReviewTarget(target),
         named ? earlier : readers,
         named,
         result,
@@ -1416,7 +1743,12 @@ async function addGrant(
       if (!Array.isArray(cleared)) return cleared;
     }
     if (firstReader) {
-      const reviewed = await review(fetchFn, target, readers, result);
+      const reviewed = await review(
+        fetchFn,
+        asReviewTarget(target),
+        readers,
+        result,
+      );
       if (reviewed !== null) return reviewed;
     }
 
@@ -1452,7 +1784,12 @@ async function addGrant(
     if (aclGrants) {
       if (target.decide === undefined)
         return stopped("review", { status: "review-unfinished" });
-      const reviewed = await review(fetchFn, target, readers, result);
+      const reviewed = await review(
+        fetchFn,
+        asReviewTarget(target),
+        readers,
+        result,
+      );
       if (reviewed !== null) return reviewed;
     }
   }
@@ -1580,10 +1917,16 @@ export async function shareRemove(
     );
   // Only the topic's own ACL is the owner tool's to change: what a topic
   // without one inherits from memory/.acl stays, and keeps counting.
+  // An agent only a group block names is its group's member, kept by the
+  // group commands (specification 1.5, "A person who reads both ways").
+  const onlyInGroups = (a: string) =>
+    !state.plain.includes(a) && !state.forced.includes(a);
   const unknown =
     state.own === null
       ? []
-      : state.others.filter((a) => !known.has(a) && !namedByGrant(a));
+      : state.others.filter(
+          (a) => !known.has(a) && !namedByGrant(a) && !onlyInGroups(a),
+        );
   // At most this many documents at once.
   const checked: { agent: string; actsFor: string[] | null }[] = [];
   for (let i = 0; i < unknown.length; i += 8)
@@ -1614,9 +1957,15 @@ export async function shareRemove(
   // Step 3: the grant directories of the agents the grant and the
   // address book name for the contact; any other agent's directory names
   // another person as its reader and is not this removal's to write.
+  // An agent that reads on through a group block keeps the topic.
   const directories = [
     ...new Set([...target.contact.agents, ...(own?.agents ?? [])]),
-  ].filter((a) => a !== person && isWebId(a));
+  ].filter(
+    (a) =>
+      a !== person &&
+      isWebId(a) &&
+      !after.groupBlocks.some((b) => b.agents.includes(a)),
+  );
   for (const agent of directories) {
     const directory = await changeDirectory(
       fetchFn,
@@ -1633,7 +1982,9 @@ export async function shareRemove(
   // write (memory/.acl, a class): reported, never hidden by "removed".
   const stillReads =
     after.foreign ||
-    [person, ...target.contact.agents].some((a) => after.others.includes(a));
+    [person, ...target.contact.agents].some(
+      (a) => after.plain.includes(a) || after.forced.includes(a),
+    );
 
   if (lost) {
     // Step 4 without a record to count: nobody left, the topic leaves
@@ -1641,9 +1992,17 @@ export async function shareRemove(
     const entered = await updateList(fetchFn, target.kp, "list", (entries) => {
       const current = entries.find((e) => e.topic === target.topic);
       if (current === undefined) return entries;
-      if (isNobody(after) && current.groups.length === 0)
+      if (
+        isNobody(after) &&
+        after.groupBlocks.length === 0 &&
+        current.groups.length === 0
+      )
         return entries.filter((e) => e.topic !== target.topic);
-      return withEntry(entries, { ...current, individual: null });
+      return withEntry(entries, {
+        topic: target.topic,
+        groups: [],
+        individual: null,
+      });
     });
     if (!Array.isArray(entered)) return entered;
     return { status: "removed", hadGrant: null, agentNotChecked, stillReads };
@@ -1655,13 +2014,24 @@ export async function shareRemove(
   // Step 4: the entry from the record less this grant; with no grant
   // left and nobody else reading, the topic leaves the list.
   const rest = grants.filter((g) => g !== own);
+  const ctx = await entryContext(fetchFn, target.kp);
+  if ("status" in ctx) return ctx;
   const entered = await updateList(fetchFn, target.kp, "list", (entries) => {
     const current = entries.find((e) => e.topic === target.topic);
     if (current === undefined) return entries;
     const left = rest.filter((g) => g.topic === target.topic);
-    if (left.length === 0 && isNobody(after) && current.groups.length === 0)
+    const groupsLeft = ctx.groupGrants.some((g) => g.topic === target.topic);
+    if (
+      left.length === 0 &&
+      !groupsLeft &&
+      isNobody(after) &&
+      after.groupBlocks.length === 0
+    )
       return entries.filter((e) => e.topic !== target.topic);
-    return withEntry(entries, entryFor(target.topic, rest, after, current));
+    return withEntry(
+      entries,
+      entryFor(target.topic, rest, after, current, ctx),
+    );
   });
   if (!Array.isArray(entered)) return entered;
 
@@ -1740,6 +2110,8 @@ async function readGrants(
 }
 
 // The topics of the owner's topic list, or null when it cannot be read.
+// The topics of the topic list; neither name of a pending rename counts
+// (specification 1.5, `kp topic rename`): the rename completes them.
 async function listedTopics(
   fetchFn: typeof fetch,
   kp: string,
@@ -1748,7 +2120,38 @@ async function listedTopics(
   const got = await read(fetchFn, url, { accept: turtleType });
   if (got.status !== "ok") return null;
   const parsed = parseTopicList(got.body, url);
-  return parsed.status === "ok" ? parsed.topics.map((t) => t.identifier) : null;
+  if (parsed.status !== "ok") return null;
+  const renaming = renamingTopics(got.body, url);
+  return parsed.topics.map((t) => t.identifier).filter((t) => !renaming.has(t));
+}
+
+async function renamingOf(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<Set<string>> {
+  const url = `${kp}settings/topics.ttl`;
+  const got = await read(fetchFn, url, { accept: turtleType });
+  return got.status === "ok" ? renamingTopics(got.body, url) : new Set();
+}
+
+/** Both names of every rename the topic list records as pending. */
+export function renamingTopics(turtle: string, url: string): Set<string> {
+  const names = new Set<string>();
+  try {
+    for (const q of new Parser({ baseIRI: url }).parse(turtle))
+      if (
+        q.predicate.value ===
+          "https://knowledge-pods.example/vocab#renamedTo" &&
+        q.subject.value.startsWith(`${url}#`) &&
+        q.object.value.startsWith(`${url}#`)
+      ) {
+        names.add(q.subject.value.slice(url.length + 1));
+        names.add(q.object.value.slice(url.length + 1));
+      }
+  } catch {
+    // The topic list was parsed already; nothing is pending.
+  }
+  return names;
 }
 
 /**
@@ -1807,8 +2210,11 @@ export async function completeStopped(
   const second = await readGrants(fetchFn, options.kp);
   if (!Array.isArray(second)) return unusable();
   const listed = await listedTopics(fetchFn, options.kp);
+  const renaming = await renamingOf(fetchFn, options.kp);
   const notInEffect = new Set<string>();
-  const granted = second.filter((g) => g.state === "granted" && !skipped(g));
+  const granted = second.filter(
+    (g) => g.state === "granted" && !skipped(g) && !renaming.has(g.topic),
+  );
   for (const topic of [...new Set(granted.map((g) => g.topic))]) {
     const ofTopic = granted.filter((o) => o.topic === topic);
     const state = await aclState(fetchFn, targetOf(ofTopic[0]));
@@ -1841,6 +2247,8 @@ export async function completeStopped(
 
   const grants = await readGrants(fetchFn, options.kp);
   if (!Array.isArray(grants)) return unusable();
+  const third = await readSharingRecord(fetchFn, options.kp);
+  const groupGrants = third.status === "ok" ? third.groupGrants : [];
   const shared = await readSharedTopicsList(fetchFn, options.kp);
   for (const g of grants.filter((g) => g.state === "adding" && !skipped(g))) {
     const state = await aclState(fetchFn, targetOf(g));
@@ -1857,7 +2265,7 @@ export async function completeStopped(
       // source addresses removed (review step 6), as `shareAdd` does.
       if (
         named.some((r) => state.readers.includes(r)) &&
-        isFirstReader(grants, targetOf(g), state, onList)
+        isFirstReader(grants, targetOf(g), state, onList, groupGrants)
       ) {
         const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
         if (swept !== null) {
@@ -1887,7 +2295,7 @@ export async function completeStopped(
       else done.additionUnfinished.push(nameOf(g));
       continue;
     }
-    if (isFirstReader(grants, targetOf(g), state, onList)) {
+    if (isFirstReader(grants, targetOf(g), state, onList, groupGrants)) {
       const swept = await sweep(fetchFn, options.kp, g.topic, options.owner);
       if (swept !== null)
         done.stops.push({
@@ -1982,6 +2390,18 @@ export async function removeTopicGrants(
     });
     if (done.status === "stopped") return done;
     removed.push(grant.person);
+  }
+  // A group's grant, steps 1 to 6 of "Taking a group away" (ADR-0078).
+  const { shareRemoveGroup } = await import("./group-share.js");
+  for (const grant of record.groupGrants.filter(
+    (g) => g.topic === options.topic,
+  )) {
+    const done = await shareRemoveGroup(fetchFn, {
+      ...options,
+      group: grant.group,
+    });
+    if (done.status === "stopped") return done;
+    removed.push(grant.group);
   }
   return removed;
 }
