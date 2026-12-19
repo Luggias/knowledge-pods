@@ -100,7 +100,7 @@ list of topics in the group document that ADR-0003 rejected.
     with a grant for the topic has a group document that is missing,
     cannot be read, holds no valid name or a name another group holds;
     how an
-    entry leaves that state stays with task 5.1 (#114).
+    entry leaves that state stays with task 5.1 (#139).
   A name that no grant holds, such as the old name of a renamed group,
   leaves the entry at its next write; the group it named still reads
   under its new name. The entry is written before an ACL write that
@@ -129,10 +129,11 @@ list of topics in the group document that ADR-0003 rejected.
   record, read back: an addition not finished, completed only by
   `kp share add --group`.
 - A group block for which the record holds no grant of its group for
-  the topic makes the entry "readers not known", and is reported; the
-  owner tool does not remove it without the owner (as for an individual
-  reader added by hand, ADR-0054). A group that the record holds a grant
-  of, or that a block names, is not removed (`kp group remove`).
+  the topic is a change made by hand, which the next run overwrites
+  (ADR-0009): it makes the entry "readers not known", and the run takes
+  the block out without asking, reads the ACL back and reports it. A
+  group that the record holds a grant of, or that a block names, is not
+  removed (`kp group remove`).
 
 Amendment of ADR-0054. This ADR replaces, under "Decision outcome":
 
@@ -183,7 +184,10 @@ tool shows it on every run and asks nothing, `kp share add --group`
 being the yes and `kp share remove` or `kp share cancel` the no. Every
 other rule of ADR-0042 stays as decided.
 
-Amendment of ADR-0009. This ADR replaces, under "A change of
+Amendment of ADR-0009. This ADR replaces, under "Source of truth",
+the addition ADR-0054 made: the sharing record states which individual
+grants and which group grants the owner tool made or is making; the
+ACL still decides access. It replaces, under "A change of
 membership", the rule on a missing ACL as ADR-0054 amended it, for the
 group blocks: they are written from the group grants `granted` in the
 record and their group documents, no longer from the groups the
@@ -199,12 +203,16 @@ record holds the group's grant; the grant becomes `adding` and the
 owner gives the topic to the group again with `kp share add --group`.
 Every other rule of ADR-0009 stays as decided.
 
+The open point of ADR-0054 on "groups, renames and names, and how a
+person who reads both through a group and individually is counted
+once" is settled by this ADR and by specifications 1.2 and 1.5.
+
 On acceptance of this ADR, the statuses become `accepted, amended by
 ADR-0028, ADR-0042, ADR-0054 and ADR-0078` for ADR-0009, `accepted,
 amended by ADR-0054 and ADR-0078` for ADR-0042, `accepted, amended by
 ADR-0057, ADR-0077 and ADR-0078` for ADR-0054 and `accepted, amended
-by ADR-0078` for ADR-0057, and each replaced passage there gets a
-one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
+by ADR-0078` for ADR-0057, and each replaced passage there, and the
+open point of ADR-0054 above, gets a one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 
 ### Consequences
 
@@ -231,9 +239,9 @@ one-line note pointing here (`docs/agents/adr-workflow.md`, rule 7).
 
 - Two devices of one owner changing access at once stay outside
   invariant 1, as ADR-0044 says.
-- A group block written by hand for a group without a grant keeps the
-  entry "readers not known" until the owner acts or task 5.1 settles
-  it.
+- A group block written by hand for a group without a grant leaves the
+  entry "readers not known" until task 5.1 settles it, also after the
+  run took the block out.
 - An over-count left by a removal made by hand stays until the owner
   acts (ADR-0044, Consequences).
 

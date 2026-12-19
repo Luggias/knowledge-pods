@@ -797,7 +797,7 @@ mode, after the items are written to `/memory/private/`, inside the
   read, or that would become a rule. Choose for each."` followed by,
   per item, its topic and who reads it, as the list of shared topics
   names them: the reading groups by name and the number of individual
-  people, for example "work: Team, Design and 1 person" (ADR-0044; specification 1.2); "shared, readers not known" if the
+  people, for example `work: "Design", "Team" and 1 person` (ADR-0044; specification 1.2; the form: "Readers in the question", below); "shared, readers not known" if the
   topic is on the list but its entry is missing, invalid or names no
   group and no person, and for every item if the list of shared topics
   cannot be read; or, for a topic not on a list that was read, "no

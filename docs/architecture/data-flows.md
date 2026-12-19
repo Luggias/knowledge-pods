@@ -119,8 +119,9 @@ grant, any run completes such a stop without the review again (it puts
 the topic back on the list, runs step 7 and removes source addresses),
 and the review runs whenever the owner tool cannot rule out a first
 reader; this flow follows with #205. Under the proposed ADR-0078 a
-group's grant is completed the same way: a stop before step 6 only by
-the owner naming the group again, a stop after it by any run.
+group's grant is completed as ADR-0057 says: a stop before step 6 only
+by the owner naming the group again, a stop after it by any run,
+without the review again.
 
 ## Changing a group
 
@@ -131,8 +132,9 @@ Decided in ADR-0003, ADR-0009.
    conditional on the version read, and reads each back. A removal
    whose write fails is retried at once. A group without members keeps
    an empty block, so its topics stay assigned. A missing ACL gets its
-   group blocks in full; its block for individual grants follows
-   specification 1.5 (ADR-0054).
+   group blocks in full (under the proposed ADR-0078, those of the
+   group grants that are granted); its block for individual grants
+   follows specification 1.5 (ADR-0054).
 3. Owner tool: rewrites the grant directories concerned.
 4. Until every ACL was read back, the change is shown as not in effect.
    A new member who makes a topic readable for the first time passes the
@@ -183,7 +185,8 @@ ADR-0054.
    before completing a change that stopped half-way and would add a
    reader. An individual grant that stopped before its ACL write is
    not asked: only the owner naming the reader again completes it
-   (ADR-0054).
+   (ADR-0054); under the proposed ADR-0078 the same holds for a group
+   grant.
 2. Compare group blocks with group documents.
 3. Compare grant directories and the list of shared topics with the
    ACLs; report a shared topic missing from the list.

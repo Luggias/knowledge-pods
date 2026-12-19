@@ -204,7 +204,8 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
   the fragment; the fragment is for people reading the ACL.
 - Every write of an ACL is conditional on the version read
   (`If-Match`, ADR-0009); a missing ACL is written as specification
-  1.5, "Sharing", says: its group blocks in full (ADR-0009), its block
+  1.5, "Sharing", says: its group blocks in full (ADR-0009; under the
+  proposed ADR-0078 those of the group grants `kp:granted`), its block
   for individual grants only through `kp share add` (ADR-0054).
 
 ## Group documents
@@ -241,11 +242,9 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
   `prov:actedOnBehalfOf` naming a member that is a person. A group
   document that is missing while the sharing record or a block names
   it, that cannot be read, or that is not valid makes the group
-  invalid: every topic whose ACL has its block, or for which the
-  record holds a grant of it, gets the entry "readers not known"
-  (ADR-0044, invariant 3; the proposed ADR-0078), and specification
-  1.5 says what the owner tool refuses meanwhile ("Groups"). Two
-  group documents with the same name make both invalid.
+  invalid, and two group documents with the same name make both
+  invalid; what follows is specification 1.5 ("Invalid groups";
+  ADR-0044, invariant 3).
 
 ## The topic list
 
@@ -308,17 +307,13 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- Each entry is written from the sharing record (below; the proposed
-  ADR-0078; for individual readers ADR-0054): `kp:readingGroupName`
-  once for each group that has a grant of the topic in the record, in
-  any state, holding the stored form of the name its group document
-  holds when the entry is written; `kp:individualReaders` the number
-  of the topic's individual grants, in any state, less the people both
-  the group document and the topic's block of a group whose grant is
-  `kp:adding` or `kp:granted` name (specification 1.5, "How an entry
-  is kept, for groups"). When the owner tool removes an entry's
-  statements so that the topic reads as "readers not known" is
-  specification 1.5, "Sharing".
+- Each entry is written from the sharing record (below; ADR-0054, and
+  for groups the proposed ADR-0078): `kp:readingGroupName` holds a
+  group's name in the stored form of "Names". Which groups it names,
+  what `kp:individualReaders` counts, and when the owner tool removes
+  an entry's statements so that the topic reads as "readers not known"
+  is specification 1.5 ("How an entry is kept" and "How an entry is
+  kept, for groups").
 - An entry is in this form when it holds either nothing (readers not
   known) or exactly one `kp:individualReaders`, a non-negative
   `xsd:integer`, and any number of `kp:readingGroupName`, each a string
@@ -661,9 +656,9 @@ owner's agents read from. The memory server reads it on every
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
-| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid: the entries of its topics become "readers not known", nothing new is granted to it, removals go on (specification 1.5, "Groups"; ADR-0044, invariant 3) |
-| A group block for a group the sharing record holds no grant of for that topic | The entry becomes "readers not known"; the owner tool reports it and leaves the block (the proposed ADR-0078) |
-| `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
+| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups") |
+| A group block for a group the sharing record holds no grant of for that topic | A change made by hand (specification 1.5, "A group block without a grant"; the proposed ADR-0078) |
+| `owner/sharing.ttl` missing while a topic ACL grants an individual reader or has a group block, unreadable, or invalid (an unknown state, two grants for one topic and contact or for one topic and group, a grant with both or neither of `kp:person` and `kp:group`, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader or a group block becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054; for groups the proposed ADR-0078) |
 
 ## Open points
 
