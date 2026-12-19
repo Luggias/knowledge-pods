@@ -92,10 +92,11 @@ ADR-0028); the command line only reads arguments, prompts and prints.
   `{"error":{"code":"<code>","message":"<text>"}}`, with further fields
   where the error table names them (`items` for `decision-needed`, or
   `topic` and `readers` for `kp item edit`; for `kp share add`, also
-  `stayReleased`, and `notKeptPrivate` on a stop of any command that
-  moves keep private answers of a second look, `kp share add`,
-  `kp share remove` and `kp topic remove`; specification 1.5, "A
-  review that stopped", which rests on ADR-0077, proposed).
+  `stayReleased`, and `notKeptPrivate` on a stop that leaves keep
+  private answers of a second look not moved, of `kp share add`,
+  `kp share remove`, `kp share cancel` and `kp topic remove`;
+  specification 1.5, "A review that stopped", which rests on ADR-0077,
+  proposed).
   `code` is the one in the error table. A command that is done in part
   (exit 3) prints its result with `notInEffect`, the changes still
   missing. These are the command line's own forms; the MCP tools have
@@ -704,7 +705,8 @@ every item kept private has left the topic, the look found nothing
 released, or it ran without a terminal. A run that stops before that
 keeps the mark, and the next `kp share add` for the contact offers the
 look again before the ACL grants them, also when the topic's first
-reader was granted in between. The items answered keep private enter
+reader was granted in between: in a terminal it asks, without one it
+names the items, which keep their release. The items answered keep private enter
 the record on the grant (`kp:keepPrivate`) before the first of them
 moves. Every later `kp share add` of the topic, for any contact and
 with or without a terminal, moves those still in the topic before its

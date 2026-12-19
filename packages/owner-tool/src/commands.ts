@@ -721,8 +721,9 @@ function stopError(stop: ShareStop, retry?: string): CommandError {
   };
   // The second look stopped after the owner's answers (specification
   // 1.5): the items not kept private yet. Recorded, they move with the
-  // next addition or removal of the topic (ADR-0077); not recorded, the
-  // grant still owes the look, which only a terminal asks.
+  // next addition of the topic or the removal of this grant (ADR-0077);
+  // not recorded, the grant still owes the look, which only a terminal
+  // asks.
   const left = stop.notKeptPrivate ?? [];
   if (left.length === 0)
     return stop.stayReleased === undefined
