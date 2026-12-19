@@ -107,10 +107,13 @@ const directCall = ["name", "property.name"].flatMap((callee) => {
 const anyFetch =
   ":matches(Identifier[name=/fetch/i], MemberExpression[property.name=/fetch/i], Literal[value=/fetch/i])";
 // A fetch held in `expression`: its direct operand, or one deeper that
-// is not only handed to a call or a property there, nor a member's name.
+// is not only handed to a call or a property there, nor a member's name,
+// nor a name in a type. A text that says "fetch" holds none.
+const heldFetch =
+  ":matches(Identifier[name=/fetch/i], MemberExpression[property.name=/fetch/i])";
 const heldIn = (expression) => [
-  `${expression} > ${anyFetch}`,
-  `${expression} :not(CallExpression, NewExpression, TaggedTemplateExpression, Property, MemberExpression) > ${anyFetch}`,
+  `${expression} > ${heldFetch}`,
+  `${expression} :not(CallExpression, NewExpression, TaggedTemplateExpression, Property, MemberExpression, [type=/^TS(?!.*Expression$|TypeAssertion$)/]) > ${heldFetch}`,
 ];
 const typeWrapper =
   ":matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)";
@@ -139,6 +142,10 @@ const otherWay = [
   // fetch, and the calls inside it are checked as any other.
   ...heldIn(
     "CallExpression > :not(Identifier, MemberExpression, CallExpression, ArrowFunctionExpression, FunctionExpression).callee",
+  ),
+  // The same for the tag of a template, which is called too.
+  ...heldIn(
+    "TaggedTemplateExpression > :not(Identifier, MemberExpression, CallExpression).tag",
   ),
 ];
 const noRedirectRule = [
@@ -192,9 +199,12 @@ export default tseslint.config(
   },
   ...packageRules,
   {
-    files: ["packages/*/src/**/*.{ts,tsx,mts,cts}"],
+    files: ["packages/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     // Solid access in core sets the flag itself (ADR-0048).
-    ignores: ["packages/core/src/solid.ts", "**/*.test.{ts,tsx,mts,cts}"],
+    ignores: [
+      "packages/core/src/solid.ts",
+      "**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+    ],
     rules: { "no-restricted-syntax": ["error", ...noRedirectRule] },
   },
   // The app's page puts text from a Pod, a model or the memory server in

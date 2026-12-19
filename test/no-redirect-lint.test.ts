@@ -9,10 +9,12 @@ import { expect, test } from "vitest";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const eslint = new ESLint({ cwd: root });
 
-// The rule as the repository's configuration gives it for `file`.
+// The rule as the repository's configuration gives it for `file`; a
+// file no entry of the configuration matches has none.
 async function ruleFor(file: string): Promise<Linter.RuleEntry | undefined> {
-  const config = (await eslint.calculateConfigForFile(file)) as Linter.Config;
-  return config.rules?.["no-restricted-syntax"];
+  const config = (await eslint.calculateConfigForFile(file)) as
+    Linter.Config | undefined;
+  return config?.rules?.["no-restricted-syntax"];
 }
 
 async function refused(code: string): Promise<boolean> {
@@ -117,6 +119,12 @@ test("a direct fetch call outside core needs redirect manual in its own options"
     // A fetch used as the tag of a template is called too.
     ["fetchFn`x`;", true],
     ["session.fetch`x`;", true],
+    ["(c ? fetchFn : f)`x`;", true],
+    ["(0, fetchFn)`${url}`;", true],
+    // A type or a text that only mentions a fetch is none.
+    ["(response as FetchResult).status;", false],
+    ["(response as Awaited<ReturnType<typeof fetch>>).ok;", false],
+    ['(err.message ?? "fetch failed").length;', false],
   ];
   const results = await Promise.all(cases.map(([code]) => refused(code)));
   expect(cases.map(([code], i) => [code, results[i]])).toEqual(cases);
@@ -175,9 +183,22 @@ function sources(): string[] {
         encoding: "utf8",
       }).map((path) => `${entry.name}/src/${path}`),
     )
-    .filter((path) => /\.[mc]?tsx?$/.test(path))
-    .filter((path) => !/\.test\.[mc]?tsx?$/.test(path));
+    .filter((path) => /\.[mc]?[jt]sx?$/.test(path))
+    .filter((path) => !/\.test\.[mc]?[jt]sx?$/.test(path));
 }
+
+test("a JavaScript source file of a package would get the rule too, its test not", async () => {
+  for (const kind of ["js", "jsx", "mjs", "cjs"]) {
+    expect(
+      String(JSON.stringify(await ruleFor(`packages/memory/src/a.${kind}`))),
+    ).toContain("ADR-0061");
+    expect(
+      String(
+        JSON.stringify(await ruleFor(`packages/memory/src/a.test.${kind}`)),
+      ),
+    ).not.toContain("ADR-0061");
+  }
+});
 
 test("every source file but core's solid.ts gets the rule, not a rule put in its place", async () => {
   const files = sources();

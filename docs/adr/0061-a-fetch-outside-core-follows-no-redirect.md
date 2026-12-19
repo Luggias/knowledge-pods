@@ -79,7 +79,7 @@ at each direct call).
   outright these other ways of reaching a fetch: behind `!`, `as`,
   `satisfies` or a type assertion, through a computed key on a fetch
   or one that names a fetch, `call`, `apply`, `bind` or `Reflect`,
-  and as part of a callee that is
+  as the tag of a template, and as part of a callee or a tag that is
   neither a name, a member, a call nor a function written in place
   (`??`, `||`, `?:`, `await`, a comma). A call through
   `noRedirect(…)` is not a call of a fetch by its name, and neither is
