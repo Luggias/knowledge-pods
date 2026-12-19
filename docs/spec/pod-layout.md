@@ -467,7 +467,7 @@ owner's Pod (ADR-0007).
   and one per topic and group (the proposed ADR-0078); its fragment is
   free, unique in the document.
 - A grant names exactly one of `kp:person` (a contact's grant) or
-  `kp:group` (a group grant): the `<#group>` of a group document in
+  `kp:group` (a group grant; the proposed ADR-0078): the `<#group>` of a group document in
   `<kp>owner/groups/`, written relative to the record. A group grant
   names no member and has no `kp:grantedAgent`: its members are those
   of the group document (ADR-0009). Two grants for one topic and
@@ -637,9 +637,10 @@ owner's agents read from. The memory server reads it on every
    it has no members.
 8. After every completed run of the owner tool, a topic's ACL has the
    block of every group whose grant for the topic in the sharing
-   record is `kp:granted`, and no other group block but one written
-   by hand, which makes the entry "readers not known" (the proposed
-   ADR-0078).
+   record is `kp:granted`, and no other group block, except a block
+   of a grant `kp:adding` that the run could not complete (an invalid
+   group) and every block the run left because the sharing record
+   could not be read or was invalid (the proposed ADR-0078).
 
 ## Errors
 
@@ -656,7 +657,7 @@ owner's agents read from. The memory server reads it on every
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
-| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups") |
+| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups"; for a grant naming it, the proposed ADR-0078) |
 | A group block for a group the sharing record holds no grant of for that topic | A change made by hand (specification 1.5, "A group block without a grant"; the proposed ADR-0078) |
 | `owner/sharing.ttl` missing while a topic ACL grants an individual reader or has a group block, unreadable, or invalid (an unknown state, two grants for one topic and contact or for one topic and group, a grant with both or neither of `kp:person` and `kp:group`, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader or a group block becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054; for groups the proposed ADR-0078) |
 

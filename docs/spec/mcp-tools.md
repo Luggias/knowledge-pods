@@ -808,6 +808,21 @@ mode, after the items are written to `/memory/private/`, inside the
   in this question, never in a tool result, an error or a log
   (ADR-0044, invariant 2; "Readers in the question", below).
 
+- `requestedSchema`: one property per item, `item1`, `item2`, ...,
+  each `{ "type": "string", "enum": [...], "title": "<the fact, at most
+  200 characters>" }`, all required. The `enum` is `["release", "keep
+  private"]` for an item in a topic with readers, and `["adopt as
+  rule", "keep private"]` for a procedural item in a topic without
+  readers.
+
+| Answer | Effect |
+|---|---|
+| `accept` with `release` | Moved to its topic container, marked released (ADR-0014) |
+| `accept` with `adopt as rule` | Moved to its topic container and in effect as a rule; not marked released, since nobody reads the topic yet. When the topic gets its first readers, the review of ADR-0014 asks about it again if it meets one of the four rules (ADR-0029) |
+| `accept` with `keep private` | Stays in `/memory/private/`, marked declined (ADR-0015) |
+| `decline` | Every item of the question: declined |
+| `cancel`, time-out, error | Every item: stays waiting |
+
 ### Readers in the question (ADR-0044, #139)
 
 The memory server renders an entry of the list of shared topics
@@ -852,20 +867,6 @@ Invariant 2 of ADR-0044, as the memory server keeps it:
   `"Team"` and 1 person returns, logs and writes nothing that holds
   `Team` or the count, with and without elicitation, also when the
   question is declined, cancelled or fails.
-- `requestedSchema`: one property per item, `item1`, `item2`, ...,
-  each `{ "type": "string", "enum": [...], "title": "<the fact, at most
-  200 characters>" }`, all required. The `enum` is `["release", "keep
-  private"]` for an item in a topic with readers, and `["adopt as
-  rule", "keep private"]` for a procedural item in a topic without
-  readers.
-
-| Answer | Effect |
-|---|---|
-| `accept` with `release` | Moved to its topic container, marked released (ADR-0014) |
-| `accept` with `adopt as rule` | Moved to its topic container and in effect as a rule; not marked released, since nobody reads the topic yet. When the topic gets its first readers, the review of ADR-0014 asks about it again if it meets one of the four rules (ADR-0029) |
-| `accept` with `keep private` | Stays in `/memory/private/`, marked declined (ADR-0015) |
-| `decline` | Every item of the question: declined |
-| `cancel`, time-out, error | Every item: stays waiting |
 
 ## `recall`
 

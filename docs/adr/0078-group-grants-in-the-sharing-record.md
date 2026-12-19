@@ -94,9 +94,11 @@ list of topics in the group document that ADR-0003 rejected.
     ACL grants anyone that neither an individual grant nor a group
     grant holds (the owner and the owner's agents aside; a group block
     is held when the record holds a grant of its group for the topic: a
-    WebID in it that the group document no longer names is a removal of
-    that member under way, completed by any run without asking, and
-    reads meanwhile through the group the entry names), or when a group
+    WebID in it that the group document no longer names, but that the
+    address book holds as a contact or one of a contact's agents, is a
+    removal of that member under way, completed by any run without
+    asking, and reads meanwhile through the group the entry names; any
+    other WebID in it is no known person), or when a group
     with a grant for the topic has a group document that is missing,
     cannot be read, holds no valid name or a name another group holds;
     how an
@@ -124,14 +126,18 @@ list of topics in the group document that ADR-0003 rejected.
   of the topic `granted` or `removing`, of any kind), the owner tool
   writes the block of every group whose grant is `granted` in full from
   its group document (ADR-0009). A group grant `adding` or `removing`
-  gets no block. A grant `granted` whose group's block is absent from
+  gets no block, and neither does a group that is invalid: its grant
+  `granted` becomes `adding`, as for a block deleted by hand. A grant `granted` whose group's block is absent from
   an ACL that exists (a block deleted by hand) becomes `adding` in the
   record, read back: an addition not finished, completed only by
   `kp share add --group`.
 - A group block for which the record holds no grant of its group for
   the topic is a change made by hand, which the next run overwrites
   (ADR-0009): it makes the entry "readers not known", and the run takes
-  the block out without asking, reads the ACL back and reports it. A
+  the block out without asking, reads the ACL back and reports it. It
+  does so only from a sharing record it read and found valid; with the
+  record missing, unreadable or invalid, every block stays and every
+  topic with a group block is "readers not known". A
   group that the record holds a grant of, or that a block names, is not
   removed (`kp group remove`).
 

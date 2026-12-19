@@ -631,7 +631,9 @@ finished as an individual one is.
   name. A removal's last write of the list leaves out the grant it
   removes (ADR-0054). The entry is "readers not known" in the cases of
   "Readers not known" (above), where a group block counts as held by
-  its group's grant (any WebID in it), and also when a group with a
+  its group's grant (a WebID in it that the group document does not
+  name only while the address book holds it, "Removing a member"), and
+  also when a group with a
   grant of the topic is invalid ("Invalid groups") or a group block of
   the topic has no grant of its group. Leaving a person out of the
   count while a named group's document and block both name them
@@ -650,7 +652,10 @@ finished as an individual one is.
   nor a grant, nor a block has that identifier (`group-unknown`), when
   the group is invalid, its document missing included (`group-invalid`),
   and when the group's grant of the topic is `removing`
-  (`removal-not-finished`).
+  (`removal-not-finished`). When the group's grant of the topic is
+  already `granted`, it writes nothing and says so ("team already reads
+  food", exit 0): the comparison of every run keeps its block in line
+  with the group document.
   1. The grant enters the record as `adding`, unless the record holds
      one for that topic and group; where the topic has a review not
      finished, with the mark of the second look (ADR-0077; "A review
@@ -661,7 +666,9 @@ finished as an individual one is.
      write that enters the topic and its entry together (ADR-0044).
   3. For a first reader, steps 2 to 4 of the review.
   4. The checks of step 5 of the review (the topic still on the list,
-     the grant still `adding`; otherwise `review-changed`); then the ACL
+     the grant still `adding`; otherwise `review-changed`, except for a
+     grant another run made `granted` meanwhile, which is shared and
+     ends the command); then the ACL
      gets the block `#group-<group>`, with one `acl:agent` per WebID of
      the group document (none for a group without members, ADR-0003)
      and `rdfs:seeAlso` naming it, and is read back. An existing block
@@ -674,8 +681,10 @@ finished as an individual one is.
   7. The entry is written again: a person with a contact grant who now
      reads through the group leaves the count.
   8. The grant becomes `granted`, only from `adding`, as step 5 of
-     "Adding a reader" says (`review-changed` otherwise, the block and
-     the directories of this run taken back).
+     "Adding a reader" says: one that a removal set `removing` or took
+     away meanwhile gets nothing from this run, whose block and grant
+     directories are taken back (`review-changed`); one that another
+     run made `granted` meanwhile is shared.
 
   For a topic that had readers before, the command then says how many
   released items the group's members will read and offers the list
@@ -746,8 +755,12 @@ finished as an individual one is.
   the person has a contact grant, they are counted again; (3) every
   block of the group is written without those WebIDs, read back; (4)
   the grant directories are rewritten. A block that names a WebID its
-  group document does not name is a removal under way: any run goes on
-  from step 2 for it, without asking (ADR-0009). A removal whose ACL
+  group document does not name, and that the address book holds as a
+  contact or one of a contact's agents, is a removal under way: any run
+  goes on from step 2 for it, without asking (ADR-0009). Any other
+  WebID in a group block is no known person: the entry becomes
+  "readers not known" (ADR-0044, invariant 3), and the run takes it out
+  of the block, read back, as a change made by hand (ADR-0009). A removal whose ACL
   write fails is tried again once in the same run; what still fails is
   reported as not in effect (exit 3), for example "removal of amelia
   from team not in effect in 2 of 5 topics".
@@ -792,7 +805,10 @@ finished as an individual one is.
   makes the entry "readers not known", and the run takes the block out
   without asking, reads the ACL back and reports it (ADR-0009: the next
   run overwrites a group block changed by hand; the proposed ADR-0078).
-  The entry stays "readers not known" until task 5.1. A group grant `granted` whose block is absent from an ACL
+  It does so only from a sharing record it read and found valid: with
+  the record missing, unreadable or invalid, every block stays and
+  every topic with a group block is "readers not known"
+  (`record-missing`, `record-invalid`). The entry stays "readers not known" until task 5.1. A group grant `granted` whose block is absent from an ACL
   that exists (a block deleted by hand) becomes `adding`, read back,
   and is reported (`addition-unfinished`); `kp share add --group`
   completes it, from step 2.
@@ -800,7 +816,9 @@ finished as an individual one is.
   while the record holds a group grant `granted` or `removing`. The ACL
   is written with the block of every group grant `granted`, in full
   from its group document (ADR-0009), and none for a group grant
-  `adding` or `removing`; the grant directories follow.
+  `adding` or `removing` or for an invalid group, whose grant `granted`
+  becomes `adding`, read back (`addition-unfinished`); the grant
+  directories follow.
 - **The comparison of every run**, for groups, before the command's own
   change: (1) it reads every group document and checks it; (2)
   completes a pending topic rename forward, then writes a missing ACL
@@ -1105,8 +1123,8 @@ content. Examples:
 | `kp item edit --release` without `--reader` | `usage` | "Give --reader <name> for each reader you were shown, with --release." | 2 |
 | `kp privacy edit` with a file that is not valid (ADR-0024) | `privacy-invalid`, with `line` | "privacy.md line 4: <what is wrong>; nothing is written." | 1 |
 | `kp item release` or `keep-private` on an identifier no item has | `item-not-found` | "No item urn:uuid:…." | 1 |
-| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
-| No sharing record while a topic's ACL grants a reader | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
+| The sharing record is not in the form of specification 1.2 (an addition stops; a removal goes on from the ACL; no group block is taken out) | `record-invalid` | "The sharing record is not in the form of specification 1.2; nothing is granted." | 1 |
+| No sharing record while a topic's ACL grants a reader or has a group block | `record-missing` | "The sharing record is missing while topics have readers; nothing is granted until it is put right." | 1 |
 | The list of shared topics is not in the form of specification 1.2 | `list-invalid` | "The list of shared topics is not in the form of specification 1.2." | 1 |
 | A topic's ACL cannot be read as Turtle (also `memory/.acl`) | `acl-invalid` | "An ACL the command needs (of a topic, or of memory/) cannot be read; nothing is written." | 1 |
 | The review before the first reader finds something in the topic that is no item, or a member the listing cannot name | `not-an-item` | "food holds something that is no item; nothing is granted until it is moved or deleted." | 1 |
@@ -1201,7 +1219,9 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   `rename-grant-unfinished` and their messages; the numbered steps of
   "Sharing a topic with a group", "Taking a group away", "Adding a
   member", "Removing a member", "Renaming a group" and "A changed
-  default agent of a member"; and that the command says how many
+  default agent of a member"; the order (1) to (8) of "The comparison
+  of every run" for groups; that sharing a topic with a group that
+  already reads it writes nothing; and that the command says how many
   released items a new group or member will read (ADR-0014).
 - **Assumption** (agent, to confirm): `kp contact add` accepts a
   default agent only at an https address, or at an http address on
@@ -1246,7 +1266,7 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   tries of a conditional write; the codes
   `shared-list-busy`, `default-agent-changed`, `readers-not-known`,
   `replacement-unfinished`, `agent-not-checked`, `no-default-agent`,
-  `contact-profile-unreadable`, `review-unfinished`, `rename-has-grants` (replaced by `rename-grant-unfinished` once grants follow a rename, #139), the message of
+  `contact-profile-unreadable`, `review-unfinished`, the message of
   `addition-unfinished` for an individual reader and its exit 0, and
   `role-agents-later` and their messages; the flag `--remove-old-agent`
   of `kp contact add`; `If-None-Match: *` for a new
