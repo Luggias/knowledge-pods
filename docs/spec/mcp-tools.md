@@ -27,6 +27,10 @@ of the classification), ADR-0058 (a no from the form is never final),
 ADR-0059 (an uncertain classification stored
 with the item), ADR-0061 (a fetch outside `core` follows no redirect)
 and ADR-0063 (the request `knowledge-pods/agent`), all accepted.
+ADR-0078 (group grants in the sharing record, from which the owner
+tool writes the entries the question shows), accepted 2026-12-19, is
+not needed by this specification: the memory server only reads the
+entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
@@ -793,7 +797,7 @@ mode, after the items are written to `/memory/private/`, inside the
   read, or that would become a rule. Choose for each."` followed by,
   per item, its topic and who reads it, as the list of shared topics
   names them: the reading groups by name and the number of individual
-  people, for example "work: Team, Design and 1 person" (ADR-0044; specification 1.2); "shared, readers not known" if the
+  people, for example `work: "Design", "Team" and 1 person` (ADR-0044; specification 1.2; the form: "Readers in the question", below); "shared, readers not known" if the
   topic is on the list but its entry is missing, invalid or names no
   group and no person, and for every item if the list of shared topics
   cannot be read; or, for a topic not on a list that was read, "no
@@ -802,7 +806,8 @@ mode, after the items are written to `/memory/private/`, inside the
   (ADR-0029). The question never says that nobody reads, since the
   memory server cannot know it (ADR-0044). These entries appear only
   in this question, never in a tool result, an error or a log
-  (ADR-0044, invariant 2; details: #139).
+  (ADR-0044, invariant 2; "Readers in the question", below).
+
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
   each `{ "type": "string", "enum": [...], "title": "<the fact, at most
   200 characters>" }`, all required. The `enum` is `["release", "keep
@@ -817,6 +822,50 @@ mode, after the items are written to `/memory/private/`, inside the
 | `accept` with `keep private` | Stays in `/memory/private/`, marked declined (ADR-0015) |
 | `decline` | Every item of the question: declined |
 | `cancel`, time-out, error | Every item: stays waiting |
+
+### Readers in the question (ADR-0044, #139)
+
+The memory server renders an entry of the list of shared topics
+(specification 1.2) as one line per item:
+
+- `<topic>: ` followed by the parts of the entry: each group name
+  in double quotation marks (`"Team"`), in the order of their
+  caseless forms (specification 1.2, "Names": `NFD(toCasefold(NFD(x)))`,
+  compared by code point; the stored form is shown), then the
+  individual readers as `1 person` or `<n> people` when there are any;
+  none is shown for 0. Parts are separated by `, `, the last two by
+  ` and `.
+- Examples, for the entries of specification 1.2: `project-x:
+  "Design", "Team" and 1 person`; `food: "Family"`; and for a topic
+  read by two people only, `hobbies: 2 people`.
+- An entry with no group and 0 people, an entry not in the form of
+  specification 1.2, a topic on the list without an entry, and every
+  topic when the list cannot be read, show `<topic>: shared, readers
+  not known`; a topic not on a list that was read shows `<topic>: no
+  readers on the list of shared topics` (above).
+- A group name is shown only as it stands in a valid entry, which
+  refuses `"`, controls and line breaks (specification 1.2, "Names"),
+  so a name can neither end the quotation nor start a line of its own,
+  and a name such as `Team and 3 people` stays inside its quotation
+  marks. **Confirmed** (Lukas Kapferer, 2026-12-19, #139): the quotation marks, the order and the wording `person`
+  and `people`.
+
+Invariant 2 of ADR-0044, as the memory server keeps it:
+
+- The entries are read from the list of shared topics for each
+  `remember` and `promote` call that sends the question, used only to
+  build `message` of that elicitation request, and kept nowhere after
+  the call.
+- They never enter `structuredContent`, the text rendering of a
+  result, `facts[]`, `warnings`, an error message or its fields, a
+  log line or a debug output, nor anything written to a Pod. The
+  command line prints the question to standard error only
+  (specification 1.5). Whether an item is held back depends only on
+  whether its topic is on the list, never on its entry (ADR-0044).
+- Tests: a `remember` call whose item lands in a topic with the entry
+  `"Team"` and 1 person returns, logs and writes nothing that holds
+  `Team` or the count, with and without elicitation, also when the
+  question is declined, cancelled or fails.
 
 ## `recall`
 

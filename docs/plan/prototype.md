@@ -94,6 +94,7 @@ the separation by role (`docs/architecture/threat-model.md`).
 | Removing and renaming a topic; unfinished changes | #69 | Only an empty topic is removed; a rename moves the items; archiving later. An unfinished change that gives access is asked again | ADR-0041 and ADR-0042, accepted | Specification 1.5; the topic commands and runs of the owner tool |
 | Answers a harness gives by itself | #145 | No answer from the form declines; an accept releases in every topic; agents may not write the project's Claude Code settings files and `.mcp.json` | ADR-0058, accepted 2026-12-05 | Tasks 3.4 (its "Tests first") and 3.5 (a declined item is one the owner tool declined), specifications 1.4, 1.5; the permission rule (a PR of its own) |
 | Who the confirmation question names as readers | none (review of PR #100) | Reading groups by name, individual people as a number, written by the owner tool into the list of shared topics | ADR-0044, accepted | Specifications 1.2, 1.4, 1.5; tasks 3.4 (the question), 4.1 (writing the entries), 5.1 (comparing them), 5.6 (groups) |
+| How a stopped share or unshare with a group is finished | #139 | Group grants in the sharing record with their state; the entries written from the record | ADR-0078, accepted 2026-12-19 | Specifications 1.2, 1.5; task 5.6 |
 
 ### Stack candidates
 
@@ -128,7 +129,7 @@ is still blocked.
 | 0.3 Accept the ADRs for the agent runtime (ADR-0022) and credential storage (ADR-0023) | #40, #31 | Done: both accepted 2026-11-17 |
 | 0.4 Decide ADR-0013 and ADR-0004 | | Both accepted or changed by a new ADR; ADR-0013 accepted 2026-11-17, ADR-0004 accepted 2026-11-25 |
 | 0.5 Repository setup: toolchain, linter, test runner, CI job, local Solid server started by the tests | 0.1, 0.2 | An empty test runs in CI against a fresh Solid server |
-| 0.6 Protect `main`: pull request and one review required | #20 | Setting active |
+| 0.6 Protect `main`: pull request and green CI required, merge commits only | #20 | Done 2026-12-11: ruleset 24324982 active on the default branch, no bypass: a pull request with 0 approvals, merge commits only, the checks `test`, `lint`, `typecheck` and `checks` required and up to date, no force push, no deletion; the repository is public, so GitHub enforces it |
 
 ### Phase 1: Specifications (2026-11-18 to 2026-11-21)
 
@@ -190,7 +191,7 @@ errors, examples.
 | 5.4e Overhead: latency (median, 95th percentile) by number of items and Pods, requests per `recall`, tokens; local and hosted server | ADR-0043, 5.4b, #70 | Results recorded |
 | 5.4f Results and their limits into the report | ADR-0043, 5.4c to 5.4e | Tables and limits in `docs/report-notes.md` |
 | 5.5 Second harness, read and write through MCP | ADR-0012, #26 | Result recorded |
-| 5.6 Groups (after the presentation, as ADR-0038 set before it was superseded): `kp group add` with a required, unique name, members, the ACL block per group, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0044, 1.2, 1.5 (#139) | A topic shared with a group and one person shows "Team and 1 person" in the question; a duplicate name is refused; a stop at each stop point that #139 names shows too many readers, never too few |
+| 5.6 Groups (after the presentation, as ADR-0038 set before it was superseded): `kp group add` with a required, unique name, members, the ACL block per group, group grants in the sharing record, and the readers of each topic in the list of shared topics (names of groups, count of individual people), kept by the invariants of ADR-0044 | ADR-0003, ADR-0006, ADR-0009, ADR-0042, ADR-0044, ADR-0054, ADR-0057, ADR-0078; 1.2 ("Names", "Group documents", "The sharing record"), 1.4 ("Readers in the question"), 1.5 ("Groups", "How an entry is kept, for groups") | A topic shared with a group and one person shows `project-x: "Team" and 1 person` in the question, and a person who also reads through the group is not counted again; a duplicate name is refused, also in another case or Unicode form, and a rename to the group's own name in another case is allowed; an invalid group makes its topics "shared, readers not known"; the entries never reach a tool result, an error or a log (1.4, invariant 2); each stop point of 1.5 ("How an entry is kept, for groups", "Stop points") is a test, and so is the review that the first member of a group without members runs for a topic the group alone reads: `kp share add --group` after each of steps 1 to 7, `kp share remove --group` after each of steps 1 to 5, `kp share cancel` of a review with a group grant, `kp group member add` after steps 1 to 3 (then yes and no), `kp group member remove` after steps 1 to 3, `kp group rename` after step 1, the replacement of a member's default agent after each step, a missing ACL with a group grant, a group block deleted by hand, and `kp topic rename` with grants after each record write; at every stop the entry shows too many readers, never too few, and the next run leaves no grant `removing`; two runs at once are repaired by the next run (1.5, one device at a time) |
 
 Lukas took the evaluation (ADR-0038, "Who", before it was
 superseded) and paused it on 2026-12-14 to work on the product first
@@ -262,7 +263,7 @@ written, not added afterwards.
 | Part | Blocked by | Issue |
 |---|---|---|
 | Evaluation (5.4a to 5.4f) | The other models it calls (scenario writing, the reader's agent, the judge) and their cost | #198 |
-| Readers in the question (3.4), comparing the entries on every run (5.1), groups (5.6) | How the invariants of ADR-0044 are kept for groups, group and topic renames, names, the comparison of every run and the rendering in 1.4 is not yet specified in 1.2, 1.4 and 1.5; for individual readers (4.1) it is (specification 1.5, "Sharing") | #139 |
+| Comparing the entries on every run (5.1) | How an entry leaves "readers not known" is not yet specified (specification 1.5, "Readers not known"; ADR-0054, Open points) | #139 |
 | Answers of the confirmation question (3.4), the test of a declined item in `promote` (3.5) | The answers in specifications 1.4 and 1.5 (ADR-0058 accepted 2026-12-05, its Later steps) | #145 |
 | Chat contexts (A.8) | The open points of ADR-0071: how a session gets its chat context, the document in the Pod, the role of ADR-0005 | #263 |
 | Completing a stopped first reader without the review again (4.1) | Specifications 1.5 ("Sharing") and 1.2 (invariant 6) do not yet follow ADR-0057 (accepted 2026-12-19, its Later steps) | #205 |
