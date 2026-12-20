@@ -2914,12 +2914,38 @@ test("kp share add refuses role agents, a missing choice, an unknown contact and
   await revoke(stored(h));
 });
 
-test("kp group commands share a topic with a group, list it, and take it away again", async () => {
+// The group's commands are tested in three parts: each CLI run completes
+// everything pending first, so one test of them all ran past the time
+// limit on CI. An owner with the contact amelia, and a run with --json.
+async function ownerWithJson() {
   const { h, amelia } = await ownerWithContact({ interactive: false });
   const json = async (argv: string[]) => {
     const code = await run([...argv, "--json"], h.deps);
     return { code, out: lastJson(h) };
   };
+  return { h, amelia, json };
+}
+
+// The same, with a group "team" of amelia that reads "food".
+async function withTeamSharingFood() {
+  const team = await ownerWithJson();
+  expect(
+    await run(["group", "add", "team", "--name", "Team"], team.h.deps),
+  ).toBe(0);
+  expect(
+    await run(
+      ["group", "member", "add", "team", "amelia", "--every-role"],
+      team.h.deps,
+    ),
+  ).toBe(0);
+  expect(
+    await run(["share", "add", "food", "--group", "team"], team.h.deps),
+  ).toBe(0);
+  return team;
+}
+
+test("kp group commands add a group, share a topic with it, and list both", async () => {
+  const { h, amelia, json } = await ownerWithJson();
   expect(await json(["group", "add", "team", "--name", " Team "])).toEqual({
     code: 0,
     out: { status: "added", group: "team", name: "Team" },
@@ -2970,6 +2996,11 @@ test("kp group commands share a topic with a group, list it, and take it away ag
       ],
     },
   });
+  await revoke(stored(h));
+});
+
+test("kp group commands: her own grant, the refusals while she reads through the group, and both flags at once", async () => {
+  const { h, amelia, json } = await withTeamSharingFood();
   // Removing her own grant keeps the group's, and says so.
   expect(
     await json(["share", "add", "food", "--contact", "amelia", "--every-role"]),
@@ -3003,6 +3034,11 @@ test("kp group commands share a topic with a group, list it, and take it away ag
       "team",
     ]),
   ).toMatchObject({ code: 2, out: { error: { code: "usage" } } });
+  await revoke(stored(h));
+});
+
+test("kp group commands take a group's topic, member and group away again", async () => {
+  const { h, json } = await withTeamSharingFood();
   expect(await json(["share", "remove", "food", "--group", "team"])).toEqual({
     code: 0,
     out: { status: "removed", topic: "food", group: "team", hadGrant: true },
