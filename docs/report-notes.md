@@ -1114,6 +1114,20 @@ levels, worked out in ADR-0006:
   check only, and CI runs the tests. Weighed: only the tests a change
   touches, several Solid servers (a later step), a longer local
   timeout.
+- CI splits the tests into four shards (Lukas, 2026-12-20, no ADR,
+  since one block of the workflow undoes it): the `test` job took 9 to
+  12 minutes. Measured: setup took 15 seconds, the Solid server
+  process ran at its limit while the test workers waited, and the
+  slowest file alone set the end of the run. Each shard is a test run
+  of its own with its own server (ADR-0021 unchanged), and a job named
+  `test` passes only when all four passed. The test server also logs
+  nothing now: CSS formats every log message before winston drops
+  those below the level, about a fifth of the server's time. Weighed:
+  logging off alone (about 30 % faster), several servers inside one
+  run (an ADR-0021 change, at most about twice as fast on four cores),
+  shards with logging kept. Limits: Vitest assigns files to shards by
+  a hash of their path, not by duration, so a new file can put two
+  slow ones in one shard; server errors no longer show in the CI log.
 - The app's ADRs accepted (ADR-0062 to ADR-0070, accepted 2026-12-14
   by Lukas): the code that rests on them had been merged before
   acceptance, by PR #236 on 2026-12-06, although the rule kept that
