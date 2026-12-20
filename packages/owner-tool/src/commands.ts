@@ -1554,10 +1554,17 @@ export async function contactRemoveCommand(
       const named = await membersIn(ctx.fetch, ctx.kp, g.id);
       if (named === null || named.includes(found.contact.person)) member = g;
     }
-  if (member !== undefined)
+  if (member?.status === "valid")
     throw new CommandError(
       "contact-in-use",
       `${handle} is a member of ${member.id}; take them out with kp group member remove ${member.id} ${handle} first.`,
+    );
+  // kp group member remove leaves an invalid document as it is: the
+  // owner corrects it by hand.
+  if (member !== undefined)
+    throw new CommandError(
+      "contact-in-use",
+      `${handle} is named by the group ${member.id}, whose document is not valid; correct ${ctx.kp}owner/groups/${member.id}.ttl so that it no longer names them, then run kp contact remove ${handle} again.`,
     );
   const listed = await readTopicList(ctx.fetch, ctx.kp);
   if ("status" in listed) throw stopError(listed);

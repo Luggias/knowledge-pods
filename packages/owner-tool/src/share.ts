@@ -42,7 +42,12 @@ import {
   type GroupGrant,
   type SharedEntry,
 } from "./sharing.js";
-import { editTopicAcl, readTopicAcl, writeTopicAcl } from "./topic-acl.js";
+import {
+  editTopicAcl,
+  readTopicAcl,
+  seeAlsoKey,
+  writeTopicAcl,
+} from "./topic-acl.js";
 
 const aclNs = "http://www.w3.org/ns/auth/acl#";
 const actedFor = "http://www.w3.org/ns/prov#actedOnBehalfOf";
@@ -510,7 +515,7 @@ function readersOf(
   for (const q of quads.filter((q) => q.predicate.value === rdfsSeeAlso))
     linked.set(q.subject.value, [
       ...(linked.get(q.subject.value) ?? []),
-      q.object.value,
+      seeAlsoKey(q.object),
     ]);
   const ownerBlocks = new Set([`${aclUrl}#owner`, `${aclUrl}#agents`]);
   const plain = quads

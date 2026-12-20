@@ -30,6 +30,7 @@ import {
 } from "./group-share.js";
 import { contactRemoveCommand } from "./commands.js";
 import { groupMemberAddCommand } from "./group-commands.js";
+import type { ProfileCheck } from "./group-share.js";
 import { readGroup } from "./groups.js";
 import { setGroupBlock } from "./topic-acl.js";
 import { completePendingRenames, removeTopic, renameTopic } from "./topics.js";
@@ -985,6 +986,19 @@ test("kp group member remove goes on for a group that is not valid, with every a
   });
   await put.body?.cancel();
   expect(put.ok).toBe(true);
+  const { writeGrantDirectory } = await import("./grants.js");
+  expect(
+    (
+      await writeGrantDirectory(sessions.owner.fetch, {
+        kp,
+        owner,
+        agent: older,
+        person: amelia.person,
+        containers: [`${kp}memory/work/`],
+        basedOn: "none",
+      })
+    ).status,
+  ).toBe("written");
   expect(
     await memberRemove(sessions.owner.fetch, {
       kp,
@@ -993,6 +1007,34 @@ test("kp group member remove goes on for a group that is not valid, with every a
       person: amelia.person,
     }),
   ).toMatchObject({ status: "removed", topics: ["work"] });
+  expect(await teamBlock(kp)).toEqual([]);
+  expect(await reads()(kp)).toBe(403);
+  // Its grant directory no longer names the topic either.
+  const directory = await readGrantDirectory(sessions.owner.fetch, kp, older);
+  expect(directory.status === "ok" ? directory.containers : []).toEqual([]);
+});
+
+test("kp group member remove of a group whose document is no Turtle takes out what is known and is not in effect", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<#group> a <<< not turtle",
+  });
+  await put.body?.cancel();
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({
+    status: "removed",
+    topics: ["work"],
+    notInEffect: ["work"],
+  });
   expect(await teamBlock(kp)).toEqual([]);
   expect(await reads()(kp)).toBe(403);
 });
@@ -1149,9 +1191,9 @@ test("kp contact remove is refused for a member of a group that is not valid", a
   <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}> .`,
   });
   await put.body?.cancel();
-  await expect(contactRemoveCommand(ctxOf(kp), "amelia")).rejects.toMatchObject(
-    { code: "contact-in-use" },
-  );
+  const refused = contactRemoveCommand(ctxOf(kp), "amelia");
+  await expect(refused).rejects.toMatchObject({ code: "contact-in-use" });
+  await expect(refused).rejects.toThrow(/correct .*owner\/groups\/team\.ttl/);
 });
 
 test("a block with a seeAlso that is no IRI is taken out, and a group document naming the owner gives them no place in a block", async () => {
@@ -1182,12 +1224,41 @@ test("a block with a seeAlso that is no IRI is taken out, and a group document n
 <${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
   });
   await put.body?.cancel();
+  // The owner's own profile names their default agent: it is not asked.
+  const ownerUnchecked: ProfileCheck = (person) =>
+    Promise.resolve(person === owner ? "default-agent-changed" : "ok");
   expect(
-    await shareAddGroup(sessions.owner.fetch, team(kp, "food")),
+    await shareAddGroup(sessions.owner.fetch, {
+      ...team(kp, "food"),
+      checkProfile: ownerUnchecked,
+    }),
   ).toMatchObject({ status: "shared" });
   expect(await teamBlock(kp, "food")).toEqual(
     [amelia.agent, amelia.person].sort(),
   );
+  // Nor does the next run miss the owner in a block.
+  expect(await sync(kp)).toMatchObject({ additionsNotInEffect: [] });
+});
+
+test("a block whose rdfs:seeAlso is a blank node is taken out, and stays out", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const text = await aclText(kp, "work");
+  if (text === null) throw new Error("acl");
+  const odd = await sessions.owner.fetch(`${kp}memory/work/.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `${text}
+<#blank> <http://www.w3.org/2000/01/rdf-schema#seeAlso> [] ;
+  <http://www.w3.org/ns/auth/acl#agent> <${bob.person}> ;
+  <http://www.w3.org/ns/auth/acl#accessTo> <./> ;
+  <http://www.w3.org/ns/auth/acl#mode> <http://www.w3.org/ns/auth/acl#Read> .`,
+  });
+  await odd.body?.cancel();
+  expect(odd.ok).toBe(true);
+  expect(await sync(kp)).toMatchObject({ blocksRemoved: [{ seeAlso: "_:" }] });
+  expect(await aclText(kp, "work")).not.toContain(bob.person);
+  expect(await sync(kp)).toMatchObject({ blocksRemoved: [] });
 });
 
 test("kp group member add whose review needs a decision exits 2 with the items", async () => {

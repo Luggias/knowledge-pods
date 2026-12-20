@@ -382,8 +382,11 @@ const isGroupGrant = (topic: string, group: string) => (g: GroupGrant) =>
 async function membersChecked(
   group: GroupDocument,
   check: ProfileCheck,
+  owner: string,
 ): Promise<string | null> {
-  for (const person of peopleOf(group)) {
+  // The owner reads every topic anyway: a group document that names them
+  // (a hand edit) asks nothing of their profile.
+  for (const person of peopleOf(group).filter((p) => p !== owner)) {
     const found = await memberChecked(group, person, check);
     if (found !== null) return found;
   }
@@ -483,6 +486,7 @@ export async function shareAddGroup(
   const profiles = await membersChecked(
     state.group,
     target.checkProfile ?? readProfileCheck,
+    target.owner,
   );
   if (profiles !== null) return stopped("check", { status: profiles });
   // No record while a topic has readers or a group block: nothing is
@@ -1068,21 +1072,33 @@ export async function memberRemove(
   if (current.status === "invalid") {
     if (book.status !== "ok" && book.status !== "none")
       return stopped("contacts", book);
-    // Every agent the document ties to the person, read leniently; a
-    // document that is no Turtle names none, and the removal is refused
-    // rather than reported done while an older agent may still read.
+    // Every agent the document ties to the person, read leniently. A
+    // document that is no Turtle names none: what is known leaves, and
+    // the removal is reported not in effect, since an older agent the
+    // document named may still read.
     const tied = await agentsTiedIn(fetchFn, kp, group, person);
-    if (tied === null) return stopped("check", { status: "group-invalid" });
-    const actsFor = await principals(fetchFn, kp, null);
+    const actsFor = {
+      ...(await principals(fetchFn, kp, null)),
+      ...Object.fromEntries((tied ?? []).map((a) => [a, person])),
+    };
     const leaving = new Set([
       person,
-      ...tied,
       ...Object.keys(actsFor).filter((a) => actsFor[a] === person),
       ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
         ? []
         : [contact.defaultAgent]),
     ]);
-    return removeFromBlocks(fetchFn, target, leaving, actsFor);
+    const removed = await removeFromBlocks(fetchFn, target, leaving, actsFor);
+    if (tied !== null || removed.status !== "removed") return removed;
+    const unread = stopped("check", { status: "group-invalid" });
+    return {
+      ...removed,
+      notInEffect: [...new Set([...removed.notInEffect, ...removed.topics])],
+      stops: [
+        ...removed.stops,
+        ...removed.topics.map((topic) => ({ topic, stop: unread })),
+      ],
+    };
   }
   if (current.status !== "ok") return stopped("check", current);
   const leaving = new Set([
@@ -2049,7 +2065,9 @@ export async function compareGroups(
     if (g.status !== "valid") continue;
     const topics = await blockTopics(fetchFn, where, g.id, record);
     if ("status" in topics) continue;
-    for (const person of peopleOf(g.group)) {
+    // The owner is in no block (putBlock): a group naming them misses
+    // nobody.
+    for (const person of peopleOf(g.group).filter((p) => p !== where.owner)) {
       if (
         options.exceptMembers?.some(
           (e) => e.group === g.id && e.person === person,

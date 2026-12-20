@@ -13,7 +13,14 @@ import {
   write,
   type Refusal,
 } from "@knowledge-pods/core";
-import { DataFactory, Parser, Writer, type NamedNode, type Quad } from "n3";
+import {
+  DataFactory,
+  Parser,
+  Writer,
+  type NamedNode,
+  type Quad,
+  type Term,
+} from "n3";
 
 // Every term of an ACL here is a named node.
 const namedNode = (iri: string): NamedNode => DataFactory.namedNode(iri);
@@ -509,6 +516,14 @@ export async function editTopicAcl(
 }
 
 /** The group block a write sets: its group and exactly these agents. */
+/**
+ * How a block's `rdfs:seeAlso` is named between two reads: its value, or
+ * `_:` for a blank node, whose label a parser makes anew on every read (a
+ * hand edit; every such block is found, and taken out, together).
+ */
+export const seeAlsoKey = (object: Term): string =>
+  object.termType === "BlankNode" ? "_:" : object.value;
+
 export interface GroupBlockChange {
   /** The owner's WebID: `#owner` of a new ACL. */
   owner: string;
@@ -594,7 +609,9 @@ export async function setGroupBlock(
   const subjects = new Set(
     before
       .filter(
-        (q) => q.predicate.equals(seeAlso) && q.object.value === change.seeAlso,
+        (q) =>
+          q.predicate.equals(seeAlso) &&
+          seeAlsoKey(q.object) === change.seeAlso,
       )
       .map((q) => q.subject.value),
   );
