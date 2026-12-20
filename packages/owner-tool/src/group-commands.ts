@@ -98,9 +98,9 @@ async function anyRun(
     except?: { topic: string; person: string }[];
     renameExcept?: string;
   } = {},
-): Promise<void> {
+): Promise<{ agentsNotInEffect: string[] }> {
   await completeRenames(ctx, options.renameExcept);
-  await groupRun(ctx, options);
+  const groups = await groupRun(ctx, options);
   reportAnyRun(
     ctx,
     await completeStopped(ctx.fetch, {
@@ -110,6 +110,7 @@ async function anyRun(
     }),
     await handlesOf(ctx),
   );
+  return { agentsNotInEffect: groups.agentsNotInEffect };
 }
 
 // A group the command names, or `group-unknown` / `group-invalid`.
@@ -407,6 +408,23 @@ export async function groupMemberAddCommand(
       2,
     );
   await placeReady(ctx.fetch, ctx.kp);
+  const before = await memberContact(ctx, handle);
+  if (before.defaultAgent === null)
+    throw new CommandError(
+      "no-default-agent",
+      `${handle} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  await knownGroup(ctx, group);
+  await anyRun(ctx, {
+    exceptMembers: [{ group, person: before.person }],
+    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
+    review: reviewQuestions(ctx, ask),
+  });
+  // The run may have changed the default agent (a question in a
+  // terminal): the member is added with the agent as it is now.
   const contact = await memberContact(ctx, handle);
   if (contact.defaultAgent === null)
     throw new CommandError(
@@ -414,15 +432,6 @@ export async function groupMemberAddCommand(
       `${handle} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
     );
   const agent = contact.defaultAgent;
-  await knownGroup(ctx, group);
-  await anyRun(ctx, {
-    exceptMembers: [{ group, person: contact.person }],
-    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
-    ...(ask.checkProfile === undefined
-      ? {}
-      : { checkProfile: ask.checkProfile }),
-    review: reviewQuestions(ctx, ask),
-  });
   const doc = await knownGroup(ctx, group);
   const profile = await (ask.checkProfile ?? readProfileCheck)(
     contact.person,
@@ -744,7 +753,7 @@ export async function syncCommand(
   ask: Pick<GroupQuestions, "ask" | "checkProfile"> = {},
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
-  await anyRun(ctx, {
+  const { agentsNotInEffect } = await anyRun(ctx, {
     ...(ask.ask === undefined ? {} : { ask: ask.ask }),
     ...(ask.checkProfile === undefined
       ? {}
@@ -754,7 +763,14 @@ export async function syncCommand(
   ctx.report(
     "Compared groups, blocks, grant directories, the list of shared topics, the source list and the contacts' profiles.",
   );
-  return { result: { status: "synced" }, exit: 0 };
+  // A change of a default agent the owner answered that is not in
+  // effect everywhere yet exits 3 (specification 1.5, Global rules).
+  return agentsNotInEffect.length > 0
+    ? {
+        result: { status: "synced", notInEffect: agentsNotInEffect },
+        exit: 3,
+      }
+    : { result: { status: "synced" }, exit: 0 };
 }
 
 // --------------------------------------------- a changed default agent

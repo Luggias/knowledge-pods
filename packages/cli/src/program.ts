@@ -797,22 +797,31 @@ async function init(
   }
 }
 
-// The context of an owner command: the person signed in, the Pod's app
-// folder, reports on standard error. The steps of each command lie in
-// owner-tool (ADR-0027 as amended by ADR-0062), so that the app runs
-// the same ones.
 // The question of specification 1.5, "A changed default agent": remove
 // the old agent (preselected), replace it, or later; with no agent in
-// the profile, only remove or later.
+// the profile, only remove or later; with no old agent, only replace or
+// later (later preselected: nothing is granted without a yes).
 async function askAgentChange(
   deps: Deps,
   handle: string,
   agent: string | null,
+  old: string | null,
 ): Promise<"remove" | "replace" | "later"> {
+  if (old === null && agent !== null) {
+    const typed = (
+      await deps.ask(
+        `${handle}'s profile names a default agent, ${printable(agent)}. Confirm it (n), or later (l)? [n/L] `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    return typed === "n" ? "replace" : "later";
+  }
   const typed = (
     await deps.ask(
       agent === null
-        ? `${handle}'s profile names no default agent that can be checked. Remove the old agent (r), or later (l)? [R/l] `
+        ? `${handle}'s profile names no default agent that can be used. Remove the old agent (r), or later (l)? [R/l] `
         : `${handle}'s profile names another default agent, ${printable(agent)}. Remove the old agent (r), replace it with the new one (n), or later (l)? [R/n/l] `,
       false,
     )
@@ -826,6 +835,10 @@ async function askAgentChange(
       : "remove";
 }
 
+// The context of an owner command: the person signed in, the Pod's app
+// folder, reports on standard error. The steps of each command lie in
+// owner-tool (ADR-0027 as amended by ADR-0062), so that the app runs
+// the same ones.
 async function asOwner(
   deps: Deps,
   run: (ctx: OwnerCommandContext) => Promise<CommandResult>,
@@ -843,7 +856,7 @@ async function asOwner(
       kp,
       report: deps.err,
       ...(deps.interactive
-        ? { askDefaultAgent: (h, a) => askAgentChange(deps, h, a) }
+        ? { askDefaultAgent: (h, a, o) => askAgentChange(deps, h, a, o) }
         : {}),
     });
   } finally {
@@ -996,7 +1009,8 @@ async function contactAddCommand(
               ).trim();
               return typed === "" ? proposed : typed;
             },
-            agentChange: (handle, agent) => askAgentChange(deps, handle, agent),
+            agentChange: (handle, agent, old) =>
+              askAgentChange(deps, handle, agent, old),
             enterUnchecked: async (pod) =>
               /^y(es)?$/i.test(
                 (

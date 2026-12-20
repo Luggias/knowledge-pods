@@ -14,12 +14,13 @@ import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { accountLogin, accountLogout } from "./account.js";
 import { enterAgent } from "./agent.js";
-import type { OwnerCommandContext } from "./commands.js";
+import { shareAddCommand, type OwnerCommandContext } from "./commands.js";
 import { addContact, readAddressBook } from "./contacts.js";
 import { syncCommand } from "./group-commands.js";
 import { aclOf, replaceDefaultAgent, shareCancel } from "./group-share.js";
 import { writeGrantDirectory } from "./grants.js";
 import { setUpPod } from "./pod-setup.js";
+import { addTopic } from "./topics.js";
 import { shareAdd, shareRemove } from "./share.js";
 import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
 import { ownPodOf, setSourceEntry, sourcePods } from "./sources.js";
@@ -287,14 +288,21 @@ const nth =
 
 type Answer = "remove" | "replace" | "later";
 
+type Ask = (
+  handle: string,
+  agent: string | null,
+  old: string | null,
+) => Promise<Answer>;
+
 // `kp sync` as the command line runs it, with what it reports.
 async function sync(
   kp: string,
-  askDefaultAgent?: (handle: string, agent: string | null) => Promise<Answer>,
+  askDefaultAgent?: Ask,
+  fetchFn: typeof fetch = sessions.owner.fetch,
 ) {
   const reports: string[] = [];
   const ctx: OwnerCommandContext = {
-    fetch: sessions.owner.fetch,
+    fetch: fetchFn,
     owner,
     kp,
     report: (text) => reports.push(text),
@@ -665,3 +673,141 @@ test("kp sync asks nothing about a contact whose profile names the agent the add
   expect(asked).not.toContain("dana");
   expect(reports).not.toContain("dana's profile");
 });
+
+// ------------------------------------- a changed default agent, refused
+
+// `kp share add --contact` as the command line runs it.
+async function shareAddAs(kp: string, topic: string, ask?: Ask) {
+  const ctx: OwnerCommandContext = {
+    fetch: sessions.owner.fetch,
+    owner,
+    kp,
+    report: () => undefined,
+    ...(ask === undefined ? {} : { askDefaultAgent: ask }),
+  };
+  return shareAddCommand(ctx, topic, { contact: "dana", everyRole: true });
+}
+
+test("kp share add in a terminal grants nothing to an agent the run's question removed", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+  expect(
+    await addTopic(sessions.owner.fetch, { kp, topic: "drinks", label: null }),
+  ).toMatchObject({ status: "added" });
+  await item(kp, "drinks", "A preference.");
+
+  await expect(
+    shareAddAs(kp, "drinks", (handle) =>
+      Promise.resolve(handle === "dana" ? "remove" : "later"),
+    ),
+  ).rejects.toMatchObject({ code: "no-default-agent" });
+  expect(await aclAgents(kp, "drinks")).toEqual([]);
+  expect(await aclAgents(kp)).toEqual([dana.person]);
+  expect((await grantsOf(kp)).filter((g) => g.topic === "drinks")).toEqual([]);
+});
+
+test("kp share add without a terminal refuses a contact whose profile names another default agent", async () => {
+  const kp = await appFolder();
+  await danaReadsFood(kp, true);
+  expect(
+    await addTopic(sessions.owner.fetch, { kp, topic: "drinks", label: null }),
+  ).toMatchObject({ status: "added" });
+  await item(kp, "drinks", "A preference.");
+
+  await expect(shareAddAs(kp, "drinks")).rejects.toMatchObject({
+    code: "default-agent-changed",
+  });
+  expect(await aclAgents(kp, "drinks")).toEqual([]);
+});
+
+test("kp sync whose change of a default agent stops reports it, goes on and exits 3", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+
+  const stopped = await sync(
+    kp,
+    (handle) => Promise.resolve(handle === "dana" ? "replace" : "later"),
+    stoppingAt(sessions.owner.fetch, nth("PUT", "memory/food/.acl")()),
+  );
+  expect(stopped.exit).toBe(3);
+  expect(stopped.result).toMatchObject({ notInEffect: ["dana"] });
+  expect(stopped.reports).toContain("Compared groups, blocks");
+
+  // Any run completes the removal of the old agent; the new one reads
+  // only once the replacement is confirmed again (specification 1.5).
+  expect((await sync(kp)).exit).toBe(0);
+  expect(await aclAgents(kp)).toEqual([dana.person]);
+  expect(
+    await replaceDefaultAgent(sessions.owner.fetch, {
+      kp,
+      owner,
+      handle: "dana",
+      agent: dana.agent,
+    }),
+  ).toEqual({ stops: [] });
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
+
+test("kp sync reports an agent document that does not name the contact, and asks nothing", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+  const path = new URL(dana.agent).pathname;
+  documents.set(
+    path,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+  );
+  const asked: string[] = [];
+
+  const { reports, exit } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("later");
+  });
+  expect(exit).toBe(0);
+  expect(asked).not.toContain("dana");
+  expect(reports).toContain(
+    "dana's default agent cannot be checked (its agent document does not name dana, or cannot be read); dana gets nothing new until it can.",
+  );
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.old].sort());
+});
+
+test.each([
+  ["remove", null],
+  ["later", null],
+  ["replace", "agent"],
+] as const)(
+  "kp sync asks about a contact without an agent whose profile names one, and %s does what it says",
+  async (answer, book) => {
+    const kp = await appFolder();
+    const d = dana();
+    expect(
+      (
+        await addContact(sessions.owner.fetch, {
+          kp,
+          contact: {
+            handle: "dana",
+            name: "dana",
+            person: d.person,
+            defaultAgent: null,
+          },
+        })
+      ).status,
+    ).toBe("added");
+    const asked: [string, string | null, string | null][] = [];
+
+    const { reports } = await sync(kp, (handle, agent, old) => {
+      asked.push([handle, agent, old]);
+      return Promise.resolve(handle === "dana" ? answer : "later");
+    });
+    expect(asked.filter(([h]) => h === "dana")).toEqual([
+      ["dana", d.agent, null],
+    ]);
+    expect(reports).toContain(
+      "dana's profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.",
+    );
+    const found = await readAddressBook(sessions.owner.fetch, kp);
+    expect(
+      found.status === "ok" &&
+        found.contacts.find((c) => c.handle === "dana")?.defaultAgent,
+    ).toBe(book === null ? null : d.agent);
+  },
+);

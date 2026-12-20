@@ -63,6 +63,7 @@ import { stopped } from "./stops.js";
 import {
   aclOf,
   compareGroups,
+  readProfileCheck,
   type GroupRunDone,
   type ProfileCheck,
 } from "./group-share.js";
@@ -127,6 +128,8 @@ export interface OwnerCommandContext {
   askDefaultAgent?: (
     handle: string,
     agent: string | null,
+    /** The agent the address book names; null for none, with nothing to remove. */
+    old: string | null,
   ) => Promise<"remove" | "replace" | "later">;
 }
 
@@ -295,6 +298,8 @@ export interface ContactQuestions {
   agentChange?: (
     handle: string,
     agent: string,
+    /** The agent the address book names; null for none. */
+    old: string | null,
   ) => Promise<"remove" | "replace" | "later">;
 }
 
@@ -367,7 +372,11 @@ async function addToAddressBook(
           ? "replace"
           : ask?.agentChange === undefined
             ? "later"
-            : await ask.agentChange(known.handle, shown.defaultAgent);
+            : await ask.agentChange(
+                known.handle,
+                shown.defaultAgent,
+                known.defaultAgent,
+              );
     if (choice === "later") {
       ctx.report(
         `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it with kp contact add --confirm-default-agent, or remove the old one with --remove-old-agent.`,
@@ -377,7 +386,7 @@ async function addToAddressBook(
         exit: 0,
       };
     }
-    await groupRun(ctx, { removal: true });
+    await groupRun(ctx, { removal: true, exceptContact: known.person });
     const { changeDefaultAgent } = await import("./group-commands.js");
     return changeDefaultAgent(
       ctx,
@@ -907,6 +916,8 @@ export async function handlesOf(
 
 /** What a command's comparison of groups leaves out or asks. */
 export interface GroupRunOptions {
+  /** The contact whose default agent the command itself changes. */
+  exceptContact?: string;
   /** The group grants the command itself changes. */
   exceptGrants?: { topic: string; group: string }[];
   /** The members the command itself adds or removes. */
@@ -933,7 +944,7 @@ export interface GroupRunOptions {
 export async function groupRun(
   ctx: OwnerCommandContext,
   options: GroupRunOptions = {},
-): Promise<GroupRunDone> {
+): Promise<GroupRunDone & { agentsNotInEffect: string[] }> {
   const done = await compareGroups(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -980,9 +991,13 @@ export async function groupRun(
       `${topic}'s ACL lets someone read whom the sharing record does not hold; the question now says "shared, readers not known".`,
     );
   await compareSources(ctx);
-  await compareProfiles(ctx, options.removal === true);
+  const agentsNotInEffect = await compareProfiles(
+    ctx,
+    options.removal === true,
+    options.exceptContact,
+  );
   const open = done.additionsNotInEffect;
-  if (open.length === 0) return done;
+  if (open.length === 0) return { ...done, agentsNotInEffect };
   const record = await readSharingRecord(ctx.fetch, ctx.kp);
   const ofGroup = (group: string) =>
     record.status === "ok"
@@ -998,7 +1013,7 @@ export async function groupRun(
   );
   if (options.removal === true) {
     for (const line of lines) ctx.report(line);
-    return done;
+    return { ...done, agentsNotInEffect };
   }
   throw new CommandError("addition-unfinished", lines.join("\n"), 2, {
     notInEffect: open.map((a) => ({
@@ -1051,38 +1066,78 @@ async function compareSources(ctx: OwnerCommandContext): Promise<void> {
 async function compareProfiles(
   ctx: OwnerCommandContext,
   removal: boolean,
-): Promise<void> {
+  except: string | undefined,
+): Promise<string[]> {
+  const notInEffect: string[] = [];
   const book = await readAddressBook(ctx.fetch, ctx.kp);
-  if (book.status !== "ok") return;
-  for (const contact of book.contacts) {
-    let profile: Awaited<ReturnType<typeof readContactProfile>>;
-    try {
-      profile = await readContactProfile(globalThis.fetch, contact.person);
-    } catch {
-      profile = { status: "contact-profile-unreadable" };
-    }
+  if (book.status !== "ok") return notInEffect;
+  const contacts = book.contacts.filter((c) => c.person !== except);
+  // Read side by side: a server that does not answer holds the run up
+  // once, not once per contact.
+  const profiles = await Promise.all(
+    contacts.map((c) =>
+      readContactProfile(globalThis.fetch, c.person).catch(() => ({
+        status: "contact-profile-unreadable" as const,
+      })),
+    ),
+  );
+  for (const [i, contact] of contacts.entries()) {
+    const profile = profiles[i] ?? { status: "contact-profile-unreadable" };
     const handle = contact.handle;
-    if (profile.status === "contact-profile-unreadable") {
+    // An agent document that does not name the person may only be out
+    // of reach for a moment: reported as a profile that cannot be read,
+    // never answered by removing the agent.
+    if (
+      profile.status === "contact-profile-unreadable" ||
+      profile.status === "agent-not-theirs"
+    ) {
       ctx.report(
-        `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
+        profile.status === "agent-not-theirs"
+          ? `${handle}'s default agent cannot be checked (its agent document does not name ${handle}, or cannot be read); ${handle} gets nothing new until it can.`
+          : `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
       );
       continue;
     }
     const named = profile.status === "ok" ? profile.defaultAgent : null;
     if (named === contact.defaultAgent) continue;
     ctx.report(
-      named === null
-        ? `${handle}'s profile names no default agent that can be checked; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
-        : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
+      contact.defaultAgent === null
+        ? `${handle}'s profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.`
+        : named === null
+          ? `${handle}'s profile names no default agent that can be used; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
+          : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
     );
     if (removal || ctx.askDefaultAgent === undefined) continue;
-    if (contact.defaultAgent === null && named === null) continue;
-    const choice = await ctx.askDefaultAgent(handle, named);
-    if (choice === "later" || (choice === "replace" && named === null))
+    const choice = await ctx.askDefaultAgent(
+      handle,
+      named,
+      contact.defaultAgent,
+    );
+    if (
+      choice === "later" ||
+      (choice === "replace" && named === null) ||
+      (choice === "remove" && contact.defaultAgent === null)
+    )
       continue;
     const { changeDefaultAgent } = await import("./group-commands.js");
-    await changeDefaultAgent(ctx, handle, choice === "replace" ? named : null);
+    try {
+      const changed = await changeDefaultAgent(
+        ctx,
+        handle,
+        choice === "replace" ? named : null,
+      );
+      if (changed.exit === 3) notInEffect.push(handle);
+    } catch (error) {
+      // A stop leaves the change for the next run; every other command
+      // goes on (specification 1.5, "A changed default agent").
+      if (!(error instanceof CommandError)) throw error;
+      ctx.report(
+        `The change of ${handle}'s default agent stopped: ${error.message}`,
+      );
+      notInEffect.push(handle);
+    }
   }
+  return notInEffect;
 }
 
 // The topic and the contact a sharing command names, signed in as the
@@ -1751,7 +1806,13 @@ export async function askSecondLook(
 export async function shareAddCommand(
   ctx: OwnerCommandContext,
   topic: string,
-  options: { contact: string; everyRole: boolean; role?: string },
+  options: {
+    contact: string;
+    everyRole: boolean;
+    role?: string;
+    /** Checks the contact's profile; read without sign-in when not given. */
+    checkProfile?: ProfileCheck;
+  },
   decide?: (
     items: ReviewItem[],
     readers: string,
@@ -1769,7 +1830,7 @@ export async function shareAddCommand(
       "Give --every-role: the contact's WebID and confirmed default agent (role agents come after the prototype).",
       2,
     );
-  const contact = await shareTarget(ctx, topic, options.contact, false);
+  let contact = await shareTarget(ctx, topic, options.contact, false);
   if (contact.agents.length === 0)
     throw new CommandError(
       "no-default-agent",
@@ -1788,6 +1849,28 @@ export async function shareAddCommand(
   await groupRun(ctx, { removal: false });
   await completeRenames(ctx);
   await refusePendingRename(ctx, topic);
+  // The run may have changed the contact's default agent (a question in
+  // a terminal): the grant takes the agents as they are now, and only
+  // one the profile still names (specification 1.5, "A changed default
+  // agent": no command grants that contact anything new before).
+  contact = await shareTarget(ctx, topic, options.contact, false);
+  const [agent] = contact.agents;
+  if (agent === undefined)
+    throw new CommandError(
+      "no-default-agent",
+      `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  const profile = await (options.checkProfile ?? readProfileCheck)(
+    contact.person,
+    agent,
+  );
+  if (profile !== "ok")
+    throw new CommandError(
+      profile,
+      profile === "default-agent-changed"
+        ? `${options.contact}'s profile names another default agent; they get nothing until you confirm it with kp contact add.`
+        : `${options.contact}'s profile cannot be read; they get nothing new until it can be.`,
+    );
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.
   const named = (webIds: string[]) =>

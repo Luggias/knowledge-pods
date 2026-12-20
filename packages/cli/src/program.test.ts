@@ -2141,6 +2141,22 @@ test("kp sync without a terminal reports a contact's changed default agent and c
   await revoke(stored(h));
 });
 
+test("kp share add in a terminal, whose run removed the contact's old agent, grants that agent nothing", async () => {
+  const { h, amelia } = await ownerWithContact();
+  switchAgent(amelia, "Amelia Example");
+  h.answers.push("r");
+
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role", "--json"],
+      h.deps,
+    ),
+  ).toBe(1);
+  expect(lastJson(h)).toMatchObject({ error: { code: "no-default-agent" } });
+  expect(await aclOf(h, "food")).not.toContain(amelia.agent);
+  await revoke(stored(h));
+});
+
 // ---- from the second review of this branch
 
 test("kp contact list on a Pod that is not set up says so, and an empty list says it is empty", async () => {
