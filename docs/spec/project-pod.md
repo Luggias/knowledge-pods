@@ -85,7 +85,7 @@ person owns on a run without such a flag is open (#283).
 ## Layout of a Project Pod
 
 ```text
-<project>                          the server's own documents (profile/, the root ACL)
+<project>                          root ACL: the server's block, #owners; the profile
   knowledge-pods/                  owners: read, control (inherited)
     memory/                        owners: read, control
       <topic>/                     own ACL: owners, contributors, readers, groups
@@ -119,9 +119,10 @@ The ACLs of a Project Pod are the record of its individual members and
 their levels; group blocks refer to their group documents. No other
 document lists members and levels (ADR-0079).
 
-### The app folder and `memory/`
+### The root, the app folder and `memory/`
 
-`<kp>.acl`:
+The root ACL, `<project>.acl`, holds the block the Solid server wrote
+when the Pod was made and one block `#owners`:
 
 ```turtle
 @prefix acl: <http://www.w3.org/ns/auth/acl#> .
@@ -133,11 +134,12 @@ document lists members and levels (ADR-0079).
   acl:mode acl:Read, acl:Control .
 ```
 
-- `#owners` holds the own WebID of every owner, and nothing else
-  (ADR-0079). It is the one place that says who is an owner: the root
-  of the app folder, so that `acl:Control` covers the whole Project Pod
+- `#owners` of the root ACL holds the own WebID of every owner, and
+  nothing else (ADR-0079). It is the one place that says who is an
+  owner, and the write the last owner rule rests on ("Removing an
+  owner, and the last owner"); `acl:Control` there covers the root
   (ADR-0079, "Rights in the Project Pod").
-- `<kp>memory/` and `<kp>groups/` have ACLs of their own that restate
+- `<kp>.acl`, `<kp>memory/.acl` and `<kp>groups/.acl` restate
   `#owners`, since ACLs are not merged (specification 1.2, "ACLs of
   the containers"). `<kp>groups/.acl` adds `acl:Write` to it
   (below).
@@ -146,12 +148,13 @@ document lists members and levels (ADR-0079).
   #289, point 4). Until then no ACL of the Project Pod grants owners
   `acl:Write` outside `<kp>groups/`, and nothing in this document
   deletes an item.
-- **Assumption** (agent, for a maintainer to confirm): the root ACL of
-  the Pod, outside `<kp>`, is the one the Solid server wrote when the
-  Pod was made, with the owners added as in `#owners`; recovery by the
-  creator rests on the server's own record of the Pod's owners (Community
-  Solid Server: the account that made the Pod, ADR-0081, Limits), not
-  on a line in an ACL.
+- **Assumption** (agent, for a maintainer to confirm): the block the
+  Solid server wrote into the root ACL for the Pod's own WebID stays;
+  the owner tool only adds and rewrites `#owners`. Recovery by the
+  creator rests on that block and on the server's own record of the
+  Pod's owners (Community Solid Server: the account that made the Pod,
+  ADR-0081, Limits). No container of `<kp>` inherits the root ACL,
+  since each has an ACL of its own.
 
 ### A memory container
 
@@ -330,11 +333,12 @@ group's owners granted them the same (ADR-0080).
 ```
 
 - An organisation Pod holds shared groups and no memory (ADR-0079).
-- `<kp>.acl` has one block `#owners` with the own WebID of every owner
-  of the organisation Pod, `acl:Read`, `acl:Write`, `acl:Control`,
+- The root ACL, `<org>.acl`, has, next to the server's block, one
+  block `#owners` with the own WebID of every owner of the organisation
+  Pod, `acl:Read`, `acl:Write`, `acl:Control`,
   `acl:accessTo` and `acl:default`. Its owners are people; there are
   one or more, and the last cannot leave: the owner tool removes one
-  only by a write of `<kp>.acl` conditional on the version in which it
+  only by a write of the root ACL conditional on the version in which it
   counted more than one, as for a Project Pod.
 - **Open point:** who creates an organisation Pod and who holds its
   account's credentials (ADR-0081; #289, point 13). Until then this
@@ -357,10 +361,12 @@ group's owners granted them the same (ADR-0080).
    (`controls.account.pod`); the server makes the Pod and its WebID
    (ADR-0001).
 4. Create client credentials for the Pod's WebID, sign in with them,
-   and write, in this order, each conditional on its absence
-   (`If-None-Match: *`) and read back: `<kp>.acl` with the creator's
-   own WebID in `#owners`; `<kp>memory/.acl`; `<kp>groups/.acl`. The
-   creator becomes the first owner (ADR-0079, ADR-0081).
+   and write, in this order, each read back: the root ACL with the
+   creator's own WebID in `#owners`, conditional on the version the
+   server wrote (`If-Match`); then `<kp>.acl`, `<kp>memory/.acl` and
+   `<kp>groups/.acl`, each conditional on its absence
+   (`If-None-Match: *`). The creator becomes the first owner (ADR-0079,
+   ADR-0081).
 5. Delete the client credentials of step 4 and log out of the account.
    Nobody signs in as the project in daily work (ADR-0081).
 6. Print the Project Pod's root; from then on the creator acts with
@@ -393,7 +399,7 @@ a Project Pod" before it changes anything.
 | Command | Does |
 |---|---|
 | `kp project show --project <url>` | Owners, individual members with their levels, groups with their levels and members, and every addition through a group not in effect yet |
-| `kp project owner add <webid> --project <url> (--every-role \| --role <agent>)` | Makes a person an owner: their own WebID into `#owners` of `<kp>.acl`, `<kp>memory/.acl`, `<kp>groups/.acl` and every memory container and group document ACL of this Project Pod; their WebIDs into the contributor blocks of every memory container |
+| `kp project owner add <webid> --project <url> (--every-role \| --role <agent>)` | Makes a person an owner: their own WebID into `#owners` of the root ACL first, then of `<kp>.acl`, `<kp>memory/.acl`, `<kp>groups/.acl` and every memory container and group document ACL of this Project Pod; their WebIDs into the contributor blocks of every memory container |
 | `kp project owner remove <webid> --project <url>` | Takes a person's owner level away (below); they keep no level unless `--keep-as contributor\|reader` |
 | `kp project member add <webid> --project <url> --level contributor\|reader (--every-role \| --role <agent>)` | Adds an individual member at that level to every memory container |
 | `kp project member level <webid> --project <url> --level contributor\|reader` | Changes an individual member's level |
@@ -420,12 +426,12 @@ a Project Pod" before it changes anything.
 ADR-0079: the last owner can neither leave nor be removed, and the
 rule rests on conditional writes.
 
-1. Read `<kp>.acl` and its version. If `#owners` names one WebID, refuse
+1. Read the root ACL and its version. If `#owners` names one WebID, refuse
    with `project-last-owner`.
-2. Write `<kp>.acl` without the WebID, conditional on that version
+2. Write the root ACL without the WebID, conditional on that version
    (`If-Match`). On 412, start again at step 1: another owner changed
    it, perhaps by removing an owner too, so the count is read again.
-3. Read it back. Only after this write succeeded, rewrite
+3. Read it back. Only after this write succeeded, rewrite `<kp>.acl`,
    `<kp>memory/.acl`, `<kp>groups/.acl`, every memory container's ACL
    and every group document ACL of this Project Pod without that WebID
    in `#owners`, and without its contributor rights unless `--keep-as`
@@ -440,7 +446,7 @@ that failed (ADR-0079).
   **Open point:** where a Project Pod keeps a stopped change, so that
   the next run completes or shows it (#289, point 5). Until then the
   next run of any owner finds a WebID in `#owners` of a container that
-  `<kp>.acl` does not name and reports it as "removal not in effect";
+  the root ACL does not name and reports it as "removal not in effect";
   completing it without a record is not specified.
 - **Limit** (ADR-0079): the rule holds against the owner tool only. An
   owner with another client can remove every other owner.
@@ -480,8 +486,8 @@ that failed (ADR-0079).
 this document runs first (ADR-0009). Signed in as an owner, in this
 order:
 
-1. Read `<kp>.acl`. A WebID in `#owners` of another ACL of the Project
-   Pod that `<kp>.acl` does not name, or the reverse, is reported
+1. Read the root ACL. A WebID in `#owners` of another ACL of the
+   Project Pod that the root ACL does not name, or the reverse, is reported
    ("Removing an owner").
 2. For every group block of every memory container, read the group
    document it names.
@@ -499,7 +505,7 @@ order:
      Without a terminal the run exits 2 and names `kp project group
      confirm <group-url> <webid> --project <url>`, which is that yes.
 5. **Missing container ACL.** A memory container without an ACL is
-   given one with `#owners` from `<kp>.acl` and with the blocks of the
+   given one with `#owners` from the root ACL and with the blocks of the
    groups of the Project Pod in full from their documents. A group of
    an organisation Pod gets no block until an owner says yes again, as
    in step 4 for every member (ADR-0079, Amended rules).
@@ -507,7 +513,7 @@ order:
 Open points of the run:
 
 - **Open point:** where the individual members and the levels of a
-  lost container ACL come from: from `<kp>.acl` and another container,
+  lost container ACL come from: from the root ACL and another container,
   or from a record of its own (ADR-0079; #289, point 3). Until then
   step 5 writes no individual member back, and the run reports the
   container as missing its individual members.
@@ -702,7 +708,7 @@ Open points of this part:
 
 1. Only people hold `acl:Control` in a Project Pod or an organisation
    Pod, and only by their own WebID (ADR-0005, ADR-0079).
-2. `#owners` of `<kp>.acl` of a Project Pod names at least one WebID
+2. `#owners` of the root ACL of a Project Pod names at least one WebID
    after every write the owner tool makes.
 3. No ACL of a Project Pod grants `acl:Write` on a memory container or
    an item (ADR-0001; #289, point 4).
@@ -720,7 +726,7 @@ Open points of this part:
 | Code | Situation |
 |---|---|
 | `project-address-invalid`, `org-address-invalid` | The root given is out of the form of "Addresses" |
-| `project-not-owner` | The person's own WebID is not in `#owners` of the Project Pod, or `<kp>.acl` cannot be read |
+| `project-not-owner` | The person's own WebID is not in `#owners` of the Project Pod, or the root ACL cannot be read |
 | `project-last-owner` | The command would remove the last owner |
 | `project-level-invalid` | A level other than `owner`, `contributor` or `reader` |
 | `project-group-owner` | A group was to be made an owner |
@@ -759,7 +765,7 @@ until Amelia or Lukas says yes.
   an item and refuses changing one was measured for an inbox (spike 4,
   #43, ADR-0001); not yet for a memory container of a Project Pod
   (task P.2 of the plan).
-- That a person in `#owners` of `<kp>.acl` and of a container ACL, with
+- That a person in `#owners` of the root ACL and of a container ACL, with
   `acl:Control` and no `acl:Write`, can rewrite the ACLs of every
   container and group document (task P.2 of the plan).
 
