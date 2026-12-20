@@ -148,6 +148,11 @@ when the Pod was made and one block `#owners`:
   #289, point 4). Until then no ACL of the Project Pod grants owners
   `acl:Write` outside `<kp>groups/`, and nothing in this document
   deletes an item.
+- **Assumption** (agent, for a maintainer to confirm): owners hold
+  `acl:Write` on `<kp>groups/` and its documents, since writing a group
+  document is how they manage the Project Pod's shared groups
+  (ADR-0079); open point 4 of #289 is read as being about memory
+  containers and items.
 - **Assumption** (agent, for a maintainer to confirm): the block the
   Solid server wrote into the root ACL for the Pod's own WebID stays;
   the owner tool only adds and rewrites `#owners`. Recovery by the
@@ -229,8 +234,9 @@ blocks (ADR-0079, "Shared groups").
   `acl:agent` (specification 1.2).
 - `rdfs:seeAlso` names a group document of this Project Pod
   (`<kp>groups/<group>.ttl#group`) or of an organisation Pod, and
-  nothing else (ADR-0079). A block naming another address is a change
-  made by hand: the owner tool reports it and writes no member into it.
+  nothing else (ADR-0079). **Assumption** (agent, for a maintainer to
+  confirm): a block naming another address is a change made by hand;
+  the owner tool reports it and writes no member into it.
 - Every ACL write is conditional on the version read (`If-Match`) and
   read back (ADR-0009).
 - Every memory container has an ACL of its own: no container inherits
@@ -274,8 +280,9 @@ or in an organisation Pod; `<group>` is a group identifier
   of them apart is open (ADR-0080; #139, #284).
 - A document out of this form makes the group invalid, with the
   consequences of specification 1.5 ("Invalid groups") in a personal
-  Pod and, in a Project Pod, that its blocks are left as they are and
-  reported, never filled from it.
+  Pod. **Assumption** (agent, for a maintainer to confirm): in a
+  Project Pod its blocks are left as they are and reported, never
+  filled from it.
 
 ### Who reads and writes it
 
@@ -302,7 +309,10 @@ Its ACL, `<group>.ttl.acl`, `acl:accessTo` the document only:
   since both hold the same modes; these two fragments are fixed.
 - A group document is readable by the group's owners, by the owners of
   the Pod it lies in and by the people they granted it to, and by nobody
-  else (ADR-0079). No agent is entered in `#readers`: the owner's
+  else (ADR-0079). **Open point:** whether the members of a shared group
+  or of a Project Pod may read its member list (ADR-0079; #289, point
+  6). Until then nothing grants them that: the ACLs and group documents
+  above are readable by owners and granted people only. No agent is entered in `#readers`: the owner's
   agents learn group names, never members (ADR-0044).
 
 ### The read grant
@@ -384,8 +394,8 @@ creates another.
   be created through its account interface (#70); locally Community
   Solid Server 7.3.0 does, as the tests' setup does.
 - **Assumption** (agent, for a maintainer to confirm): the command's
-  name and flags, the order of step 4 and the name of the credentials
-  set.
+  name and flags, the order of step 4, how a stopped run is resumed
+  (the paragraph above) and the name of the credentials set.
 - **Open point:** what happens when the creator leaves the team or
   hands the account's credentials over (ADR-0081; #289, point 14).
 
@@ -393,12 +403,13 @@ creates another.
 
 Every command below runs signed in as the person (ADR-0009), checks
 first that the person's own WebID is in `#owners` of the Project Pod
-(otherwise `project-not-owner`), and runs the comparison of "The run of
-a Project Pod" before it changes anything.
+(otherwise `project-not-owner`), and runs steps 1 to 4 of "The run of
+a Project Pod" before it changes anything; step 5 is the run's own
+(`kp project sync`).
 
 | Command | Does |
 |---|---|
-| `kp project show --project <url>` | Owners, individual members with their levels, groups with their levels and members, and every addition through a group not in effect yet |
+| `kp project show --project <url>` | Owners, individual members with their levels, groups with their levels and members, and every addition through a group not in effect yet; for owners only, since only they read the ACLs (whether members may read the member list: #289, point 6) |
 | `kp project owner add <webid> --project <url> (--every-role \| --role <agent>)` | Makes a person an owner: their own WebID into `#owners` of the root ACL first, then of `<kp>.acl`, `<kp>memory/.acl`, `<kp>groups/.acl` and every memory container and group document ACL of this Project Pod; their WebIDs into the contributor blocks of every memory container |
 | `kp project owner remove <webid> --project <url>` | Takes a person's owner level away (below); they keep no level unless `--keep-as contributor\|reader` |
 | `kp project member add <webid> --project <url> --level contributor\|reader (--every-role \| --role <agent>)` | Adds an individual member at that level to every memory container |
@@ -450,6 +461,12 @@ that failed (ADR-0079).
   completing it without a record is not specified.
 - **Limit** (ADR-0079): the rule holds against the owner tool only. An
   owner with another client can remove every other owner.
+- **Limit** (ADR-0079): the same holds for `member remove`, a lower
+  level by `member level`, `group leave` and `group member remove`: a
+  change that stops half-way leaves the person or group the rights they
+  held on the containers not yet rewritten, and the next run does not
+  reliably show it until a stopped change is kept somewhere (#289,
+  point 5).
 
 ## Shared groups of a Project Pod
 
@@ -505,18 +522,20 @@ order:
      Without a terminal the run exits 2 and names `kp project group
      confirm <group-url> <webid> --project <url>`, which is that yes.
 5. **Missing container ACL.** A memory container without an ACL is
-   given one with `#owners` from the root ACL and with the blocks of the
-   groups of the Project Pod in full from their documents. A group of
-   an organisation Pod gets no block until an owner says yes again, as
-   in step 4 for every member (ADR-0079, Amended rules).
+   reported, and the run writes none: no record says which owners,
+   individual members and groups it had, or at which level (ADR-0079,
+   Limits). Meanwhile the container falls back to `<kp>memory/.acl`,
+   which grants the owners only. A group of an organisation Pod gets no
+   block until an owner says yes again in any case (ADR-0079, Amended
+   rules).
 
 Open points of the run:
 
-- **Open point:** where the individual members and the levels of a
-  lost container ACL come from: from the root ACL and another container,
-  or from a record of its own (ADR-0079; #289, point 3). Until then
-  step 5 writes no individual member back, and the run reports the
-  container as missing its individual members.
+- **Open point:** where the owners, the individual members, the
+  groups of the Project Pod and their levels of a lost container ACL
+  come from: from the root ACL and another container, or from a record
+  of its own (ADR-0079; #289, point 3). Until then step 5 writes
+  nothing.
 - **Open point:** what a no to an addition through a group of an
   organisation Pod means, and whether and where it is recorded
   (ADR-0079; #289, point 7). Until then a no leaves the addition not in
@@ -536,8 +555,9 @@ Open points of the run:
 ## Groups of an organisation Pod
 
 Signed in as a person in `#owners` of the organisation Pod (`org-not-owner`
-otherwise) or, for the commands of one group, in `#group-owners` of that
-group (`group-not-owner` otherwise):
+otherwise) or, for the commands that change one group (`owner`,
+`member`, `grant`, `revoke`), in `#group-owners` of that group
+(`group-not-owner` otherwise):
 
 | Command | Does |
 |---|---|
@@ -546,7 +566,7 @@ group (`group-not-owner` otherwise):
 | `kp org group member add <id> <webid> --org <url> (--every-role \| --role <agent>)` | Adds a member, with the WebIDs the group's owner chooses (ADR-0006) |
 | `kp org group member remove <id> <webid> --org <url>` | Takes a member out of the document |
 | `kp org group grant\|revoke <id> <webid> --org <url>` | Adds or removes a person's own WebID in `#readers` |
-| `kp org group remove <id> --org <url>` | Deletes the group and its ACL |
+| `kp org group remove <id> --org <url>` | Deletes the group and its ACL; only for a person in `#owners` of the organisation Pod, who creates and removes its groups (ADR-0079) |
 
 - A change in an organisation's group writes only that group's
   document and ACL. It reaches a Project Pod or a personal Pod on the
@@ -580,9 +600,14 @@ target in a Project Pod (ADR-0013):
   names the promoting agent as its author and names no source: no
   `prov:wasDerivedFrom` (ADR-0013 as amended by ADR-0030). The original
   stays in the member's Pod.
-- The write is one `PUT` of a new resource with `If-None-Match: *` into
-  the container; nothing in a Project Pod is overwritten (ADR-0001,
-  ADR-0016). A redirect is not followed (ADR-0048).
+- The write is one `POST` to the container with the item's file name
+  as `Slug`, the way spike 4 created a resource under `acl:Append`
+  (#43); nothing in a Project Pod is overwritten (ADR-0001, ADR-0016).
+  A redirect is not followed (ADR-0048). **Assumption** (agent, for a
+  maintainer to confirm): `POST` with `Slug`, and that a `Location` in
+  the answer other than the address asked for is reported as
+  `write-incomplete`, since the identifier names the file (specification
+  1.1).
 - The secret check, the split and the classification run as in
   specification 1.4.
 - **Open point:** which Project Pods and containers a member's memory
@@ -610,8 +635,8 @@ Which item counts (ADR-0081):
   An item whose author cannot be found this way has an unknown author.
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
-  effect and both items count. An item of an unknown author replaces
-  nothing.
+  effect and both items count. **Assumption** (agent, for a maintainer
+  to confirm): an item of an unknown author replaces nothing.
 - **Contradictions.** Two valid items that contradict each other both
   stay and are both returned, each with its author and date; the
   model points out the contradiction (a soft guardrail, ADR-0081).
@@ -752,9 +777,11 @@ made a group `backend` and granted Lukas `acl:Read` on its document;
 --project https://server.example/project-x/ --level reader` shows Kim
 as an addition and writes Kim's WebIDs into `#group-backend` after
 Lukas's yes. A week later the group's owners add Lena and remove Kim.
-Amelia, an owner since, runs `kp project sync`: Kim's WebIDs leave the
-block without a question; Lena is shown as an addition not in effect
-until Amelia or Lukas says yes.
+Lukas runs `kp project sync`: Kim's WebIDs leave the block without a
+question; Lena is shown as an addition not in effect until he says yes.
+Amelia, made an owner in the meantime, could not have carried the
+removal over: the group's owners never granted her `acl:Read` on its
+document (ADR-0079, Limits).
 
 ## Not verified
 
@@ -762,9 +789,10 @@ until Amelia or Lukas says yes.
   login and a Pod through the account interface, as the tests' setup
   does locally; on the hosted server it is not known (#70).
 - That `acl:Append` on a container, not inherited, lets a member create
-  an item and refuses changing one was measured for an inbox (spike 4,
-  #43, ADR-0001); not yet for a memory container of a Project Pod
-  (task P.2 of the plan).
+  an item by `POST` with `Slug` and refuses changing one was measured
+  for an inbox (spike 4, #43, ADR-0001); not yet for a memory container
+  of a Project Pod, nor that the server keeps the name the `Slug` asks
+  for (task P.2 of the plan).
 - That a person in `#owners` of the root ACL and of a container ACL, with
   `acl:Control` and no `acl:Write`, can rewrite the ACLs of every
   container and group document (task P.2 of the plan).
