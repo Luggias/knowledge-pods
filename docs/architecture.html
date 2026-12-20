@@ -619,7 +619,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     { n: 1, g: "where", t: "Per-user Pods with read grants", s: "Each person's memory lives in their own Pod; sharing is read access. A team Pod comes later.",
       why: "The owner decides, in their own Pod, and nothing central holds anyone's memory. A combined writable Pod would need ordering, versioning and conflict handling from day one.",
       rej: [["One combined Pod per group", "whoever hosts it controls everyone's contributions; needs ordering, versioning and notifications"], ["A team container in one member's Pod", "one person would control the team's memory"]],
-      lim: ["Reading n collaborators means reading n Pods.", "In the later Project Pod, WAC has no joint decision: any member with control can remove the others.", "Append-only removes write conflicts and nothing else; contradictions stay open."] },
+      lim: ["Reading n collaborators means reading n Pods.", "In the later Project Pod, WAC has no joint decision: any owner can remove the other owners (ADR-0079).", "Append-only removes write conflicts and nothing else; contradicting items both stay, and recall returns both (ADR-0081)."] },
     { n: 2, g: "where", t: "One container per topic", s: "Memory is sorted into topics; a topic has one set of readers. The list of topics belongs to the owner.",
       why: "Sharing is naturally stated per topic, such as health with family. One rule per topic, each fact stored once.",
       rej: [["A container per social context", "items shared with several contexts are copied, and copies drift"], ["An ACL per item", "rules scattered over hundreds of ACLs"], ["Per-item overrides now", "two mechanisms before the first use case needs them"], ["The memory server creates topics", "a model would decide the structure grants hang on"], ["A copy in every fitting topic", "against each fact once"]],
@@ -894,7 +894,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["A reader reads a topic not shared with them", "ACL per topic", "solid", 3],
     ["A session in one role reads what was shared for another", "The grant names the role agent; the session has no credentials for it", "solid", 5],
     ["A misled model changes who reads what", "Agents hold no control; only the owner tool changes access", "solid", 9],
-    ["Group membership or a person's roles become public", "Private group documents; role views per contact", "solid", 7],
+    ["Group membership or a person's roles become public", "Private personal group documents, shared ones readable by their owners and grantees (ADR-0079); role views per contact", "solid", 7],
     ["A contact sends a message in another's name", "One inbox container per contact", "solid", 18],
     ["A sender changes a message already in the inbox", "Append on the container only, never inherited", "solid", 18],
     ["A model claims the user agreed", "No parameter for a confirmation; the answer comes from the person", "code", 15],
@@ -933,7 +933,7 @@ footer a { color: var(--muted); text-decoration: underline; }
     ["Third parties an owner writes about", "Their own rules never apply; the owner is asked.", 14],
     ["Changes made with another Solid client", "They skip the owner tool's review.", 9],
     ["Anyone who copies an agent's secret", "It works until deleted, without control over access.", 8],
-    ["The host of a Project Pod", "WAC has no joint decision.", 1],
+    ["The host of a Project Pod; an owner who removes the others", "WAC has no joint decision; only owners hold control (ADR-0079).", 1],
     ["A model that re-stores private content", "It can recall a private item and remember it as new.", 14],
     ["A group block deleted by hand", "Its members lose the topic until the owner shares it again (ADR-0078).", 9]
   ];

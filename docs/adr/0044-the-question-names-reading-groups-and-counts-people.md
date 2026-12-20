@@ -7,7 +7,7 @@ read_when:
 
 # 0044. The question names reading groups and counts people
 
-- Status: accepted, amended by ADR-0055
+- Status: accepted, amended by ADR-0055 and ADR-0080
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: none; from the review of PR #100 (specification 1.4, point 1)
@@ -61,7 +61,8 @@ owner's own agents, and ADR-0024 is the closest precedent.
 - For each topic it names, the list of shared topics names the groups
   that read the topic, by the names the owner gave them, and the
   number of individual people who read it. It names no member, no
-  WebID and no handle of a contact.
+  WebID and no handle of a contact. (Amended by ADR-0080: a shared
+  group is named by its own name and its organisation Pod.)
 - A person counts once, however many of their agents read; the owner
   and the owner's own agents are not counted. Only people with an
   individual grant on the topic are counted; a person who also reads
@@ -71,7 +72,9 @@ owner's own agents, and ADR-0024 is the closest precedent.
   weighed and not taken: the same person could then show as "Team"
   and as "1 person".)
 - Every group has a name, and names are unique among the owner's
-  groups, compared without regard to case or Unicode form: the owner
+  groups, compared without regard to case or Unicode form (amended by
+  ADR-0080: not for shared groups, whose names the owner did not give):
+  the owner
   tool requires a name and refuses a duplicate, on creating and on
   renaming a group, so that every name in the question means one
   group. (Letting names repeat was weighed and not taken: the question
@@ -258,6 +261,7 @@ ADR-0029.
 ## Links
 
 - Amended by ADR-0055 (the agents learn the contacts the owner reads from)
+- Amended by ADR-0080 (names of shared groups)
 - Amends ADR-0014 (the list of shared topics) and ADR-0029 (the
   question names the readers)
 - ADR-0003 (group documents owner-only), ADR-0004 (readers do not see
