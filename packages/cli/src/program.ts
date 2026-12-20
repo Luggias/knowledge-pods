@@ -1680,7 +1680,6 @@ function privacyEditCommand(deps: Deps): Promise<CommandResult> {
   );
 }
 
-/** Runs one command line; resolves its exit code (specification 1.5). */
 // ------------------------------------------ the memory commands (3.4)
 // kp remember, kp recall and kp promote (specification 1.5, "Memory"):
 // they start the memory server as the agent, as `kp app` does, call its
@@ -1843,6 +1842,7 @@ async function memoryCommand(
 
 const collect = (value: string, previous: string[]) => [...previous, value];
 
+/** Runs one command line; resolves its exit code (specification 1.5). */
 export async function run(argv: string[], deps: Deps): Promise<number> {
   let exit = 0;
   let json = false;

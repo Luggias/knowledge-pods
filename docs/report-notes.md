@@ -1240,7 +1240,8 @@ levels, worked out in ADR-0006:
   server's result text into it, so that a harness, the app and the
   command line take one path; the price is a process per command and
   the memory server's limit of 10 minutes for an answer on the
-  terminal too. The agent review of task 3.4 found that this decision
+  terminal too, which replaced his confirmation of 2026-12-19 that the
+  terminal has no time limit of its own. The agent review of task 3.4 found that this decision
   stood only in specification 1.5, while ADR-0062 let `cli` depend on
   `app` only to start it; ADR-0062 gave no reason for that limit
   beyond describing the one use of the time, and Lukas chose to amend

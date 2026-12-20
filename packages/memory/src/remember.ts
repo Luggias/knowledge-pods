@@ -545,10 +545,11 @@ export async function remember(
     heldItems,
     context.asking,
   );
+  // An unchanged fact that names an item of this call takes its state
+  // too, so that one identifier never stands with two states.
   for (const fact of written) {
     const outcome = confirmation.outcomes.get(fact.identifier);
-    if (fact.outcome !== "unchanged" && outcome !== undefined)
-      Object.assign(fact, factAfter(fact, outcome));
+    if (outcome !== undefined) Object.assign(fact, factAfter(fact, outcome));
   }
   if (
     written.some((fact) => fact.reasons.includes("topic-folder-missing")) &&

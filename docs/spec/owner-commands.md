@@ -1074,9 +1074,7 @@ terminal itself. Without a terminal (standard input is not a TTY, or,
 for a text given as `-`, the terminal itself cannot be opened) the
 command declares no elicitation, so the memory server asks nothing. The memory server's
 limit of 10 minutes for an answer holds on the terminal too (Lukas,
-2026-12-20, replacing his confirmation of 2026-12-19 that the terminal
-has no time limit of its own, when he chose that the commands start
-the memory server rather than move its result text into `memory`).
+2026-12-20).
 The owner then decides a waiting item with `kp item release` or
 `kp item keep-private`.
 

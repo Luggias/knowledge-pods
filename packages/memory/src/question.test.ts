@@ -284,6 +284,42 @@ describe("the confirmation question, the answers", () => {
     expect(typeof moved?.releasedAt).toBe("string");
   });
 
+  it("names an item a later fact of the call left unchanged with the state the answer gave it", async () => {
+    const kp = await setUp(shared("work"));
+    const again = "The release is planned for 3 March, as said.";
+    // The second fact is the same as the item the first one wrote.
+    const checker: Checker = (input) =>
+      Promise.resolve(
+        input.items.length === 0
+          ? { decision: "add", item: null }
+          : { decision: "nothing", item: 1 },
+      );
+    const { ask } = person(() => ({
+      action: "accept",
+      content: { item1: "release" },
+    }));
+    const result = ok(
+      await remember(
+        {
+          ...context(kp, answering(fact, { ...fact, content: again }), ask),
+          checker,
+        },
+        `${fact.content} ${again}`,
+      ),
+    );
+
+    expect(result.facts).toHaveLength(2);
+    const [first, second] = result.facts;
+    expect(second).toMatchObject({
+      identifier: first?.identifier,
+      outcome: "unchanged",
+    });
+    expect(result.facts).toMatchObject([
+      { state: "released", answer: "released" },
+      { state: "released", answer: "released" },
+    ]);
+  });
+
   it("moves a rule answered adopt as rule, in effect and not released", async () => {
     const kp = await setUp(shared());
     const { ask } = person(() => ({
