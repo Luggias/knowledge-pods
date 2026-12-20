@@ -163,7 +163,9 @@ async function putBlock(
       ownerAgents: acl.ownerAgents,
       seeAlso,
       fragment,
-      agents,
+      // The owner reads every topic anyway: a group document that names
+      // them (a hand edit) gives them no place in a block.
+      agents: agents === null ? null : agents.filter((a) => a !== where.owner),
     },
     { basedOn: acl.own === null ? "none" : { etag: acl.own.etag } },
   );
@@ -946,7 +948,10 @@ async function addToTopic(
     if (reviewed !== null)
       return reviewed.status === "stopped"
         ? reviewed
-        : stopped("review", { status: "decision-needed" });
+        : {
+            ...stopped("review", { status: "decision-needed" }),
+            items: reviewed.status === "decision-needed" ? reviewed.items : [],
+          };
   }
   // Just before the block gets the person: the topic still on the list
   // (for a first reader, checked by the review), the grant still reads,
@@ -1997,10 +2002,10 @@ export async function compareGroups(
   }
 
   // (5) A group grant `granted` whose block is absent from an ACL that
-  // exists becomes `adding` (`addition-unfinished`).
+  // exists becomes `adding` (`addition-unfinished`), the command's own
+  // grant too, so that kp share add --group completes it from step 2.
   const lost = new Set<string>();
   for (const g of record.groupGrants.filter((g) => g.state === "granted")) {
-    if (skipped(g.topic, g.group)) continue;
     const acl = await aclOf(fetchFn, { ...where, topic: g.topic });
     if ("status" in acl) continue;
     if (acl.own !== null && blockOf(acl, kp, g.group) === undefined)

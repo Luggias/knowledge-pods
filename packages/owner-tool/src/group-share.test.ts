@@ -28,6 +28,8 @@ import {
   shareCancel,
   shareRemoveGroup,
 } from "./group-share.js";
+import { contactRemoveCommand } from "./commands.js";
+import { groupMemberAddCommand } from "./group-commands.js";
 import { readGroup } from "./groups.js";
 import { setGroupBlock } from "./topic-acl.js";
 import { completePendingRenames, removeTopic, renameTopic } from "./topics.js";
@@ -1091,6 +1093,122 @@ test.each([
     );
   },
 );
+
+// ---- from the third agent review of this branch
+
+const ctxOf = (kp: string) => ({
+  fetch: sessions.owner.fetch,
+  owner,
+  kp,
+  report: () => {},
+});
+
+test("kp share add --group completes a granted grant whose block was deleted by hand, after the command's own run", async () => {
+  const kp = await appFolder();
+  // Bob's own grant keeps the ACL when the block goes.
+  await bobReadsWork(kp);
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const acl = await aclOf(sessions.owner.fetch, team(kp));
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  expect(
+    (
+      await setGroupBlock(
+        sessions.owner.fetch,
+        `${kp}memory/work/`,
+        {
+          owner,
+          ownerAgents: acl.ownerAgents,
+          seeAlso: `${kp}owner/groups/team.ttl#group`,
+          fragment: "group-team",
+          agents: null,
+        },
+        { basedOn: { etag: acl.own.etag } },
+      )
+    ).status,
+  ).toBe("written");
+  await compareGroups(sessions.owner.fetch, {
+    kp,
+    owner,
+    checkProfile,
+    exceptGrants: [{ topic: "work", group: "team" }],
+  });
+  expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+    status: "shared",
+    already: false,
+  });
+  expect(await teamBlock(kp)).toEqual([amelia.agent, amelia.person].sort());
+});
+
+test("kp contact remove is refused for a member of a group that is not valid", async () => {
+  const kp = await appFolder();
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team", "Other" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}> .`,
+  });
+  await put.body?.cancel();
+  await expect(contactRemoveCommand(ctxOf(kp), "amelia")).rejects.toMatchObject(
+    { code: "contact-in-use" },
+  );
+});
+
+test("a block with a seeAlso that is no IRI is taken out, and a group document naming the owner gives them no place in a block", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const text = await aclText(kp, "work");
+  if (text === null) throw new Error("acl");
+  const odd = await sessions.owner.fetch(`${kp}memory/work/.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `${text}
+<#odd> <http://www.w3.org/2000/01/rdf-schema#seeAlso> "a b" ;
+  <http://www.w3.org/ns/auth/acl#agent> <${bob.person}> ;
+  <http://www.w3.org/ns/auth/acl#accessTo> <./> ;
+  <http://www.w3.org/ns/auth/acl#mode> <http://www.w3.org/ns/auth/acl#Read> .`,
+  });
+  await odd.body?.cancel();
+  expect(odd.ok).toBe(true);
+  expect(await sync(kp)).toMatchObject({ blocksRemoved: [{ seeAlso: "a b" }] });
+  expect(await aclText(kp, "work")).not.toContain(bob.person);
+
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${owner}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
+  });
+  await put.body?.cancel();
+  expect(
+    await shareAddGroup(sessions.owner.fetch, team(kp, "food")),
+  ).toMatchObject({ status: "shared" });
+  expect(await teamBlock(kp, "food")).toEqual(
+    [amelia.agent, amelia.person].sort(),
+  );
+});
+
+test("kp group member add whose review needs a decision exits 2 with the items", async () => {
+  const kp = await appFolder();
+  await addGroup(sessions.owner.fetch, { kp, group: "empty", name: "Empty" });
+  await shareAddGroup(sessions.owner.fetch, { ...team(kp), group: "empty" });
+  const secret = await item(kp, "work", "high", "A plan.");
+  await expect(
+    groupMemberAddCommand(
+      ctxOf(kp),
+      "empty",
+      "bob",
+      { everyRole: true },
+      { checkProfile },
+    ),
+  ).rejects.toMatchObject({
+    code: "decision-needed",
+    exit: 2,
+    extra: { items: [secret], notInEffect: ["work"] },
+  });
+});
 
 test("any run writes a missing ACL again with the block of the group's grant", async () => {
   const kp = await appFolder();

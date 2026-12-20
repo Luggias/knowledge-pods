@@ -66,7 +66,7 @@ import {
   type GroupRunDone,
   type ProfileCheck,
 } from "./group-share.js";
-import { listGroups, peopleOf } from "./groups.js";
+import { listGroups, membersIn, peopleOf } from "./groups.js";
 import {
   completeStopped,
   contactReads,
@@ -1542,10 +1542,18 @@ export async function contactRemoveCommand(
   // first, since kp share remove --contact does not end that.
   const groups = await listGroups(ctx.fetch, ctx.kp);
   if (groups.status !== "ok") throw stopError(stopped("groups", groups));
-  const member = groups.groups.find(
+  let member = groups.groups.find(
     (g) =>
       g.status === "valid" && peopleOf(g.group).includes(found.contact.person),
   );
+  // A group that is not valid may still name them, and grant them once it
+  // is put right: its document is read leniently, and one that cannot be
+  // read counts as naming them.
+  for (const g of groups.groups)
+    if (member === undefined && g.status === "invalid") {
+      const named = await membersIn(ctx.fetch, ctx.kp, g.id);
+      if (named === null || named.includes(found.contact.person)) member = g;
+    }
   if (member !== undefined)
     throw new CommandError(
       "contact-in-use",

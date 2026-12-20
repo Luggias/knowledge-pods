@@ -351,6 +351,22 @@ function memberDone(
         ? `Added ${handle} to ${group}.`
         : `Removed ${handle} from ${group}.`,
     );
+  // The review before the first reader without a terminal (specification
+  // 1.5, review step 2): exit 2 with the items to decide.
+  const items = [
+    ...new Set(
+      done.stops.flatMap((s) =>
+        s.stop.reason.startsWith("decision-needed") ? (s.stop.items ?? []) : [],
+      ),
+    ),
+  ].sort();
+  if (verb === "Addition" && items.length > 0)
+    throw new CommandError(
+      "decision-needed",
+      `${items.length.toString()} items need your decision: ${items.join(", ")}. Run kp item release <id> or kp item keep-private <id> for each, then kp group member add ${group} ${handle} --every-role again.`,
+      2,
+      { items, topics: done.topics, notInEffect: done.notInEffect },
+    );
   return {
     result: {
       status: done.status,

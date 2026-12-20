@@ -556,7 +556,9 @@ export async function setGroupBlock(
     throw new TypeError(`${owner} is the owner, not a reader`);
   if (!/^group-[a-z][a-z0-9-]{0,39}$/.test(change.fragment))
     throw new TypeError(`${change.fragment} is no group block's fragment`);
-  if (notInIri.test(change.seeAlso))
+  // Only a block that is written needs its address as an IRI; one found
+  // by a hand-written rdfs:seeAlso that is no IRI can still be taken out.
+  if (agents !== null && notInIri.test(change.seeAlso))
     throw new TypeError(`${change.seeAlso} holds a character no IRI may hold`);
   const address = await aclAddress(fetchFn, topic);
   if (address.status !== "ok") return address;

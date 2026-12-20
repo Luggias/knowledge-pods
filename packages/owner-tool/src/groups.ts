@@ -165,6 +165,27 @@ export async function agentsTiedIn(
     .map((q) => q.subject.value);
 }
 
+/**
+ * Every WebID a group document names with `vcard:hasMember`, read
+ * whether or not the document is valid; null when it cannot be read as
+ * Turtle.
+ */
+export async function membersIn(
+  fetchFn: typeof fetch,
+  kp: string,
+  id: string,
+): Promise<string[] | null> {
+  if (!isTopicIdentifier(id)) throw new TypeError("not a group identifier");
+  const url = groupUrl(kp, id);
+  const got = await read(fetchFn, url, { accept: turtleType });
+  if (got.status !== "ok") return null;
+  const quads = parse(got.body, url);
+  if (quads === null) return null;
+  return quads
+    .filter((q) => q.predicate.value === `${ns.vcard}hasMember`)
+    .map((q) => q.object.value);
+}
+
 // The group a document states, or null when it is not valid alone
 // (specification 1.2): exactly one `<#group> a vcard:Group`, exactly one
 // `vcard:fn` on it in its stored form, members only as IRIs, and for
