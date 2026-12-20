@@ -468,7 +468,11 @@ owner's Pod (ADR-0007).
   free, unique in the document.
 - A grant names exactly one of `kp:person` (a contact's grant) or
   `kp:group` (a group grant; ADR-0078): the `<#group>` of a group document in
-  `<kp>owner/groups/`, written relative to the record. A group grant
+  `<kp>owner/groups/`, written relative to the record, or, for a group
+  of an organisation Pod, its absolute address (ADR-0080; specification
+  [Project Pod and shared groups](project-pod.md), "A personal topic
+  shared with an org group", not built until #289 point 16 and #284 are
+  decided). A group grant
   names no member and has no `kp:grantedAgent`: its members are those
   of the group document (ADR-0009). Two grants for one topic and
   group, a grant with both terms or neither, or a `kp:group` that is

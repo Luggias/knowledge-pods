@@ -58,7 +58,7 @@ group.
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| P.10 Creating an organisation Pod | ADR-0079, ADR-0081 | | Blocked by #289 (point 13) |
+| P.10 Creating an organisation Pod and changing its owners | ADR-0079, ADR-0081 | | Blocked by #289 (point 13) |
 | P.11 Groups of an organisation Pod: `kp org group add`, `owner add` and `remove` with the last group owner, `member add` and `remove`, `grant`, `revoke`, `remove`; a test sets the organisation Pod up by hand | ADR-0006, ADR-0079; specification "Shared group documents", "Groups of an organisation Pod" | Only `#pod-owners`, `#group-owners` and `#readers` read the document, and a fourth person is refused by the Solid server; the last group owner is refused | Tests pass |
 | P.12 A group of an organisation Pod as a member of a Project Pod: `join` with the yes, `confirm`, removals carried over by any owner's run | ADR-0042, ADR-0079; specification "The run of a Project Pod"; P.3, P.4, P.11 | An addition reads nothing before the yes; a removal is gone after the next run of any owner | Blocked by #283 and #289 (points 7, 8, 9 and 16) |
 

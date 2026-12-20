@@ -104,10 +104,12 @@ person owns on a run without such a flag is open (#283).
 - `<kp>memory/<topic>/` are the memory containers. Items are those of
   specification 1.1, written as `acl:Append` allows: one new resource
   per item, never changed (ADR-0001).
-- There is no list of shared topics, no sharing record, no address
-  book, no `privacy.md` and no preferences document in a Project Pod:
-  its readers are its members, and every write into it is confirmed
-  (ADR-0014, ADR-0044).
+- There is no list of shared topics, no address book, no `privacy.md`
+  and no preferences document in a Project Pod: its readers are its
+  members, and every write into it is confirmed (ADR-0014, ADR-0044).
+  No document lists members and levels besides the ACLs (ADR-0079).
+  **Open point:** whether a record of stopped changes and lost ACLs is
+  kept, and where (#289, points 3 and 5).
 - **Open point:** who creates, renames and removes the topics of a
   Project Pod, and whether it has a topic list (#289, point 2).
   Until then the layout names `<kp>memory/<topic>/` and the rules of a
@@ -128,7 +130,7 @@ document lists members and levels (ADR-0079).
 
 ### The root, the app folder and `memory/`
 
-The root ACL, `<project>.acl`, holds the block the Solid server wrote
+The root ACL, `<project>.acl`, holds the blocks the Solid server wrote
 when the Pod was made and one block `#owners`:
 
 ```turtle
@@ -160,8 +162,8 @@ when the Pod was made and one block `#owners`:
   document is how they manage the Project Pod's shared groups
   (ADR-0079); open point 4 of #289 is read as being about memory
   containers and items.
-- **Assumption** (agent, for a maintainer to confirm): the block the
-  Solid server wrote into the root ACL for the Pod's own WebID stays;
+- **Assumption** (agent, for a maintainer to confirm): the blocks the
+  Solid server wrote into the root ACL for the Pod's own WebID stay;
   the owner tool only adds and rewrites `#owners`. Recovery by the
   creator rests on that block and on the server's own record of the
   Pod's owners (Community Solid Server: the account that made the Pod,
@@ -228,10 +230,17 @@ blocks (ADR-0079, "Shared groups").
 - The owner tool reads the level of an individual member from the
   blocks that hold the person's own WebID: in `#owners`, an owner; in
   `#contributors-append` and not `#owners`, a contributor; in
-  `#readers` only, a reader. It identifies the first four blocks by
-  their modes and the absence of `rdfs:seeAlso`, and a group block by
-  its `rdfs:seeAlso`, as in specification 1.2; the fragments are for
-  people reading the ACL.
+  `#readers` only, a reader. It identifies a group block by its
+  `rdfs:seeAlso`, never by its fragment, as in specification 1.2.
+  **Assumption** (agent, for a maintainer to confirm): the four blocks
+  without `rdfs:seeAlso` are told apart by their fixed fragments
+  (`#owners`, `#contributors-read`, `#contributors-append`,
+  `#readers`), since `#contributors-read` and `#readers` hold the same
+  mode; and a group block's fragment is `#group-<group>` (with `-read`
+  or `-append`) unless a block of another group document already uses
+  it in that ACL, in which case the owner tool appends `-2`, `-3` and
+  so on until it is free. Groups of the same name in different Pods
+  (ADR-0080) so never share a block.
 - A group's level is contributor when its group document is named by
   an `acl:Append` block, reader otherwise.
 - A person who is a member individually and through a group, or through
@@ -361,9 +370,9 @@ group's owners granted them the same (ADR-0080).
   Pod. Its owners are people; there are one or more, and the last
   cannot leave (ADR-0079). **Assumption** (agent, for a maintainer to
   confirm): the block grants `acl:Read`, `acl:Write` and `acl:Control`
-  with `acl:accessTo` and `acl:default`, and the owner tool removes an
-  owner only by a write of the root ACL conditional on the version in
-  which it counted more than one, as ADR-0079 says for a Project Pod.
+  with `acl:accessTo` and `acl:default`. No command of this document
+  changes the owners of an organisation Pod; how they are added and
+  removed belongs to open point 13 of #289 (below).
 - **Open point:** who creates an organisation Pod and who holds its
   account's credentials (ADR-0081; #289, point 13). Until then this
   document specifies no command that creates one; a test sets one up
@@ -421,7 +430,11 @@ Every command below runs signed in as the person (ADR-0009), checks
 first that the person's own WebID is in `#owners` of the Project Pod
 (otherwise `project-not-owner`), and runs steps 1 to 4 of "The run of
 a Project Pod" before it changes anything; step 5 is the run's own
-(`kp project sync`).
+(`kp project sync`). Removals (step 3) are completed first. Before a
+command other than `kp project sync`, `join` and `confirm`, step 4 only
+reports additions through a group of an organisation Pod and asks
+nothing, so a pending addition never holds up a removal or the
+command itself.
 
 | Command | Does |
 |---|---|
@@ -435,8 +448,8 @@ a Project Pod" before it changes anything; step 5 is the run's own
 - The WebIDs of a person are found as for a contact (specification
   1.5, `kp contact add`): the profile is loaded, its default agent shown
   and confirmed by the owner, and the agent's document checked both ways
-  (specification 1.3). In the prototype `--role` is refused with
-  `role-agents-later`, as for `kp share add`.
+  (specification 1.3). Until role agents exist (ADR-0005, ADR-0006)
+  `--role` is refused with `role-agents-later`, as for `kp share add`.
 - Nothing is preselected between every role and one role (ADR-0006);
   without either option the command asks, or exits 2 without a
   terminal.
@@ -533,12 +546,17 @@ order:
    from at least one block of the group (for a contributor group, the
    read block or the append block) is an addition:
    - in a group of the Project Pod, an addition that stopped: asked
-     again before it is written (ADR-0042);
+     again before it is written (ADR-0042); yes writes the missing
+     blocks, no takes the person out of the group document and every
+     block of the group, as specification 1.5 does for a personal group
+     ("Removing a member");
    - in a group of an organisation Pod: shown as an addition not in
      effect, and written into the group's blocks only after an owner of
      the Project Pod says yes, one addition at a time (ADR-0079 Q7).
-     Without a terminal the run exits 2 and names `kp project group
-     confirm <group-url> <webid> --project <url>`, which is that yes.
+     A no leaves it not in effect (open point 7 below). Without a
+     terminal the run exits 2 after every removal is done and names
+     `kp project group confirm <group-url> <webid> --project <url>`,
+     which is that yes.
 5. **Missing container ACL.** A memory container without an ACL is
    reported, and the run writes none: no record says which owners,
    individual members and groups it had, or at which level (ADR-0079,
@@ -711,8 +729,10 @@ specification 1.2:
   `group-unreadable`).
 - The sharing record holds one grant for the topic and that group,
   `kp:group` naming the group document's `<#group>` by its absolute
-  address (ADR-0078; specification 1.2, "The sharing record").
-- The topic's ACL gets one block `#group-<group>` with `rdfs:seeAlso`
+  address (ADR-0078, ADR-0080; specification 1.2, "The sharing record",
+  which allows that form for a group of an organisation Pod).
+- The topic's ACL gets one block `#group-<group>`, with a free
+  fragment chosen as for a Project Pod (above), with `rdfs:seeAlso`
   naming that address, `acl:Read`, and an `acl:agent` for every WebID
   of the group document that the owner confirmed for this topic
   (ADR-0080). The owner chooses no role per member (ADR-0080, amending
@@ -759,8 +779,9 @@ Open points of this part:
 
 ## Invariants
 
-1. Only people hold `acl:Control` in a Project Pod or an organisation
-   Pod, and only by their own WebID (ADR-0005, ADR-0079).
+1. Apart from the server's blocks for the Pod's own WebID (ADR-0081,
+   Limits), only people hold `acl:Control` in a Project Pod or an
+   organisation Pod, and only by their own WebID (ADR-0005, ADR-0079).
 2. `#owners` of the root ACL of a Project Pod names at least one WebID
    after every write the owner tool makes.
 3. No ACL of a Project Pod grants `acl:Write` on a memory container or
@@ -825,6 +846,11 @@ document (ADR-0079, Limits).
 - That a person in `#owners` of the root ACL and of a container ACL, with
   `acl:Control` and no `acl:Write`, can rewrite the ACLs of every
   container and group document (task P.2 of the plan).
+
+- Which blocks the hosted server of ADR-0021 writes into a new Pod's
+  root ACL (Community Solid Server 7.3.0 writes one for the Pod's
+  WebID and may write others, such as a public read of the root), and
+  that the owner tool can rewrite `#owners` next to them (#70).
 
 ## Links
 
