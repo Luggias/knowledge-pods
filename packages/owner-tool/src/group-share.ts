@@ -385,19 +385,7 @@ async function membersChecked(
   owner: { webId: string; agents: string[] },
 ): Promise<string | null> {
   for (const person of peopleOf(group)) {
-    // The owner and the owner's agents are in no block (putBlock,
-    // readersOf): of a group document that names the owner (a hand
-    // edit), only another agent tied to them is checked.
-    if (person === owner.webId) {
-      for (const agent of Object.keys(group.actsFor).filter(
-        (a) => group.actsFor[a] === person && !owner.agents.includes(a),
-      )) {
-        const found = await check(person, agent);
-        if (found !== "ok") return found;
-      }
-      continue;
-    }
-    const found = await memberChecked(group, person, check);
+    const found = await memberChecked(group, person, check, owner);
     if (found !== null) return found;
   }
   return null;
@@ -407,10 +395,15 @@ async function memberChecked(
   group: GroupDocument,
   person: string,
   check: ProfileCheck,
+  owner: { webId: string; agents: string[] },
 ): Promise<string | null> {
   const agents = Object.keys(group.actsFor).filter(
-    (a) => group.actsFor[a] === person,
+    (a) => group.actsFor[a] === person && !owner.agents.includes(a),
   );
+  // The owner and the owner's agents are in no block (putBlock,
+  // readersOf): of a group document that names the owner (a hand edit),
+  // only another agent tied to them is checked.
+  if (person === owner.webId && agents.length === 0) return null;
   for (const agent of agents.length === 0 ? [null] : agents) {
     const found = await check(person, agent);
     if (found !== "ok") return found;
@@ -1106,8 +1099,21 @@ export async function memberRemove(
     const listed = await readTopicList(fetchFn, kp);
     if ("status" in listed) return stopped("topics", listed);
     const unread = stopped("check", { status: "group-invalid" });
+    // The same topics removeFromBlocks went through, and those it reached.
+    const record = await recordOf(fetchFn, kp, "record");
+    const covered = [
+      ...new Set([
+        ...("status" in record ? [] : record.groupGrants)
+          .filter((g) => g.group === group)
+          .map((g) => g.topic),
+        ...listed.topics.map((t) => t.identifier),
+        ...listed.renamedTo.keys(),
+        ...listed.renamedTo.values(),
+        ...removed.topics,
+      ]),
+    ].sort();
     const still: string[] = [];
-    for (const { identifier: topic } of listed.topics) {
+    for (const topic of covered) {
       const acl = await aclOf(fetchFn, { ...target, topic });
       const block = "status" in acl ? undefined : blockOf(acl, kp, group);
       if ("status" in acl || (block !== undefined && block.agents.length > 0))
@@ -2130,6 +2136,10 @@ export async function compareGroups(
             g.group,
             person,
             options.checkProfile ?? readProfileCheck,
+            {
+              webId: where.owner,
+              agents: topics.flatMap(({ acl }) => acl.ownerAgents),
+            },
           )
         : null;
       if (profile !== null) {

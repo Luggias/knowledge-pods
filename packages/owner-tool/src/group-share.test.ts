@@ -1080,6 +1080,53 @@ test("kp group member remove of a group whose document is no Turtle takes out wh
   expect(await again()).toMatchObject({ notInEffect: [] });
 });
 
+test("kp group member remove of a group whose document is no Turtle also checks a topic only its grant names", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const older = `${base}reader/knowledge-pods/agents/older#id`;
+  const acl = await aclOf(sessions.owner.fetch, team(kp));
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  await setGroupBlock(
+    sessions.owner.fetch,
+    `${kp}memory/work/`,
+    {
+      owner,
+      ownerAgents: acl.ownerAgents,
+      seeAlso: `${kp}owner/groups/team.ttl#group`,
+      fragment: "group-team",
+      agents: [older],
+    },
+    { basedOn: { etag: acl.own.etag } },
+  );
+  // A hand edit took the topic off the topic list; its grant stays.
+  const { Parser } = await import("n3");
+  const { topicListUrl, writeTopicList } = await import("./topics.js");
+  const url = topicListUrl(kp);
+  const got = await sessions.owner.fetch(url);
+  const etag = got.headers.get("etag");
+  if (etag === null) throw new Error("etag");
+  const quads = new Parser({ baseIRI: url })
+    .parse(await got.text())
+    .filter((q) => q.subject.value !== `${url}#work`);
+  expect(await writeTopicList(sessions.owner.fetch, kp, quads, etag)).toBe(
+    null,
+  );
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<#group> a <<< not turtle",
+  });
+  await put.body?.cancel();
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({ status: "removed", notInEffect: ["work"] });
+});
+
 test("kp share remove --group whose record cannot be written stops before the block goes", async () => {
   const kp = await appFolder();
   await shareAddGroup(sessions.owner.fetch, team(kp));
