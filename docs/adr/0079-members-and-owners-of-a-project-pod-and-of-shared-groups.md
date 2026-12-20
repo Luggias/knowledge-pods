@@ -373,26 +373,27 @@ running is available to the team (#23).
 - Whether the owner tool asks the owners of a group to withdraw a read
   grant on its group document that is no longer needed, from a former
   owner of a Project Pod or a personal Pod that stopped sharing with
-  the group (#36).
+  the group (#289, point 10).
 - Whether the members of a Project Pod or of a shared group may read
-  its member list, or only its owners (#36).
+  its member list, or only its owners (#289, point 6).
 - What a no to an addition through an organisation's group means: an
   owner of the Project Pod cannot take the person out of that group,
   as ADR-0042 does for a personal group, so the owner tool would ask
-  again on every run; whether it records the no, and where (#36).
+  again on every run; whether it records the no, and where (#289,
+  point 7).
 - What the owner tool does when it cannot read a group document it
   wrote out: report it on every run, offer to remove the group's
-  block, or ask the group's owners for a grant (#36).
+  block, or ask the group's owners for a grant (#289, point 8).
 - Whether ADR-0042's question applies when one owner's tool completes
-  an addition another owner began (#36).
+  an addition another owner began (#289, point 9).
 - How a lost container ACL of a Project Pod gets its individual members
   and owners back: from the root ACL's members and levels, or from a
-  record of its own (#36).
+  record of its own (#289, point 3).
 - Whether owners hold `acl:Write` permanently or only for a delete for
-  good (#36).
+  good (#289, point 4).
 - Where a Project Pod keeps a stopped change of a member or a group,
   next to its ACLs; for a personal Pod the sharing record does it
-  (ADR-0054; groups: ADR-0078, accepted in PR #280) (#36).
+  (ADR-0054; groups: ADR-0078, accepted in PR #280) (#289, point 5).
 
 ### Not verified
 
