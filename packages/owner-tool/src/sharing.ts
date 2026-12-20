@@ -7,9 +7,10 @@
 // the version read and read back; anything not in their form is
 // "invalid", never read as "no grant" or "not shared".
 import {
+  isGroupName,
   isTopicIdentifier,
   itemFileName,
-  parseSharedTopics,
+  sharedEntries,
   read,
   webId,
   write,
@@ -51,6 +52,24 @@ export interface Grant {
   keepPrivate?: string[];
 }
 
+/**
+ * One group grant of the record: a topic shared with one of the owner's
+ * groups (ADR-0078). It names no member: the members are those of the
+ * group document (ADR-0009).
+ */
+export interface GroupGrant {
+  /** The fragment of the grant in the record, free and unique. */
+  id: string;
+  topic: string;
+  /** The group's identifier: its document is `owner/groups/<group>.ttl`. */
+  group: string;
+  state: GrantState;
+  /** As on a contact's grant (ADR-0077). */
+  secondLookOwed?: true;
+  /** As on a contact's grant (ADR-0077). */
+  keepPrivate?: string[];
+}
+
 /** A new fragment for a grant. */
 export function newGrantId(): string {
   return `g-${crypto.randomUUID()}`;
@@ -66,7 +85,12 @@ export type DocumentWrite =
   | Refusal;
 
 export type SharingRecordRead =
-  | { status: "ok"; grants: Grant[]; etag: string | null }
+  | {
+      status: "ok";
+      grants: Grant[];
+      groupGrants: GroupGrant[];
+      etag: string | null;
+    }
   /** No record: no individual grant was ever made. */
   | { status: "none" }
   /** A record not in the form of specification 1.2. */
@@ -84,9 +108,29 @@ function parse(turtle: string, base: string): Quad[] | null {
   }
 }
 
-function parseRecord(turtle: string, url: string): Grant[] | null {
+// The record's address and the app folder it lies in.
+const appFolderOf = (url: string) => url.slice(0, -"owner/sharing.ttl".length);
+
+/** The address a group grant names: the group document's `#group`. */
+export const groupIri = (kp: string, group: string) =>
+  `${kp}owner/groups/${group}.ttl#group`;
+
+// The group a `kp:group` names, or null for an address that is no group
+// document's `#group` in owner/groups/.
+function groupOf(kp: string, iri: string): string | null {
+  const prefix = `${kp}owner/groups/`;
+  if (!iri.startsWith(prefix) || !iri.endsWith(".ttl#group")) return null;
+  const id = iri.slice(prefix.length, -".ttl#group".length);
+  return isTopicIdentifier(id) ? id : null;
+}
+
+function parseRecord(
+  turtle: string,
+  url: string,
+): { grants: Grant[]; groupGrants: GroupGrant[] } | null {
   const quads = parse(turtle, url);
   if (quads === null) return null;
+  const kp = appFolderOf(url);
   const bySubject = new Map<string, Quad[]>();
   for (const q of quads) {
     const list = bySubject.get(q.subject.value) ?? [];
@@ -94,6 +138,7 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
     bySubject.set(q.subject.value, list);
   }
   const grants: Grant[] = [];
+  const groupGrants: GroupGrant[] = [];
   for (const [subject, own] of bySubject) {
     // Only a fragment the owner tool itself would write (`newGrantId`).
     if (
@@ -106,6 +151,7 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
     const type = own.filter((q) => q.predicate.value === rdfType);
     const [topic] = of("topic");
     const [person] = of("person");
+    const [group] = of("group");
     const [state] = of("grantState");
     const owed = of("secondLookOwed");
     const kept = of("keepPrivate");
@@ -113,6 +159,7 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
       type.length +
       of("topic").length +
       of("person").length +
+      of("group").length +
       of("grantState").length +
       of("grantedAgent").length +
       owed.length +
@@ -120,17 +167,27 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
     const stateName = state?.object.value.startsWith(kpNs)
       ? state.object.value.slice(kpNs.length)
       : null;
+    // Exactly one of kp:person (a contact's grant) or kp:group (a group
+    // grant, which names no agent: ADR-0078).
+    const isGroup = of("group").length === 1 && of("person").length === 0;
+    const groupId =
+      group?.object.termType === "NamedNode"
+        ? groupOf(kp, group.object.value)
+        : null;
     if (
       known !== own.length ||
       type.length !== 1 ||
       type[0]?.object.value !== `${kpNs}Grant` ||
       of("topic").length !== 1 ||
-      of("person").length !== 1 ||
       of("grantState").length !== 1 ||
       topic?.object.termType !== "Literal" ||
       !isTopicIdentifier(topic.object.value) ||
-      person?.object.termType !== "NamedNode" ||
-      !isWebId(person.object.value) ||
+      (isGroup
+        ? groupId === null || of("grantedAgent").length > 0
+        : of("person").length !== 1 ||
+          of("group").length !== 0 ||
+          person?.object.termType !== "NamedNode" ||
+          !isWebId(person.object.value)) ||
       state?.object.termType !== "NamedNode" ||
       !(states as readonly string[]).includes(stateName ?? "") ||
       of("grantedAgent").some(
@@ -149,22 +206,37 @@ function parseRecord(turtle: string, url: string): Grant[] | null {
       )
     )
       return null;
-    grants.push({
-      id: subject.slice(url.length + 1),
-      topic: topic.object.value,
-      person: person.object.value,
-      agents: of("grantedAgent")
-        .map((q) => q.object.value)
-        .sort(),
-      state: stateName as GrantState,
+    const marks = {
       ...(owed.length === 1 ? { secondLookOwed: true as const } : {}),
       ...(kept.length > 0
         ? { keepPrivate: kept.map((q) => q.object.value).sort() }
         : {}),
-    });
+    };
+    if (isGroup && groupId !== null)
+      groupGrants.push({
+        id: subject.slice(url.length + 1),
+        topic: topic.object.value,
+        group: groupId,
+        state: stateName as GrantState,
+        ...marks,
+      });
+    else
+      grants.push({
+        id: subject.slice(url.length + 1),
+        topic: topic.object.value,
+        person: person?.object.value ?? "",
+        agents: of("grantedAgent")
+          .map((q) => q.object.value)
+          .sort(),
+        state: stateName as GrantState,
+        ...marks,
+      });
   }
-  if (!unique(grants)) return null;
-  return grants.sort((a, b) => a.id.localeCompare(b.id));
+  if (!unique(grants) || !uniqueGroups(groupGrants)) return null;
+  return {
+    grants: grants.sort((a, b) => a.id.localeCompare(b.id)),
+    groupGrants: groupGrants.sort((a, b) => a.id.localeCompare(b.id)),
+  };
 }
 
 function isItemId(value: string): boolean {
@@ -189,6 +261,10 @@ function isWebId(value: string): boolean {
 const unique = (grants: Grant[]) =>
   new Set(grants.map((g) => `${g.topic} ${g.person}`)).size === grants.length;
 
+// One grant per topic and group (specification 1.2).
+const uniqueGroups = (grants: GroupGrant[]) =>
+  new Set(grants.map((g) => `${g.topic} ${g.group}`)).size === grants.length;
+
 /** Reads the sharing record, signed in as the owner. */
 export async function readSharingRecord(
   fetchFn: typeof fetch,
@@ -198,9 +274,46 @@ export async function readSharingRecord(
   const result = await read(fetchFn, url, { accept: turtleType });
   if (result.status === "not-found") return { status: "none" };
   if (result.status !== "ok") return result;
-  const grants = parseRecord(result.body, url);
-  if (grants === null) return { status: "invalid" };
-  return { status: "ok", grants, etag: result.etag };
+  const parsed = parseRecord(result.body, url);
+  if (parsed === null) return { status: "invalid" };
+  return { status: "ok", ...parsed, etag: result.etag };
+}
+
+// The marks of the second look on a grant of either kind (ADR-0077).
+function markQuads(
+  quad: (predicate: string, object: Quad["object"]) => Quad,
+  g: { state: GrantState; secondLookOwed?: true; keepPrivate?: string[] },
+): Quad[] {
+  return [
+    // Only a grant `adding` owes the look (specification 1.2).
+    ...(g.secondLookOwed === true && g.state === "adding"
+      ? [
+          quad(
+            `${kpNs}secondLookOwed`,
+            DataFactory.literal("true", namedNode(xsdBoolean)),
+          ),
+        ]
+      : []),
+    ...[...new Set(g.keepPrivate ?? [])]
+      .sort()
+      .map((i) => quad(`${kpNs}keepPrivate`, namedNode(i))),
+  ];
+}
+
+function groupQuads(url: string, grants: GroupGrant[]): Quad[] {
+  const kp = appFolderOf(url);
+  return grants.flatMap((g) => {
+    const subject = namedNode(`${url}#${g.id}`);
+    const quad = (predicate: string, object: Quad["object"]) =>
+      DataFactory.quad(subject, namedNode(predicate), object);
+    return [
+      quad(rdfType, namedNode(`${kpNs}Grant`)),
+      quad(`${kpNs}topic`, DataFactory.literal(g.topic)),
+      quad(`${kpNs}group`, namedNode(groupIri(kp, g.group))),
+      quad(`${kpNs}grantState`, namedNode(`${kpNs}${g.state}`)),
+      ...markQuads(quad, g),
+    ];
+  });
 }
 
 function recordQuads(url: string, grants: Grant[]): Quad[] {
@@ -216,18 +329,7 @@ function recordQuads(url: string, grants: Grant[]): Quad[] {
         .sort()
         .map((a) => quad(`${kpNs}grantedAgent`, namedNode(a))),
       quad(`${kpNs}grantState`, namedNode(`${kpNs}${g.state}`)),
-      // Only a grant `adding` owes the look (specification 1.2).
-      ...(g.secondLookOwed === true && g.state === "adding"
-        ? [
-            quad(
-              `${kpNs}secondLookOwed`,
-              DataFactory.literal("true", namedNode(xsdBoolean)),
-            ),
-          ]
-        : []),
-      ...[...new Set(g.keepPrivate ?? [])]
-        .sort()
-        .map((i) => quad(`${kpNs}keepPrivate`, namedNode(i))),
+      ...markQuads(quad, g),
     ];
   });
 }
@@ -243,26 +345,47 @@ export async function writeSharingRecord(
   options: {
     kp: string;
     grants: Grant[];
+    /** The group grants; none when not given. */
+    groupGrants?: GroupGrant[];
     basedOn: "none" | { etag: string };
   },
 ): Promise<DocumentWrite> {
   const url = recordUrl(options.kp);
+  const groupGrants = options.groupGrants ?? [];
+  const fragment = /^[A-Za-z0-9-]{1,64}$/;
   for (const g of options.grants) {
     webId(g.person);
     g.agents.forEach((a) => webId(a));
-    if (!isTopicIdentifier(g.topic) || !/^[A-Za-z0-9-]{1,64}$/.test(g.id))
+    if (!isTopicIdentifier(g.topic) || !fragment.test(g.id))
       throw new TypeError("a grant names a topic and a fragment");
   }
+  for (const g of groupGrants)
+    if (
+      !isTopicIdentifier(g.topic) ||
+      !isTopicIdentifier(g.group) ||
+      !fragment.test(g.id)
+    )
+      throw new TypeError(
+        "a group grant names a topic, a group and a fragment",
+      );
   if (!unique(options.grants))
     throw new TypeError("one grant per topic and contact");
-  const body = await serialise(recordQuads(url, options.grants), url);
+  if (!uniqueGroups(groupGrants))
+    throw new TypeError("one grant per topic and group");
+  const ids = [...options.grants, ...groupGrants].map((g) => g.id);
+  if (new Set(ids).size !== ids.length)
+    throw new TypeError("one fragment per grant");
+  const body = await serialise(
+    [...recordQuads(url, options.grants), ...groupQuads(url, groupGrants)],
+    url,
+  );
   const done = await conditionalWrite(fetchFn, url, body, options.basedOn);
   if (done !== null) return done;
   const back = await read(fetchFn, url, { accept: turtleType });
   if (back.status !== "ok") return { status: "not-confirmed" };
-  const grants = parseRecord(back.body, url);
+  const found = parseRecord(back.body, url);
   const expected = parseRecord(body, url);
-  return grants !== null && JSON.stringify(grants) === JSON.stringify(expected)
+  return found !== null && JSON.stringify(found) === JSON.stringify(expected)
     ? { status: "written" }
     : { status: "not-confirmed" };
 }
@@ -283,36 +406,21 @@ export type SharedTopicsRead =
   | Refusal;
 
 function parseList(turtle: string, url: string): SharedEntry[] | null {
-  // The memory server's reading of the list decides what is valid.
-  const valid = parseSharedTopics(turtle, url);
-  if (valid.status !== "ok") return null;
-  const quads = parse(turtle, url) ?? [];
-  const entries: SharedEntry[] = [];
-  for (const topic of [...new Set(valid.topics)].sort()) {
-    const own = quads.filter((q) => q.subject.value === `${url}#${topic}`);
-    const groups = own
-      .filter((q) => q.predicate.value === `${kpNs}readingGroupName`)
-      .map((q) => q.object.value)
-      .sort();
-    const counts = own.filter(
-      (q) => q.predicate.value === `${kpNs}individualReaders`,
-    );
-    const [count] = counts;
-    if (
-      counts.length > 1 ||
-      (count !== undefined &&
-        (count.object.termType !== "Literal" ||
-          count.object.datatype.value !== xsdInteger ||
-          !/^(0|[1-9][0-9]*)$/.test(count.object.value)))
-    )
-      return null;
-    entries.push({
-      topic,
-      groups,
-      individual: count === undefined ? null : Number(count.object.value),
-    });
-  }
-  return entries;
+  // The memory server's reading of the list decides what is valid; an
+  // entry not in its form reads as "readers not known" for its own topic
+  // (specification 1.2).
+  const entries = sharedEntries(turtle, url);
+  if (entries === null) return null;
+  return [...entries.keys()].sort().map((topic) => {
+    const entry = entries.get(topic) ?? null;
+    return entry === null
+      ? { topic, groups: [], individual: null }
+      : {
+          topic,
+          groups: [...entry.groups].sort(),
+          individual: entry.individual,
+        };
+  });
 }
 
 /** Reads the list of shared topics, signed in as the owner. */
@@ -339,7 +447,9 @@ function listQuads(url: string, entries: SharedEntry[]): Quad[] {
         namedNode(`${kpNs}sharedTopic`),
         DataFactory.literal(e.topic),
       ),
-      ...[...e.groups]
+      // An entry whose readers are not known names no group either: a
+      // name without a count is not in the form (specification 1.2).
+      ...(e.individual === null ? [] : [...new Set(e.groups)])
         .sort()
         .map((g) =>
           DataFactory.quad(
@@ -375,9 +485,12 @@ export async function writeSharedTopicsList(
     if (
       !isTopicIdentifier(e.topic) ||
       (e.individual !== null &&
-        (!Number.isInteger(e.individual) || e.individual < 0))
+        (!Number.isInteger(e.individual) || e.individual < 0)) ||
+      !e.groups.every(isGroupName)
     )
-      throw new TypeError("an entry names a topic and a count of 0 or more");
+      throw new TypeError(
+        "an entry names a topic, a count of 0 or more and stored group names",
+      );
   if (
     new Set(options.entries.map((e) => e.topic)).size !== options.entries.length
   )

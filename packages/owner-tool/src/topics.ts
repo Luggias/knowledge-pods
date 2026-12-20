@@ -16,11 +16,16 @@ import {
 } from "@knowledge-pods/core";
 import { DataFactory, Parser, Writer, type Quad } from "n3";
 import {
+  aclState,
+  changeDirectory,
   dropSharedEntry,
   enterRenamedEntry,
   removeTopicGrants,
+  updateBoth,
 } from "./share.js";
-import { readSharingRecord } from "./sharing.js";
+import { readAddressBook } from "./contacts.js";
+import { listGroups } from "./groups.js";
+import { newGrantId, readSharingRecord } from "./sharing.js";
 import { readTopicAcl } from "./topic-acl.js";
 import { stopped, type ShareStop } from "./stops.js";
 
@@ -331,14 +336,17 @@ export type RenameResult =
   | { status: "renamed" }
   | { status: "topic-unknown" }
   | { status: "topic-exists" }
-  | { status: "rename-has-grants" }
+  | { status: "rename-grant-unfinished" }
   /** Stopped after the rename was recorded: completed on the next run. */
   | { status: "half-way"; stop: ShareStop }
   | ShareStop;
 
 /**
  * `kp topic rename <from> <to>` (ADR-0041; specification 1.5). A topic
- * with a grant in the sharing record is refused until task 5.6. Step 1
+ * with a grant that is not `granted`, or that owes the second look or
+ * holds keep private answers (ADR-0077), is refused until that grant is
+ * completed, cancelled or removed; the grants follow the rename (#139,
+ * ADR-0078). Step 1
  * records the rename as pending on the old topic, with the new name
  * entered in the same write (ADR-0024); the rest is `completeRename`.
  * A rename of `from` to `to` that is pending already is completed.
@@ -366,8 +374,17 @@ export async function renameTopic(
       return stopped("record", { status: "record-invalid" });
     if (record.status !== "ok" && record.status !== "none")
       return stopped("record", record);
-    if (record.status === "ok" && record.grants.some((g) => g.topic === from))
-      return { status: "rename-has-grants" };
+    if (
+      record.status === "ok" &&
+      [...record.grants, ...record.groupGrants].some(
+        (g) =>
+          g.topic === from &&
+          (g.state !== "granted" ||
+            g.secondLookOwed === true ||
+            (g.keepPrivate?.length ?? 0) > 0),
+      )
+    )
+      return { status: "rename-grant-unfinished" };
     // privacy.md is checked before anything is written, so that an
     // invalid file cannot stop the rename half-way.
     const privacy = await readAlwaysAsk(
@@ -436,8 +453,12 @@ async function completeRename(
     return "status" in listed ? listed : listed.topics.map((t) => t.identifier);
   };
 
-  // 1. The entry in the list of shared topics, and always_ask: the new
-  // identifier enters while the old is still there (ADR-0024).
+  // 1. The grants of the old topic, copied to the new name in one write
+  // of the record, read back (#139, ADR-0078); then the entry in the
+  // list of shared topics, and always_ask: the new identifier enters
+  // while the old is still there (ADR-0024).
+  const grantsCopied = await copyGrants(fetchFn, kp, from, to);
+  if (grantsCopied !== null) return grantsCopied;
   const entry = await enterRenamedEntry(fetchFn, options);
   if (entry !== null) return entry;
   const topics = await ids();
@@ -488,8 +509,10 @@ async function completeRename(
   const privateStop = await rewritePrivate(fetchFn, kp, from, to);
   if (privateStop !== null) return privateStop;
 
-  // 5. The grant directories name no topic without a grant, and a topic
-  // with one is refused before step 1 (until task 5.6).
+  // 5. The grant directories: every agent the new container's ACL
+  // grants lists it in place of the old one.
+  const dirs = await moveDirectories(fetchFn, options);
+  if (dirs !== null) return dirs;
 
   // 6. The copied members, then the old container with its ACL.
   if (oldThere) {
@@ -502,6 +525,13 @@ async function completeRename(
     if (gone.status !== "deleted" && gone.status !== "not-found")
       return stopped("delete", gone);
   }
+
+  // The old name's grants leave the record, its container and ACL gone.
+  const left = await updateBoth(fetchFn, kp, "record", (r) => ({
+    grants: r.grants.filter((g) => g.topic !== from),
+    groupGrants: r.groupGrants.filter((g) => g.topic !== from),
+  }));
+  if ("status" in left) return left;
 
   // 7. The old name leaves always_ask, then the topic list with the
   // pending record, then the list of shared topics.
@@ -523,6 +553,112 @@ async function completeRename(
     if (stop !== null) return stop;
   }
   return dropSharedEntry(fetchFn, kp, from);
+}
+
+// Every grant of `from`, with its state and agents, copied to `to` in
+// one write of the record; nothing once `to` has grants, or once the
+// old name's grants have left.
+async function copyGrants(
+  fetchFn: typeof fetch,
+  kp: string,
+  from: string,
+  to: string,
+): Promise<ShareStop | null> {
+  const record = await readSharingRecord(fetchFn, kp);
+  if (record.status === "none") return null;
+  if (record.status === "invalid")
+    return stopped("record", { status: "record-invalid" });
+  if (record.status !== "ok") return stopped("record", record);
+  const all = [...record.grants, ...record.groupGrants];
+  if (!all.some((g) => g.topic === from) || all.some((g) => g.topic === to))
+    return null;
+  const done = await updateBoth(fetchFn, kp, "record", (r) =>
+    [...r.grants, ...r.groupGrants].some((g) => g.topic === to)
+      ? r
+      : {
+          grants: [
+            ...r.grants,
+            ...r.grants
+              .filter((g) => g.topic === from)
+              .map((g) => ({ ...g, id: newGrantId(), topic: to })),
+          ],
+          groupGrants: [
+            ...r.groupGrants,
+            ...r.groupGrants
+              .filter((g) => g.topic === from)
+              .map((g) => ({ ...g, id: newGrantId(), topic: to })),
+          ],
+        },
+  );
+  return "status" in done ? done : null;
+}
+
+// Step 5: each agent the new container's ACL grants, other than the
+// owner's, gets the new container in its grant directory and loses the
+// old one; the person comes from the grants, the address book or the
+// group documents.
+async function moveDirectories(
+  fetchFn: typeof fetch,
+  options: { kp: string; owner: string; from: string; to: string },
+): Promise<ShareStop | null> {
+  const { kp, owner, from, to } = options;
+  const acl = await aclState(fetchFn, {
+    kp,
+    owner,
+    topic: to,
+    contact: { person: owner, agents: [] },
+  });
+  if ("status" in acl) return acl;
+  // A read that is refused stops the rename half-way, so that the next
+  // run moves the directories it could not.
+  const actsFor: Record<string, string> = {};
+  const book = await readAddressBook(fetchFn, kp);
+  if (
+    book.status !== "ok" &&
+    book.status !== "none" &&
+    book.status !== "invalid"
+  )
+    return stopped("contacts", book);
+  if (book.status === "ok")
+    for (const c of book.contacts)
+      if (c.defaultAgent !== null) actsFor[c.defaultAgent] = c.person;
+  const groups = await listGroups(fetchFn, kp);
+  if (groups.status !== "ok") return stopped("groups", groups);
+  for (const g of groups.groups)
+    if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
+    else if (g.problem === "unreadable")
+      return stopped("groups", { status: "group-unreadable" });
+  const record = await readSharingRecord(fetchFn, kp);
+  if (
+    record.status !== "ok" &&
+    record.status !== "none" &&
+    record.status !== "invalid"
+  )
+    return stopped("record", record);
+  if (record.status === "ok")
+    for (const g of record.grants)
+      if (g.topic === to) for (const a of g.agents) actsFor[a] = g.person;
+  for (const agent of acl.others) {
+    const person = actsFor[agent];
+    if (person === undefined) continue;
+    const added = await changeDirectory(
+      fetchFn,
+      { kp, owner, topic: to },
+      agent,
+      person,
+      true,
+    );
+    if (added !== null) return added;
+    const gone = await changeDirectory(
+      fetchFn,
+      { kp, owner, topic: from },
+      agent,
+      person,
+      false,
+    );
+    if (gone !== null) return gone;
+  }
+  return null;
 }
 
 // A JSON-LD document whose `topic` is `from`, with `to` in its place;
