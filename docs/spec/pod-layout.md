@@ -687,8 +687,9 @@ owner's agents read from. The memory server reads it on every
 - **Confirmed** (Lukas and Amelia, 2026-11-24): the preferences
   document in Turtle with the four `kp:recall...` terms above, as for
   every document but `privacy.md`.
-- **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
-  after the prototype (#36).
+- The layout of a Project Pod and of an organisation Pod (stage 2 of
+  ADR-0001, ADR-0079) is in the specification of the Project Pod
+  (`project-pod.md`), with its own open points.
 - Setting up a Pod in this layout is done by the owner tool, which
   writes every ACL (ADR-0009): the app folder, `memory/`, `settings/`,
   `agents/` and their ACLs, the default topics, an empty list of

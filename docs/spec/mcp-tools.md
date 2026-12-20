@@ -186,7 +186,8 @@ Input:
 | `content` | string, 1 to 8000 characters, at least one of them not a space | yes | What to remember, in natural language; may hold several facts (ADR-0013) |
 
 In the prototype there is no `target`; it comes with the Project Pod
-(stage 2 of ADR-0001, ADR-0013).
+(stage 2 of ADR-0001, ADR-0013), specified in the specification of the
+Project Pod (`project-pod.md`, "Writing into a Project Pod").
 
 Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
 
