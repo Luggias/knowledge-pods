@@ -3,7 +3,7 @@
 // logout with the credentials in the keychain, and kp init. Run against
 // the local Solid server with the member's test account (test/seed.json);
 // the keychain is a test double, as CI has none.
-import { expect, inject, test } from "vitest";
+import { expect, inject, test, vi } from "vitest";
 import { freePort } from "../../../test/free-port.js";
 import { fakeMemoryServer } from "../../../test/fake-memory-server.js";
 import { localServer } from "../../../test/local-server.js";
@@ -29,6 +29,12 @@ import {
   type Keychain,
 } from "@knowledge-pods/signin";
 import { run, type Deps } from "./program.js";
+
+// Each test chains several owner-tool runs against the Solid server, and
+// every run first completes what is pending (some 70 requests each); the
+// CI runner takes up to six times as long as a laptop, so these tests get
+// 60 s instead of the 20 s every file has by default.
+vi.setConfig({ testTimeout: 60_000 });
 
 const base = inject("solidServerUrl");
 const { member, reader } = inject("solidAccounts");

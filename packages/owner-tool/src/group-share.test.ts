@@ -9,7 +9,7 @@ import {
   readGrantDirectory,
   readersLine,
 } from "@knowledge-pods/core";
-import { afterAll, beforeAll, expect, inject, test } from "vitest";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import { accountLogin, accountLogout } from "./account.js";
 import { enterAgent } from "./agent.js";
@@ -37,6 +37,12 @@ import { completePendingRenames, removeTopic, renameTopic } from "./topics.js";
 import { setUpPod } from "./pod-setup.js";
 import { shareAdd, shareRemove } from "./share.js";
 import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+
+// Each test chains several owner-tool runs against the Solid server, and
+// every run first completes what is pending (some 70 requests each); the
+// CI runner takes up to six times as long as a laptop, so these tests get
+// 60 s instead of the 20 s every file has by default.
+vi.setConfig({ testTimeout: 60_000 });
 
 const base = inject("solidServerUrl");
 const accounts = inject("solidAccounts");
