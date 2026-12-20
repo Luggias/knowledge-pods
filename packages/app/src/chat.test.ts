@@ -952,7 +952,7 @@ describe("a question the memory server gives up on (task 3.4)", () => {
     },
   };
 
-  it("cancels the question, and a later answer finds none", async () => {
+  it("cancels the question, takes it off the page, and a later answer finds none", async () => {
     const questions = new Questions();
     const page = new AbortController();
     const sent: string[] = [];
@@ -967,6 +967,23 @@ describe("a question the memory server gives up on (task 3.4)", () => {
 
     await expect(asked).resolves.toEqual({ action: "cancel" });
     expect(questions.answer(id, { action: "decline" })).toBe(false);
+    // The page hears of it, by the question's id.
+    expect(sent).toEqual([`question:${id}`, `question-gone:${id}`]);
+  });
+
+  it("sends no question-gone when the page itself went away", async () => {
+    const questions = new Questions();
+    const page = new AbortController();
+    const sent: string[] = [];
+    questions.attach((event) => {
+      sent.push(event);
+    }, page.signal);
+    const asked = questions.ask(form, new AbortController().signal);
+
+    page.abort();
+
+    await expect(asked).resolves.toEqual({ action: "cancel" });
+    expect(sent).toEqual(["question"]);
   });
 
   it("hears of it from the memory server's cancel of the elicitation request", async () => {
@@ -1063,6 +1080,15 @@ describe("a question still open when its call ends (task 3.4)", () => {
 
     expect(seen).toEqual([null, { action: "cancel" }]);
     const id = events.find((e) => e.event === "question")?.data.id;
+    // Taken off the page before the call's result is shown.
+    expect(events.map((e) => e.event)).toEqual([
+      "question",
+      "question-gone",
+      "tool",
+      "reply",
+      "done",
+    ]);
+    expect(events[1]?.data).toEqual({ id });
     const late = await started.answer(id, { action: "decline" });
     expect(late.status).toBe(409);
     expect(await late.json()).toMatchObject({

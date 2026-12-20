@@ -512,3 +512,44 @@ test("the memory server's question appears in the chat, and the answer adopts th
   }
   await page.close();
 });
+
+test("a question the memory server gave up on is taken off the page (task 3.4)", async () => {
+  const owners = await app(owner, []);
+  running.push(owners);
+  const page = await browser.newPage();
+  // The chat's stream as the app sends it when the memory server gives
+  // its question up: the card comes, then goes.
+  const event = (name: string, data: unknown) =>
+    `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: [
+        event("question", {
+          id: "q1",
+          message: "Your agent wants to store 1 item(s) ...",
+          schema: {
+            type: "object",
+            properties: {
+              item1: { type: "string", enum: ["release", "keep private"] },
+            },
+            required: ["item1"],
+          },
+        }),
+        event("question-gone", { id: "q1" }),
+        event("reply", { text: "Kept for the Review view." }),
+        event("done", {}),
+      ].join(""),
+    }),
+  );
+  await page.goto(owners.server.url);
+  const field = page.getByRole("textbox", { name: "Message" });
+  await field.fill("Remember the deploy time.");
+  await field.press("Enter");
+
+  await poll(() =>
+    page.locator(".msg.theirs .bubble").last().textContent(),
+  ).toBe("Kept for the Review view.");
+  expect(await page.getByRole("group", { name: "Question" }).count()).toBe(0);
+  await page.close();
+});

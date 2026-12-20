@@ -411,7 +411,11 @@ async function askModel(
 /** Questions of the memory server, waiting for the page's answer. */
 export class Questions {
   private current: { send: Send; signal: AbortSignal } | null = null;
-  private readonly pending = new Map<string, (r: ElicitResult) => void>();
+  /** Each waiting question's end: an answer, or given up (`null`). */
+  private readonly pending = new Map<
+    string,
+    (r: ElicitResult | null) => void
+  >();
 
   /** The chat whose page gets the questions; one at a time. */
   attach(send: Send, signal: AbortSignal): boolean {
@@ -428,7 +432,9 @@ export class Questions {
    * A question for the page; cancelled when the page goes away, or when
    * the memory server gives it up (`gaveUp`, from its cancel of the
    * elicitation request; specification of the app, "The chat"), after
-   * which an answer to it finds none (`question-gone`).
+   * which an answer to it finds none (`question-gone`). A question given
+   * up is taken off the page with a `question-gone` event; one whose
+   * page went away has nobody to tell.
    */
   ask(question: Question, gaveUp?: AbortSignal): Promise<ElicitResult> {
     const current = this.current;
@@ -443,15 +449,19 @@ export class Questions {
     const id = randomUUID();
     current.send("question", { id, message: question.message, schema });
     return new Promise((resolve) => {
-      const done = (result: ElicitResult) => {
-        this.pending.delete(id);
-        resolve(result);
+      const done = (result: ElicitResult | null) => {
+        if (!this.pending.delete(id)) return;
+        if (result === null && !current.signal.aborted)
+          current.send("question-gone", { id });
+        resolve(result ?? { action: "cancel" });
       };
       this.pending.set(id, done);
-      for (const signal of [current.signal, gaveUp])
-        signal?.addEventListener("abort", () => done({ action: "cancel" }), {
-          once: true,
-        });
+      current.signal.addEventListener(
+        "abort",
+        () => done({ action: "cancel" }),
+        { once: true },
+      );
+      gaveUp?.addEventListener("abort", () => done(null), { once: true });
     });
   }
 
@@ -462,7 +472,7 @@ export class Questions {
    * request with id 0 (`if (!requestId) return` in its protocol).
    */
   callEnded(): void {
-    for (const done of [...this.pending.values()]) done({ action: "cancel" });
+    for (const done of [...this.pending.values()]) done(null);
   }
 
   /** The page's answer to question `id`; false if none waits. */
