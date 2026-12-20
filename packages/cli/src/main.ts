@@ -9,9 +9,16 @@ import {
   writeCredentialsFile,
 } from "@knowledge-pods/signin";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ReadStream } from "node:tty";
 import { run } from "./program.js";
 import {
   fromTerminal,
@@ -64,7 +71,31 @@ function editText(text: string): Promise<string | null> {
 
 let piped: ((question: string) => Promise<string>) | null = null;
 
+// A text given as `-` (kp remember) is read from standard input to its
+// end; the answers to the memory server's question then come from the
+// terminal itself, and without one the question is broken off, so the
+// items wait (specification 1.5).
+let inputRead = false;
+// In an object, so that the end of the program sees what `ask` opened.
+const opened: { terminal?: ReadStream } = {};
+
+async function readInput(): Promise<string> {
+  inputRead = true;
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin)
+    chunks.push(Buffer.from(chunk as Buffer));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 function ask(question: string, hidden: boolean): Promise<string> {
+  if (inputRead) {
+    try {
+      opened.terminal ??= new ReadStream(openSync("/dev/tty", "r"));
+    } catch {
+      return Promise.reject(new Error(`No terminal for: ${question.trim()}`));
+    }
+    return fromTerminal(opened.terminal, process.stderr, question, hidden);
+  }
   if (process.stdin.isTTY)
     return fromTerminal(process.stdin, process.stderr, question, hidden);
   piped ??= lineReader(process.stdin);
@@ -103,6 +134,7 @@ process.exitCode = await run(process.argv.slice(2), {
   },
   writeCredentials: writeCredentialsFile,
   signInAgent: signIn,
+  readInput,
   openUrl,
   editText,
   untilStopped: () =>
@@ -114,3 +146,4 @@ process.exitCode = await run(process.argv.slice(2), {
 // Standard input may stay open in a script; once the command is done no
 // answer is needed, and an open stream would keep the process alive.
 process.stdin.destroy();
+opened.terminal?.destroy();

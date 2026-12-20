@@ -5,7 +5,10 @@
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import {
+  ElicitResultSchema,
+  type ElicitResult,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
 export interface FakeMemoryServer {
@@ -137,4 +140,110 @@ export function scriptedModel(script: Scripted[]): {
     );
   };
   return { fetch: fetchFn, requests };
+}
+
+/** What the memory server for the commands of the command line saw. */
+export interface MemoryCalls {
+  /** Each call, with its arguments. */
+  calls: { name: string; args: Record<string, unknown> }[];
+  /** The answer each question got; none when the client declared no elicitation. */
+  answers: unknown[];
+  /** Whether the client declared elicitation in form mode. */
+  elicitation: boolean[];
+  transport: () => Transport;
+}
+
+/**
+ * A memory server for `kp remember`, `kp recall` and `kp promote`: the
+ * three tools over MCP in memory. `remember` asks one question with two
+ * items when the client declared elicitation, as the memory server does
+ * for held items (task 3.4), and gives it up after `giveUpMs`; a content
+ * "fail" gets a tool error, as the memory server reports one.
+ */
+export function memoryCallsServer(giveUpMs = 60_000): MemoryCalls {
+  const calls: MemoryCalls["calls"] = [];
+  const answers: unknown[] = [];
+  const elicitation: boolean[] = [];
+  const transport = () => {
+    const [client, server] = InMemoryTransport.createLinkedPair();
+    const mcp = new McpServer({ name: "fake-memory", version: "0" });
+    for (const name of ["remember", "recall", "promote"])
+      mcp.registerTool(
+        name,
+        {
+          inputSchema: {
+            content: z.string().optional(),
+            query: z.string().optional(),
+            topics: z.array(z.string()).optional(),
+            limit: z.number().optional(),
+            item: z.string().optional(),
+            target: z.string().optional(),
+          },
+        },
+        async (args, extra) => {
+          calls.push({ name, args });
+          if (args.content === "fail")
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: "secret-found: The text holds a password.",
+                },
+              ],
+              isError: true,
+            };
+          if (name === "remember") {
+            const form =
+              mcp.server.getClientCapabilities()?.elicitation !== undefined;
+            elicitation.push(form);
+            if (form) {
+              const answer = await mcp.server
+                .request(
+                  {
+                    method: "elicitation/create",
+                    params: {
+                      mode: "form",
+                      message:
+                        "Your agent wants to store 2 item(s) that others could read.\nitem1: work: shared, readers not known\nitem2: hobbies: no readers on the list of shared topics; becomes a rule for your agents",
+                      requestedSchema: {
+                        type: "object",
+                        properties: {
+                          item1: {
+                            type: "string",
+                            enum: ["release", "keep private"],
+                            title: "Deploys run at 02:00.",
+                          },
+                          item2: {
+                            type: "string",
+                            enum: ["adopt as rule", "keep private"],
+                            title: "Always name the sources.",
+                          },
+                        },
+                        required: ["item1", "item2"],
+                      },
+                    },
+                  },
+                  ElicitResultSchema,
+                  { timeout: giveUpMs, relatedRequestId: extra.requestId },
+                )
+                .catch(() => ({ action: "gave-up" }));
+              answers.push(answer);
+            }
+            return {
+              content: [
+                { type: "text", text: `Stored: "${String(args.content)}"` },
+              ],
+              structuredContent: { facts: [], asked: form },
+            };
+          }
+          return {
+            content: [{ type: "text", text: `${name} done` }],
+            structuredContent: { called: name },
+          };
+        },
+      );
+    void mcp.connect(server);
+    return client;
+  };
+  return { calls, answers, elicitation, transport };
 }
