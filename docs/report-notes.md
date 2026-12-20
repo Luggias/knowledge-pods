@@ -1234,7 +1234,7 @@ levels, worked out in ADR-0006:
   shares with a group learns its members; the creator's credentials
   give a power the other owners lack (ADR-0079 to ADR-0081).
 - The memory commands go through the memory server (ADR-0083,
-  proposed, #91): on 2026-12-20 Lukas chose that `kp remember`,
+  accepted by Lukas on 2026-12-21, #91): on 2026-12-20 Lukas chose that `kp remember`,
   `kp recall` and `kp promote` start the memory server as `kp app`
   does, rather than call the library `memory` and move the memory
   server's result text into it, so that a harness, the app and the

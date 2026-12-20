@@ -8,9 +8,9 @@ read_when:
 
 # 0083. The memory commands reach memory through the memory server
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-21
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #91
 
 ## Context and problem statement

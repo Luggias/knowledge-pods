@@ -8,7 +8,7 @@ read_when:
 
 # 0062. The app has a chat that reaches memory through MCP
 
-- Status: accepted
+- Status: accepted, amended by ADR-0083
 - Date: 2026-12-05
 - Deciders: Lukas Kapferer
 - Issue: #149
@@ -207,7 +207,8 @@ rules on dependencies:
   declares `memory-server` as a dependency for that executable only.
 - `cli` depends on `app`, to start it (`kp app`); `app` never depends
   on `cli`. It is the one place where an entry package depends on
-  another.
+  another. (Amended by ADR-0083: `cli` also uses `app` to reach the
+  memory server for the memory commands.)
 - The sequence of an owner command (the comparison of ADR-0009 first,
   a decision needed, the result and its errors) lives in `owner-tool`,
   so that `cli` and `app` run the same steps and neither has logic of
@@ -456,3 +457,5 @@ after the prototype. Every other rule of ADR-0028 stays in force.
 - ADR-0017 (retrieval; a wrong topic finds nothing), ADR-0071 (the
   chat context, narrowing on the server); specification 1.4 (`recall`).
 - Issue #149; #26 (harness support for elicitation); task 3.4 (#91).
+- Amended by ADR-0083 (`cli` also uses `app` to reach the memory
+  server for the memory commands).
