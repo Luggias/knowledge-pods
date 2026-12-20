@@ -79,7 +79,11 @@ form is refused (`project-address-invalid`, `org-address-invalid`).
 
 **Assumption** (agent, for a maintainer to confirm): the flag names
 `--project` and `--org`, and that every Project Pod command names the
-Project Pod on each call. How the owner tool finds the Project Pods its
+Project Pod on each call; the names and flags of every command in this
+document (`kp project show`, `sync`, `owner`, `member`, `group`, `kp
+org group`, `kp share add --org-group`), `--keep-as` and the default
+that a removed owner keeps no level; and the error codes of "Errors"
+that specification 1.5 does not have. How the owner tool finds the Project Pods its
 person owns on a run without such a flag is open (#283).
 
 ## Layout of a Project Pod
@@ -108,7 +112,10 @@ person owns on a run without such a flag is open (#283).
   Project Pod, and whether it has a topic list (#289, point 2).
   Until then the layout names `<kp>memory/<topic>/` and the rules of a
   topic identifier (specification 1.2, "Names") and nothing about how
-  a topic comes to be.
+  a topic comes to be. Under the ACLs below no owner holds `acl:Append`
+  or `acl:Write` on `<kp>memory/`, so only the Project Pod's own account
+  could create a memory container until #289 points 2 and 4 are
+  decided; the tests of the plan set memory containers up by hand.
 - **Open point:** how a member's memory server learns that a Project
   Pod exists and which memory containers it has (#289, point 1). No
   member but an owner can list `<kp>memory/` under the ACLs below.
@@ -234,7 +241,13 @@ blocks (ADR-0079, "Shared groups").
   `acl:agent` (specification 1.2).
 - `rdfs:seeAlso` names a group document of this Project Pod
   (`<kp>groups/<group>.ttl#group`) or of an organisation Pod, and
-  nothing else (ADR-0079). **Assumption** (agent, for a maintainer to
+  nothing else (ADR-0079). The owner tool refuses, with
+  `group-not-shared`, a group document that lies inside the person's
+  own Pod: a personal group is readable by its owner only (ADR-0003).
+  **Open point:** how the owner tool recognises that a document lies in
+  an organisation Pod, and not in a personal Pod of someone else or in
+  another Project Pod (#289, point 16). Until then `join` and
+  `--org-group` with a group of an organisation Pod are not built. **Assumption** (agent, for a maintainer to
   confirm): a block naming another address is a change made by hand;
   the owner tool reports it and writes no member into it.
 - Every ACL write is conditional on the version read (`If-Match`) and
@@ -345,11 +358,12 @@ group's owners granted them the same (ADR-0080).
 - An organisation Pod holds shared groups and no memory (ADR-0079).
 - The root ACL, `<org>.acl`, has, next to the server's block, one
   block `#owners` with the own WebID of every owner of the organisation
-  Pod, `acl:Read`, `acl:Write`, `acl:Control`,
-  `acl:accessTo` and `acl:default`. Its owners are people; there are
-  one or more, and the last cannot leave: the owner tool removes one
-  only by a write of the root ACL conditional on the version in which it
-  counted more than one, as for a Project Pod.
+  Pod. Its owners are people; there are one or more, and the last
+  cannot leave (ADR-0079). **Assumption** (agent, for a maintainer to
+  confirm): the block grants `acl:Read`, `acl:Write` and `acl:Control`
+  with `acl:accessTo` and `acl:default`, and the owner tool removes an
+  owner only by a write of the root ACL conditional on the version in
+  which it counted more than one, as ADR-0079 says for a Project Pod.
 - **Open point:** who creates an organisation Pod and who holds its
   account's credentials (ADR-0081; #289, point 13). Until then this
   document specifies no command that creates one; a test sets one up
@@ -371,6 +385,8 @@ group's owners granted them the same (ADR-0080).
    (`controls.account.pod`); the server makes the Pod and its WebID
    (ADR-0001).
 4. Create client credentials for the Pod's WebID, sign in with them,
+   create the containers `<kp>`, `<kp>memory/` and `<kp>groups/`
+   (`PUT`, each before its ACL, as `kp init` does for a personal Pod),
    and write, in this order, each read back: the root ACL with the
    creator's own WebID in `#owners`, conditional on the version the
    server wrote (`If-Match`); then `<kp>.acl`, `<kp>memory/.acl` and
@@ -410,7 +426,7 @@ a Project Pod" before it changes anything; step 5 is the run's own
 | Command | Does |
 |---|---|
 | `kp project show --project <url>` | Owners, individual members with their levels, groups with their levels and members, and every addition through a group not in effect yet; for owners only, since only they read the ACLs (whether members may read the member list: #289, point 6) |
-| `kp project owner add <webid> --project <url> (--every-role \| --role <agent>)` | Makes a person an owner: their own WebID into `#owners` of the root ACL first, then of `<kp>.acl`, `<kp>memory/.acl`, `<kp>groups/.acl` and every memory container and group document ACL of this Project Pod; their WebIDs into the contributor blocks of every memory container |
+| `kp project owner add <webid> --project <url> (--every-role \| --role <agent>)` | Makes a person an owner: their own WebID into `#owners` of the root ACL first, then of `<kp>.acl`, `<kp>memory/.acl`, `<kp>groups/.acl` and every memory container ACL, and into `#pod-owners` of every group document ACL of this Project Pod; their WebIDs into the contributor blocks of every memory container |
 | `kp project owner remove <webid> --project <url>` | Takes a person's owner level away (below); they keep no level unless `--keep-as contributor\|reader` |
 | `kp project member add <webid> --project <url> --level contributor\|reader (--every-role \| --role <agent>)` | Adds an individual member at that level to every memory container |
 | `kp project member level <webid> --project <url> --level contributor\|reader` | Changes an individual member's level |
@@ -444,9 +460,9 @@ rule rests on conditional writes.
    it, perhaps by removing an owner too, so the count is read again.
 3. Read it back. Only after this write succeeded, rewrite `<kp>.acl`,
    `<kp>memory/.acl`, `<kp>groups/.acl`, every memory container's ACL
-   and every group document ACL of this Project Pod without that WebID
-   in `#owners`, and without its contributor rights unless `--keep-as`
-   keeps them.
+   without that WebID in `#owners`, and every group document ACL of
+   this Project Pod without it in `#pod-owners`, and without its
+   contributor rights unless `--keep-as` keeps them.
 
 So two owners who remove each other at once cannot both succeed, and
 the owner who stays is not taken out of the containers by the removal
@@ -473,7 +489,7 @@ that failed (ADR-0079).
 | Command | Does |
 |---|---|
 | `kp project group add <id> --name <text> --project <url>` | Creates an empty group of the Project Pod: its document with `If-None-Match: *`, then its ACL with `#pod-owners`, each read back |
-| `kp project group member add <id> <webid> --project <url> (--every-role \| --role <agent>)` | Adds a person to the group document, then writes the WebIDs into every block that names the group |
+| `kp project group member add <id> <webid> --project <url> (--every-role \| --role <agent>)` | Adds a person to the group document, then writes the WebIDs into every block that names the group, for a contributor group the read block before the append block |
 | `kp project group member remove <id> <webid> --project <url>` | Takes the person's WebIDs out of every block that names the group first, read back, then out of the group document |
 | `kp project group join <group-url> --project <url> --level contributor\|reader` | Makes a group, of this Project Pod or of an organisation Pod, a member at that level: its blocks into every memory container |
 | `kp project group level <group-url> --project <url> --level contributor\|reader` | Changes a group's level |
@@ -495,7 +511,8 @@ that failed (ADR-0079).
   cannot read is refused with `group-unreadable`. The group's members
   at that moment are additions not in effect until an owner of the
   Project Pod says yes ("The run of a Project Pod"): the command shows
-  them and asks for that yes, one group at a time.
+  them and asks for that yes one addition at a time, as the run and
+  `confirm` do.
 
 ## The run of a Project Pod
 
@@ -512,8 +529,9 @@ order:
    longer lists is taken out of every block of that group, without
    asking, read back (ADR-0009, ADR-0079 Q8). For a group of an
    organisation Pod any owner's run does it.
-4. **Additions.** A WebID the group document lists and no block of the
-   group names is an addition:
+4. **Additions.** A WebID the group document lists that is missing
+   from at least one block of the group (for a contributor group, the
+   read block or the append block) is an addition:
    - in a group of the Project Pod, an addition that stopped: asked
      again before it is written (ADR-0042);
    - in a group of an organisation Pod: shown as an addition not in
@@ -589,8 +607,14 @@ target in a Project Pod (ADR-0013):
 | `target` of `promote` | as above, or a topic identifier of the own Pod (specification 1.4) | An address copies the item into that container |
 
 - The target is never derived from the classification; the caller names
-  it (ADR-0013). An address out of this form is refused with
-  `target-invalid`.
+  it (ADR-0013). An address out of this form, or one that is not a
+  memory container of a Project Pod the member's own configuration
+  names (#289, point 1), is refused with `target-invalid`, so that a
+  misled model cannot name a container on a host of its choosing.
+- **Assumption** (agent, for a maintainer to confirm): the question
+  names the Project Pod by the root address the member's own
+  configuration holds, never by a name read from the target's server
+  (compare #284).
 - Every write into a Project Pod is confirmed by the user (ADR-0014),
   whatever the topic and the rules of ADR-0014 say. The question names
   the Project Pod, not entries of the owner's list (ADR-0044). The
@@ -633,6 +657,10 @@ Which item counts (ADR-0081):
   WebID or an agent whose document names the person in
   `prov:actedOnBehalfOf`, checked both ways as specification 1.3 says.
   An item whose author cannot be found this way has an unknown author.
+  **Assumption** (agent, for a maintainer to confirm; ADR-0081 leaves it
+  open, #10): this mapping through the agent document, also after the
+  author has left; whether it holds when the agent document is gone is
+  part of #10.
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
   effect and both items count. **Assumption** (agent, for a maintainer
@@ -756,6 +784,7 @@ Open points of this part:
 | `project-level-invalid` | A level other than `owner`, `contributor` or `reader` |
 | `project-group-owner` | A group was to be made an owner |
 | `group-unreadable` | The group document of an organisation Pod cannot be read by the person |
+| `group-not-shared` | The group document lies inside the person's own Pod |
 | `group-not-owner`, `org-not-owner` | The person is not an owner of the group, or of the organisation Pod |
 | `group-last-owner` | The command would remove a group's last owner |
 | `group-name-taken`, `group-name-empty`, `group-name-invalid`, `group-exists`, `group-has-topics` | As in specification 1.5, for the groups of the Pod in question |

@@ -41,7 +41,7 @@ group.
 |---|---|---|---|
 | P.1 `kp project create`: the Project Pod's account, the Pod, the root ACL and the ACLs of `<kp>`, `<kp>memory/` and `<kp>groups/` with the creator as first owner, the setup credentials deleted | ADR-0001, ADR-0079, ADR-0081; specification "Creating a Project Pod" | A run against the local Solid server leaves the four ACLs with the creator in `#owners` and no credentials set of the setup; a second run changes nothing; a stop after each step is completed by running it again | Tests pass; the command was run once on the hosted server, or #70 records why not |
 | P.2 Owners and individual members: `kp project show`, `owner add`, `owner remove` with the last owner rule, `member add`, `member level`, `member remove`, with steps 1 to 4 of the run before each (specification "The run of a Project Pod") | ADR-0005, ADR-0006, ADR-0009, ADR-0079; specification "ACLs of a Project Pod", "Owners and members" | Against the Solid server: a contributor's agent creates an item in a memory container and is refused changing one; a reader is refused creating one; an owner with `acl:Control` and no `acl:Write` rewrites every ACL; two owners who remove each other at once, one write gets 412 and one owner stays; the last owner is refused | Tests pass; the two "Not verified" points of the specification on `acl:Append` and `acl:Control` are recorded as verified |
-| P.3 Shared groups of the Project Pod: `kp project group add`, `member add`, `member remove`, `join`, `level`, `leave`, `remove` | ADR-0003, ADR-0079; specification "Shared group documents", "Shared groups of a Project Pod" | A contributor group gets two blocks, a reader group one; an addition writes the group document first, a removal the blocks first, and a stop after each write leaves too few readers, never too many | Tests pass |
+| P.3 Shared groups of the Project Pod: `kp project group add`, `member add`, `member remove`, `remove`, and `join`, `level`, `leave` for this Project Pod's own groups (a group of an organisation Pod is P.12) | ADR-0003, ADR-0079; specification "Shared group documents", "Shared groups of a Project Pod" | A contributor group gets two blocks, a reader group one; an addition writes the group document first, a removal the blocks first, and a stop after each write leaves too few readers, never too many | Tests pass |
 | P.4 The run of a Project Pod: `kp project sync`, step 5 and completing stopped changes | ADR-0009, ADR-0042, ADR-0079; specification "The run of a Project Pod" | A removal from a group document leaves every block on the next run without a question; an addition that stopped is asked again; a missing container ACL is reported and nothing is written into it | Blocked by #289 (points 3 and 5) |
 | P.5 Topics of a Project Pod | ADR-0002, ADR-0079 | | Blocked by #289 (point 2) |
 
@@ -60,13 +60,13 @@ group.
 |---|---|---|---|
 | P.10 Creating an organisation Pod | ADR-0079, ADR-0081 | | Blocked by #289 (point 13) |
 | P.11 Groups of an organisation Pod: `kp org group add`, `owner add` and `remove` with the last group owner, `member add` and `remove`, `grant`, `revoke`, `remove`; a test sets the organisation Pod up by hand | ADR-0006, ADR-0079; specification "Shared group documents", "Groups of an organisation Pod" | Only `#pod-owners`, `#group-owners` and `#readers` read the document, and a fourth person is refused by the Solid server; the last group owner is refused | Tests pass |
-| P.12 A group of an organisation Pod as a member of a Project Pod: `join` with the yes, `confirm`, removals carried over by any owner's run | ADR-0042, ADR-0079; specification "The run of a Project Pod"; P.3, P.4, P.11 | An addition reads nothing before the yes; a removal is gone after the next run of any owner | Blocked by #283 and #289 (points 7, 8 and 9) |
+| P.12 A group of an organisation Pod as a member of a Project Pod: `join` with the yes, `confirm`, removals carried over by any owner's run | ADR-0042, ADR-0079; specification "The run of a Project Pod"; P.3, P.4, P.11 | An addition reads nothing before the yes; a removal is gone after the next run of any owner | Blocked by #283 and #289 (points 7, 8, 9 and 16) |
 
 ### Phase P4: A personal topic and an organisation's group
 
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
-| P.13 `kp share add --org-group`: the block written out from the group document, a review per new member and topic, removals on the next run, a missing ACL leaves the grant `kp:adding` | ADR-0078, ADR-0080; specification "A personal topic shared with a group of an organisation Pod"; tasks 3.4, 5.1, 5.6, P.11 | A new member reads nothing before the owner's review; a removal is gone after the next run; a person reading only through the group is not counted | Blocked by #284 and #139 (a pending member, a removal under way) |
+| P.13 `kp share add --org-group`: the block written out from the group document, a review per new member and topic, removals on the next run, a missing ACL leaves the grant `kp:adding` | ADR-0078, ADR-0080; specification "A personal topic shared with a group of an organisation Pod"; tasks 3.4, 5.1, 5.6, P.11 | A new member reads nothing before the owner's review; a removal is gone after the next run; a person reading only through the group is not counted | Blocked by #284, #139 (a pending member, a removal under way) and #289 (point 16) |
 
 ## Validation
 
@@ -101,8 +101,8 @@ group.
 | Withdrawing (P.8) | The withdrawal link; which tool writes it under which WebID | #10 |
 | Deleting for good (P.9) | Owners' `acl:Write`; the withdrawal link | #289, #10 |
 | Creating an organisation Pod (P.10) | Who creates it and holds its credentials | #289 |
-| An organisation's group in a Project Pod (P.12) | How an owner's tool finds the Project Pods it owns; a no to an addition; an unreadable group document; the addition another owner began | #283, #289 |
-| A personal topic and an organisation's group (P.13) | The name in the question; how a pending member is held; a removal under way versus "no known person" | #284, #139 |
+| An organisation's group in a Project Pod (P.12) | How an owner's tool finds the Project Pods it owns; a no to an addition; an unreadable group document; the addition another owner began; how a group document of an organisation Pod is recognised | #283, #289 |
+| A personal topic and an organisation's group (P.13) | The name in the question; how a pending member is held; a removal under way versus "no known person"; how a group document of an organisation Pod is recognised | #284, #139, #289 |
 
 ## From plan to work
 
