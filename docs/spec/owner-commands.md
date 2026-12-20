@@ -1059,7 +1059,8 @@ the first reader in a terminal, step 2 above (2026-11-29).
 `kp remember <content>`, `kp recall <query> [--topic <id> ...]
 [--limit <n>]`, `kp promote <id> <topic>`, each with `--agent <name>`
 (default `default`). They start the memory server as the agent, as
-`kp app` does, call its tools and print their result: text by default,
+`kp app` does (ADR-0083, proposed), call its tools and print their
+result: text by default,
 the `structuredContent` of specification 1.4 with `--json`. The
 confirmation question of `remember` and `promote` is the memory
 server's elicitation, asked on the terminal instead of in a form, with

@@ -1233,6 +1233,19 @@ levels, worked out in ADR-0006:
   notice if the group's owners withdraw the owner's read grant; whoever
   shares with a group learns its members; the creator's credentials
   give a power the other owners lack (ADR-0079 to ADR-0081).
+- The memory commands go through the memory server (ADR-0083,
+  proposed, #91): on 2026-12-20 Lukas chose that `kp remember`,
+  `kp recall` and `kp promote` start the memory server as `kp app`
+  does, rather than call the library `memory` and move the memory
+  server's result text into it, so that a harness, the app and the
+  command line take one path; the price is a process per command and
+  the memory server's limit of 10 minutes for an answer on the
+  terminal too. The agent review of task 3.4 found that this decision
+  stood only in specification 1.5, while ADR-0062 let `cli` depend on
+  `app` only to start it; ADR-0062 gave no reason for that limit
+  beyond describing the one use of the time, and Lukas chose to amend
+  it rather than add a package for the connection code or keep the
+  finding (2026-12-21).
 
 ## Rejected alternatives worth a sentence
 
