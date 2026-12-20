@@ -77,7 +77,7 @@ query or fragment, no dot segment, percent escape, backslash or empty
 segment, in the normal form, ending with a slash. A root in another
 form is refused (`project-address-invalid`, `org-address-invalid`).
 
-**Assumption** (agent, for a maintainer to confirm): the flag names
+**Confirmed** (Lukas, 2026-12-21; proposed by an agent): the flag names
 `--project` and `--org`, and that every Project Pod command names the
 Project Pod on each call; the names and flags of every command in this
 document (`kp project show`, `sync`, `owner`, `member`, `group`, `kp
@@ -157,12 +157,12 @@ when the Pod was made and one block `#owners`:
   #289, point 4). Until then no ACL of the Project Pod grants owners
   `acl:Write` outside `<kp>groups/`, and nothing in this document
   deletes an item.
-- **Assumption** (agent, for a maintainer to confirm): owners hold
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): owners hold
   `acl:Write` on `<kp>groups/` and its documents, since writing a group
   document is how they manage the Project Pod's shared groups
   (ADR-0079); open point 4 of #289 is read as being about memory
   containers and items.
-- **Assumption** (agent, for a maintainer to confirm): the blocks the
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the blocks the
   Solid server wrote into the root ACL for the Pod's own WebID stay;
   the owner tool only adds and rewrites `#owners`. Recovery by the
   creator rests on that block and on the server's own record of the
@@ -232,7 +232,7 @@ blocks (ADR-0079, "Shared groups").
   `#contributors-append` and not `#owners`, a contributor; in
   `#readers` only, a reader. It identifies a group block by its
   `rdfs:seeAlso`, never by its fragment, as in specification 1.2.
-  **Assumption** (agent, for a maintainer to confirm): the four blocks
+  **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the four blocks
   without `rdfs:seeAlso` are told apart by their fixed fragments
   (`#owners`, `#contributors-read`, `#contributors-append`,
   `#readers`), since `#contributors-read` and `#readers` hold the same
@@ -256,14 +256,13 @@ blocks (ADR-0079, "Shared groups").
   **Open point:** how the owner tool recognises that a document lies in
   an organisation Pod, and not in a personal Pod of someone else or in
   another Project Pod (#289, point 16). Until then `join` and
-  `--org-group` with a group of an organisation Pod are not built. **Assumption** (agent, for a maintainer to
-  confirm): a block naming another address is a change made by hand;
+  `--org-group` with a group of an organisation Pod are not built. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): a block naming another address is a change made by hand;
   the owner tool reports it and writes no member into it.
 - Every ACL write is conditional on the version read (`If-Match`) and
   read back (ADR-0009).
 - Every memory container has an ACL of its own: no container inherits
   the rights of another.
-- **Assumption** (agent, for a maintainer to confirm): the split of
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the split of
   individual members into `#owners`, `#contributors-read`,
   `#contributors-append` and `#readers`, and that an owner's
   contributor rights stand in the contributor blocks.
@@ -294,7 +293,7 @@ or in an organisation Pod; `<group>` is a group identifier
   owners chose when they added the member, as ADR-0006 says (ADR-0079,
   Amended rules).
 - `vcard:fn` is in the stored form of a group name (specification 1.2,
-  "Names"). **Assumption** (agent, for a maintainer to confirm): it is
+  "Names"). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): it is
   unique among the groups of the Pod it lies in, under the comparison
   of specification 1.2, so that the owner tool of that Pod refuses a
   second group of the same name (`group-name-taken`). Names of groups
@@ -302,7 +301,7 @@ or in an organisation Pod; `<group>` is a group identifier
   of them apart is open (ADR-0080; #139, #284).
 - A document out of this form makes the group invalid, with the
   consequences of specification 1.5 ("Invalid groups") in a personal
-  Pod. **Assumption** (agent, for a maintainer to confirm): in a
+  Pod. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): in a
   Project Pod its blocks are left as they are and reported, never
   filled from it.
 
@@ -326,7 +325,7 @@ Its ACL, `<group>.ttl.acl`, `acl:accessTo` the document only:
   (ADR-0079): the owner tool removes a group owner only by a write of
   this ACL conditional on the version in which it counted more than
   one name in `#group-owners`.
-- **Assumption** (agent, for a maintainer to confirm): the owner tool
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the owner tool
   tells `#pod-owners` and `#group-owners` apart by their fragments,
   since both hold the same modes; these two fragments are fixed.
 - A group document is readable by the group's owners, by the owners of
@@ -368,8 +367,7 @@ group's owners granted them the same (ADR-0080).
 - The root ACL, `<org>.acl`, has, next to the server's block, one
   block `#owners` with the own WebID of every owner of the organisation
   Pod. Its owners are people; there are one or more, and the last
-  cannot leave (ADR-0079). **Assumption** (agent, for a maintainer to
-  confirm): the block grants `acl:Read`, `acl:Write` and `acl:Control`
+  cannot leave (ADR-0079). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the block grants `acl:Read`, `acl:Write` and `acl:Control`
   with `acl:accessTo` and `acl:default`. No command of this document
   changes the owners of an organisation Pod; how they are added and
   removed belongs to open point 13 of #289 (below).
@@ -418,7 +416,7 @@ creates another.
 - **Not verified:** that the hosted server of ADR-0021 lets an account
   be created through its account interface (#70); locally Community
   Solid Server 7.3.0 does, as the tests' setup does.
-- **Assumption** (agent, for a maintainer to confirm): the command's
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the command's
   name and flags, the order of step 4, how a stopped run is resumed
   (the paragraph above) and the name of the credentials set.
 - **Open point:** what happens when the creator leaves the team or
@@ -609,7 +607,7 @@ otherwise) or, for the commands that change one group (`owner`,
   next run there: a removal without asking, an addition after the yes
   of that Pod's owner (ADR-0079, ADR-0080).
 - Every write is conditional on the version read and read back.
-- **Assumption** (agent, for a maintainer to confirm): the command
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the command
   names; and that `kp org group remove` does not look for Project Pods
   or personal Pods that still name the group, which it cannot find
   (#283); their runs then report a group document they cannot read.
@@ -629,7 +627,7 @@ target in a Project Pod (ADR-0013):
   memory container of a Project Pod the member's own configuration
   names (#289, point 1), is refused with `target-invalid`, so that a
   misled model cannot name a container on a host of its choosing.
-- **Assumption** (agent, for a maintainer to confirm): the question
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the question
   names the Project Pod by the root address the member's own
   configuration holds, never by a name read from the target's server
   (compare #284).
@@ -645,8 +643,7 @@ target in a Project Pod (ADR-0013):
 - The write is one `POST` to the container with the item's file name
   as `Slug`, the way spike 4 created a resource under `acl:Append`
   (#43); nothing in a Project Pod is overwritten (ADR-0001, ADR-0016).
-  A redirect is not followed (ADR-0048). **Assumption** (agent, for a
-  maintainer to confirm): `POST` with `Slug`, and that a `Location` in
+  A redirect is not followed (ADR-0048). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): `POST` with `Slug`, and that a `Location` in
   the answer other than the address asked for is reported as
   `write-incomplete`, since the identifier names the file (specification
   1.1).
@@ -675,14 +672,13 @@ Which item counts (ADR-0081):
   WebID or an agent whose document names the person in
   `prov:actedOnBehalfOf`, checked both ways as specification 1.3 says.
   An item whose author cannot be found this way has an unknown author.
-  **Assumption** (agent, for a maintainer to confirm; ADR-0081 leaves it
+  **Confirmed** (Lukas, 2026-12-21; proposed by an agent; ADR-0081 leaves it
   open, #10): this mapping through the agent document, also after the
   author has left; whether it holds when the agent document is gone is
   part of #10.
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
-  effect and both items count. **Assumption** (agent, for a maintainer
-  to confirm): an item of an unknown author replaces nothing.
+  effect and both items count. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): an item of an unknown author replaces nothing.
 - **Contradictions.** Two valid items that contradict each other both
   stay and are both returned, each with its author and date; the
   model points out the contradiction (a soft guardrail, ADR-0081).
