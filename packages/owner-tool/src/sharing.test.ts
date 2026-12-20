@@ -13,6 +13,7 @@ import {
   writeSharedTopicsList,
   writeSharingRecord,
   type Grant,
+  type GroupGrant,
 } from "./sharing.js";
 
 const base = inject("solidServerUrl");
@@ -308,4 +309,152 @@ test("a grant whose fragment the owner tool would not write makes the record inv
   expect(await readSharingRecord(owner.fetch, kp)).toEqual({
     status: "invalid",
   });
+});
+
+// Group grants (ADR-0078; specification 1.2, "The sharing record").
+const team: GroupGrant = {
+  id: "g-2",
+  topic: "project-x",
+  group: "team",
+  state: "adding",
+};
+
+test("a group grant is written relative to the record, with no member, and read back beside a contact's", async () => {
+  const kp = await appFolder();
+  expect(
+    await writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [amelia],
+      groupGrants: [
+        team,
+        { ...team, id: "g-3", topic: "food", state: "granted" },
+      ],
+      basedOn: "none",
+    }),
+  ).toEqual({ status: "written" });
+
+  const read = await readSharingRecord(owner.fetch, kp);
+  expect(read.status === "ok" && read.grants).toEqual([amelia]);
+  expect(read.status === "ok" && read.groupGrants).toEqual([
+    team,
+    { ...team, id: "g-3", topic: "food", state: "granted" },
+  ]);
+  const body = await (await owner.fetch(`${kp}owner/sharing.ttl`)).text();
+  expect(body).toContain("groups/team.ttl#group");
+  expect(body).not.toContain("grantedAgent> <groups");
+});
+
+test("a record with group grants only has no contact grant", async () => {
+  const kp = await appFolder();
+  await writeSharingRecord(owner.fetch, {
+    kp,
+    grants: [],
+    groupGrants: [{ ...team, secondLookOwed: true }],
+    basedOn: "none",
+  });
+  const read = await readSharingRecord(owner.fetch, kp);
+  expect(read).toMatchObject({
+    status: "ok",
+    grants: [],
+    groupGrants: [{ ...team, secondLookOwed: true }],
+  });
+});
+
+test.each([
+  [
+    "both a person and a group",
+    (person: string) =>
+      `kp:person <${person}> ; kp:group <groups/team.ttl#group>`,
+  ],
+  [
+    "a group outside owner/groups/",
+    () => "kp:group <../settings/team.ttl#group>",
+  ],
+  [
+    "a group that is no group document's #group",
+    () => "kp:group <groups/team.ttl#me>",
+  ],
+  [
+    "a group with a granted agent",
+    (person: string) =>
+      `kp:group <groups/team.ttl#group> ; kp:grantedAgent <${person}>`,
+  ],
+  ["a group named as text", () => 'kp:group "team"'],
+])("a group grant with %s makes the record invalid", async (_, terms) => {
+  const kp = await appFolder();
+  const put = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+      `<#g-1> a kp:Grant ; kp:topic "food" ; ${terms(accounts.reader.webId)} ; kp:grantState kp:granted .`,
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({
+    status: "invalid",
+  });
+});
+
+test("two grants for one topic and group make the record invalid", async () => {
+  const kp = await appFolder();
+  await expect(
+    writeSharingRecord(owner.fetch, {
+      kp,
+      grants: [],
+      groupGrants: [team, { ...team, id: "g-9" }],
+      basedOn: "none",
+    }),
+  ).rejects.toThrow(TypeError);
+  const put = await owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+      `<#g-1> a kp:Grant ; kp:topic "food" ; kp:group <groups/team.ttl#group> ; kp:grantState kp:granted .`,
+      `<#g-2> a kp:Grant ; kp:topic "food" ; kp:group <groups/team.ttl#group> ; kp:grantState kp:adding .`,
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  expect(await readSharingRecord(owner.fetch, kp)).toEqual({
+    status: "invalid",
+  });
+});
+
+test("the list of shared topics keeps the names of reading groups, and an entry not in its form reads as not known for its topic only", async () => {
+  const kp = await appFolder();
+  const list = await readSharedTopicsList(owner.fetch, kp);
+  if (list.status !== "ok" || list.etag === null) throw new Error("no list");
+  await writeSharedTopicsList(owner.fetch, {
+    kp,
+    entries: [
+      { topic: "project-x", groups: ["Team", "Design"], individual: 1 },
+      { topic: "work", groups: [], individual: 2 },
+    ],
+    basedOn: { etag: list.etag },
+  });
+  const read = await readSharedTopicsList(owner.fetch, kp);
+  expect(read.status === "ok" && read.entries).toEqual([
+    { topic: "project-x", groups: ["Design", "Team"], individual: 1 },
+    { topic: "work", groups: [], individual: 2 },
+  ]);
+
+  // A name without a count is not in the form: that topic's readers are
+  // not known, and the other entry is still read.
+  const put = await owner.fetch(`${kp}settings/shared-topics.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: [
+      "@prefix kp: <https://knowledge-pods.example/vocab#> .",
+      '<> kp:sharedTopic "project-x", "work" .',
+      '<#project-x> kp:readingGroupName "Team" .',
+      "<#work> kp:individualReaders 2 .",
+    ].join("\n"),
+  });
+  await put.body?.cancel();
+  const mixed = await readSharedTopicsList(owner.fetch, kp);
+  expect(mixed.status === "ok" && mixed.entries).toEqual([
+    { topic: "project-x", groups: [], individual: null },
+    { topic: "work", groups: [], individual: 2 },
+  ]);
 });

@@ -61,6 +61,13 @@ import {
 } from "./sharing.js";
 import { stopped } from "./stops.js";
 import {
+  aclOf,
+  compareGroups,
+  type GroupRunDone,
+  type ProfileCheck,
+} from "./group-share.js";
+import { listGroups, membersIn, peopleOf } from "./groups.js";
+import {
   completeStopped,
   contactReads,
   privacyOf,
@@ -70,6 +77,7 @@ import {
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  type ReviewQuestions,
   type SecondLook,
   type ShareStop,
   type StoppedDone,
@@ -166,9 +174,23 @@ export async function placeReady(
 export function checkContactOptions(options: {
   handle?: string;
   confirmDefaultAgent?: string;
-}): { handle?: string; confirmDefaultAgent?: string } {
+  removeOldAgent?: boolean;
+}): {
+  handle?: string;
+  confirmDefaultAgent?: string;
+  removeOldAgent?: boolean;
+} {
   if (options.handle !== undefined && !isHandle(options.handle))
     throw new CommandError("usage", handleRule, 2);
+  if (
+    options.removeOldAgent === true &&
+    options.confirmDefaultAgent !== undefined
+  )
+    throw new CommandError(
+      "usage",
+      "Give --confirm-default-agent to replace the old agent, or --remove-old-agent to remove it, not both.",
+      2,
+    );
   return options;
 }
 
@@ -256,6 +278,14 @@ export interface ContactQuestions {
   pod: (proposed: string | null) => Promise<string | null>;
   /** Whether to enter a Pod that answered 401 or 403, so was not checked. */
   enterUnchecked: (pod: string) => Promise<boolean>;
+  /**
+   * A contact whose profile names another default agent: remove the old
+   * agent (preselected), replace it with the new one, or later.
+   */
+  agentChange?: (
+    handle: string,
+    agent: string,
+  ) => Promise<"remove" | "replace" | "later">;
 }
 
 /** What `kp contact add` does with the source list without a terminal. */
@@ -276,7 +306,7 @@ export interface ContactPodOptions {
 export async function contactAdd(
   ctx: OwnerCommandContext,
   shown: ShownContact,
-  options: { handle?: string } & ContactPodOptions,
+  options: { handle?: string; removeOldAgent?: boolean } & ContactPodOptions,
   ask: ContactQuestions | undefined,
 ): Promise<CommandResult> {
   const result = await addToAddressBook(ctx, shown, options, ask);
@@ -291,7 +321,7 @@ export async function contactAdd(
 async function addToAddressBook(
   ctx: OwnerCommandContext,
   shown: ShownContact,
-  options: { handle?: string },
+  options: { handle?: string; removeOldAgent?: boolean },
   ask: ContactQuestions | undefined,
 ): Promise<CommandResult> {
   const { kp } = ctx;
@@ -317,15 +347,33 @@ async function addToAddressBook(
     return { result: { status: "exists", handle: known.handle }, exit: 0 };
   }
   if (known !== undefined) {
-    // A report, not an error (specification 1.5); replacing or removing
-    // the old agent comes with part 2 of task 4.1.
-    ctx.report(
-      `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it, which comes with a later version of kp contact add.`,
+    // Specification 1.5, "A changed default agent": without a terminal
+    // `--confirm-default-agent` replaces and `--remove-old-agent`
+    // removes; in a terminal the owner chooses, removing preselected.
+    const choice =
+      options.removeOldAgent === true
+        ? "remove"
+        : shown.confirmed === shown.defaultAgent
+          ? "replace"
+          : ask?.agentChange === undefined
+            ? "later"
+            : await ask.agentChange(known.handle, shown.defaultAgent);
+    if (choice === "later") {
+      ctx.report(
+        `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it with kp contact add --confirm-default-agent, or remove the old one with --remove-old-agent.`,
+      );
+      return {
+        result: { status: "default-agent-changed", handle: known.handle },
+        exit: 0,
+      };
+    }
+    await groupRun(ctx, { removal: true });
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    return changeDefaultAgent(
+      ctx,
+      known.handle,
+      choice === "replace" ? shown.defaultAgent : null,
     );
-    return {
-      result: { status: "default-agent-changed", handle: known.handle },
-      exit: 0,
-    };
   }
 
   ctx.report(
@@ -657,6 +705,12 @@ const sharingCodes = new Set([
   "agent-of-another-grant",
   "no-version",
   "removes-owner",
+  "group-unknown",
+  "group-invalid",
+  "default-agent-changed",
+  "contact-profile-unreadable",
+  "contact-unknown",
+  "readers-not-known",
 ]);
 
 // The messages of the Errors table (specification 1.5) for the stops of
@@ -698,6 +752,14 @@ const stopMessages: Record<string, string> = {
     "A document came without a version, so nothing was changed on it; run the command again.",
   "removes-owner":
     "The change would take you out of the topic's ACL, and then nobody could change it again; nothing is written.",
+  "group-unknown": "No such group. Create it with kp group add.",
+  "group-invalid":
+    'The group is not valid; topics it reads show "shared, readers not known" and it gets nothing new until it is put right. See kp group list.',
+  "default-agent-changed":
+    "A member's profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.",
+  "contact-profile-unreadable":
+    "A member's profile cannot be read; they get nothing new until it can be.",
+  "contact-unknown": "No such contact. Enter them with kp contact add <webid>.",
 };
 
 // Stops the table has no code for, with their cause; running the
@@ -711,7 +773,7 @@ const failedMessages: Record<string, string> = {
     "privacy.md is not valid (ADR-0024), so always_ask cannot be changed; correct it first. Nothing is changed.",
 };
 
-function stopError(stop: ShareStop, retry?: string): CommandError {
+export function stopError(stop: ShareStop, retry?: string): CommandError {
   const error = stopErrorOf(stop, retry);
   const extra = {
     ...error.extra,
@@ -784,7 +846,7 @@ function stopErrorOf(stop: ShareStop, retry?: string): CommandError {
 
 // What the run completed or found before the command's own change
 // (specification 1.5, "Any run"), as reports.
-function reportAnyRun(
+export function reportAnyRun(
   ctx: OwnerCommandContext,
   done: StoppedDone | ShareStop,
   handles: Map<string, string>,
@@ -824,13 +886,111 @@ function reportAnyRun(
 
 // The handles of the address book by WebID, for the reports; empty when
 // it cannot be read.
-async function handlesOf(
+export async function handlesOf(
   ctx: OwnerCommandContext,
 ): Promise<Map<string, string>> {
   const book = await readAddressBook(ctx.fetch, ctx.kp);
   return new Map(
     book.status === "ok" ? book.contacts.map((c) => [c.person, c.handle]) : [],
   );
+}
+
+/** What a command's comparison of groups leaves out or asks. */
+export interface GroupRunOptions {
+  /** The group grants the command itself changes. */
+  exceptGrants?: { topic: string; group: string }[];
+  /** The members the command itself adds or removes. */
+  exceptMembers?: { group: string; person: string }[];
+  /** Asks about a member addition not in effect (a terminal). */
+  ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
+  /** Checks a member's profile before a yes completes their addition. */
+  checkProfile?: ProfileCheck;
+  /** The review a yes runs where the member is a first reader. */
+  review?: ReviewQuestions;
+  /**
+   * A command that only removes: a member addition not in effect is
+   * reported and does not stop it (no question stops a removal).
+   */
+  removal?: boolean;
+}
+
+/**
+ * The comparison of every run for groups (specification 1.5, "How an
+ * entry is kept, for groups"), reported as the Errors table says. A
+ * member addition not in effect that nobody can be asked about stops a
+ * command that is no removal with `addition-unfinished`, exit 2.
+ */
+export async function groupRun(
+  ctx: OwnerCommandContext,
+  options: GroupRunOptions = {},
+): Promise<GroupRunDone> {
+  const done = await compareGroups(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    ...options,
+  });
+  const handles = await handlesOf(ctx);
+  const who = (person: string) => handles.get(person) ?? printable(person);
+  const why = (problem: string) =>
+    problem === "unreadable"
+      ? "its document cannot be read"
+      : problem === "name-taken"
+        ? "two groups have its name"
+        : "its document is not valid";
+  for (const g of done.invalid)
+    ctx.report(
+      `The group ${g.id} is not valid (${why(g.problem)}); topics it reads show "shared, readers not known" and it gets nothing new until it is put right.`,
+    );
+  if (done.recordUnusable)
+    ctx.report(
+      "The sharing record cannot be used; group blocks stay as they are, and readers are not known.",
+    );
+  if (done.completed > 0)
+    ctx.report(
+      `Completed ${done.completed.toString()} unfinished changes of groups.`,
+    );
+  for (const g of done.additionUnfinished)
+    ctx.report(
+      `Sharing ${g.topic} with ${g.group} is not in effect; run kp share add ${g.topic} --group ${g.group}, or kp share remove.`,
+    );
+  for (const b of done.blocksRemoved)
+    ctx.report(
+      `${b.topic}'s ACL granted a group the sharing record holds no grant of; the block was taken out, and the question now says "shared, readers not known".`,
+    );
+  for (const topic of done.repaired)
+    ctx.report(
+      `${topic} could be read while it was off the list of shared topics; it is on it again, and items written meanwhile may have been readable.`,
+    );
+  for (const s of done.stops)
+    ctx.report(
+      `Could not complete a change${s.group === undefined ? "" : ` of ${s.group}`}${s.topic === undefined ? "" : ` for ${s.topic}`} (${printable(s.stop.reason)}).`,
+    );
+  const open = done.additionsNotInEffect;
+  if (open.length === 0) return done;
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  const ofGroup = (group: string) =>
+    record.status === "ok"
+      ? new Set(
+          record.groupGrants
+            .filter((g) => g.group === group && g.state !== "removing")
+            .map((g) => g.topic),
+        ).size
+      : 0;
+  const lines = open.map(
+    (a) =>
+      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or kp group member remove ${a.group} ${who(a.person)} to take it back.`,
+  );
+  if (options.removal === true) {
+    for (const line of lines) ctx.report(line);
+    return done;
+  }
+  throw new CommandError("addition-unfinished", lines.join("\n"), 2, {
+    notInEffect: open.map((a) => ({
+      group: a.group,
+      person: a.person,
+      topics: a.topics,
+    })),
+  });
 }
 
 // The topic and the contact a sharing command names, signed in as the
@@ -960,6 +1120,7 @@ export async function topicRemoveCommand(
     }),
     await handlesOf(ctx),
   );
+  await groupRun(ctx, { removal: true });
   await completeRenames(ctx);
   await refusePendingRename(ctx, topic);
   const removed = await removeTopic(ctx.fetch, {
@@ -989,7 +1150,7 @@ export async function topicRemoveCommand(
  * (ADR-0041): part of the any run of every command that changes access
  * (Lukas, 2026-12-05), `except` the one the command itself renames.
  */
-async function completeRenames(
+export async function completeRenames(
   ctx: OwnerCommandContext,
   except?: string,
 ): Promise<void> {
@@ -1220,7 +1381,7 @@ export async function privacyThresholdCommand(
  * Refuses a change of `topic` while a rename of it, or to it, is not
  * completed (a removal of a reader excepted, which takes both names).
  */
-async function refusePendingRename(
+export async function refusePendingRename(
   ctx: OwnerCommandContext,
   topic: string,
   same?: { from: string; to: string },
@@ -1264,6 +1425,7 @@ export async function topicRenameCommand(
     }),
     await handlesOf(ctx),
   );
+  await groupRun(ctx, { removal: false });
   await completeRenames(ctx, from);
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
@@ -1283,10 +1445,10 @@ export async function topicRenameCommand(
       "topic-exists",
       `There is a topic ${to} already. See kp topic list.`,
     );
-  if (renamed.status === "rename-has-grants")
+  if (renamed.status === "rename-grant-unfinished")
     throw new CommandError(
-      "rename-has-grants",
-      `${from} is shared with single people; remove them with kp share remove before renaming it.`,
+      "rename-grant-unfinished",
+      `A change of who reads ${from} is not finished; complete it with kp share add, or take it back with kp share remove or kp share cancel, before renaming it.`,
     );
   if (renamed.status === "half-way") {
     const reason = renamed.stop.reason.split(" ")[0] ?? renamed.stop.reason;
@@ -1376,6 +1538,34 @@ export async function contactRemoveCommand(
       refusalCode(found.status),
       "The address book cannot be read.",
     );
+  // A member of a group reads through its blocks (ADR-0078): asked
+  // first, since kp share remove --contact does not end that.
+  const groups = await listGroups(ctx.fetch, ctx.kp);
+  if (groups.status !== "ok") throw stopError(stopped("groups", groups));
+  let member = groups.groups.find(
+    (g) =>
+      g.status === "valid" && peopleOf(g.group).includes(found.contact.person),
+  );
+  // A group that is not valid may still name them, and grant them once it
+  // is put right: its document is read leniently, and one that cannot be
+  // read counts as naming them.
+  for (const g of groups.groups)
+    if (member === undefined && g.status === "invalid") {
+      const named = await membersIn(ctx.fetch, ctx.kp, g.id);
+      if (named === null || named.includes(found.contact.person)) member = g;
+    }
+  if (member?.status === "valid")
+    throw new CommandError(
+      "contact-in-use",
+      `${handle} is a member of ${member.id}; take them out with kp group member remove ${member.id} ${handle} first.`,
+    );
+  // kp group member remove leaves an invalid document as it is: the
+  // owner corrects it by hand.
+  if (member !== undefined)
+    throw new CommandError(
+      "contact-in-use",
+      `${handle} is named by the group ${member.id}, whose document is not valid; correct ${ctx.kp}owner/groups/${member.id}.ttl so that it no longer names them, then run kp contact remove ${handle} again.`,
+    );
   const listed = await readTopicList(ctx.fetch, ctx.kp);
   if ("status" in listed) throw stopError(listed);
   const reads = await contactReads(ctx.fetch, {
@@ -1420,7 +1610,7 @@ export async function contactRemoveCommand(
 
 // Readers as a person says them: "amelia", "amelia and bob",
 // "amelia, bob and carol".
-const spoken = (names: string[]) =>
+export const spoken = (names: string[]) =>
   names.length < 2
     ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
@@ -1430,7 +1620,7 @@ const spoken = (names: string[]) =>
 // the review named others (or, when those are not known, before it named
 // every reader), then in a terminal "stays released" or "keep private"
 // for each. Without a terminal the items are named and the run goes on.
-async function secondLook(
+export async function askSecondLook(
   ctx: OwnerCommandContext,
   items: ReleasedItem[],
   readers: string,
@@ -1503,6 +1693,7 @@ export async function shareAddCommand(
     }),
     handles,
   );
+  await groupRun(ctx, { removal: false });
   await completeRenames(ctx);
   await refusePendingRename(ctx, topic);
   // Readers by handle, in the order of their handles; the contact by
@@ -1523,7 +1714,7 @@ export async function shareAddCommand(
     topic,
     contact,
     recheck: (items, readers, known) =>
-      secondLook(ctx, items, named(readers), known, recheck),
+      askSecondLook(ctx, items, named(readers), known, recheck),
     ...(decide !== undefined
       ? {
           decide: (items: ReviewItem[], readers: string[]) =>
@@ -1585,6 +1776,7 @@ export async function shareRemoveCommand(
     }),
     await handlesOf(ctx),
   );
+  await groupRun(ctx, { removal: true });
   await completeRenames(ctx);
   // While a rename is pending, either name's container may hold the
   // ACL, the new one a copy: the reader leaves both, where they exist.
@@ -1619,6 +1811,15 @@ export async function shareRemoveCommand(
     ctx.report(
       `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
     );
+  // Removing either way keeps the other (specification 1.5, "A person
+  // who reads both ways"): the owner is told which groups still give it.
+  const acl = await aclOf(ctx.fetch, { kp: ctx.kp, owner: ctx.owner, topic });
+  if (!("status" in acl))
+    for (const block of acl.groupBlocks)
+      if (block.group !== null && block.agents.includes(contact.person))
+        ctx.report(
+          `${handle} still reads ${topic} through the group ${block.group}; kp share remove ${topic} --group ${block.group} or kp group member remove ${block.group} ${handle} ends it.`,
+        );
   return {
     result: {
       status: "removed",
@@ -1991,6 +2192,7 @@ async function sharingOf(ctx: OwnerCommandContext) {
   if (shared.status !== "ok") throw stopError(stopped("list", shared));
   return {
     grants: record.status === "ok" ? record.grants : [],
+    groupGrants: record.status === "ok" ? record.groupGrants : [],
     entries: shared.entries,
   };
 }
@@ -2049,7 +2251,7 @@ export async function shareList(
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
   if (only !== undefined) await checkTopic(ctx, only);
-  const { grants, entries } = await sharingOf(ctx);
+  const { grants, groupGrants, entries } = await sharingOf(ctx);
   const book = await readAddressBook(ctx.fetch, ctx.kp);
   const handles = new Map(
     (book.status === "ok" ? book.contacts : []).map((c) => [
@@ -2058,7 +2260,11 @@ export async function shareList(
     ]),
   );
   const names = [
-    ...new Set([...entries.map((e) => e.topic), ...grants.map((g) => g.topic)]),
+    ...new Set([
+      ...entries.map((e) => e.topic),
+      ...grants.map((g) => g.topic),
+      ...groupGrants.map((g) => g.topic),
+    ]),
   ]
     .filter((t) => only === undefined || t === only)
     .sort();
@@ -2066,6 +2272,7 @@ export async function shareList(
   for (const topic of names) {
     const entry = entries.find((e) => e.topic === topic);
     const own = grants.filter((g) => g.topic === topic);
+    const ownGroups = groupGrants.filter((g) => g.topic === topic);
     const reads = await topicHasReader(ctx.fetch, {
       kp: ctx.kp,
       owner: ctx.owner,
@@ -2083,10 +2290,15 @@ export async function shareList(
           state: g.state,
         }))
         .sort((a, b) => a.person.localeCompare(b.person)),
+      groupReaders: ownGroups
+        .map((g) => ({ group: g.group, state: g.state }))
+        .sort((a, b) => a.group.localeCompare(b.group)),
       review:
         !reads &&
+        !ownGroups.some((g) => g.state === "granted") &&
         (entry !== undefined ||
-          (own.length > 0 && own.every((g) => g.state === "adding"))),
+          (own.length + ownGroups.length > 0 &&
+            [...own, ...ownGroups].every((g) => g.state === "adding"))),
     });
   }
   return { result: { topics }, exit: 0 };

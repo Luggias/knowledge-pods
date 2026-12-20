@@ -5,6 +5,7 @@
 export * from "./agent.js";
 export * from "./grants.js";
 export * from "./iri.js";
+export * from "./names.js";
 export * from "./others.js";
 export * from "./item.js";
 export * from "./rules.js";

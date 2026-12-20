@@ -646,3 +646,56 @@ export async function removeContact(
   }
   return { status: "stopped", reason: "changed-elsewhere" };
 }
+
+/**
+ * Names another default agent for the contact with `handle`, or none
+ * (specification 1.5, "A changed default agent", step 1), on the version
+ * read, and reads it back.
+ */
+export async function setDefaultAgent(
+  fetchFn: typeof fetch,
+  options: { kp: string; handle: string; agent: string | null },
+): Promise<
+  | { status: "written" }
+  | { status: "not-found" }
+  | { status: "stopped"; reason: string }
+> {
+  const url = bookUrl(options.kp);
+  const agent = options.agent === null ? null : webId(options.agent);
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const book = await readAddressBook(fetchFn, options.kp);
+    if (book.status === "none") return { status: "not-found" };
+    if (book.status === "invalid")
+      return { status: "stopped", reason: "address-book-invalid" };
+    if (book.status !== "ok") return { status: "stopped", reason: book.status };
+    const contact = book.contacts.find((c) => c.handle === options.handle);
+    if (contact === undefined) return { status: "not-found" };
+    if (contact.defaultAgent === agent) return { status: "written" };
+    if (book.etag === null) return { status: "stopped", reason: "no-version" };
+    const current = await read(fetchFn, url, { accept: turtleType });
+    if (current.status === "not-found") return { status: "not-found" };
+    if (current.status !== "ok")
+      return { status: "stopped", reason: current.status };
+    const body = await serialise(
+      book.contacts.map((c) =>
+        c.handle === options.handle ? { ...c, defaultAgent: agent } : c,
+      ),
+      url,
+    );
+    const written = await write(fetchFn, url, body, {
+      contentType: turtleType,
+      ifMatch: book.etag,
+    });
+    if (written.status === "changed-elsewhere") continue;
+    if (written.status !== "written")
+      return { status: "stopped", reason: written.status };
+    const back = await readAddressBook(fetchFn, options.kp);
+    return back.status === "ok" &&
+      back.contacts.some(
+        (c) => c.handle === options.handle && c.defaultAgent === agent,
+      )
+      ? { status: "written" }
+      : { status: "stopped", reason: "not-confirmed" };
+  }
+  return { status: "stopped", reason: "changed-elsewhere" };
+}
