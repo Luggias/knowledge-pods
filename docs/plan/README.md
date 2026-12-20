@@ -38,4 +38,6 @@ The plan is a file in this folder. Each task becomes a `task` issue
 (`docs/agents/issues.md`) with its dependencies as "blocked by" and its
 milestone; the plan links to the issues.
 
-Plans: [prototype.md](prototype.md) (core prototype, M3 and M4).
+Plans: [prototype.md](prototype.md) (core prototype, M3 and M4);
+[project-pod.md](project-pod.md) (the Project Pod and shared groups,
+after the prototype).

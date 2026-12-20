@@ -55,7 +55,8 @@ groups of readers in M4 (task 5.6, Lukas, 2026-11-24).
 
 Designed in the ADRs, not built here: role agents (ADR-0005,
 ADR-0006), the contact agent and role requests (ADR-0018), contacts by
-invitation (ADR-0019), the Project Pod (ADR-0001), elicitation in URL
+invitation (ADR-0019), the Project Pod (ADR-0001; its plan is
+`project-pod.md`), elicitation in URL
 mode (ADR-0015), an index for the user's own items (ADR-0017), the
 owner tool as a web app (ADR-0009).
 
