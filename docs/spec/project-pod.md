@@ -157,10 +157,11 @@ when the Pod was made and one block `#owners`:
   #289, point 4). Until then no ACL of the Project Pod grants owners
   `acl:Write` outside `<kp>groups/`, and nothing in this document
   deletes an item.
-- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): owners hold
-  `acl:Write` on `<kp>groups/` and its documents, since ADR-0079 has
-  the Project Pod's owners manage its groups and changing a group
-  document needs `acl:Write` (`acl:Control` covers only its ACL).
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): owners
+  hold `acl:Write` on `<kp>groups/` and its documents, since writing a
+  group document is how they manage the Project Pod's shared groups
+  (ADR-0079); open point 4 of #289 is read as being about memory
+  containers and items.
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the blocks the
   Solid server wrote into the root ACL for the Pod's own WebID stay;
   the owner tool only adds and rewrites `#owners`. Recovery by the
@@ -294,12 +295,12 @@ or in an organisation Pod; `<group>` is a group identifier
   owners chose when they added the member, as ADR-0006 says (ADR-0079,
   Amended rules).
 - `vcard:fn` is in the stored form of a group name (specification 1.2,
-  "Names"). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): it is
-  unique among the groups of the Pod it lies in, under the comparison
+  "Names"). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): it
+  is unique among the groups of the Pod it lies in, under the comparison
   of specification 1.2, so that the owner tool of that Pod refuses a
-  second group of the same name (`group-name-taken`). Names of groups
-  in different Pods need not differ (ADR-0080); how an owner tells two
-  of them apart is open (ADR-0080; #139, #284).
+  second group of the same name (`group-name-taken`). Names of groups in
+  different Pods need not differ (ADR-0080); how an owner tells two of
+  them apart is open (ADR-0080; #139, #284).
 - A document out of this form makes the group invalid, with the
   consequences of specification 1.5 ("Invalid groups") in a personal
   Pod. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): in a
@@ -326,8 +327,8 @@ Its ACL, `<group>.ttl.acl`, `acl:accessTo` the document only:
   (ADR-0079): the owner tool removes a group owner only by a write of
   this ACL conditional on the version in which it counted more than
   one name in `#group-owners`.
-- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the owner tool
-  tells `#pod-owners` and `#group-owners` apart by their fragments,
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the owner
+  tool tells `#pod-owners` and `#group-owners` apart by their fragments,
   since both hold the same modes; these two fragments are fixed.
 - A group document is readable by the group's owners, by the owners of
   the Pod it lies in and by the people they granted it to, and by nobody
@@ -372,8 +373,7 @@ group's owners granted them the same (ADR-0080).
   by an agent): the block grants `acl:Read`, `acl:Write` and
   `acl:Control` with `acl:accessTo` and `acl:default`. No command of
   this document changes the owners of an organisation Pod; how they
-  are added and
-  removed belongs to open point 13 of #289 (below).
+  are added and removed belongs to open point 13 of #289 (below).
 - **Open point:** who creates an organisation Pod and who holds its
   account's credentials (ADR-0081; #289, point 13). Until then this
   document specifies no command that creates one; a test sets one up
@@ -678,7 +678,8 @@ Which item counts (ADR-0081):
   An item whose author cannot be found this way has an unknown author.
   **Open point:** whether the mapping through the agent document
   above holds, also after the author has left and when the agent
-  document is gone (ADR-0081, Open points; #10).
+  document is gone (ADR-0081, Open points; #10). Until then P.7 is
+  not built.
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
   effect and both items count. **Confirmed** (Lukas, 2026-12-21;
