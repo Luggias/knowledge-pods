@@ -1058,18 +1058,25 @@ the first reader in a terminal, step 2 above (2026-11-29).
 
 `kp remember <content>`, `kp recall <query> [--topic <id> ...]
 [--limit <n>]`, `kp promote <id> <topic>`, each with `--agent <name>`
-(default `default`). They call the same functions as the MCP tools and
-print the same result: text by default, the `structuredContent` of
-specification 1.4 with `--json`. The confirmation question of `remember`
-and `promote` is asked on the terminal instead of through elicitation,
-with the same table of answers (specification 1.4, "The confirmation
-question"; ADR-0058): "release" and "adopt as rule" act as there;
-"keep private", a question broken off (Ctrl-C) and an end of standard
-input leave the item waiting, never declined. The terminal question
-has no time limit of its own. **Confirmed** (Lukas, 2026-12-19;
-proposed by an agent in the review of specification 1.4): no time
-limit on the terminal. The owner
-then decides it with `kp item release` or `kp item keep-private`.
+(default `default`). They start the memory server as the agent, as
+`kp app` does, call its tools and print their result: text by default,
+the `structuredContent` of specification 1.4 with `--json`. The
+confirmation question of `remember` and `promote` is the memory
+server's elicitation, asked on the terminal instead of in a form, with
+the same table of answers (specification 1.4, "The confirmation
+question"; ADR-0058): one item after the other, a choice by its number
+or its words; "release" and "adopt as rule" act as there; "keep
+private", Enter on an item, a question broken off (Ctrl-C) and an end
+of standard input leave the item waiting, never declined. A text given
+as `-` is read from standard input, and the answers then come from the
+terminal itself. Without a terminal the command declares no
+elicitation, so the memory server asks nothing. The memory server's
+limit of 10 minutes for an answer holds on the terminal too (Lukas,
+2026-12-20, replacing his confirmation of 2026-12-19 that the terminal
+has no time limit of its own, when he chose that the commands start
+the memory server rather than move its result text into `memory`).
+The owner then decides a waiting item with `kp item release` or
+`kp item keep-private`.
 
 ## Other
 
