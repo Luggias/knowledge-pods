@@ -73,8 +73,8 @@ let piped: ((question: string) => Promise<string>) | null = null;
 
 // A text given as `-` (kp remember) is read from standard input to its
 // end; the answers to the memory server's question then come from the
-// terminal itself, and without one the question is broken off, so the
-// items wait (specification 1.5).
+// terminal itself, and without one the memory server asks nothing, so
+// the items wait (specification 1.5).
 let inputRead = false;
 // In an object, so that the end of the program sees what `ask` opened.
 const opened: { terminal?: ReadStream } = {};
@@ -87,13 +87,21 @@ async function readInput(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+// The terminal itself, once standard input was read for a text given as
+// `-`; false when there is none to open.
+function answersFromTerminal(): boolean {
+  try {
+    opened.terminal ??= new ReadStream(openSync("/dev/tty", "r"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function ask(question: string, hidden: boolean): Promise<string> {
   if (inputRead) {
-    try {
-      opened.terminal ??= new ReadStream(openSync("/dev/tty", "r"));
-    } catch {
+    if (!answersFromTerminal() || opened.terminal === undefined)
       return Promise.reject(new Error(`No terminal for: ${question.trim()}`));
-    }
     return fromTerminal(opened.terminal, process.stderr, question, hidden);
   }
   if (process.stdin.isTTY)
@@ -135,6 +143,7 @@ process.exitCode = await run(process.argv.slice(2), {
   writeCredentials: writeCredentialsFile,
   signInAgent: signIn,
   readInput,
+  answersFromTerminal,
   openUrl,
   editText,
   untilStopped: () =>

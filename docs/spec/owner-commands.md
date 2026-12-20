@@ -1069,8 +1069,9 @@ or its words; "release" and "adopt as rule" act as there; "keep
 private", Enter on an item, a question broken off (Ctrl-C) and an end
 of standard input leave the item waiting, never declined. A text given
 as `-` is read from standard input, and the answers then come from the
-terminal itself. Without a terminal the command declares no
-elicitation, so the memory server asks nothing. The memory server's
+terminal itself. Without a terminal (standard input is not a TTY, or,
+for a text given as `-`, the terminal itself cannot be opened) the
+command declares no elicitation, so the memory server asks nothing. The memory server's
 limit of 10 minutes for an answer holds on the terminal too (Lukas,
 2026-12-20, replacing his confirmation of 2026-12-19 that the terminal
 has no time limit of its own, when he chose that the commands start

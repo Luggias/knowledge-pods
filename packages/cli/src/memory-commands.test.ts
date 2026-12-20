@@ -27,6 +27,8 @@ async function kp(
   options: {
     answers?: (string | null)[];
     interactive?: boolean;
+    /** Whether the terminal itself takes answers after a piped text. */
+    terminal?: boolean;
     input?: string;
     /** An answer that never comes, as a person who walked away. */
     hang?: true;
@@ -66,6 +68,7 @@ async function kp(
     writeCredentials: () => {},
     signInAgent: () => Promise.reject(new Error("not signed in here")),
     readInput: () => Promise.resolve(options.input ?? ""),
+    answersFromTerminal: () => options.terminal === true,
     memoryTransport: (agent) => {
       agents.push(agent);
       return memory.transport();
@@ -158,6 +161,33 @@ test("without a terminal kp remember asks nothing: the memory server sees no eli
   expect(r.asked).toEqual([]);
   expect(memory.elicitation).toEqual([false]);
   expect(memory.answers).toEqual([]);
+});
+
+test("a text piped in as - is asked about on the terminal itself", async () => {
+  const memory = memoryCallsServer();
+  const r = await kp(["remember", "-"], memory, {
+    interactive: false,
+    terminal: true,
+    input: "Deploys run at 02:00.",
+    answers: ["1", ""],
+  });
+
+  expect(r.code).toBe(0);
+  expect(memory.elicitation).toEqual([true]);
+  expect(memory.answers).toEqual([
+    { action: "accept", content: { item1: "release" } },
+  ]);
+});
+
+test("a promote with standard input piped and no text read asks nothing", async () => {
+  const memory = memoryCallsServer();
+  const r = await kp(["promote", "x", "work"], memory, {
+    interactive: false,
+    terminal: true,
+  });
+
+  expect(r.code).toBe(0);
+  expect(memory.elicitation).toEqual([false]);
 });
 
 test("a question the memory server gives up on is said to wait for the owner tool, and the command ends", async () => {

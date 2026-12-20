@@ -182,6 +182,9 @@ export function memoryCallsServer(giveUpMs = 60_000): MemoryCalls {
         },
         async (args, extra) => {
           calls.push({ name, args });
+          const form =
+            mcp.server.getClientCapabilities()?.elicitation !== undefined;
+          elicitation.push(form);
           if (args.content === "fail")
             return {
               content: [
@@ -193,9 +196,6 @@ export function memoryCallsServer(giveUpMs = 60_000): MemoryCalls {
               isError: true,
             };
           if (name === "remember") {
-            const form =
-              mcp.server.getClientCapabilities()?.elicitation !== undefined;
-            elicitation.push(form);
             if (form) {
               const answer = await mcp.server
                 .request(

@@ -154,6 +154,11 @@ export interface Deps {
   /** Standard input until its end, for a text given as `-`. */
   readInput?: () => Promise<string>;
   /**
+   * Whether the terminal itself can take answers once a text given as
+   * `-` was read from standard input (specification 1.5, "Memory").
+   */
+  answersFromTerminal?: () => boolean;
+  /**
    * The memory server of the memory commands, as the agent named; by
    * default its executable, as `kp app` starts it.
    */
@@ -1783,7 +1788,14 @@ async function memoryCommand(
     saidGivenUp = true;
     deps.err(gaveUpSentence);
   };
-  const ask = deps.interactive
+  // A text read from standard input leaves the terminal itself for the
+  // answers; without one, the memory server asks nothing.
+  const canAsk =
+    deps.interactive ||
+    (name === "remember" &&
+      !fromArgument &&
+      deps.answersFromTerminal?.() === true);
+  const ask = canAsk
     ? async (question: Question, gaveUp: AbortSignal): Promise<Answer> => {
         open += 1;
         const stop = new Promise<void>((resolve) => {
