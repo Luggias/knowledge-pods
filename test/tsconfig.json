@@ -4,14 +4,19 @@
     "composite": false,
     "declaration": false,
     "noEmit": true,
+    // The stand's scripts run as they are written (Node strips the
+    // types), so they import each other by their .ts names.
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     // Tests import the sources of the packages, as Vitest does.
     "paths": { "@knowledge-pods/*": ["../packages/*/src/index.ts"] }
   },
   // The tests of every package are checked here; the packages build
-  // without them.
+  // without them. So are the stand's scripts (task A.5).
   "include": [
     "**/*.ts",
     "../packages/*/src/**/*.test.ts",
+    "../stand/**/*.ts",
     "../vitest.config.ts"
   ]
 }

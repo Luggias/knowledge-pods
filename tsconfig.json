@@ -5,6 +5,7 @@
     { "path": "packages/memory" },
     { "path": "packages/memory-server" },
     { "path": "packages/owner-tool" },
+    { "path": "packages/app" },
     { "path": "packages/cli" },
     { "path": "packages/signin" }
   ]

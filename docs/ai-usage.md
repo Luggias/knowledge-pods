@@ -24,14 +24,16 @@ along the way.
 - **Tests as the feedback loop.** Agents write the test first and iterate
   until it passes; the issue's "Done when" defines success.
 - **Every change is reviewed.** All changes go through a pull request
-  approved by the other student before merge, except a
-  specification-only one with `risk: low`, which its author may merge
-  after the agent reviews
-  (`docs/agents/documentation.md`, "Who does what"). Agents never
-  merge.
+  that a fresh agent instance reviews before it is opened, and again
+  before the merge if commits came after; its author merges it if
+  they are a maintainer, otherwise a maintainer does, once CI is green
+  and no finding is open (only the person who merges keeps one, with a
+  reason), without waiting for another maintainer's approval, since the
+  maintainers agree with each other directly (`AGENTS.md` section 4).
+  Agents never merge.
 - **Traceable.** PRs record `agent_assisted: true|false` in their
-  `kp:meta` header (`docs/agents/metadata.md`). The student who commits is
-  responsible for, and has reviewed, the change.
+  `kp:meta` header (`docs/agents/metadata.md`). The author who commits
+  is responsible for, and has reviewed, the change.
 
 ## Guardrails
 
@@ -42,9 +44,9 @@ along the way.
 | Documentation layers | soft | ADRs, architecture, specifications and plan, each resting on the one above; no decision below the ADRs; no implementation of a component before it is ready (`docs/agents/documentation.md`) |
 | Permissions | hard | `.claude/settings.json` denies env files, pushes to `main`, force pushes, `--no-verify` (prefix rules: common spellings, not exhaustive) |
 | Hooks | hard | Claude Code hook blocking env file access across tools (pattern-based best effort); git pre-commit hook (gitleaks, local data guard, style) |
-| CI | hard | The same checks on every push and PR |
-| Agent reviews | soft | Before a PR and before a re-review, a fresh agent instance that did not write the change runs the reviews AGENTS.md section 4 asks for by change type; recorded in the PR's Verification, not enforced |
-| Review | human | PR review by the other student, CODEOWNERS; a specification-only PR with `risk: low` is merged by its author after the agent reviews |
+| CI | hard | The same checks on every PR and every push to `main`, and the tests of `pnpm test`, which run only here (ADR-0076); the end-to-end tests run nowhere automatically |
+| Agent reviews | soft | Before a PR, before a re-review and before the merge if commits came after the last round, a fresh agent instance that did not write the change runs the reviews AGENTS.md section 4 asks for by change type; recorded in the PR's Verification, not enforced |
+| Review | human | The author merges if they are a maintainer, otherwise a maintainer does, after green CI and the agent reviews; the maintainers other than the author are requested for information (CODEOWNERS) and agree directly, not by an approval on GitHub |
 
 Tools used: Claude Code (both students). Other harnesses read the same
 `AGENTS.md`.
@@ -57,6 +59,7 @@ led to.
 
 | Date | Observation | Consequence |
 |---|---|---|
+| 2026-12-17 | The app takes the time line it gives the model out of what `remember` stores, as a second guard after the system text. Four review rounds each found one more form a copy could take (without brackets, without the final period, a part of the line), until the filter cut the one part worth protecting, the app's words for the time zone; the fifth showed that any clock time, with the time the Pod saves, still gives the offset. | A filter that backs a prompt rule guards the smallest part worth protecting and names in the spec and the threat model what it cannot catch, from the first round on, instead of listing more copies. |
 | 2026-12-02 | Making the project film (work outside the repository), the agent rendered a rough cut that nobody had asked for; Lukas wanted to edit only in Palmier. | In film work: the agent delivers assets and an exact edit prompt per change, never a cut of its own (kept outside the repository). |
 | 2026-12-02 | Image edits built on intermediate versions drifted further with every round, and "make the orbs visible" added new orbs instead of recolouring the existing ones. | In film work: one image per motif and round, always edited from the version Lukas approved, worded as a transformation that names what must not change. |
 | 2026-12-02 | A clip generated between a start and an end image with different camera positions morphed and changed the background. Using the last frame of one shot as the start image of the next gave cuts without a jump. | In film work: shots are chained through their frames; end images only where the end is a flat target, such as a screen that fills the frame. |

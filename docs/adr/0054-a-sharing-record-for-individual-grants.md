@@ -8,7 +8,7 @@ read_when:
 
 # 0054. A sharing record for individual grants
 
-- Status: accepted
+- Status: accepted, amended by ADR-0057, ADR-0077 and ADR-0078
 - Date: 2026-11-28
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #176 (decision), #139
@@ -64,14 +64,16 @@ record.
   readable by the owner only. It holds one grant per topic and
   contact: the contact's WebID, every agent of theirs the topic's ACL
   grants or is about to grant, and the state `adding`, `granted` or
-  `removing`. Only the owner tool writes it, with conditional writes;
+  `removing`. (Amended by ADR-0077: also the mark "second look owed"
+  and the keep private answers of that look.) Only the owner tool writes it, with conditional writes;
   no agent reads it. Its format is specification 1.2.
 - As long as a topic has no group block (groups come with task 5.6),
   its entry in the list of shared topics counts the topic's grants, in
   any state, while the topic's ACL grants nobody the record does not
   hold, the owner and the owner's agents aside; otherwise the entry is
   "readers not known", and no addition or removal gives it a number
-  again. A grant enters the record before the ACL grants the
+  again. (Amended by ADR-0078: the entry is written from the record,
+  group grants included.) A grant enters the record before the ACL grants the
   contact, and leaves it only after the ACL without the contact was
   read back. How ADR-0044's rule that a person who also reads through
   a named group is not counted again is kept follows with task 5.6
@@ -90,7 +92,10 @@ record.
   asking; then the review again from its step 1 (ADR-0014), which asks
   only about items not released yet, before the grant becomes
   `granted`. Where it cannot ask, it stops after that last step and
-  reports it as a review not finished. "Any run" is the
+  reports it as a review not finished. (Amended by ADR-0057: a first
+  reader is any grant the owner tool cannot rule out; one whose ACL
+  grants the WebID and every agent is completed by any run without the
+  review again.) "Any run" is the
   comparison of ADR-0009 that every command changing access runs
   first, and `kp sync`. It completes every removal before anything
   else, never completes a grant the command itself removes, and no
@@ -101,7 +106,8 @@ record.
 - Cancelling a review not finished, also one stopped before the topic
   was entered in the list, removes the topic's grants in state
   `adding` from the record, and completes those in state `removing`,
-  before it takes the topic off the list.
+  before it takes the topic off the list. (Amended by ADR-0077: a
+  grant leaves once its keep private answers have moved.)
 - A removal removes from every block of the topic's ACL that is not a
   group block the contact's WebID and every agent of theirs: those of the grant, the
   default agent of the address book, and any agent the check of
@@ -113,12 +119,14 @@ record.
   removal sets the entry to the record's count less this grant, or
   takes the topic off the list when no grant is left and its ACL grants
   nobody but the owner and the owner's agents, and only then the grant
-  leaves the record. The entry is thus the last write of the list in
+  leaves the record (amended by ADR-0077: after its keep private
+  answers have moved). The entry is thus the last write of the list in
   a removal, as ADR-0044's invariant 1 asks; the record is not the
   list, and clearing the grant from it after that changes no entry. So
   a removal stopped at any step still has its grant `removing`, and any
   run finishes it; no run lowers an entry for a reader it did not
-  itself just take out of the ACL (ADR-0044, invariant 1). Removing a
+  itself just take out of the ACL (ADR-0044, invariant 1) (amended by
+  ADR-0078: except a person who reads through a named group). Removing a
   topic removes its grants this way before its container is removed.
 - A grant names every agent of the contact that the ACL grants or is
   about to grant. When a contact's default agent changes, the owner
@@ -142,16 +150,18 @@ record.
   `granted` of that topic to `adding`. Each is then an addition not
   finished, completed only as above, by `kp share add`, with the
   review before the first reader when the ACL grants nobody yet
-  (ADR-0009). A grant `removing` is not written back. The grant
-  directories are rewritten with the ACL. A topic's ACL counts as
-  missing when it is absent while the record holds a grant `granted`
-  or `removing` for it, and the topic is not being removed; a run
-  writes a missing ACL before it completes any grant.
+  (ADR-0009). (Amended by ADR-0057: with the review where ADR-0057
+  makes the grant a first reader.) A grant `removing` is not written
+  back. The grant directories are rewritten with the ACL. A topic's ACL
+  counts as missing when it is absent while the record holds a grant
+  `granted` or `removing` for it, and the topic is not being removed; a
+  run writes a missing ACL before it completes any grant.
 - The review before the first reader (ADR-0014) runs before the ACL of
   that reader is written; a stopped review starts again at its step 1.
+  (Amended by ADR-0057: only a review stopped before that write.)
 - Groups keep their group document as the record (ADR-0009); this
   record holds individual grants only, until groups are specified
-  (task 5.6, #139).
+  (task 5.6, #139). (Amended by ADR-0078: it holds group grants too.)
 
 Amendment of ADR-0009. This ADR replaces two rules of ADR-0009. The
 first, under "Source of truth":
@@ -246,6 +256,7 @@ and each replaced rule there has a one-line note pointing here
   between the record, the ACLs and the list: task 5.1 (#139).
 - Groups, renames and names, and how a person who reads both through a
   group and individually is counted once (ADR-0044): task 5.6 (#139).
+  (Settled by ADR-0078 and specifications 1.2 and 1.5.)
 
 ### Not verified
 
@@ -290,6 +301,11 @@ and each replaced rule there has a one-line note pointing here
 
 ## Links
 
+- Amended by ADR-0057 (a first reader in doubt, completed without
+  asking again)
+- Amended by ADR-0077 (the second look owed, and its keep private
+  answers, in the sharing record)
+- Amended by ADR-0078 (group grants in the sharing record)
 - Amends ADR-0009 (the owner tool is the only writer of access) and
   ADR-0042 (unfinished changes that give access are asked again)
 - ADR-0044 (the readers in the list of shared topics), ADR-0014 (the

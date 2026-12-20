@@ -8,7 +8,7 @@ read_when:
 
 # 0014. An item is reviewed before others can read it
 
-- Status: accepted, amended by ADR-0029, ADR-0044 and ADR-0059
+- Status: accepted, amended by ADR-0029, ADR-0044, ADR-0057 and ADR-0059
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -110,10 +110,12 @@ this order:
    them (ADR-0016);
 5. it writes the ACL;
 6. it searches once more, and moves to `/memory/private/` and reports
-   any item that arrived in between and meets a rule.
+   any item that arrived in between and meets a rule. (Amended by
+   ADR-0057: step 6 selects as step 2 does.)
 
 A grant that was interrupted and is completed on a later run starts
-again at step 1 (ADR-0009).
+again at step 1 (ADR-0009). (Amended by ADR-0057: a first reader whose
+ACL grants the contact is completed without the review again.)
 
 A release covers the topic:
 
@@ -262,6 +264,8 @@ The list of shared topics:
 - Amended by ADR-0029 (procedural items are always held back)
 - Amended by ADR-0044 (the list of shared topics names reading groups
   and counts people)
+- Amended by ADR-0057 (step 6 selects as step 2 does; a first reader
+  in doubt, completed without asking again)
 - Amended by ADR-0059 (rule 3 reads the stored mark of an uncertain
   classification)
 - Issue #9; related #14 (evaluation), #37 (confirmation modes)

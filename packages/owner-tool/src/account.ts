@@ -6,7 +6,7 @@
 // A library: it receives a fetch and the password, and keeps neither.
 // The password and the account token go only to the issuer's own
 // origin, and no answer is followed elsewhere (ADR-0048).
-import { read } from "@knowledge-pods/core";
+import { noRedirect, read } from "@knowledge-pods/core";
 import { Parser } from "n3";
 
 /** A signed-in account: its token and the addresses it names. */
@@ -35,12 +35,11 @@ export type AccountFailure =
   | { status: "unreachable" }
   | { status: "failed"; httpStatus: number };
 
-const noRedirect = { redirect: "manual" } as const;
 const json = { "content-type": "application/json" };
 const solidIssuer = "http://www.w3.org/ns/solid/terms#oidcIssuer";
 
 // The secret and the password go to the issuer, so it must not be
-// reached in clear text, except on this machine (tests, `npm run solid`).
+// reached in clear text, except on this machine (tests, `pnpm run solid`).
 function issuerUrl(issuer: string): URL {
   const parsed = URL.canParse(issuer) ? new URL(issuer) : null;
   const local =
@@ -163,7 +162,7 @@ async function call(
 ): Promise<{ status: "ok"; body: unknown } | AccountFailure> {
   let response: Response;
   try {
-    response = await fetchFn(url, { ...init, ...noRedirect });
+    response = await noRedirect(fetchFn)(url, init);
   } catch {
     return { status: "unreachable" };
   }
@@ -216,7 +215,7 @@ export async function accountLogin(
   let response: Response;
   try {
     response = await fetchFn(login, {
-      ...noRedirect,
+      redirect: "manual",
       method: "POST",
       headers: json,
       body: JSON.stringify({ email, password }),
@@ -306,7 +305,7 @@ export async function linkWebId(
   let response: Response;
   try {
     response = await fetchFn(account.webIdLinks, {
-      ...noRedirect,
+      redirect: "manual",
       method: "POST",
       headers: { authorization: account.token, ...json },
       body: JSON.stringify({ webId }),
@@ -451,7 +450,7 @@ export async function deleteClientCredentials(
   let response: Response;
   try {
     response = await fetchFn(resource, {
-      ...noRedirect,
+      redirect: "manual",
       method: "DELETE",
       headers: { authorization: account.token },
     });
@@ -472,7 +471,7 @@ export async function accountLogout(
   if (account.logout === null) return;
   try {
     const response = await fetchFn(account.logout, {
-      ...noRedirect,
+      redirect: "manual",
       method: "POST",
       headers: { authorization: account.token },
     });

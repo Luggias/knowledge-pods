@@ -9,5 +9,4 @@ spikes/
 dist/
 coverage/
 package-lock.json
-demo/test-results/
-demo/playwright-report/
+pnpm-lock.yaml

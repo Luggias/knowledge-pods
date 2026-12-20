@@ -21,7 +21,13 @@ ADR-0035 (the app folder; the whole layout rests on it), ADR-0004
 (topic proposals kept nowhere), ADR-0041 (removing and renaming a
 topic), ADR-0044 (the reading groups in the list of shared topics),
 ADR-0054 (a sharing record for individual grants), all accepted; and
-ADR-0055 (the Pods of others in a source list), accepted 2026-12-05.
+ADR-0055 (the Pods of others in a source list), accepted 2026-12-05;
+and ADR-0077 (a second look owed, `kp:secondLookOwed`,
+`kp:keepPrivate`), accepted 2026-12-19; and ADR-0078 (group grants
+in the sharing record, `kp:group`, and the entries of the list of
+shared topics written from the record), accepted 2026-12-19. Proposed,
+not accepted: ADR-0073 (the handle in the source list,
+`kp:sourceHandle`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
 `agents/`, topic containers and their ACLs with group blocks and
@@ -86,6 +92,24 @@ are specification 1.3.
 - **Group identifier:** the same characters; the file name of the
   group document without `.ttl`. It lies in `owner/`, which only the
   owner can list, so it may be readable (`family`).
+- **Group name** (ADR-0044; the exact rules: #139): the owner tool
+  takes the name as typed and stores it in this form: white space
+  (the Unicode property `White_Space`) removed at both ends, each run
+  of white space inside replaced by one space (U+0020), then
+  normalised to NFC; case stays as typed. It refuses a name that is
+  empty after that (`group-name-empty`), longer than 100 characters
+  (code points), or holding a control, format or separator character
+  other than that space (general categories `Cc`, `Cf`, `Zl`, `Zp`),
+  a surrogate, a private-use or unassigned code point, or the quotation
+  mark `"` (U+0022), which the question uses to quote names
+  (specification 1.4) (`group-name-invalid`). Two names are the same
+  when their stored forms match caselessly and canonically (Unicode
+  Standard, section 3.13, D145: `NFD(toCasefold(NFD(x)))` equal, with
+  full case folding, statuses C and F of `CaseFolding.txt`), so
+  `Team`, `team`, `TEAM` and a decomposed `Café` and a precomposed
+  `café` are one name. A name is unique among the owner's groups under
+  this comparison (ADR-0044). **Confirmed** (Lukas Kapferer, 2026-12-19, #139): the collapsing of white space,
+  the 100 characters, the refused characters and the refused `"`.
 - **Derived name:** the SHA-256 of a WebID, taken over the exact
   WebID string in UTF-8 (fragment included, nothing normalised),
   written as 64 lowercase hex digits, followed by `.ttl`.
@@ -178,7 +202,8 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
   the fragment; the fragment is for people reading the ACL.
 - Every write of an ACL is conditional on the version read
   (`If-Match`, ADR-0009); a missing ACL is written as specification
-  1.5, "Sharing", says: its group blocks in full (ADR-0009), its block
+  1.5, "Sharing", says: its group blocks in full (ADR-0009; under the
+  ADR-0078 those of the group grants `kp:granted`), its block
   for individual grants only through `kp share add` (ADR-0054).
 
 ## Group documents
@@ -205,7 +230,19 @@ Every block has `acl:accessTo <./>` and `acl:default <./>`.
   the person it belongs to, so that the owner tool shows people
   (ADR-0003), with the same term as the agent document
   (specification 1.3).
-- `vcard:fn` is the name the owner gave the group.
+- `vcard:fn` is the name the owner gave the group, in the stored form
+  of "Names".
+- A group document is valid when it holds exactly one `<#group> a
+  vcard:Group`, exactly one `vcard:fn` on it, a string that is a group
+  name in its stored form ("Names") and that no other group document
+  of the owner holds under the comparison there, `vcard:hasMember`
+  only with IRIs, and for every member that is an agent exactly one
+  `prov:actedOnBehalfOf` naming a member that is a person. A group
+  document that is missing while the sharing record or a block names
+  it, that cannot be read, or that is not valid makes the group
+  invalid, and two group documents with the same name make both
+  invalid; what follows is specification 1.5 ("Invalid groups";
+  ADR-0044, invariant 3).
 
 ## The topic list
 
@@ -268,10 +305,21 @@ owner's agents:
 - A topic is entered before the ACL that gives it readers is written,
   and removed only after the last reader is gone and the ACL was read
   back (ADR-0014).
-- For individual readers, each entry counts the grants of the sharing
-  record (below); when the owner tool removes an entry's statements so
-  that the topic reads as "readers not known" is specification 1.5,
-  "Sharing".
+- Each entry is written from the sharing record (below; ADR-0054, and
+  for groups ADR-0078): `kp:readingGroupName` holds a
+  group's name in the stored form of "Names". Which groups it names,
+  what `kp:individualReaders` counts, and when the owner tool removes
+  an entry's statements so that the topic reads as "readers not known"
+  is specification 1.5 ("How an entry is kept" and "How an entry is
+  kept, for groups").
+- An entry is in this form when it holds either nothing (readers not
+  known) or exactly one `kp:individualReaders`, a non-negative
+  `xsd:integer`, and any number of `kp:readingGroupName`, each a string
+  that is a group name in its stored form ("Names"), no two of them the
+  same under the comparison there. An entry of another form is invalid
+  for its own topic only: the question shows that topic as "shared,
+  readers not known" (ADR-0044), and the rule below, for statements
+  outside the form of the list, does not apply to it.
 - If the memory server cannot read it, or finds any statement outside
   this form (a `kp:sharedTopic` that is not a topic identifier as a
   string on `<>`, another term, or readers of a topic the list does not
@@ -356,8 +404,8 @@ Its ACL, `<name>.ttl.acl`:
 - It names containers only, no groups and no other readers
   (ADR-0004).
 - A reader's memory server finds it from the owner's Pod and its own
-  agent WebID; the owner's Pod is entered by hand (ADR-0004), or, once ADR-0055 is
-  accepted, named in the reader's source list (below).
+  agent WebID; the owner's Pod is named in the reader's source list
+  (below, ADR-0055).
 - A directory with no container left is deleted, not left empty. An
   agent without grants then gets 403 when signed in and 401 when not,
   since the missing document falls under the owner-only ACL of `<kp>`
@@ -398,7 +446,7 @@ owner's Pod (ADR-0007).
 
 ## The sharing record
 
-`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; specification 1.5, "Sharing"; part of #139):
+`<kp>owner/sharing.ttl`, readable by the owner only (ADR-0054; group grants: ADR-0078; specification 1.5, "Sharing"; part of #139):
 
 ```turtle
 @prefix kp: <https://knowledge-pods.example/vocab#> .
@@ -408,15 +456,39 @@ owner's Pod (ADR-0007).
   kp:person <https://server.example/amelia/profile/card#me> ;
   kp:grantedAgent <https://server.example/amelia/knowledge-pods/agents/default#id> ;
   kp:grantState kp:granted .
+
+<#g-9a3d2c71> a kp:Grant ;
+  kp:topic "project-x" ;
+  kp:group <groups/team.ttl#group> ;
+  kp:grantState kp:adding .
 ```
 
-- One `kp:Grant` per topic and contact the owner tool shares it with;
-  its fragment is free, unique in the document.
+- One `kp:Grant` per topic and contact the owner tool shares it with,
+  and one per topic and group (ADR-0078); its fragment is
+  free, unique in the document.
+- A grant names exactly one of `kp:person` (a contact's grant) or
+  `kp:group` (a group grant; ADR-0078): the `<#group>` of a group document in
+  `<kp>owner/groups/`, written relative to the record. A group grant
+  names no member and has no `kp:grantedAgent`: its members are those
+  of the group document (ADR-0009). Two grants for one topic and
+  group, a grant with both terms or neither, or a `kp:group` that is
+  no such address make the record invalid.
 - `kp:topic` is a topic identifier; `kp:person` the contact's WebID
   as in the address book; `kp:grantedAgent` each agent of theirs the
   topic's ACL grants or is about to grant, a replaced default agent
   included until it is out of the ACL.
 - `kp:grantState` is `kp:adding`, `kp:granted` or `kp:removing`.
+- `kp:secondLookOwed true` (an `xsd:boolean`; ADR-0077) marks a grant `kp:adding`
+  (of a contact, or of a group, ADR-0078)
+  whose reader joined a review not finished and still owes the owner
+  the second look (ADR-0077; specification 1.5, "A review that
+  stopped"); absent otherwise. A grant in another state, or with any
+  other value, makes the record invalid.
+- `kp:keepPrivate` (ADR-0077), any number of times, names by
+  its identifier (a lowercase `urn:uuid`, as an IRI) an item the owner
+  answered keep private on that look whose move to `/memory/private/`
+  has not finished; on a grant in any state. Any other value makes the
+  record invalid.
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet; no agent reads it. It
   names readers, which the list of shared topics never does
@@ -468,7 +540,8 @@ owner's agents read from. The memory server reads it on every
   [ kp:sourceOwner <https://server.example/lukas/profile/card#me> ;
     kp:sourcePod <https://server.example/lukas/> ] ,
   [ kp:sourceOwner <https://other.example/amelia/profile/card#me> ;
-    kp:sourcePod <https://other.example/amelia/> ] .
+    kp:sourcePod <https://other.example/amelia/> ;
+    kp:sourceHandle "amelia" ] .
 ```
 
 - One entry per contact the owner chose to read from and whose Pod
@@ -507,6 +580,10 @@ owner's agents read from. The memory server reads it on every
   invariant 4).
   Other aliases of a host (a second name for the same server) are not
   caught: that is a limit of the comparison.
+- At most 20 entries, so that what one `recall` reads stays bounded
+  (specification 1.4; Lukas, 2026-12-06, #97). A list with more is
+  unusable as a whole, and the owner tool refuses a 21st entry
+  (specification 1.5, `contact-pod-invalid`).
 - At most one entry per WebID. No Pod root of an entry lies inside
   another's or contains it, and none lies inside the owner's own Pod
   or contains it: compared in the normal form, by path prefix, not
@@ -524,10 +601,18 @@ owner's agents read from. The memory server reads it on every
   that two spellings of one WebID do not pass "at most one entry per
   WebID" and a path such as `/lukas/%2e%2e/amelia/` does
   not pass "names the owner".
-- An entry carries no handle and no name: those stay in the address
-  book, which the agents do not read (ADR-0007). That hides little: a
-  WebID leads to a public profile with the name, so every agent of the
-  owner learns whom the owner reads from (ADR-0055, Consequences).
+- An entry carries no name. It may carry one `kp:sourceHandle`, the
+  contact's handle as in the address book, by which the owner's agents
+  name the person in what `recall` returns (the **proposed** ADR-0073;
+  specification 1.4, "recall"): a plain string literal (no language
+  tag, no other datatype) with the characters of a topic identifier
+  (ADR-0024). A handle of another form, two in one entry, or the same
+  handle in two entries make the list unusable, as any other statement
+  out of this form does: the handle is printed unquoted into the text
+  a model reads, and the same handle would name two people; this form keeps
+  it from reading as a sentence or a quote. The address book itself
+  stays unread by the agents (ADR-0007); the handle is the one word of
+  it they learn.
 - Only the owner tool writes it, with `If-Match`, or `If-None-Match: *`
   when it does not exist yet, and reads it back. `kp init` does not
   create it: a Pod without contacts has none.
@@ -550,6 +635,11 @@ owner's agents read from. The memory server reads it on every
 7. Group blocks are identified by `rdfs:seeAlso`, and every group
    document is named by the blocks of the topics it reads, also when
    it has no members.
+8. After every completed run of the owner tool, a topic's ACL has the
+   block of every group whose grant for the topic in the sharing
+   record is `kp:granted`, and no other group block, except every
+   block the run left because the sharing record could not be read or
+   was invalid (ADR-0078).
 
 ## Errors
 
@@ -562,18 +652,21 @@ owner's agents read from. The memory server reads it on every
 | A topic name breaks the character rule | The owner tool refuses it |
 | A topic ACL has no `#owner` block | The owner cannot read the items but can still rewrite the ACL; the owner tool rewrites it in full (ADR-0009) |
 | `sources.ttl` is missing | The memory server reads no Pod of others; no warning, since a Pod without contacts has none (ADR-0055) |
-| `sources.ttl` cannot be read, is no Turtle, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055). (specification 1.4, Warnings) |
+| `sources.ttl` cannot be read, is no Turtle, holds more than 20 entries, or holds an entry outside its form (two entries for one WebID, Pod roots of which one lies inside another, a Pod root inside or around the owner's own Pod, a Pod root or a `kp:sourceOwner` not in the normal form or no address as above, with a dot segment, a percent escape, a backslash, an empty segment or one of `;`, `:`, `+`, `@` in its path, an entry that names the owner, a `kp:sourceHandle` that is no handle, two of them in one entry or one handle in two entries, a statement of another kind) | The memory server reads no Pod of others and every result of `recall` carries the warning `sources-unusable`: one entry it cannot trust makes the whole list unusable, as for the list of shared topics (ADR-0055). (specification 1.4, Warnings) |
 | Grant directory answers 403 or 404 | The reader has no grants in that Pod |
 | Grant directory answers 401 | The Pod is listed as unreachable (specification 1.4); the reader does not sign in again for the 401 of another server (specification 1.3) |
 | A group block without `rdfs:seeAlso` and not `#individual` | The owner tool reports it and does not guess the group |
-| `owner/sharing.ttl` missing while a topic ACL grants an individual reader, unreadable, or invalid (an unknown state, two grants for one topic and contact) | The owner tool fails closed: every topic with an individual reader becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054) |
+| A group document missing while a block or a grant names it, unreadable, or not valid ("Group documents"), or two with the same name | The group is invalid (specification 1.5, "Invalid groups"; for a grant naming it, ADR-0078) |
+| A group block for a group the sharing record holds no grant of for that topic | A change made by hand (specification 1.5, "A group block without a grant"; ADR-0078) |
+| `owner/sharing.ttl` missing while a topic ACL grants an individual reader or has a group block, unreadable, or invalid (an unknown state, two grants for one topic and contact or for one topic and group, a grant with both or neither of `kp:person` and `kp:group`, a `kp:secondLookOwed` or `kp:keepPrivate` not as above) | The owner tool fails closed: every topic with an individual reader or a group block becomes "readers not known", no command grants anything new, removals go on from the ACL (specification 1.5; ADR-0054; for groups ADR-0078) |
 
 ## Open points
 
 - **Confirmed** (Lukas, 2026-11-29, review of the pull request of
   ADR-0055): the name `sources.ttl` and the terms
   `kp:source`, `kp:sourceOwner` and `kp:sourcePod`; entries as blank
-  nodes, so that no handle reaches the agents; at most one entry per
+  nodes, so that no handle reaches the agents (changed by the proposed
+  ADR-0073: an entry may carry the handle); at most one entry per
   WebID, and the prefix rule for Pod roots against each other and the
   own Pod; the normal form and the address rule of a Pod root; a
   missing list is no warning, an unusable one is `sources-unusable`
@@ -630,7 +723,7 @@ Built as one Pod in this layout on CSS 7.3.0 in memory
 ## Links
 
 - ADR-0002, 0003, 0004, 0005, 0006, 0007, 0009, 0014, 0024, 0025,
-  0030, 0035, 0039, 0040, 0054
+  0030, 0035, 0039, 0040, 0044, 0054, 0077, 0078
 - Specifications 1.1 (items, PR #83), 1.3 (agents, PR #82) and 1.4
   (settings, PR #100)
 - Spikes in `spikes/css/` (1, 2, 5, 6, 7)

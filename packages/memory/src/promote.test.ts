@@ -223,6 +223,11 @@ describe("promote, where an item goes", () => {
     ["the item is sensitive", {}, { sensitivity: "medium" }],
     ["the item is uncertain", {}, { confidence: 0.5 }],
     ["the item is about another person", {}, { aboutOtherPerson: true }],
+    [
+      "its classification was uncertain (ADR-0059)",
+      {},
+      { uncertainty: ["close-call"] },
+    ],
     ["no classification is agreed", {}, {}, true],
   ] as [string, Pod, Record<string, unknown>, boolean?][])(
     "into a topic with readers, an item waits when %s",
@@ -471,6 +476,17 @@ describe("promote, where an item goes", () => {
       }
     },
   );
+
+  it("keeps uncertainty: only remember sets it (ADR-0059)", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", { uncertainty: ["close-call"] });
+
+    await promote(context(kp), { item: id, target: "product" });
+
+    expect((await itemAt(kp, "product", id)).uncertainty).toEqual([
+      "close-call",
+    ]);
+  });
 
   it("keeps a key the specification does not name (ADR-0047)", async () => {
     const kp = await setUp();

@@ -8,6 +8,19 @@ export interface ShareStop {
   at: string;
   /** The answer that stopped it. */
   reason: string;
+  /**
+   * Items the owner answered keep private on the second look whose move
+   * did not finish (specification 1.5, "A review that stopped"); `kp item
+   * keep-private <id>` finishes each.
+   */
+  notKeptPrivate?: string[];
+  /**
+   * The answers are in the sharing record (ADR-0077): the next
+   * `kp share add` or `kp share remove` of the topic moves them.
+   */
+  recorded?: true;
+  /** Items the second look named that keep their release. */
+  stayReleased?: string[];
 }
 
 export const stopped = (

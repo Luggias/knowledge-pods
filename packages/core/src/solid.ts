@@ -223,7 +223,16 @@ async function bodyOf(response: Response, max: number): Promise<string> {
 // the user's own Pod (review of PR #131). A 3xx answer is the refusal
 // `failed`; Solid servers do not redirect resources (specification
 // 1.3, ADR-0048).
-const noRedirect = { redirect: "manual" } as const;
+const manualRedirect = { redirect: "manual" } as const;
+
+/**
+ * A fetch that sends every request with `redirect: "manual"`, whatever
+ * the caller asks. Outside core, a fetch is called through this or with
+ * the flag written in the call (ADR-0061).
+ */
+export function noRedirect(fetchFn: typeof fetch): typeof fetch {
+  return (input, init) => fetchFn(input, { ...init, ...manualRedirect });
+}
 
 /**
  * Reads a resource with its content type and ETag; `accept` asks for a
@@ -238,7 +247,7 @@ export async function read(
   const limits = limitsOf(options);
   return answer(limits, async (signal): Promise<ReadResult> => {
     const response = await fetchFn(target, {
-      ...noRedirect,
+      ...manualRedirect,
       signal,
       ...(options.accept === undefined
         ? {}
@@ -274,7 +283,7 @@ export async function write(
     headers["if-none-match"] = options.ifNoneMatch;
   return answer(limitsOf(options), async (signal): Promise<WriteResult> => {
     const response = await fetchFn(target, {
-      ...noRedirect,
+      ...manualRedirect,
       signal,
       method: "PUT",
       headers,
@@ -300,7 +309,7 @@ export async function remove(
   const target = address(url).href;
   return answer(limitsOf(options), async (signal): Promise<RemoveResult> => {
     const response = await fetchFn(target, {
-      ...noRedirect,
+      ...manualRedirect,
       signal,
       method: "DELETE",
       ...(options.ifMatch === undefined
@@ -367,7 +376,7 @@ export async function list(
   };
   return answer(limits, async (signal): Promise<ListResult> => {
     const response = await fetchFn(container.href, {
-      ...noRedirect,
+      ...manualRedirect,
       signal,
       headers: { accept: "text/turtle" },
     });
@@ -487,7 +496,7 @@ export async function aclAddress(
     limitsOf(options),
     async (signal): Promise<AclAddressResult> => {
       const response = await fetchFn(target.href, {
-        ...noRedirect,
+        ...manualRedirect,
         signal,
         method: "HEAD",
       });

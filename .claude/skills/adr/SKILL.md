@@ -19,8 +19,17 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 2. Is it decided?
 
-- Only the students decide. A decision is something the user said, in
-  this conversation or in a cited issue.
+- Only the maintainers decide (`AGENTS.md` section 3). A decision is
+  something a maintainer said, in this conversation or in a cited
+  issue or PR. Before you record a decision or set a status other
+  than `proposed`, check who said it: run `git fetch origin main`,
+  take the `*` line of `git show origin/main:.github/CODEOWNERS`
+  without the `@`, and compare it, ignoring case, with
+  `gh api user --jq .login` for the user, or with the author of the
+  cited body or comment. If it finds no maintainer, record nothing as
+  decided and set no status other than `proposed`. If the check cannot
+  run, ask, and note in the PR that it did not run, so that the
+  maintainer who merges checks it.
 - Anything you inferred is not decided. Write it into the ADR only after
   asking, or list it in the PR description as "derived, to confirm".
 - Never write an open question as if it were answered.
@@ -49,12 +58,15 @@ This skill is the procedure; it does not repeat the rules.
   with the previous version item by item: every rejected option, every
   drawback, every limit, every open point must still be there. Report
   what you compared and what you restored.
+- Acceptance: only on a maintainer's explicit decision. Set the status to
+  `accepted` and replace the "Deciders" line with that maintainer's name
+  (`docs/agents/adr-workflow.md`, rule 5).
 - `accepted`: do not rewrite. Write a new ADR that supersedes it, set the
   old status to `superseded by ADR-NNNN`, link both ways. When only some
   rules change and the rest stays, write a new ADR that amends it
   instead (`docs/agents/adr-workflow.md`, rule 7). A correction
   that changes no decision (typo, broken link) is allowed and says so.
-- `deprecated` or `rejected`: only on the students' explicit decision;
+- `deprecated` or `rejected`: only on a maintainer's explicit decision;
   state why and since when.
 
 ## 5. Bring the other layers in line
@@ -67,7 +79,7 @@ This skill is the procedure; it does not repeat the rules.
 
 ## 6. Never
 
-- Set `accepted`, `deprecated` or `rejected` without both students'
+- Set `accepted`, `deprecated` or `rejected` without a maintainer's
   explicit decision.
 - Drop a rejected option or a drawback to make an ADR shorter.
-- Decide something in an ADR that the user did not decide.
+- Decide something in an ADR that no maintainer decided.

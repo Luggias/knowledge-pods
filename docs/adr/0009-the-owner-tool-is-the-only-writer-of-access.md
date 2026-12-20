@@ -8,7 +8,8 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: accepted, amended by ADR-0028, ADR-0042 and ADR-0054
+- Status: accepted, amended by ADR-0028, ADR-0042, ADR-0054, ADR-0078 and
+  ADR-0079
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -92,7 +93,7 @@ Source of truth:
   group document states who is a member of a group. The ACL of a topic
   states which groups and which people read it. (Amended by ADR-0054:
   the sharing record states which individual grants the owner tool
-  made or is making.)
+  made or is making. Amended by ADR-0078: and which group grants.)
 - Groups, members and readers are entered as structured data, in forms
   or commands, not as free text: a mistyped WebID would be an error of
   access.
@@ -120,7 +121,10 @@ A change of membership:
   back. A condition does not protect this write: a PUT with `If-Match`
   on a missing ACL creates it (spike 5, #43). (Amended by ADR-0054: the
   block for individual grants is not written back; its grants become
-  `adding`.)
+  `adding`. Amended by ADR-0078: the group blocks are written from the
+  group grants `granted` and their group documents. Amended by
+  ADR-0079: in a Project Pod a group of an organisation Pod gets no
+  block until an owner says yes again.)
 
 On every run the owner tool compares and corrects:
 
@@ -176,14 +180,16 @@ Two devices:
 - A group block deleted by hand is not noticed. Only the ACLs record
   which topics a group reads, so the comparison has nothing to compare
   it with. It fails closed: the members lose that topic without a
-  report (spike 6, #43).
+  report (spike 6, #43). (Amended by ADR-0078: it is noticed, since
+  the sharing record holds the group's grant.)
 
 ### Open points
 
 - What differs between the web app and the local app: who serves a web
   app and whom its users therefore trust; how a web app hands the
   credentials of the agents to the machine they run on; how a local
-  app opens a link (#65).
+  app opens a link (#65). (Settled by ADR-0063; the web app's part
+  stays with its later step.)
 - Whether only removals should be completed without asking again, and
   changes that give access asked again (#69). (Settled by ADR-0042.)
 
@@ -258,6 +264,8 @@ Two devices:
 - Amended by ADR-0042 (an unfinished change that gives access is asked
   again)
 - Amended by ADR-0054 (a sharing record for individual grants)
+- Amended by ADR-0078 (group grants in the sharing record)
+- Amended by ADR-0079 (a missing ACL in a Project Pod)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),
   ADR-0007 (address book, role views), ADR-0008 (credentials),
