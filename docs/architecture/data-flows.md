@@ -52,10 +52,13 @@ Decided in ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0029; ADR-0074
 6. Memory server (agent): writes the item; with `supersedes` if it
    replaces one.
 7. If the item waits and the client supports elicitation: the memory
-   server asks the user inside the call and waits. On `accept` it moves
-   the item to its topic container and marks it as released; on any
-   other answer the item keeps waiting, and only the owner tool
-   declines it for good (ADR-0058).
+   server asks the user inside the call and waits. On an `accept` that
+   releases the item it moves it to its topic container and marks it
+   as released, and on one that adopts a rule it moves it without the
+   mark (ADR-0029); on any other answer the item keeps waiting, and
+   only the owner tool declines it for good (ADR-0058). What happens
+   when the topic, its readers or the item changed while the question
+   was open is in specification 1.4 ("The confirmation question").
 8. The tool returns, per fact, the identifier, what happened and whether
    the item was held back.
 
@@ -208,6 +211,18 @@ the members read the topic again only after `kp share add --group`
 - Invitation: five steps between two owner tools (ADR-0019).
 - Writing into the Project Pod: `remember(content, target)` or
   `promote` with a target there, always confirmed (ADR-0013, ADR-0014).
+- Members of a Project Pod: its owners add and remove shared groups
+  and individual people and set their level in the Project Pod's ACLs;
+  a new WebID in a group of an organisation Pod gets access only after
+  a Project Pod owner's yes, and a removal is carried over on the next
+  run of the owner tool (ADR-0079).
+- Sharing a personal topic with a group of an organisation Pod: the
+  owner tool writes its members out; a new member reads only after the
+  owner confirms in a review on the next run (ADR-0080).
+- Replacing, withdrawing and deleting in the Project Pod: a member
+  replaces or withdraws only their own items, each by a new item; only
+  owners delete for good, an item in the middle of a chain with its
+  earlier versions (ADR-0081).
 
 ## Links
 

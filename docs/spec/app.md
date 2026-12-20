@@ -524,7 +524,14 @@ not (Lukas, 2026-12-06).
 - A question the memory server sends during a call becomes a
   `question` event with the form's schema; the call waits until
   `/api/chat/answer` brings the answer or the page goes away, which is
-  `cancel`. Neither the question nor the answer is passed to the model
+  `cancel`. A question the memory server gives up on (after 10
+  minutes, specification 1.4, "The confirmation question") or cancels
+  is taken off the page, and a later answer to it gets `question-gone`:
+  the items it asked about wait for the Review view. **Confirmed**
+  (Lukas, 2026-12-19; proposed by an agent in the review of
+  specification 1.4): the app learns it
+  from the MCP notification `notifications/cancelled` for the
+  elicitation request, or from the call ending. Neither the question nor the answer is passed to the model
   or appears in a `tool` event.
 - The app asks the memory server which agent it signed in as with the
   MCP request `knowledge-pods/agent` (no parameters), which answers
@@ -532,8 +539,13 @@ not (Lukas, 2026-12-06).
   never sees it. A memory server that does not answer it counts as an
   agent that cannot sign in.
 - A memory call that fails ends the turn with `error`
-  `memory-server-failed`; a call is given up after 15 minutes, since a
-  question to the person may be open that long. Stop ends the turn
+  `memory-server-failed`; a call is given up after 15 minutes, longer
+  than the 10 minutes the memory server waits for an answer to its
+  question, so that the result of a call whose other steps are short
+  arrives first; a long call may still be given up first, with the
+  items not moved yet waiting and an item answered just before
+  possibly moved (specification 1.4, "The confirmation question",
+  Limit). Stop ends the turn
   before the next tool call.
 - Thinking is switched off for qwen3 (`/no_think` and
   `reasoning_effort: "none"`, as ADR-0056 for the classification).
@@ -560,7 +572,7 @@ Added to the error table of specification 1.5:
 | The chat's model cannot be reached, refuses or answers in no usable form | `chat-model-failed` | Names the endpoint's host and what failed, never the content | (event) |
 | A message while another chat runs | `chat-busy` | "Another chat is running; wait for its answer." | (event) |
 | The memory server stopped and could not be started again for a message | `memory-server-unusable` | "The memory server stopped and could not be started again." | (event) |
-| `POST /api/chat/answer` for a question that is answered, cancelled or unknown | `question-gone` | "No question waits under that id." | (HTTP 409) |
+| `POST /api/chat/answer` for a question that is answered, cancelled, given up by the memory server, or unknown | `question-gone` | "No question waits under that id." | (HTTP 409) |
 | A request under `/api/` without the token of this start | `token` | "No valid token." | (HTTP 401) |
 | A request under `/api/` that the interface does not have | `not-found` | "No such request." | (HTTP 404) |
 | A body that is not sent as `application/json` | `json-only` | "The interface takes JSON only." | (HTTP 415) |

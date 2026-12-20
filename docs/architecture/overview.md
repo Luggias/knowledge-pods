@@ -12,8 +12,10 @@ read_when:
 > ADR-0001 to ADR-0017 are accepted.
 > ADR-0018 and ADR-0019 (contact agent,
 > invitation) are still proposed;
-> what rests on them can still change. This document decides
-> nothing; every statement links to the ADR that does.
+> what rests on them can still change. The Project Pod's members,
+> owners and write rules, and sharing from a personal Pod with a group
+> of an organisation Pod, follow ADR-0079 to ADR-0081, accepted. This
+> document decides nothing; every statement links to the ADR that does.
 
 Pods of Knowledge is a memory layer for LLM agents. Each person's memory
 lives in their own Solid Pod. Agents read and write it through a memory
@@ -88,14 +90,15 @@ only through MCP (ADR-0028).
 |---|---|---|
 | Contact agent | Exchanges requests (first: role requests) with other users' contact agents through the inbox; proposes, never acts | ADR-0018 |
 | Inbox, proposals, outbox | Containers in the Pod through which the contact agent and the owner tool hand work to each other and to other users | ADR-0018 |
-| Project Pod | A team's shared, append-only memory with a WebID of its own | ADR-0001 |
+| Project Pod | A project's shared, append-only memory with a WebID of its own; its members are shared groups and individual people, each an owner, a contributor or a reader | ADR-0001, ADR-0079, ADR-0081 |
+| Organisation Pod | A Pod that holds shared groups and no memory, so that several Project Pods reuse a team | ADR-0079 |
 
 ### Rules of each component
 
 | Component | Where its rules are decided |
 |---|---|
 | Pod layout and topics | ADR-0002 |
-| ACLs and group documents | ADR-0003 |
+| ACLs and group documents | ADR-0003, ADR-0079, ADR-0080 |
 | Grant directory | ADR-0004 |
 | Agents, sessions, rights in the own Pod | ADR-0005 |
 | Who is entered when sharing | ADR-0006 |
@@ -107,6 +110,9 @@ only through MCP (ADR-0028).
 | Memory server and tools | ADR-0012 |
 | Writing | ADR-0013, ADR-0014, ADR-0015, ADR-0016 |
 | Reading | ADR-0017 |
+| Project Pod: members, owners, shared groups | ADR-0079 |
+| Personal Pod sharing with a group of an organisation Pod | ADR-0080 |
+| Project Pod: lifecycle and write rules | ADR-0081 |
 
 ## Identities
 
@@ -116,7 +122,7 @@ only through MCP (ADR-0028).
 | Default agent | All sessions of the person | Every memory server of the person | No | ADR-0005 |
 | Role agent | Sessions in one role | A memory server in that role | No | ADR-0005 |
 | Contact agent | Requests to and from others | The contact agent (after the prototype) | No | ADR-0018 |
-| Project Pod | The team | (after the prototype) | Held by all members | ADR-0001 |
+| Project Pod | The project | Nobody in daily work; its creator, who alone holds the account's credentials, can (after the prototype) | Its owners, people only, hold it; on Community Solid Server also this WebID, as the owner the Pod's account lists by default | ADR-0001, ADR-0079, ADR-0081 |
 
 Agents sign in with client credentials, never through a browser
 (ADR-0008).
@@ -180,7 +186,7 @@ flowchart LR
 | Stage | Contains | Decided in |
 |---|---|---|
 | Prototype | Per-user Pods, read grants per topic, memory server on existing harnesses, owner tool as CLI; the owner tool as a local app with a chat of its own, built in parallel | ADR-0001, ADR-0012, ADR-0062, ADR-0063 |
-| After the prototype | Contact agent and inbox, invitations, Project Pod, URL-mode elicitation, signed messages, an index for own items | ADR-0001, ADR-0015, ADR-0017, ADR-0018, ADR-0019 |
+| After the prototype | Contact agent and inbox, invitations, Project Pod with owners, contributors and readers, organisation Pods and shared groups, URL-mode elicitation, signed messages, an index for own items | ADR-0001, ADR-0015, ADR-0017, ADR-0018, ADR-0019, ADR-0079, ADR-0080, ADR-0081 |
 
 ## Open points
 

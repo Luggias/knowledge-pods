@@ -8,7 +8,8 @@ read_when:
 
 # 0009. The owner tool is the only writer of access
 
-- Status: accepted, amended by ADR-0028, ADR-0042, ADR-0054 and ADR-0078
+- Status: accepted, amended by ADR-0028, ADR-0042, ADR-0054, ADR-0078 and
+  ADR-0079
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -121,7 +122,9 @@ A change of membership:
   on a missing ACL creates it (spike 5, #43). (Amended by ADR-0054: the
   block for individual grants is not written back; its grants become
   `adding`. Amended by ADR-0078: the group blocks are written from the
-  group grants `granted` and their group documents.)
+  group grants `granted` and their group documents. Amended by
+  ADR-0079: in a Project Pod a group of an organisation Pod gets no
+  block until an owner says yes again.)
 
 On every run the owner tool compares and corrects:
 
@@ -262,6 +265,7 @@ Two devices:
   again)
 - Amended by ADR-0054 (a sharing record for individual grants)
 - Amended by ADR-0078 (group grants in the sharing record)
+- Amended by ADR-0079 (a missing ACL in a Project Pod)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),
   ADR-0007 (address book, role views), ADR-0008 (credentials),
