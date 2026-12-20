@@ -391,6 +391,12 @@ async function membersChecked(
   return null;
 }
 
+// The agents that are the owner's agents in every one of the topics.
+const ownerAgentsIn = (topics: { acl: AclState }[]): string[] =>
+  (topics[0]?.acl.ownerAgents ?? []).filter((a) =>
+    topics.every(({ acl }) => acl.ownerAgents.includes(a)),
+  );
+
 async function memberChecked(
   group: GroupDocument,
   person: string,
@@ -1100,10 +1106,13 @@ export async function memberRemove(
     if ("status" in listed) return stopped("topics", listed);
     const unread = stopped("check", { status: "group-invalid" });
     // The same topics removeFromBlocks went through, and those it reached.
+    // A record that cannot be read again stops the run rather than
+    // check fewer topics.
     const record = await recordOf(fetchFn, kp, "record");
+    if ("status" in record) return record;
     const covered = [
       ...new Set([
-        ...("status" in record ? [] : record.groupGrants)
+        ...record.groupGrants
           .filter((g) => g.group === group)
           .map((g) => g.topic),
         ...listed.topics.map((t) => t.identifier),
@@ -2138,7 +2147,11 @@ export async function compareGroups(
             options.checkProfile ?? readProfileCheck,
             {
               webId: where.owner,
-              agents: topics.flatMap(({ acl }) => acl.ownerAgents),
+              // Passed over only where they are the owner's agents in
+              // every topic the addition reaches.
+              agents: ownerAgentsIn(
+                topics.filter((t) => missing.includes(t.topic)),
+              ),
             },
           )
         : null;
