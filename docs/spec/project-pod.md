@@ -158,10 +158,9 @@ when the Pod was made and one block `#owners`:
   `acl:Write` outside `<kp>groups/`, and nothing in this document
   deletes an item.
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent): owners hold
-  `acl:Write` on `<kp>groups/` and its documents, since writing a group
-  document is how they manage the Project Pod's shared groups
-  (ADR-0079); open point 4 of #289 is read as being about memory
-  containers and items.
+  `acl:Write` on `<kp>groups/` and its documents, since ADR-0079 has
+  the Project Pod's owners manage its groups and changing a group
+  document needs `acl:Write` (`acl:Control` covers only its ACL).
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the blocks the
   Solid server wrote into the root ACL for the Pod's own WebID stay;
   the owner tool only adds and rewrites `#owners`. Recovery by the
@@ -371,8 +370,9 @@ group's owners granted them the same (ADR-0080).
   Pod. Its owners are people; there are one or more, and the last
   cannot leave (ADR-0079). **Confirmed** (Lukas, 2026-12-21; proposed
   by an agent): the block grants `acl:Read`, `acl:Write` and
-  `acl:Control` with `acl:accessTo` and `acl:default`. No command of this document
-  changes the owners of an organisation Pod; how they are added and
+  `acl:Control` with `acl:accessTo` and `acl:default`. No command of
+  this document changes the owners of an organisation Pod; how they
+  are added and
   removed belongs to open point 13 of #289 (below).
 - **Open point:** who creates an organisation Pod and who holds its
   account's credentials (ADR-0081; #289, point 13). Until then this
@@ -649,9 +649,8 @@ target in a Project Pod (ADR-0013):
   A redirect is not followed (ADR-0048). **Confirmed** (Lukas,
   2026-12-21; proposed by an agent): `POST` with `Slug`, and that a
   `Location` in the answer other than the address asked for is
-  reported as
-  `write-incomplete`, since the identifier names the file (specification
-  1.1).
+  reported as `write-incomplete`, since the identifier names the file
+  (specification 1.1).
 - The secret check, the split and the classification run as in
   specification 1.4.
 - **Open point:** which Project Pods and containers a member's memory
@@ -677,10 +676,9 @@ Which item counts (ADR-0081):
   WebID or an agent whose document names the person in
   `prov:actedOnBehalfOf`, checked both ways as specification 1.3 says.
   An item whose author cannot be found this way has an unknown author.
-  **Assumption** (agent, for a maintainer to confirm; ADR-0081 leaves it
-  open, #10, so it is settled there and not here): this mapping through the agent document, also after the
-  author has left; whether it holds when the agent document is gone is
-  part of #10.
+  **Open point:** whether the mapping through the agent document
+  above holds, also after the author has left and when the agent
+  document is gone (ADR-0081, Open points; #10).
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
   effect and both items count. **Confirmed** (Lukas, 2026-12-21;

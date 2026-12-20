@@ -50,7 +50,7 @@ group.
 | Task | Rests on | Tests first | Done when |
 |---|---|---|---|
 | P.6 `remember` with a `target` in a Project Pod, `promote` copying into it, each confirmed | ADR-0013, ADR-0014, ADR-0015, ADR-0030, ADR-0044; specification "Writing into a Project Pod"; task 3.4 | Without a yes nothing is in the Project Pod; a copy names the promoting agent and no source; an existing resource is never overwritten | Blocked by #289 (points 1 and 15) |
-| P.7 `recall` from a Project Pod: author, a replacement only by the same author, both contradicting items returned | ADR-0017, ADR-0081; specification "Reading from a Project Pod" | A `supersedes` link to another person's item has no effect; two contradicting items are both returned with author and date | Blocked by #289 (point 1) and #10 (the order of "the newer first") |
+| P.7 `recall` from a Project Pod: author, a replacement only by the same author, both contradicting items returned | ADR-0017, ADR-0081; specification "Reading from a Project Pod" | A `supersedes` link to another person's item has no effect; two contradicting items are both returned with author and date | Blocked by #289 (point 1) and #10 (the order of "the newer first", the mapping of an agent to its person) |
 | P.8 Withdrawing an item of a Project Pod | ADR-0016, ADR-0081 | | Blocked by #10 (the withdrawal link, which tool writes it) |
 | P.9 Deleting for good, with the chain | ADR-0016, ADR-0081 | | Blocked by #289 (point 4) and #10 |
 
@@ -97,7 +97,7 @@ group.
 | The run of a Project Pod (P.4) | Where a lost container ACL gets its owners, individual members and groups back; where a stopped change is kept | #289 |
 | Topics of a Project Pod (P.5) | Who creates, renames and removes them; whether there is a topic list | #289 |
 | Writing into a Project Pod (P.6) | How a member's memory server learns a Project Pod and its containers; where an item waits for the confirmation | #289 |
-| Reading from a Project Pod (P.7) | As P.6 for which Pods to read; how "the newer first" is ordered in the ranking | #289, #10 |
+| Reading from a Project Pod (P.7) | As P.6 for which Pods to read; how "the newer first" is ordered in the ranking; how an agent is mapped to its person | #289, #10 |
 | Withdrawing (P.8) | The withdrawal link; which tool writes it under which WebID | #10 |
 | Deleting for good (P.9) | Owners' `acl:Write`; the withdrawal link | #289, #10 |
 | Creating an organisation Pod (P.10) | Who creates it and holds its credentials | #289 |
