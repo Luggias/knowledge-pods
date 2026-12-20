@@ -336,7 +336,8 @@ function memberDone(
   verb: "Addition" | "Removal",
 ): CommandResult {
   const n = done.notInEffect.length;
-  const m = done.topics.length + n;
+  // A topic may be in both lists: reached, then stopped.
+  const m = new Set([...done.topics, ...done.notInEffect]).size;
   for (const s of done.stops)
     ctx.report(
       `${s.topic}: ${s.stop.reason.startsWith("decision-needed") ? "items need your decision; run the command again in a terminal" : printable(s.stop.reason)}.`,

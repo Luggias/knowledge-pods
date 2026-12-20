@@ -1014,9 +1014,25 @@ test("kp group member remove goes on for a group that is not valid, with every a
   expect(directory.status === "ok" ? directory.containers : []).toEqual([]);
 });
 
-test("kp group member remove of a group whose document is no Turtle takes out what is known and is not in effect", async () => {
+test("kp group member remove of a group whose document is no Turtle takes out what is known and is not in effect while the block names anyone", async () => {
   const kp = await appFolder();
   await shareAddGroup(sessions.owner.fetch, team(kp));
+  // An older agent of hers, which only the group document named.
+  const older = `${base}reader/knowledge-pods/agents/older#id`;
+  const acl = await aclOf(sessions.owner.fetch, team(kp));
+  if ("status" in acl || acl.own === null) throw new Error("acl");
+  await setGroupBlock(
+    sessions.owner.fetch,
+    `${kp}memory/work/`,
+    {
+      owner,
+      ownerAgents: acl.ownerAgents,
+      seeAlso: `${kp}owner/groups/team.ttl#group`,
+      fragment: "group-team",
+      agents: [amelia.person, amelia.agent, older],
+    },
+    { basedOn: { etag: acl.own.etag } },
+  );
   const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
     method: "PUT",
     headers: { "content-type": "text/turtle" },
@@ -1035,8 +1051,33 @@ test("kp group member remove of a group whose document is no Turtle takes out wh
     topics: ["work"],
     notInEffect: ["work"],
   });
-  expect(await teamBlock(kp)).toEqual([]);
+  expect(await teamBlock(kp)).toEqual([older]);
   expect(await reads()(kp)).toBe(403);
+  // Run again: still not in effect, since the older agent reads.
+  const again = () =>
+    memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    });
+  expect(await again()).toMatchObject({ notInEffect: ["work"] });
+  // Once the block names no one, the removal is done.
+  const fresh = await aclOf(sessions.owner.fetch, team(kp));
+  if ("status" in fresh || fresh.own === null) throw new Error("acl");
+  await setGroupBlock(
+    sessions.owner.fetch,
+    `${kp}memory/work/`,
+    {
+      owner,
+      ownerAgents: fresh.ownerAgents,
+      seeAlso: `${kp}owner/groups/team.ttl#group`,
+      fragment: "group-team",
+      agents: [],
+    },
+    { basedOn: { etag: fresh.own.etag } },
+  );
+  expect(await again()).toMatchObject({ notInEffect: [] });
 });
 
 test("kp share remove --group whose record cannot be written stops before the block goes", async () => {
@@ -1227,6 +1268,35 @@ test("a block with a seeAlso that is no IRI is taken out, and a group document n
   // The owner's own profile names their default agent: it is not asked.
   const ownerUnchecked: ProfileCheck = (person) =>
     Promise.resolve(person === owner ? "default-agent-changed" : "ok");
+  // An agent a hand edit ties to the owner is checked, and refused here.
+  const tiedToOwner = `${base}member/knowledge-pods/agents/stray#id`;
+  const withStray = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${owner}>, <${tiedToOwner}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .
+<${tiedToOwner}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+  });
+  await withStray.body?.cancel();
+  expect(
+    await shareAddGroup(sessions.owner.fetch, {
+      ...team(kp, "food"),
+      checkProfile: ownerUnchecked,
+    }),
+  ).toMatchObject({ status: "stopped", reason: "default-agent-changed" });
+  expect(await aclText(kp, "food")).toBeNull();
+  await sessions.owner
+    .fetch(`${kp}owner/groups/team.ttl`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${owner}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}> .`,
+    })
+    .then((r) => r.body?.cancel());
   expect(
     await shareAddGroup(sessions.owner.fetch, {
       ...team(kp, "food"),

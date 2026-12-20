@@ -382,11 +382,21 @@ const isGroupGrant = (topic: string, group: string) => (g: GroupGrant) =>
 async function membersChecked(
   group: GroupDocument,
   check: ProfileCheck,
-  owner: string,
+  owner: { webId: string; agents: string[] },
 ): Promise<string | null> {
-  // The owner reads every topic anyway: a group document that names them
-  // (a hand edit) asks nothing of their profile.
-  for (const person of peopleOf(group).filter((p) => p !== owner)) {
+  for (const person of peopleOf(group)) {
+    // The owner and the owner's agents are in no block (putBlock,
+    // readersOf): of a group document that names the owner (a hand
+    // edit), only another agent tied to them is checked.
+    if (person === owner.webId) {
+      for (const agent of Object.keys(group.actsFor).filter(
+        (a) => group.actsFor[a] === person && !owner.agents.includes(a),
+      )) {
+        const found = await check(person, agent);
+        if (found !== "ok") return found;
+      }
+      continue;
+    }
     const found = await memberChecked(group, person, check);
     if (found !== null) return found;
   }
@@ -486,7 +496,7 @@ export async function shareAddGroup(
   const profiles = await membersChecked(
     state.group,
     target.checkProfile ?? readProfileCheck,
-    target.owner,
+    { webId: target.owner, agents: before.ownerAgents },
   );
   if (profiles !== null) return stopped("check", { status: profiles });
   // No record while a topic has readers or a group block: nothing is
@@ -1090,13 +1100,26 @@ export async function memberRemove(
     ]);
     const removed = await removeFromBlocks(fetchFn, target, leaving, actsFor);
     if (tied !== null || removed.status !== "removed") return removed;
+    // Every topic whose block still names someone, whom the document no
+    // longer tells apart, a run again included.
+    const { readTopicList } = await import("./topics.js");
+    const listed = await readTopicList(fetchFn, kp);
+    if ("status" in listed) return stopped("topics", listed);
     const unread = stopped("check", { status: "group-invalid" });
+    const still: string[] = [];
+    for (const { identifier: topic } of listed.topics) {
+      const acl = await aclOf(fetchFn, { ...target, topic });
+      const block = "status" in acl ? undefined : blockOf(acl, kp, group);
+      if ("status" in acl || (block !== undefined && block.agents.length > 0))
+        still.push(topic);
+    }
+    const fresh = still.filter((t) => !removed.notInEffect.includes(t));
     return {
       ...removed,
-      notInEffect: [...new Set([...removed.notInEffect, ...removed.topics])],
+      notInEffect: [...removed.notInEffect, ...fresh].sort(),
       stops: [
         ...removed.stops,
-        ...removed.topics.map((topic) => ({ topic, stop: unread })),
+        ...fresh.map((topic) => ({ topic, stop: unread })),
       ],
     };
   }
@@ -2065,9 +2088,7 @@ export async function compareGroups(
     if (g.status !== "valid") continue;
     const topics = await blockTopics(fetchFn, where, g.id, record);
     if ("status" in topics) continue;
-    // The owner is in no block (putBlock): a group naming them misses
-    // nobody.
-    for (const person of peopleOf(g.group).filter((p) => p !== where.owner)) {
+    for (const person of peopleOf(g.group)) {
       if (
         options.exceptMembers?.some(
           (e) => e.group === g.id && e.person === person,
@@ -2078,8 +2099,14 @@ export async function compareGroups(
       const missing = topics
         .filter(({ acl }) => {
           const block = blockOf(acl, kp, g.id);
+          // The owner and the owner's agents are in no block (putBlock,
+          // readersOf): a group document naming them misses nobody.
+          const expected = tied.filter(
+            (a) => a !== where.owner && !acl.ownerAgents.includes(a),
+          );
           return (
-            block !== undefined && !tied.every((a) => block.agents.includes(a))
+            block !== undefined &&
+            !expected.every((a) => block.agents.includes(a))
           );
         })
         .map((t) => t.topic);
