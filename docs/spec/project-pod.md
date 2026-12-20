@@ -256,8 +256,10 @@ blocks (ADR-0079, "Shared groups").
   **Open point:** how the owner tool recognises that a document lies in
   an organisation Pod, and not in a personal Pod of someone else or in
   another Project Pod (#289, point 16). Until then `join` and
-  `--org-group` with a group of an organisation Pod are not built. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): a block naming another address is a change made by hand;
-  the owner tool reports it and writes no member into it.
+  `--org-group` with a group of an organisation Pod are not built.
+  **Confirmed** (Lukas, 2026-12-21; proposed by an agent): a block
+  naming another address is a change made by hand; the owner tool
+  reports it and writes no member into it.
 - Every ACL write is conditional on the version read (`If-Match`) and
   read back (ADR-0009).
 - Every memory container has an ACL of its own: no container inherits
@@ -367,8 +369,9 @@ group's owners granted them the same (ADR-0080).
 - The root ACL, `<org>.acl`, has, next to the server's block, one
   block `#owners` with the own WebID of every owner of the organisation
   Pod. Its owners are people; there are one or more, and the last
-  cannot leave (ADR-0079). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the block grants `acl:Read`, `acl:Write` and `acl:Control`
-  with `acl:accessTo` and `acl:default`. No command of this document
+  cannot leave (ADR-0079). **Confirmed** (Lukas, 2026-12-21; proposed
+  by an agent): the block grants `acl:Read`, `acl:Write` and
+  `acl:Control` with `acl:accessTo` and `acl:default`. No command of this document
   changes the owners of an organisation Pod; how they are added and
   removed belongs to open point 13 of #289 (below).
 - **Open point:** who creates an organisation Pod and who holds its
@@ -643,8 +646,10 @@ target in a Project Pod (ADR-0013):
 - The write is one `POST` to the container with the item's file name
   as `Slug`, the way spike 4 created a resource under `acl:Append`
   (#43); nothing in a Project Pod is overwritten (ADR-0001, ADR-0016).
-  A redirect is not followed (ADR-0048). **Confirmed** (Lukas, 2026-12-21; proposed by an agent): `POST` with `Slug`, and that a `Location` in
-  the answer other than the address asked for is reported as
+  A redirect is not followed (ADR-0048). **Confirmed** (Lukas,
+  2026-12-21; proposed by an agent): `POST` with `Slug`, and that a
+  `Location` in the answer other than the address asked for is
+  reported as
   `write-incomplete`, since the identifier names the file (specification
   1.1).
 - The secret check, the split and the classification run as in
@@ -672,13 +677,15 @@ Which item counts (ADR-0081):
   WebID or an agent whose document names the person in
   `prov:actedOnBehalfOf`, checked both ways as specification 1.3 says.
   An item whose author cannot be found this way has an unknown author.
-  **Confirmed** (Lukas, 2026-12-21; proposed by an agent; ADR-0081 leaves it
-  open, #10): this mapping through the agent document, also after the
+  **Assumption** (agent, for a maintainer to confirm; ADR-0081 leaves it
+  open, #10, so it is settled there and not here): this mapping through the agent document, also after the
   author has left; whether it holds when the agent document is gone is
   part of #10.
 - **Replacing.** An item with `supersedes` replaces the item it names
   only when both have the same author; otherwise the link has no
-  effect and both items count. **Confirmed** (Lukas, 2026-12-21; proposed by an agent): an item of an unknown author replaces nothing.
+  effect and both items count. **Confirmed** (Lukas, 2026-12-21;
+  proposed by an agent): an item of an unknown author replaces
+  nothing.
 - **Contradictions.** Two valid items that contradict each other both
   stay and are both returned, each with its author and date; the
   model points out the contradiction (a soft guardrail, ADR-0081).
