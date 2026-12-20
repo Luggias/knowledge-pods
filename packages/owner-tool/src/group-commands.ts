@@ -752,7 +752,7 @@ export async function syncCommand(
     review: reviewQuestions(ctx, ask),
   });
   ctx.report(
-    "Compared groups, blocks, grant directories and the list of shared topics.",
+    "Compared groups, blocks, grant directories, the list of shared topics, the source list and the contacts' profiles.",
   );
   return { result: { status: "synced" }, exit: 0 };
 }

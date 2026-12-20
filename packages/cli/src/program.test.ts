@@ -2112,6 +2112,35 @@ test("kp contact add --confirm-default-agent replaces a changed default agent in
   await revoke(stored(h));
 });
 
+test("kp sync in a terminal asks about a contact's changed default agent, and n replaces it", async () => {
+  const { h, amelia } = await ownerWithContact();
+  const second = switchAgent(amelia, "Amelia Example");
+  h.answers.push("n");
+
+  expect(await run(["sync", "--json"], h.deps)).toBe(0);
+  expect(h.asked.at(-1)).toBe(
+    `plain: amelia's profile names another default agent, ${second}. Remove the old agent (r), replace it with the new one (n), or later (l)? [R/n/l] `,
+  );
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ contacts: [{ defaultAgent: second }] });
+  await revoke(stored(h));
+});
+
+test("kp sync without a terminal reports a contact's changed default agent and changes nothing", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  switchAgent(amelia, "Amelia Example");
+
+  expect(await run(["sync", "--json"], h.deps)).toBe(0);
+  expect(h.err).toContain(
+    "amelia's profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.",
+  );
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ defaultAgent: amelia.agent }],
+  });
+  await revoke(stored(h));
+});
+
 // ---- from the second review of this branch
 
 test("kp contact list on a Pod that is not set up says so, and an empty list says it is empty", async () => {

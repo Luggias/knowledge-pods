@@ -30,6 +30,7 @@ import {
   entryFor,
   finishKeptPrivate,
   firstReaderOf,
+  grantsOthers,
   isNobody,
   itemsOf,
   moveArrivals,
@@ -1619,7 +1620,8 @@ export async function completeAgentChange(
       continue;
     }
     const out = [...leaving].filter((a) => acl.others.includes(a));
-    if (out.length === 0) continue;
+    // An ACL a stopped run already wrote without the old agent still
+    // leaves its grant directory to rewrite (below).
     let state: AclState = acl;
     if (out.some((a) => acl.plain.includes(a)) && acl.own !== null) {
       const written = await editTopicAcl(
@@ -1664,7 +1666,12 @@ export async function completeAgentChange(
       }
     }
     if (failed) continue;
-    for (const a of out) {
+    const final = await aclOf(fetchFn, where2);
+    if ("status" in final) {
+      stops.push({ topic, stop: final });
+      continue;
+    }
+    for (const a of [...leaving].filter((a) => !final.others.includes(a))) {
       const dir = await changeDirectory(fetchFn, where2, a, person, false);
       if (dir !== null) stops.push({ topic, stop: dir });
     }
@@ -1769,6 +1776,12 @@ export interface GroupRunDone {
    * written meanwhile may have been readable.
    */
   repaired: string[];
+  /**
+   * Topics of the list whose ACL grants someone, outside the group
+   * blocks, whom no contact grant names (`readers-not-known`): a hand
+   * edit, reported on every run while it stays.
+   */
+  notKnown: string[];
   /** The record could not be read or is not valid: blocks stay. */
   recordUnusable: boolean;
 }
@@ -1810,6 +1823,7 @@ export async function compareGroups(
     additionsNotInEffect: [],
     stops: [],
     repaired: [],
+    notKnown: [],
     recordUnusable: false,
   };
   const skipped = (topic: string, group: string) =>
@@ -2196,6 +2210,9 @@ export async function compareGroups(
     for (const entry of listed.entries) {
       const stop = await writeEntry(fetchFn, { ...where, topic: entry.topic });
       if (stop !== null) done.stops.push({ topic: entry.topic, stop });
+      const acl = await aclOf(fetchFn, { ...where, topic: entry.topic });
+      if (!("status" in acl) && grantsOthers(entry.topic, record.grants, acl))
+        done.notKnown.push(entry.topic);
     }
     const granted = new Set(
       [...record.grants, ...record.groupGrants]
@@ -2246,10 +2263,30 @@ export async function compareGroups(
     if (stop !== null)
       done.stops.push({ topic: g.topic, group: g.group, stop });
   }
+  // The agents of each contact grant `granted` that the ACL grants list
+  // the topic (specification 1.2, invariant 6).
+  for (const g of record.grants.filter((g) => g.state === "granted")) {
+    const target = { ...where, topic: g.topic };
+    const acl = await aclOf(fetchFn, target);
+    if ("status" in acl) continue;
+    const granted = g.agents.filter((a) => acl.others.includes(a));
+    const stop = await directories(
+      fetchFn,
+      target,
+      granted,
+      Object.fromEntries(granted.map((a) => [a, g.person])),
+      true,
+    );
+    if (stop !== null) done.stops.push({ topic: g.topic, stop });
+  }
   const actsFor = await principals(fetchFn, kp, null);
+  for (const g of record.grants)
+    for (const a of g.agents) actsFor[a] ??= g.person;
   for (const g of current.values())
     if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
-  for (const topic of new Set(record.groupGrants.map((g) => g.topic))) {
+  for (const topic of new Set(
+    [...record.grants, ...record.groupGrants].map((g) => g.topic),
+  )) {
     const target = { ...where, topic };
     const acl = await aclOf(fetchFn, target);
     if ("status" in acl) continue;

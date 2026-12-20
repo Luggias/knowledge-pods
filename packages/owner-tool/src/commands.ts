@@ -118,6 +118,16 @@ export interface OwnerCommandContext {
   kp: string;
   /** A report to the person; standard error on the command line. */
   report: (text: string) => void;
+  /**
+   * Asks, in a terminal, what to do with a contact's default agent that
+   * the profile no longer names (specification 1.5, "A changed default
+   * agent"): `agent` is the one the profile names now, null for none.
+   * Without it, the change is only reported.
+   */
+  askDefaultAgent?: (
+    handle: string,
+    agent: string | null,
+  ) => Promise<"remove" | "replace" | "later">;
 }
 
 /** The result of an owner command, as `--json` prints it. */
@@ -965,6 +975,12 @@ export async function groupRun(
     ctx.report(
       `Could not complete a change${s.group === undefined ? "" : ` of ${s.group}`}${s.topic === undefined ? "" : ` for ${s.topic}`} (${printable(s.stop.reason)}).`,
     );
+  for (const topic of done.notKnown)
+    ctx.report(
+      `${topic}'s ACL lets someone read whom the sharing record does not hold; the question now says "shared, readers not known".`,
+    );
+  await compareSources(ctx);
+  await compareProfiles(ctx, options.removal === true);
   const open = done.additionsNotInEffect;
   if (open.length === 0) return done;
   const record = await readSharingRecord(ctx.fetch, ctx.kp);
@@ -991,6 +1007,82 @@ export async function groupRun(
       topics: a.topics,
     })),
   });
+}
+
+// The source list compared with the address book (ADR-0055): an entry
+// whose WebID is no contact is reported and removed. An address book that
+// cannot be read, or a source list that is not valid, changes nothing.
+async function compareSources(ctx: OwnerCommandContext): Promise<void> {
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok" && book.status !== "none") return;
+  const contacts = new Set(
+    book.status === "ok" ? book.contacts.map((c) => c.person) : [],
+  );
+  const own = ownPodOf(ctx.owner, ctx.kp);
+  const found = await sourcePods(ctx.fetch, ctx.kp, own);
+  if (found.status === "unusable") {
+    ctx.report(
+      "The source list is not in the form of specification 1.2; nothing is written to it.",
+    );
+    return;
+  }
+  if (found.status !== "ok") return;
+  for (const entry of found.entries) {
+    if (contacts.has(entry.owner)) continue;
+    const removed = await setSourceEntry(ctx.fetch, {
+      kp: ctx.kp,
+      own,
+      owner: entry.owner,
+      pod: null,
+    });
+    ctx.report(
+      removed.status === "written" || removed.status === "unchanged"
+        ? `The source list named ${printable(entry.owner)}, who is no contact; the entry was removed.`
+        : `The source list names ${printable(entry.owner)}, who is no contact; the entry could not be removed (${printable(removed.reason)}).`,
+    );
+  }
+}
+
+// Each contact's default agent compared with the profile and the agent
+// document, both ways (specification 1.5, "A changed default agent"),
+// read without sign-in (specification 1.3). A change is reported and
+// gets nothing new; in a terminal the owner chooses, except in a command
+// that only removes, which no question may hold up.
+async function compareProfiles(
+  ctx: OwnerCommandContext,
+  removal: boolean,
+): Promise<void> {
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok") return;
+  for (const contact of book.contacts) {
+    let profile: Awaited<ReturnType<typeof readContactProfile>>;
+    try {
+      profile = await readContactProfile(globalThis.fetch, contact.person);
+    } catch {
+      profile = { status: "contact-profile-unreadable" };
+    }
+    const handle = contact.handle;
+    if (profile.status === "contact-profile-unreadable") {
+      ctx.report(
+        `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
+      );
+      continue;
+    }
+    const named = profile.status === "ok" ? profile.defaultAgent : null;
+    if (named === contact.defaultAgent) continue;
+    ctx.report(
+      named === null
+        ? `${handle}'s profile names no default agent that can be checked; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
+        : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
+    );
+    if (removal || ctx.askDefaultAgent === undefined) continue;
+    if (contact.defaultAgent === null && named === null) continue;
+    const choice = await ctx.askDefaultAgent(handle, named);
+    if (choice === "later" || (choice === "replace" && named === null))
+      continue;
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    await changeDefaultAgent(ctx, handle, choice === "replace" ? named : null);
+  }
 }
 
 // The topic and the contact a sharing command names, signed in as the

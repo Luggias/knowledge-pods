@@ -1,0 +1,667 @@
+// The run of the owner tool for topics shared with contacts (task 5.1;
+// specification 1.5, "Any run", "A changed default agent", "Readers not
+// known", `kp sync`; ADR-0009, ADR-0042, ADR-0054, ADR-0055), and the
+// stop points of task 4.1 that come with its second part: `kp share
+// cancel` of a contact's review and the replacement of a contact's
+// default agent (specification 1.5, "Sharing", "Stop points").
+import {
+  itemContext,
+  itemFileName,
+  readGrantDirectory,
+} from "@knowledge-pods/core";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vitest";
+import { localServer } from "../../../test/local-server.js";
+import { signedIn } from "../../../test/signed-in.js";
+import { accountLogin, accountLogout } from "./account.js";
+import { enterAgent } from "./agent.js";
+import type { OwnerCommandContext } from "./commands.js";
+import { addContact, readAddressBook } from "./contacts.js";
+import { syncCommand } from "./group-commands.js";
+import { aclOf, replaceDefaultAgent, shareCancel } from "./group-share.js";
+import { writeGrantDirectory } from "./grants.js";
+import { setUpPod } from "./pod-setup.js";
+import { shareAdd, shareRemove } from "./share.js";
+import { readSharedTopicsList, readSharingRecord } from "./sharing.js";
+import { ownPodOf, setSourceEntry, sourcePods } from "./sources.js";
+
+// Each test chains several owner-tool runs (see group-share.test.ts).
+vi.setConfig({ testTimeout: 60_000 });
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+type Session = Awaited<ReturnType<typeof signedIn>>;
+const sessions: Record<string, Session> = {};
+
+// The documents a contact's own server answers with, by path: the CSS
+// test profiles name no default agent (the owner tool's step 8).
+const documents = new Map<string, string>();
+let profiles: Awaited<ReturnType<typeof localServer>>;
+
+beforeAll(async () => {
+  sessions.owner = await signedIn(accounts.owner);
+  sessions.readerAgent = await signedIn(agents.reader);
+  profiles = await localServer((request, response) => {
+    const body = documents.get(request.url ?? "");
+    response.writeHead(body === undefined ? 404 : 200, {
+      "content-type": "text/turtle",
+    });
+    response.end(body ?? "");
+  });
+});
+
+afterAll(async () => {
+  for (const session of Object.values(sessions)) await session.close();
+  await profiles.close();
+});
+
+const owner = accounts.owner.webId;
+// Amelia's profile names her default agent (test/solid-server.ts).
+const amelia = { person: accounts.reader.webId, agent: agents.reader.webId };
+// The member's account has no agent in the test setup; the address book
+// names one that only the ACLs and grant directories use.
+const bob = {
+  person: accounts.member.webId,
+  agent: `${base}member/knowledge-pods/agents/default#id`,
+};
+// An agent of Amelia's that no profile names.
+const second = `${base}reader/knowledge-pods/agents/second#id`;
+
+// Dana, on a server of her own: her profile names `agent`, whose
+// document names her; `old` is an agent she had before.
+interface Dana {
+  person: string;
+  agent: string;
+  old: string;
+}
+
+function dana(): Dana {
+  const id = crypto.randomUUID().slice(0, 8);
+  const root = `${profiles.url.slice(0, -1)}/${id}`;
+  const person = `${root}/profile/card#me`;
+  const agent = `${root}/knowledge-pods/agents/default#id`;
+  documents.set(
+    `/${id}/profile/card`,
+    `<#me> a <http://xmlns.com/foaf/0.1/Person> ; <https://knowledge-pods.example/vocab#defaultAgent> <${agent}> .`,
+  );
+  documents.set(
+    `/${id}/knowledge-pods/agents/default`,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> .`,
+  );
+  return { person, agent, old: `${root}/knowledge-pods/agents/old#id` };
+}
+
+// Dana as a contact who reads `food`; with `changed`, the address book
+// and her grant name her old agent, which her profile no longer names.
+async function danaReadsFood(kp: string, changed: boolean): Promise<Dana> {
+  const d = dana();
+  const agent = changed ? d.old : d.agent;
+  expect(
+    (
+      await addContact(sessions.owner.fetch, {
+        kp,
+        contact: {
+          handle: "dana",
+          name: "dana",
+          person: d.person,
+          defaultAgent: agent,
+        },
+      })
+    ).status,
+  ).toBe("added");
+  expect(await share(kp, { person: d.person, agent })).toMatchObject({
+    status: "shared",
+  });
+  return d;
+}
+
+async function newPod(): Promise<string> {
+  const login = await accountLogin(
+    fetch,
+    base,
+    "owner@example.test",
+    "local-test-only",
+  );
+  if (login.status !== "ok") throw new Error(login.status);
+  const index = (await (
+    await fetch(`${base}.account/`, {
+      headers: { authorization: login.account.token },
+    })
+  ).json()) as { controls: { account: { pod: string } } };
+  const response = await fetch(index.controls.account.pod, {
+    method: "POST",
+    headers: {
+      authorization: login.account.token,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      name: `y${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`,
+      settings: { webId: owner },
+    }),
+  });
+  const created = (await response.json()) as { pod?: string };
+  await accountLogout(fetch, login.account);
+  if (created.pod === undefined) throw new Error(`pod: ${response.status}`);
+  return created.pod;
+}
+
+// A Pod set up with the owner's agent and the contacts amelia and bob.
+async function appFolder(): Promise<string> {
+  const pod = await newPod();
+  expect((await setUpPod(sessions.owner.fetch, { pod, owner })).status).toBe(
+    "set-up",
+  );
+  const kp = `${pod}knowledge-pods/`;
+  expect(
+    (await enterAgent(sessions.owner.fetch, kp, agents.owner.webId)).status,
+  ).toBe("entered");
+  for (const [handle, c] of [
+    ["amelia", amelia],
+    ["bob", bob],
+  ] as const)
+    expect(
+      (
+        await addContact(sessions.owner.fetch, {
+          kp,
+          contact: {
+            handle,
+            name: handle,
+            person: c.person,
+            defaultAgent: c.agent,
+          },
+        })
+      ).status,
+    ).toBe("added");
+  return kp;
+}
+
+async function item(kp: string, topic: string, content: string) {
+  const identifier = `urn:uuid:${crypto.randomUUID()}`;
+  const response = await sessions.owner.fetch(
+    `${kp}memory/${topic}/${itemFileName(identifier)}`,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body: JSON.stringify({
+        "@context": itemContext,
+        "@id": "",
+        "@type": "MemoryItem",
+        identifier,
+        memoryType: "semantic",
+        topic,
+        content,
+        tags: [],
+        sensitivity: "high",
+        confidence: 0.9,
+        onwardSharing: "allowed",
+        aboutOtherPerson: false,
+        "prov:wasAttributedTo": agents.owner.webId,
+        "prov:generatedAtTime": "2026-12-20T10:00:00Z",
+      }),
+    },
+  );
+  await response.body?.cancel();
+  expect(response.ok).toBe(true);
+}
+
+const status = async (session: Session, url: string) => {
+  const response = await session.fetch(url);
+  await response.body?.cancel();
+  return response.status;
+};
+
+const share = (kp: string, c: { person: string; agent: string }) =>
+  shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "food",
+    contact: { person: c.person, agents: [c.agent] },
+  });
+
+const unshare = (
+  fetchFn: typeof fetch,
+  kp: string,
+  c: { person: string; agent: string },
+) =>
+  shareRemove(fetchFn, {
+    kp,
+    owner,
+    topic: "food",
+    contact: { person: c.person, agents: [c.agent] },
+  });
+
+async function entryOf(kp: string, topic = "food") {
+  const list = await readSharedTopicsList(sessions.owner.fetch, kp);
+  if (list.status !== "ok") throw new Error(list.status);
+  return list.entries.find((e) => e.topic === topic);
+}
+
+async function grantsOf(kp: string) {
+  const record = await readSharingRecord(sessions.owner.fetch, kp);
+  if (record.status === "none") return [];
+  if (record.status !== "ok") throw new Error(record.status);
+  return record.grants;
+}
+
+// Every agent and WebID the topic's ACL grants besides the owner and
+// the owner's agents, sorted.
+async function aclAgents(kp: string, topic = "food") {
+  const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic });
+  if ("status" in acl) throw new Error(acl.reason);
+  return [...acl.others].sort();
+}
+
+async function directoryOf(kp: string, agent: string) {
+  const found = await readGrantDirectory(sessions.owner.fetch, kp, agent);
+  return found.status === "ok" ? found.containers : [];
+}
+
+// A fetch that fails, as a stopped run, at the request `matches` picks.
+function stoppingAt(
+  fetchFn: typeof fetch,
+  matches: (method: string, url: string) => boolean,
+): typeof fetch {
+  return (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? "GET";
+    if (matches(method, url))
+      return Promise.reject(
+        Object.assign(new TypeError("fetch failed"), {
+          cause: new Error("stop"),
+        }),
+      );
+    return fetchFn(input, init);
+  };
+}
+
+// The nth request of `method` to an address that holds `part`, counted
+// from the start of each run.
+type StopAt = () => (method: string, url: string) => boolean;
+const nth =
+  (method: string, part: string, n = 1): StopAt =>
+  () => {
+    let seen = 0;
+    return (m, url) =>
+      m === method && url.split("?")[0].includes(part) && ++seen === n;
+  };
+
+type Answer = "remove" | "replace" | "later";
+
+// `kp sync` as the command line runs it, with what it reports.
+async function sync(
+  kp: string,
+  askDefaultAgent?: (handle: string, agent: string | null) => Promise<Answer>,
+) {
+  const reports: string[] = [];
+  const ctx: OwnerCommandContext = {
+    fetch: sessions.owner.fetch,
+    owner,
+    kp,
+    report: (text) => reports.push(text),
+    ...(askDefaultAgent === undefined ? {} : { askDefaultAgent }),
+  };
+  const done = await syncCommand(ctx);
+  return { ...done, reports: reports.join("\n") };
+}
+
+// ------------------------------------------------ task 4.1, second part
+
+test("kp share cancel of a contact's review, stopped after removing the grants, takes the topic off the list when run again", async () => {
+  const kp = await appFolder();
+  await item(kp, "food", "An allergy.");
+  expect(await share(kp, amelia)).toMatchObject({ status: "decision-needed" });
+  expect(
+    await shareCancel(
+      stoppingAt(
+        sessions.owner.fetch,
+        nth("PUT", "settings/shared-topics.ttl")(),
+      ),
+      { kp, owner, topic: "food" },
+    ),
+  ).toMatchObject({ status: "stopped" });
+  expect(await grantsOf(kp)).toEqual([]);
+  // The topic is still on the list: a stop never names fewer readers.
+  expect(await entryOf(kp)).toBeDefined();
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "food" }),
+  ).toMatchObject({ status: "cancelled" });
+  expect(await entryOf(kp)).toBeUndefined();
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "food" }),
+  ).toEqual({ status: "no-review" });
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("kp share cancel completes a contact's grant removing before it ends the review", async () => {
+  const kp = await appFolder();
+  await item(kp, "food", "An allergy.");
+  expect(await share(kp, amelia)).toMatchObject({ status: "decision-needed" });
+  expect(await share(kp, bob)).toMatchObject({ status: "decision-needed" });
+  await unshare(
+    stoppingAt(
+      sessions.owner.fetch,
+      nth("PUT", "settings/shared-topics.ttl")(),
+    ),
+    kp,
+    bob,
+  );
+  expect(
+    (await grantsOf(kp)).find((g) => g.person === bob.person),
+  ).toMatchObject({ state: "removing" });
+
+  expect(
+    await shareCancel(sessions.owner.fetch, { kp, owner, topic: "food" }),
+  ).toMatchObject({ status: "cancelled" });
+  expect(await grantsOf(kp)).toEqual([]);
+  expect(await entryOf(kp)).toBeUndefined();
+  expect(await aclAgents(kp)).toEqual([]);
+});
+
+test.each([
+  ["after step 1, the address book", nth("PUT", "owner/sharing.ttl"), false],
+  ["after step 2, the grant", nth("PUT", "memory/food/.acl"), false],
+  ["after step 3, the ACL", nth("PUT", "grants/"), true],
+  ["after step 3", nth("PUT", "memory/food/.acl", 2), true],
+  ["after step 4, the ACL", nth("DELETE", "grants/"), true],
+  ["after step 4", nth("PUT", "owner/sharing.ttl", 2), true],
+] as const)(
+  "the replacement of a contact's default agent stopped %s is completed by any run and the same command again",
+  async (_, at, newReads) => {
+    const kp = await appFolder();
+    expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+    const stopped = await replaceDefaultAgent(
+      stoppingAt(sessions.owner.fetch, at()),
+      { kp, owner, handle: "amelia", agent: second },
+    );
+    expect("stops" in stopped && stopped.stops.length === 0).toBe(false);
+    // At every stop the entry names at least the people the ACL grants,
+    // and the new agent reads only after step 3.
+    expect(await entryOf(kp)).toMatchObject({ individual: 1 });
+    expect((await aclAgents(kp)).includes(second)).toBe(newReads);
+
+    await sync(kp);
+    expect(
+      await replaceDefaultAgent(sessions.owner.fetch, {
+        kp,
+        owner,
+        handle: "amelia",
+        agent: second,
+      }),
+    ).toEqual({ stops: [] });
+    expect(await aclAgents(kp)).toEqual([amelia.person, second].sort());
+    expect(await grantsOf(kp)).toMatchObject([
+      { person: amelia.person, agents: [second], state: "granted" },
+    ]);
+    expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+    expect(await directoryOf(kp, amelia.agent)).toEqual([]);
+    expect(await directoryOf(kp, second)).toEqual([`${kp}memory/food/`]);
+    expect(await entryOf(kp)).toMatchObject({ individual: 1 });
+  },
+);
+
+test.each([
+  ["after step 1, the address book", nth("PUT", "memory/food/.acl")],
+  ["after step 4, the ACL", nth("DELETE", "grants/")],
+  ["after step 4", nth("PUT", "owner/sharing.ttl")],
+] as const)(
+  "the removal of a contact's old default agent stopped %s is completed by any run and the same command again",
+  async (_, at) => {
+    const kp = await appFolder();
+    expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+    const stopped = await replaceDefaultAgent(
+      stoppingAt(sessions.owner.fetch, at()),
+      { kp, owner, handle: "amelia", agent: null },
+    );
+    expect("stops" in stopped && stopped.stops.length === 0).toBe(false);
+    expect(await entryOf(kp)).toMatchObject({ individual: 1 });
+
+    await sync(kp);
+    expect(
+      await replaceDefaultAgent(sessions.owner.fetch, {
+        kp,
+        owner,
+        handle: "amelia",
+        agent: null,
+      }),
+    ).toEqual({ stops: [] });
+    expect(await aclAgents(kp)).toEqual([amelia.person]);
+    expect(await grantsOf(kp)).toMatchObject([
+      { person: amelia.person, agents: [], state: "granted" },
+    ]);
+    expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+    expect(await directoryOf(kp, amelia.agent)).toEqual([]);
+    const book = await readAddressBook(sessions.owner.fetch, kp);
+    expect(
+      book.status === "ok" &&
+        book.contacts.find((c) => c.handle === "amelia")?.defaultAgent,
+    ).toBe(null);
+  },
+);
+
+// ------------------------------------------------------------- task 5.1
+
+test("kp sync completes a contact's removal that stopped after the ACL write", async () => {
+  const kp = await appFolder();
+  expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+  await unshare(
+    stoppingAt(sessions.owner.fetch, nth("DELETE", "grants/")()),
+    kp,
+    amelia,
+  );
+  expect(await grantsOf(kp)).toMatchObject([{ state: "removing" }]);
+
+  expect(await sync(kp)).toMatchObject({ exit: 0 });
+  expect(await grantsOf(kp)).toEqual([]);
+  expect(await entryOf(kp)).toBeUndefined();
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+});
+
+test("kp sync asks nothing about a contact's addition that stopped, reports it, and kp share add asks again", async () => {
+  const kp = await appFolder();
+  await item(kp, "food", "An allergy.");
+  await shareAdd(
+    stoppingAt(
+      sessions.owner.fetch,
+      nth("PUT", "settings/shared-topics.ttl")(),
+    ),
+    {
+      kp,
+      owner,
+      topic: "food",
+      contact: { person: amelia.person, agents: [amelia.agent] },
+    },
+  );
+  expect(await grantsOf(kp)).toMatchObject([{ state: "adding" }]);
+
+  const { reports } = await sync(kp);
+  expect(reports).toContain(
+    "Sharing food with amelia is not in effect; run kp share add food --contact amelia --every-role, or kp share remove.",
+  );
+  expect(await grantsOf(kp)).toMatchObject([{ state: "adding" }]);
+  // kp share add asks again: the review runs from its first step.
+  expect(await share(kp, amelia)).toMatchObject({ status: "decision-needed" });
+});
+
+test("kp sync reports a class of readers added by hand to a topic only a contact reads, and its readers are not known", async () => {
+  const kp = await appFolder();
+  expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+  const patched = await sessions.owner.fetch(`${kp}memory/food/.acl`, {
+    method: "PATCH",
+    headers: { "content-type": "text/n3" },
+    body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>. @prefix acl: <http://www.w3.org/ns/auth/acl#>. @prefix foaf: <http://xmlns.com/foaf/0.1/>. _:p a solid:InsertDeletePatch; solid:inserts { <#individual> acl:agentClass foaf:Agent. }.`,
+  });
+  await patched.body?.cancel();
+  expect(patched.ok).toBe(true);
+
+  const { reports, exit } = await sync(kp);
+  expect(exit).toBe(0);
+  expect(reports).toContain(
+    'food\'s ACL lets someone read whom the sharing record does not hold; the question now says "shared, readers not known".',
+  );
+  expect(await entryOf(kp)).toEqual({
+    topic: "food",
+    groups: [],
+    individual: null,
+  });
+  // A report, not a correction: the class stays, and anyone reads.
+  const open = await fetch(`${kp}memory/food/`);
+  await open.body?.cancel();
+  expect(open.status).toBe(200);
+});
+
+test("kp sync writes a contact's grant directory deleted by hand, and takes a topic out of one whose agent the ACL does not grant", async () => {
+  const kp = await appFolder();
+  expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+  const before = await readGrantDirectory(
+    sessions.owner.fetch,
+    kp,
+    amelia.agent,
+  );
+  if (before.status !== "ok" || before.etag === null) throw new Error("dir");
+  expect(
+    await writeGrantDirectory(sessions.owner.fetch, {
+      kp,
+      owner,
+      agent: amelia.agent,
+      person: amelia.person,
+      containers: [],
+      basedOn: { etag: before.etag },
+    }),
+  ).toMatchObject({ status: "deleted" });
+  expect(
+    await writeGrantDirectory(sessions.owner.fetch, {
+      kp,
+      owner,
+      agent: bob.agent,
+      person: bob.person,
+      containers: [`${kp}memory/food/`],
+      basedOn: "none",
+    }),
+  ).toMatchObject({ status: "written" });
+
+  expect(await sync(kp)).toMatchObject({ exit: 0 });
+  expect(await directoryOf(kp, amelia.agent)).toEqual([`${kp}memory/food/`]);
+  expect(await directoryOf(kp, bob.agent)).toEqual([]);
+});
+
+test("kp sync removes an entry of the source list whose contact is gone, reports it, and keeps the others", async () => {
+  const kp = await appFolder();
+  const own = ownPodOf(owner, kp);
+  const stranger = `${base}stranger/profile/card#me`;
+  for (const [person, pod] of [
+    [amelia.person, `${base}reader/`],
+    [stranger, `${base}stranger/`],
+  ] as const)
+    expect(
+      await setSourceEntry(sessions.owner.fetch, {
+        kp,
+        own,
+        owner: person,
+        pod,
+      }),
+    ).toEqual({ status: "written" });
+
+  const { reports } = await sync(kp);
+  expect(reports).toContain(
+    `The source list named ${stranger}, who is no contact; the entry was removed.`,
+  );
+  const pods = await sourcePods(sessions.owner.fetch, kp, own);
+  expect(pods.status === "ok" && [...pods.pods.keys()]).toEqual([
+    amelia.person,
+  ]);
+});
+
+test("kp sync writes nothing to a source list that is not valid, and says so", async () => {
+  const kp = await appFolder();
+  const url = `${kp}settings/sources.ttl`;
+  const put = await sessions.owner.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<> <https://knowledge-pods.example/vocab#source> 42 .",
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+
+  const { reports, exit } = await sync(kp);
+  expect(exit).toBe(0);
+  expect(reports).toContain(
+    "The source list is not in the form of specification 1.2; nothing is written to it.",
+  );
+  expect(await (await sessions.owner.fetch(url)).text()).toBe(
+    "<> <https://knowledge-pods.example/vocab#source> 42 .",
+  );
+});
+
+test("kp sync reports a contact whose profile names another default agent, and grants nothing new without a terminal", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+
+  const { reports, exit } = await sync(kp);
+  expect(exit).toBe(0);
+  expect(reports).toContain(
+    "dana's profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.",
+  );
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.old].sort());
+});
+
+test("kp sync reports a contact whose profile cannot be read", async () => {
+  const kp = await appFolder();
+  expect(
+    (
+      await addContact(sessions.owner.fetch, {
+        kp,
+        contact: {
+          handle: "carol",
+          name: "carol",
+          person: `${base}nobody/profile/card#me`,
+          defaultAgent: `${base}nobody/knowledge-pods/agents/default#id`,
+        },
+      })
+    ).status,
+  ).toBe("added");
+
+  const { reports, exit } = await sync(kp);
+  expect(exit).toBe(0);
+  expect(reports).toContain(
+    "carol's profile cannot be read; carol gets nothing new until it can.",
+  );
+});
+
+test.each([
+  ["remove", (d: Dana) => [d.person], () => null],
+  ["replace", (d: Dana) => [d.person, d.agent].sort(), (d: Dana) => d.agent],
+  ["later", (d: Dana) => [d.person, d.old].sort(), (d: Dana) => d.old],
+] as const)(
+  "kp sync in a terminal asks about a changed default agent, and %s does what it says",
+  async (answer, acl, book) => {
+    const kp = await appFolder();
+    const dana = await danaReadsFood(kp, true);
+    const asked: [string, string | null][] = [];
+
+    // The CSS profiles of amelia and bob name no agent: they are asked
+    // about too, and left as they are.
+    await sync(kp, (handle, agent) => {
+      asked.push([handle, agent]);
+      return Promise.resolve(handle === "dana" ? answer : "later");
+    });
+    expect(asked.filter(([h]) => h === "dana")).toEqual([["dana", dana.agent]]);
+    expect(await aclAgents(kp)).toEqual(acl(dana));
+    const found = await readAddressBook(sessions.owner.fetch, kp);
+    expect(
+      found.status === "ok" &&
+        found.contacts.find((c) => c.handle === "dana")?.defaultAgent,
+    ).toBe(book(dana));
+  },
+);
+
+test("kp sync asks nothing about a contact whose profile names the agent the address book holds", async () => {
+  const kp = await appFolder();
+  await danaReadsFood(kp, false);
+  const asked: string[] = [];
+  const { reports } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("later");
+  });
+  expect(asked).not.toContain("dana");
+  expect(reports).not.toContain("dana's profile");
+});
