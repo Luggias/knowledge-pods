@@ -2914,7 +2914,7 @@ test("kp share add refuses role agents, a missing choice, an unknown contact and
   await revoke(stored(h));
 });
 
-// The group's commands are tested in three parts: each CLI run completes
+// The group's commands are tested in four parts: each CLI run completes
 // everything pending first, so one test of them all ran past the time
 // limit on CI. An owner with the contact amelia, and a run with --json.
 async function ownerWithJson() {
@@ -2999,7 +2999,7 @@ test("kp group commands add a group, share a topic with it, and list both", asyn
   await revoke(stored(h));
 });
 
-test("kp group commands: her own grant, the refusals while she reads through the group, and both flags at once", async () => {
+test("kp group commands: removing her own grant keeps the group's, says so, and leaves no entry of hers", async () => {
   const { h, amelia, json } = await withTeamSharingFood();
   // Removing her own grant keeps the group's, and says so.
   expect(
@@ -3012,6 +3012,16 @@ test("kp group commands: her own grant, the refusals while she reads through the
     "amelia still reads food through the group team",
   );
   expect(await aclOf(h, "food")).toContain(amelia.agent);
+  // Her own grant left no plain entry: without the group, no ACL.
+  expect(
+    await json(["share", "remove", "food", "--group", "team"]),
+  ).toMatchObject({ code: 0 });
+  expect(await aclOf(h, "food")).toBe("(404)");
+  await revoke(stored(h));
+});
+
+test("kp group commands refuse while she reads through the group, and both flags at once", async () => {
+  const { h, json } = await withTeamSharingFood();
   expect(await json(["contact", "remove", "amelia"])).toMatchObject({
     code: 1,
     out: { error: { code: "contact-in-use" } },
