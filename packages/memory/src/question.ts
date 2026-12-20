@@ -11,7 +11,9 @@ import {
   parseSharedTopics,
   parseTopicList,
   read,
+  readersLine,
   remove,
+  sharedEntries,
   write,
 } from "@knowledge-pods/core";
 
@@ -102,14 +104,15 @@ export function readersOf(
   sharedBody: string | null,
   url: string,
 ): (topic: string) => string {
-  const list =
-    sharedBody === null
-      ? ({ status: "invalid" } as const)
-      : parseSharedTopics(sharedBody, url);
-  return (topic) =>
-    list.status === "ok" && !list.topics.includes(topic)
-      ? `${topic}: no readers on the list of shared topics`
-      : `${topic}: shared, readers not known`;
+  const entries = sharedBody === null ? null : sharedEntries(sharedBody, url);
+  return (topic) => {
+    if (entries === null) return readersLine(topic, "no-entry");
+    const entry = entries.get(topic);
+    return readersLine(
+      topic,
+      entry === undefined ? "not-listed" : (entry ?? "no-entry"),
+    );
+  };
 }
 
 // No answer, 401, 403 or another failure of the server, a redirect

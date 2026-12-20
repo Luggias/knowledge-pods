@@ -581,7 +581,7 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
     async (_, answer) => {
       const kp = await setUp(withEntry);
       const logged: string[] = [];
-      const { ask } = person(answer);
+      const { ask, asked } = person(answer);
       const result = await remember(
         {
           ...context(kp, answering(fact), ask),
@@ -590,6 +590,8 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
         fact.content,
       );
 
+      // The question named them, so their absence below means something.
+      expect(asked[0]?.message).toContain('item1: work: "Team" and 1 person');
       const written = [
         ...(await items(kp, "private")),
         ...(await items(kp, "work")),
@@ -604,6 +606,36 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
       }
     },
   );
+
+  it("names the groups and the people of an entry, in order, in the question", async () => {
+    const kp =
+      await setUp(`@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+<> kp:sharedTopic "work" .
+<#work> kp:readingGroupName "Team", "Design" ; kp:individualReaders "2"^^xsd:integer .
+`);
+    const { ask, asked } = person(() => ({ action: "decline" }));
+    await remember(context(kp, answering(fact), ask), fact.content);
+
+    expect(asked[0]?.message).toContain(
+      'item1: work: "Design", "Team" and 2 people',
+    );
+  });
+
+  it("an entry not in the form of specification 1.2 reads as readers not known", async () => {
+    const kp =
+      await setUp(`@prefix kp: <https://knowledge-pods.example/vocab#> .
+<> kp:sharedTopic "work" .
+<#work> kp:readingGroupName "Team" .
+`);
+    const { ask, asked } = person(() => ({ action: "decline" }));
+    await remember(context(kp, answering(fact), ask), fact.content);
+
+    expect(asked[0]?.message).toContain(
+      "item1: work: shared, readers not known",
+    );
+    expect(asked[0]?.message).not.toContain("Team");
+  });
 
   it("returns nothing that names them without elicitation either", async () => {
     const kp = await setUp(withEntry);

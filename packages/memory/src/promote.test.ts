@@ -960,6 +960,34 @@ describe("promote, the confirmation question (task 3.4)", () => {
     expect(item).not.toHaveProperty("prov:wasDerivedFrom");
   });
 
+  it("names the readers of the target topic in the question, and nowhere else", async () => {
+    const kp = await setUp({
+      sharedTopics: `@prefix kp: <https://knowledge-pods.example/vocab#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+<> kp:sharedTopic "product" .
+<#product> kp:readingGroupName "Team" ; kp:individualReaders "1"^^xsd:integer .
+`,
+    });
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const asked: Question[] = [];
+    const result = await promote(
+      context(
+        kp,
+        asking({ action: "accept", content: { item1: "release" } }, asked),
+      ),
+      { item: id, target: "product" },
+    );
+
+    expect(asked[0]?.message).toContain('item1: product: "Team" and 1 person');
+    expect(JSON.stringify(result)).not.toContain("Team");
+    expect(JSON.stringify(result)).not.toMatch(/1 person/);
+    const moved = await read(
+      session.fetch,
+      `${kp}memory/product/${id.slice(9)}.jsonld`,
+    );
+    expect(moved.status === "ok" ? moved.body : "").not.toContain("Team");
+  });
+
   it("asks about a rule moved into a topic without readers and adopts it", async () => {
     const kp = await setUp();
     const id = await store(kp, "private", {
