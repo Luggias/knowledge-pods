@@ -1707,9 +1707,9 @@ const printLines = (print: (text: string) => void, text: string) => {
 
 // The question of the memory server, one item after the other: a choice
 // by its number or its words, Enter to leave the item out, so that it
-// waits. An end of standard input breaks the question off; the items
-// not answered by then wait as well. `stop` ends it when the memory
-// server gave it up.
+// waits. An end of standard input breaks the question off, as Ctrl-C
+// does: every item waits, also one answered before (Lukas, 2026-12-21).
+// `stop` ends it when the memory server gave it up.
 async function askOnTerminal(
   deps: Deps,
   question: Question,

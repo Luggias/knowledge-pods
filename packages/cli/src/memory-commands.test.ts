@@ -142,6 +142,14 @@ test("kp remember with the text as an argument warns that it may be in the shell
   expect(r.err.join("\n")).toContain("may be in the shell history");
 });
 
+test("an end of standard input after an item was answered leaves that item waiting too", async () => {
+  const memory = memoryCallsServer();
+  const r = await kp(["remember", "x"], memory, { answers: ["1", null] });
+
+  expect(r.code).toBe(0);
+  expect(memory.answers).toEqual([{ action: "cancel" }]);
+});
+
 test("an end of standard input during the question leaves the items waiting, and the command ends with 0", async () => {
   const memory = memoryCallsServer();
   const r = await kp(["remember", "x"], memory, { answers: [null] });

@@ -1059,7 +1059,7 @@ the first reader in a terminal, step 2 above (2026-11-29).
 `kp remember <content>`, `kp recall <query> [--topic <id> ...]
 [--limit <n>]`, `kp promote <id> <topic>`, each with `--agent <name>`
 (default `default`). They start the memory server as the agent, as
-`kp app` does (ADR-0083, proposed), call its tools and print their
+`kp app` does (ADR-0083), call its tools and print their
 result: text by default,
 the `structuredContent` of specification 1.4 with `--json`. The
 confirmation question of `remember` and `promote` is the memory
@@ -1067,8 +1067,10 @@ server's elicitation, asked on the terminal instead of in a form, with
 the same table of answers (specification 1.4, "The confirmation
 question"; ADR-0058): one item after the other, a choice by its number
 or its words; "release" and "adopt as rule" act as there; "keep
-private", Enter on an item, a question broken off (Ctrl-C) and an end
-of standard input leave the item waiting, never declined. A text given
+private" and Enter on an item leave that item waiting, never declined;
+a question broken off (Ctrl-C) or an end of standard input leaves every
+item of the question waiting, also one answered before (Lukas,
+2026-12-21). A text given
 as `-` is read from standard input, and the answers then come from the
 terminal itself. Without a terminal (standard input is not a TTY, or,
 for a text given as `-`, the terminal itself cannot be opened) the
