@@ -2169,6 +2169,43 @@ test("kp contact add --remove-old-agent removes the old agent of a contact whose
   await revoke(stored(h));
 });
 
+test("kp contact add --remove-old-agent removes the old agent of a contact whose profile is gone", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  contactDocuments.delete(new URL(amelia.webId).pathname);
+
+  expect(
+    await run(
+      ["contact", "add", amelia.webId, "--remove-old-agent", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "default-agent-removed" });
+  expect(await aclOf(h, "food")).not.toContain(amelia.agent);
+  await revoke(stored(h));
+});
+
+test("kp sync in a terminal asks about a default agent that no longer acts for the contact, and Return keeps it", async () => {
+  const { h, amelia } = await ownerWithContact();
+  contactDocuments.delete(new URL(amelia.agent).pathname);
+  h.answers.push("");
+
+  expect(await run(["sync", "--json"], h.deps)).toBe(0);
+  expect(h.asked.at(-1)).toBe(
+    "plain: amelia's default agent no longer acts for amelia. Remove it (r), or later (l)? [r/L] ",
+  );
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ defaultAgent: amelia.agent }],
+  });
+  await revoke(stored(h));
+});
+
 test("kp sync in a terminal takes an answer other than r, n or Return about a changed default agent as later", async () => {
   const { h, amelia } = await ownerWithContact();
   switchAgent(amelia, "Amelia Example");

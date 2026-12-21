@@ -1974,21 +1974,25 @@ export async function compareGroups(
         done.stops.push(...changed.stops.map((s) => ({ ...s })));
       else done.completed += 1;
     }
-  // A contact grant without the contact's default agent is a replacement
-  // not finished (specification 1.5, "A changed default agent"): every
-  // run reports it; only kp contact add --confirm-default-agent ends it.
+  // A contact grant without the contact's default agent, or naming it
+  // while its ACL does not grant it, is a replacement not finished
+  // (specification 1.5, "A changed default agent"): every run reports
+  // it; only kp contact add --confirm-default-agent ends it. An ACL that
+  // cannot be read is reported where it is read.
   const afterAgents = await recordOf(fetchFn, kp, "record");
   if (book.status === "ok" && !("status" in afterAgents))
     for (const g of afterAgents.grants) {
       const agent = book.contacts.find(
         (c) => c.person === g.person,
       )?.defaultAgent;
-      if (
-        g.state === "granted" &&
-        agent !== undefined &&
-        agent !== null &&
-        !g.agents.includes(agent)
-      )
+      if (g.state !== "granted" || agent === undefined || agent === null)
+        continue;
+      let unfinished = !g.agents.includes(agent);
+      if (!unfinished) {
+        const acl = await aclOf(fetchFn, { ...where, topic: g.topic });
+        unfinished = !("status" in acl) && !acl.others.includes(agent);
+      }
+      if (unfinished)
         done.stops.push({
           topic: g.topic,
           stop: stopped("record", { status: "replacement-unfinished" }),

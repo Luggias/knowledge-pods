@@ -802,13 +802,27 @@ async function init(
 // The question of specification 1.5, "A changed default agent": remove
 // the old agent (preselected), replace it, or later; with no agent in
 // the profile, only remove or later; with no old agent, only replace or
-// later (later preselected: nothing is granted without a yes).
+// later (later preselected: nothing is granted without a yes); for an
+// agent whose document is gone or names someone else, remove or later
+// with later preselected.
 async function askAgentChange(
   deps: Deps,
   handle: string,
   agent: string | null,
   old: string | null,
+  later = false,
 ): Promise<"remove" | "replace" | "later"> {
+  if (later) {
+    const typed = (
+      await deps.ask(
+        `${handle}'s default agent no longer acts for ${handle}. Remove it (r), or later (l)? [r/L] `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    return typed === "r" ? "remove" : "later";
+  }
   if (old === null && agent !== null) {
     const typed = (
       await deps.ask(
@@ -860,7 +874,7 @@ async function asOwner(
       kp,
       report: deps.err,
       ...(deps.interactive
-        ? { askDefaultAgent: (h, a, o) => askAgentChange(deps, h, a, o) }
+        ? { askDefaultAgent: (h, a, o, l) => askAgentChange(deps, h, a, o, l) }
         : {}),
     });
   } finally {
@@ -968,7 +982,8 @@ async function contactAddCommand(
     );
   } catch (error) {
     // Removing the old agent needs only the WebID (specification 1.5):
-    // a profile that names no agent that can be used does not stop it.
+    // a profile that names no agent that can be used, or cannot be read
+    // at all, does not stop it.
     if (
       options.removeOldAgent !== true ||
       !(error instanceof CommandError) ||
@@ -976,6 +991,7 @@ async function contactAddCommand(
         "no-default-agent",
         "default-agent-unclear",
         "agent-not-theirs",
+        "contact-profile-unreadable",
       ].includes(error.code)
     )
       throw error;

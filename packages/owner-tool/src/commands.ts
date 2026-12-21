@@ -130,6 +130,8 @@ export interface OwnerCommandContext {
     agent: string | null,
     /** The agent the address book names; null for none, with nothing to remove. */
     old: string | null,
+    /** Keeping the old agent is preselected (its document is gone or names someone else). */
+    later?: boolean,
   ) => Promise<"remove" | "replace" | "later">;
 }
 
@@ -1147,16 +1149,16 @@ async function compareProfiles(
   for (const [i, contact] of contacts.entries()) {
     const profile = profiles[i] ?? { status: "contact-profile-unreadable" };
     const handle = contact.handle;
-    // An agent document that does not name the person may only be out
-    // of reach for a moment: reported as a profile that cannot be read,
-    // never answered by removing the agent.
+    // An agent document whose server does not answer may only be out of
+    // reach for a moment: reported, never answered by removing the agent.
     if (
       profile.status === "contact-profile-unreadable" ||
-      profile.status === "agent-not-theirs"
+      (profile.status === "agent-not-theirs" &&
+        (!profile.answered || contact.defaultAgent === null))
     ) {
       ctx.report(
         profile.status === "agent-not-theirs"
-          ? `${handle}'s default agent cannot be checked (its agent document does not name ${handle}, or cannot be read); ${handle} gets nothing new until it can.`
+          ? `${handle}'s default agent cannot be checked (its agent document ${profile.answered ? `does not name ${handle}` : "cannot be read"}); ${handle} gets nothing new until it can.`
           : `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
       );
       continue;
@@ -1170,20 +1172,27 @@ async function compareProfiles(
       );
       continue;
     }
+    // An agent whose document is gone or names someone else no longer
+    // acts for the contact (ADR-0009): the owner is asked, keeping it
+    // preselected, since only the owner can tell a lasting change.
+    const gone = profile.status === "agent-not-theirs";
     const named = profile.status === "ok" ? profile.defaultAgent : null;
-    if (named === contact.defaultAgent) continue;
+    if (!gone && named === contact.defaultAgent) continue;
     ctx.report(
-      contact.defaultAgent === null
-        ? `${handle}'s profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.`
-        : named === null
-          ? `${handle}'s profile names no default agent that can be used; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
-          : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
+      gone
+        ? `${handle}'s default agent no longer acts for ${handle} (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected.`
+        : contact.defaultAgent === null
+          ? `${handle}'s profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.`
+          : named === null
+            ? `${handle}'s profile names no default agent that can be used; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
+            : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
     );
     if (removal || ctx.askDefaultAgent === undefined) continue;
     const choice = await ctx.askDefaultAgent(
       handle,
       named,
       contact.defaultAgent,
+      gone,
     );
     if (
       choice === "later" ||

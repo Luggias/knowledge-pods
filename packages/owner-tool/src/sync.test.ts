@@ -42,12 +42,19 @@ const sessions: Record<string, Session> = {};
 // The documents a contact's own server answers with, by path: the CSS
 // test profiles name no default agent (the owner tool's step 8).
 const documents = new Map<string, string>();
+// Paths whose server answers 503, as one that is down for a moment.
+const failing = new Set<string>();
 let profiles: Awaited<ReturnType<typeof localServer>>;
 
 beforeAll(async () => {
   sessions.owner = await signedIn(accounts.owner);
   sessions.readerAgent = await signedIn(agents.reader);
   profiles = await localServer((request, response) => {
+    if (failing.has(request.url ?? "")) {
+      response.writeHead(503);
+      response.end();
+      return;
+    }
     const body = documents.get(request.url ?? "");
     response.writeHead(body === undefined ? 404 : 200, {
       "content-type": "text/turtle",
@@ -297,6 +304,7 @@ type Ask = (
   handle: string,
   agent: string | null,
   old: string | null,
+  later?: boolean,
 ) => Promise<Answer>;
 
 // `kp sync` as the command line runs it, with what it reports.
@@ -791,7 +799,12 @@ test("kp sync whose change of a default agent stops reports it, goes on and exit
   // Any run completes the removal of the old agent; the new one reads
   // only once `kp contact add --confirm-default-agent` confirms it again
   // (specification 1.5), although the address book names it already.
-  expect((await sync(kp)).exit).toBe(0);
+  const again = await sync(kp);
+  expect(again.exit).toBe(0);
+  // The grant names the new agent, the ACL does not grant it yet.
+  expect(again.reports).toContain(
+    "Could not complete a change for food (replacement-unfinished).",
+  );
   expect(await aclAgents(kp)).toEqual([dana.person]);
   const shown = await contactProfile(globalThis.fetch, dana.person, dana.agent);
   expect(
@@ -859,26 +872,58 @@ test("kp sync asks nothing while the sharing record cannot be used", async () =>
   expect(asked).toEqual([]);
 });
 
-test("kp sync reports an agent document that does not name the contact, and asks nothing", async () => {
+test.each([
+  ["names someone else", "foreign"],
+  ["is gone", "gone"],
+] as const)(
+  "kp sync asks about a default agent whose document %s, later preselected",
+  async (_, how) => {
+    for (const answer of ["later", "remove"] as const) {
+      const kp = await appFolder();
+      const dana = await danaReadsFood(kp, false);
+      const path = new URL(dana.agent).pathname;
+      if (how === "gone") documents.delete(path);
+      else
+        documents.set(
+          path,
+          `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+        );
+      const asked: [string, string | null, string | null, boolean][] = [];
+
+      const { reports, exit } = await sync(kp, (handle, agent, old, later) => {
+        asked.push([handle, agent, old, later === true]);
+        return Promise.resolve(handle === "dana" ? answer : "later");
+      });
+      expect(exit).toBe(0);
+      expect(asked.filter(([h]) => h === "dana")).toEqual([
+        ["dana", null, dana.agent, true],
+      ]);
+      expect(reports).toContain(
+        "dana's default agent no longer acts for dana (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected.",
+      );
+      expect(await aclAgents(kp)).toEqual(
+        answer === "remove" ? [dana.person] : [dana.person, dana.agent].sort(),
+      );
+    }
+  },
+);
+
+test("kp sync reports a default agent whose server does not answer, and asks nothing", async () => {
   const kp = await appFolder();
-  const dana = await danaReadsFood(kp, true);
-  const path = new URL(dana.agent).pathname;
-  documents.set(
-    path,
-    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
-  );
+  const dana = await danaReadsFood(kp, false);
+  failing.add(new URL(dana.agent).pathname);
   const asked: string[] = [];
 
   const { reports, exit } = await sync(kp, (handle) => {
     asked.push(handle);
-    return Promise.resolve("later");
+    return Promise.resolve("remove");
   });
   expect(exit).toBe(0);
   expect(asked).not.toContain("dana");
   expect(reports).toContain(
-    "dana's default agent cannot be checked (its agent document does not name dana, or cannot be read); dana gets nothing new until it can.",
+    "dana's default agent cannot be checked (its agent document cannot be read); dana gets nothing new until it can.",
   );
-  expect(await aclAgents(kp)).toEqual([dana.person, dana.old].sort());
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
 });
 
 test.each([
