@@ -7,9 +7,9 @@ read_when:
 
 # 0084. An agent that may still be in use is not removed by Return
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-21
-- Deciders: the maintainer who accepts it (`AGENTS.md` section 3)
+- Deciders: Lukas Kapferer
 - Issue: #114
 
 ## Context and problem statement
