@@ -2169,6 +2169,19 @@ test("kp contact add --remove-old-agent removes the old agent of a contact whose
   await revoke(stored(h));
 });
 
+test("kp sync in a terminal takes an answer other than r, n or Return about a changed default agent as later", async () => {
+  const { h, amelia } = await ownerWithContact();
+  switchAgent(amelia, "Amelia Example");
+  h.answers.push("later");
+
+  expect(await run(["sync", "--json"], h.deps)).toBe(0);
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ defaultAgent: amelia.agent }],
+  });
+  await revoke(stored(h));
+});
+
 test("kp sync in a terminal, for a profile that names no agent, takes n as later", async () => {
   const { h, amelia } = await ownerWithContact();
   contactDocuments.set(

@@ -831,7 +831,12 @@ async function askAgentChange(
     .trim()
     .toLowerCase();
   if (agent === null) return typed === "" || typed === "r" ? "remove" : "later";
-  return typed === "n" ? "replace" : typed === "l" ? "later" : "remove";
+  // Only r or Return removes: any other answer changes nothing.
+  return typed === "n"
+    ? "replace"
+    : typed === "" || typed === "r"
+      ? "remove"
+      : "later";
 }
 
 // The context of an owner command: the person signed in, the Pod's app
