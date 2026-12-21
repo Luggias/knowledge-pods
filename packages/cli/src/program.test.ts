@@ -2141,6 +2141,53 @@ test("kp sync without a terminal reports a contact's changed default agent and c
   await revoke(stored(h));
 });
 
+test("kp contact add --remove-old-agent removes the old agent of a contact whose profile names none", async () => {
+  const { h, amelia } = await ownerWithContact({ interactive: false });
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  contactDocuments.set(
+    new URL(amelia.webId).pathname,
+    `<#me> <http://xmlns.com/foaf/0.1/name> "Amelia Example" .`,
+  );
+
+  expect(await run(["sync"], h.deps)).toBe(0);
+  expect(h.err.join("\n")).toContain(
+    "removing the old one with kp contact add is preselected",
+  );
+  expect(
+    await run(
+      ["contact", "add", amelia.webId, "--remove-old-agent", "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({ status: "default-agent-removed" });
+  expect(await aclOf(h, "food")).not.toContain(amelia.agent);
+  await revoke(stored(h));
+});
+
+test("kp sync in a terminal, for a profile that names no agent, takes n as later", async () => {
+  const { h, amelia } = await ownerWithContact();
+  contactDocuments.set(
+    new URL(amelia.webId).pathname,
+    `<#me> <http://xmlns.com/foaf/0.1/name> "Amelia Example" .`,
+  );
+  h.answers.push("n");
+
+  expect(await run(["sync", "--json"], h.deps)).toBe(0);
+  expect(h.asked.at(-1)).toBe(
+    "plain: amelia's profile names no default agent that can be used. Remove the old agent (r), or later (l)? [R/l] ",
+  );
+  expect(await run(["contact", "list", "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    contacts: [{ defaultAgent: amelia.agent }],
+  });
+  await revoke(stored(h));
+});
+
 test("kp share add in a terminal, whose run removed the contact's old agent, grants that agent nothing", async () => {
   const { h, amelia } = await ownerWithContact();
   switchAgent(amelia, "Amelia Example");

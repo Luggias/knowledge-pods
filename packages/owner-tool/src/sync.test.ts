@@ -14,7 +14,12 @@ import { localServer } from "../../../test/local-server.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { accountLogin, accountLogout } from "./account.js";
 import { enterAgent } from "./agent.js";
-import { shareAddCommand, type OwnerCommandContext } from "./commands.js";
+import {
+  contactAdd,
+  contactProfile,
+  shareAddCommand,
+  type OwnerCommandContext,
+} from "./commands.js";
 import { addContact, readAddressBook } from "./contacts.js";
 import { syncCommand } from "./group-commands.js";
 import { aclOf, replaceDefaultAgent, shareCancel } from "./group-share.js";
@@ -734,18 +739,74 @@ test("kp sync whose change of a default agent stops reports it, goes on and exit
   expect(stopped.reports).toContain("Compared groups, blocks");
 
   // Any run completes the removal of the old agent; the new one reads
-  // only once the replacement is confirmed again (specification 1.5).
+  // only once `kp contact add --confirm-default-agent` confirms it again
+  // (specification 1.5), although the address book names it already.
   expect((await sync(kp)).exit).toBe(0);
   expect(await aclAgents(kp)).toEqual([dana.person]);
+  const shown = await contactProfile(globalThis.fetch, dana.person, dana.agent);
   expect(
-    await replaceDefaultAgent(sessions.owner.fetch, {
-      kp,
-      owner,
-      handle: "dana",
-      agent: dana.agent,
-    }),
-  ).toEqual({ stops: [] });
+    await contactAdd(
+      {
+        fetch: sessions.owner.fetch,
+        owner,
+        kp,
+        report: () => undefined,
+      },
+      shown,
+      { noPod: true, publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).toMatchObject({ result: { status: "default-agent-replaced" }, exit: 0 });
   expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
+
+test("kp contact add --confirm-default-agent for a contact with nothing unfinished says it is a contact already", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const shown = await contactProfile(globalThis.fetch, dana.person, dana.agent);
+  expect(
+    await contactAdd(
+      { fetch: sessions.owner.fetch, owner, kp, report: () => undefined },
+      shown,
+      { noPod: true, publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).toMatchObject({ result: { status: "exists" } });
+});
+
+test("kp share add refuses a contact whose agent document does not name them as a profile that cannot be read", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  expect(
+    await addTopic(sessions.owner.fetch, { kp, topic: "drinks", label: null }),
+  ).toMatchObject({ status: "added" });
+  documents.set(
+    new URL(dana.agent).pathname,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+  );
+  await expect(shareAddAs(kp, "drinks")).rejects.toMatchObject({
+    code: "contact-profile-unreadable",
+  });
+});
+
+test("kp sync asks nothing while the sharing record cannot be used", async () => {
+  const kp = await appFolder();
+  await danaReadsFood(kp, true);
+  const put = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: "<> <https://knowledge-pods.example/vocab#grant> 42 .",
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+  const asked: string[] = [];
+
+  const { reports } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("remove");
+  });
+  expect(reports).toContain("The sharing record cannot be used");
+  expect(asked).toEqual([]);
 });
 
 test("kp sync reports an agent document that does not name the contact, and asks nothing", async () => {

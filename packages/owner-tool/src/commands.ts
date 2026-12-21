@@ -332,6 +332,52 @@ export async function contactAdd(
   return { ...result, result: { ...result.result, pod } };
 }
 
+// Specification 1.5: a grant `granted` of the contact that lacks the
+// agent, or names it while its ACL does not grant it. An ACL that cannot
+// be read is left to the run that reports it.
+async function replacementUnfinished(
+  ctx: OwnerCommandContext,
+  person: string,
+  agent: string,
+): Promise<boolean> {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (record.status !== "ok") return false;
+  for (const g of record.grants) {
+    if (g.person !== person || g.state !== "granted") continue;
+    if (!g.agents.includes(agent)) return true;
+    const acl = await aclOf(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic: g.topic,
+    });
+    if (!("status" in acl) && !acl.others.includes(agent)) return true;
+  }
+  return false;
+}
+
+/**
+ * `kp contact add <webid> --remove-old-agent` for a contact whose profile
+ * names no agent that can be used (specification 1.5): removing needs
+ * only the WebID. Undefined when the WebID is no contact.
+ */
+export async function contactRemoveOldAgent(
+  ctx: OwnerCommandContext,
+  person: string,
+): Promise<CommandResult | undefined> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok") return undefined;
+  const known = book.contacts.find((c) => c.person === person);
+  if (known === undefined) return undefined;
+  if (known.defaultAgent === null) {
+    ctx.report(`${known.handle} has no default agent to remove.`);
+    return { result: { status: "exists", handle: known.handle }, exit: 0 };
+  }
+  await groupRun(ctx, { removal: true, exceptContact: known.person });
+  const { changeDefaultAgent } = await import("./group-commands.js");
+  return changeDefaultAgent(ctx, known.handle, null);
+}
+
 // The first half of `kp contact add`: the address book.
 async function addToAddressBook(
   ctx: OwnerCommandContext,
@@ -355,6 +401,18 @@ async function addToAddressBook(
     );
   const contacts = book.status === "ok" ? book.contacts : [];
   const known = contacts.find((c) => c.person === shown.person);
+  if (
+    known !== undefined &&
+    known.defaultAgent === shown.defaultAgent &&
+    shown.confirmed === shown.defaultAgent &&
+    (await replacementUnfinished(ctx, known.person, shown.defaultAgent))
+  ) {
+    // Specification 1.5: a replacement not finished (the address book
+    // names the agent already) is completed by this command, from step 2.
+    await groupRun(ctx, { removal: true, exceptContact: known.person });
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    return changeDefaultAgent(ctx, known.handle, shown.defaultAgent);
+  }
   if (known !== undefined && known.defaultAgent === shown.defaultAgent) {
     ctx.report(
       `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
@@ -991,9 +1049,11 @@ export async function groupRun(
       `${topic}'s ACL lets someone read whom the sharing record does not hold; the question now says "shared, readers not known".`,
     );
   await compareSources(ctx);
+  // While the sharing record cannot be used, a change of an agent would
+  // write the address book and not the grants: the run only reports.
   const agentsNotInEffect = await compareProfiles(
     ctx,
-    options.removal === true,
+    options.removal === true || done.recordUnusable,
     options.exceptContact,
   );
   const open = done.additionsNotInEffect;

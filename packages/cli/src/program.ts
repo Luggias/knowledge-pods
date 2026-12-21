@@ -45,6 +45,7 @@ import {
   contactAdd,
   contactList,
   contactProfile,
+  contactRemoveOldAgent,
   contactRemoveCommand,
   agentList,
   itemAssignTopicCommand,
@@ -67,6 +68,7 @@ import {
   topicRemoveCommand,
   topicRenameCommand,
   type OwnerCommandContext,
+  type ShownContact,
   shareAddCommand,
   podRootVerdict,
   shareRemoveCommand,
@@ -828,11 +830,8 @@ async function askAgentChange(
   )
     .trim()
     .toLowerCase();
-  return typed === "n" && agent !== null
-    ? "replace"
-    : typed === "l"
-      ? "later"
-      : "remove";
+  if (agent === null) return typed === "" || typed === "r" ? "remove" : "later";
+  return typed === "n" ? "replace" : typed === "l" ? "later" : "remove";
 }
 
 // The context of an owner command: the person signed in, the Pod's app
@@ -955,11 +954,38 @@ async function contactAddCommand(
       throw notAWebId();
     throw error;
   }
-  const shown = await contactProfile(
-    deps.fetch,
-    checked,
-    options.confirmDefaultAgent,
-  );
+  let shown: ShownContact;
+  try {
+    shown = await contactProfile(
+      deps.fetch,
+      checked,
+      options.confirmDefaultAgent,
+    );
+  } catch (error) {
+    // Removing the old agent needs only the WebID (specification 1.5):
+    // a profile that names no agent that can be used does not stop it.
+    if (
+      options.removeOldAgent !== true ||
+      !(error instanceof CommandError) ||
+      ![
+        "no-default-agent",
+        "default-agent-unclear",
+        "agent-not-theirs",
+      ].includes(error.code)
+    )
+      throw error;
+    const session = await signInAsOwner(deps.keychain, owner);
+    try {
+      const removed = await contactRemoveOldAgent(
+        { fetch: session.fetch, owner: session.webId, kp, report: deps.err },
+        checked,
+      );
+      if (removed === undefined) throw error;
+      return removed;
+    } finally {
+      await session.close();
+    }
+  }
   const session = await signInAsOwner(deps.keychain, owner);
   try {
     return await contactAdd(

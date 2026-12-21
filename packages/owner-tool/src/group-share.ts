@@ -90,6 +90,11 @@ export const profileCheckWith =
       return "contact-profile-unreadable";
     }
     if (profile.status === "contact-profile-unreadable") return profile.status;
+    // An agent document that does not name the person, or cannot be
+    // read, is reported as a profile that cannot be read (the comparison
+    // of every run does the same).
+    if (profile.status === "agent-not-theirs")
+      return "contact-profile-unreadable";
     return profile.status === "ok" && profile.defaultAgent === confirmed
       ? "ok"
       : "default-agent-changed";
