@@ -1948,6 +1948,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
                   ...(typeof options.role === "string"
                     ? { role: options.role }
                     : {}),
+                  checkProfile: profileCheckWith(deps.fetch),
                 },
                 deps.interactive
                   ? (items, readers) => askDecisions(deps, items, readers)

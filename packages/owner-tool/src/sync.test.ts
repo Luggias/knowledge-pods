@@ -17,6 +17,7 @@ import { enterAgent } from "./agent.js";
 import {
   contactAdd,
   contactProfile,
+  contactRemoveOldAgent,
   shareAddCommand,
   type OwnerCommandContext,
 } from "./commands.js";
@@ -907,7 +908,7 @@ test.each([
         ["dana", null, dana.agent, true],
       ]);
       expect(reports).toContain(
-        "dana's default agent no longer acts for dana (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected.",
+        "dana's default agent no longer acts for dana (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected; without a terminal, remove it with kp contact add --remove-old-agent.",
       );
       expect(await aclAgents(kp)).toEqual(
         answer === "remove" ? [dana.person] : [dana.person, dana.agent].sort(),
@@ -1080,4 +1081,50 @@ test("kp sync carries a stopped change of a default agent into an addition not i
     code: "addition-unfinished",
     extra: { agentsNotInEffect: ["dana"] },
   });
+});
+
+test("kp sync reports another agent whose document does not name a contact without an agent", async () => {
+  const kp = await appFolder();
+  const d = dana();
+  expect(
+    (
+      await addContact(sessions.owner.fetch, {
+        kp,
+        contact: {
+          handle: "dana",
+          name: "dana",
+          person: d.person,
+          defaultAgent: null,
+        },
+      })
+    ).status,
+  ).toBe("added");
+  documents.set(
+    new URL(d.agent).pathname,
+    `<#id> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+  );
+
+  const { reports } = await sync(kp);
+  expect(reports).toContain(
+    "dana's profile names another default agent, whose agent document does not name dana; it gets nothing until that is put right.",
+  );
+});
+
+test("kp contact add --remove-old-agent without a readable profile completes a removal under way", async () => {
+  const kp = await appFolder();
+  expect(await share(kp, amelia)).toMatchObject({ status: "shared" });
+  const stopped = await replaceDefaultAgent(
+    stoppingAt(sessions.owner.fetch, nth("PUT", "memory/food/.acl")()),
+    { kp, owner, handle: "amelia", agent: null },
+  );
+  expect("stops" in stopped && stopped.stops.length === 0).toBe(false);
+  expect(await aclAgents(kp)).toContain(amelia.agent);
+
+  expect(
+    await contactRemoveOldAgent(
+      { fetch: sessions.owner.fetch, owner, kp, report: () => undefined },
+      amelia.person,
+    ),
+  ).toMatchObject({ exit: 0 });
+  expect(await aclAgents(kp)).toEqual([amelia.person]);
 });

@@ -198,7 +198,7 @@ const offered: Record<string, Offered> = {
       "every-role": { type: "boolean" },
       role: { type: "string" },
     },
-    run: (ctx, args) => {
+    run: (ctx, args, c) => {
       const role = text(args, "role");
       return shareAddCommand(
         ctx,
@@ -207,6 +207,7 @@ const offered: Record<string, Offered> = {
           contact: String(args.contact),
           everyRole: args["every-role"] === true,
           ...(role === undefined ? {} : { role }),
+          checkProfile: profileCheckWith(c.publicFetch),
         },
         undefined,
       );

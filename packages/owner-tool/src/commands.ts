@@ -372,11 +372,13 @@ export async function contactRemoveOldAgent(
   if (book.status !== "ok") return undefined;
   const known = book.contacts.find((c) => c.person === person);
   if (known === undefined) return undefined;
+  // The run completes a removal under way (specification 1.5), also
+  // when the address book names no agent any more.
+  await groupRun(ctx, { removal: true, exceptContact: known.person });
   if (known.defaultAgent === null) {
     ctx.report(`${known.handle} has no default agent to remove.`);
     return { result: { status: "exists", handle: known.handle }, exit: 0 };
   }
-  await groupRun(ctx, { removal: true, exceptContact: known.person });
   const { changeDefaultAgent } = await import("./group-commands.js");
   return changeDefaultAgent(ctx, known.handle, null);
 }
@@ -1157,12 +1159,11 @@ async function compareProfiles(
     // reach for a moment: reported, never answered by removing the agent.
     if (
       profile.status === "contact-profile-unreadable" ||
-      (profile.status === "agent-not-theirs" &&
-        (!profile.answered || contact.defaultAgent === null))
+      (profile.status === "agent-not-theirs" && !profile.answered)
     ) {
       ctx.report(
         profile.status === "agent-not-theirs"
-          ? `${handle}'s default agent cannot be checked (its agent document ${profile.answered ? `does not name ${handle}` : "cannot be read"}); ${handle} gets nothing new until it can.`
+          ? `${handle}'s default agent cannot be checked (its agent document cannot be read); ${handle} gets nothing new until it can.`
           : `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
       );
       continue;
@@ -1196,7 +1197,7 @@ async function compareProfiles(
     if (!gone && named === contact.defaultAgent) continue;
     ctx.report(
       gone
-        ? `${handle}'s default agent no longer acts for ${handle} (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected.`
+        ? `${handle}'s default agent no longer acts for ${handle} (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected; without a terminal, remove it with kp contact add --remove-old-agent.`
         : contact.defaultAgent === null
           ? `${handle}'s profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.`
           : named === null
