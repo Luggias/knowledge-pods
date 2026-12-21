@@ -184,14 +184,20 @@ export const blockSubject = (aclUrl: string, fragment: string) =>
 
 /** The agents a block names (`acl:agent`), in the order they stand. */
 export function agentsIn(quads: Quad[], subject: string): string[] {
-  return quads
-    .filter(
-      (q) =>
-        q.subject.value === subject &&
-        q.predicate.value === `${aclTerms.acl}agent` &&
-        q.object.termType === "NamedNode",
-    )
-    .map((q) => q.object.value);
+  // Distinct: a WebID named twice is one agent, so that counting owners
+  // (the last owner rule) is not fooled by a repeated statement.
+  return [
+    ...new Set(
+      quads
+        .filter(
+          (q) =>
+            q.subject.value === subject &&
+            q.predicate.value === `${aclTerms.acl}agent` &&
+            q.object.termType === "NamedNode",
+        )
+        .map((q) => q.object.value),
+    ),
+  ];
 }
 
 /** Whether a block of that subject stands in the ACL. */

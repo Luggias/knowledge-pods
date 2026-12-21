@@ -427,6 +427,11 @@ leaves the credentials of step 4 in the account; the next run deletes
 every set it made (named `knowledge-pods project setup`) before it
 creates another.
 
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): when the delete of step 5 fails, the command
+  names the credentials and exits 3 (`incomplete`) instead of printing
+  the root; the next run deletes them as above.
+
 - **Not verified:** that the hosted server of ADR-0021 lets an account
   be created through its account interface (#70); locally Community
   Solid Server 7.3.0 does, as the tests' setup does.
@@ -490,9 +495,14 @@ command itself.
 - **Open point:** how the owner tool knows which agent belongs to which
   person without trusting a document the member controls (#289, point
   17). Until then a member who rewrites their agent's document before
-  an owner removes them keeps that agent in the memory containers;
-  `kp project show` lists it as an individual member, and `member
-  remove` with its WebID takes it out.
+  an owner removes them, lowers their level or removes them as owner
+  keeps that agent at its old level in the memory containers.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): `kp project show` lists every WebID that
+  holds a level, besides the owners' own, either with the person it is
+  tied to both ways or, when that is not known or the person holds no
+  level, as an individual member with a report line; `member remove`
+  with its WebID takes it out.
 - Nothing is preselected between every role and one role (ADR-0006);
   without either option the command asks, or exits 2 without a
   terminal.
@@ -542,8 +552,8 @@ the second write gets `403`, not `412`: its author holds no
 `acl:Control` any more. The owner tool reports `project-not-owner` and
 changes nothing else. A `412` comes when both authors keep their
 `acl:Control`, as when two owners remove the same third owner at once;
-the owner tool then reads the root ACL again, finds the WebID gone and
-writes nothing more.
+the owner tool then reads the root ACL again, finds the WebID gone, and
+writes the other ACLs again, which changes nothing.
 
 - **Limit** (ADR-0079): a removal that stops after step 2 leaves the
   removed owner with `acl:Control` on the containers not yet rewritten.
@@ -572,7 +582,7 @@ writes nothing more.
 | `kp project group level <group-url> --project <url> --level contributor\|reader` | Changes a group's level |
 | `kp project group confirm <group-url> <webid> --project <url>` | The yes to one addition not in effect through a group of an organisation Pod: writes the member's WebIDs into the group's blocks ("The run of a Project Pod", step 4) |
 | `kp project group leave <group-url> --project <url>` | Takes the group's blocks out of every memory container |
-| `kp project group remove <id> --project <url>` | Deletes a group of the Project Pod; refused with `group-has-topics` while a block names it |
+| `kp project group remove <id> --project <url>` | Deletes a group of the Project Pod; refused with `group-has-topics` while a block names it or the ACL of a memory container cannot be read |
 
 - An addition to a group of the Project Pod is made by one of its
   owners and is in effect at once: it is their own yes (ADR-0042 asks
@@ -583,10 +593,18 @@ writes nothing more.
   have: an addition writes the group document before the blocks; a
   removal writes the blocks before the group document, so that a stop
   leaves too few readers, never too many.
-- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): until task
-  P.12 of the plan, `join`, `level` and `leave` with a group of an
-  organisation Pod are refused with `org-groups-later` (#289, point
-  16).
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): until it is
+  decided how the owner tool recognises a group document of an
+  organisation Pod (#289, point 16), `join`, `level` and `leave` with
+  a group of an organisation Pod are refused with `org-groups-later`.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): `group remove` is refused while the ACL of a
+  memory container cannot be read, since it may name the group; `group
+  leave` with a group of the Project Pod whose document is gone takes
+  the blocks that name its IRI out all the same, so that blocks left by
+  a document deleted by hand, or by a remove that raced a `join`, can
+  be taken out; when one run takes several people out of a group, the
+  group document is read again before each write.
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent):
   `join` for a group that is a member at another level is refused with
   `project-member-exists` (`level` changes it); `group member remove`
@@ -884,7 +902,7 @@ Open points of this part:
 | `project-member-exists` | The person is an owner, or a member at another level; or the group is a member at another level |
 | `project-member-owner` | `member level` or `member remove` for an owner |
 | `project-member-unknown` | The person or group holds no such level, or is no member of the group |
-| `org-groups-later` | A group of an organisation Pod, before task P.12 of the plan |
+| `org-groups-later` | A group of an organisation Pod, while #289, point 16, is open |
 | `group-unreadable` | The group document of an organisation Pod cannot be read by the person |
 | `group-not-shared` | The group document lies inside the person's own Pod |
 | `group-not-owner`, `org-not-owner` | The person is not an owner of the group, or of the organisation Pod |

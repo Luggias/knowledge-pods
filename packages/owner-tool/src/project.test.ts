@@ -229,8 +229,13 @@ describe("a contributor and a reader in a memory container", () => {
       [amelia.person, strayAgent].sort(),
     );
     const shown = ctx(project);
+    // Whose it is, is not known: it is listed on its own, so the owner
+    // sees every WebID that holds a level.
     expect((await projectShow(shown)).result).toMatchObject({
-      members: [{ person: amelia.person, level: "reader", agents: [] }],
+      members: [
+        { person: amelia.person, level: "reader", agents: [] },
+        { person: strayAgent, level: "reader", agents: [] },
+      ],
     });
     expect(shown.reports.join("\n")).toContain("no profile names it back");
     // Raised to contributor, the stray agent is not raised with her: it
@@ -286,6 +291,55 @@ describe("a contributor and a reader in a memory container", () => {
     );
     await projectMemberRemove(withWeb, kim);
     expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+  });
+
+  test("an agent whose person was removed is still shown with its level", async () => {
+    const owner = ctx(project);
+    await projectMemberAdd(owner, amelia, { level: "reader", everyRole: true });
+    // Before the removal her agent's document names nobody (#289, point
+    // 17): it is not known whose it is, so it stays.
+    const blank = publicWebWith([[amelia.person, amelia.agent]], {
+      [amelia.agent]: `<${amelia.agent}> a <http://www.w3.org/ns/prov#SoftwareAgent>.`,
+    });
+    expect(
+      (
+        await projectMemberRemove(
+          { ...owner, publicFetch: blank },
+          amelia.person,
+        )
+      ).exit,
+    ).toBe(3);
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([
+      amelia.agent,
+    ]);
+    // Its document names her again: it is shown on its own, with its level.
+    const shown = ctx(project);
+    expect((await projectShow(shown)).result).toMatchObject({
+      members: [{ person: amelia.agent, level: "reader", agents: [] }],
+    });
+    expect(shown.reports.join("\n")).toContain("holds no level of their own");
+    await projectMemberRemove(owner, amelia.agent);
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+  });
+
+  test("an owner named twice in #owners is still the last owner", async () => {
+    // A hand-edited root ACL names the only owner twice.
+    const solo = await newProjectPod(base, accounts.owner.webId);
+    const rootAcl = `${solo.root}.acl`;
+    const got = await sessions.owner.fetch(rootAcl, {
+      headers: { accept: "text/turtle" },
+    });
+    const etag = got.headers.get("etag") ?? "";
+    const text = await got.text();
+    const put = await sessions.owner.fetch(rootAcl, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle", "if-match": etag },
+      body: `${text}\n<#owners> <http://www.w3.org/ns/auth/acl#agent> <${accounts.owner.webId}>.\n`,
+    });
+    expect(put.ok).toBe(true);
+    expect(
+      await refused(projectOwnerRemove(ctx(solo), accounts.owner.webId, {})),
+    ).toMatchObject({ code: "project-last-owner" });
   });
 
   test("an owner or a member at another level is refused a second level", async () => {

@@ -204,6 +204,26 @@ describe("kp project create", () => {
     expect(await setupSets(given)).toEqual([]);
   });
 
+  test("setup credentials that cannot be deleted are reported, and the next run deletes them", async () => {
+    const given = fresh();
+    // The server refuses the delete of the setup credentials once.
+    const refuseDelete: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "DELETE" && url.includes("/client-credentials/"))
+        return new Response(null, { status: 500 });
+      return fetch(input, init);
+    };
+    const first = await createProjectPod(
+      options(given, { fetch: refuseDelete }),
+    );
+    expect(first).toMatchObject({ status: "incomplete" });
+    expect(await setupSets(given)).toHaveLength(1);
+
+    const again = await createProjectPod(options(given));
+    if (again.status !== "created") throw new Error(again.status);
+    await expectComplete(again.root, given);
+  });
+
   test("an email with an account under another password is refused, and nothing is created", async () => {
     const given = fresh();
     const first = await createProjectPod(options(given));

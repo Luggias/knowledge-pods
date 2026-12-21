@@ -199,6 +199,7 @@ async function withAccount(
     podWebId,
   );
   if (made.status !== "ok") return accountResult(made);
+  let deleted: Awaited<ReturnType<typeof deleteClientCredentials>>;
   try {
     const session = await options.signIn(made.credentials);
     let setUp: ProjectCreateResult;
@@ -210,12 +211,20 @@ async function withAccount(
     if (setUp.status !== "created") return setUp;
   } finally {
     // Nobody signs in as the project in daily work (ADR-0081).
-    await deleteClientCredentials(
+    deleted = await deleteClientCredentials(
       options.fetch,
       account,
       made.credentials.resource,
     );
   }
+  // Credentials left behind would let anyone holding them act as the
+  // Pod; running the command again deletes them before anything else.
+  if (deleted.status !== "ok")
+    return {
+      status: "incomplete",
+      address: made.credentials.resource,
+      reason: deleted.status,
+    };
   return { status: "created", root, webId: podWebId };
 }
 

@@ -95,13 +95,26 @@ function groupByUrl(
   ctx: ProjectContext,
   state: ProjectState,
   value: string,
+  gone = false,
 ): ProjectGroup {
   const folder = `${state.kp}groups/`;
   const local = /^([a-z0-9-]+)\.ttl(#group)?$/.exec(
     value.startsWith(folder) ? value.slice(folder.length) : "",
   );
-  if (local?.[1] !== undefined && isTopicIdentifier(local[1]))
-    return groupById(state, local[1]);
+  if (local?.[1] !== undefined && isTopicIdentifier(local[1])) {
+    const id = local[1];
+    // `leave` also finds the blocks of a group whose document is gone,
+    // by the IRI they name: otherwise nothing could take them out.
+    if (gone && !state.groups.some((g) => g.id === id))
+      return {
+        id,
+        doc: `${folder}${id}.ttl`,
+        iri: `${folder}${id}.ttl#group`,
+        read: { status: "none" },
+        acl: null,
+      };
+    return groupById(state, id);
+  }
   if (ctx.ownPod !== undefined && value.startsWith(ctx.ownPod))
     throw new CommandError(
       "group-not-shared",
@@ -461,7 +474,7 @@ export async function projectGroupLeave(
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const { state, notInEffect } = await prepareProject(ctx, questions);
-  const group = groupByUrl(ctx, state, groupUrl);
+  const group = groupByUrl(ctx, state, groupUrl, true);
   const missing = [...notInEffect, ...unwritable(state)];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) =>
@@ -475,7 +488,8 @@ export async function projectGroupLeave(
 
 /**
  * `kp project group remove <id>`: deletes the group document on the
- * version read; refused with `group-has-topics` while a block names it.
+ * version read; refused with `group-has-topics` while a block names it,
+ * or while the ACL of a memory container cannot be read.
  */
 export async function projectGroupRemove(
   ctx: ProjectContext,
@@ -485,13 +499,20 @@ export async function projectGroupRemove(
   checkId(id);
   const { state, notInEffect } = await prepareProject(ctx, questions);
   const group = groupById(state, id);
-  const naming = state.containers
-    .filter((a) => groupBlocks(a, group.iri).length > 0)
-    .map((a) => a.resource);
+  // A container whose ACL cannot be read may name the group: deleting
+  // the document then would leave its blocks with no way to find them.
+  const naming = [
+    ...state.containers
+      .filter((a) => groupBlocks(a, group.iri).length > 0)
+      .map((a) => a.resource),
+    ...state.unwritable.filter(
+      (r) => r.startsWith(`${state.kp}memory/`) && r !== `${state.kp}memory/`,
+    ),
+  ];
   if (naming.length > 0)
     throw new CommandError(
       "group-has-topics",
-      `The group ${id} is a member of ${naming.join(", ")}; take it out with kp project group leave first.`,
+      `The group ${id} is, or may be, a member of ${naming.join(", ")} (an ACL that cannot be read may name it); take it out with kp project group leave first.`,
     );
   if (group.read.status !== "ok" || group.read.etag === null)
     throw new CommandError(

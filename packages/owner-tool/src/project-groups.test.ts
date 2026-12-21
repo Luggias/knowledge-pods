@@ -21,7 +21,7 @@ import {
 } from "../../../test/project-pod.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { CommandError } from "./commands.js";
-import { readGroupAt } from "./groups.js";
+import { readGroupAt, writeGroupAt } from "./groups.js";
 import {
   projectOwnerAdd,
   projectShow,
@@ -288,6 +288,130 @@ describe("shared groups of a Project Pod", () => {
     expect(
       await refused(projectGroupAdd(ctx(project), "backend", "Another")),
     ).toBe("group-exists");
+  });
+
+  test("a group is not removed while the ACL of a memory container cannot be read", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    // The ACL of notes, which names the group, cannot be read.
+    const blind: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === `${notes}.acl`) return new Response(null, { status: 500 });
+      return sessions.owner.fetch(input, init);
+    };
+    // Plans does not name the group any more.
+    await projectGroupLeave(ctx(project), backend);
+    await projectGroupJoin(ctx(project, blind), backend, {
+      level: "reader",
+    }).catch(() => undefined);
+    expect(await blocksOf(plans, backend)).toHaveLength(1);
+    await projectGroupLeave(ctx(project, blind), backend).catch(
+      () => undefined,
+    );
+    expect(await blocksOf(plans, backend)).toEqual([]);
+    expect(
+      await refused(projectGroupRemove(ctx(project, blind), "backend")),
+    ).toBe("group-has-topics");
+    expect(
+      (
+        await readGroupAt(
+          sessions.owner.fetch,
+          backend.replace("#group", ""),
+          "backend",
+        )
+      ).status,
+    ).toBe("ok");
+  });
+
+  test("two noes in one run take both people out of the group document", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    const kim = accounts.member.webId;
+    const kimAgent = "https://agents.example/kim#id";
+    const both2 = publicWebWith(
+      [
+        [amelia.person, amelia.agent],
+        [kim, kimAgent],
+      ],
+      {
+        [kimAgent]: `<${kimAgent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${kim}>.`,
+      },
+    );
+    const withKim = (f?: typeof fetch) => ({
+      ...ctx(project, f),
+      publicFetch: both2,
+    });
+    // Two additions that stopped after the group document was written.
+    const stopAfterDoc: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && url.endsWith(".acl"))
+        throw new Error("stopped");
+      return sessions.owner.fetch(input, init);
+    };
+    await projectGroupMemberAdd(withKim(stopAfterDoc), "backend", amelia, {
+      everyRole: true,
+    }).catch(() => undefined);
+    // Kim's addition stopped the same way: in the document, no block.
+    const read = await readGroupAt(
+      sessions.owner.fetch,
+      backend.replace("#group", ""),
+      "backend",
+    );
+    if (read.status !== "ok" || read.etag === null)
+      throw new Error(read.status);
+    expect(
+      (
+        await writeGroupAt(
+          sessions.owner.fetch,
+          backend.replace("#group", ""),
+          { ...read.group, members: [...read.group.members, kim, kimAgent] },
+          { etag: read.etag },
+        )
+      ).status,
+    ).toBe("written");
+    const doc = () =>
+      readGroupAt(
+        sessions.owner.fetch,
+        backend.replace("#group", ""),
+        "backend",
+      );
+    expect((await doc()).status === "ok" && (await doc())).toMatchObject({
+      group: { members: [...both, kim, kimAgent].sort() },
+    });
+    const shown = await projectShow(withKim(), {
+      ask: () => Promise.resolve(false),
+    });
+    expect(shown.exit).toBe(0);
+    expect(await doc()).toMatchObject({ group: { members: [] } });
+    expect(await blocksOf(notes, backend)).toEqual([
+      {
+        fragment: "group-backend",
+        modes: ["Read"],
+        inherited: true,
+        agents: [],
+      },
+    ]);
+  });
+
+  test("the blocks of a group whose document is gone can still be taken out", async () => {
+    await projectGroupMemberAdd(ctx(project), "backend", amelia, {
+      everyRole: true,
+    });
+    await projectGroupJoin(ctx(project), backend, { level: "contributor" });
+    // The document is deleted by hand, or by a remove that raced a join.
+    const head = await sessions.owner.fetch(backend.replace("#group", ""), {
+      method: "HEAD",
+    });
+    expect(
+      (
+        await sessions.owner.fetch(backend.replace("#group", ""), {
+          method: "DELETE",
+          headers: { "if-match": head.headers.get("etag") ?? "*" },
+        })
+      ).ok,
+    ).toBe(true);
+    expect(await blocksOf(notes, backend)).toHaveLength(2);
+    expect((await projectGroupLeave(ctx(project), backend)).exit).toBe(0);
+    for (const c of [notes, plans])
+      expect(await blocksOf(c, backend)).toEqual([]);
   });
 
   test("an addition writes the group document first, a removal the blocks first", async () => {

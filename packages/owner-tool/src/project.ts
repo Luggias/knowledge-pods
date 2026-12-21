@@ -655,15 +655,23 @@ export async function takeOutOfGroup(
   }
   // The document only once no block names them any more.
   if (notInEffect.length > 0) return notInEffect;
-  if (group.read.group.members.some((m) => ids.includes(m))) {
+  // Read again: an earlier write of this run may have changed it.
+  const fresh = await readGroupAt(ctx.fetch, group.doc, group.id);
+  group.read = fresh;
+  if (fresh.status !== "ok") {
+    notInEffect.push(`the group document ${group.doc} (${fresh.status})`);
+    return notInEffect;
+  }
+  if (fresh.group.members.some((m) => ids.includes(m))) {
     const written = await writeGroupAt(
       ctx.fetch,
       group.doc,
-      withoutMember(group.read.group, person),
-      group.read.etag === null ? "none" : { etag: group.read.etag },
+      withoutMember(fresh.group, person),
+      fresh.etag === null ? "none" : { etag: fresh.etag },
     );
     if (written.status !== "written")
       notInEffect.push(`the group document ${group.doc} (${written.status})`);
+    else group.read = await readGroupAt(ctx.fetch, group.doc, group.id);
   }
   return notInEffect;
 }
@@ -756,23 +764,38 @@ export async function projectShow(
     }
     const doc = await docOf(ctx, cache, w);
     const [actsFor] = doc.actsFor;
-    if (!doc.readable)
+    // A WebID whose person is not known is listed as an individual
+    // member, so that the owner sees every WebID that holds a level.
+    if (!doc.readable) {
       late(
         `The document of ${printable(w)} cannot be read, so it is not known whose agent it is.`,
       );
-    else if (actsFor === undefined)
+      people.set(w, { levels: new Set(), agents: [] });
+    } else if (actsFor === undefined)
       people.set(w, { levels: new Set(), agents: [] });
     else if (
       doc.actsFor.length === 1 &&
       (await docOf(ctx, cache, actsFor)).defaultAgents.includes(w)
     )
       agents.push([w, actsFor]);
-    else
+    else {
       late(
         `${printable(w)} says it acts for ${doc.actsFor.map(printable).join(", ")}, but no profile names it back as default agent: whose it is, is not known.`,
       );
+      people.set(w, { levels: new Set(), agents: [] });
+    }
   }
-  for (const [agent, person] of agents) people.get(person)?.agents.push(agent);
+  for (const [agent, person] of agents) {
+    const p = people.get(person);
+    if (p !== undefined) p.agents.push(agent);
+    else {
+      // The agent of someone who holds no level: listed on its own.
+      late(
+        `${printable(agent)} is the agent of ${printable(person)}, who holds no level of their own.`,
+      );
+      people.set(agent, { levels: new Set(), agents: [] });
+    }
+  }
   const order: ProjectLevel[] = ["owner", "contributor", "reader"];
   const individual = [...people.entries()]
     .filter(([person]) => !state.owners.includes(person))
