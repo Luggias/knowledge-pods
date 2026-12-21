@@ -281,6 +281,17 @@ No agent holds `acl:Control` (ADR-0005). An agent of a contributor
 holds `acl:Append` and can add any item, also one that names another
 author (ADR-0081, Limits).
 
+Measured by the tests of task P.2 against Community Solid Server 7.3.0
+(2026-12-21): with `acl:Append` on a memory container, not inherited, a
+contributor's agent creates an item by `POST` with `Slug`, the server
+keeps the name the `Slug` asks for, and `PUT`, `PATCH` and `DELETE` on
+the item are refused (`403`); a reader's `POST`, as person or agent, is
+refused (`403`). An owner in `#owners` of the root ACL and of a
+container ACL, with `acl:Control` and no `acl:Write`, rewrites the root
+ACL and the ACLs of `<kp>`, `<kp>memory/`, `<kp>groups/` and of every
+memory container; group document ACLs are rewritten too, where owners
+hold `acl:Write` as well.
+
 ## Shared group documents
 
 A shared group's document has the format of a personal group's
@@ -422,6 +433,12 @@ creates another.
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent): the command's
   name and flags, the order of step 4, how a stopped run is resumed
   (the paragraph above) and the name of the credentials set.
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): a
+  name that another account on the server holds is refused with
+  `project-name-taken`, and an account that holds a Pod of that name
+  but no single WebID in it with `project-pod-unclear`; an email that
+  has a login with another password is refused with `login-refused`
+  (specification 1.5). Each changes nothing in a Pod.
 - **Open point:** what happens when the creator leaves the team or
   hands the account's credentials over (ADR-0081; #289, point 14).
 
@@ -451,6 +468,31 @@ command itself.
   and confirmed by the owner, and the agent's document checked both ways
   (specification 1.3). Until role agents exist (ADR-0005, ADR-0006)
   `--role` is refused with `role-agents-later`, as for `kp share add`.
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): without a
+  terminal, `owner add`, `member add` and `group member add` take
+  `--confirm-default-agent <webid>`, the default agent the owner
+  checked, as `kp contact add` does; without it they exit 2 and name
+  themselves with it.
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): which
+  WebIDs in the member blocks are the agents of a person is read from
+  each agent's public document (`prov:actedOnBehalfOf`); a document that
+  cannot be read is reported and its WebID left in place (exit 3).
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent after the
+  security review of task P.2): an agent goes with a person to a
+  level, or stays with `--keep-as`, only when it is tied both ways as
+  for a contact (specification 1.3): the person's profile names it as
+  default agent and its document names the person. One whose document
+  names the person but which the profile does not name back leaves with
+  the person, gets no level and is reported (exit 3 where a level was
+  to be kept). A WebID that only the person's profile names stays where
+  it is and is reported, since a profile can name anyone, another
+  member's own WebID among them.
+- **Open point:** how the owner tool knows which agent belongs to which
+  person without trusting a document the member controls (#289, point
+  17). Until then a member who rewrites their agent's document before
+  an owner removes them keeps that agent in the memory containers;
+  `kp project show` lists it as an individual member, and `member
+  remove` with its WebID takes it out.
 - Nothing is preselected between every role and one role (ADR-0006);
   without either option the command asks, or exits 2 without a
   terminal.
@@ -461,6 +503,17 @@ command itself.
 - Every change writes the ACLs one by one, conditional on the version
   read, and reads each back. A change not in effect in every container
   exits 3 and names what is missing (specification 1.5, global rules).
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): `member add`
+  for a person who is an owner, or an individual member at another
+  level, is refused with `project-member-exists`; `member level` and
+  `member remove` for an owner are refused with `project-member-owner`;
+  `owner add` takes the person's WebIDs out of `#readers`.
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent):
+  `member add` at the level the person holds already completes the
+  containers where they are missing and writes nothing else; `member
+  level`, `member remove` and `owner remove` for a person without such
+  a level are refused with `project-member-unknown`; with no memory
+  container yet, `member add` writes nothing and says so.
 
 ### Removing an owner, and the last owner
 
@@ -481,6 +534,16 @@ rule rests on conditional writes.
 So two owners who remove each other at once cannot both succeed, and
 the owner who stays is not taken out of the containers by the removal
 that failed (ADR-0079).
+
+Measured by the tests of task P.2 against Community Solid Server 7.3.0
+(2026-12-21): when two owners remove each other at once, the server
+checks the second write's rights only after the first one is stored, so
+the second write gets `403`, not `412`: its author holds no
+`acl:Control` any more. The owner tool reports `project-not-owner` and
+changes nothing else. A `412` comes when both authors keep their
+`acl:Control`, as when two owners remove the same third owner at once;
+the owner tool then reads the root ACL again, finds the WebID gone and
+writes nothing more.
 
 - **Limit** (ADR-0079): a removal that stops after step 2 leaves the
   removed owner with `acl:Control` on the containers not yet rewritten.
@@ -520,6 +583,16 @@ that failed (ADR-0079).
   have: an addition writes the group document before the blocks; a
   removal writes the blocks before the group document, so that a stop
   leaves too few readers, never too many.
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent): until task
+  P.12 of the plan, `join`, `level` and `leave` with a group of an
+  organisation Pod are refused with `org-groups-later` (#289, point
+  16).
+- **Confirmed** (Lukas, 2026-12-21; proposed by an agent):
+  `join` for a group that is a member at another level is refused with
+  `project-member-exists` (`level` changes it); `group member remove`
+  completes a removal that stopped without asking about it as an
+  addition; `group add` for a group whose document exists without an
+  ACL of its own writes the ACL.
 - `kp project group join` with a group of an organisation Pod reads its
   group document as the person (the read grant above); a document it
   cannot read is refused with `group-unreadable`. The group's members
@@ -806,11 +879,17 @@ Open points of this part:
 | `project-last-owner` | The command would remove the last owner |
 | `project-level-invalid` | A level other than `owner`, `contributor` or `reader` |
 | `project-group-owner` | A group was to be made an owner |
+| `project-name-taken` | `kp project create`: another account on the server holds a Pod of that name |
+| `project-pod-unclear` | `kp project create`: the account holds a Pod of that name, but no single WebID in it |
+| `project-member-exists` | The person is an owner, or a member at another level; or the group is a member at another level |
+| `project-member-owner` | `member level` or `member remove` for an owner |
+| `project-member-unknown` | The person or group holds no such level, or is no member of the group |
+| `org-groups-later` | A group of an organisation Pod, before task P.12 of the plan |
 | `group-unreadable` | The group document of an organisation Pod cannot be read by the person |
 | `group-not-shared` | The group document lies inside the person's own Pod |
 | `group-not-owner`, `org-not-owner` | The person is not an owner of the group, or of the organisation Pod |
 | `group-last-owner` | The command would remove a group's last owner |
-| `group-name-taken`, `group-name-empty`, `group-name-invalid`, `group-exists`, `group-has-topics` | As in specification 1.5, for the groups of the Pod in question |
+| `group-name-taken`, `group-name-empty`, `group-name-invalid`, `group-exists`, `group-has-topics`, `group-unknown`, `group-invalid` | As in specification 1.5, for the groups of the Pod in question |
 | `target-invalid` | `target` is not the address of a memory container of a Project Pod |
 | `role-agents-later` | `--role` in the prototype, as in specification 1.5 |
 
@@ -840,15 +919,6 @@ document (ADR-0079, Limits).
 - Community Solid Server 7.3.0 allows creating an account, its password
   login and a Pod through the account interface, as the tests' setup
   does locally; on the hosted server it is not known (#70).
-- That `acl:Append` on a container, not inherited, lets a member create
-  an item by `POST` with `Slug` and refuses changing one was measured
-  for an inbox (spike 4, #43, ADR-0001); not yet for a memory container
-  of a Project Pod, nor that the server keeps the name the `Slug` asks
-  for (task P.2 of the plan).
-- That a person in `#owners` of the root ACL and of a container ACL, with
-  `acl:Control` and no `acl:Write`, can rewrite the ACLs of every
-  container and group document (task P.2 of the plan).
-
 - Which blocks the hosted server of ADR-0021 writes into a new Pod's
   root ACL (Community Solid Server 7.3.0 writes one for the Pod's
   WebID and may write others, such as a public read of the root), and
