@@ -1088,11 +1088,9 @@ export async function groupRun(
 // whose WebID is no contact is reported and removed. An address book that
 // cannot be read, or a source list that is not valid, changes nothing.
 async function compareSources(ctx: OwnerCommandContext): Promise<void> {
-  const book = await readAddressBook(ctx.fetch, ctx.kp);
-  if (book.status !== "ok" && book.status !== "none") return;
-  const contacts = new Set(
-    book.status === "ok" ? book.contacts.map((c) => c.person) : [],
-  );
+  // The source list before the address book: `kp contact add` writes the
+  // address book first, so every entry read here has its contact in the
+  // address book read after it, also when another device adds one now.
   const own = ownPodOf(ctx.owner, ctx.kp);
   const found = await sourcePods(ctx.fetch, ctx.kp, own);
   if (found.status === "unusable") {
@@ -1102,6 +1100,11 @@ async function compareSources(ctx: OwnerCommandContext): Promise<void> {
     return;
   }
   if (found.status !== "ok") return;
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok" && book.status !== "none") return;
+  const contacts = new Set(
+    book.status === "ok" ? book.contacts.map((c) => c.person) : [],
+  );
   for (const entry of found.entries) {
     if (contacts.has(entry.owner)) continue;
     const removed = await setSourceEntry(ctx.fetch, {

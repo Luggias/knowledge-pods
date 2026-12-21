@@ -799,7 +799,11 @@ export async function changeDefaultAgent(
     ctx.report(`${s.topic}: ${printable(s.stop.reason)}.`);
   ctx.report(
     topics.length > 0
-      ? `${handle}'s ${agent === null ? "old agent is not removed" : "new default agent is not in effect"} in ${spoken(topics)}; the next run completes it.`
+      ? // Any run completes a removal; only the confirmation again
+        // completes a replacement (specification 1.5).
+        agent === null
+        ? `${handle}'s old agent is not removed in ${spoken(topics)}; the next run completes it.`
+        : `${handle}'s new default agent is not in effect in ${spoken(topics)}; run kp contact add with --confirm-default-agent.`
       : agent === null
         ? `Removed ${handle}'s old default agent; ${handle} has none until one is confirmed.`
         : `${handle}'s new default agent replaces the old one.`,

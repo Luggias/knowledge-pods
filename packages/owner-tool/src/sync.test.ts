@@ -584,6 +584,53 @@ test("kp sync removes an entry of the source list whose contact is gone, reports
   ]);
 });
 
+test("kp sync keeps the source entry of a contact added on another device while it runs", async () => {
+  const kp = await appFolder();
+  const own = ownPodOf(owner, kp);
+  const d = dana();
+  let added = false;
+  // `kp contact add` on another device, as the run reads the source
+  // list: the address book first, then the source list (spec 1.5).
+  const otherDevice: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (
+      !added &&
+      (init?.method ?? "GET") === "GET" &&
+      url.includes("settings/sources.ttl")
+    ) {
+      added = true;
+      expect(
+        (
+          await addContact(sessions.owner.fetch, {
+            kp,
+            contact: {
+              handle: "dana",
+              name: "dana",
+              person: d.person,
+              defaultAgent: d.agent,
+            },
+          })
+        ).status,
+      ).toBe("added");
+      expect(
+        await setSourceEntry(sessions.owner.fetch, {
+          kp,
+          own,
+          owner: d.person,
+          pod: `${base}dana/`,
+        }),
+      ).toEqual({ status: "written" });
+    }
+    return sessions.owner.fetch(input, init);
+  };
+
+  const { reports } = await sync(kp, undefined, otherDevice);
+  expect(added).toBe(true);
+  expect(reports).not.toContain("who is no contact");
+  const pods = await sourcePods(sessions.owner.fetch, kp, own);
+  expect(pods.status === "ok" && [...pods.pods.keys()]).toEqual([d.person]);
+});
+
 test("kp sync writes nothing to a source list that is not valid, and says so", async () => {
   const kp = await appFolder();
   const url = `${kp}settings/sources.ttl`;
@@ -737,6 +784,9 @@ test("kp sync whose change of a default agent stops reports it, goes on and exit
   expect(stopped.exit).toBe(3);
   expect(stopped.result).toMatchObject({ notInEffect: ["dana"] });
   expect(stopped.reports).toContain("Compared groups, blocks");
+  expect(stopped.reports).toContain(
+    "dana's new default agent is not in effect in food; run kp contact add with --confirm-default-agent.",
+  );
 
   // Any run completes the removal of the old agent; the new one reads
   // only once `kp contact add --confirm-default-agent` confirms it again
