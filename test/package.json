@@ -5,6 +5,7 @@
   "type": "module",
   "devDependencies": {
     "@knowledge-pods/app": "workspace:*",
+    "@knowledge-pods/cli": "workspace:*",
     "@knowledge-pods/memory-server": "workspace:*",
     "@knowledge-pods/owner-tool": "workspace:*",
     "@knowledge-pods/signin": "workspace:*",

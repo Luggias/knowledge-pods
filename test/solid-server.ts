@@ -4,7 +4,8 @@
 // server at the end (ADR-0021). The configuration is memory-pod.json:
 // default.json with the storage location of pod.json, so that CSS
 // treats each Pod as its account's own and agents can be linked
-// without a registration token (specification 1.3).
+// without a registration token (specification 1.3), and without
+// logging, which slowed every request.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AppRunner } from "@solid/community-server";
@@ -215,7 +216,7 @@ export default async function setup(
   const base = `http://localhost:${port}/`;
   const app = await new AppRunner().create({
     config: configPath,
-    shorthand: { port, loggingLevel: "error", seedConfig: seedPath },
+    shorthand: { port, seedConfig: seedPath },
   });
   await app.start();
   await loadSignIn(base);

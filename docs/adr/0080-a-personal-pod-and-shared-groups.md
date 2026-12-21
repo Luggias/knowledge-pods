@@ -164,9 +164,10 @@ that follow from them. Q3 is open (Open points).
   Recommended: Option 1 now, Option 4 as the later
   step. Option 2 would let the owner's agents read the group document,
   so it would also amend ADR-0044 ("never members") and ADR-0079's
-  rule on who reads a group document (#36).
+  rule on who reads a group document (#289, point 11).
 - Who may read a shared group's document: everyone who shares with the
-  group, or a narrower set, under the contextual-integrity view (#36).
+  group, or a narrower set, under the contextual-integrity view (#289,
+  point 12).
 - How a pending addition through a shared group is held, so that a
   stopped run neither drops it nor grants it. The sharing record holds
   one grant per topic and group (ADR-0078, accepted in PR #280); how a
@@ -184,7 +185,7 @@ that follow from them. Q3 is open (Open points).
   no, and where (#139).
 - How the owner tells two shared groups of the same name apart: names
   of the owner's own groups are unique by the owner tool (ADR-0044),
-  names of shared groups are not (#139).
+  names of shared groups are not (#284).
 
 ## Pros and cons of the options
 
@@ -337,4 +338,4 @@ reads a group document).
   (inbox), ADR-0042 (a change that gives access is asked again),
   ADR-0044 (the question names reading groups), ADR-0054 (sharing
   record), ADR-0078 (group grants in the sharing record; PR #280)
-- Issues #36, #139
+- Issues #36, #139, #284

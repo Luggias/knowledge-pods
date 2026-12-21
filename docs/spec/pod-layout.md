@@ -468,7 +468,11 @@ owner's Pod (ADR-0007).
   free, unique in the document.
 - A grant names exactly one of `kp:person` (a contact's grant) or
   `kp:group` (a group grant; ADR-0078): the `<#group>` of a group document in
-  `<kp>owner/groups/`, written relative to the record. A group grant
+  `<kp>owner/groups/`, written relative to the record, or, for a group
+  of an organisation Pod, its absolute address (ADR-0080; specification
+  [Project Pod and shared groups](project-pod.md), "A personal topic
+  shared with an org group", not built until #289 point 16 and #284 are
+  decided). A group grant
   names no member and has no `kp:grantedAgent`: its members are those
   of the group document (ADR-0009). Two grants for one topic and
   group, a grant with both terms or neither, or a `kp:group` that is
@@ -687,8 +691,9 @@ owner's agents read from. The memory server reads it on every
 - **Confirmed** (Lukas and Amelia, 2026-11-24): the preferences
   document in Turtle with the four `kp:recall...` terms above, as for
   every document but `privacy.md`.
-- **Open point:** the layout of a Project Pod (stage 2 of ADR-0001);
-  after the prototype (#36).
+- The layout of a Project Pod and of an organisation Pod (stage 2 of
+  ADR-0001, ADR-0079) is in the specification of the Project Pod
+  (`project-pod.md`), with its own open points.
 - Setting up a Pod in this layout is done by the owner tool, which
   writes every ACL (ADR-0009): the app folder, `memory/`, `settings/`,
   `agents/` and their ACLs, the default topics, an empty list of

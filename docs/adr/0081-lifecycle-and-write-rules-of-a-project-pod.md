@@ -206,7 +206,7 @@ Write rules:
 ### Open points
 
 - Whether the same rules hold for an organisation Pod: who creates it
-  and who holds its credentials (#36).
+  and who holds its credentials (#289, point 13).
 - Whether the user can have an item withdrawn from the conversation,
   with a confirmation; this point of #10 is not answered here (#10).
 - How a reader tells forged authorship: for example one container per
@@ -225,7 +225,7 @@ Write rules:
   (ADR-0036) (#10).
 - Whether a mistaken withdrawal can be withdrawn in turn (#10).
 - What happens when the creator leaves the team or hands over the
-  account's credentials (#36).
+  account's credentials (#289, point 14).
 
 ## Pros and cons of the options
 
