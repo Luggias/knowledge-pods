@@ -489,7 +489,14 @@ function aclLinks(header: string, base: string): string[] {
 export async function aclAddress(
   fetchFn: typeof fetch,
   url: string,
-  options: Partial<Limits> = {},
+  options: Partial<Limits> & {
+    /**
+     * Also take the ACL a 401 or 403 names: the Pod's own WebID may write
+     * an ACL of a container it cannot read (Community Solid Server gives
+     * a Pod's owners control on every ACL; `kp project create`).
+     */
+    refusedToo?: boolean;
+  } = {},
 ): Promise<AclAddressResult> {
   const target = address(url);
   return answer(
@@ -500,7 +507,10 @@ export async function aclAddress(
         signal,
         method: "HEAD",
       });
-      if (!response.ok) return refusal(response);
+      const refused =
+        options.refusedToo === true &&
+        (response.status === 401 || response.status === 403);
+      if (!response.ok && !refused) return refusal(response);
       await discard(response);
       const acl = aclLinks(
         response.headers.get("link") ?? "",

@@ -17,6 +17,10 @@ export interface Account {
   logout: string | null;
   /** Where the account's WebIDs are listed and linked (step 5). */
   webIdLinks: string | null;
+  /** Where the account's Pods are listed and created (`kp project create`). */
+  pods?: string | null;
+  /** Where a password login is added to the account (`kp project create`). */
+  passwordLogins?: string | null;
 }
 
 /** Client credentials as the server created them (specification 1.3). */
@@ -238,7 +242,17 @@ export async function accountLogin(
     token = null;
   }
   if (token === null) return { status: "failed", httpStatus: response.status };
-  const authorization = `CSS-Account-Token ${token}`;
+  return signedInAccount(fetchFn, issuer, `CSS-Account-Token ${token}`);
+}
+
+// The account's addresses, read from the index signed in with its token.
+async function signedInAccount(
+  fetchFn: typeof fetch,
+  issuer: string,
+  authorization: string,
+): Promise<{ status: "ok"; account: Account } | AccountFailure> {
+  const origin = issuerUrl(issuer);
+  const indexUrl = new URL(".account/", origin).href;
   // CSS names the logout address only in the index read signed in, so
   // a token whose index read fails cannot be logged out: it stays valid
   // until it expires (14 days after the sign-in on CSS 7.3.0), a Limit
@@ -271,7 +285,168 @@ export async function accountLogin(
         origin,
         at(signedIn.body, "controls", "account", "webId"),
       ),
+      pods: sameOrigin(origin, at(signedIn.body, "controls", "account", "pod")),
+      passwordLogins: sameOrigin(
+        origin,
+        at(signedIn.body, "controls", "password", "create"),
+      ),
     },
+  };
+}
+
+/**
+ * Creates a new account on the server and signs in to it (`kp project
+ * create`, step 2): it has no login yet, so `createPasswordLogin` comes
+ * next; an account left without one cannot be reached again.
+ */
+export async function createAccount(
+  fetchFn: typeof fetch,
+  issuer: string,
+): Promise<{ status: "ok"; account: Account } | AccountFailure> {
+  const origin = issuerUrl(issuer);
+  const index = await call(fetchFn, new URL(".account/", origin).href);
+  if (index.status !== "ok") return index;
+  const create = sameOrigin(
+    origin,
+    at(index.body, "controls", "account", "create"),
+  );
+  if (create === null) return { status: "foreign-address" };
+  const created = await call(fetchFn, create, {
+    method: "POST",
+    headers: json,
+    body: "{}",
+  });
+  if (created.status !== "ok") return created;
+  const token = at(created.body, "authorization");
+  if (token === null) return { status: "failed", httpStatus: 200 };
+  return signedInAccount(fetchFn, issuer, `CSS-Account-Token ${token}`);
+}
+
+// A POST to the account interface whose refusal (400) carries a message.
+async function post(
+  fetchFn: typeof fetch,
+  account: Account,
+  url: string,
+  body: unknown,
+): Promise<
+  | { status: "ok"; body: unknown }
+  | { status: "bad-request"; message: string }
+  | AccountFailure
+> {
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      redirect: "manual",
+      method: "POST",
+      headers: { authorization: account.token, ...json },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { status: "unreachable" };
+  }
+  let answer: unknown = null;
+  try {
+    answer = await response.json();
+  } catch {
+    // No body to read.
+  }
+  if (response.ok) return { status: "ok", body: answer };
+  if (response.status === 400)
+    return { status: "bad-request", message: at(answer, "message") ?? "" };
+  return { status: "failed", httpStatus: response.status };
+}
+
+/**
+ * Adds a password login to the account (`kp project create`, step 2).
+ * An email another login holds is refused by the server.
+ */
+export async function createPasswordLogin(
+  fetchFn: typeof fetch,
+  account: Account,
+  email: string,
+  password: string,
+): Promise<{ status: "ok" } | { status: "email-taken" } | AccountFailure> {
+  if (account.passwordLogins == null) return { status: "foreign-address" };
+  const result = await post(fetchFn, account, account.passwordLogins, {
+    email,
+    password,
+  });
+  if (result.status === "bad-request")
+    return result.message.includes("already")
+      ? { status: "email-taken" }
+      : { status: "failed", httpStatus: 400 };
+  return result.status === "ok" ? { status: "ok" } : result;
+}
+
+/** The roots of the account's Pods (`kp project create`). */
+export async function listPods(
+  fetchFn: typeof fetch,
+  account: Account,
+): Promise<{ status: "ok"; pods: string[] } | AccountFailure> {
+  if (account.pods == null) return { status: "foreign-address" };
+  const result = await call(fetchFn, account.pods, {
+    headers: { authorization: account.token },
+  });
+  if (result.status !== "ok") return result;
+  const listed: unknown = (result.body as Record<string, unknown> | null)?.pods;
+  if (typeof listed !== "object" || listed === null)
+    return { status: "failed", httpStatus: 200 };
+  return {
+    status: "ok",
+    pods: Object.keys(listed).filter((pod) => URL.canParse(pod)),
+  };
+}
+
+/**
+ * Creates a Pod of that name in the account (`kp project create`, step
+ * 3): the server makes the Pod and its WebID. A name another account
+ * holds is refused by the server.
+ */
+export async function createPod(
+  fetchFn: typeof fetch,
+  account: Account,
+  name: string,
+): Promise<
+  | { status: "ok"; pod: string; webId: string }
+  | { status: "pod-name-taken" }
+  | AccountFailure
+> {
+  if (account.pods == null) return { status: "foreign-address" };
+  const result = await post(fetchFn, account, account.pods, { name });
+  if (result.status === "bad-request")
+    return result.message.includes("already")
+      ? { status: "pod-name-taken" }
+      : { status: "failed", httpStatus: 400 };
+  if (result.status !== "ok") return result;
+  const pod = at(result.body, "pod");
+  const webId = at(result.body, "webId");
+  if (
+    pod === null ||
+    webId === null ||
+    !URL.canParse(pod) ||
+    !URL.canParse(webId)
+  )
+    return { status: "failed", httpStatus: 200 };
+  return { status: "ok", pod, webId };
+}
+
+/** The WebIDs linked to the account (`kp project create`). */
+export async function listWebIds(
+  fetchFn: typeof fetch,
+  account: Account,
+): Promise<{ status: "ok"; webIds: string[] } | AccountFailure> {
+  if (account.webIdLinks === null) return { status: "foreign-address" };
+  const result = await call(fetchFn, account.webIdLinks, {
+    headers: { authorization: account.token },
+  });
+  if (result.status !== "ok") return result;
+  const links: unknown = (result.body as Record<string, unknown> | null)
+    ?.webIdLinks;
+  if (typeof links !== "object" || links === null)
+    return { status: "failed", httpStatus: 200 };
+  return {
+    status: "ok",
+    webIds: Object.keys(links).filter((w) => URL.canParse(w)),
   };
 }
 
