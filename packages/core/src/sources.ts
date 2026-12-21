@@ -77,6 +77,15 @@ function refusedAddress(value: string, kind: "pod" | "owner"): string | null {
   return null;
 }
 
+/**
+ * Why a value is refused as the root of a Pod (specification 1.2, "The
+ * source list"), or null; the reason never repeats the value. The root
+ * of a Project Pod follows the same rule (`project-address-invalid`).
+ */
+export function podRootProblem(value: string): string | null {
+  return refusedAddress(value, "pod");
+}
+
 // An address as it is compared: the three spellings of this machine as
 // one, a Pod root with its final slash.
 interface Compared {

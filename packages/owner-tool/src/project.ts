@@ -1,0 +1,1131 @@
+// The owners and individual members of a Project Pod (specification
+// "Project Pod and shared groups", "Owners and members", and steps 1 to
+// 4 of "The run of a Project Pod"; ADR-0005, ADR-0006, ADR-0009,
+// ADR-0079). Signed in as an owner: every command reads the root ACL
+// first and stops unless the person is in its `#owners`, runs the
+// comparison of the run, and then writes the ACLs one by one, each on
+// the version read and read back. The ACLs are the only record of who
+// is a member at which level.
+import {
+  isTopicIdentifier,
+  list,
+  podRootProblem,
+  read,
+  webId,
+} from "@knowledge-pods/core";
+import { Parser, type Quad } from "n3";
+import { printable } from "./account.js";
+import { CommandError, type CommandResult } from "./commands.js";
+import {
+  peopleOf,
+  readGroupAt,
+  tiedTo,
+  withoutMember,
+  writeGroupAt,
+  type GroupRead,
+} from "./groups.js";
+import {
+  aclTerms,
+  agentsIn,
+  blockQuads,
+  blockSubject,
+  hasBlock,
+  readAcl,
+  withAgents,
+  withoutAgents,
+  writeAcl,
+  type BlockSpec,
+} from "./project-acl.js";
+
+export type ProjectLevel = "owner" | "contributor" | "reader";
+
+/** What a Project Pod command runs with. */
+export interface ProjectContext {
+  /** A fetch signed in as the person. */
+  fetch: typeof fetch;
+  /** A fetch without sign-in, for profiles and agent documents. */
+  publicFetch: typeof fetch;
+  /** The person's own WebID, as signed in. */
+  person: string;
+  /** The root of the Project Pod, checked with `projectRoot`. */
+  project: string;
+  /** A report to the person; standard error on the command line. */
+  report: (text: string) => void;
+}
+
+/**
+ * How a command asks the owner, where someone can be asked; without it
+ * a question exits 2 and names the commands that answer it.
+ */
+export interface ProjectQuestions {
+  /**
+   * An addition to a group of this Project Pod that stopped (run, step
+   * 4): complete it (true) or take the person out of the group (false).
+   */
+  ask?: (
+    group: string,
+    person: string,
+    containers: string[],
+  ) => Promise<boolean>;
+}
+
+/** A person as the owner confirmed them: own WebID and default agent. */
+export interface ConfirmedPerson {
+  person: string;
+  agent: string;
+}
+
+/** The root of a Project Pod, or `project-address-invalid`. */
+export function projectRoot(value: string): string {
+  const problem = podRootProblem(value);
+  if (problem !== null)
+    throw new CommandError(
+      "project-address-invalid",
+      `That is not the root of a Project Pod: ${problem}. A root is an https address (http only on this machine) ending with a slash.`,
+      2,
+    );
+  return value;
+}
+
+/** The app folder of a Project Pod. */
+export const projectKp = (root: string) => `${root}knowledge-pods/`;
+
+/** An ACL as read, with the version a write is based on. */
+export interface ReadAcl {
+  resource: string;
+  url: string;
+  quads: Quad[];
+  etag: string;
+}
+
+/** A shared group of this Project Pod, as its document was read. */
+export interface ProjectGroup {
+  id: string;
+  /** The group document's address. */
+  doc: string;
+  /** The IRI blocks name by `rdfs:seeAlso`: `<doc>#group`. */
+  iri: string;
+  read: GroupRead;
+  acl: ReadAcl | null;
+}
+
+/** What a command found in the Project Pod before it changes anything. */
+export interface ProjectState {
+  root: string;
+  kp: string;
+  rootAcl: ReadAcl;
+  /** `#owners` of the root ACL: who is an owner (ADR-0079). */
+  owners: string[];
+  /** The ACLs of `<kp>`, `<kp>memory/` and `<kp>groups/` that exist. */
+  folders: ReadAcl[];
+  /** The ACLs of the memory containers that have one. */
+  containers: ReadAcl[];
+  /** The shared groups of this Project Pod. */
+  groups: ProjectGroup[];
+  /**
+   * Resources whose ACL is missing or cannot be read: a change cannot be
+   * in effect there (run, step 5; ADR-0079, Limits).
+   */
+  unwritable: string[];
+  /** What the run found and leaves as it is, for the report. */
+  reported: string[];
+}
+
+const acl = (local: string) => `${aclTerms.acl}${local}`;
+const seeAlso = `${aclTerms.rdfs}seeAlso`;
+const actedOnBehalfOf = "http://www.w3.org/ns/prov#actedOnBehalfOf";
+const turtleType = "text/turtle";
+
+// A value in a command the owner may paste into a shell.
+const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+const notOwner = (why: string) =>
+  new CommandError(
+    "project-not-owner",
+    `You are not an owner of this Project Pod (${why}); only its owners read and change its members.`,
+  );
+
+function checkedWebId(value: string): string {
+  try {
+    return webId(value);
+  } catch {
+    throw new CommandError(
+      "usage",
+      "That is not a WebID kp reads: an https address (http only on this machine), without a character no IRI may hold.",
+      2,
+    );
+  }
+}
+
+async function ownAcl(
+  ctx: ProjectContext,
+  resource: string,
+  state: Pick<ProjectState, "unwritable" | "reported">,
+): Promise<ReadAcl | null> {
+  const got = await readAcl(ctx.fetch, resource);
+  if (got.status === "ok")
+    return { resource, url: got.url, quads: got.quads, etag: got.etag };
+  state.unwritable.push(resource);
+  state.reported.push(
+    got.status === "none"
+      ? `${resource} has no ACL of its own; nothing is written into one (ADR-0079, Limits).`
+      : `The ACL of ${resource} cannot be read (${got.status}).`,
+  );
+  return null;
+}
+
+async function members(ctx: ProjectContext, folder: string): Promise<string[]> {
+  const listed = await list(ctx.fetch, folder);
+  if (listed.status === "not-found") return [];
+  if (listed.status !== "ok" || listed.dropped.length > 0)
+    throw new CommandError(
+      listed.status === "unreachable" ? "server-unreachable" : "failed",
+      `${folder} cannot be listed (${listed.status}${listed.status === "ok" ? ": it names addresses outside it" : ""}); nothing was changed.`,
+    );
+  return listed.members;
+}
+
+/**
+ * Reads the root ACL, checks that the person is an owner, and reads
+ * every ACL a command may write and every shared group document.
+ */
+export async function readProject(ctx: ProjectContext): Promise<ProjectState> {
+  const root = ctx.project;
+  const kp = projectKp(root);
+  const rootRead = await readAcl(ctx.fetch, root);
+  if (rootRead.status !== "ok")
+    throw notOwner(`its root ACL cannot be read: ${rootRead.status}`);
+  const owners = agentsIn(rootRead.quads, blockSubject(rootRead.url, "owners"));
+  if (!owners.includes(ctx.person))
+    throw notOwner("your WebID is not in #owners of its root ACL");
+  const found = { unwritable: [] as string[], reported: [] as string[] };
+  const folders: ReadAcl[] = [];
+  for (const folder of [kp, `${kp}memory/`, `${kp}groups/`]) {
+    const got = await ownAcl(ctx, folder, found);
+    if (got !== null) folders.push(got);
+  }
+  const containers: ReadAcl[] = [];
+  for (const member of await members(ctx, `${kp}memory/`)) {
+    if (!member.endsWith("/")) continue;
+    const got = await ownAcl(ctx, member, found);
+    if (got !== null) containers.push(got);
+  }
+  const groups: ProjectGroup[] = [];
+  for (const member of await members(ctx, `${kp}groups/`)) {
+    const file = member.slice(`${kp}groups/`.length);
+    if (!file.endsWith(".ttl")) continue;
+    const id = file.slice(0, -".ttl".length);
+    if (!isTopicIdentifier(id)) continue;
+    groups.push({
+      id,
+      doc: member,
+      iri: `${member}#group`,
+      read: await readGroupAt(ctx.fetch, member, id),
+      acl: await ownAcl(ctx, member, found),
+    });
+  }
+  return {
+    root,
+    kp,
+    rootAcl: {
+      resource: root,
+      url: rootRead.url,
+      quads: rootRead.quads,
+      etag: rootRead.etag,
+    },
+    owners,
+    folders,
+    containers,
+    groups,
+    ...found,
+  };
+}
+
+// Run, step 1: an owner of the root ACL missing from another ACL, or a
+// WebID in another ACL's owner block that the root ACL does not name.
+function ownerMismatches(state: ProjectState): string[] {
+  const owners = new Set(state.owners);
+  const found: string[] = [];
+  const check = (a: ReadAcl, fragment: string) => {
+    const named = agentsIn(a.quads, blockSubject(a.url, fragment));
+    for (const w of named)
+      if (!owners.has(w))
+        found.push(
+          `${printable(w)} is in #${fragment} of ${a.url} but not an owner of the Project Pod: a removal not in effect.`,
+        );
+    for (const w of owners)
+      if (!named.includes(w))
+        found.push(
+          `The owner ${printable(w)} is missing from #${fragment} of ${a.url}: an addition not in effect.`,
+        );
+  };
+  for (const a of [...state.folders, ...state.containers]) check(a, "owners");
+  for (const g of state.groups) if (g.acl !== null) check(g.acl, "pod-owners");
+  return found;
+}
+
+const quadKey = (q: Quad) =>
+  `${q.subject.termType}:${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}`;
+const sameQuads = (a: Quad[], b: Quad[]) => {
+  const x = a.map(quadKey).sort();
+  const y = b.map(quadKey).sort();
+  return x.length === y.length && x.every((k, i) => k === y[i]);
+};
+
+type Rewrite =
+  | { status: "written" | "unchanged" }
+  | { status: "not-in-effect"; reason: string };
+
+/**
+ * Rewrites an ACL with `change`, on the version read; when it changed
+ * since, it is read again and the change applied to what is there now.
+ * `change` may throw to refuse, on the version it sees.
+ */
+export async function rewriteAcl(
+  fetchFn: typeof fetch,
+  start: ReadAcl,
+  change: (quads: Quad[], url: string) => Quad[],
+): Promise<Rewrite> {
+  let current = start;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const next = change(current.quads, current.url);
+    if (sameQuads(next, current.quads)) return { status: "unchanged" };
+    const written = await writeAcl(fetchFn, current.url, next, {
+      etag: current.etag,
+    });
+    if (written.status === "written") return { status: "written" };
+    if (written.status !== "changed-elsewhere")
+      return { status: "not-in-effect", reason: written.status };
+    const again = await readAcl(fetchFn, current.resource);
+    if (again.status !== "ok")
+      return { status: "not-in-effect", reason: again.status };
+    current = {
+      resource: current.resource,
+      url: again.url,
+      quads: again.quads,
+      etag: again.etag,
+    };
+  }
+  return { status: "not-in-effect", reason: "changed-elsewhere" };
+}
+
+// The blocks of a memory container (specification "A memory
+// container"): their modes, and whether the items inherit them.
+const containerBlocks: Record<string, { modes: string[]; inherited: boolean }> =
+  {
+    owners: { modes: ["Read", "Control"], inherited: true },
+    "contributors-read": { modes: ["Read"], inherited: true },
+    "contributors-append": { modes: ["Append"], inherited: false },
+    readers: { modes: ["Read"], inherited: true },
+  };
+
+/** The ACL with `agents` in the block, which is made if it is missing. */
+export function intoBlock(quads: Quad[], url: string, spec: BlockSpec): Quad[] {
+  const subject = blockSubject(url, spec.fragment);
+  return hasBlock(quads, subject)
+    ? withAgents(quads, subject, spec.agents)
+    : [...quads, ...blockQuads(url, spec)];
+}
+
+/** The ACL with `agents` out of the block; an empty `#readers` goes. */
+export function outOfBlock(
+  quads: Quad[],
+  url: string,
+  fragment: string,
+  agents: readonly string[],
+): Quad[] {
+  const subject = blockSubject(url, fragment);
+  const left = withoutAgents(quads, subject, agents);
+  return fragment === "readers" && agentsIn(left, subject).length === 0
+    ? left.filter((q) => q.subject.value !== subject)
+    : left;
+}
+
+const intoContainer = (
+  quads: Quad[],
+  a: ReadAcl,
+  url: string,
+  fragment: string,
+  agents: string[],
+) =>
+  intoBlock(quads, url, {
+    fragment,
+    agents,
+    resource: a.resource,
+    ...(containerBlocks[fragment] ?? { modes: ["Read"], inherited: true }),
+  });
+
+/** The level of a person in one container, from their own WebID. */
+export function levelIn(a: ReadAcl, person: string): ProjectLevel | null {
+  const has = (fragment: string) =>
+    agentsIn(a.quads, blockSubject(a.url, fragment)).includes(person);
+  if (has("owners")) return "owner";
+  if (has("contributors-append")) return "contributor";
+  if (has("readers")) return "reader";
+  return null;
+}
+
+/** Whether an IRI is a person or the agent of one, by its document. */
+type Kind =
+  | { kind: "agent"; person: string }
+  | { kind: "person" }
+  | { kind: "unreadable" };
+
+// An agent's document names the person it acts for with
+// `prov:actedOnBehalfOf` (specification 1.3); a profile names nobody.
+// Read without sign-in, at most 5 seconds and 64 KiB.
+async function kindOf(
+  ctx: ProjectContext,
+  cache: Map<string, Kind>,
+  iri: string,
+): Promise<Kind> {
+  const known = cache.get(iri);
+  if (known !== undefined) return known;
+  const doc = iri.replace(/#.*$/, "");
+  let kind: Kind = { kind: "unreadable" };
+  const got = await read(ctx.publicFetch, doc, {
+    accept: turtleType,
+    timeoutMs: 5_000,
+    maxBytes: 64 * 1024,
+  });
+  if (got.status === "ok" && got.contentType.includes(turtleType)) {
+    try {
+      const acting = new Parser({ baseIRI: doc })
+        .parse(got.body)
+        .filter(
+          (q) =>
+            q.subject.value === iri &&
+            q.predicate.value === actedOnBehalfOf &&
+            q.object.termType === "NamedNode",
+        )
+        .map((q) => q.object.value);
+      kind =
+        acting.length === 0
+          ? { kind: "person" }
+          : acting.length === 1 && acting[0] !== undefined
+            ? { kind: "agent", person: acting[0] }
+            : { kind: "unreadable" };
+    } catch {
+      kind = { kind: "unreadable" };
+    }
+  }
+  cache.set(iri, kind);
+  return kind;
+}
+
+const memberFragments = ["contributors-read", "contributors-append", "readers"];
+
+/**
+ * The agents in the member blocks of the containers that act for
+ * `person`, and the WebIDs whose document could not be read.
+ */
+async function agentsOf(
+  ctx: ProjectContext,
+  state: ProjectState,
+  person: string,
+  cache: Map<string, Kind>,
+): Promise<{ agents: string[]; unclear: string[] }> {
+  const named = new Set<string>();
+  for (const a of state.containers)
+    for (const f of memberFragments)
+      for (const w of agentsIn(a.quads, blockSubject(a.url, f))) named.add(w);
+  const agents: string[] = [];
+  const unclear: string[] = [];
+  for (const w of named) {
+    if (w === person || state.owners.includes(w)) continue;
+    const kind = await kindOf(ctx, cache, w);
+    if (kind.kind === "agent" && kind.person === person) agents.push(w);
+    if (kind.kind === "unreadable") unclear.push(w);
+  }
+  return { agents, unclear };
+}
+
+// The blocks of a group in one container: by `rdfs:seeAlso`, never by
+// the fragment (specification "A memory container").
+export function groupBlocks(
+  a: ReadAcl,
+  iri: string,
+): { subject: string; append: boolean }[] {
+  return a.quads
+    .filter((q) => q.predicate.value === seeAlso && q.object.value === iri)
+    .map((q) => q.subject.value)
+    .map((subject) => ({
+      subject,
+      append: a.quads.some(
+        (q) =>
+          q.subject.value === subject &&
+          q.predicate.value === acl("mode") &&
+          q.object.value === acl("Append"),
+      ),
+    }));
+}
+
+/** Every IRI the containers' group blocks name by `rdfs:seeAlso`. */
+function namedGroups(state: ProjectState): Set<string> {
+  const named = new Set<string>();
+  for (const a of state.containers)
+    for (const q of a.quads)
+      if (q.predicate.value === seeAlso) named.add(q.object.value);
+  return named;
+}
+
+/** The addition of a person to a group of this Project Pod. */
+interface Addition {
+  group: ProjectGroup;
+  person: string;
+  ids: string[];
+  containers: string[];
+}
+
+/**
+ * Run, steps 2 to 4, for the groups of this Project Pod: a WebID a
+ * group document no longer lists leaves every block of the group
+ * without a question; an addition that stopped is asked again. A group
+ * block naming any other document is reported and left as it is: a
+ * group of an organisation Pod is a member only from task P.12 on, and
+ * anything else is a change made by hand. True when it wrote anything.
+ */
+async function groupSteps(
+  ctx: ProjectContext,
+  state: ProjectState,
+  questions: ProjectQuestions,
+  except: { group: string; person: string } | undefined,
+): Promise<{ wrote: boolean; notInEffect: string[] }> {
+  const notInEffect: string[] = [];
+  const local = new Map(state.groups.map((g) => [g.iri, g]));
+  for (const iri of namedGroups(state)) {
+    const g = local.get(iri);
+    if (g === undefined)
+      state.reported.push(
+        `A block names ${printable(iri)}, which is no group of this Project Pod; it is left as it is (a group of an organisation Pod comes with task P.12, anything else is a change made by hand).`,
+      );
+    else if (g.read.status !== "ok")
+      state.reported.push(
+        `The group document ${g.doc} ${g.read.status === "none" ? "is gone" : g.read.status === "invalid" ? "is not in the form of a group" : `cannot be read (${g.read.status})`}; its blocks are left as they are.`,
+      );
+  }
+  let wrote = false;
+  // Step 3: removals, without asking.
+  for (const a of state.containers) {
+    const result = await rewriteAcl(ctx.fetch, a, (quads) => {
+      let next = quads;
+      for (const g of state.groups) {
+        if (g.read.status !== "ok") continue;
+        const listed = new Set(g.read.group.members);
+        for (const b of groupBlocks({ ...a, quads }, g.iri)) {
+          const leaving = agentsIn(next, b.subject).filter(
+            (w) => !listed.has(w),
+          );
+          next = withoutAgents(next, b.subject, leaving);
+        }
+      }
+      return next;
+    });
+    if (result.status === "written") wrote = true;
+    if (result.status === "not-in-effect")
+      notInEffect.push(`${a.url}: a removal from a group (${result.reason})`);
+  }
+  // Step 4: additions that stopped, asked again (ADR-0042).
+  const additions: Addition[] = [];
+  for (const g of state.groups) {
+    if (g.read.status !== "ok") continue;
+    const doc = g.read.group;
+    for (const person of peopleOf(doc)) {
+      if (
+        except !== undefined &&
+        except.group === g.id &&
+        except.person === person
+      )
+        continue;
+      const ids = tiedTo(doc, person);
+      const containers = state.containers
+        .filter((a) =>
+          groupBlocks(a, g.iri).some((b) => {
+            const named = agentsIn(a.quads, b.subject);
+            return ids.some((w) => !named.includes(w));
+          }),
+        )
+        .map((a) => a.resource);
+      if (containers.length > 0)
+        additions.push({ group: g, person, ids, containers });
+    }
+  }
+  for (const add of additions) {
+    if (questions.ask === undefined)
+      throw new CommandError(
+        "decision-needed",
+        `The addition of ${printable(add.person)} to ${add.group.id} is not in effect in ${add.containers.join(", ")}. Complete it, or take them out of the group:\n  kp project group member add ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)} --every-role --confirm-default-agent ${shellWord(add.ids.find((w) => w !== add.person) ?? "<agent>")}\n  kp project group member remove ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)}`,
+        2,
+        { group: add.group.id, person: add.person, containers: add.containers },
+      );
+    const yes = await questions.ask(add.group.id, add.person, add.containers);
+    const done = yes
+      ? await writeGroupMember(ctx, state, add.group, add.ids)
+      : await takeOutOfGroup(ctx, state, add.group, add.person);
+    notInEffect.push(...done);
+    wrote = true;
+  }
+  return { wrote, notInEffect };
+}
+
+/**
+ * Writes a group member's WebIDs into every block of the group, in
+ * every container: the read block before the append block, each
+ * container in one write. Returns what is not in effect.
+ */
+export async function writeGroupMember(
+  ctx: ProjectContext,
+  state: ProjectState,
+  group: ProjectGroup,
+  ids: string[],
+): Promise<string[]> {
+  const notInEffect: string[] = [];
+  for (const a of state.containers) {
+    const result = await rewriteAcl(ctx.fetch, a, (quads, url) => {
+      let next = quads;
+      const blocks = groupBlocks({ ...a, url, quads }, group.iri).sort(
+        (x, y) => Number(x.append) - Number(y.append),
+      );
+      for (const b of blocks) next = withAgents(next, b.subject, ids);
+      return next;
+    });
+    if (result.status === "not-in-effect")
+      notInEffect.push(`${a.resource} (${result.reason})`);
+  }
+  return notInEffect.map((w) => `the group ${group.id} in ${w}`);
+}
+
+/**
+ * Takes a person out of a group of this Project Pod: out of every block
+ * of the group first, then out of the group document, so that a stop
+ * leaves too few readers, never too many.
+ */
+export async function takeOutOfGroup(
+  ctx: ProjectContext,
+  state: ProjectState,
+  group: ProjectGroup,
+  person: string,
+): Promise<string[]> {
+  if (group.read.status !== "ok")
+    return [`the group ${group.id}: ${group.read.status}`];
+  const ids = tiedTo(group.read.group, person);
+  const notInEffect: string[] = [];
+  for (const a of state.containers) {
+    const result = await rewriteAcl(ctx.fetch, a, (quads, url) => {
+      let next = quads;
+      for (const b of groupBlocks({ ...a, url, quads }, group.iri))
+        next = withoutAgents(next, b.subject, ids);
+      return next;
+    });
+    if (result.status === "not-in-effect")
+      notInEffect.push(
+        `the group ${group.id} in ${a.resource} (${result.reason})`,
+      );
+  }
+  // The document only once no block names them any more.
+  if (notInEffect.length > 0) return notInEffect;
+  if (group.read.group.members.some((m) => ids.includes(m))) {
+    const written = await writeGroupAt(
+      ctx.fetch,
+      group.doc,
+      withoutMember(group.read.group, person),
+      group.read.etag === null ? "none" : { etag: group.read.etag },
+    );
+    if (written.status !== "written")
+      notInEffect.push(`the group document ${group.doc} (${written.status})`);
+  }
+  return notInEffect;
+}
+
+/**
+ * Steps 1 to 4 of the run, before a command changes anything: reads
+ * the Project Pod, carries removals out of groups over, asks about
+ * additions that stopped, and reports what it leaves as it is.
+ */
+export async function prepareProject(
+  ctx: ProjectContext,
+  questions: ProjectQuestions = {},
+  except?: { group: string; person: string },
+): Promise<{ state: ProjectState; notInEffect: string[] }> {
+  let state = await readProject(ctx);
+  const steps = await groupSteps(ctx, state, questions, except);
+  const reported = state.reported;
+  if (steps.wrote) state = await readProject(ctx);
+  state.reported = [
+    ...new Set([...reported, ...state.reported, ...ownerMismatches(state)]),
+  ];
+  for (const line of state.reported) ctx.report(line);
+  return { state, notInEffect: steps.notInEffect };
+}
+
+function finished(
+  status: string,
+  fields: Record<string, unknown>,
+  notInEffect: string[],
+  reported: string[],
+): CommandResult {
+  return {
+    result: { status, ...fields, notInEffect, reported },
+    exit: notInEffect.length > 0 ? 3 : 0,
+  };
+}
+
+const notInEffectOf = (state: ProjectState) =>
+  state.unwritable.map((r) => `${r} (no ACL that can be written)`);
+
+function checkRole(options: { everyRole: boolean; role?: string }): void {
+  if (options.role !== undefined)
+    throw new CommandError(
+      "role-agents-later",
+      "Membership for a role agent comes after the prototype; use --every-role.",
+    );
+  if (!options.everyRole)
+    throw new CommandError(
+      "usage",
+      "Give --every-role: the person's WebID and confirmed default agent (role agents come after the prototype).",
+      2,
+    );
+}
+
+function checkMemberLevel(level: string): "contributor" | "reader" {
+  if (level === "contributor" || level === "reader") return level;
+  throw new CommandError(
+    "project-level-invalid",
+    level === "owner"
+      ? "An owner is made with kp project owner add; a member's level is contributor or reader."
+      : "A level is owner, contributor or reader.",
+    2,
+  );
+}
+
+/** `kp project show`: owners, individual members, groups. */
+export async function projectShow(
+  ctx: ProjectContext,
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const cache = new Map<string, Kind>();
+  const named = new Set<string>();
+  for (const a of state.containers)
+    for (const f of memberFragments)
+      for (const w of agentsIn(a.quads, blockSubject(a.url, f))) named.add(w);
+  const people = new Map<
+    string,
+    { levels: Set<ProjectLevel>; agents: string[] }
+  >();
+  const unclear: string[] = [];
+  const agents: [string, string][] = [];
+  for (const w of named) {
+    const kind = state.owners.includes(w)
+      ? ({ kind: "person" } as const)
+      : await kindOf(ctx, cache, w);
+    if (kind.kind === "unreadable") unclear.push(w);
+    else if (kind.kind === "agent") agents.push([w, kind.person]);
+    else people.set(w, { levels: new Set(), agents: [] });
+  }
+  for (const [agent, person] of agents) people.get(person)?.agents.push(agent);
+  const order: ProjectLevel[] = ["owner", "contributor", "reader"];
+  const individual = [...people.entries()]
+    .filter(([person]) => !state.owners.includes(person))
+    .map(([person, p]) => {
+      for (const a of state.containers) {
+        const level = levelIn(a, person);
+        if (level !== null) p.levels.add(level);
+      }
+      const levels = order.filter((l) => p.levels.has(l));
+      if (levels.length > 1)
+        state.reported.push(
+          `${printable(person)} is ${levels.join(" in one container and ")} in another: a change not in effect.`,
+        );
+      return { person, level: levels[0] ?? null, agents: p.agents.sort() };
+    })
+    .sort((x, y) => x.person.localeCompare(y.person));
+  for (const w of unclear)
+    state.reported.push(
+      `The document of ${printable(w)} cannot be read, so it is not known whose agent it is.`,
+    );
+  const groups = state.groups.map((g) => {
+    const blocks = state.containers.flatMap((a) => groupBlocks(a, g.iri));
+    return {
+      id: g.id,
+      group: g.iri,
+      name: g.read.status === "ok" ? g.read.group.name : null,
+      level:
+        blocks.length === 0
+          ? null
+          : blocks.some((b) => b.append)
+            ? "contributor"
+            : "reader",
+      members: g.read.status === "ok" ? peopleOf(g.read.group) : [],
+      ...(g.read.status === "ok" ? {} : { problem: g.read.status }),
+    };
+  });
+  return finished(
+    "shown",
+    {
+      project: state.root,
+      owners: state.owners,
+      members: individual,
+      groups,
+      containers: state.containers.map((a) => a.resource),
+    },
+    [...notInEffect, ...notInEffectOf(state)],
+    state.reported,
+  );
+}
+
+/**
+ * `kp project owner add`: the person's own WebID into `#owners` of the
+ * root ACL first, then of the folders' and every container's ACL and
+ * into `#pod-owners` of every group document; their WebIDs into the
+ * contributor blocks of every container, and out of `#readers`.
+ */
+export async function projectOwnerAdd(
+  ctx: ProjectContext,
+  who: ConfirmedPerson,
+  options: { everyRole: boolean; role?: string },
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  checkRole(options);
+  const person = checkedWebId(who.person);
+  const agent = checkedWebId(who.agent);
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const ids = [person, agent];
+  const root = await rewriteAcl(ctx.fetch, state.rootAcl, (quads, url) =>
+    intoBlock(quads, url, {
+      fragment: "owners",
+      agents: [person],
+      modes: ["Read", "Control"],
+      resource: state.root,
+      inherited: true,
+    }),
+  );
+  if (root.status === "not-in-effect")
+    return finished(
+      "not-in-effect",
+      { person },
+      [
+        ...notInEffect,
+        `${state.rootAcl.url} (${root.reason}); nothing else was changed`,
+      ],
+      state.reported,
+    );
+  const missing = [...notInEffect, ...notInEffectOf(state)];
+  const note = (resource: string, r: Rewrite) => {
+    if (r.status === "not-in-effect") missing.push(`${resource} (${r.reason})`);
+  };
+  for (const f of state.folders)
+    note(
+      f.resource,
+      await rewriteAcl(ctx.fetch, f, (quads, url) =>
+        intoBlock(quads, url, {
+          fragment: "owners",
+          agents: [person],
+          modes: f.resource.endsWith("/groups/")
+            ? ["Read", "Write", "Control"]
+            : ["Read", "Control"],
+          resource: f.resource,
+          inherited: true,
+        }),
+      ),
+    );
+  for (const a of state.containers)
+    note(
+      a.resource,
+      await rewriteAcl(ctx.fetch, a, (quads, url) => {
+        let next = intoContainer(quads, a, url, "owners", [person]);
+        next = intoContainer(next, a, url, "contributors-read", ids);
+        next = intoContainer(next, a, url, "contributors-append", ids);
+        return outOfBlock(next, url, "readers", ids);
+      }),
+    );
+  for (const g of state.groups)
+    if (g.acl !== null) {
+      const groupAcl = g.acl;
+      note(
+        g.doc,
+        await rewriteAcl(ctx.fetch, groupAcl, (quads, url) =>
+          intoBlock(quads, url, {
+            fragment: "pod-owners",
+            agents: [person],
+            modes: ["Read", "Write", "Control"],
+            resource: groupAcl.resource,
+            inherited: false,
+          }),
+        ),
+      );
+    }
+  return finished(
+    "added",
+    { person, agent, level: "owner" },
+    missing,
+    state.reported,
+  );
+}
+
+/**
+ * `kp project owner remove`: the last owner rule (specification
+ * "Removing an owner, and the last owner"). The root ACL is written
+ * first, on the version in which it counted more than one owner; on a
+ * conflict it is read and counted again. Only after it was written are
+ * the other ACLs rewritten.
+ */
+export async function projectOwnerRemove(
+  ctx: ProjectContext,
+  person: string,
+  options: { keepAs?: string },
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  const target = checkedWebId(person);
+  const keepAs =
+    options.keepAs === undefined ? undefined : checkMemberLevel(options.keepAs);
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const inOther = [...state.folders, ...state.containers].some((a) =>
+    agentsIn(a.quads, blockSubject(a.url, "owners")).includes(target),
+  );
+  if (!state.owners.includes(target) && !inOther)
+    throw new CommandError(
+      "project-member-unknown",
+      `${printable(target)} is not an owner of this Project Pod.`,
+    );
+  const lastOwner = () =>
+    new CommandError(
+      "project-last-owner",
+      "That is the last owner of the Project Pod; add another owner first (ADR-0079).",
+    );
+  if (state.owners.length === 1 && state.owners[0] === target)
+    throw lastOwner();
+  const root = await rewriteAcl(ctx.fetch, state.rootAcl, (quads, url) => {
+    const subject = blockSubject(url, "owners");
+    const owners = agentsIn(quads, subject);
+    if (!owners.includes(target)) return quads;
+    if (owners.length <= 1) throw lastOwner();
+    return withoutAgents(quads, subject, [target]);
+  });
+  if (root.status === "not-in-effect") {
+    if (root.reason === "forbidden" || root.reason === "unauthorized")
+      throw notOwner(
+        "another owner took you out while this ran; nothing else was changed",
+      );
+    return finished(
+      "not-in-effect",
+      { person: target },
+      [
+        ...notInEffect,
+        `${state.rootAcl.url} (${root.reason}); nothing else was changed`,
+      ],
+      state.reported,
+    );
+  }
+  const missing = [...notInEffect, ...notInEffectOf(state)];
+  const note = (resource: string, r: Rewrite) => {
+    if (r.status === "not-in-effect") missing.push(`${resource} (${r.reason})`);
+  };
+  const { agents, unclear } = await agentsOf(ctx, state, target, new Map());
+  for (const w of unclear)
+    missing.push(
+      `the document of ${printable(w)} cannot be read, so it is not known whether it is their agent; it was left in place`,
+    );
+  const ids = [target, ...agents];
+  for (const f of state.folders)
+    note(
+      f.resource,
+      await rewriteAcl(ctx.fetch, f, (quads, url) =>
+        withoutAgents(quads, blockSubject(url, "owners"), [target]),
+      ),
+    );
+  for (const a of state.containers)
+    note(
+      a.resource,
+      await rewriteAcl(ctx.fetch, a, (quads, url) => {
+        let next = withoutAgents(quads, blockSubject(url, "owners"), [target]);
+        if (keepAs === "contributor") {
+          next = intoContainer(next, a, url, "contributors-read", ids);
+          return intoContainer(next, a, url, "contributors-append", ids);
+        }
+        next = outOfBlock(next, url, "contributors-read", ids);
+        next = outOfBlock(next, url, "contributors-append", ids);
+        return keepAs === "reader"
+          ? intoContainer(next, a, url, "readers", ids)
+          : next;
+      }),
+    );
+  for (const g of state.groups)
+    if (g.acl !== null)
+      note(
+        g.doc,
+        await rewriteAcl(ctx.fetch, g.acl, (quads, url) =>
+          withoutAgents(quads, blockSubject(url, "pod-owners"), [target]),
+        ),
+      );
+  return finished(
+    "removed",
+    { person: target, keptAs: keepAs ?? null },
+    missing,
+    state.reported,
+  );
+}
+
+/** The level a person holds individually in the containers, checked. */
+function individualLevels(
+  state: ProjectState,
+  person: string,
+): Set<ProjectLevel> {
+  const levels = new Set<ProjectLevel>();
+  for (const a of state.containers) {
+    const level = levelIn(a, person);
+    if (level !== null) levels.add(level);
+  }
+  return levels;
+}
+
+/**
+ * `kp project member add`: an individual member at a level into every
+ * memory container. A person who is an owner, or a member at another
+ * level, is refused; a member at the same level is completed where the
+ * addition stopped.
+ */
+export async function projectMemberAdd(
+  ctx: ProjectContext,
+  who: ConfirmedPerson,
+  given: { level: string; everyRole: boolean; role?: string },
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  const level = checkMemberLevel(given.level);
+  checkRole(given);
+  const person = checkedWebId(who.person);
+  const agent = checkedWebId(who.agent);
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  if (state.owners.includes(person))
+    throw new CommandError(
+      "project-member-exists",
+      `${printable(person)} is an owner of this Project Pod; take the owner level away with kp project owner remove --keep-as ${level}.`,
+    );
+  const other = [...individualLevels(state, person)].find((l) => l !== level);
+  if (other !== undefined)
+    throw new CommandError(
+      "project-member-exists",
+      `${printable(person)} is ${other === "owner" ? "in #owners of a container" : `a ${other}`} already; change the level with kp project member level.`,
+    );
+  const ids = [person, agent];
+  const missing = [...notInEffect, ...notInEffectOf(state)];
+  for (const a of state.containers) {
+    const r = await rewriteAcl(ctx.fetch, a, (quads, url) =>
+      level === "contributor"
+        ? intoContainer(
+            intoContainer(quads, a, url, "contributors-read", ids),
+            a,
+            url,
+            "contributors-append",
+            ids,
+          )
+        : intoContainer(quads, a, url, "readers", ids),
+    );
+    if (r.status === "not-in-effect")
+      missing.push(`${a.resource} (${r.reason})`);
+  }
+  if (state.containers.length === 0)
+    ctx.report(
+      "The Project Pod has no memory container yet: nothing was written, and a container made later does not know this member (#289, point 2).",
+    );
+  return finished(
+    "added",
+    { person, agent, level, containers: state.containers.length },
+    missing,
+    state.reported,
+  );
+}
+
+async function individualMember(
+  ctx: ProjectContext,
+  state: ProjectState,
+  person: string,
+): Promise<{ ids: string[]; unclear: string[] }> {
+  if (state.owners.includes(person))
+    throw new CommandError(
+      "project-member-owner",
+      `${printable(person)} is an owner of this Project Pod; use kp project owner remove (with --keep-as to keep a level).`,
+    );
+  const { agents, unclear } = await agentsOf(ctx, state, person, new Map());
+  if (individualLevels(state, person).size === 0 && agents.length === 0)
+    throw new CommandError(
+      "project-member-unknown",
+      `${printable(person)} is no individual member of this Project Pod.`,
+    );
+  return { ids: [person, ...agents], unclear };
+}
+
+const unclearOf = (unclear: string[]) =>
+  unclear.map(
+    (w) =>
+      `the document of ${printable(w)} cannot be read, so it is not known whether it is their agent; it was left in place`,
+  );
+
+/** `kp project member level`: moves the member's WebIDs, one write per container. */
+export async function projectMemberLevel(
+  ctx: ProjectContext,
+  person: string,
+  given: { level: string },
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  const level = checkMemberLevel(given.level);
+  const target = checkedWebId(person);
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { ids, unclear } = await individualMember(ctx, state, target);
+  const missing = [
+    ...notInEffect,
+    ...notInEffectOf(state),
+    ...unclearOf(unclear),
+  ];
+  for (const a of state.containers) {
+    const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
+      if (level === "contributor") {
+        const next = outOfBlock(quads, url, "readers", ids);
+        return intoContainer(
+          intoContainer(next, a, url, "contributors-read", ids),
+          a,
+          url,
+          "contributors-append",
+          ids,
+        );
+      }
+      let next = outOfBlock(quads, url, "contributors-append", ids);
+      next = outOfBlock(next, url, "contributors-read", ids);
+      return intoContainer(next, a, url, "readers", ids);
+    });
+    if (r.status === "not-in-effect")
+      missing.push(`${a.resource} (${r.reason})`);
+  }
+  return finished(
+    "changed",
+    { person: target, level },
+    missing,
+    state.reported,
+  );
+}
+
+/** `kp project member remove`: out of every member block of every container. */
+export async function projectMemberRemove(
+  ctx: ProjectContext,
+  person: string,
+  questions: ProjectQuestions = {},
+): Promise<CommandResult> {
+  const target = checkedWebId(person);
+  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { ids, unclear } = await individualMember(ctx, state, target);
+  const missing = [
+    ...notInEffect,
+    ...notInEffectOf(state),
+    ...unclearOf(unclear),
+  ];
+  for (const a of state.containers) {
+    const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
+      let next = quads;
+      for (const f of memberFragments) next = outOfBlock(next, url, f, ids);
+      return next;
+    });
+    if (r.status === "not-in-effect")
+      missing.push(`${a.resource} (${r.reason})`);
+  }
+  return finished("removed", { person: target }, missing, state.reported);
+}

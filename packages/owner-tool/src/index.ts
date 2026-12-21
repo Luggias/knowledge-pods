@@ -19,3 +19,4 @@ export * from "./group-share.js";
 export * from "./group-commands.js";
 export * from "./project-acl.js";
 export * from "./project-create.js";
+export * from "./project.js";

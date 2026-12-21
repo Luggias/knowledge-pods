@@ -1,0 +1,501 @@
+// The owners and individual members of a Project Pod (task P.2;
+// specification "Project Pod and shared groups", "Owners and members")
+// against the local Community Solid Server: what a contributor's agent
+// and a reader may do in a memory container, an owner who rewrites every
+// ACL with acl:Control and no acl:Write, two owners who remove each other
+// at once, a conditional write on a changed version, and the last owner
+// rule.
+import { DataFactory, Parser } from "n3";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  test,
+} from "vitest";
+import {
+  memoryContainer,
+  newProjectPod,
+  type TestProject,
+} from "../../../test/project-pod.js";
+import { signedIn } from "../../../test/signed-in.js";
+import { CommandError } from "./commands.js";
+import {
+  projectMemberAdd,
+  projectMemberLevel,
+  projectMemberRemove,
+  projectOwnerAdd,
+  projectOwnerRemove,
+  projectRoot,
+  projectShow,
+  readProject,
+  type ProjectContext,
+} from "./project.js";
+
+const base = inject("solidServerUrl");
+const accounts = inject("solidAccounts");
+const agents = inject("solidAgents");
+const aclNs = "http://www.w3.org/ns/auth/acl#";
+
+type Session = Awaited<ReturnType<typeof signedIn>>;
+const sessions: Record<string, Session> = {};
+
+beforeAll(async () => {
+  sessions.owner = await signedIn(accounts.owner);
+  sessions.reader = await signedIn(accounts.reader);
+  sessions.readerAgent = await signedIn(agents.reader);
+});
+afterAll(async () => {
+  for (const s of Object.values(sessions)) await s.close();
+});
+
+const amelia = { person: accounts.reader.webId, agent: agents.reader.webId };
+const lukasAgent = agents.owner.webId;
+
+function ctx(
+  project: TestProject,
+  who: "owner" | "reader" = "owner",
+  fetchFn?: typeof fetch,
+): ProjectContext & { reports: string[] } {
+  const reports: string[] = [];
+  return {
+    fetch: fetchFn ?? sessions[who].fetch,
+    publicFetch: fetch,
+    person: accounts[who].webId,
+    project: project.root,
+    report: (text) => reports.push(text),
+    reports,
+  };
+}
+
+async function refused(
+  promise: Promise<unknown>,
+): Promise<{ code: string; exit: number }> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof CommandError)
+      return { code: error.code, exit: error.exit };
+    throw error;
+  }
+  throw new Error("not refused");
+}
+
+// The agents of a block of an ACL, read as the given session.
+async function block(
+  fetchFn: typeof fetch,
+  resource: string,
+  fragment: string,
+): Promise<string[]> {
+  const aclUrl = `${resource}.acl`;
+  const response = await fetchFn(aclUrl, {
+    headers: { accept: "text/turtle" },
+  });
+  expect(response.status).toBe(200);
+  const quads = new Parser({ baseIRI: aclUrl }).parse(await response.text());
+  return quads
+    .filter(
+      (q) =>
+        q.subject.value === `${aclUrl}#${fragment}` &&
+        q.predicate.value === `${aclNs}agent`,
+    )
+    .map((q) => q.object.value)
+    .sort();
+}
+
+const etagOf = async (fetchFn: typeof fetch, url: string) =>
+  (await fetchFn(url, { method: "HEAD" })).headers.get("etag");
+
+const item = (id: string) =>
+  `@prefix kp: <https://w3id.org/knowledge-pods#>.\n<#it> kp:id "${id}".\n`;
+
+describe("a contributor and a reader in a memory container", () => {
+  let project: TestProject;
+  let notes: string;
+  beforeAll(async () => {
+    project = await newProjectPod(base, accounts.owner.webId);
+    notes = await memoryContainer(project, "notes", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+  });
+
+  test("a contributor's agent creates an item and is refused changing one; a reader is refused creating one", async () => {
+    const owner = ctx(project);
+    const added = await projectMemberAdd(owner, amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    expect(added).toMatchObject({
+      exit: 0,
+      result: { status: "added", level: "contributor", containers: 1 },
+    });
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-append"),
+    ).toEqual(
+      [accounts.owner.webId, amelia.person, amelia.agent, lukasAgent].sort(),
+    );
+
+    // The agent creates an item by POST with Slug, and the server keeps
+    // the name the Slug asks for.
+    const agentFetch = sessions.readerAgent.fetch;
+    const created = await agentFetch(notes, {
+      method: "POST",
+      headers: { "content-type": "text/turtle", slug: "first-item" },
+      body: item("first-item"),
+    });
+    expect(created.status).toBe(201);
+    const location = new URL(created.headers.get("location") ?? "", notes).href;
+    expect(location).toBe(`${notes}first-item`);
+    expect((await agentFetch(location)).status).toBe(200);
+    // Changing it, replacing it or deleting it is refused: acl:Append on
+    // the container is not inherited by the items (ADR-0001).
+    const put = await agentFetch(location, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: item("changed"),
+    });
+    expect(put.status).toBe(403);
+    const patch = await agentFetch(location, {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: "@prefix solid: <http://www.w3.org/ns/solid/terms#>. _:p a solid:InsertDeletePatch; solid:inserts { <#a> <#b> <#c>. }.",
+    });
+    expect(patch.status).toBe(403);
+    expect((await agentFetch(location, { method: "DELETE" })).status).toBe(403);
+
+    // The show lists her with her agent, found by the agent's document.
+    const shown = await projectShow(owner);
+    expect(shown.result).toMatchObject({
+      owners: [accounts.owner.webId],
+      members: [
+        { person: amelia.person, level: "contributor", agents: [amelia.agent] },
+      ],
+    });
+
+    // A reader is refused creating one, person and agent alike.
+    const lowered = await projectMemberLevel(owner, amelia.person, {
+      level: "reader",
+    });
+    expect(lowered).toMatchObject({ exit: 0, result: { level: "reader" } });
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual(
+      [amelia.person, amelia.agent].sort(),
+    );
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-append"),
+    ).toEqual([accounts.owner.webId, lukasAgent].sort());
+    for (const fetchFn of [agentFetch, sessions.reader.fetch]) {
+      const post = await fetchFn(notes, {
+        method: "POST",
+        headers: { "content-type": "text/turtle", slug: "second-item" },
+        body: item("second-item"),
+      });
+      expect(post.status).toBe(403);
+      expect((await fetchFn(location)).status).toBe(200);
+    }
+
+    // Removed, she reads nothing; the empty #readers goes.
+    const removed = await projectMemberRemove(owner, amelia.person);
+    expect(removed).toMatchObject({ exit: 0, result: { status: "removed" } });
+    expect((await agentFetch(location)).status).toBe(403);
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+  });
+
+  test("an owner or a member at another level is refused a second level", async () => {
+    const owner = ctx(project);
+    expect(
+      await refused(
+        projectMemberAdd(
+          owner,
+          { person: accounts.owner.webId, agent: lukasAgent },
+          { level: "reader", everyRole: true },
+        ),
+      ),
+    ).toEqual({ code: "project-member-exists", exit: 1 });
+    expect(
+      await refused(
+        projectMemberLevel(owner, accounts.owner.webId, { level: "reader" }),
+      ),
+    ).toEqual({ code: "project-member-owner", exit: 1 });
+    await projectMemberAdd(owner, amelia, { level: "reader", everyRole: true });
+    expect(
+      await refused(
+        projectMemberAdd(owner, amelia, {
+          level: "contributor",
+          everyRole: true,
+        }),
+      ),
+    ).toEqual({ code: "project-member-exists", exit: 1 });
+    // The same level again completes and writes nothing new.
+    const before = await etagOf(sessions.owner.fetch, `${notes}.acl`);
+    expect(
+      await projectMemberAdd(owner, amelia, {
+        level: "reader",
+        everyRole: true,
+      }),
+    ).toMatchObject({ exit: 0 });
+    expect(await etagOf(sessions.owner.fetch, `${notes}.acl`)).toBe(before);
+    await projectMemberRemove(owner, amelia.person);
+    expect(await refused(projectMemberRemove(owner, amelia.person))).toEqual({
+      code: "project-member-unknown",
+      exit: 1,
+    });
+    expect(
+      await refused(
+        projectMemberAdd(owner, amelia, {
+          level: "owner",
+          everyRole: true,
+        }),
+      ),
+    ).toEqual({ code: "project-level-invalid", exit: 2 });
+    expect(
+      await refused(
+        projectMemberAdd(owner, amelia, {
+          level: "reader",
+          everyRole: false,
+          role: "https://example.test/agent#id",
+        }),
+      ),
+    ).toEqual({ code: "role-agents-later", exit: 1 });
+  });
+
+  test("a person who is no owner is refused, and so is a root out of form", async () => {
+    expect(await refused(projectShow(ctx(project, "reader")))).toEqual({
+      code: "project-not-owner",
+      exit: 1,
+    });
+    for (const root of [
+      project.root.slice(0, -1),
+      `${project.root}?x`,
+      "http://example.test/project/",
+    ])
+      expect(() => projectRoot(root)).toThrow(
+        expect.objectContaining({ code: "project-address-invalid" }),
+      );
+  });
+});
+
+describe("owners", () => {
+  let project: TestProject;
+  let notes: string;
+  beforeEach(async () => {
+    project = await newProjectPod(base, accounts.owner.webId);
+    notes = await memoryContainer(project, "notes", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+      readers: [amelia.person, amelia.agent],
+    });
+  });
+
+  test("an owner with acl:Control and no acl:Write rewrites every ACL", async () => {
+    const added = await projectOwnerAdd(ctx(project), amelia, {
+      everyRole: true,
+    });
+    expect(added).toMatchObject({ exit: 0, result: { status: "added" } });
+    // Her own WebID in #owners of every ACL; her WebIDs in the
+    // contributor blocks and out of #readers.
+    for (const resource of [
+      project.root,
+      project.kp,
+      `${project.kp}memory/`,
+      `${project.kp}groups/`,
+      notes,
+    ])
+      expect(await block(sessions.owner.fetch, resource, "owners")).toContain(
+        amelia.person,
+      );
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-read"),
+    ).toEqual(
+      [accounts.owner.webId, amelia.person, amelia.agent, lukasAgent].sort(),
+    );
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+
+    // She holds no acl:Write on memory/ or on the container.
+    const amel = sessions.reader.fetch;
+    const container = await amel(`${project.kp}memory/new/`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+    });
+    expect(container.status).toBe(403);
+    const overwrite = await amel(`${notes}x`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: item("x"),
+    });
+    expect(overwrite.status).toBe(403);
+
+    // With acl:Control only, she takes the creator's owner level away:
+    // the root ACL, the folders and the container, all rewritten.
+    const removed = await projectOwnerRemove(
+      ctx(project, "reader"),
+      accounts.owner.webId,
+      { keepAs: "reader" },
+    );
+    expect(removed).toMatchObject({
+      exit: 0,
+      result: { status: "removed", keptAs: "reader" },
+    });
+    for (const resource of [
+      project.root,
+      project.kp,
+      `${project.kp}memory/`,
+      `${project.kp}groups/`,
+      notes,
+    ])
+      expect(await block(amel, resource, "owners")).toEqual([amelia.person]);
+    expect(await block(amel, notes, "readers")).toEqual(
+      [accounts.owner.webId, lukasAgent].sort(),
+    );
+    expect(await block(amel, notes, "contributors-append")).toEqual(
+      [amelia.person, amelia.agent].sort(),
+    );
+    // The last owner is refused, and nothing is written.
+    const before = await etagOf(amel, `${project.root}.acl`);
+    expect(
+      await refused(
+        projectOwnerRemove(ctx(project, "reader"), amelia.person, {}),
+      ),
+    ).toEqual({ code: "project-last-owner", exit: 1 });
+    expect(await etagOf(amel, `${project.root}.acl`)).toBe(before);
+  });
+
+  // Both send their write of the root ACL at the same moment, each
+  // conditional on the version it read.
+  function together(rootAcl: string) {
+    let waiting: (() => void)[] = [];
+    const statuses: number[] = [];
+    const gated =
+      (fetchFn: typeof fetch): typeof fetch =>
+      async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url !== rootAcl || init?.method !== "PUT")
+          return fetchFn(input, init);
+        await new Promise<void>((resolve) => {
+          waiting.push(resolve);
+          if (waiting.length === 2) {
+            for (const go of waiting) go();
+            waiting = [];
+          }
+        });
+        const response = await fetchFn(input, init);
+        statuses.push(response.status);
+        return response;
+      };
+    return { gated, statuses };
+  }
+
+  test("two owners who remove each other at once: one write is refused and one owner stays", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const { gated, statuses } = together(`${project.root}.acl`);
+    const results = await Promise.allSettled([
+      projectOwnerRemove(
+        ctx(project, "owner", gated(sessions.owner.fetch)),
+        amelia.person,
+        {},
+      ),
+      projectOwnerRemove(
+        ctx(project, "reader", gated(sessions.reader.fetch)),
+        accounts.owner.webId,
+        {},
+      ),
+    ]);
+    // Community Solid Server 7.3.0 checks the second write's rights after
+    // the first one is stored: its author holds no acl:Control any more,
+    // so it gets 403 (measured; a server that checked first would answer
+    // 412, and the owner tool would read the root ACL again and be
+    // refused the same way).
+    expect(statuses.sort()).toEqual([205, 403]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const lost = results.find((r) => r.status === "rejected");
+    expect(
+      lost?.status === "rejected" && (lost.reason as CommandError).code,
+    ).toBe("project-not-owner");
+    // One owner stays, in the root ACL and in every container: the
+    // removal that failed took nobody out anywhere.
+    const winner =
+      results[0].status === "fulfilled" ? accounts.owner : accounts.reader;
+    const stays = winner === accounts.owner ? sessions.owner : sessions.reader;
+    for (const resource of [project.root, project.kp, notes])
+      expect(await block(stays.fetch, resource, "owners")).toEqual([
+        winner.webId,
+      ]);
+  });
+
+  test("a write on a version that changed gets 412, and the owners are counted again", async () => {
+    const third = accounts.member.webId;
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    await projectOwnerAdd(
+      ctx(project),
+      {
+        person: third,
+        agent: `${base}member/knowledge-pods/agents/default#id`,
+      },
+      { everyRole: true },
+    );
+    // Two owners take the same third owner out at once: both keep their
+    // acl:Control, so the second write is refused on its version.
+    const { gated, statuses } = together(`${project.root}.acl`);
+    const results = await Promise.all([
+      projectOwnerRemove(
+        ctx(project, "owner", gated(sessions.owner.fetch)),
+        third,
+        {},
+      ),
+      projectOwnerRemove(
+        ctx(project, "reader", gated(sessions.reader.fetch)),
+        third,
+        {},
+      ),
+    ]);
+    expect(statuses.sort()).toEqual([205, 412]);
+    // The one that got 412 read the root ACL again, found the WebID gone
+    // and wrote nothing more; both completed the containers.
+    expect(results.map((r) => (r.result as { status: string }).status)).toEqual(
+      ["removed", "removed"],
+    );
+    expect(await block(sessions.owner.fetch, project.root, "owners")).toEqual(
+      [accounts.owner.webId, amelia.person].sort(),
+    );
+    expect(await block(sessions.owner.fetch, notes, "owners")).toEqual(
+      [accounts.owner.webId, amelia.person].sort(),
+    );
+  });
+
+  test("the last owner is refused", async () => {
+    const before = await etagOf(sessions.owner.fetch, `${project.root}.acl`);
+    expect(
+      await refused(projectOwnerRemove(ctx(project), accounts.owner.webId, {})),
+    ).toEqual({ code: "project-last-owner", exit: 1 });
+    expect(await etagOf(sessions.owner.fetch, `${project.root}.acl`)).toBe(
+      before,
+    );
+  });
+
+  test("a WebID in a container's #owners that the root ACL does not name is reported", async () => {
+    const state = await readProject(ctx(project));
+    const container = state.containers[0];
+    if (container === undefined) throw new Error("no container");
+    const extra = DataFactory.quad(
+      DataFactory.namedNode(`${container.url}#owners`),
+      DataFactory.namedNode(`${aclNs}agent`),
+      DataFactory.namedNode(amelia.person),
+    );
+    const { writeAcl } = await import("./project-acl.js");
+    expect(
+      (
+        await writeAcl(
+          sessions.owner.fetch,
+          container.url,
+          [...container.quads, extra],
+          { etag: container.etag },
+        )
+      ).status,
+    ).toBe("written");
+    const shown = ctx(project);
+    await projectShow(shown);
+    expect(shown.reports.join("\n")).toContain("a removal not in effect");
+  });
+});
