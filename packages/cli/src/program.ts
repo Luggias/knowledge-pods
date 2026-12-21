@@ -2297,6 +2297,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     err: deps.err,
     fetch: deps.fetch,
     person: () => startValue(readStartValues(deps), "webid"),
+    interactive: deps.interactive,
+    signedIn: (run) =>
+      asOwner(deps, (ctx) => run({ fetch: ctx.fetch, webId: ctx.owner })),
     action,
   });
   const item = program

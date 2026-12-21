@@ -18,6 +18,7 @@ import {
 import {
   memoryContainer,
   newProjectPod,
+  publicWebWith,
   type TestProject,
 } from "../../../test/project-pod.js";
 import { signedIn } from "../../../test/signed-in.js";
@@ -53,6 +54,18 @@ afterAll(async () => {
 
 const amelia = { person: accounts.reader.webId, agent: agents.reader.webId };
 const lukasAgent = agents.owner.webId;
+// An agent whose document says it acts for Amelia, though her profile
+// does not name it: tied one way only, as anyone could write it.
+const strayAgent = "https://agents.example/stray#id";
+const publicWeb = publicWebWith(
+  [
+    [amelia.person, amelia.agent],
+    [accounts.owner.webId, lukasAgent],
+  ],
+  {
+    [strayAgent]: `<${strayAgent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}>.`,
+  },
+);
 
 function ctx(
   project: TestProject,
@@ -62,7 +75,7 @@ function ctx(
   const reports: string[] = [];
   return {
     fetch: fetchFn ?? sessions[who].fetch,
-    publicFetch: fetch,
+    publicFetch: publicWeb,
     person: accounts[who].webId,
     project: project.root,
     report: (text) => reports.push(text),
@@ -201,6 +214,40 @@ describe("a contributor and a reader in a memory container", () => {
     expect(removed).toMatchObject({ exit: 0, result: { status: "removed" } });
     expect((await agentFetch(location)).status).toBe(403);
     expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+  });
+
+  test("an agent tied one way only is taken out and given no level", async () => {
+    const owner = ctx(project);
+    // Added with the stray agent, which says it acts for her; her
+    // profile names another default agent.
+    await projectMemberAdd(
+      owner,
+      { person: amelia.person, agent: strayAgent },
+      { level: "reader", everyRole: true },
+    );
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual(
+      [amelia.person, strayAgent].sort(),
+    );
+    const shown = ctx(project);
+    expect((await projectShow(shown)).result).toMatchObject({
+      members: [{ person: amelia.person, level: "reader", agents: [] }],
+    });
+    expect(shown.reports.join("\n")).toContain("no profile names it back");
+    // Raised to contributor, the stray agent is not raised with her: it
+    // leaves every block, and the command says so (exit 3).
+    const raised = await projectMemberLevel(owner, amelia.person, {
+      level: "contributor",
+    });
+    expect(raised.exit).toBe(3);
+    expect(JSON.stringify(raised.result)).toContain("one way only");
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-append"),
+    ).toEqual([accounts.owner.webId, amelia.person, lukasAgent].sort());
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+    await projectMemberRemove(owner, amelia.person);
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-read"),
+    ).toEqual([accounts.owner.webId, lukasAgent].sort());
   });
 
   test("an owner or a member at another level is refused a second level", async () => {

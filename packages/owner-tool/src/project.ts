@@ -134,6 +134,7 @@ export interface ProjectState {
 const acl = (local: string) => `${aclTerms.acl}${local}`;
 const seeAlso = `${aclTerms.rdfs}seeAlso`;
 const actedOnBehalfOf = "http://www.w3.org/ns/prov#actedOnBehalfOf";
+const kpNs = "https://knowledge-pods.example/vocab#";
 const turtleType = "text/turtle";
 
 // A value in a command the owner may paste into a shell.
@@ -365,24 +366,25 @@ export function levelIn(a: ReadAcl, person: string): ProjectLevel | null {
   return null;
 }
 
-/** Whether an IRI is a person or the agent of one, by its document. */
-type Kind =
-  | { kind: "agent"; person: string }
-  | { kind: "person" }
-  | { kind: "unreadable" };
+/** What the public document of an IRI states about it. */
+interface PublicDoc {
+  readable: boolean;
+  /** Whom it acts for (`prov:actedOnBehalfOf`): an agent document. */
+  actsFor: string[];
+  /** The default agents it names (`kp:defaultAgent`): a profile. */
+  defaultAgents: string[];
+}
 
-// An agent's document names the person it acts for with
-// `prov:actedOnBehalfOf` (specification 1.3); a profile names nobody.
-// Read without sign-in, at most 5 seconds and 64 KiB.
-async function kindOf(
+// Read without sign-in, at most 5 seconds and 64 KiB (specification 1.3).
+async function docOf(
   ctx: ProjectContext,
-  cache: Map<string, Kind>,
+  cache: Map<string, PublicDoc>,
   iri: string,
-): Promise<Kind> {
+): Promise<PublicDoc> {
   const known = cache.get(iri);
   if (known !== undefined) return known;
   const doc = iri.replace(/#.*$/, "");
-  let kind: Kind = { kind: "unreadable" };
+  let found: PublicDoc = { readable: false, actsFor: [], defaultAgents: [] };
   const got = await read(ctx.publicFetch, doc, {
     accept: turtleType,
     timeoutMs: 5_000,
@@ -390,55 +392,79 @@ async function kindOf(
   });
   if (got.status === "ok" && got.contentType.includes(turtleType)) {
     try {
-      const acting = new Parser({ baseIRI: doc })
-        .parse(got.body)
-        .filter(
-          (q) =>
-            q.subject.value === iri &&
-            q.predicate.value === actedOnBehalfOf &&
-            q.object.termType === "NamedNode",
-        )
-        .map((q) => q.object.value);
-      kind =
-        acting.length === 0
-          ? { kind: "person" }
-          : acting.length === 1 && acting[0] !== undefined
-            ? { kind: "agent", person: acting[0] }
-            : { kind: "unreadable" };
+      const quads = new Parser({ baseIRI: doc }).parse(got.body);
+      const objects = (predicate: string) => [
+        ...new Set(
+          quads
+            .filter(
+              (q) =>
+                q.subject.value === iri &&
+                q.predicate.value === predicate &&
+                q.object.termType === "NamedNode",
+            )
+            .map((q) => q.object.value),
+        ),
+      ];
+      found = {
+        readable: true,
+        actsFor: objects(actedOnBehalfOf),
+        defaultAgents: objects(`${kpNs}defaultAgent`),
+      };
     } catch {
-      kind = { kind: "unreadable" };
+      // Not Turtle: unreadable.
     }
   }
-  cache.set(iri, kind);
-  return kind;
+  cache.set(iri, found);
+  return found;
 }
 
 const memberFragments = ["contributors-read", "contributors-append", "readers"];
 
+/** Every WebID in the member blocks of the containers. */
+function memberWebIds(state: ProjectState): Set<string> {
+  const named = new Set<string>();
+  for (const a of state.containers)
+    for (const f of memberFragments)
+      for (const w of agentsIn(a.quads, blockSubject(a.url, f))) named.add(w);
+  return named;
+}
+
 /**
- * The agents in the member blocks of the containers that act for
- * `person`, and the WebIDs whose document could not be read.
+ * A person's agents in the member blocks, checked both ways as for a
+ * contact (specification 1.3): `tied` are named by the person's profile
+ * as default agent and name the person back in their agent document;
+ * `loose` are tied one way only, which the member or someone else could
+ * have written alone, so they leave with the person but are never moved
+ * to a level or kept; `unclear` have a document that cannot be read and
+ * are not named by the profile, so it is not known whose they are.
  */
 async function agentsOf(
   ctx: ProjectContext,
   state: ProjectState,
   person: string,
-  cache: Map<string, Kind>,
-): Promise<{ agents: string[]; unclear: string[] }> {
-  const named = new Set<string>();
-  for (const a of state.containers)
-    for (const f of memberFragments)
-      for (const w of agentsIn(a.quads, blockSubject(a.url, f))) named.add(w);
-  const agents: string[] = [];
+  cache: Map<string, PublicDoc>,
+): Promise<{ tied: string[]; loose: string[]; unclear: string[] }> {
+  const profile = await docOf(ctx, cache, person);
+  const tied: string[] = [];
+  const loose: string[] = [];
   const unclear: string[] = [];
-  for (const w of named) {
+  for (const w of memberWebIds(state)) {
     if (w === person || state.owners.includes(w)) continue;
-    const kind = await kindOf(ctx, cache, w);
-    if (kind.kind === "agent" && kind.person === person) agents.push(w);
-    if (kind.kind === "unreadable") unclear.push(w);
+    const doc = await docOf(ctx, cache, w);
+    const claims = doc.actsFor.length === 1 && doc.actsFor[0] === person;
+    const named = profile.defaultAgents.includes(w);
+    if (claims && named) tied.push(w);
+    else if (claims || named || doc.actsFor.includes(person)) loose.push(w);
+    else if (!doc.readable) unclear.push(w);
   }
-  return { agents, unclear };
+  return { tied, loose, unclear };
 }
+
+const looseOf = (person: string, loose: string[]) =>
+  loose.map(
+    (w) =>
+      `${printable(w)} is tied to ${printable(person)} one way only (by its agent document or by the profile, not both): it was taken out and given no level`,
+  );
 
 // The blocks of a group in one container: by `rdfs:seeAlso`, never by
 // the fragment (specification "A memory container").
@@ -673,7 +699,11 @@ function finished(
 const notInEffectOf = (state: ProjectState) =>
   state.unwritable.map((r) => `${r} (no ACL that can be written)`);
 
-function checkRole(options: { everyRole: boolean; role?: string }): void {
+/** `--role` is refused, and one of `--every-role` and `--role` is given. */
+export function checkProjectRole(options: {
+  everyRole: boolean;
+  role?: string;
+}): void {
   if (options.role !== undefined)
     throw new CommandError(
       "role-agents-later",
@@ -704,24 +734,38 @@ export async function projectShow(
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const { state, notInEffect } = await prepareProject(ctx, questions);
-  const cache = new Map<string, Kind>();
-  const named = new Set<string>();
-  for (const a of state.containers)
-    for (const f of memberFragments)
-      for (const w of agentsIn(a.quads, blockSubject(a.url, f))) named.add(w);
+  const late = (line: string) => {
+    state.reported.push(line);
+    ctx.report(line);
+  };
+  const cache = new Map<string, PublicDoc>();
   const people = new Map<
     string,
     { levels: Set<ProjectLevel>; agents: string[] }
   >();
-  const unclear: string[] = [];
   const agents: [string, string][] = [];
-  for (const w of named) {
-    const kind = state.owners.includes(w)
-      ? ({ kind: "person" } as const)
-      : await kindOf(ctx, cache, w);
-    if (kind.kind === "unreadable") unclear.push(w);
-    else if (kind.kind === "agent") agents.push([w, kind.person]);
-    else people.set(w, { levels: new Set(), agents: [] });
+  for (const w of memberWebIds(state)) {
+    if (state.owners.includes(w)) {
+      people.set(w, { levels: new Set(), agents: [] });
+      continue;
+    }
+    const doc = await docOf(ctx, cache, w);
+    const [actsFor] = doc.actsFor;
+    if (!doc.readable)
+      late(
+        `The document of ${printable(w)} cannot be read, so it is not known whose agent it is.`,
+      );
+    else if (actsFor === undefined)
+      people.set(w, { levels: new Set(), agents: [] });
+    else if (
+      doc.actsFor.length === 1 &&
+      (await docOf(ctx, cache, actsFor)).defaultAgents.includes(w)
+    )
+      agents.push([w, actsFor]);
+    else
+      late(
+        `${printable(w)} says it acts for ${doc.actsFor.map(printable).join(", ")}, but no profile names it back as default agent: whose it is, is not known.`,
+      );
   }
   for (const [agent, person] of agents) people.get(person)?.agents.push(agent);
   const order: ProjectLevel[] = ["owner", "contributor", "reader"];
@@ -734,16 +778,12 @@ export async function projectShow(
       }
       const levels = order.filter((l) => p.levels.has(l));
       if (levels.length > 1)
-        state.reported.push(
+        late(
           `${printable(person)} is ${levels.join(" in one container and ")} in another: a change not in effect.`,
         );
       return { person, level: levels[0] ?? null, agents: p.agents.sort() };
     })
     .sort((x, y) => x.person.localeCompare(y.person));
-  for (const w of unclear)
-    state.reported.push(
-      `The document of ${printable(w)} cannot be read, so it is not known whose agent it is.`,
-    );
   const groups = state.groups.map((g) => {
     const blocks = state.containers.flatMap((a) => groupBlocks(a, g.iri));
     return {
@@ -786,7 +826,7 @@ export async function projectOwnerAdd(
   options: { everyRole: boolean; role?: string },
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
-  checkRole(options);
+  checkProjectRole(options);
   const person = checkedWebId(who.person);
   const agent = checkedWebId(who.agent);
   const { state, notInEffect } = await prepareProject(ctx, questions);
@@ -921,12 +961,16 @@ export async function projectOwnerRemove(
   const note = (resource: string, r: Rewrite) => {
     if (r.status === "not-in-effect") missing.push(`${resource} (${r.reason})`);
   };
-  const { agents, unclear } = await agentsOf(ctx, state, target, new Map());
-  for (const w of unclear)
-    missing.push(
-      `the document of ${printable(w)} cannot be read, so it is not known whether it is their agent; it was left in place`,
-    );
-  const ids = [target, ...agents];
+  const { tied, loose, unclear } = await agentsOf(
+    ctx,
+    state,
+    target,
+    new Map(),
+  );
+  missing.push(...unclearOf(unclear));
+  if (keepAs !== undefined) missing.push(...looseOf(target, loose));
+  const kept = [target, ...tied];
+  const gone = [...kept, ...loose];
   for (const f of state.folders)
     note(
       f.resource,
@@ -939,14 +983,13 @@ export async function projectOwnerRemove(
       a.resource,
       await rewriteAcl(ctx.fetch, a, (quads, url) => {
         let next = withoutAgents(quads, blockSubject(url, "owners"), [target]);
+        for (const f of memberFragments) next = outOfBlock(next, url, f, gone);
         if (keepAs === "contributor") {
-          next = intoContainer(next, a, url, "contributors-read", ids);
-          return intoContainer(next, a, url, "contributors-append", ids);
+          next = intoContainer(next, a, url, "contributors-read", kept);
+          return intoContainer(next, a, url, "contributors-append", kept);
         }
-        next = outOfBlock(next, url, "contributors-read", ids);
-        next = outOfBlock(next, url, "contributors-append", ids);
         return keepAs === "reader"
-          ? intoContainer(next, a, url, "readers", ids)
+          ? intoContainer(next, a, url, "readers", kept)
           : next;
       }),
     );
@@ -992,7 +1035,7 @@ export async function projectMemberAdd(
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const level = checkMemberLevel(given.level);
-  checkRole(given);
+  checkProjectRole(given);
   const person = checkedWebId(who.person);
   const agent = checkedWebId(who.agent);
   const { state, notInEffect } = await prepareProject(ctx, questions);
@@ -1040,19 +1083,35 @@ async function individualMember(
   ctx: ProjectContext,
   state: ProjectState,
   person: string,
-): Promise<{ ids: string[]; unclear: string[] }> {
+): Promise<{
+  moved: string[];
+  gone: string[];
+  unclear: string[];
+  loose: string[];
+}> {
   if (state.owners.includes(person))
     throw new CommandError(
       "project-member-owner",
       `${printable(person)} is an owner of this Project Pod; use kp project owner remove (with --keep-as to keep a level).`,
     );
-  const { agents, unclear } = await agentsOf(ctx, state, person, new Map());
-  if (individualLevels(state, person).size === 0 && agents.length === 0)
+  const { tied, loose, unclear } = await agentsOf(
+    ctx,
+    state,
+    person,
+    new Map(),
+  );
+  if (individualLevels(state, person).size === 0 && tied.length === 0)
     throw new CommandError(
       "project-member-unknown",
       `${printable(person)} is no individual member of this Project Pod.`,
     );
-  return { ids: [person, ...agents], unclear };
+  const moved = [person, ...tied];
+  return {
+    moved,
+    gone: [...moved, ...loose],
+    unclear: unclearOf(unclear),
+    loose: looseOf(person, loose),
+  };
 }
 
 const unclearOf = (unclear: string[]) =>
@@ -1071,27 +1130,24 @@ export async function projectMemberLevel(
   const level = checkMemberLevel(given.level);
   const target = checkedWebId(person);
   const { state, notInEffect } = await prepareProject(ctx, questions);
-  const { ids, unclear } = await individualMember(ctx, state, target);
+  const member = await individualMember(ctx, state, target);
   const missing = [
     ...notInEffect,
     ...notInEffectOf(state),
-    ...unclearOf(unclear),
+    ...member.unclear,
+    ...member.loose,
   ];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
-      if (level === "contributor") {
-        const next = outOfBlock(quads, url, "readers", ids);
-        return intoContainer(
-          intoContainer(next, a, url, "contributors-read", ids),
-          a,
-          url,
-          "contributors-append",
-          ids,
-        );
-      }
-      let next = outOfBlock(quads, url, "contributors-append", ids);
-      next = outOfBlock(next, url, "contributors-read", ids);
-      return intoContainer(next, a, url, "readers", ids);
+      // Out of every member block, then into those of the level: an
+      // agent tied one way only stays out (fail closed).
+      let next = quads;
+      for (const f of memberFragments)
+        next = outOfBlock(next, url, f, member.gone);
+      if (level === "reader")
+        return intoContainer(next, a, url, "readers", member.moved);
+      next = intoContainer(next, a, url, "contributors-read", member.moved);
+      return intoContainer(next, a, url, "contributors-append", member.moved);
     });
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
@@ -1112,16 +1168,13 @@ export async function projectMemberRemove(
 ): Promise<CommandResult> {
   const target = checkedWebId(person);
   const { state, notInEffect } = await prepareProject(ctx, questions);
-  const { ids, unclear } = await individualMember(ctx, state, target);
-  const missing = [
-    ...notInEffect,
-    ...notInEffectOf(state),
-    ...unclearOf(unclear),
-  ];
+  const member = await individualMember(ctx, state, target);
+  const missing = [...notInEffect, ...notInEffectOf(state), ...member.unclear];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       let next = quads;
-      for (const f of memberFragments) next = outOfBlock(next, url, f, ids);
+      for (const f of memberFragments)
+        next = outOfBlock(next, url, f, member.gone);
       return next;
     });
     if (r.status === "not-in-effect")

@@ -2,14 +2,21 @@
 // "Project Pod and shared groups"), against the local Solid server. The
 // keychain is a test double, as CI has none.
 import { signInWith, type Keychain } from "@knowledge-pods/signin";
-import { expect, inject, test, vi } from "vitest";
+import { beforeAll, describe, expect, inject, test, vi } from "vitest";
+import {
+  memoryContainer,
+  newProjectPod,
+  publicWebWith,
+  type TestProject,
+} from "../../../test/project-pod.js";
 import type { TestAccount } from "../../../test/solid-server.js";
 import { run, type Deps } from "./program.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const base = inject("solidServerUrl");
-const { owner } = inject("solidAccounts");
+const { owner, reader } = inject("solidAccounts");
+const agents = inject("solidAgents");
 const configPath = "/home/julia/.config/knowledge-pods/config.json";
 
 export interface Harness {
@@ -24,7 +31,11 @@ export interface Harness {
 // (the owner commands read the keychain entry of the start value's WebID).
 export function harness(
   person: TestAccount,
-  options: { answers?: string[]; interactive?: false } = {},
+  options: {
+    answers?: string[];
+    interactive?: false;
+    fetch?: typeof fetch;
+  } = {},
 ): Harness {
   const files = new Map<string, string>([
     [
@@ -71,7 +82,7 @@ export function harness(
       },
       out: (text) => out.push(text),
       err: (text) => err.push(text),
-      fetch,
+      fetch: options.fetch ?? fetch,
       randomUUID: () => crypto.randomUUID(),
       readCredentials: () => null,
       writeCredentials: () => {},
@@ -137,4 +148,162 @@ test("kp project create with a server the password may not go to asks nothing", 
   expect(exit).toBe(2);
   expect(printed(h)).toMatchObject({ error: { code: "usage" } });
   expect(h.asked).toEqual([]);
+});
+
+describe("owners and members from the command line", () => {
+  let project: TestProject;
+  const web = publicWebWith([
+    [reader.webId, agents.reader?.webId ?? ""],
+    [owner.webId, agents.owner?.webId ?? ""],
+  ]);
+  beforeAll(async () => {
+    project = await newProjectPod(base, owner.webId);
+    await memoryContainer(project, "notes", {
+      owners: [owner.webId],
+      contributors: [owner.webId],
+    });
+  });
+
+  test("without a terminal, member add names the command with the agent to confirm, and writes nothing", async () => {
+    const h = harness(owner, { interactive: false, fetch: web });
+    const exit = await run(
+      [
+        "project",
+        "member",
+        "add",
+        reader.webId,
+        "--project",
+        project.root,
+        "--level",
+        "reader",
+        "--every-role",
+        "--json",
+      ],
+      h.deps,
+    );
+    expect(exit).toBe(2);
+    const { error } = printed(h) as {
+      error: { code: string; message: string; defaultAgent: string };
+    };
+    expect(error.code).toBe("decision-needed");
+    expect(error.defaultAgent).toBe(agents.reader?.webId);
+    expect(error.message).toContain(
+      `kp project member add '${reader.webId}' --project '${project.root}' --level 'reader' --every-role --confirm-default-agent '${agents.reader?.webId ?? ""}'`,
+    );
+
+    // The command it names adds her, without a question.
+    const again = harness(owner, { interactive: false, fetch: web });
+    expect(
+      await run(
+        [
+          "project",
+          "member",
+          "add",
+          reader.webId,
+          "--project",
+          project.root,
+          "--level",
+          "reader",
+          "--every-role",
+          "--confirm-default-agent",
+          agents.reader?.webId ?? "",
+          "--json",
+        ],
+        again.deps,
+      ),
+    ).toBe(0);
+    expect(printed(again)).toMatchObject({ status: "added", level: "reader" });
+    expect(again.asked).toEqual([]);
+
+    // kp project show lists her with her agent.
+    const shown = harness(owner, { fetch: web });
+    expect(
+      await run(["project", "show", "--project", project.root], shown.deps),
+    ).toBe(0);
+    expect(shown.out).toContain(
+      `  ${reader.webId} reader (agents: ${agents.reader?.webId ?? ""})`,
+    );
+    const removed = harness(owner, { fetch: web });
+    expect(
+      await run(
+        [
+          "project",
+          "member",
+          "remove",
+          reader.webId,
+          "--project",
+          project.root,
+        ],
+        removed.deps,
+      ),
+    ).toBe(0);
+  });
+
+  test("on a terminal, member add asks for every role and for the agent, and a no changes nothing", async () => {
+    const h = harness(owner, { answers: ["y", "n"], fetch: web });
+    const exit = await run(
+      [
+        "project",
+        "member",
+        "add",
+        reader.webId,
+        "--project",
+        project.root,
+        "--level",
+        "contributor",
+      ],
+      h.deps,
+    );
+    expect(exit).toBe(0);
+    expect(h.asked).toHaveLength(2);
+    expect(h.asked[1]).toContain(
+      "with this default agent into the Project Pod?",
+    );
+    expect(h.err.at(-1)).toBe("Nothing was changed.");
+    const shown = harness(owner, { fetch: web });
+    await run(
+      ["project", "show", "--project", project.root, "--json"],
+      shown.deps,
+    );
+    expect(printed(shown)).toMatchObject({ members: [] });
+  });
+
+  test("the last owner is refused, and a root out of form is refused before anything is asked", async () => {
+    const h = harness(owner, { fetch: web });
+    expect(
+      await run(
+        [
+          "project",
+          "owner",
+          "remove",
+          owner.webId,
+          "--project",
+          project.root,
+          "--json",
+        ],
+        h.deps,
+      ),
+    ).toBe(1);
+    expect(printed(h)).toMatchObject({ error: { code: "project-last-owner" } });
+    const bad = harness(owner, { fetch: web });
+    expect(
+      await run(
+        [
+          "project",
+          "owner",
+          "add",
+          reader.webId,
+          "--project",
+          project.root.slice(0, -1),
+          "--every-role",
+          "--json",
+        ],
+        bad.deps,
+      ),
+    ).toBe(2);
+    expect(printed(bad)).toMatchObject({
+      error: { code: "project-address-invalid" },
+    });
+    expect(bad.asked).toEqual([]);
+  });
 });

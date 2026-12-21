@@ -171,3 +171,31 @@ export async function memoryContainer(
   }
   return container;
 }
+
+/**
+ * The public web as the tests of a Project Pod need it: each person's
+ * profile names their default agent (specification 1.3, step 9, which
+ * the test setup leaves out), and each document in `documents`, by the
+ * IRI it describes, exists with that Turtle.
+ */
+export function publicWebWith(
+  defaultAgents: [person: string, agent: string][],
+  documents: Record<string, string> = {},
+): typeof fetch {
+  const doc = (iri: string) => iri.replace(/#.*$/, "");
+  return async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const made = Object.entries(documents).find(([iri]) => doc(iri) === url);
+    if (made !== undefined)
+      return new Response(made[1], {
+        headers: { "content-type": "text/turtle" },
+      });
+    const response = await fetch(input, init);
+    const named = defaultAgents.find(([person]) => doc(person) === url);
+    if (named === undefined || !response.ok) return response;
+    return new Response(
+      `${await response.text()}\n<${named[0]}> <https://knowledge-pods.example/vocab#defaultAgent> <${named[1]}>.\n`,
+      { headers: { "content-type": "text/turtle" } },
+    );
+  };
+}
