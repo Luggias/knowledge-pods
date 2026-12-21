@@ -195,7 +195,10 @@ ADR-0054.
    ACLs; report a shared topic missing from the list.
 4. Compare entered agents with profiles and role views; report agents
    that are gone or replaced, and the agents of a role view the person
-   withdrew. Removing them is preselected; the owner confirms.
+   withdrew. Removing them is preselected; the owner confirms. An
+   agent whose document is gone or names someone else is asked about
+   with keeping preselected, and a profile with more than one agent or
+   an agent server that does not answer is only reported (ADR-0084).
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 
