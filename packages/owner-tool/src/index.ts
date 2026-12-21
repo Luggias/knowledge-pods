@@ -20,3 +20,4 @@ export * from "./group-commands.js";
 export * from "./project-acl.js";
 export * from "./project-create.js";
 export * from "./project.js";
+export * from "./project-groups.js";

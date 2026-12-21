@@ -51,6 +51,8 @@ export interface ProjectContext {
   project: string;
   /** A report to the person; standard error on the command line. */
   report: (text: string) => void;
+  /** The root of the person's own Pod, where a group is not shared. */
+  ownPod?: string;
 }
 
 /**

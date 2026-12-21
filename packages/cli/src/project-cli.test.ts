@@ -307,3 +307,71 @@ describe("owners and members from the command line", () => {
     expect(bad.asked).toEqual([]);
   });
 });
+
+test("kp project group: add, a member, join, show, and back", async () => {
+  const project = await newProjectPod(base, owner.webId);
+  await memoryContainer(project, "notes", {
+    owners: [owner.webId],
+    contributors: [owner.webId],
+  });
+  const web = publicWebWith([[reader.webId, agents.reader?.webId ?? ""]]);
+  const kp = (args: string[]) => {
+    const h = harness(owner, { interactive: false, fetch: web });
+    return run([...args, "--project", project.root, "--json"], h.deps).then(
+      (exit) => ({ exit, result: printed(h) }),
+    );
+  };
+  const group = `${project.kp}groups/backend.ttl#group`;
+  expect(
+    await kp(["project", "group", "add", "backend", "--name", "Backend"]),
+  ).toMatchObject({
+    exit: 0,
+    result: { status: "added", iri: group },
+  });
+  expect(
+    await kp([
+      "project",
+      "group",
+      "member",
+      "add",
+      "backend",
+      reader.webId,
+      "--every-role",
+      "--confirm-default-agent",
+      agents.reader?.webId ?? "",
+    ]),
+  ).toMatchObject({ exit: 0, result: { status: "added" } });
+  expect(
+    await kp(["project", "group", "join", group, "--level", "contributor"]),
+  ).toMatchObject({ exit: 0, result: { level: "contributor", containers: 1 } });
+  expect(await kp(["project", "show"])).toMatchObject({
+    exit: 0,
+    result: {
+      groups: [
+        { id: "backend", level: "contributor", members: [reader.webId] },
+      ],
+    },
+  });
+  expect(
+    await kp(["project", "group", "join", group, "--level", "owner"]),
+  ).toMatchObject({
+    exit: 1,
+    result: { error: { code: "project-group-owner" } },
+  });
+  expect(
+    await kp(["project", "group", "level", group, "--level", "reader"]),
+  ).toMatchObject({ exit: 0 });
+  expect(
+    await kp(["project", "group", "member", "remove", "backend", reader.webId]),
+  ).toMatchObject({ exit: 0 });
+  expect(await kp(["project", "group", "remove", "backend"])).toMatchObject({
+    exit: 1,
+    result: { error: { code: "group-has-topics" } },
+  });
+  expect(await kp(["project", "group", "leave", group])).toMatchObject({
+    exit: 0,
+  });
+  expect(await kp(["project", "group", "remove", "backend"])).toMatchObject({
+    exit: 0,
+  });
+});

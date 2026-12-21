@@ -14,6 +14,13 @@ import {
   projectMemberRemove,
   projectOwnerAdd,
   projectOwnerRemove,
+  projectGroupAdd,
+  projectGroupJoin,
+  projectGroupLeave,
+  projectGroupLevel,
+  projectGroupMemberAdd,
+  projectGroupMemberRemove,
+  projectGroupRemove,
   projectRoot,
   projectShow,
   type CommandResult,
@@ -35,6 +42,8 @@ export interface ProjectCli {
   fetch: typeof fetch;
   /** The person's own WebID from the start values. */
   person: () => string;
+  /** The root of the person's own Pod from the start values. */
+  pod: () => string;
   /**
    * Standard input is a terminal. Without one, a command that needs a
    * decision asks nothing and exits 2 (specification 1.5).
@@ -126,6 +135,7 @@ function inProject(
       person: session.webId,
       project,
       report: cli.err,
+      ownPod: cli.pod(),
     }),
   );
 }
@@ -476,6 +486,162 @@ export function addProjectCommands(program: Command, cli: ProjectCli): void {
             projectMemberRemove(ctx, webid, questions(cli)),
           ),
           `${printable(webid)} is no individual member of the Project Pod any more.`,
+        ),
+      )(options),
+    );
+
+  const group = project
+    .command("group")
+    .description("The shared groups of a Project Pod");
+  group
+    .command("add")
+    .description("Create an empty group of the Project Pod")
+    .argument("<id>")
+    .requiredOption("--name <text>", "the group's name")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupAdd(ctx, id, String(o.name), questions(cli)),
+          ),
+          `Added the group ${id}; make it a member with kp project group join.`,
+        ),
+      )(options),
+    );
+  const groupMember = group
+    .command("member")
+    .description("The members of a group of the Project Pod");
+  groupMember
+    .command("add")
+    .description("Add a person to a group of the Project Pod")
+    .argument("<id>")
+    .argument("<webid>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .option("--every-role", "their WebID and default agent")
+    .option("--role <agent>", "one role agent (after the prototype)")
+    .option(
+      "--confirm-default-agent <webid>",
+      "the default agent you checked, without a terminal",
+    )
+    .option("--json", "print one JSON object")
+    .action((id: string, webid: string, options: Record<string, unknown>) =>
+      cli.action(async (o) => {
+        projectRoot(String(o.project));
+        const role = await chosenRole(cli, o);
+        const who = await confirmedPerson(
+          cli,
+          webid,
+          o,
+          `kp project group member add ${shellWord(id)} <webid> ${projectFlag(o)} --every-role`,
+        );
+        if (who === null) return notAdded(cli);
+        return printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupMemberAdd(ctx, id, who, role, questions(cli)),
+          ),
+          `${printable(who.person)} is in the group ${id}.`,
+        );
+      })(options),
+    );
+  groupMember
+    .command("remove")
+    .description("Take a person out of a group of the Project Pod")
+    .argument("<id>")
+    .argument("<webid>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .option("--json", "print one JSON object")
+    .action((id: string, webid: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupMemberRemove(ctx, id, webid, questions(cli)),
+          ),
+          `${printable(webid)} is no member of the group ${id} any more.`,
+        ),
+      )(options),
+    );
+  group
+    .command("join")
+    .description("Make a group of the Project Pod a member at a level")
+    .argument("<group-url>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .requiredOption("--level <level>", "contributor or reader")
+    .option("--json", "print one JSON object")
+    .action((groupUrl: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupJoin(
+              ctx,
+              groupUrl,
+              { level: String(o.level) },
+              questions(cli),
+            ),
+          ),
+          `The group is a ${String(o.level)} of the Project Pod.`,
+        ),
+      )(options),
+    );
+  group
+    .command("level")
+    .description("Change a group's level")
+    .argument("<group-url>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .requiredOption("--level <level>", "contributor or reader")
+    .option("--json", "print one JSON object")
+    .action((groupUrl: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupLevel(
+              ctx,
+              groupUrl,
+              { level: String(o.level) },
+              questions(cli),
+            ),
+          ),
+          `The group is a ${String(o.level)} of the Project Pod.`,
+        ),
+      )(options),
+    );
+  group
+    .command("leave")
+    .description("Take a group's blocks out of every memory container")
+    .argument("<group-url>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .option("--json", "print one JSON object")
+    .action((groupUrl: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupLeave(ctx, groupUrl, questions(cli)),
+          ),
+          "The group is no member of the Project Pod any more.",
+        ),
+      )(options),
+    );
+  group
+    .command("remove")
+    .description("Delete a group of the Project Pod that is no member")
+    .argument("<id>")
+    .requiredOption("--project <url>", "the root of the Project Pod")
+    .option("--json", "print one JSON object")
+    .action((id: string, options: Record<string, unknown>) =>
+      cli.action(async (o) =>
+        printed(
+          cli,
+          await inProject(cli, o, (ctx) =>
+            projectGroupRemove(ctx, id, questions(cli)),
+          ),
+          `Deleted the group ${id}.`,
         ),
       )(options),
     );
