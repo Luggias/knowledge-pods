@@ -22,7 +22,15 @@ import {
 } from "./commands.js";
 import { addContact, readAddressBook } from "./contacts.js";
 import { syncCommand } from "./group-commands.js";
-import { aclOf, replaceDefaultAgent, shareCancel } from "./group-share.js";
+import {
+  aclOf,
+  addGroup,
+  memberAdd,
+  replaceDefaultAgent,
+  shareAddGroup,
+  shareCancel,
+} from "./group-share.js";
+import { editTopicAcl } from "./topic-acl.js";
 import { writeGrantDirectory } from "./grants.js";
 import { setUpPod } from "./pod-setup.js";
 import { addTopic } from "./topics.js";
@@ -988,4 +996,88 @@ test("kp sync reports a profile that names two default agents, and asks nothing"
     "dana's profile names more than one default agent, or one whose address is not accepted; dana gets nothing new until it names one.",
   );
   expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
+
+// ------------------------------------- from the final review of this branch
+
+test("kp sync reports a profile that names another agent whose document does not name the contact, and asks nothing", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const id = new URL(dana.person).pathname.split("/")[1];
+  // The profile names `old`, which has no document: the agent the
+  // address book names is fine.
+  documents.set(
+    `/${id}/profile/card`,
+    `<#me> a <http://xmlns.com/foaf/0.1/Person> ; <https://knowledge-pods.example/vocab#defaultAgent> <${dana.old}> .`,
+  );
+  const asked: string[] = [];
+
+  const { reports } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("remove");
+  });
+  expect(asked).not.toContain("dana");
+  expect(reports).toContain(
+    "dana's profile names another default agent, whose agent document does not name dana; it gets nothing until that is put right.",
+  );
+  expect(reports).not.toContain("no longer acts for dana");
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
+
+test("kp sync does not report a replacement as unfinished where the ACL no longer grants the contact", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic: "food" });
+  if ("status" in acl || acl.own === null) throw new Error("no ACL");
+  expect(
+    await editTopicAcl(
+      sessions.owner.fetch,
+      `${kp}memory/food/`,
+      { owner, add: [], remove: [dana.person, dana.agent] },
+      { basedOn: { etag: acl.own.etag } },
+    ),
+  ).toMatchObject({ status: "written" });
+
+  const { reports } = await sync(kp);
+  expect(reports).not.toContain("replacement-unfinished");
+});
+
+test("kp sync carries a stopped change of a default agent into an addition not in effect", async () => {
+  const kp = await appFolder();
+  await item(kp, "work", "A plan.");
+  expect(
+    await addGroup(sessions.owner.fetch, { kp, group: "team", name: "Team" }),
+  ).toMatchObject({ status: "added" });
+  expect(
+    await shareAddGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      topic: "work",
+      group: "team",
+      checkProfile: () => Promise.resolve("ok" as const),
+      decide: (items) =>
+        Promise.resolve(
+          Object.fromEntries(items.map((i) => [i.identifier, "release"])),
+        ),
+    }),
+  ).toMatchObject({ status: "shared" });
+  await memberAdd(
+    stoppingAt(sessions.owner.fetch, nth("PUT", "memory/work/.acl")()),
+    { kp, owner, group: "team", ...bob },
+  );
+  await danaReadsFood(kp, true);
+
+  const reports: string[] = [];
+  const error = await syncCommand({
+    fetch: stoppingAt(sessions.owner.fetch, nth("PUT", "memory/food/.acl")()),
+    owner,
+    kp,
+    report: (text) => reports.push(text),
+    askDefaultAgent: (handle) =>
+      Promise.resolve(handle === "dana" ? "replace" : "later"),
+  }).catch((e: unknown) => e);
+  expect(error).toMatchObject({
+    code: "addition-unfinished",
+    extra: { agentsNotInEffect: ["dana"] },
+  });
 });

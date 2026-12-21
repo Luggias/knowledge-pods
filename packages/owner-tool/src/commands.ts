@@ -64,6 +64,7 @@ import {
   aclOf,
   compareGroups,
   readProfileCheck,
+  stillToGrant,
   type GroupRunDone,
   type ProfileCheck,
 } from "./group-share.js";
@@ -352,7 +353,7 @@ async function replacementUnfinished(
       owner: ctx.owner,
       topic: g.topic,
     });
-    if (!("status" in acl) && !acl.others.includes(agent)) return true;
+    if (!("status" in acl) && stillToGrant(acl, person, agent)) return true;
   }
   return false;
 }
@@ -1083,6 +1084,9 @@ export async function groupRun(
       person: a.person,
       topics: a.topics,
     })),
+    // A change of a default agent the owner answered in this run that
+    // is not in effect is not lost with the exit 2.
+    ...(agentsNotInEffect.length > 0 ? { agentsNotInEffect } : {}),
   });
 }
 
@@ -1169,6 +1173,18 @@ async function compareProfiles(
     if (profile.status === "default-agent-unclear") {
       ctx.report(
         `${handle}'s profile names more than one default agent, or one whose address is not accepted; ${handle} gets nothing new until it names one.`,
+      );
+      continue;
+    }
+    // Another agent than the address book's, whose document does not name
+    // the contact: nothing to confirm, and the old agent is not the one
+    // in question (`kp contact add` refuses it as well).
+    if (
+      profile.status === "agent-not-theirs" &&
+      profile.agent !== contact.defaultAgent
+    ) {
+      ctx.report(
+        `${handle}'s profile names another default agent, whose agent document does not name ${handle}; it gets nothing until that is put right.`,
       );
       continue;
     }

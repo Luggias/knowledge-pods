@@ -79,6 +79,23 @@ export type ProfileCheck = (
   confirmed: string | null,
 ) => Promise<"ok" | "default-agent-changed" | "contact-profile-unreadable">;
 
+/**
+ * Whether step 3 of a replacement still grants `agent` in this ACL: one
+ * of its own that grants the contact's WebID and not the agent. A topic
+ * step 3 skips is never a replacement not finished (specification 1.5).
+ */
+export function stillToGrant(
+  acl: { own: unknown; readers: string[] },
+  person: string,
+  agent: string,
+): boolean {
+  return (
+    acl.own !== null &&
+    acl.readers.includes(person) &&
+    !acl.readers.includes(agent)
+  );
+}
+
 /** Reads the profile with a fetch without sign-in (specification 1.3). */
 export const profileCheckWith =
   (publicFetch: typeof fetch): ProfileCheck =>
@@ -1567,7 +1584,7 @@ export async function completeAgentChange(
           continue;
         }
         if (acl.own === null || !acl.readers.includes(person)) continue;
-        if (!acl.readers.includes(agent)) {
+        if (stillToGrant(acl, person, agent)) {
           const written = await editTopicAcl(
             fetchFn,
             topicFolder(kp, g.topic),
@@ -1990,7 +2007,7 @@ export async function compareGroups(
       let unfinished = !g.agents.includes(agent);
       if (!unfinished) {
         const acl = await aclOf(fetchFn, { ...where, topic: g.topic });
-        unfinished = !("status" in acl) && !acl.others.includes(agent);
+        unfinished = !("status" in acl) && stillToGrant(acl, g.person, agent);
       }
       if (unfinished)
         done.stops.push({
