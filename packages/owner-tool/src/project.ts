@@ -433,10 +433,13 @@ function memberWebIds(state: ProjectState): Set<string> {
  * A person's agents in the member blocks, checked both ways as for a
  * contact (specification 1.3): `tied` are named by the person's profile
  * as default agent and name the person back in their agent document;
- * `loose` are tied one way only, which the member or someone else could
- * have written alone, so they leave with the person but are never moved
- * to a level or kept; `unclear` have a document that cannot be read and
- * are not named by the profile, so it is not known whose they are.
+ * `loose` name the person in their agent document only, which the
+ * member could have written alone, so they leave with the person but are
+ * never moved to a level or kept; `unclear` have a document that cannot
+ * be read, or are named by the profile only, so it is not known whose
+ * they are and they stay where they are. A WebID is never taken out
+ * because the person's profile names it: a profile could name anyone,
+ * another member's own WebID among them.
  */
 async function agentsOf(
   ctx: ProjectContext,
@@ -454,8 +457,8 @@ async function agentsOf(
     const claims = doc.actsFor.length === 1 && doc.actsFor[0] === person;
     const named = profile.defaultAgents.includes(w);
     if (claims && named) tied.push(w);
-    else if (claims || named || doc.actsFor.includes(person)) loose.push(w);
-    else if (!doc.readable) unclear.push(w);
+    else if (doc.actsFor.includes(person)) loose.push(w);
+    else if (!doc.readable || named) unclear.push(w);
   }
   return { tied, loose, unclear };
 }
@@ -463,7 +466,7 @@ async function agentsOf(
 const looseOf = (person: string, loose: string[]) =>
   loose.map(
     (w) =>
-      `${printable(w)} is tied to ${printable(person)} one way only (by its agent document or by the profile, not both): it was taken out and given no level`,
+      `${printable(w)} names ${printable(person)} in its agent document, but their profile does not name it back: it was taken out and given no level`,
   );
 
 // The blocks of a group in one container: by `rdfs:seeAlso`, never by
@@ -969,6 +972,7 @@ export async function projectOwnerRemove(
   );
   missing.push(...unclearOf(unclear));
   if (keepAs !== undefined) missing.push(...looseOf(target, loose));
+  else for (const line of looseOf(target, loose)) ctx.report(line);
   const kept = [target, ...tied];
   const gone = [...kept, ...loose];
   for (const f of state.folders)
@@ -1117,7 +1121,7 @@ async function individualMember(
 const unclearOf = (unclear: string[]) =>
   unclear.map(
     (w) =>
-      `the document of ${printable(w)} cannot be read, so it is not known whether it is their agent; it was left in place`,
+      `it is not known whether ${printable(w)} is their agent (its document cannot be read, or only their profile names it); it was left in place`,
   );
 
 /** `kp project member level`: moves the member's WebIDs, one write per container. */
@@ -1170,6 +1174,7 @@ export async function projectMemberRemove(
   const { state, notInEffect } = await prepareProject(ctx, questions);
   const member = await individualMember(ctx, state, target);
   const missing = [...notInEffect, ...notInEffectOf(state), ...member.unclear];
+  for (const line of member.loose) ctx.report(line);
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       let next = quads;

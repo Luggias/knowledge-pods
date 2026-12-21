@@ -239,7 +239,7 @@ describe("a contributor and a reader in a memory container", () => {
       level: "contributor",
     });
     expect(raised.exit).toBe(3);
-    expect(JSON.stringify(raised.result)).toContain("one way only");
+    expect(JSON.stringify(raised.result)).toContain("does not name it back");
     expect(
       await block(sessions.owner.fetch, notes, "contributors-append"),
     ).toEqual([accounts.owner.webId, amelia.person, lukasAgent].sort());
@@ -248,6 +248,44 @@ describe("a contributor and a reader in a memory container", () => {
     expect(
       await block(sessions.owner.fetch, notes, "contributors-read"),
     ).toEqual([accounts.owner.webId, lukasAgent].sort());
+  });
+
+  test("a WebID that only the person's profile names stays where it is", async () => {
+    const owner = ctx(project);
+    const kim = accounts.member.webId;
+    const kimAgent = "https://agents.example/kim#id";
+    // Amelia's profile names Kim's own WebID as her default agent.
+    const web = publicWebWith(
+      [
+        [amelia.person, kim],
+        [kim, kimAgent],
+      ],
+      {
+        [kimAgent]: `<${kimAgent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${kim}>.`,
+      },
+    );
+    const withWeb = { ...owner, publicFetch: web };
+    await projectMemberAdd(
+      withWeb,
+      { person: kim, agent: kimAgent },
+      { level: "reader", everyRole: true },
+    );
+    await projectMemberAdd(withWeb, amelia, {
+      level: "reader",
+      everyRole: true,
+    });
+    const removed = await projectMemberRemove(withWeb, amelia.person);
+    expect(removed.exit).toBe(3);
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual(
+      [kim, kimAgent].sort(),
+    );
+    // Kim stays, and it is said that Amelia's profile names her; her real
+    // agent names her in its document, so it left with her.
+    expect(JSON.stringify(removed.result)).toContain(
+      "only their profile names it",
+    );
+    await projectMemberRemove(withWeb, kim);
+    expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
   });
 
   test("an owner or a member at another level is refused a second level", async () => {
