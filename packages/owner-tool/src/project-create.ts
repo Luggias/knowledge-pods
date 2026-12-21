@@ -72,7 +72,7 @@ export type ProjectCreateResult =
   | { status: "project-name-taken" }
   /** The account holds a Pod of that name but no WebID in it. */
   | { status: "project-pod-unclear" }
-  /** The Pod's WebID is the creator's own: their personal Pod. */
+  /** The account holds the creator's own WebID: their personal one. */
   | { status: "project-pod-own" }
   | { status: "account-foreign-address" }
   | { status: "account-failed"; httpStatus: number }
@@ -81,7 +81,13 @@ export type ProjectCreateResult =
    * A resource of the Pod could not be created or written as it should;
    * `address` names it. Running the command again goes on from there.
    */
-  | { status: "incomplete"; address: string; reason: string };
+  | {
+      status: "incomplete";
+      address: string;
+      reason: string;
+      /** The address is that of setup credentials left behind. */
+      credentials?: true;
+    };
 
 function accountResult(failure: AccountFailure): ProjectCreateResult {
   switch (failure.status) {
@@ -160,6 +166,11 @@ async function withAccount(
   creator: string,
   account: Account,
 ): Promise<ProjectCreateResult> {
+  // A Project Pod has an account of its own (ADR-0081): an account
+  // that holds the creator's own WebID is their personal one.
+  const ids = await listWebIds(options.fetch, account);
+  if (ids.status !== "ok") return accountResult(ids);
+  if (ids.webIds.includes(creator)) return { status: "project-pod-own" };
   const pods = await listPods(options.fetch, account);
   if (pods.status !== "ok") return accountResult(pods);
   let root = pods.pods.find((p) => isPodNamed(p, server, options.name));
@@ -172,16 +183,11 @@ async function withAccount(
     root = made.pod;
     podWebId = made.webId;
   } else {
-    const ids = await listWebIds(options.fetch, account);
-    if (ids.status !== "ok") return accountResult(ids);
     const inPod = ids.webIds.filter((w) => w.startsWith(root ?? ""));
     if (inPod.length !== 1 || inPod[0] === undefined)
       return { status: "project-pod-unclear" };
     podWebId = inPod[0];
   }
-  // A Project Pod has an account of its own (ADR-0081); the creator's
-  // personal Pod never becomes one, nor gets #owners in its root ACL.
-  if (podWebId === creator) return { status: "project-pod-own" };
   // The Pod lies on the server named, or nothing is sent to it.
   if (!isPodNamed(root, server, options.name))
     return { status: "account-foreign-address" };
@@ -228,6 +234,7 @@ async function withAccount(
       status: "incomplete",
       address: made.credentials.resource,
       reason: deleted.status,
+      credentials: true,
     };
   if (setUp.status !== "created") return setUp;
   return { status: "created", root, webId: podWebId };

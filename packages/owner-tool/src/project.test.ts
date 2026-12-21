@@ -233,6 +233,8 @@ describe("a contributor and a reader in a memory container", () => {
     // Whose it is, is not known: it is listed on its own, so the owner
     // sees every WebID that holds a level.
     expect((await projectShow(shown)).result).toMatchObject({
+      // The owner's agent, a contributor, is shown with the owner.
+      ownerAgents: [{ person: accounts.owner.webId, agents: [lukasAgent] }],
       members: [
         { person: amelia.person, level: "reader", agents: [] },
         { person: strayAgent, level: "reader", agents: [] },

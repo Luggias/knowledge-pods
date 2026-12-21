@@ -433,10 +433,10 @@ creates another.
   the root, also after a stop in step 4; the next run deletes them as
   above.
 - **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): a Pod whose WebID is the creator's own, as
-  when someone types their personal account and Pod, is refused with
-  `project-pod-own` before anything is written (ADR-0081: a Project Pod
-  has an account of its own).
+  maintainer confirms it): an account that holds the creator's own
+  WebID, as when someone types their personal email and password, is
+  refused with `project-pod-own` before a Pod is made or anything is
+  written (ADR-0081: a Project Pod has an account of its own).
 
 - **Not verified:** that the hosted server of ADR-0021 lets an account
   be created through its account interface (#70); locally Community
@@ -508,7 +508,8 @@ command itself.
   or kept with the person is named in a report line.
 - **Assumption** (proposed by an agent after the agent review; a
   maintainer confirms it): `kp project show` lists every WebID that
-  holds a level, besides the owners' own, either with the person it is
+  holds a level, besides the owners' own (an owner's agents with the
+  owner), either with the person it is
   tied to both ways or, when that is not known or the person holds no
   level, as an individual member with a report line; `member remove`
   with its WebID takes it out.
@@ -920,7 +921,7 @@ Open points of this part:
 | `project-group-owner` | A group was to be made an owner |
 | `project-name-taken` | `kp project create`: another account on the server holds a Pod of that name |
 | `project-pod-unclear` | `kp project create`: the account holds a Pod of that name, but no single WebID in it |
-| `project-pod-own` | `kp project create`: the Pod's WebID is the creator's own |
+| `project-pod-own` | `kp project create`: the account holds the creator's own WebID |
 | `project-member-exists` | The person is an owner, or a member at another level; or the group is a member at another level |
 | `project-member-owner` | `member level` or `member remove` for an owner |
 | `project-member-unknown` | The person or group holds no such level, or is no member of the group |

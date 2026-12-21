@@ -85,7 +85,7 @@ function createError(
     case "project-pod-own":
       return new CommandError(
         "project-pod-own",
-        "That Pod's WebID is your own: a Project Pod has an account of its own (ADR-0081). Create a new account for it; nothing was changed.",
+        "This account holds your own WebID, so it is your personal account: a Project Pod has an account of its own (ADR-0081). Use a new email for it; nothing was changed.",
       );
     case "account-foreign-address":
       return new CommandError(
@@ -247,6 +247,7 @@ async function showCommand(
   if (options.json === true) return done;
   const shown = done.result as {
     owners: string[];
+    ownerAgents: { person: string; agents: string[] }[];
     members: { person: string; level: string | null; agents: string[] }[];
     groups: {
       id: string;
@@ -257,7 +258,10 @@ async function showCommand(
     containers: string[];
   };
   cli.out("Owners:");
-  for (const o of shown.owners) cli.out(`  ${printable(o)}`);
+  for (const o of shown.ownerAgents)
+    cli.out(
+      `  ${printable(o.person)}${o.agents.length === 0 ? "" : ` (agents: ${o.agents.map(printable).join(", ")})`}`,
+    );
   cli.out("Members:");
   if (shown.members.length === 0) cli.out("  (none)");
   for (const m of shown.members)
@@ -312,7 +316,9 @@ async function createCommand(
   if (result.status === "incomplete") {
     // Not in effect everywhere yet (specification 1.5, global rules).
     cli.err(
-      `${result.address} could not be set up (${result.reason}). Run kp project create again with the same email and password; it goes on from there.`,
+      result.credentials === true
+        ? `The setup credentials ${result.address}, which let anyone holding them act as the Project Pod, could not be deleted (${result.reason}). Run kp project create again with the same email and password; it deletes them first.`
+        : `${result.address} could not be set up (${result.reason}). Run kp project create again with the same email and password; it goes on from there.`,
     );
     return {
       result: {

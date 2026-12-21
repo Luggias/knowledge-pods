@@ -263,6 +263,21 @@ describe("kp project create", () => {
     expect(await setupSets(given)).toEqual([]);
   });
 
+  test("a new Pod in an account that holds the creator's WebID is refused", async () => {
+    const given = fresh();
+    const first = await createProjectPod(options(given));
+    if (first.status !== "created") throw new Error(first.status);
+    const other = `${given.name}-b`;
+    const own = await createProjectPod(
+      options({ ...given, name: other }, { creator: first.webId }),
+    );
+    expect(own).toEqual({ status: "project-pod-own" });
+    // No Pod of that name was made.
+    expect((await fetch(first.root.replace(given.name, other))).status).toBe(
+      404,
+    );
+  });
+
   test("a creator that is no WebID is refused before anything is sent", async () => {
     let sent = false;
     const result = createProjectPod(

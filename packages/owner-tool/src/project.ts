@@ -844,6 +844,11 @@ export async function projectShow(
     {
       project: state.root,
       owners: state.owners,
+      // The agents of owners, which hold contributor rights, are shown.
+      ownerAgents: state.owners.map((person) => ({
+        person,
+        agents: (people.get(person)?.agents ?? []).sort(),
+      })),
       members: individual,
       groups,
       containers: state.containers.map((a) => a.resource),
