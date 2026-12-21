@@ -98,6 +98,12 @@ function answersFromTerminal(): boolean {
   }
 }
 
+// Whether the input of the answers ended: the terminal itself after a
+// text given as `-`, otherwise standard input.
+function inputEnded(): boolean {
+  return (inputRead ? opened.terminal : process.stdin)?.readableEnded === true;
+}
+
 function ask(question: string, hidden: boolean): Promise<string> {
   if (inputRead) {
     if (!answersFromTerminal() || opened.terminal === undefined)
@@ -144,6 +150,7 @@ process.exitCode = await run(process.argv.slice(2), {
   signInAgent: signIn,
   readInput,
   answersFromTerminal,
+  inputEnded,
   openUrl,
   editText,
   untilStopped: () =>

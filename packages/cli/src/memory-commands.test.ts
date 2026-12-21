@@ -29,6 +29,8 @@ async function kp(
     interactive?: boolean;
     /** Whether the terminal itself takes answers after a piped text. */
     terminal?: boolean;
+    /** The input ends with the answer of this number (1 for the first). */
+    endsWith?: number;
     input?: string;
     /** An answer that never comes, as a person who walked away. */
     hang?: true;
@@ -69,6 +71,8 @@ async function kp(
     signInAgent: () => Promise.reject(new Error("not signed in here")),
     readInput: () => Promise.resolve(options.input ?? ""),
     answersFromTerminal: () => options.terminal === true,
+    inputEnded: () =>
+      options.endsWith !== undefined && asked.length >= options.endsWith,
     memoryTransport: (agent) => {
       agents.push(agent);
       return memory.transport();
@@ -140,6 +144,19 @@ test("kp remember with the text as an argument warns that it may be in the shell
   expect(r.code).toBe(0);
   expect(memory.calls[0]?.args).toEqual({ content: "Deploys run at 02:00." });
   expect(r.err.join("\n")).toContain("may be in the shell history");
+});
+
+test("an answer typed and ended with Ctrl-D, without Enter, ends the question at once: every item waits", async () => {
+  const memory = memoryCallsServer();
+  // Ctrl-D after "1" hands the "1" on as a line and ends the input.
+  const r = await kp(["remember", "x"], memory, {
+    answers: ["1"],
+    endsWith: 1,
+  });
+
+  expect(r.code).toBe(0);
+  expect(r.asked).toHaveLength(1);
+  expect(memory.answers).toEqual([{ action: "cancel" }]);
 });
 
 test("an end of standard input after an item was answered leaves that item waiting too", async () => {

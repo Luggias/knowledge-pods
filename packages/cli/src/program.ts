@@ -159,6 +159,11 @@ export interface Deps {
    */
   answersFromTerminal?: () => boolean;
   /**
+   * Whether the input the answers come from has ended (Ctrl-D), also
+   * when it handed on a last answer typed without Enter.
+   */
+  inputEnded?: () => boolean;
+  /**
    * The memory server of the memory commands, as the agent named; by
    * default its executable, as `kp app` starts it.
    */
@@ -1737,6 +1742,9 @@ async function askOnTerminal(
       `  ${choices.map((c, i) => `${(i + 1).toString()}) ${printable(c)}`).join("  ")}`,
     );
     for (;;) {
+      // An ended input breaks the question off, also right after it
+      // handed on an answer: no item takes an answer then.
+      if (deps.inputEnded?.() === true) return { action: "cancel" };
       let typed: string | null;
       try {
         typed = await Promise.race([
@@ -1749,7 +1757,8 @@ async function askOnTerminal(
       } catch {
         return { action: "cancel" };
       }
-      if (typed === null) return { action: "cancel" };
+      if (typed === null || deps.inputEnded?.() === true)
+        return { action: "cancel" };
       const answer = typed.trim();
       if (answer === "") break;
       const chosen = /^\d+$/.test(answer)
