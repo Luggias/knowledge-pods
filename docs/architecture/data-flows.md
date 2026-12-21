@@ -197,8 +197,10 @@ ADR-0054.
    that are gone or replaced, and the agents of a role view the person
    withdrew. Removing them is preselected; the owner confirms. An
    agent whose document is gone or names someone else is asked about
-   with keeping preselected, and a profile with more than one agent or
-   an agent server that does not answer is only reported (ADR-0084).
+   with keeping preselected; a profile with more than one agent, a
+   profile naming another agent whose document does not name the
+   contact, and an agent server that does not answer are only reported
+   (ADR-0084).
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 
