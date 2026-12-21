@@ -82,6 +82,11 @@ function createError(
         "project-pod-unclear",
         "The account holds a Pod of that name, but no single WebID in it; nothing was changed.",
       );
+    case "project-pod-own":
+      return new CommandError(
+        "project-pod-own",
+        "That Pod's WebID is your own: a Project Pod has an account of its own (ADR-0081). Create a new account for it; nothing was changed.",
+      );
     case "account-foreign-address":
       return new CommandError(
         "account-foreign-address",

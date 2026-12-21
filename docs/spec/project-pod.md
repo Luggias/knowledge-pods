@@ -430,7 +430,13 @@ creates another.
 - **Assumption** (proposed by an agent after the agent review; a
   maintainer confirms it): when the delete of step 5 fails, the command
   names the credentials and exits 3 (`incomplete`) instead of printing
-  the root; the next run deletes them as above.
+  the root, also after a stop in step 4; the next run deletes them as
+  above.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): a Pod whose WebID is the creator's own, as
+  when someone types their personal account and Pod, is refused with
+  `project-pod-own` before anything is written (ADR-0081: a Project Pod
+  has an account of its own).
 
 - **Not verified:** that the hosted server of ADR-0021 lets an account
   be created through its account interface (#70); locally Community
@@ -496,7 +502,10 @@ command itself.
   person without trusting a document the member controls (#289, point
   17). Until then a member who rewrites their agent's document before
   an owner removes them, lowers their level or removes them as owner
-  keeps that agent at its old level in the memory containers.
+  keeps that agent at its old level in the memory containers; and two
+  members whose profile and document name each other move together, so
+  a member's own WebID can rise with another's level. Every WebID moved
+  or kept with the person is named in a report line.
 - **Assumption** (proposed by an agent after the agent review; a
   maintainer confirms it): `kp project show` lists every WebID that
   holds a level, besides the owners' own, either with the person it is
@@ -554,6 +563,14 @@ changes nothing else. A `412` comes when both authors keep their
 `acl:Control`, as when two owners remove the same third owner at once;
 the owner tool then reads the root ACL again, finds the WebID gone, and
 writes the other ACLs again, which changes nothing.
+
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): an owner may remove themselves while another
+  owner stays. Reading an ACL needs `acl:Control`, so after each write
+  that took them out of every block giving them `acl:Control`, the read
+  back of step 3 is refused; the owner tool takes that refusal (`401`
+  or `403`) as the write in effect, and only then, and goes on with the
+  next ACL.
 
 - **Limit** (ADR-0079): a removal that stops after step 2 leaves the
   removed owner with `acl:Control` on the containers not yet rewritten.
@@ -641,7 +658,11 @@ order:
      again before it is written (ADR-0042); yes writes the missing
      blocks, no takes the person out of the group document and every
      block of the group, as specification 1.5 does for a personal group
-     ("Removing a member");
+     ("Removing a member"). **Assumption** (proposed by an agent; a
+     maintainer confirms it): without a terminal the command exits 2
+     before it changes anything and names the two commands that
+     complete the addition or take the person out; `group member add`
+     and `group member remove` for that person do not ask;
    - in a group of an organisation Pod: shown as an addition not in
      effect, and written into the group's blocks only after an owner of
      the Project Pod says yes, one addition at a time (ADR-0079 Q7).
@@ -899,6 +920,7 @@ Open points of this part:
 | `project-group-owner` | A group was to be made an owner |
 | `project-name-taken` | `kp project create`: another account on the server holds a Pod of that name |
 | `project-pod-unclear` | `kp project create`: the account holds a Pod of that name, but no single WebID in it |
+| `project-pod-own` | `kp project create`: the Pod's WebID is the creator's own |
 | `project-member-exists` | The person is an owner, or a member at another level; or the group is a member at another level |
 | `project-member-owner` | `member level` or `member remove` for an owner |
 | `project-member-unknown` | The person or group holds no such level, or is no member of the group |

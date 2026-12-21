@@ -248,6 +248,21 @@ describe("kp project create", () => {
     expect(result).toEqual({ status: "project-name-taken" });
   });
 
+  test("a Pod whose WebID is the creator's own is refused", async () => {
+    // An account and Pod, then run again by the WebID of that very Pod,
+    // as when someone types their personal account and Pod.
+    const given = fresh();
+    const first = await createProjectPod(options(given));
+    if (first.status !== "created") throw new Error(first.status);
+    const before = await readAcls(first.root);
+    const own = await createProjectPod(
+      options(given, { creator: first.webId }),
+    );
+    expect(own).toEqual({ status: "project-pod-own" });
+    expect(await readAcls(first.root)).toEqual(before);
+    expect(await setupSets(given)).toEqual([]);
+  });
+
   test("a creator that is no WebID is refused before anything is sent", async () => {
     let sent = false;
     const result = createProjectPod(

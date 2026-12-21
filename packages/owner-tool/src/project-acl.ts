@@ -106,6 +106,7 @@ export async function writeAcl(
   aclUrl: string,
   quads: Quad[],
   basedOn: "none" | { etag: string },
+  options: { losesControl?: boolean } = {},
 ): Promise<AclWrite> {
   const turtle = await aclTurtle(aclUrl, quads);
   if (basedOn !== "none") {
@@ -132,6 +133,14 @@ export async function writeAcl(
     return { status: "not-confirmed" };
   if (written.status !== "written") return written;
   const back = await read(fetchFn, aclUrl, { accept: turtleType });
+  // A write that took the writer out of every block giving them
+  // acl:Control was stored (2xx), and reading an ACL needs acl:Control:
+  // the refusal is the change in effect, not a failure.
+  if (
+    options.losesControl === true &&
+    (back.status === "forbidden" || back.status === "unauthorized")
+  )
+    return { status: "written" };
   if (back.status !== "ok" || !back.contentType.includes(turtleType))
     return { status: "not-confirmed" };
   const found = canonical(back.body, aclUrl);
@@ -181,6 +190,20 @@ export function blockQuads(aclUrl: string, spec: BlockSpec): Quad[] {
 /** The subject of a block found by its fragment. */
 export const blockSubject = (aclUrl: string, fragment: string) =>
   `${aclUrl}#${fragment}`;
+
+/** The WebIDs a block with `acl:Control` names. */
+export function controllers(quads: Quad[]): string[] {
+  const control = new Set(
+    quads
+      .filter(
+        (q) =>
+          q.predicate.value === `${aclTerms.acl}mode` &&
+          q.object.value === `${aclTerms.acl}Control`,
+      )
+      .map((q) => q.subject.value),
+  );
+  return [...control].flatMap((s) => agentsIn(quads, s));
+}
 
 /** The agents a block names (`acl:agent`), in the order they stand. */
 export function agentsIn(quads: Quad[], subject: string): string[] {

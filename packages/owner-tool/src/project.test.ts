@@ -23,6 +23,7 @@ import {
 } from "../../../test/project-pod.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { CommandError } from "./commands.js";
+import { projectGroupAdd } from "./project-groups.js";
 import {
   projectMemberAdd,
   projectMemberLevel,
@@ -320,6 +321,62 @@ describe("a contributor and a reader in a memory container", () => {
     expect(shown.reports.join("\n")).toContain("holds no level of their own");
     await projectMemberRemove(owner, amelia.agent);
     expect(await block(sessions.owner.fetch, notes, "readers")).toEqual([]);
+  });
+
+  test("a WebID only in #contributors-read can be taken out", async () => {
+    // A hand-edited ACL names a WebID in the read block of contributors
+    // only: show lists it, so member remove must reach it.
+    const stray = accounts.member.webId;
+    const aclUrl = `${notes}.acl`;
+    const got = await sessions.owner.fetch(aclUrl, {
+      headers: { accept: "text/turtle" },
+    });
+    const put = await sessions.owner.fetch(aclUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "text/turtle",
+        "if-match": got.headers.get("etag") ?? "",
+      },
+      body: `${await got.text()}\n<#contributors-read> <${aclNs}agent> <${stray}>.\n`,
+    });
+    expect(put.ok).toBe(true);
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-read"),
+    ).toContain(stray);
+    expect((await projectMemberRemove(ctx(project), stray)).exit).toBe(0);
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-read"),
+    ).not.toContain(stray);
+  });
+
+  test("an owner who removes themselves leaves every ACL", async () => {
+    const own = await newProjectPod(base, accounts.owner.webId);
+    const plans = await memoryContainer(own, "plans", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+    await projectGroupAdd(ctx(own), "team", "Team");
+    await projectOwnerAdd(ctx(own), amelia, { everyRole: true });
+    // Once out of the root ACL, the owner cannot read back what they
+    // wrote; the removal goes on all the same.
+    const left = await projectOwnerRemove(ctx(own), accounts.owner.webId, {});
+    expect(left).toMatchObject({ exit: 0, result: { status: "removed" } });
+    const other = sessions.reader.fetch;
+    for (const resource of [
+      own.root,
+      own.kp,
+      `${own.kp}memory/`,
+      `${own.kp}groups/`,
+      plans,
+    ])
+      expect(await block(other, resource, "owners")).toEqual([amelia.person]);
+    expect(await block(other, plans, "contributors-append")).toEqual(
+      [amelia.person, amelia.agent].sort(),
+    );
+    expect(
+      await block(other, `${own.kp}groups/team.ttl`, "pod-owners"),
+    ).toEqual([amelia.person]);
+    expect(await block(other, plans, "readers")).toEqual([]);
   });
 
   test("an owner named twice in #owners is still the last owner", async () => {

@@ -72,6 +72,8 @@ export type ProjectCreateResult =
   | { status: "project-name-taken" }
   /** The account holds a Pod of that name but no WebID in it. */
   | { status: "project-pod-unclear" }
+  /** The Pod's WebID is the creator's own: their personal Pod. */
+  | { status: "project-pod-own" }
   | { status: "account-foreign-address" }
   | { status: "account-failed"; httpStatus: number }
   | { status: "server-unreachable" }
@@ -177,6 +179,9 @@ async function withAccount(
       return { status: "project-pod-unclear" };
     podWebId = inPod[0];
   }
+  // A Project Pod has an account of its own (ADR-0081); the creator's
+  // personal Pod never becomes one, nor gets #owners in its root ACL.
+  if (podWebId === creator) return { status: "project-pod-own" };
   // The Pod lies on the server named, or nothing is sent to it.
   if (!isPodNamed(root, server, options.name))
     return { status: "account-foreign-address" };
@@ -200,15 +205,14 @@ async function withAccount(
   );
   if (made.status !== "ok") return accountResult(made);
   let deleted: Awaited<ReturnType<typeof deleteClientCredentials>>;
+  let setUp: ProjectCreateResult;
   try {
     const session = await options.signIn(made.credentials);
-    let setUp: ProjectCreateResult;
     try {
       setUp = await setUpProjectPod(session.fetch, root, creator);
     } finally {
       await session.close();
     }
-    if (setUp.status !== "created") return setUp;
   } finally {
     // Nobody signs in as the project in daily work (ADR-0081).
     deleted = await deleteClientCredentials(
@@ -225,6 +229,7 @@ async function withAccount(
       address: made.credentials.resource,
       reason: deleted.status,
     };
+  if (setUp.status !== "created") return setUp;
   return { status: "created", root, webId: podWebId };
 }
 

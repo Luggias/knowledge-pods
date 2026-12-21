@@ -29,6 +29,7 @@ import {
   agentsIn,
   blockQuads,
   blockSubject,
+  controllers,
   hasBlock,
   readAcl,
   withAgents,
@@ -288,14 +289,24 @@ export async function rewriteAcl(
   fetchFn: typeof fetch,
   start: ReadAcl,
   change: (quads: Quad[], url: string) => Quad[],
+  writer?: string,
 ): Promise<Rewrite> {
   let current = start;
   for (let attempt = 0; attempt < 3; attempt++) {
     const next = change(current.quads, current.url);
     if (sameQuads(next, current.quads)) return { status: "unchanged" };
-    const written = await writeAcl(fetchFn, current.url, next, {
-      etag: current.etag,
-    });
+    // An owner who removes themselves cannot read back what they wrote.
+    const losesControl =
+      writer !== undefined &&
+      controllers(current.quads).includes(writer) &&
+      !controllers(next).includes(writer);
+    const written = await writeAcl(
+      fetchFn,
+      current.url,
+      next,
+      { etag: current.etag },
+      { losesControl },
+    );
     if (written.status === "written") return { status: "written" };
     if (written.status !== "changed-elsewhere")
       return { status: "not-in-effect", reason: written.status };
@@ -963,13 +974,18 @@ export async function projectOwnerRemove(
     );
   if (state.owners.length === 1 && state.owners[0] === target)
     throw lastOwner();
-  const root = await rewriteAcl(ctx.fetch, state.rootAcl, (quads, url) => {
-    const subject = blockSubject(url, "owners");
-    const owners = agentsIn(quads, subject);
-    if (!owners.includes(target)) return quads;
-    if (owners.length <= 1) throw lastOwner();
-    return withoutAgents(quads, subject, [target]);
-  });
+  const root = await rewriteAcl(
+    ctx.fetch,
+    state.rootAcl,
+    (quads, url) => {
+      const subject = blockSubject(url, "owners");
+      const owners = agentsIn(quads, subject);
+      if (!owners.includes(target)) return quads;
+      if (owners.length <= 1) throw lastOwner();
+      return withoutAgents(quads, subject, [target]);
+    },
+    ctx.person,
+  );
   if (root.status === "not-in-effect") {
     if (root.reason === "forbidden" || root.reason === "unauthorized")
       throw notOwner(
@@ -1000,34 +1016,54 @@ export async function projectOwnerRemove(
   else for (const line of looseOf(target, loose)) ctx.report(line);
   const kept = [target, ...tied];
   const gone = [...kept, ...loose];
+  if (keepAs !== undefined && tied.length > 0)
+    ctx.report(
+      `Kept as ${keepAs} with ${printable(target)}, as their agents: ${tied.map(printable).join(", ")}.`,
+    );
   for (const f of state.folders)
     note(
       f.resource,
-      await rewriteAcl(ctx.fetch, f, (quads, url) =>
-        withoutAgents(quads, blockSubject(url, "owners"), [target]),
+      await rewriteAcl(
+        ctx.fetch,
+        f,
+        (quads, url) =>
+          withoutAgents(quads, blockSubject(url, "owners"), [target]),
+        ctx.person,
       ),
     );
   for (const a of state.containers)
     note(
       a.resource,
-      await rewriteAcl(ctx.fetch, a, (quads, url) => {
-        let next = withoutAgents(quads, blockSubject(url, "owners"), [target]);
-        for (const f of memberFragments) next = outOfBlock(next, url, f, gone);
-        if (keepAs === "contributor") {
-          next = intoContainer(next, a, url, "contributors-read", kept);
-          return intoContainer(next, a, url, "contributors-append", kept);
-        }
-        return keepAs === "reader"
-          ? intoContainer(next, a, url, "readers", kept)
-          : next;
-      }),
+      await rewriteAcl(
+        ctx.fetch,
+        a,
+        (quads, url) => {
+          let next = withoutAgents(quads, blockSubject(url, "owners"), [
+            target,
+          ]);
+          for (const f of memberFragments)
+            next = outOfBlock(next, url, f, gone);
+          if (keepAs === "contributor") {
+            next = intoContainer(next, a, url, "contributors-read", kept);
+            return intoContainer(next, a, url, "contributors-append", kept);
+          }
+          return keepAs === "reader"
+            ? intoContainer(next, a, url, "readers", kept)
+            : next;
+        },
+        ctx.person,
+      ),
     );
   for (const g of state.groups)
     if (g.acl !== null)
       note(
         g.doc,
-        await rewriteAcl(ctx.fetch, g.acl, (quads, url) =>
-          withoutAgents(quads, blockSubject(url, "pod-owners"), [target]),
+        await rewriteAcl(
+          ctx.fetch,
+          g.acl,
+          (quads, url) =>
+            withoutAgents(quads, blockSubject(url, "pod-owners"), [target]),
+          ctx.person,
         ),
       );
   return finished(
@@ -1129,12 +1165,19 @@ async function individualMember(
     person,
     new Map(),
   );
-  if (individualLevels(state, person).size === 0 && tied.length === 0)
+  // Any member block counts, `#contributors-read` alone included, so
+  // that every WebID `show` lists can be moved or taken out.
+  if (!memberWebIds(state).has(person) && tied.length === 0)
     throw new CommandError(
       "project-member-unknown",
       `${printable(person)} is no individual member of this Project Pod.`,
     );
   const moved = [person, ...tied];
+  // Every WebID moved besides the person is named (#289, point 17).
+  if (tied.length > 0)
+    ctx.report(
+      `Moved with ${printable(person)}, as their agents: ${tied.map(printable).join(", ")}.`,
+    );
   return {
     moved,
     gone: [...moved, ...loose],
