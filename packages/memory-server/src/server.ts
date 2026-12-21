@@ -6,6 +6,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
+  ElicitResultSchema,
   ErrorCode,
   ListToolsRequestSchema,
   McpError,
@@ -14,6 +15,8 @@ import {
 import {
   heldReasons,
   promoteInputSchema,
+  type Asking,
+  type FactAnswer,
   recallInputSchema,
   type PromoteResult,
   type RecalledItem,
@@ -25,11 +28,15 @@ import {
 import { z } from "zod";
 
 export interface MemoryServerOptions {
-  remember: (content: string) => Promise<RememberResult>;
+  /** `asking`: how to ask the person; absent without elicitation. */
+  remember: (content: string, asking?: Asking) => Promise<RememberResult>;
   /** Checks the arguments itself (specification 1.4, "Common rules"). */
   recall: (args: Record<string, unknown>) => Promise<RecallResult>;
   /** Checks the arguments itself, as recall does. */
-  promote: (args: Record<string, unknown>) => Promise<PromoteResult>;
+  promote: (
+    args: Record<string, unknown>,
+    asking?: Asking,
+  ) => Promise<PromoteResult>;
   /** The limits of recall, which bound its input schema. */
   recallSettings: RecallSettings;
   /** Warnings of the start, carried by every result (`settings-defaults`). */
@@ -45,6 +52,14 @@ export interface MemoryServerOptions {
  * (ADR-0063). A model never sees it; a harness never asks.
  */
 export const agentRequest = "knowledge-pods/agent";
+
+/**
+ * How long the memory server waits for the answer to the confirmation
+ * question (Lukas, 2026-12-19): less than the 15 minutes after which
+ * the app gives up a call (specification 1.4, "The confirmation
+ * question").
+ */
+export const questionTimeoutMs = 10 * 60_000;
 
 const AgentRequestSchema = z.object({
   method: z.literal(agentRequest),
@@ -88,6 +103,19 @@ const promoteOutput = z.object({
   notes: z.array(z.string()),
 });
 
+// The sentence of promote after the question (specification 1.4,
+// "promote", "The confirmation question").
+const promoteAnswers: Record<FactAnswer, (topic: string) => string> = {
+  released: (topic) => `Filed under ${topic} and released.`,
+  adopted: (topic) => `Filed under ${topic} as a rule.`,
+  "released-meanwhile": (topic) => `Released in ${topic} meanwhile.`,
+  "filed-meanwhile": (topic) => `Filed under ${topic} meanwhile.`,
+  "declined-meanwhile": () => "Declined in the owner tool meanwhile.",
+  "changed-meanwhile": () =>
+    "Changed in the owner tool meanwhile; still waiting.",
+  gone: () => "Deleted or withdrawn in the owner tool meanwhile.",
+};
+
 // The text of promote: one sentence for where the item now lies, then
 // the sentences of the warnings (the agent's proposal for task 3.5).
 function promoteText(
@@ -95,11 +123,13 @@ function promoteText(
   notes: string[],
 ): string {
   const line =
-    output.state === "waiting"
-      ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
-      : output.state === "released"
-        ? `Already in ${output.topic}, where it was released.`
-        : `Filed under ${output.topic}.`;
+    output.answer !== null
+      ? promoteAnswers[output.answer](output.topic)
+      : output.state === "waiting"
+        ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
+        : output.state === "released"
+          ? `Already in ${output.topic}, where it was released.`
+          : `Filed under ${output.topic}.`;
   return [line, ...notes].join("\n");
 }
 
@@ -186,12 +216,26 @@ const jsonSchema = (schema: z.ZodType) => {
   return json as { type: "object"; [key: string]: unknown };
 };
 
-/** A fact as the structured result holds it: without the reason. */
-function structured(fact: RememberedFact): Omit<RememberedFact, "uncertain"> {
+/** A fact as the structured result holds it: without the reason and the answer. */
+function structured(
+  fact: RememberedFact,
+): Omit<RememberedFact, "uncertain" | "answer"> {
   const copy: Partial<RememberedFact> = { ...fact };
   delete copy.uncertain;
-  return copy as Omit<RememberedFact, "uncertain">;
+  delete copy.answer;
+  return copy as Omit<RememberedFact, "uncertain" | "answer">;
 }
+
+// What the line of a fact says after an item was decided in the owner
+// tool while the question was open (specification 1.4).
+const meanwhileTails: Partial<Record<FactAnswer, string>> = {
+  "released-meanwhile": "- released in the owner tool meanwhile.",
+  "filed-meanwhile": "- filed in the owner tool meanwhile.",
+  "declined-meanwhile": "- declined in the owner tool meanwhile.",
+  "changed-meanwhile":
+    "- changed in the owner tool meanwhile; still waiting for your confirmation in the owner tool.",
+  gone: "- deleted or withdrawn in the owner tool meanwhile.",
+};
 
 // The sentence of each warning (specification 1.4, "Text rendering").
 const warningSentences: Record<string, string> = {
@@ -223,19 +267,27 @@ const quoted = (content: string) =>
 // What the line of a fact says around the fact itself, so that the
 // line of the text and the note of the structured result say the same.
 function parts(fact: RememberedFact): { head: string; tail: string | null } {
-  if (fact.topic !== null)
+  if (fact.topic !== null) {
+    const head =
+      fact.outcome === "unchanged"
+        ? `Stored already (${fact.topic}, ${fact.memoryType})`
+        : fact.outcome === "replaced"
+          ? `Stored (${fact.topic}, ${fact.memoryType}), replacing an earlier item`
+          : `Stored (${fact.topic}, ${fact.memoryType})`;
     return {
       head:
-        fact.outcome === "unchanged"
-          ? `Stored already (${fact.topic}, ${fact.memoryType})`
-          : fact.outcome === "replaced"
-            ? `Stored (${fact.topic}, ${fact.memoryType}), replacing an earlier item`
-            : `Stored (${fact.topic}, ${fact.memoryType})`,
+        fact.answer === "released"
+          ? `${head}, released`
+          : fact.answer === "adopted"
+            ? `${head}, adopted as a rule`
+            : head,
       tail:
-        fact.state === "waiting"
+        (fact.answer === null ? undefined : meanwhileTails[fact.answer]) ??
+        (fact.state === "waiting"
           ? "- waiting for your confirmation in the owner tool."
-          : null,
+          : null),
     };
+  }
   if (fact.proposedTopic !== null)
     return {
       head: "Held back (no topic fits)",
@@ -417,8 +469,41 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
 
   server.setRequestHandler(
     CallToolRequestSchema,
-    async (request): Promise<CallToolResult> => {
+    async (request, extra): Promise<CallToolResult> => {
       const args = request.params.arguments ?? {};
+      // The confirmation question, only for a client that declared
+      // elicitation in form mode (specification 1.4). It is sent as a
+      // request of its own rather than through `elicitInput`, which
+      // refuses an answer that leaves out an item: each item keeps its
+      // own answer, and one left out waits.
+      const asking: Asking | undefined =
+        server.getClientCapabilities()?.elicitation?.form === undefined
+          ? undefined
+          : {
+              signal: extra.signal,
+              ask: async (question) => {
+                const answer = await server.request(
+                  {
+                    method: "elicitation/create",
+                    params: { mode: "form", ...question },
+                  },
+                  ElicitResultSchema,
+                  {
+                    timeout: questionTimeoutMs,
+                    signal: extra.signal,
+                    relatedRequestId: extra.requestId,
+                  },
+                );
+                return answer.action === "accept"
+                  ? {
+                      action: "accept",
+                      ...(answer.content === undefined
+                        ? {}
+                        : { content: answer.content }),
+                    }
+                  : { action: answer.action };
+              },
+            };
       if (request.params.name === "recall") {
         let recalled: RecallResult;
         try {
@@ -439,7 +524,7 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
       if (request.params.name === "promote") {
         let promoted: PromoteResult;
         try {
-          promoted = await options.promote(args);
+          promoted = await options.promote(args, asking);
         } catch {
           // Without its message, which could hold content.
           throw new McpError(ErrorCode.InternalError, "promote failed");
@@ -453,11 +538,15 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
         const notes = warnings.map(
           (warning) => warningSentences[warning] ?? warning,
         );
+        const output: Partial<typeof promoted.output> = {
+          ...promoted.output,
+        };
+        delete output.answer;
         return {
           content: [
             { type: "text", text: promoteText(promoted.output, notes) },
           ],
-          structuredContent: { ...promoted.output, warnings, notes },
+          structuredContent: { ...output, warnings, notes },
         };
       }
       if (request.params.name !== "remember")
@@ -470,7 +559,7 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
 
       let result: RememberResult;
       try {
-        result = await options.remember(input.data.content);
+        result = await options.remember(input.data.content, asking);
       } catch {
         // An unexpected failure is reported without its message, which
         // could hold content (specification 1.4, invariant 5).

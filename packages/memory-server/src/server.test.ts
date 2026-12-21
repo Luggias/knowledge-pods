@@ -800,6 +800,7 @@ describe("promote as a tool", () => {
             state: "waiting",
             asked: false,
             warnings: ["classifier-mismatch"],
+            answer: null,
           },
         });
       },

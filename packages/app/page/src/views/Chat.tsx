@@ -475,6 +475,16 @@ export function Chat() {
               };
               return [...list.slice(0, at), question, ...list.slice(at)];
             });
+          else if (event.event === "question-gone") {
+            // The memory server gave it up; its items wait for the
+            // Review view (specification of the app, "The chat").
+            const gone = event.data.id;
+            setEntries((list) =>
+              list.filter(
+                (e) => !(e.kind === "question" && e.question.id === gone),
+              ),
+            );
+          }
         },
         controller.signal,
       );

@@ -3,6 +3,7 @@
 // classification (specification 1.4, "User settings"; ADR-0039).
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
@@ -266,6 +267,71 @@ describe("startMemoryServer", () => {
     expect(JSON.parse(typeof sent === "string" ? sent : "")).toMatchObject({
       model: "m1",
     });
+  });
+
+  it("asks a client that declared elicitation inside remember, and carries out its answer (task 3.4)", async () => {
+    const root = await pod(
+      '<> kp:classificationEndpoint <https://classifier.example/v1> ; kp:classificationModel "m1" .',
+    );
+    // work is read by others and always asks, so the fact is held back.
+    for (const [path, body, type] of [
+      [
+        "settings/shared-topics.ttl",
+        `${kpNs}<> kp:sharedTopic "work" .`,
+        turtle,
+      ],
+      [
+        "settings/privacy.md",
+        "---\nconfidence_threshold: 0.7\nalways_ask: [work]\n---\n",
+        "text/markdown",
+      ],
+    ] as const) {
+      const put = await session.fetch(`${root}knowledge-pods/${path}`, {
+        method: "PUT",
+        headers: { "content-type": type },
+        body,
+      });
+      expect(put.ok).toBe(true);
+    }
+    const server = await startMemoryServer({
+      values: values(root, {
+        classification: {
+          endpoint: "https://classifier.example/v1",
+          model: "m1",
+        },
+      }),
+      signIn: () => Promise.resolve(agentOf(root)),
+      classification: { key, fetch: fakeModel().fetchFn },
+    });
+    const client = new Client(
+      { name: "test", version: "0.0.0" },
+      { capabilities: { elicitation: {} } },
+    );
+    const messages: string[] = [];
+    client.setRequestHandler(ElicitRequestSchema, (request) => {
+      messages.push(request.params.message);
+      return { action: "accept", content: { item1: "release" } };
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.server.connect(serverSide),
+      client.connect(clientSide),
+    ]);
+    await client.listTools();
+
+    const result = await client.callTool({
+      name: "remember",
+      arguments: { content: "The release is planned for 3 March." },
+    });
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("item1: work: shared, readers not known");
+    expect(result.structuredContent).toMatchObject({
+      facts: [{ topic: "work", state: "released", reasons: ["always-ask"] }],
+      asked: true,
+    });
+    const listed = await session.fetch(`${root}knowledge-pods/memory/work/`);
+    expect(await listed.text()).toContain(".jsonld");
   });
 
   it("compares the endpoints as the URL parser writes them", async () => {

@@ -334,7 +334,7 @@ in the text; they decide which line is used:
 |---|---|
 | In its topic container (`stored`) | `Stored (work, semantic): "..."` |
 | Written with `supersedes` (`replaced`) | `Stored (work, semantic), replacing an earlier item: "..."`, with the tail of a waiting fact when it waits |
-| Held already (`unchanged`) | `Stored already (work, semantic): "..."`, the item's own content, with the tail of a waiting fact when the item waits |
+| Held already (`unchanged`) | `Stored already (work, semantic): "..."`, the item's own content, with the tail of a waiting fact when the item waits; for an item this call wrote and put to the question, with what the question gave it, for example `Stored already (work, semantic), released: "..."` |
 | Waiting, with a topic | `Stored (work, procedural): "..." - waiting for your confirmation in the owner tool.`, also after any no or no answer to the question |
 | Released in this call (`released`) | `Stored (work, semantic), released: "..."`; written with `supersedes`: `Stored (work, semantic), replacing an earlier item, released: "..."` |
 | Adopted as a rule in this call | `Stored (work, procedural), adopted as a rule: "..."`; written with `supersedes`: `Stored (work, procedural), replacing an earlier item, adopted as a rule: "..."` |
@@ -702,7 +702,11 @@ item hold this fact already, or does the fact make one out of date?
      `/memory/private/` and `stored` otherwise, also for an item the
      owner released earlier (`released` is a state of the question,
      task 3.4, #91), and `reasons` is empty. An item that holds
-     several facts of the call is named once, for the first.
+     several facts of the call is named once, for the first. An item
+     this call wrote and put to the question gives the fact the
+     `state`, the `answer` and the line that the question gave the
+     item, so that one identifier never stands with two states.
+     **Confirmed** (Lukas, 2026-12-21; proposed by an agent).
    - `replace`: the fact is written as a new item with `supersedes`
      naming the item; `outcome` `replaced`, `replaces` the item. The
      new item passes the rules of ADR-0014 like any other and does not

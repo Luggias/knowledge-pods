@@ -16,11 +16,13 @@ export { modelChecker, modelClassifier, type ModelOptions } from "./model.js";
 export {
   remember,
   heldReasons,
+  type FactAnswer,
   type HeldReason,
   type RememberContext,
   type RememberedFact,
   type RememberResult,
 } from "./remember.js";
+export { type Answer, type Asking, type Question } from "./question.js";
 export { findSecret, type SecretKind } from "./secrets.js";
 export {
   promote,

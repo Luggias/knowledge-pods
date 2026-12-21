@@ -122,7 +122,7 @@ async function app(
       headers,
       body: JSON.stringify({ question: id, answer: result }),
     });
-  return { fake, model, chat, answer, base, headers };
+  return { fake, model, chat, answer, base, headers, questions };
 }
 
 describe("the app's chat", () => {
@@ -936,5 +936,163 @@ describe("nowText", () => {
       "Now it is Tuesday, 2026-12-08, 02:14 in the user's time zone UTC (GMT+00:00).";
     expect(nowText(at, "Etc/Unknown")).toBe(utc);
     expect(nowText(at, "Invalid/Zone")).toBe(utc);
+  });
+});
+
+describe("a question the memory server gives up on (task 3.4)", () => {
+  const form = {
+    mode: "form" as const,
+    message: "Your agent wants to store 1 item(s) ...",
+    requestedSchema: {
+      type: "object" as const,
+      properties: {
+        item1: { type: "string" as const, enum: ["release", "keep private"] },
+      },
+      required: ["item1"],
+    },
+  };
+
+  it("cancels the question, takes it off the page, and a later answer finds none", async () => {
+    const questions = new Questions();
+    const page = new AbortController();
+    const sent: string[] = [];
+    questions.attach((event, data) => {
+      sent.push(`${event}:${String((data as { id?: string }).id)}`);
+    }, page.signal);
+    const gaveUp = new AbortController();
+    const asked = questions.ask(form, gaveUp.signal);
+    const id = sent[0]?.split(":")[1] ?? "";
+
+    gaveUp.abort();
+
+    await expect(asked).resolves.toEqual({ action: "cancel" });
+    expect(questions.answer(id, { action: "decline" })).toBe(false);
+    // The page hears of it, by the question's id.
+    expect(sent).toEqual([`question:${id}`, `question-gone:${id}`]);
+  });
+
+  it("sends no question-gone when the page itself went away", async () => {
+    const questions = new Questions();
+    const page = new AbortController();
+    const sent: string[] = [];
+    questions.attach((event) => {
+      sent.push(event);
+    }, page.signal);
+    const asked = questions.ask(form, new AbortController().signal);
+
+    page.abort();
+
+    await expect(asked).resolves.toEqual({ action: "cancel" });
+    expect(sent).toEqual(["question"]);
+  });
+
+  it("hears of it from the memory server's cancel of the elicitation request", async () => {
+    const { Server } =
+      await import("@modelcontextprotocol/sdk/server/index.js");
+    const { InMemoryTransport } =
+      await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { ElicitResultSchema, ListToolsRequestSchema } =
+      await import("@modelcontextprotocol/sdk/types.js");
+    const server = new Server(
+      { name: "memory", version: "0.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    server.setRequestHandler(ListToolsRequestSchema, () => ({
+      tools: ["promote", "recall", "remember"].map((name) => ({
+        name,
+        inputSchema: { type: "object" as const },
+      })),
+    }));
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    let signal: AbortSignal | undefined;
+    const connection = await connectMemoryServer(
+      clientSide,
+      "default",
+      (_, gaveUp) => {
+        signal = gaveUp;
+        return new Promise(() => {});
+      },
+    );
+    // A request first: the SDK ignores a cancel of request id 0
+    // (\`if (!requestId) return\`), so the call ending covers that one.
+    await server.ping();
+    // The server gives the question up after 50 ms, as after its 10
+    // minutes, and sends notifications/cancelled.
+    await server
+      .request(
+        { method: "elicitation/create", params: form },
+        ElicitResultSchema,
+        {
+          timeout: 50,
+        },
+      )
+      .catch(() => null);
+
+    await expect.poll(() => signal?.aborted).toBe(true);
+    await connection.close();
+  });
+});
+
+describe("a question still open when its call ends (task 3.4)", () => {
+  it("is cancelled before the turn goes on, and a later answer gets question-gone", async () => {
+    // Known once the app runs; the memory call reads it later.
+    const held: { questions?: Questions } = {};
+    const form = {
+      mode: "form" as const,
+      message: "Your agent wants to store 1 item(s) ...",
+      requestedSchema: {
+        type: "object" as const,
+        properties: { item1: { type: "string" as const, enum: ["release"] } },
+        required: ["item1"],
+      },
+    };
+    let settled: unknown = null;
+    const model = scriptedModel([
+      { calls: [{ name: "remember", arguments: { content: "x" } }] },
+      { reply: "Done." },
+    ]);
+    // What the question had become when the model is asked again,
+    // after the call and before the turn ends.
+    const seen: unknown[] = [];
+    const modelFetch: typeof fetch = async (input, init) => {
+      // A cancel settles the question's promise a tick later.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      seen.push(settled);
+      return model.fetch(input, init);
+    };
+    const started = await app([], {
+      modelFetch,
+      // The memory server asks, then gives up and returns.
+      call: () => {
+        void held.questions?.ask(form).then((result) => {
+          settled = result;
+        });
+        return Promise.resolve({
+          text: "Remembered.",
+          structured: null,
+          isError: false,
+        });
+      },
+    });
+    held.questions = started.questions;
+    const events = await started.chat("Remember x.");
+
+    expect(seen).toEqual([null, { action: "cancel" }]);
+    const id = events.find((e) => e.event === "question")?.data.id;
+    // Taken off the page before the call's result is shown.
+    expect(events.map((e) => e.event)).toEqual([
+      "question",
+      "question-gone",
+      "tool",
+      "reply",
+      "done",
+    ]);
+    expect(events[1]?.data).toEqual({ id });
+    const late = await started.answer(id, { action: "decline" });
+    expect(late.status).toBe(409);
+    expect(await late.json()).toMatchObject({
+      error: { code: "question-gone" },
+    });
   });
 });

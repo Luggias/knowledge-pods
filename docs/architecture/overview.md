@@ -82,7 +82,8 @@ Everything of ours in a Pod lies in `/knowledge-pods/`, grouped by who
 may read it, and the paths in these documents (`/memory/...`) are
 relative to that folder (ADR-0035). The command line covers memory and
 every action of the owner tool, permanently; a harness reaches memory
-only through MCP (ADR-0028).
+only through MCP (ADR-0028), and so do the command line's memory
+commands, which start the memory server (ADR-0083).
 
 ### After the prototype
 
@@ -135,6 +136,7 @@ Agents sign in with client credentials, never through a browser
 | App's page | App's server | HTTP on 127.0.0.1 with the token of this start; every action on memory and access an owner command of specification 1.5, besides the chat, the microphone and signing out | ADR-0063 |
 | App's server | Speech recognizer | HTTP to `speech.endpoint`, a recording in, its text out, no redirect followed | ADR-0066, ADR-0061 |
 | App's chat | Memory server | As a harness: MCP over stdio, the memory server a child process of the app; besides the tools, the request `knowledge-pods/agent` for the agent's WebID | ADR-0062, ADR-0022 |
+| Command line (`kp remember`, `kp recall`, `kp promote`) | Memory server | As a harness: MCP over stdio, the memory server a child process of the command; elicitation declared only with a terminal, the question asked on standard error | ADR-0083, ADR-0058 |
 | App's chat | Chat model | OpenAI-compatible chat with tool calling; the documented one local; no redirect followed | ADR-0062, ADR-0061 |
 | Memory server | Solid server | HTTP with a token of an agent WebID; no redirect followed | ADR-0005, ADR-0008, ADR-0048, ADR-0061 |
 | Memory server | Classification endpoint | One LLM call per `remember` for splitting and classifying, one per fact for the check before a write; no redirect followed | ADR-0013, ADR-0016, ADR-0061 |
