@@ -408,7 +408,7 @@ running is available to the team (#23).
 - Under Option A with Q4, Option 1: that Community Solid Server lets
   an admin with `acl:Control` on a memory container and none on the
   root remove the owners from that container's ACL, and that an owner
-  without `acl:Control` there is refused (#36).
+  without `acl:Control` there is refused (#70).
 
 ## Pros and cons of the options
 
