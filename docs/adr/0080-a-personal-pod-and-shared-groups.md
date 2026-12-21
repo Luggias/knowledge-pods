@@ -185,7 +185,7 @@ that follow from them. Q3 is open (Open points).
   no, and where (#139).
 - How the owner tells two shared groups of the same name apart: names
   of the owner's own groups are unique by the owner tool (ADR-0044),
-  names of shared groups are not (#139).
+  names of shared groups are not (#284).
 
 ## Pros and cons of the options
 
@@ -338,4 +338,4 @@ reads a group document).
   (inbox), ADR-0042 (a change that gives access is asked again),
   ADR-0044 (the question names reading groups), ADR-0054 (sharing
   record), ADR-0078 (group grants in the sharing record; PR #280)
-- Issues #36, #139
+- Issues #36, #139, #284
