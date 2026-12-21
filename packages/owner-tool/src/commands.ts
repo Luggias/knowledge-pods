@@ -1158,6 +1158,15 @@ async function compareProfiles(
       );
       continue;
     }
+    // Two agents at once are mostly a contact changing agents midway:
+    // reported, never answered by removing the old one (specification
+    // 1.5, Errors).
+    if (profile.status === "default-agent-unclear") {
+      ctx.report(
+        `${handle}'s profile names more than one default agent, or one whose address is not accepted; ${handle} gets nothing new until it names one.`,
+      );
+      continue;
+    }
     const named = profile.status === "ok" ? profile.defaultAgent : null;
     if (named === contact.defaultAgent) continue;
     ctx.report(

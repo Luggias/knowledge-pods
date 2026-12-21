@@ -872,3 +872,25 @@ test.each([
     ).toBe(book === null ? null : d.agent);
   },
 );
+
+test("kp sync reports a profile that names two default agents, and asks nothing", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const id = new URL(dana.person).pathname.split("/")[1];
+  documents.set(
+    `/${id}/profile/card`,
+    `<#me> a <http://xmlns.com/foaf/0.1/Person> ; <https://knowledge-pods.example/vocab#defaultAgent> <${dana.agent}>, <${dana.old}> .`,
+  );
+  const asked: string[] = [];
+
+  const { reports, exit } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("remove");
+  });
+  expect(exit).toBe(0);
+  expect(asked).not.toContain("dana");
+  expect(reports).toContain(
+    "dana's profile names more than one default agent, or one whose address is not accepted; dana gets nothing new until it names one.",
+  );
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
