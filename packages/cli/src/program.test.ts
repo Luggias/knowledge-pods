@@ -3225,7 +3225,7 @@ test("without a terminal a member addition not in effect stops kp share add --co
 
 // Completing a rename copies items to the new name: a member let in
 // before that would read items the review never showed.
-test("while a rename is half-way no command adds a member to either name or asks about it, and the next run after it asks", async () => {
+test("while a rename is half-way no command adds a member to either name or asks about it, the rename can go on, and the next run asks", async () => {
   const { h, amelia, json } = await ownerWithJson();
   await json(["group", "add", "team", "--name", "Team"]);
   expect(await json(["share", "add", "food", "--group", "team"])).toMatchObject(
@@ -3244,7 +3244,7 @@ test("while a rename is half-way no command adds a member to either name or asks
   expect(
     await json(["group", "member", "add", "team", "amelia", "--every-role"]),
   ).toMatchObject({ code: 3, out: { topics: [] } });
-  expect(h.err.join("\n")).toContain("meals: rename-pending");
+  expect(h.err.join("\n")).toContain("meals: its rename is not finished");
   await nobodyAdded();
 
   h.asked.length = 0;
@@ -3259,7 +3259,6 @@ test("while a rename is half-way no command adds a member to either name or asks
   ];
   for (const argv of [
     shareWork,
-    ["topic", "rename", "food", "meals"],
     ["group", "add", "other", "--name", "Other"],
     ["group", "rename", "team", "Devs"],
     ["sync"],
@@ -3268,19 +3267,46 @@ test("while a rename is half-way no command adds a member to either name or asks
       code: 2,
       out: { error: { code: "addition-unfinished" } },
     });
-  expect(h.asked).toEqual([]);
+  const goOn = ["topic", "rename", "food", "meals"];
+  expect(await terminal(goOn)).toMatchObject({ code: 3 });
   await nobodyAdded();
 
   await deleteIn(h, "memory/food/sub/x.jsonld");
   await deleteIn(h, "memory/food/sub/");
+  expect(await terminal(goOn)).toMatchObject({
+    code: 0,
+    out: { status: "renamed" },
+  });
+  expect(h.asked).toEqual([]);
+  expect(await aclOf(h, "food")).toBe("(404)");
+  await nobodyAdded();
   h.answers.push("y", "y");
   expect(await terminal(shareWork)).toMatchObject({ code: 0 });
   expect(h.asked).toEqual([
     expect.stringContaining("not in effect in meals."),
     expect.stringContaining("Release all 1 to amelia?"),
   ]);
-  expect(await aclOf(h, "food")).toBe("(404)");
   expect(await aclOf(h, "meals")).toContain(amelia.webId);
+  await revoke(stored(h));
+});
+
+test("kp group member add of someone who reads both names of a half-way rename says they are in, not that they are missing", async () => {
+  const { h, json } = await withTeamSharingFood();
+  await itemIn(h, "food", { sensitivity: "low" });
+  await documentIn(h, "memory/food/sub/x.jsonld", "{}");
+  expect(await json(["topic", "rename", "food", "meals"])).toMatchObject({
+    code: 3,
+  });
+  const { code, out } = await json([
+    "group",
+    "member",
+    "add",
+    "team",
+    "amelia",
+    "--every-role",
+  ]);
+  expect({ code, out }).toMatchObject({ code: 0, out: { status: "added" } });
+  expect(out).not.toHaveProperty("notInEffect");
   await revoke(stored(h));
 });
 

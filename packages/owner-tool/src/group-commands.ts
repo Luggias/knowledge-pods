@@ -301,7 +301,7 @@ function memberDone(
   const m = new Set([...done.topics, ...done.notInEffect]).size;
   for (const s of done.stops)
     ctx.report(
-      `${s.topic}: ${s.stop.reason.startsWith("decision-needed") ? "items need your decision; run the command again in a terminal" : printable(s.stop.reason)}.`,
+      `${s.topic}: ${s.stop.reason.startsWith("decision-needed") ? "items need your decision; run the command again in a terminal" : s.stop.reason.startsWith("rename-pending") ? "its rename is not finished, and nobody is added until it is; kp sync completes it once it can" : printable(s.stop.reason)}.`,
     );
   if (n > 0)
     ctx.report(

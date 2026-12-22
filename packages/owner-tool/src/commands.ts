@@ -1477,8 +1477,17 @@ export async function topicRenameCommand(
     }),
     await handlesOf(ctx),
   );
+  // Going on with this very rename adds no reader, so a member addition
+  // not in effect is reported and does not stop it (ADR-0041: the next
+  // run completes a rename); a run after it asks.
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, from);
+  const goesOn =
+    pending !== null &&
+    !("status" in pending) &&
+    pending.from === from &&
+    pending.to === to;
+  await groupRun(ctx, goesOn ? { removal: true } : memberQuestions(ctx, ask));
   await completeRenames(ctx, from);
-  await groupRun(ctx, memberQuestions(ctx, ask));
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,
@@ -1743,8 +1752,8 @@ export async function shareAddCommand(
     }),
     handles,
   );
-  await completeRenames(ctx);
   await groupRun(ctx, memberQuestions(ctx, ask));
+  await completeRenames(ctx);
   await refusePendingRename(ctx, topic);
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.

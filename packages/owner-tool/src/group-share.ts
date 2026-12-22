@@ -898,14 +898,6 @@ export async function completeMemberAddition(
   if ("status" in renaming) return renaming;
   const listed = await readSharedTopicsList(fetchFn, kp);
   for (const { topic, grant, acl } of topics) {
-    if (renaming.has(topic)) {
-      result.notInEffect.push(topic);
-      result.stops.push({
-        topic,
-        stop: stopped("check", { status: "rename-pending" }),
-      });
-      continue;
-    }
     const where = { kp, owner: target.owner, topic };
     const stop = await addToTopic(
       fetchFn,
@@ -915,6 +907,7 @@ export async function completeMemberAddition(
       grant,
       acl,
       listed.status === "ok" && listed.entries.some((e) => e.topic === topic),
+      renaming.has(topic),
     );
     if (stop !== null) {
       result.notInEffect.push(topic);
@@ -944,6 +937,7 @@ async function addToTopic(
   grant: GroupGrant,
   acl: AclState,
   onList: boolean,
+  renaming: boolean,
 ): Promise<ShareStop | null> {
   const { kp, group, person, topic } = target;
   const state = groups.get(group);
@@ -954,6 +948,7 @@ async function addToTopic(
   if (tied.length === 0) return stopped("check", { status: "review-changed" });
   if (block !== undefined && tied.every((a) => block.agents.includes(a)))
     return null;
+  if (renaming) return stopped("check", { status: "rename-pending" });
   // First reader unless the topic is on the list and another grant that
   // is `granted` reads through the ACL; the person's own group counts
   // where its block, for a grant `granted`, names a WebID besides theirs.
@@ -1066,6 +1061,9 @@ export async function memberAdd(
     null,
   );
   if (missing !== null) return missing;
+  // Read again for step 2; a list that cannot be read stops before step 1.
+  const renaming = await renamingTopics(fetchFn, target.kp);
+  if ("status" in renaming) return renaming;
   const next = withMember(state.group, {
     person: target.person,
     agent: target.agent,
