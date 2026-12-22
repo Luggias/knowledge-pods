@@ -23,6 +23,9 @@ classifier setting the type. In the first evaluation run (`qwen3:14b`,
 ADR-0072) the classifier marked 0 of 9 labelled rules as procedural.
 All 7 leaks of the leak rate (7 of 23) were rules that went into a
 shared topic as plain facts. Counted as plain facts, 0 of 14 leaked.
+The wider count of ADR-0072 (every fact that someone outside its
+labelled readers can read) gives 8 of 130: the 7 rules and a personal
+note filed under the shared topic `work`.
 The line between a rule and a fact is unclear in language itself ("we
 review pull requests before 10" is both). A writer with the agent's
 credentials can also put a procedural item straight into a topic
@@ -95,8 +98,13 @@ Options 3, 4 and 6 are not chosen because each rests on a model's
 estimate of whether a note is a rule. Option 5 still rests on the topic
 the model chose, but not on that estimate.
 
-Amendment of ADR-0029. This ADR replaces these rules, under
+Amendment of ADR-0029. This ADR replaces these rules, under "Types",
 "Procedural items" and "`recall`":
+
+> `remember` writes semantic, episodic and procedural items.
+
+> The type does not decide where an item lies. The topic does
+> (ADR-0002).
 
 > A procedural item from `remember` is always held back: it is written
 > to `/memory/private/` with its topic and marked as waiting
@@ -112,25 +120,42 @@ Amendment of ADR-0029. This ADR replaces these rules, under
 > Returns the owner's own waiting procedural items as proposed rules,
 > marked as not in effect.
 
-`remember` and `promote` write no procedural items any more, and
-`recall` returns as rules only what lies in the rules container. The
-answers "adopt as rule" and "release" for a procedural item (ADR-0058)
-no longer make a rule; what replaces them is an open point.
+`remember` and `promote` write no procedural items any more, rules lie
+in the rules container whatever their topic, and `recall` returns as
+rules only what lies there. The exception for procedural items that
+ADR-0029 made in ADR-0014 ("Both now hold for every item except a
+procedural one") has nothing left to apply to.
+
+Amendment of ADR-0058. This ADR replaces this rule where it concerns
+procedural items:
+
+> An `accept` that answers an item "release" or "adopt as rule" has the
+> effect ADR-0015 and ADR-0029 give it, also for an item whose topic is
+> in `always_ask` (ADR-0024; ADR-0014, rule 1).
+
+An answer in the conversation no longer makes a rule. What replaces it
+is an open point. For every other item the rule stays.
 
 ### Consequences
 
 - Good: a note misread as a fact does not become a rule. Answers the
   question of #168 (its option 2), because the agent may not write the
   rules container. #168 stays open for the open points below.
-- Good: in the marked topics, whether the owner is asked does
-  not depend on how a model reads the note, only on the topic.
+- Good: in the marked topics, whether the owner is asked does not
+  depend on how a model reads the note, only on the topic.
 - Bad: a new container, a new owner command and changes to
   specifications 1.1, 1.2, 1.4 and 1.5 before the hand-in.
-- Bad: the owner is asked more often (numbers under Option 5).
+- Bad: the owner is asked more often once further topics are marked
+  (numbers under Option 5).
+- Bad: if only the owner's own agents can read the rules container, a
+  team cannot share its rules, and the use case Option 1 was rejected
+  for is met for one person only (open point below).
 - Bad: a protection is given up. Today a note the classifier marks as a
-  rule waits in every topic (ADR-0029). In a shared topic that is not
-  marked it no longer waits for that reason. The first run marked no
-  note as a rule, so what this costs is not measured.
+  rule waits in every topic (ADR-0029). In a topic that is not marked
+  it no longer waits for that reason, and if the topic gets its first
+  readers later, the review does not list it for that reason either.
+  The first run marked no note as a rule, so what this costs is not
+  measured.
 - Bad: 5b changes nothing until the owner marks a topic. In the first
   run `health`, `finances` and `personal` were marked, and 7 of 23
   still leaked, because the project topic was not.
@@ -140,16 +165,21 @@ no longer make a rule; what replaces them is an open point.
 - Under every option, whether an agent treats a text as information or
   as an instruction is decided by its model. Marking notes as
   information lowers the risk, it does not remove it.
-- A rule is safe from a process that holds only the agent's
-  credentials, not from one that acts as the owner. A harness with a
+- A process that holds only the agent's credentials cannot make or edit
+  a rule. It could still put one out of effect with an item that names
+  the rule in `supersedes` (ADR-0052), unless only items in the rules
+  container may replace a rule (open point below).
+- A process that acts as the owner can make a rule. A harness with a
   shell can read the person's secret from the keychain and run owner
-  commands (ADR-0031), so it could also make a rule.
+  commands (ADR-0031).
 - Option 5 depends on the topic the classifier chose. With 5b, an item
   filed under a shared topic that is not marked is not asked about: 1
   of the 7 leaked rules was about the project and was filed under
   `work`.
 - A confirmation makes the decision a person's, not a safe one. An
   owner who is asked often may confirm without reading.
+- A hook in the user's own settings can answer `accept` without a
+  person, also for a marked topic (ADR-0058).
 - Marking a topic later does not reach items that others can already
   read (ADR-0014).
 - That an item waits is enforced by the memory server's code. A process
@@ -175,8 +205,10 @@ no longer make a rule; what replaces them is an open point.
   the readers of a topic, so that a team can share its rules (#168).
 - What happens to rules that were confirmed before and lie in topic
   containers (#168).
-- Whether ADR-0052 (a rule is replaced only by a confirmed rule) holds
-  unchanged for the rules container (#168).
+- Whether only an item in the rules container may replace a rule, which
+  would narrow ADR-0052 (#168).
+- What type `remember` stores when the classifier still returns
+  procedural, and whether it is asked for that type at all (#168).
 - How a rule of another owner is adopted (ADR-0012, ADR-0029), since
   adoption ends in the same confirmation (#168).
 - What the leak rate of ADR-0043 counts once rules no longer wait
@@ -235,9 +267,8 @@ no longer make a rule; what replaces them is an open point.
   type decides it.
 - Good: exists in part. Rule 1 of ADR-0014 asks for every item in a
   marked topic, and the question is one click in the chat.
-- Good: catches more than rules. The one leak that was not a rule, a
-  personal note filed under the shared topic `work`, would be asked
-  about too under 5a.
+- Good: catches more than rules. The personal note among the 8
+  leaks of ADR-0072's count would be asked about too under 5a.
 - Bad: more questions. In the first evaluation run 38 of 125 stored
   facts were held back, with `health`, `finances` and `personal`
   marked. With 5a it would be 87 of 125. With 5b and the project topic
