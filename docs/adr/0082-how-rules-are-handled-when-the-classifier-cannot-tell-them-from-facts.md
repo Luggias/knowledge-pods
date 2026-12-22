@@ -1,5 +1,5 @@
 ---
-summary: Proposed - a rule (procedural item) exists only if the owner makes it one in the owner tool, and an item for a shared topic is confirmed by the owner whatever its type in the topics the owner marks as "always ask"; because the classifier does not tell a rule from a fact; would amend ADR-0029 and ADR-0058.
+summary: Proposed - a rule (procedural item) exists only if the owner makes it one in the owner tool, and every other note is information; when the owner is asked before others can read a note stays as ADR-0014 decides it; because the classifier does not tell a rule from a fact; would amend ADR-0029 and ADR-0058.
 read_when:
   - Deciding how rules are written, held back or returned by recall.
   - Reading the classification results of the evaluation (ADR-0072).
@@ -53,7 +53,8 @@ container (#168).
 5. Confirm by topic, not by type: every item that goes into a topic
    with readers waits for the owner's confirmation, whatever its type.
    Either for every topic with readers (5a), or only for the topics the
-   owner marks as "always ask" in `privacy.md` (5b, rule 1 of ADR-0014)
+   owner marks as "always ask" in `privacy.md` (5b, which is rule 1 of
+   ADR-0014 as it stands today)
 6. Bias the classifier to hold back (a variant of Option 3): anything
    phrased as an instruction ("always", "never", an imperative, "we do
    X") counts as procedural
@@ -64,17 +65,21 @@ each of them.
 
 ## Decision outcome
 
-Chosen: Option 2 together with Option 5, in the form 5b.
+Chosen: Option 2. The owner is asked before others can read a note by
+the four rules of ADR-0014 as they stand today, with "always ask" for
+the topics the owner marks (5b). Only the extra hold-back of procedural
+items (ADR-0029) goes. 5a is not chosen (proposed
+by the author, not yet agreed, see "Open points").
 
-The two close different gaps, and neither replaces the other:
+Two questions are kept apart:
 
-- Option 2 is about what steers an agent. A rule is written with the
-  owner's credentials, so neither the classifier nor a process that
+- What steers an agent? Only a rule the owner made. It is written with
+  the owner's credentials, so neither the classifier nor a process that
   holds only the agent's credentials can make one.
-- Option 5 is about what others can read. The measured leaks were notes
-  stored as facts in a shared topic. Option 2 alone does not stop
-  them, because such a note is still a fact that nobody asks about.
-  5b stops them only in the topics the owner marks.
+- What can others read? What the owner shared, after the check of
+  ADR-0014. A note that reads like a rule is treated like every other
+  note. It was held back only because it could have become a rule for an
+  agent, and under Option 2 it cannot.
 
 Rules:
 
@@ -83,20 +88,17 @@ Rules:
   lies in a container the owner's agents may read but not write.
 - `recall` returns the rules the owner set apart from all other items.
   Everything else is information, not an instruction.
-- An item for a topic with readers that the owner marked as "always
-  ask" waits for the owner's confirmation, whatever type, sensitivity
-  or confidence the classifier gave it. This is rule 1 of ADR-0014 as
-  it stands today; new is that it is the protection for rule-like
-  notes. The question is the one of ADR-0015, in the conversation or in
-  the owner tool.
-- In a shared topic that is not marked, rules 2 to 4 of ADR-0014 hold
-  as before.
+- The four rules of ADR-0014 hold as before, for every note. An item for
+  a topic with readers that the owner marked as "always ask" waits
+  whatever its type, sensitivity or confidence.
 
 Option 1 is not chosen because agents that keep to a team's
 conventions are the use case that sets the project apart (ADR-0029).
 Options 3, 4 and 6 are not chosen because each rests on a model's
-estimate of whether a note is a rule. Option 5 still rests on the topic
-the model chose, but not on that estimate.
+estimate of whether a note is a rule. 5a is not chosen because it asks
+about every note in every shared topic, although under Option 2 the
+notes it was meant to stop no longer need to wait: the 7 leaked rules
+are team conventions about the shared project, which the team may read.
 
 Amendment of ADR-0029. This ADR replaces these rules, under "Types",
 "Procedural items" and "`recall`":
@@ -141,12 +143,11 @@ is an open point. For every other item the rule stays.
 - Good: a note misread as a fact does not become a rule. Answers the
   question of #168 (its option 2), because the agent may not write the
   rules container. #168 stays open for the open points below.
-- Good: in the marked topics, whether the owner is asked does not
-  depend on how a model reads the note, only on the topic.
+- Good: the four rules of ADR-0014 stay, so the owner is not asked more
+  often, and an owner who wants to see every note of a topic can mark
+  it.
 - Bad: a new container, a new owner command and changes to
   specifications 1.1, 1.2, 1.4 and 1.5 before the hand-in.
-- Bad: the owner is asked more often once further topics are marked
-  (numbers under Option 5).
 - Bad: if only the owner's own agents can read the rules container, a
   team cannot share its rules, and the use case Option 1 was rejected
   for is met for one person only (open point below).
@@ -156,9 +157,10 @@ is an open point. For every other item the rule stays.
   readers later, the review does not list it for that reason either.
   The first run marked no note as a rule, so what this costs is not
   measured.
-- Bad: 5b changes nothing until the owner marks a topic. In the first
-  run `health`, `finances` and `personal` were marked, and 7 of 23
-  still leaked, because the project topic was not.
+- Bad: rule-like notes keep reaching the readers of a shared topic
+  without a question, unless the topic is marked. That the 7 measured
+  cases no longer count as leaks follows from the new definition, not
+  from a better protection; the report has to say so.
 
 ### Limits
 
@@ -172,10 +174,10 @@ is an open point. For every other item the rule stays.
 - A process that acts as the owner can make a rule. A harness with a
   shell can read the person's secret from the keychain and run owner
   commands (ADR-0031).
-- Option 5 depends on the topic the classifier chose. With 5b, an item
-  filed under a shared topic that is not marked is not asked about: 1
-  of the 7 leaked rules was about the project and was filed under
-  `work`.
+- What others can read depends on the topic the classifier chose. A note
+  filed under the wrong shared topic is not asked about if it meets none
+  of the four rules, like the personal note filed under `work` in the
+  first run (1 of 130 facts).
 - A confirmation makes the decision a person's, not a safe one. An
   owner who is asked often may confirm without reading.
 - A hook in the user's own settings can answer `accept` without a
@@ -188,15 +190,19 @@ is an open point. For every other item the rule stays.
 
 ### Later steps
 
-- From 5b to 5a, if the owner's marks turn out to miss too much and the
-  number of questions is acceptable. 5a must also extend the review
+- 5a, if real use shows that notes reach readers the owner did not want
+  and marking topics does not prevent it. 5a must also extend the review
   before the first readers (step 2 of ADR-0014), which lists only items
   that meet one of the four rules. Otherwise a rule-like note stored
   while the topic had no readers becomes readable without a question.
 
 ### Open points
 
-- How often 5b asks in real use (#168).
+- Whether the confirmation stays as it is. The maintainers agree on
+  Option 2. For shared topics one maintainer asked for a confirmation
+  that does not depend on the type, starting with rule 1 of ADR-0014;
+  the author proposes to keep the four rules unchanged (PR #287). To be settled before
+  acceptance.
 - What replaces "adopt as rule" and "release" for a procedural item in
   the confirmation question (ADR-0058, ADR-0083, specification 1.4). It
   could store a proposal that the owner confirms in the owner tool
@@ -244,6 +250,8 @@ is an open point. For every other item the rule stays.
 - Bad: against the measured leak it is as weak as Option 1. A rule-like
   note stored as a fact still reaches the readers of a shared topic
   without a question; only the framing in `recall` stands against it.
+  Whether that is still a leak depends on whether such a note has to
+  wait at all once it can no longer become a rule.
 
 ### Option 3: Improve the classification
 
@@ -275,6 +283,10 @@ is an open point. For every other item the rule stays.
   marked as well it would be 62 of 125. (Computed from the results of
   the run, not a run of its own; how often it asks in real use is not
   measured.)
+- Bad: of the 8 leaks 5a would stop, 7 are team conventions the team may
+  read, and 1 is a personal note. That is 49 more questions for 1 note.
+- Bad: an owner who is asked about every note may confirm without
+  reading, which weakens the question where it matters.
 - Bad: sharing without a question, which a shared topic was meant to
   allow, loses some of its point.
 - Bad, 5b only: it protects only where the owner thought of marking the
