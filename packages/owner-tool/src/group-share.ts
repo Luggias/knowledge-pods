@@ -856,12 +856,26 @@ async function blockTopics(
   return found;
 }
 
+// The old and the new name of every rename the topic list records as
+// pending (ADR-0041).
+async function renamingTopics(
+  fetchFn: typeof fetch,
+  kp: string,
+): Promise<Set<string> | ShareStop> {
+  const { readTopicList } = await import("./topics.js");
+  const listed = await readTopicList(fetchFn, kp);
+  if ("status" in listed) return listed;
+  return new Set([...listed.renamedTo.keys(), ...listed.renamedTo.values()]);
+}
+
 /**
  * Steps 2 to 4 of "Adding a member" (specification 1.5): every block of
  * the group gets the person's WebIDs, read back, with the review before
  * the first reader where the person is a topic's first reader; then the
  * grant directories and the entries. Also the yes to a member addition
- * not in effect. A topic that stops is reported, and the others go on.
+ * not in effect. A topic that stops is reported, and the others go on; so
+ * is each name of a pending rename (`rename-pending`): completing it
+ * copies items to the new name that a review there would not have shown.
  */
 export async function completeMemberAddition(
   fetchFn: typeof fetch,
@@ -880,8 +894,18 @@ export async function completeMemberAddition(
   if ("status" in groups) return groups;
   const topics = await blockTopics(fetchFn, target, group, record);
   if ("status" in topics) return topics;
+  const renaming = await renamingTopics(fetchFn, kp);
+  if ("status" in renaming) return renaming;
   const listed = await readSharedTopicsList(fetchFn, kp);
   for (const { topic, grant, acl } of topics) {
+    if (renaming.has(topic)) {
+      result.notInEffect.push(topic);
+      result.stops.push({
+        topic,
+        stop: stopped("check", { status: "rename-pending" }),
+      });
+      continue;
+    }
     const where = { kp, owner: target.owner, topic };
     const stop = await addToTopic(
       fetchFn,
@@ -2099,6 +2123,11 @@ export async function compareGroups(
   }
   record = await recordOf(fetchFn, kp, "record");
   if ("status" in record) return done;
+  // A yes could not complete an addition to a topic whose rename is
+  // pending: it is reported, and asked about once the rename is done.
+  const renaming = await renamingTopics(fetchFn, kp);
+  const canComplete = (topics: string[]) =>
+    !("status" in renaming) && !topics.some((t) => renaming.has(t));
   for (const g of current.values()) {
     if (g.status !== "valid") continue;
     const topics = await blockTopics(fetchFn, where, g.id, record);
@@ -2127,7 +2156,7 @@ export async function compareGroups(
         .map((t) => t.topic);
       if (missing.length === 0) continue;
       const yes =
-        options.ask === undefined
+        options.ask === undefined || !canComplete(missing)
           ? null
           : await options.ask(g.id, person, missing);
       if (yes === null) {

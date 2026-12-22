@@ -774,7 +774,12 @@ finished as an individual one is.
   fails, the person's WebIDs are taken out of that block again, read
   back, while the block itself stays (ADR-0003). A review that stops
   leaves that topic's block without the person: a member addition not
-  in effect, asked again (ADR-0042). An addition that stopped
+  in effect, asked again (ADR-0042). So does a topic that is the old or
+  the new name of a pending rename, with or without a terminal
+  (`rename-pending`): completing the rename copies items to the new
+  name after its review, which would not have shown them. The addition
+  is asked about once the rename is completed. **Assumption** (agent,
+  to confirm): this refusal. An addition that stopped
   after step 1 is asked again by the next run, one change at a time
   ("Global rules"; ADR-0042): yes completes steps 2 to 4, no runs
   "Removing a member" for that person.
@@ -865,7 +870,9 @@ finished as an individual one is.
   each group grant `granted` whose block is absent to `adding`; (6)
   completes each group grant `adding` whose block the ACL holds,
   reports those without one, and asks about each member addition not
-  in effect (ADR-0042); (7) writes every entry that differs from what
+  in effect (ADR-0042), unless one of its topics is the old or the new
+  name of a rename still pending after (2): nobody is added to either
+  name then ("Adding a member"); (7) writes every entry that differs from what
   the record gives; (8) brings the grant directories in line with the
   ACLs. The address book is compared as "A changed default agent" says.
   No question in it stops a removal.

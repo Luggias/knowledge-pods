@@ -694,7 +694,7 @@ export async function shareCancelCommand(
  */
 export async function syncCommand(
   ctx: OwnerCommandContext,
-  ask: Pick<GroupQuestions, "ask" | "checkProfile"> = {},
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
   await anyRun(ctx, memberQuestions(ctx, ask));

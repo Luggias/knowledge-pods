@@ -2281,13 +2281,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--json", "print one JSON object")
     .action(
       action(() =>
-        asOwner(deps, (ctx) => {
-          const { ask, checkProfile } = groupQuestions(deps);
-          return syncCommand(ctx, {
-            ...(ask === undefined ? {} : { ask }),
-            ...(checkProfile === undefined ? {} : { checkProfile }),
-          });
-        }),
+        asOwner(deps, (ctx) => syncCommand(ctx, groupQuestions(deps))),
       ),
     );
   const item = program

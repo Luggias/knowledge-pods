@@ -933,8 +933,9 @@ export interface GroupQuestions {
  * The questions of the comparison about a member addition not in effect
  * (specification 1.5, "Global rules"): whether to complete it, the check
  * of the member's profile, and the review a yes runs where the member is
- * a first reader, with the readers named by handle. Every command that
- * runs `groupRun` and is no removal passes them, or nobody is asked.
+ * a first reader, with the readers named by handle. A command that runs
+ * `groupRun` without `removal` passes them: without them it stops at such
+ * an addition instead of asking.
  */
 export function memberQuestions(
   ctx: OwnerCommandContext,
@@ -1477,10 +1478,7 @@ export async function topicRenameCommand(
     await handlesOf(ctx),
   );
   await completeRenames(ctx, from);
-  // While this rename itself is half-way, both names have grants and
-  // either container may be missing: nobody is added to them then.
-  const halfWay = await pendingRenameOf(ctx.fetch, ctx.kp, from);
-  await groupRun(ctx, halfWay === null ? memberQuestions(ctx, ask) : {});
+  await groupRun(ctx, memberQuestions(ctx, ask));
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,

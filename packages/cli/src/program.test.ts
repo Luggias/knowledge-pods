@@ -3100,10 +3100,7 @@ test("kp share cancel ends a group's review that waits for decisions", async () 
 // group read food without a member, and her addition stopped at the
 // review before the first reader (task 5.6; specification 1.5, "Global
 // rules"). `terminal` is the same machine with someone to ask.
-async function withOpenAddition(
-  answers: string[],
-  before?: (h: Harness) => Promise<void>,
-) {
+async function withOpenAddition(answers: string[]) {
   const { h, amelia, json } = await ownerWithJson();
   expect(await json(["group", "add", "team", "--name", "Team"])).toMatchObject({
     code: 0,
@@ -3112,22 +3109,19 @@ async function withOpenAddition(
     { code: 0 },
   );
   const waiting = await itemIn(h, "food");
-  await before?.(h);
   expect(
     await json(["group", "member", "add", "team", "amelia", "--every-role"]),
   ).toMatchObject({ code: 2, out: { error: { code: "decision-needed" } } });
   expect(await aclOf(h, "food")).not.toContain(amelia.webId);
   h.asked.length = 0;
   h.answers.push(...answers);
-  const terminal = async (argv: string[]) => {
-    const code = await run([...argv, "--json"], {
-      ...h.deps,
-      interactive: true,
-    });
-    return { code, out: lastJson(h) };
-  };
-  return { h, amelia, json, terminal, waiting };
+  return { h, amelia, json, terminal: inTerminal(h), waiting };
 }
+
+const inTerminal = (h: Harness) => async (argv: string[]) => {
+  const code = await run([...argv, "--json"], { ...h.deps, interactive: true });
+  return { code, out: lastJson(h) };
+};
 
 const additionQuestion = expect.stringMatching(
   /^plain: The addition of .* to team is not in effect in food\. /,
@@ -3149,7 +3143,7 @@ test.each([
   ],
   ["kp group rename", ["group", "rename", "team", "Devs"], "renamed", "food"],
 ])(
-  "%s in a terminal asks about a member addition not in effect, and a yes completes it before the command goes on",
+  "%s in a terminal asks about a member addition not in effect, and a yes completes it, then the command goes on",
   async (_, argv, status, topic) => {
     const { h, amelia, json, terminal, waiting } = await withOpenAddition([
       "y",
@@ -3164,30 +3158,34 @@ test.each([
   },
 );
 
-test("kp share add --contact runs the review a yes to a member addition needs, and grants nothing before its answers", async () => {
-  const { h, amelia, terminal, waiting } = await withOpenAddition([
-    "y",
-    "n",
-    "k",
-  ]);
-  expect(
-    await terminal([
-      "share",
-      "add",
-      "work",
-      "--contact",
-      "amelia",
-      "--every-role",
-    ]),
-  ).toMatchObject({ code: 0, out: { status: "shared", topic: "work" } });
-  expect(h.asked).toEqual([
-    additionQuestion,
-    expect.stringContaining("Release all 1 to amelia?"),
-    expect.stringContaining(waiting),
-  ]);
-  expect(await aclOf(h, "food")).toContain(amelia.webId);
-  await revoke(stored(h));
-});
+test.each([
+  [
+    "kp share add --contact",
+    ["share", "add", "work", "--contact", "amelia", "--every-role"],
+    "shared",
+  ],
+  ["kp sync", ["sync"], "synced"],
+])(
+  "%s asks for the review a yes to a member addition needs, and an item kept private leaves the topic",
+  async (_, argv, status) => {
+    const { h, amelia, terminal, waiting } = await withOpenAddition([
+      "y",
+      "n",
+      "k",
+    ]);
+    expect(await terminal(argv)).toMatchObject({ code: 0, out: { status } });
+    expect(h.asked).toEqual([
+      additionQuestion,
+      expect.stringContaining("Release all 1 to amelia?"),
+      expect.stringContaining(waiting),
+    ]);
+    expect(await aclOf(h, "food")).toContain(amelia.webId);
+    const name = itemFileName(waiting);
+    expect(await textOf(h, `memory/food/${name}`)).toBe("(404)");
+    expect(await textOf(h, `memory/private/${name}`)).toContain(waiting);
+    await revoke(stored(h));
+  },
+);
 
 test("kp share add --contact takes a member back out of the group on a no, and goes on", async () => {
   const { h, amelia, json, terminal } = await withOpenAddition(["n"]);
@@ -3225,35 +3223,62 @@ test("without a terminal a member addition not in effect stops kp share add --co
   await revoke(stored(h));
 });
 
-test("kp topic rename of a rename that is half-way adds no member, and names the commands instead", async () => {
-  const { h, amelia, terminal } = await withOpenAddition([], async (o) => {
-    // Something that is no item stops the copy.
-    await documentIn(o, "memory/food/sub/x.jsonld", "{}");
-    expect(
-      await run(["topic", "rename", "food", "meals", "--json"], o.deps),
-    ).toBe(3);
+// Completing a rename copies items to the new name: a member let in
+// before that would read items the review never showed.
+test("while a rename is half-way no command adds a member to either name or asks about it, and the next run after it asks", async () => {
+  const { h, amelia, json } = await ownerWithJson();
+  await json(["group", "add", "team", "--name", "Team"]);
+  expect(await json(["share", "add", "food", "--group", "team"])).toMatchObject(
+    { code: 0 },
+  );
+  await itemIn(h, "food");
+  // Something that is no item stops the copy.
+  await documentIn(h, "memory/food/sub/x.jsonld", "{}");
+  expect(await json(["topic", "rename", "food", "meals"])).toMatchObject({
+    code: 3,
   });
-  expect(await terminal(["topic", "rename", "food", "meals"])).toMatchObject({
-    code: 2,
-    out: { error: { code: "addition-unfinished" } },
-  });
+  const nobodyAdded = async () => {
+    for (const topic of ["food", "meals"])
+      expect(await aclOf(h, topic)).not.toContain(amelia.webId);
+  };
+  expect(
+    await json(["group", "member", "add", "team", "amelia", "--every-role"]),
+  ).toMatchObject({ code: 3, out: { topics: [] } });
+  expect(h.err.join("\n")).toContain("meals: rename-pending");
+  await nobodyAdded();
+
+  h.asked.length = 0;
+  const terminal = inTerminal(h);
+  const shareWork = [
+    "share",
+    "add",
+    "work",
+    "--contact",
+    "amelia",
+    "--every-role",
+  ];
+  for (const argv of [
+    shareWork,
+    ["topic", "rename", "food", "meals"],
+    ["group", "add", "other", "--name", "Other"],
+    ["group", "rename", "team", "Devs"],
+    ["sync"],
+  ])
+    expect(await terminal(argv)).toMatchObject({
+      code: 2,
+      out: { error: { code: "addition-unfinished" } },
+    });
   expect(h.asked).toEqual([]);
-  expect(await aclOf(h, "food")).not.toContain(amelia.webId);
-  // The command it names completes the rename first, once it can, then
-  // adds her under the new name.
+  await nobodyAdded();
+
   await deleteIn(h, "memory/food/sub/x.jsonld");
   await deleteIn(h, "memory/food/sub/");
-  h.answers.push("y");
-  expect(
-    await terminal([
-      "group",
-      "member",
-      "add",
-      "team",
-      "amelia",
-      "--every-role",
-    ]),
-  ).toMatchObject({ code: 0 });
+  h.answers.push("y", "y");
+  expect(await terminal(shareWork)).toMatchObject({ code: 0 });
+  expect(h.asked).toEqual([
+    expect.stringContaining("not in effect in meals."),
+    expect.stringContaining("Release all 1 to amelia?"),
+  ]);
   expect(await aclOf(h, "food")).toBe("(404)");
   expect(await aclOf(h, "meals")).toContain(amelia.webId);
   await revoke(stored(h));
