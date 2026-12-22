@@ -1451,6 +1451,27 @@ export async function refusePendingRename(
   );
 }
 
+// The comparison of groups with its questions, and the pending renames
+// but that of `except`. While one is pending the comparison runs twice:
+// first without a question, so that a group removal under way leaves the
+// old ACL before the rename copies it, then, the rename completed, to ask
+// about the member additions it put off.
+async function groupRunAndRenames(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+  except?: string,
+): Promise<void> {
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if (
+    "status" in listed ||
+    [...listed.renamedTo.keys()].some((from) => from !== except)
+  ) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, except);
+  }
+  await groupRun(ctx, memberQuestions(ctx, ask));
+}
+
 /**
  * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
  * first, asking about a member addition not in effect through `ask`,
@@ -1486,8 +1507,10 @@ export async function topicRenameCommand(
     !("status" in pending) &&
     pending.from === from &&
     pending.to === to;
-  await groupRun(ctx, goesOn ? { removal: true } : memberQuestions(ctx, ask));
-  await completeRenames(ctx, from);
+  if (goesOn) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, from);
+  } else await groupRunAndRenames(ctx, ask, from);
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,
@@ -1752,8 +1775,7 @@ export async function shareAddCommand(
     }),
     handles,
   );
-  await groupRun(ctx, memberQuestions(ctx, ask));
-  await completeRenames(ctx);
+  await groupRunAndRenames(ctx, ask);
   await refusePendingRename(ctx, topic);
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.
