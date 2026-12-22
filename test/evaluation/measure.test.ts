@@ -188,6 +188,8 @@ describe("the measurement of a call", () => {
       outcome: "ok",
       podRequests: between - before,
       modelRequests: 1,
+      modelFailures: 0,
+      warnings: [],
       ...(await tokensOf(stored)),
     });
     // A timer may fire a moment early; the model waits 50 ms.
@@ -201,6 +203,8 @@ describe("the measurement of a call", () => {
       podRequests: after - between,
       modelRequests: 0,
       modelMs: 0,
+      unreachablePods: 0,
+      warnings: [],
       ...(await tokensOf(found)),
     });
     expect(recall?.podRequests).toBeGreaterThan(0);
@@ -227,16 +231,19 @@ describe("the measurement of a call", () => {
     ])
       expect(written).not.toContain(secret);
     // Numbers and fixed words only, so a field added later is looked at.
-    for (const { tool, outcome, ...numbers } of records) {
+    for (const { tool, outcome, warnings, ...numbers } of records) {
       expect(["remember", "recall"]).toContain(tool);
       expect(["ok", "invalid-input"]).toContain(outcome);
+      expect(warnings).toEqual([]);
       expect(Object.keys(numbers).sort()).toEqual([
         "durationMs",
+        "modelFailures",
         "modelMs",
         "modelRequests",
         "podRequests",
         "structuredTokens",
         "textTokens",
+        "unreachablePods",
       ]);
       for (const value of Object.values(numbers))
         expect(typeof value).toBe("number");
@@ -255,7 +262,12 @@ describe("the measurement of a call", () => {
     await expect(run.call("recall", { query })).rejects.toThrow();
 
     expect(await run.records()).toMatchObject([
-      { tool: "recall", outcome: "failed" },
+      {
+        tool: "recall",
+        outcome: "failed",
+        textTokens: null,
+        structuredTokens: null,
+      },
     ]);
   });
 
@@ -333,6 +345,97 @@ describe("the measurement of a call", () => {
       { tool: "remember", outcome: "ok", ...uncounted },
       { tool: "recall", outcome: "ok", ...uncounted },
     ]);
+  });
+});
+
+describe("a call that is fast because a part of it was missing", () => {
+  it("counts the model's requests without a usable answer", async () => {
+    for (const modelFetch of [
+      () => Promise.reject(new TypeError("fetch failed")),
+      () => Promise.resolve(new Response("", { status: 500 })),
+    ]) {
+      const run = await measured(0, { modelFetch });
+      await run.call("remember", { content });
+
+      const [record] = await run.records();
+      expect(record?.outcome).toBe("ok");
+      expect(record?.modelRequests).toBeGreaterThan(0);
+      expect(record?.modelFailures).toBe(record?.modelRequests);
+    }
+  });
+
+  /** The record of a call answered with `result`, and what was asked. */
+  async function recorded(result: object) {
+    const asked: unknown[][] = [];
+    const measure = measuring({
+      signIn: () => Promise.reject(new Error("not expected")),
+      modelFetch: model(0),
+    });
+    const client = {
+      callTool: (...args: unknown[]) => {
+        asked.push(args);
+        return Promise.resolve(result);
+      },
+    } as unknown as Client;
+    const idle = () => Promise.resolve();
+    await measure.call({ client, idle }, "recall", { query });
+    const file = join(folder, `${crypto.randomUUID()}.jsonl`);
+    return { asked, file, measure };
+  }
+  const lines = (file: string) =>
+    readFileSync(file, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => JSON.parse(line) as CallRecord);
+
+  it("names the warnings and counts the Pods not read, without their addresses", async () => {
+    const { file, measure } = await recorded({
+      content: [{ type: "text", text: content }],
+      structuredContent: {
+        warnings: ["sources-unusable", content],
+        unreachable: [{ owner: owner.webId, pod: base, status: 503 }],
+      },
+    });
+    await measure.write(file, words);
+
+    expect(lines(file)).toMatchObject([
+      {
+        outcome: "ok",
+        warnings: ["sources-unusable", "other-warning"],
+        unreachablePods: 1,
+      },
+    ]);
+    const written = readFileSync(file, "utf8");
+    for (const secret of [content, owner.webId, base])
+      expect(written).not.toContain(secret);
+  });
+
+  it("keeps no text of an error it does not know", async () => {
+    const { file, measure } = await recorded({
+      content: [{ type: "text", text: `march: ${content}` }],
+      isError: true,
+    });
+    await measure.write(file, words);
+
+    expect(lines(file)).toMatchObject([{ outcome: "other-error" }]);
+    expect(readFileSync(file, "utf8")).not.toContain("march");
+  });
+
+  it("gives a call 15 minutes, not the client's 60 seconds", async () => {
+    const { asked } = await recorded({ content: [] });
+    expect(asked[0]?.[2]).toEqual({ timeout: 900_000 });
+  });
+
+  it("keeps the records when the file cannot be written, and writes each once", async () => {
+    const { file, measure } = await recorded({ content: [] });
+
+    await expect(
+      measure.write(join(folder, "missing", "file.jsonl"), words),
+    ).rejects.toThrow("ENOENT");
+    await measure.write(file, words);
+    await measure.write(file, words);
+
+    expect(lines(file)).toHaveLength(1);
   });
 });
 

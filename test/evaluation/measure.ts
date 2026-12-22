@@ -16,6 +16,20 @@ const errorCodes = [
   "write-incomplete",
 ] as const;
 
+// The warnings of a result (specification 1.4, "Common rules" and
+// `recall`).
+const warningCodes = [
+  "check-skipped",
+  "classifier-mismatch",
+  "invalid-items",
+  "privacy-unusable",
+  "result-cut",
+  "settings-defaults",
+  "sources-unusable",
+  "topic-folder-missing",
+  "topic-list-unreadable",
+] as const;
+
 /**
  * One call. Numbers and fixed words only: no content, query, topic or
  * address (ADR-0017).
@@ -27,7 +41,16 @@ export interface CallRecord {
    * or `failed` for a call that ended without a result.
    */
   outcome: "ok" | (typeof errorCodes)[number] | "other-error" | "failed";
-  /** From the client's request to its result, the model included. */
+  /**
+   * The warnings of the result, `other-warning` for one not known here.
+   * With `modelFailures` and `unreachablePods` they tell a call that did
+   * its work from one that is fast because a part of it was missing.
+   */
+  warnings: ((typeof warningCodes)[number] | "other-warning")[];
+  /**
+   * From the client's request to its result, the model included, and a
+   * new sign-in when the token ran out.
+   */
   durationMs: number;
   /**
    * Requests to Solid servers, as the memory library sends them: a
@@ -36,11 +59,18 @@ export interface CallRecord {
    */
   podRequests: number;
   modelRequests: number;
+  /**
+   * Those of them with no answer or a status other than 200; an answer
+   * the server cannot use is not counted here.
+   */
+  modelFailures: number;
   /** The time of the model's requests to the end of their answers, added up. */
   modelMs: number;
+  /** The Pods of others that `recall` names as not read. */
+  unreachablePods: number;
   /**
    * Tokens of the result's text, and of its structured form as JSON;
-   * null when they could not be counted.
+   * null when they could not be counted or the call has no result.
    */
   textTokens: number | null;
   structuredTokens: number | null;
@@ -69,6 +99,8 @@ const milliseconds = (value: number) => Math.round(value * 10) / 10;
 const errorOutcome = (text: string): CallRecord["outcome"] =>
   errorCodes.find((code) => text.startsWith(`${code}: `)) ?? "other-error";
 
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
 /**
  * Start the memory server with `signIn` and `modelFetch` of the result,
  * call its tools through `call`, one at a time (the requests of two
@@ -78,12 +110,12 @@ const errorOutcome = (text: string): CallRecord["outcome"] =>
 export function measuring(options: MeasuringOptions) {
   let running: Pick<
     CallRecord,
-    "podRequests" | "modelRequests" | "modelMs"
+    "podRequests" | "modelRequests" | "modelFailures" | "modelMs"
   > | null = null;
-  let measured: {
+  const measured: {
     record: Omit<CallRecord, "textTokens" | "structuredTokens">;
-    text: string;
-    structured: string;
+    text: string | null;
+    structured: string | null;
   }[] = [];
 
   const signIn = async (credentials: string): Promise<SignedIn> => {
@@ -106,11 +138,13 @@ export function measuring(options: MeasuringOptions) {
   const modelFetch: typeof fetch = async (input, init) => {
     const call = running;
     const start = performance.now();
+    let answered = false;
     try {
       const response = await options.modelFetch(input, init);
       // Read here, so that a model that sends its headers first and
       // writes its answer afterwards is timed to the end.
       const body = await response.arrayBuffer();
+      answered = response.status === 200;
       return new Response(body.byteLength === 0 ? null : body, {
         status: response.status,
         statusText: response.statusText,
@@ -119,6 +153,7 @@ export function measuring(options: MeasuringOptions) {
     } finally {
       if (call !== null) {
         call.modelRequests += 1;
+        if (!answered) call.modelFailures += 1;
         call.modelMs += performance.now() - start;
       }
     }
@@ -131,7 +166,12 @@ export function measuring(options: MeasuringOptions) {
   ): Promise<CallToolResult> {
     if (running !== null)
       throw new Error("Measurements take one call at a time.");
-    const counts = { podRequests: 0, modelRequests: 0, modelMs: 0 };
+    const counts = {
+      podRequests: 0,
+      modelRequests: 0,
+      modelFailures: 0,
+      modelMs: 0,
+    };
     running = counts;
     const start = performance.now();
     let result: CallToolResult | undefined;
@@ -151,6 +191,7 @@ export function measuring(options: MeasuringOptions) {
       const text = (result?.content ?? [])
         .map((block) => (block.type === "text" ? block.text : ""))
         .join("\n");
+      const structured = result?.structuredContent;
       measured.push({
         record: {
           tool,
@@ -160,16 +201,24 @@ export function measuring(options: MeasuringOptions) {
               : result.isError === true
                 ? errorOutcome(text)
                 : "ok",
+          warnings: list(structured?.warnings).map(
+            (warning) =>
+              warningCodes.find((code) => code === warning) ?? "other-warning",
+          ),
           durationMs,
           podRequests: counts.podRequests,
           modelRequests: counts.modelRequests,
+          modelFailures: counts.modelFailures,
           modelMs: milliseconds(counts.modelMs),
+          unreachablePods: list(structured?.unreachable).length,
         },
-        text,
+        text: result === undefined ? null : text,
         structured:
-          result?.structuredContent === undefined
-            ? ""
-            : JSON.stringify(result.structuredContent),
+          result === undefined
+            ? null
+            : structured === undefined
+              ? ""
+              : JSON.stringify(structured),
       });
     }
   }
@@ -184,17 +233,19 @@ export function measuring(options: MeasuringOptions) {
     file: string,
     countTokens: (text: string) => Promise<number>,
   ): Promise<void> {
-    const count = async (text: string) =>
-      text === "" ? 0 : countTokens(text).catch(() => null);
-    const calls = measured;
-    measured = [];
-    for (const { record, text, structured } of calls) {
+    const count = async (text: string | null) => {
+      if (text === null) return null;
+      return text === "" ? 0 : countTokens(text).catch(() => null);
+    };
+    for (let next = measured[0]; next !== undefined; next = measured[0]) {
       const complete: CallRecord = {
-        ...record,
-        textTokens: await count(text),
-        structuredTokens: await count(structured),
+        ...next.record,
+        textTokens: await count(next.text),
+        structuredTokens: await count(next.structured),
       };
       appendFileSync(file, `${JSON.stringify(complete)}\n`);
+      // Only now, so that a file that cannot be written loses nothing.
+      measured.shift();
     }
   }
 
@@ -203,8 +254,8 @@ export function measuring(options: MeasuringOptions) {
 
 /**
  * Counts tokens as a model of the Ollama on this machine does, so no
- * tokenizer has to be added as a dependency and no result leaves the
- * machine. The text is evaluated as it is, without the model's chat
+ * tokenizer has to be added as a dependency; with a model that runs
+ * locally, no result leaves the machine. The text is evaluated as it is, without the model's chat
  * template; one longer than the context is an error, not cut.
  */
 export const ollamaTokens =
