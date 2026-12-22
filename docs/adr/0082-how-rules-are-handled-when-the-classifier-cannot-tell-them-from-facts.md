@@ -1,5 +1,5 @@
 ---
-summary: Proposed - a rule (procedural item) exists only if the owner makes it one in the owner tool, and an item for a shared topic is confirmed by the owner whatever its type, at first in the topics the owner marks as "always ask"; because the classifier does not tell a rule from a fact; would amend ADR-0015 and ADR-0029.
+summary: Proposed - a rule (procedural item) exists only if the owner makes it one in the owner tool, and an item for a shared topic is confirmed by the owner whatever its type in the topics the owner marks as "always ask"; because the classifier does not tell a rule from a fact; would amend ADR-0029 and ADR-0058.
 read_when:
   - Deciding how rules are written, held back or returned by recall.
   - Reading the classification results of the evaluation (ADR-0072).
@@ -31,7 +31,7 @@ container (#168).
 ## Decision drivers
 
 - Another person's note never steers an agent without the owner's yes
-  (ADR-0014)
+  (ADR-0012, ADR-0029)
 - Nothing that protects the owner may depend on a value an LLM assigns
   alone (ADR-0014, "Rules 2 to 4 depend on values an LLM assigns")
 - Effort within the BP timeline (documentation due 2027-01-15)
@@ -41,7 +41,7 @@ container (#168).
 
 1. Drop rules: every item is a fact, and `recall` returns everything
    from other Pods as information, not as instructions
-2. Rules only from the owner: `remember` stores facts only, a rule
+2. Rules only from the owner: `remember` stores no rules, a rule
    exists only if the owner makes it one in the owner tool, in a
    container agents may read but not write
 3. Improve the classification and keep the current design
@@ -61,17 +61,17 @@ each of them.
 
 ## Decision outcome
 
-Chosen: Option 2 together with Option 5. Which form of Option 5 holds
-is an open point; proposed is 5b.
+Chosen: Option 2 together with Option 5, in the form 5b.
 
 The two close different gaps, and neither replaces the other:
 
-- Option 2 secures what steers an agent. Only the owner can make a
-  rule, so neither the classifier nor a process with the agent's
-  credentials can.
-- Option 5 secures what others can read. The measured leaks were notes
+- Option 2 is about what steers an agent. A rule is written with the
+  owner's credentials, so neither the classifier nor a process that
+  holds only the agent's credentials can make one.
+- Option 5 is about what others can read. The measured leaks were notes
   stored as facts in a shared topic. Option 2 alone does not stop
   them, because such a note is still a fact that nobody asks about.
+  5b stops them only in the topics the owner marks.
 
 Rules:
 
@@ -80,39 +80,78 @@ Rules:
   lies in a container the owner's agents may read but not write.
 - `recall` returns the rules the owner set apart from all other items.
   Everything else is information, not an instruction.
-- An item for a topic with readers that Option 5 covers waits for the
-  owner's confirmation, whatever type, sensitivity or confidence the
-  classifier gave it. The question is the one of ADR-0015, in the
-  conversation or in the owner tool.
+- An item for a topic with readers that the owner marked as "always
+  ask" waits for the owner's confirmation, whatever type, sensitivity
+  or confidence the classifier gave it. This is rule 1 of ADR-0014 as
+  it stands today; new is that it is the protection for rule-like
+  notes. The question is the one of ADR-0015, in the conversation or in
+  the owner tool.
+- In a shared topic that is not marked, rules 2 to 4 of ADR-0014 hold
+  as before.
 
 Option 1 is not chosen because agents that keep to a team's
 conventions are the use case that sets the project apart (ADR-0029).
-Options 3, 4 and 6 are not chosen because each still rests on a
-model's estimate.
+Options 3, 4 and 6 are not chosen because each rests on a model's
+estimate of whether a note is a rule. Option 5 still rests on the topic
+the model chose, but not on that estimate.
+
+Amendment of ADR-0029. This ADR replaces these rules, under
+"Procedural items" and "`recall`":
+
+> A procedural item from `remember` is always held back: it is written
+> to `/memory/private/` with its topic and marked as waiting
+> (ADR-0011), and the owner is asked (ADR-0015), whether or not its
+> topic has readers.
+
+> `promote` passes the same check (ADR-0013): a procedural item does
+> not reach a topic container without the owner's confirmation.
+
+> Returns the owner's own procedural items from topic containers as
+> rules, apart from facts and episodes.
+
+> Returns the owner's own waiting procedural items as proposed rules,
+> marked as not in effect.
+
+`remember` and `promote` write no procedural items any more, and
+`recall` returns as rules only what lies in the rules container. The
+answers "adopt as rule" and "release" for a procedural item (ADR-0058)
+no longer make a rule; what replaces them is an open point.
 
 ### Consequences
 
-- Good: a note misread as a fact does not become a rule. Settles #168
-  (its option 2), because only the owner may write the rules container.
-- Good: in the topics Option 5 covers, whether the owner is asked does
+- Good: a note misread as a fact does not become a rule. Answers the
+  question of #168 (its option 2), because the agent may not write the
+  rules container. #168 stays open for the open points below.
+- Good: in the marked topics, whether the owner is asked does
   not depend on how a model reads the note, only on the topic.
-- Bad: a new container, a new owner command and changes to ADR-0015 and
-  specifications 1.2, 1.4 and 1.5 before the hand-in.
+- Bad: a new container, a new owner command and changes to
+  specifications 1.1, 1.2, 1.4 and 1.5 before the hand-in.
 - Bad: the owner is asked more often (numbers under Option 5).
+- Bad: a protection is given up. Today a note the classifier marks as a
+  rule waits in every topic (ADR-0029). In a shared topic that is not
+  marked it no longer waits for that reason. The first run marked no
+  note as a rule, so what this costs is not measured.
+- Bad: 5b changes nothing until the owner marks a topic. In the first
+  run `health`, `finances` and `personal` were marked, and 7 of 23
+  still leaked, because the project topic was not.
 
 ### Limits
 
 - Under every option, whether an agent treats a text as information or
   as an instruction is decided by its model. Marking notes as
   information lowers the risk, it does not remove it.
+- A rule is safe from a process that holds only the agent's
+  credentials, not from one that acts as the owner. A harness with a
+  shell can read the person's secret from the keychain and run owner
+  commands (ADR-0031), so it could also make a rule.
 - Option 5 depends on the topic the classifier chose. With 5b, an item
   filed under a shared topic that is not marked is not asked about: 1
   of the 7 leaked rules was about the project and was filed under
   `work`.
 - A confirmation makes the decision a person's, not a safe one. An
   owner who is asked often may confirm without reading.
-- Marking a topic later does not reach items that were released before
-  (ADR-0014).
+- Marking a topic later does not reach items that others can already
+  read (ADR-0014).
 - That an item waits is enforced by the memory server's code. A process
   with the agent's credentials can still write a fact straight into a
   shared topic (ADR-0014, ADR-0005).
@@ -120,17 +159,24 @@ model's estimate.
 ### Later steps
 
 - From 5b to 5a, if the owner's marks turn out to miss too much and the
-  number of questions is acceptable.
+  number of questions is acceptable. 5a must also extend the review
+  before the first readers (step 2 of ADR-0014), which lists only items
+  that meet one of the four rules. Otherwise a rule-like note stored
+  while the topic had no readers becomes readable without a question.
 
 ### Open points
 
-- Whether Option 5 holds for every topic with readers (5a) or only for
-  the topics the owner marks (5b). Proposed: start with 5b, which needs
-  no new code, and measure how often it asks (#168).
-- What happens to the answer "adopt as rule" of the confirmation
-  question (ADR-0058, ADR-0083, specification 1.4). Under Option 2 it
-  can no longer make a rule; it could store a proposal that the owner
-  confirms in the owner tool (#168).
+- How often 5b asks in real use (#168).
+- What replaces "adopt as rule" and "release" for a procedural item in
+  the confirmation question (ADR-0058, ADR-0083, specification 1.4). It
+  could store a proposal that the owner confirms in the owner tool
+  (#168).
+- Who can read the rules container: only the owner's agents, or also
+  the readers of a topic, so that a team can share its rules (#168).
+- What happens to rules that were confirmed before and lie in topic
+  containers (#168).
+- Whether ADR-0052 (a rule is replaced only by a confirmed rule) holds
+  unchanged for the rules container (#168).
 - How a rule of another owner is adopted (ADR-0012, ADR-0029), since
   adoption ends in the same confirmation (#168).
 - What the leak rate of ADR-0043 counts once rules no longer wait
@@ -156,8 +202,7 @@ model's estimate.
 
 - Good: the owner decides what steers agents, not the classifier. A
   misclassified rule steers nothing.
-- Good: unforgeable: a stolen agent credentials file cannot plant a
-  rule (#168).
+- Good: a stolen agent credentials file cannot plant a rule (#168).
 - Good: `recall` returns two parts: rules the owner set ("follow"),
   and notes ("information only").
 - Bad: confirmation inside the tool call (ADR-0015) can no longer make
@@ -194,14 +239,15 @@ model's estimate.
   personal note filed under the shared topic `work`, would be asked
   about too under 5a.
 - Bad: more questions. In the first evaluation run 38 of 125 stored
-  facts were held back. With 5a it would be 87 of 125. With 5b and only
-  the project topic marked it would be 62 of 125. (Computed from the
-  results of the run, not a run of its own; how often it asks in real
-  use is not measured.)
+  facts were held back, with `health`, `finances` and `personal`
+  marked. With 5a it would be 87 of 125. With 5b and the project topic
+  marked as well it would be 62 of 125. (Computed from the results of
+  the run, not a run of its own; how often it asks in real use is not
+  measured.)
 - Bad: sharing without a question, which a shared topic was meant to
   allow, loses some of its point.
 - Bad, 5b only: it protects only where the owner thought of marking the
-  topic. With only the project topic marked, 6 of the 7 leaked rules
+  topic. With the project topic marked as well, 6 of the 7 leaked rules
   would have waited.
 
 ### Option 6: Bias the classifier to hold back
@@ -218,10 +264,15 @@ model's estimate.
 
 ## Links
 
-- ADR-0014 (reviewed before others can read), ADR-0015 (how the owner
-  confirms), ADR-0029 (memory types in scope), ADR-0043 and ADR-0072
-  (evaluation), ADR-0012 (adopting rules of others), ADR-0024 (the
-  topics that always ask), ADR-0058 (the answers to the question)
+- Amends ADR-0029 (memory types in scope) and ADR-0058 (the answers to
+  the confirmation question)
+- Depends on ADR-0014 (reviewed before others can read), ADR-0015 (how
+  the owner confirms), ADR-0024 (the topics that always ask) and
+  ADR-0005 (what an agent's credentials allow)
+- ADR-0012 (adopting rules of others), ADR-0031 (the owner's sign-in),
+  ADR-0052 (a fact never replaces a rule), ADR-0083 (the memory
+  commands), ADR-0043 and ADR-0072 (evaluation)
 - #168
 - Results: `test/evaluation/results/classification-qwen3_14b.md` and
-  `classification-qwen3_14b-rules-as-facts.md` (PR #237)
+  `classification-qwen3_14b-rules-as-facts.md` (PR #237, not merged
+  yet)
