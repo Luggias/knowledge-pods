@@ -92,6 +92,7 @@ export type ChatEvent =
       event: "question";
       data: { id: string; message: string; schema: QuestionSchema };
     }
+  | { event: "question-gone"; data: { id: string } }
   | { event: "reply"; data: { text: string } }
   | { event: "done"; data: Record<string, never> }
   | { event: "error"; data: { code: string; message: string } };

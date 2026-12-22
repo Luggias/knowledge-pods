@@ -1114,6 +1114,20 @@ levels, worked out in ADR-0006:
   check only, and CI runs the tests. Weighed: only the tests a change
   touches, several Solid servers (a later step), a longer local
   timeout.
+- CI splits the tests into four shards (Lukas, 2026-12-20, no ADR,
+  since one block of the workflow undoes it): the `test` job took 9 to
+  12 minutes. Measured: setup took 15 seconds, the Solid server
+  process ran at its limit while the test workers waited, and the
+  slowest file alone set the end of the run. Each shard is a test run
+  of its own with its own server (ADR-0021 unchanged), and a job named
+  `test` passes only when all four passed. The test server also logs
+  nothing now: CSS formats every log message before winston drops
+  those below the level, about a fifth of the server's time. Weighed:
+  logging off alone (about 30 % faster), several servers inside one
+  run (an ADR-0021 change, at most about twice as fast on four cores),
+  shards with logging kept. Limits: Vitest assigns files to shards by
+  a hash of their path, not by duration, so a new file can put two
+  slow ones in one shard; server errors no longer show in the CI log.
 - The app's ADRs accepted (ADR-0062 to ADR-0070, accepted 2026-12-14
   by Lukas): the code that rests on them had been merged before
   acceptance, by PR #236 on 2026-12-06, although the rule kept that
@@ -1233,6 +1247,20 @@ levels, worked out in ADR-0006:
   notice if the group's owners withdraw the owner's read grant; whoever
   shares with a group learns its members; the creator's credentials
   give a power the other owners lack (ADR-0079 to ADR-0081).
+- The memory commands go through the memory server (ADR-0083,
+  accepted by Lukas on 2026-12-21, #91): on 2026-12-20 Lukas chose that `kp remember`,
+  `kp recall` and `kp promote` start the memory server as `kp app`
+  does, rather than call the library `memory` and move the memory
+  server's result text into it, so that a harness, the app and the
+  command line take one path; the price is a process per command and
+  the memory server's limit of 10 minutes for an answer on the
+  terminal too, which replaced his confirmation of 2026-12-19 that the
+  terminal has no time limit of its own. The agent review of task 3.4 found that this decision
+  stood only in specification 1.5, while ADR-0062 let `cli` depend on
+  `app` only to start it; ADR-0062 gave no reason for that limit
+  beyond describing the one use of the time, and Lukas chose to amend
+  it rather than add a package for the connection code or keep the
+  finding (2026-12-21).
 
 ## Rejected alternatives worth a sentence
 

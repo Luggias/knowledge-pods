@@ -8,7 +8,7 @@ read_when:
 
 # 0058. Answers a harness gives by itself
 
-- Status: accepted
+- Status: accepted, amended by ADR-0083
 - Date: 2026-11-29
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #145
@@ -164,7 +164,9 @@ The rules that hold instead:
 - **The same table for the terminal question.** The question that
   `kp remember` and `kp promote` ask on the terminal instead of
   through elicitation (specification 1.5) follows the same rules, so
-  that one question has one table of effects.
+  that one question has one table of effects. (Amended by ADR-0083:
+  the terminal question is the memory server's elicitation, answered
+  on the terminal.)
 
 Everything else in ADR-0015 holds: the item is written before the
 question is sent, the tools have no parameter for a confirmation, the
@@ -438,6 +440,8 @@ Each on the condition that this ADR is accepted:
 
 - Amends ADR-0015 (the answers of the first way; when it is switched
   off)
+- Amended by ADR-0083 (the terminal question is the memory server's
+  elicitation, answered on the terminal)
 - Issue #145; related #26 (harness research), #91 (task 3.4), #37
   (confirmation modes); PR #144 (task 2.3, the spike in
   `spikes/elicitation/`)

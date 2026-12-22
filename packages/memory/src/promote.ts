@@ -2,9 +2,9 @@
 // ADR-0014, ADR-0016, ADR-0029, ADR-0030, ADR-0045): files an item of
 // the caller's own Pod under another topic, under the checks of
 // `remember`. It classifies nothing: the rules read the values the item
-// already holds. The question of ADR-0015 is task 3.4, so nothing is
-// asked: where `promote` would ask, the item waits in `private`, as
-// `remember` holds back.
+// already holds. Where it asks, the item first waits in `private`, as
+// `remember` holds back, and the confirmation question of task 3.4 asks
+// about it if the client can be asked (ADR-0015 as amended by ADR-0058).
 import {
   aclAddress,
   isTopicIdentifier,
@@ -23,6 +23,8 @@ import {
   type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
+import { confirm, readersOf, type Asking } from "./question.js";
+import type { FactAnswer } from "./remember.js";
 import { findSecret } from "./secrets.js";
 
 export interface PromoteContext {
@@ -45,6 +47,8 @@ export interface PromoteContext {
    * (#203).
    */
   agent?: string | undefined;
+  /** How to ask the person, when the client declared elicitation. */
+  asking?: Asking | undefined;
 }
 
 export interface PromoteOutput {
@@ -53,6 +57,12 @@ export interface PromoteOutput {
   state: "stored" | "released" | "waiting" | "declined";
   asked: boolean;
   warnings: string[];
+  /**
+   * What the question made of the item, for its sentence of the text
+   * rendering (specification 1.4); null when nothing. Not part of the
+   * tool's structured result.
+   */
+  answer: FactAnswer | null;
 }
 
 export type PromoteResult =
@@ -282,6 +292,7 @@ export async function promote(
         state: item.releasedAt !== undefined ? "released" : "stored",
         asked: false,
         warnings,
+        answer: null,
       },
     };
 
@@ -350,10 +361,87 @@ export async function promote(
     throw new Error(`promote built an invalid item: ${check.error}`);
 
   const state: PromoteOutput["state"] = held ? "waiting" : "stored";
-  const done = (): PromoteResult => ({
-    status: "ok",
-    output: { identifier, topic: target, state, asked: false, warnings },
-  });
+  const output: PromoteOutput = {
+    identifier,
+    topic: target,
+    state,
+    asked: false,
+    warnings,
+    answer: null,
+  };
+  // A held item is asked about if the client can be asked; one whose
+  // target has no container is not (specification 1.4).
+  const done = async (): Promise<PromoteResult> => {
+    if (!held || context.asking === undefined || folderMissing)
+      return { status: "ok", output };
+    const confirmation = await confirm(
+      {
+        fetch: fetchFn,
+        appFolder: kp,
+        isShared: () => shared,
+        readers: readersOf(
+          sharedRead.status === "ok" ? sharedRead.body : null,
+          `${settings}shared-topics.ttl`,
+        ),
+        missing: () => Promise.resolve(false),
+      },
+      [
+        {
+          identifier,
+          topic: target,
+          memoryType: item.memoryType,
+          content: item.content,
+          body,
+        },
+      ],
+      context.asking,
+    );
+    if (confirmation.status === "unreachable")
+      return error(
+        "own-pod-unreachable",
+        "The own Pod did not answer or refused access after the question; the item waits for the owner tool.",
+      );
+    if (confirmation.status === "incomplete")
+      return error(
+        "write-incomplete",
+        `${identifier} stopped half-way and may lie in two places.`,
+      );
+    const outcome = confirmation.outcomes.get(identifier);
+    const after: Partial<PromoteOutput> =
+      outcome === undefined
+        ? {}
+        : outcome.kind === "released"
+          ? { state: "released", answer: "released" }
+          : outcome.kind === "adopted"
+            ? { state: "stored", answer: "adopted" }
+            : outcome.kind === "unmarked"
+              ? { state: "stored" }
+              : outcome.kind === "released-meanwhile" ||
+                  outcome.kind === "filed-meanwhile"
+                ? {
+                    state:
+                      outcome.kind === "released-meanwhile"
+                        ? "released"
+                        : "stored",
+                    topic: outcome.topic,
+                    answer: outcome.kind,
+                  }
+                : outcome.kind === "declined-meanwhile"
+                  ? { state: "declined", answer: outcome.kind }
+                  : outcome.kind === "changed-meanwhile" ||
+                      outcome.kind === "gone"
+                    ? { answer: outcome.kind }
+                    : {};
+    if (
+      outcome?.kind === "folder-missing" &&
+      !warnings.includes("topic-folder-missing")
+    )
+      warnings.push("topic-folder-missing");
+    return {
+      status: "ok",
+      output: { ...output, ...after, asked: confirmation.asked },
+    };
+  };
   const body = JSON.stringify(moved);
   if (etag === null)
     return error(

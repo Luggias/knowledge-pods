@@ -64,9 +64,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
 
-  # The tests start their own Solid server in memory (ADR-0021).
-  test:
+  # The tests start their own Solid server in memory (ADR-0021). That one
+  # server, not the runner's cores, bounds how fast a run gets, so the
+  # test files are split into four shards, each a test run of its own
+  # with its own server.
+  test-shard:
+    name: test shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
+    strategy:
+      # Every shard reports its failures, not only the first one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       # pnpm in the version of package.json's packageManager (ADR-0075).
@@ -74,4 +83,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.shard }}/4
+
+  # The check `test`: green only when every shard passed, so the check
+  # keeps its name however the tests are split.
+  test:
+    needs: test-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All test shards passed
+        env:
+          RESULT: ${{ needs.test-shard.result }}
+        run: |
+          echo "test shards: $RESULT"
+          test "$RESULT" = success

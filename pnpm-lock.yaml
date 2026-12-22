@@ -386,6 +386,9 @@ importers:
       '@knowledge-pods/app':
         specifier: workspace:*
         version: link:../packages/app
+      '@knowledge-pods/cli':
+        specifier: workspace:*
+        version: link:../packages/cli
       '@knowledge-pods/memory-server':
         specifier: workspace:*
         version: link:../packages/memory-server

@@ -169,7 +169,7 @@ async function afterSignIn(
 
   const server = createMemoryServer({
     agent: session.webId,
-    remember: (content) =>
+    remember: (content, asking) =>
       track(
         remember(
           {
@@ -179,6 +179,7 @@ async function afterSignIn(
             classifier,
             checker,
             classifierMismatch,
+            asking,
             ...(log === undefined ? {} : { log }),
           },
           content,
@@ -210,7 +211,7 @@ async function afterSignIn(
           });
         })(),
       ),
-    promote: (args) =>
+    promote: (args, asking) =>
       track(
         promote(
           {
@@ -218,6 +219,7 @@ async function afterSignIn(
             appFolder,
             classifierMismatch,
             agent: session.webId,
+            asking,
           },
           args,
         ),

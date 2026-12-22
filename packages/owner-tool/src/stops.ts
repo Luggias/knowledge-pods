@@ -21,6 +21,8 @@ export interface ShareStop {
   recorded?: true;
   /** Items the second look named that keep their release. */
   stayReleased?: string[];
+  /** For `decision-needed`: the items that need the owner's decision. */
+  items?: string[];
 }
 
 export const stopped = (

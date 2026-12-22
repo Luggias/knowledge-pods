@@ -32,6 +32,13 @@ import {
   sharedWithMe,
   shareList,
   shareRemoveCommand,
+  groupAddCommand,
+  groupList,
+  groupMemberAddCommand,
+  groupMemberRemoveCommand,
+  groupRemoveCommand,
+  groupRenameCommand,
+  profileCheckWith,
   topicAddCommand,
   topicRemoveCommand,
   topicRenameCommand,
@@ -212,6 +219,59 @@ const offered: Record<string, Offered> = {
     },
     run: (ctx, args) =>
       shareRemoveCommand(ctx, String(args.topic), String(args.contact)),
+  },
+  // The group commands (task 5.6), as without a terminal: a review
+  // before the first reader returns the items to decide, and a member
+  // addition not in effect is not asked about.
+  "group list": { args: {}, run: (ctx) => groupList(ctx) },
+  "group add": {
+    args: {
+      id: { type: "string", required: true },
+      name: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      groupAddCommand(ctx, String(args.id), String(args.name)),
+  },
+  "group rename": {
+    args: {
+      id: { type: "string", required: true },
+      name: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      groupRenameCommand(ctx, String(args.id), String(args.name)),
+  },
+  "group remove": {
+    args: { id: { type: "string", required: true } },
+    run: (ctx, args) => groupRemoveCommand(ctx, String(args.id)),
+  },
+  "group member add": {
+    args: {
+      group: { type: "string", required: true },
+      handle: { type: "string", required: true },
+      "every-role": { type: "boolean" },
+      role: { type: "string" },
+    },
+    run: (ctx, args, c) => {
+      const role = text(args, "role");
+      return groupMemberAddCommand(
+        ctx,
+        String(args.group),
+        String(args.handle),
+        {
+          everyRole: args["every-role"] === true,
+          ...(role === undefined ? {} : { role }),
+        },
+        { checkProfile: profileCheckWith(c.publicFetch) },
+      );
+    },
+  },
+  "group member remove": {
+    args: {
+      group: { type: "string", required: true },
+      handle: { type: "string", required: true },
+    },
+    run: (ctx, args) =>
+      groupMemberRemoveCommand(ctx, String(args.group), String(args.handle)),
   },
   "item release": {
     args: { id: { type: "string", required: true } },

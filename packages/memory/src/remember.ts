@@ -1,7 +1,7 @@
 // `remember` (task 3.1; specification 1.4, "remember"; ADR-0013,
 // ADR-0014, ADR-0029, ADR-0032, ADR-0045), with the check before a write
-// of task 5.3 (step 4, ADR-0016); the question of step 6 is task 3.4, so
-// nothing is asked.
+// of task 5.3 (step 4, ADR-0016) and the confirmation question of task
+// 3.4 (step 6, ADR-0015 as amended by ADR-0058).
 import {
   aclAddress,
   checkItem,
@@ -31,6 +31,13 @@ import {
   type Classifier,
   type Uncertainty,
 } from "./classification.js";
+import {
+  confirm,
+  readersOf,
+  type Asking,
+  type HeldItem,
+  type Outcome,
+} from "./question.js";
 import { findSecret } from "./secrets.js";
 
 export interface RememberContext {
@@ -52,7 +59,22 @@ export interface RememberContext {
    * `classifier-mismatch` (specification 1.4, "User settings"; ADR-0039).
    */
   classifierMismatch: boolean;
+  /**
+   * How to ask the person, when the client declared elicitation (step 6,
+   * "The confirmation question"); without it nothing is asked.
+   */
+  asking?: Asking | undefined;
 }
+
+/** What the answers to the question, or the owner tool meanwhile, made of a fact. */
+export type FactAnswer =
+  | "released"
+  | "adopted"
+  | "released-meanwhile"
+  | "filed-meanwhile"
+  | "declined-meanwhile"
+  | "changed-meanwhile"
+  | "gone";
 
 /**
  * Why a fact was held back (specification 1.4, `reasons`; #150): a rule
@@ -83,6 +105,12 @@ export interface RememberedFact {
    * was. Not part of the tool's structured result.
    */
   uncertain: Uncertainty | null;
+  /**
+   * What the question made of the fact, for its line of the text
+   * rendering (specification 1.4); null when nothing. Not part of the
+   * tool's structured result.
+   */
+  answer: FactAnswer | null;
 }
 
 export type RememberResult =
@@ -356,6 +384,8 @@ export async function remember(
 
   const now = new Date().toISOString();
   const written: RememberedFact[] = [];
+  // The items this call holds back with a topic, for the question.
+  const heldItems: HeldItem[] = [];
   for (const fact of facts) {
     const { topic } = fact;
     let replaces: ContainedItem | null = null;
@@ -399,6 +429,7 @@ export async function remember(
             proposedTopic: null,
             reasons: [],
             uncertain: null,
+            answer: null,
           });
           continue;
         }
@@ -449,7 +480,8 @@ export async function remember(
     if (!check.ok)
       throw new Error(`remember built an invalid item: ${check.error}`);
 
-    const result = await write(fetchFn, address, JSON.stringify(item), {
+    const body = JSON.stringify(item);
+    const result = await write(fetchFn, address, body, {
       contentType: "application/ld+json",
       ifNoneMatch: "*",
     });
@@ -484,7 +516,106 @@ export async function remember(
       proposedTopic: fact.proposedTopic,
       reasons,
       uncertain: fact.uncertain,
+      answer: null,
     });
+    if (held && topic !== null)
+      heldItems.push({
+        identifier,
+        topic,
+        memoryType: fact.memoryType,
+        content: fact.content,
+        body,
+      });
   }
-  return { status: "ok", facts: written, asked: false, warnings };
+
+  // Step 6: the confirmation question, if the client can be asked.
+  if (context.asking === undefined || heldItems.length === 0)
+    return { status: "ok", facts: written, asked: false, warnings };
+  const confirmation = await confirm(
+    {
+      fetch: fetchFn,
+      appFolder: kp,
+      isShared,
+      readers: readersOf(
+        sharedRead.status === "ok" ? sharedRead.body : null,
+        `${settings}shared-topics.ttl`,
+      ),
+      missing,
+    },
+    heldItems,
+    context.asking,
+  );
+  // An unchanged fact that names an item of this call takes its state
+  // too, so that one identifier never stands with two states.
+  for (const fact of written) {
+    const outcome = confirmation.outcomes.get(fact.identifier);
+    if (outcome !== undefined) Object.assign(fact, factAfter(fact, outcome));
+  }
+  if (
+    written.some((fact) => fact.reasons.includes("topic-folder-missing")) &&
+    !warnings.includes("topic-folder-missing")
+  )
+    warnings.push("topic-folder-missing");
+  if (confirmation.status === "unreachable")
+    return error(
+      "own-pod-unreachable",
+      "The own Pod did not answer or refused access after the question; what was not moved yet waits for the owner tool.",
+    );
+  if (confirmation.status === "incomplete") {
+    // The other facts and their states, never their content or readers.
+    const others = written
+      .filter((fact) => fact.identifier !== confirmation.stopped)
+      .map((fact) => `${fact.identifier} ${fact.state}`);
+    return error(
+      "write-incomplete",
+      `${confirmation.stopped} stopped half-way and may lie in two places${others.length === 0 ? "" : `; ${others.join("; ")}`}.`,
+    );
+  }
+  return {
+    status: "ok",
+    facts: written,
+    asked: confirmation.asked,
+    warnings,
+  };
+}
+
+// The fields of a fact after the question (specification 1.4, "The
+// confirmation question"): a fact answered keeps the reasons it was
+// asked for.
+function factAfter(
+  fact: RememberedFact,
+  outcome: Outcome,
+): Partial<RememberedFact> {
+  switch (outcome.kind) {
+    case "released":
+      return { state: "released", answer: "released" };
+    case "adopted":
+      return { state: "stored", answer: "adopted" };
+    case "unmarked":
+      return { state: "stored" };
+    case "folder-missing":
+      return fact.reasons.includes("topic-folder-missing")
+        ? {}
+        : { reasons: [...fact.reasons, "topic-folder-missing"] };
+    case "released-meanwhile":
+      return {
+        state: "released",
+        topic: outcome.topic,
+        answer: "released-meanwhile",
+      };
+    case "filed-meanwhile":
+      return {
+        state: "stored",
+        topic: outcome.topic,
+        answer: "filed-meanwhile",
+      };
+    case "declined-meanwhile":
+      return { state: "declined", answer: "declined-meanwhile" };
+    case "changed-meanwhile":
+      return { answer: "changed-meanwhile" };
+    case "gone":
+      return { answer: "gone" };
+    case "waiting":
+      return {};
+  }
 }

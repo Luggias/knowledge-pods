@@ -69,7 +69,7 @@ export async function startApp(start: AppStart): Promise<RunningApp> {
       connectMemoryServer(
         (start.memoryTransport ?? (() => memoryServerTransport(start.agent)))(),
         start.agent,
-        (question) => questions.ask(question),
+        (question, gaveUp) => questions.ask(question, gaveUp),
       );
     memory = await connect();
     // If the memory server stopped, the next message starts it again;
