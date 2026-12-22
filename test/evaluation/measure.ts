@@ -43,8 +43,9 @@ export interface CallRecord {
   outcome: "ok" | (typeof errorCodes)[number] | "other-error" | "failed";
   /**
    * The warnings of the result, `other-warning` for one not known here.
-   * With `modelFailures` and `unreachablePods` they tell a call that did
-   * its work from one that is fast because a part of it was missing.
+   * With `modelFailures`, `factsWithoutTopic` and `unreachablePods` they
+   * tell a call that did its work from one that is fast because a part
+   * of it was missing.
    */
   warnings: ((typeof warningCodes)[number] | "other-warning")[];
   /**
@@ -66,6 +67,14 @@ export interface CallRecord {
   modelFailures: number;
   /** The time of the model's requests to the end of their answers, added up. */
   modelMs: number;
+  /**
+   * The facts in the result of `remember`, and those of them without a
+   * topic: no topic fits, or the model's answer could not be used.
+   * Either way nothing is compared with the memory, so the call is
+   * shorter.
+   */
+  facts: number;
+  factsWithoutTopic: number;
   /** The Pods of others that `recall` names as not read. */
   unreachablePods: number;
   /**
@@ -99,13 +108,18 @@ const milliseconds = (value: number) => Math.round(value * 10) / 10;
 const errorOutcome = (text: string): CallRecord["outcome"] =>
   errorCodes.find((code) => text.startsWith(`${code}: `)) ?? "other-error";
 
+// How long no request may run before a call counts as over: a server
+// that reads a body starts its next request within it.
+const quietMs = 250;
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 /**
  * Start the memory server with `signIn` and `modelFetch` of the result,
  * call its tools through `call`, one at a time (the requests of two
- * calls running together could not be told apart), and at the end write
- * the records with `write`.
+ * calls running together could not be told apart), and write the records
+ * with `write`. Until then they are only in memory, so call it in a
+ * `finally`, and after each series of a long run.
  */
 export function measuring(options: MeasuringOptions) {
   let running: Pick<
@@ -118,6 +132,30 @@ export function measuring(options: MeasuringOptions) {
     structured: string | null;
   }[] = [];
 
+  let writing = false;
+
+  // Requests under way, and a number that changes with each one's start
+  // and end.
+  let underWay = 0;
+  let changes = 0;
+  const watched = async <T>(request: () => Promise<T>): Promise<T> => {
+    underWay += 1;
+    changes += 1;
+    try {
+      return await request();
+    } finally {
+      underWay -= 1;
+      changes += 1;
+    }
+  };
+  const quiet = async () => {
+    let seen: number;
+    do {
+      seen = changes;
+      await new Promise((resolve) => setTimeout(resolve, quietMs));
+    } while (underWay > 0 || changes !== seen);
+  };
+
   const signIn = async (credentials: string): Promise<SignedIn> => {
     const session = await options.signIn(credentials);
     // No spread: it would copy `renewalError` once instead of reading it.
@@ -125,7 +163,7 @@ export function measuring(options: MeasuringOptions) {
       webId: session.webId,
       fetch: (input, init) => {
         if (running !== null) running.podRequests += 1;
-        return session.fetch(input, init);
+        return watched(() => session.fetch(input, init));
       },
       active: () => session.active(),
       close: () => session.close(),
@@ -140,10 +178,12 @@ export function measuring(options: MeasuringOptions) {
     const start = performance.now();
     let answered = false;
     try {
-      const response = await options.modelFetch(input, init);
-      // Read here, so that a model that sends its headers first and
-      // writes its answer afterwards is timed to the end.
-      const body = await response.arrayBuffer();
+      // The body is read here, so that a model that sends its headers
+      // first and writes its answer afterwards is timed to the end.
+      const { response, body } = await watched(async () => {
+        const response = await options.modelFetch(input, init);
+        return { response, body: await response.arrayBuffer() };
+      });
       answered = response.status === 200;
       return new Response(body.byteLength === 0 ? null : body, {
         status: response.status,
@@ -164,7 +204,7 @@ export function measuring(options: MeasuringOptions) {
     tool: CallRecord["tool"],
     args: Record<string, unknown>,
   ): Promise<CallToolResult> {
-    if (running !== null)
+    if (running !== null || writing)
       throw new Error("Measurements take one call at a time.");
     const counts = {
       podRequests: 0,
@@ -184,14 +224,18 @@ export function measuring(options: MeasuringOptions) {
       return result;
     } finally {
       const durationMs = milliseconds(performance.now() - start);
-      // The server may still work on a call its client gave up; what it
-      // sends belongs to this record, not to the next one.
+      // The server may still work on a call its client gave up, and a
+      // call that has answered may leave requests under way (`recall`
+      // when a read of the own Pod fails). What is still sent belongs to
+      // this record, not to the next one.
       if (result === undefined) await idle();
+      await quiet();
       running = null;
       const text = (result?.content ?? [])
         .map((block) => (block.type === "text" ? block.text : ""))
         .join("\n");
       const structured = result?.structuredContent;
+      const facts = list(structured?.facts) as { topic?: unknown }[];
       measured.push({
         record: {
           tool,
@@ -210,6 +254,8 @@ export function measuring(options: MeasuringOptions) {
           modelRequests: counts.modelRequests,
           modelFailures: counts.modelFailures,
           modelMs: milliseconds(counts.modelMs),
+          facts: facts.length,
+          factsWithoutTopic: facts.filter(({ topic }) => topic === null).length,
           unreachablePods: list(structured?.unreachable).length,
         },
         text: result === undefined ? null : text,
@@ -226,26 +272,35 @@ export function measuring(options: MeasuringOptions) {
   /**
    * Adds one line per call since the last `write` to `file`. Tokens are
    * counted only here: a local model that counts between two calls is
-   * loaded anew, which would slow the next call down. A count that
-   * fails leaves null, never a missing record.
+   * loaded anew, which would slow the next call down. A counter that
+   * does not work at all is an error before a record is taken; a single
+   * count that fails leaves null, never a missing record.
    */
   async function write(
     file: string,
     countTokens: (text: string) => Promise<number>,
   ): Promise<void> {
-    const count = async (text: string | null) => {
-      if (text === null) return null;
-      return text === "" ? 0 : countTokens(text).catch(() => null);
-    };
-    for (let next = measured[0]; next !== undefined; next = measured[0]) {
-      const complete: CallRecord = {
-        ...next.record,
-        textTokens: await count(next.text),
-        structuredTokens: await count(next.structured),
+    if (running !== null || writing)
+      throw new Error("Write once at a time, and after the calls.");
+    writing = true;
+    try {
+      await countTokens("token");
+      const count = async (text: string | null) => {
+        if (text === null) return null;
+        return text === "" ? 0 : countTokens(text).catch(() => null);
       };
-      appendFileSync(file, `${JSON.stringify(complete)}\n`);
-      // Only now, so that a file that cannot be written loses nothing.
-      measured.shift();
+      for (let next = measured[0]; next !== undefined; next = measured[0]) {
+        const complete: CallRecord = {
+          ...next.record,
+          textTokens: await count(next.text),
+          structuredTokens: await count(next.structured),
+        };
+        appendFileSync(file, `${JSON.stringify(complete)}\n`);
+        // Only now, so that a file that cannot be written loses nothing.
+        measured.shift();
+      }
+    } finally {
+      writing = false;
     }
   }
 
@@ -255,8 +310,9 @@ export function measuring(options: MeasuringOptions) {
 /**
  * Counts tokens as a model of the Ollama on this machine does, so no
  * tokenizer has to be added as a dependency; with a model that runs
- * locally, no result leaves the machine. The text is evaluated as it is, without the model's chat
- * template; one longer than the context is an error, not cut.
+ * locally, no result leaves the machine. The text is evaluated as it
+ * is, without the model's chat template; one longer than the context is
+ * an error, not cut.
  */
 export const ollamaTokens =
   (model: string, port = 11434) =>

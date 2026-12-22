@@ -189,6 +189,8 @@ describe("the measurement of a call", () => {
       podRequests: between - before,
       modelRequests: 1,
       modelFailures: 0,
+      facts: 1,
+      factsWithoutTopic: 0,
       warnings: [],
       ...(await tokensOf(stored)),
     });
@@ -237,6 +239,8 @@ describe("the measurement of a call", () => {
       expect(warnings).toEqual([]);
       expect(Object.keys(numbers).sort()).toEqual([
         "durationMs",
+        "facts",
+        "factsWithoutTopic",
         "modelFailures",
         "modelMs",
         "modelRequests",
@@ -331,9 +335,12 @@ describe("the measurement of a call", () => {
 
   it("counts no tokens before the calls are over, and keeps the record when counting fails", async () => {
     let counted = 0;
-    const run = await measured(0, {}, () => {
+    const run = await measured(0, {}, (text) => {
       counted += 1;
-      return Promise.reject(new Error("no counter"));
+      // It works, as the first count shows, but not on a result.
+      return text === "token"
+        ? Promise.resolve(1)
+        : Promise.reject(new Error("too long"));
     });
 
     await run.call("remember", { content });
@@ -362,6 +369,69 @@ describe("a call that is fast because a part of it was missing", () => {
       expect(record?.modelRequests).toBeGreaterThan(0);
       expect(record?.modelFailures).toBe(record?.modelRequests);
     }
+  });
+
+  it("counts the facts without a topic when the model's answer cannot be used", async () => {
+    for (const answer of ['{"facts": []}', '{"facts": [{"content']) {
+      const run = await measured(0, {
+        modelFetch: () =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({ choices: [{ message: { content: answer } }] }),
+            ),
+          ),
+      });
+      await run.call("remember", { content });
+
+      expect(await run.records()).toMatchObject([
+        { outcome: "ok", modelFailures: 0, facts: 1, factsWithoutTopic: 1 },
+      ]);
+    }
+  });
+
+  it("counts requests that outlast the answer in the record of their call", async () => {
+    const pause = (ms: number) =>
+      new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const measure = measuring({
+      modelFetch: model(0),
+      signIn: () =>
+        Promise.resolve({
+          webId: owner.webId,
+          fetch: async () => {
+            await pause(40);
+            return new Response("");
+          },
+          active: () => true,
+          close: () => Promise.resolve(),
+          renewalError: undefined,
+        }),
+    });
+    const { fetch: read } = await measure.signIn("/nowhere");
+    // The first call answers while a worker still reads three items, one
+    // after the other, with a pause for each body.
+    let left = 3;
+    const client = {
+      callTool: () => {
+        void (async () => {
+          for (; left > 0; left -= 1) {
+            await read(base);
+            await pause(20);
+          }
+        })();
+        return Promise.resolve({ content: [], isError: true });
+      },
+    } as unknown as Client;
+    const target = { client, idle: () => Promise.resolve() };
+    await measure.call(target, "recall", { query });
+    await measure.call(target, "recall", { query });
+    const file = join(folder, `${crypto.randomUUID()}.jsonl`);
+    await measure.write(file, words);
+
+    const [first, second] = lines(file);
+    expect(first?.podRequests).toBe(3);
+    // The time is the caller's, without the wait for what is left.
+    expect(first?.durationMs).toBeLessThan(40);
+    expect(second?.podRequests).toBe(0);
   });
 
   /** The record of a call answered with `result`, and what was asked. */
@@ -434,6 +504,19 @@ describe("a call that is fast because a part of it was missing", () => {
     ).rejects.toThrow("ENOENT");
     await measure.write(file, words);
     await measure.write(file, words);
+
+    expect(lines(file)).toHaveLength(1);
+  });
+
+  it("takes no record when the counter does not work, and writes one at a time", async () => {
+    const { file, measure } = await recorded({ content: [] });
+
+    await expect(
+      measure.write(file, () => Promise.reject(new Error("no counter"))),
+    ).rejects.toThrow("no counter");
+    const first = measure.write(file, words);
+    await expect(measure.write(file, words)).rejects.toThrow("once at a time");
+    await first;
 
     expect(lines(file)).toHaveLength(1);
   });
