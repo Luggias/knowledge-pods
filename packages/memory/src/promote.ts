@@ -70,10 +70,11 @@ export type PromoteResult =
   | { status: "error"; code: string; message: string };
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const itemIdentifier = new RegExp(`^urn:uuid:${uuid}$`);
 
 /** The input of `promote` (specification 1.4). */
 export const promoteInputSchema = z.strictObject({
-  item: z.string().regex(new RegExp(`^urn:uuid:${uuid}$`)),
+  item: z.string().regex(itemIdentifier),
   target: z.string().refine(isTopicIdentifier),
 });
 
@@ -138,11 +139,15 @@ async function find(
 // item holds, at any depth, unknown keys and IRIs among them, as it is
 // (not JSON-encoded, which would hide a value on the next line), and
 // the tags together, as `remember` checks what it writes (ADR-0032).
+// A string that is an item identifier and nothing else is left out: it
+// is random, and about one in 1600 holds digits that pass as a card
+// number, so the item could never be moved (#274).
 function textsOf(item: MemoryItem): string[] {
   const texts: string[] = [item.tags.join(" "), item.tags.join("")];
   const walk = (value: unknown): void => {
-    if (typeof value === "string") texts.push(value);
-    else if (Array.isArray(value)) value.forEach(walk);
+    if (typeof value === "string") {
+      if (!itemIdentifier.test(value)) texts.push(value);
+    } else if (Array.isArray(value)) value.forEach(walk);
     else if (typeof value === "object" && value !== null)
       Object.values(value).forEach(walk);
   };

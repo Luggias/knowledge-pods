@@ -1293,7 +1293,11 @@ item waits. The check before a write (step 4 of
 `remember`, ADR-0016) is not made by `promote` yet (Open points). Like
 `remember`, it checks the item for secrets (every string it holds, at
 any depth and as it is, unknown keys and IRIs among them, and the tags
-together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
+together, but not a string that is an item identifier and nothing
+else, `urn:uuid:` and a lowercase UUID, as `identifier`, `supersedes`
+and `prov:wasDerivedFrom` may hold: it is random, and about one in 1600
+holds digits that pass as a card number; an item entered by hand was
+never checked, ADR-0032), holds back an item whose target has no
 container (`topic-folder-missing`), and reads the rules of ADR-0014
 from the values the item holds; it classifies nothing. An item whose
 `subject` is not the owner counts as about another person, whatever
@@ -1382,7 +1386,7 @@ same bound ("The check before a write", #137).
 
 | Code | When | State after |
 |---|---|---|
-| `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item); the message names the kind, never the value (ADR-0032) | Nothing written |
+| `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item that is not an item identifier); the message names the kind, never the value (ADR-0032) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned; after the confirmation question, as far as it got, and every item not moved yet waits ("The confirmation question") |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
@@ -1721,6 +1725,12 @@ recall(query: "how do we merge", topics: ["work"])
   `item-without-topic`, `item-is-rule`, `secret-found`,
   `topic-unknown`, then the old name of a pending rename
   (`write-incomplete`).
+- **Assumption** (agent, #274, to confirm): the secret check of
+  `promote` leaves out a string that is an item identifier and nothing
+  else, which narrows "every string of the item" above (alternative:
+  leave out only the key `identifier`; an item whose `supersedes` or
+  `prov:wasDerivedFrom` names an identifier that reads like a card
+  number would still be refused every time).
 - **Decided** (Lukas, 2026-11-29, same review): an item in
   `/memory/private/` without `confirmation` (one the owner parked) is
   refused with the new code `item-parked` instead of being moved into
