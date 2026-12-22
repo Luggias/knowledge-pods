@@ -2,6 +2,8 @@
 // Solid server: one record per call of remember and recall, and nothing
 // in it that a person wrote (ADR-0017).
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,7 +11,12 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { startMemoryServer } from "@knowledge-pods/memory-server";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../signed-in.js";
-import { measuring, type CallRecord } from "./measure.js";
+import {
+  measuring,
+  ollamaTokens,
+  type CallRecord,
+  type MeasuringOptions,
+} from "./measure.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -86,14 +93,30 @@ const model =
     );
   };
 
+const words = (text: string) => Promise.resolve(text.split(/\s+/).length);
+
+/** The tokens the record of `result` must hold, counted with `words`. */
+const tokensOf = async (result: {
+  content: unknown;
+  structuredContent?: unknown;
+}) => ({
+  textTokens: await words(
+    (result.content as { text: string }[])[0]?.text ?? "",
+  ),
+  structuredTokens: await words(JSON.stringify(result.structuredContent)),
+});
+
 /** A client of a measured memory server, and the file it writes. */
-async function measured(delayMs = 0) {
+async function measured(
+  delayMs = 0,
+  options: Partial<MeasuringOptions> = {},
+  countTokens: (text: string) => Promise<number> = words,
+) {
   const root = await pod();
   const file = join(folder, `${crypto.randomUUID()}.jsonl`);
   // Requests as the Solid server's side of the session sees them.
   let sent = 0;
   const measure = measuring({
-    file,
     signIn: () =>
       Promise.resolve({
         ...session,
@@ -104,9 +127,9 @@ async function measured(delayMs = 0) {
         webId: `${root}knowledge-pods/agents/default#id`,
       }),
     modelFetch: model(delayMs),
-    countTokens: (text) => Promise.resolve(text.split(/\s+/).length),
+    ...options,
   });
-  const { server } = await startMemoryServer({
+  const { server, idle } = await startMemoryServer({
     values: {
       webid: owner.webId,
       pod: root,
@@ -125,16 +148,18 @@ async function measured(delayMs = 0) {
   await client.listTools();
   return {
     call: (tool: "remember" | "recall", args: Record<string, unknown>) =>
-      measure.call(client, tool, args),
+      measure.call({ client, idle }, tool, args),
     client,
     file,
     root,
     sent: () => sent,
-    records: () =>
-      readFileSync(file, "utf8")
+    records: async () => {
+      await measure.write(file, countTokens);
+      return readFileSync(file, "utf8")
         .trimEnd()
         .split("\n")
-        .map((line) => JSON.parse(line) as CallRecord),
+        .map((line) => JSON.parse(line) as CallRecord);
+    },
   };
 }
 
@@ -155,15 +180,16 @@ describe("the measurement of a call", () => {
     expect(found.structuredContent).toMatchObject({
       own: { facts: [{ content }] },
     });
-    const records = run.records();
+    const records = await run.records();
     expect(records).toHaveLength(2);
     const [remember, recall] = records;
     expect(remember).toMatchObject({
       tool: "remember",
       outcome: "ok",
       podRequests: between - before,
+      modelRequests: 1,
+      ...(await tokensOf(stored)),
     });
-    expect(remember?.modelRequests).toBeGreaterThanOrEqual(1);
     // A timer may fire a moment early; the model waits 50 ms.
     expect(remember?.modelMs).toBeGreaterThanOrEqual(45);
     expect(remember?.durationMs).toBeGreaterThanOrEqual(
@@ -175,13 +201,10 @@ describe("the measurement of a call", () => {
       podRequests: after - between,
       modelRequests: 0,
       modelMs: 0,
+      ...(await tokensOf(found)),
     });
     expect(recall?.podRequests).toBeGreaterThan(0);
     expect(recall?.durationMs).toBeGreaterThan(0);
-    expect(recall?.textTokens).toBe(
-      (found.content as { text: string }[])[0]?.text.split(/\s+/).length,
-    );
-    expect(recall?.structuredTokens).toBeGreaterThan(0);
   });
 
   it("writes no item content, query, topic or address", async () => {
@@ -192,6 +215,7 @@ describe("the measurement of a call", () => {
     const refused = await run.call("recall", { query, limit: 0 });
     expect(refused.isError).toBe(true);
 
+    const records = await run.records();
     const written = readFileSync(run.file, "utf8");
     for (const secret of [
       content,
@@ -203,10 +227,9 @@ describe("the measurement of a call", () => {
     ])
       expect(written).not.toContain(secret);
     // Numbers and fixed words only, so a field added later is looked at.
-    for (const record of run.records()) {
-      const { tool, outcome, ...numbers } = record;
+    for (const { tool, outcome, ...numbers } of records) {
       expect(["remember", "recall"]).toContain(tool);
-      expect(outcome).toMatch(/^[a-z]+(-[a-z]+)*$/);
+      expect(["ok", "invalid-input"]).toContain(outcome);
       expect(Object.keys(numbers).sort()).toEqual([
         "durationMs",
         "modelMs",
@@ -218,7 +241,7 @@ describe("the measurement of a call", () => {
       for (const value of Object.values(numbers))
         expect(typeof value).toBe("number");
     }
-    expect(run.records().map((record) => record.outcome)).toEqual([
+    expect(records.map((record) => record.outcome)).toEqual([
       "ok",
       "ok",
       "invalid-input",
@@ -231,7 +254,7 @@ describe("the measurement of a call", () => {
 
     await expect(run.call("recall", { query })).rejects.toThrow();
 
-    expect(run.records()).toMatchObject([
+    expect(await run.records()).toMatchObject([
       { tool: "recall", outcome: "failed" },
     ]);
   });
@@ -245,6 +268,139 @@ describe("the measurement of a call", () => {
     );
 
     await first;
-    expect(run.records()).toHaveLength(1);
+    expect(await run.records()).toHaveLength(1);
+  });
+
+  it("keeps what the server still sends for a call its client gave up out of the next record", async () => {
+    const run = await measured(1000, { timeoutMs: 100 });
+
+    const start = run.sent();
+    await expect(run.call("remember", { content })).rejects.toThrow();
+    const before = run.sent();
+    // Longer than the time a call gets here, which recall does not need.
+    await run.call("recall", { query }).catch(() => {});
+    const after = run.sent();
+
+    const [remember, recall] = await run.records();
+    expect(remember).toMatchObject({
+      outcome: "failed",
+      podRequests: before - start,
+      modelRequests: 1,
+    });
+    // The item was stored after the client had given up.
+    expect(remember?.modelMs).toBeGreaterThanOrEqual(995);
+    expect(remember?.durationMs).toBeLessThan(1000);
+    expect(recall?.podRequests).toBe(after - before);
+  });
+
+  it("times the model to the end of its answer, not to its headers", async () => {
+    const run = await measured(0, {
+      modelFetch: async (input, init) => {
+        const answer = await (await model(0)(input, init)).text();
+        return new Response(
+          new ReadableStream({
+            async start(controller) {
+              await new Promise((resolve) => setTimeout(resolve, 100));
+              controller.enqueue(new TextEncoder().encode(answer));
+              controller.close();
+            },
+          }),
+        );
+      },
+    });
+
+    const stored = await run.call("remember", { content });
+
+    expect(stored.structuredContent).toMatchObject({
+      facts: [{ topic: "work", state: "stored" }],
+    });
+    expect((await run.records())[0]?.modelMs).toBeGreaterThanOrEqual(95);
+  });
+
+  it("counts no tokens before the calls are over, and keeps the record when counting fails", async () => {
+    let counted = 0;
+    const run = await measured(0, {}, () => {
+      counted += 1;
+      return Promise.reject(new Error("no counter"));
+    });
+
+    await run.call("remember", { content });
+    await run.call("recall", { query });
+    expect(counted).toBe(0);
+
+    const uncounted = { textTokens: null, structuredTokens: null };
+    expect(await run.records()).toMatchObject([
+      { tool: "remember", outcome: "ok", ...uncounted },
+      { tool: "recall", outcome: "ok", ...uncounted },
+    ]);
+  });
+});
+
+describe("the measured session", () => {
+  it("reads the renewal error when asked and closes the session it wraps", async () => {
+    let renewalError: unknown = undefined;
+    let closed = false;
+    const { signIn } = measuring({
+      modelFetch: model(0),
+      signIn: () =>
+        Promise.resolve({
+          webId: owner.webId,
+          fetch: session.fetch,
+          active: () => !closed,
+          close: () => {
+            closed = true;
+            return Promise.resolve();
+          },
+          get renewalError() {
+            return renewalError;
+          },
+        }),
+    });
+    const wrapped = await signIn("/nowhere");
+    expect(wrapped.renewalError).toBeUndefined();
+
+    renewalError = new Error("refused");
+    expect(wrapped.renewalError).toBe(renewalError);
+    expect(wrapped.active()).toBe(true);
+    await wrapped.close();
+    expect(closed).toBe(true);
+    expect(wrapped.active()).toBe(false);
+  });
+});
+
+describe("ollamaTokens", () => {
+  /** Asks an Ollama of the test's own, which answers `status` and `body`. */
+  async function ask(status: number, body: object) {
+    const asked: unknown[] = [];
+    const server = createServer((request, response) => {
+      let sent = "";
+      request.on("data", (chunk: Buffer) => (sent += chunk.toString()));
+      request.on("end", () => {
+        asked.push(JSON.parse(sent));
+        response.writeHead(status).end(JSON.stringify(body));
+      });
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "localhost", resolve),
+    );
+    try {
+      const { port } = server.address() as AddressInfo;
+      return { asked, count: await ollamaTokens("m1", port)(content) };
+    } finally {
+      server.close();
+    }
+  }
+
+  it("asks for the text as it is, never cut, and returns the model's count", async () => {
+    const { asked, count } = await ask(200, { prompt_eval_count: 9 });
+    expect(count).toBe(9);
+    expect(asked).toMatchObject([
+      { model: "m1", prompt: content, raw: true, truncate: false },
+    ]);
+  });
+
+  it("fails rather than returning a wrong number", async () => {
+    await expect(ask(400, { error: "too long" })).rejects.toThrow("HTTP 400");
+    await expect(ask(200, {})).rejects.toThrow("counted no tokens");
   });
 });

@@ -8,14 +8,25 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { SignedIn } from "@knowledge-pods/signin";
 
+// The codes of the tools' errors (specification 1.4, "Errors").
+const errorCodes = [
+  "invalid-input",
+  "own-pod-unreachable",
+  "secret-found",
+  "write-incomplete",
+] as const;
+
 /**
  * One call. Numbers and fixed words only: no content, query, topic or
  * address (ADR-0017).
  */
 export interface CallRecord {
   tool: "remember" | "recall";
-  /** `ok`, the code of the tool's error, or `failed` without a result. */
-  outcome: string;
+  /**
+   * The code of the tool's error, `other-error` for one not known here,
+   * or `failed` for a call that ended without a result.
+   */
+  outcome: "ok" | (typeof errorCodes)[number] | "other-error" | "failed";
   /** From the client's request to its result, the model included. */
   durationMs: number;
   /**
@@ -25,38 +36,55 @@ export interface CallRecord {
    */
   podRequests: number;
   modelRequests: number;
-  /** The time of the model's requests, added up. */
+  /** The time of the model's requests to the end of their answers, added up. */
   modelMs: number;
-  /** Tokens of the result's text, and of its structured form as JSON. */
-  textTokens: number;
-  structuredTokens: number;
+  /**
+   * Tokens of the result's text, and of its structured form as JSON;
+   * null when they could not be counted.
+   */
+  textTokens: number | null;
+  structuredTokens: number | null;
 }
 
 export interface MeasuringOptions {
-  /** The results file; a line is added to it per call. */
-  file: string;
   signIn: (credentials: string) => Promise<SignedIn>;
   modelFetch: typeof fetch;
-  /** Runs after the call has ended, so its time is not in the record. */
-  countTokens: (text: string) => Promise<number>;
+  /**
+   * How long a call may take: by default 15 minutes, as in the app. The
+   * MCP client's own 60 seconds end a `remember` whose model is slow
+   * while the server goes on with it.
+   */
+  timeoutMs?: number;
+}
+
+/** A client, and `idle` of the memory server it is connected to. */
+export interface Target {
+  client: Client;
+  idle: () => Promise<void>;
 }
 
 const milliseconds = (value: number) => Math.round(value * 10) / 10;
 
-/** The code of a tool error, `<code>: <message>`, without its message. */
-const errorCode = (text: string) =>
-  /^([a-z]+(?:-[a-z]+)*): /.exec(text)?.[1] ?? "failed";
+/** The outcome of a tool error, `<code>: <message>`, without its message. */
+const errorOutcome = (text: string): CallRecord["outcome"] =>
+  errorCodes.find((code) => text.startsWith(`${code}: `)) ?? "other-error";
 
 /**
- * Start the memory server with `signIn` and `modelFetch` of the result
- * and call its tools through `call`, one at a time: the requests of two
- * calls running together could not be told apart.
+ * Start the memory server with `signIn` and `modelFetch` of the result,
+ * call its tools through `call`, one at a time (the requests of two
+ * calls running together could not be told apart), and at the end write
+ * the records with `write`.
  */
 export function measuring(options: MeasuringOptions) {
   let running: Pick<
     CallRecord,
     "podRequests" | "modelRequests" | "modelMs"
   > | null = null;
+  let measured: {
+    record: Omit<CallRecord, "textTokens" | "structuredTokens">;
+    text: string;
+    structured: string;
+  }[] = [];
 
   const signIn = async (credentials: string): Promise<SignedIn> => {
     const session = await options.signIn(credentials);
@@ -79,7 +107,15 @@ export function measuring(options: MeasuringOptions) {
     const call = running;
     const start = performance.now();
     try {
-      return await options.modelFetch(input, init);
+      const response = await options.modelFetch(input, init);
+      // Read here, so that a model that sends its headers first and
+      // writes its answer afterwards is timed to the end.
+      const body = await response.arrayBuffer();
+      return new Response(body.byteLength === 0 ? null : body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     } finally {
       if (call !== null) {
         call.modelRequests += 1;
@@ -89,7 +125,7 @@ export function measuring(options: MeasuringOptions) {
   };
 
   async function call(
-    client: Client,
+    { client, idle }: Target,
     tool: CallRecord["tool"],
     args: Record<string, unknown>,
   ): Promise<CallToolResult> {
@@ -100,59 +136,90 @@ export function measuring(options: MeasuringOptions) {
     const start = performance.now();
     let result: CallToolResult | undefined;
     try {
-      result = (await client.callTool({
-        name: tool,
-        arguments: args,
-      })) as CallToolResult;
+      result = (await client.callTool(
+        { name: tool, arguments: args },
+        undefined,
+        { timeout: options.timeoutMs ?? 15 * 60_000 },
+      )) as CallToolResult;
       return result;
     } finally {
       const durationMs = milliseconds(performance.now() - start);
+      // The server may still work on a call its client gave up; what it
+      // sends belongs to this record, not to the next one.
+      if (result === undefined) await idle();
       running = null;
       const text = (result?.content ?? [])
         .map((block) => (block.type === "text" ? block.text : ""))
         .join("\n");
-      const structured = result?.structuredContent;
-      const record: CallRecord = {
-        tool,
-        outcome:
-          result === undefined
-            ? "failed"
-            : result.isError === true
-              ? errorCode(text)
-              : "ok",
-        durationMs,
-        podRequests: counts.podRequests,
-        modelRequests: counts.modelRequests,
-        modelMs: milliseconds(counts.modelMs),
-        textTokens: text === "" ? 0 : await options.countTokens(text),
-        structuredTokens:
-          structured === undefined
-            ? 0
-            : await options.countTokens(JSON.stringify(structured)),
-      };
-      appendFileSync(options.file, `${JSON.stringify(record)}\n`);
+      measured.push({
+        record: {
+          tool,
+          outcome:
+            result === undefined
+              ? "failed"
+              : result.isError === true
+                ? errorOutcome(text)
+                : "ok",
+          durationMs,
+          podRequests: counts.podRequests,
+          modelRequests: counts.modelRequests,
+          modelMs: milliseconds(counts.modelMs),
+        },
+        text,
+        structured:
+          result?.structuredContent === undefined
+            ? ""
+            : JSON.stringify(result.structuredContent),
+      });
     }
   }
 
-  return { signIn, modelFetch, call };
+  /**
+   * Adds one line per call since the last `write` to `file`. Tokens are
+   * counted only here: a local model that counts between two calls is
+   * loaded anew, which would slow the next call down. A count that
+   * fails leaves null, never a missing record.
+   */
+  async function write(
+    file: string,
+    countTokens: (text: string) => Promise<number>,
+  ): Promise<void> {
+    const count = async (text: string) =>
+      text === "" ? 0 : countTokens(text).catch(() => null);
+    const calls = measured;
+    measured = [];
+    for (const { record, text, structured } of calls) {
+      const complete: CallRecord = {
+        ...record,
+        textTokens: await count(text),
+        structuredTokens: await count(structured),
+      };
+      appendFileSync(file, `${JSON.stringify(complete)}\n`);
+    }
+  }
+
+  return { signIn, modelFetch, call, write };
 }
 
 /**
- * Counts tokens as a model of a local Ollama does, so no tokenizer has
- * to be added as a dependency: the text is evaluated as it is, without
- * the model's chat template.
+ * Counts tokens as a model of the Ollama on this machine does, so no
+ * tokenizer has to be added as a dependency and no result leaves the
+ * machine. The text is evaluated as it is, without the model's chat
+ * template; one longer than the context is an error, not cut.
  */
 export const ollamaTokens =
-  (model: string, address = "http://localhost:11434") =>
+  (model: string, port = 11434) =>
   async (text: string): Promise<number> => {
-    const response = await fetch(`${address}/api/generate`, {
+    const response = await fetch(`http://localhost:${port}/api/generate`, {
       method: "POST",
       redirect: "manual",
+      signal: AbortSignal.timeout(120_000),
       body: JSON.stringify({
         model,
         prompt: text,
         raw: true,
         stream: false,
+        truncate: false,
         options: { num_predict: 1, num_ctx: 40960 },
       }),
     });

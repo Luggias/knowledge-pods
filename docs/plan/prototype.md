@@ -234,8 +234,8 @@ builds; a view offers an action once its command is built (ADR-0064).
 | A.8 Chat contexts: the chip, the document in the Pod, the session of the memory server narrowed to its topics | A.3; ADR-0071 | Blocked by the open points of ADR-0071 (how a session gets its chat context, the document's form, the role) (#263) |
 
 5.4a can start in phase 3; labelling needs both students. The
-measurement points of 5.4b are built into 2.2, 3.1 and 4.4 as they are
-written, not added afterwards.
+measurement points of 5.4b sit around the memory server, in
+`test/evaluation/measure.ts`, not in the code of 2.2, 3.1 and 4.4.
 
 ## Validation
 
