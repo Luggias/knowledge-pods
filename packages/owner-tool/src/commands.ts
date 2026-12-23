@@ -914,6 +914,56 @@ export interface GroupRunOptions {
   removal?: boolean;
 }
 
+/** How a command asks about readers, where someone can be asked. */
+export interface GroupQuestions {
+  /** The review before the first reader (specification 1.5). */
+  decide?: (
+    items: ReviewItem[],
+    readers: string,
+  ) => Promise<Record<string, Decision>>;
+  /** The second look of a review continued with another reader. */
+  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>;
+  /** A member addition not in effect: yes completes it, no takes it back. */
+  ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
+  /** Whether a member's profile still names the confirmed default agent. */
+  checkProfile?: ProfileCheck;
+}
+
+/**
+ * The questions of the comparison about a member addition not in effect
+ * (specification 1.5, "Global rules"): whether to complete it, the check
+ * of the member's profile, and the review a yes runs where the member is
+ * a first reader, with the readers named by handle. A command that runs
+ * `groupRun` without `removal` passes them: without them it stops at such
+ * an addition instead of asking.
+ */
+export function memberQuestions(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+): Pick<GroupRunOptions, "ask" | "checkProfile" | "review"> {
+  const named = async (readers: string[]) => {
+    const handles = await handlesOf(ctx);
+    return spoken(readers.map((w) => handles.get(w) ?? printable(w)).sort());
+  };
+  const decide = ask.decide;
+  return {
+    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
+    review: {
+      recheck: async (items, readers, known) =>
+        askSecondLook(ctx, items, await named(readers), known, ask.recheck),
+      ...(decide === undefined
+        ? {}
+        : {
+            decide: async (items: ReviewItem[], readers: string[]) =>
+              decide(items, await named(readers)),
+          }),
+    },
+  };
+}
+
 /**
  * The comparison of every run for groups (specification 1.5, "How an
  * entry is kept, for groups"), reported as the Errors table says. A
@@ -978,7 +1028,7 @@ export async function groupRun(
       : 0;
   const lines = open.map(
     (a) =>
-      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or kp group member remove ${a.group} ${who(a.person)} to take it back.`,
+      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. ${a.renamePending === true ? "A rename of one of them is not finished; kp sync completes it once it can, and then asks about the addition. Until then run" : `Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or`} kp group member remove ${a.group} ${who(a.person)} to take it back.`,
   );
   if (options.removal === true) {
     for (const line of lines) ctx.report(line);
@@ -1401,9 +1451,31 @@ export async function refusePendingRename(
   );
 }
 
+// The comparison of groups with its questions, and the pending renames
+// but that of `except`. While one is pending the comparison runs twice:
+// first without a question, so that a group removal under way leaves the
+// old ACL before the rename copies it, then, the rename completed, to ask
+// about the member additions it put off.
+async function groupRunAndRenames(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+  except?: string,
+): Promise<void> {
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if (
+    "status" in listed ||
+    [...listed.renamedTo.keys()].some((from) => from !== except)
+  ) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, except);
+  }
+  await groupRun(ctx, memberQuestions(ctx, ask));
+}
+
 /**
  * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
- * first, then the seven steps. Afterwards it names the tags and lines
+ * first, asking about a member addition not in effect through `ask`,
+ * then the seven steps. Afterwards it names the tags and lines
  * of privacy.md that keep the old name; with `confirm` (a terminal) it
  * offers to replace them, one yes each.
  */
@@ -1412,6 +1484,7 @@ export async function topicRenameCommand(
   from: string,
   to: string,
   confirm?: (question: string) => Promise<boolean>,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   checkTopicIdentifier(from);
   checkTopicIdentifier(to);
@@ -1425,8 +1498,19 @@ export async function topicRenameCommand(
     }),
     await handlesOf(ctx),
   );
-  await groupRun(ctx, { removal: false });
-  await completeRenames(ctx, from);
+  // Going on with this very rename adds no reader, so a member addition
+  // not in effect is reported and does not stop it (ADR-0041: the next
+  // run completes a rename); a run after it asks.
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, from);
+  const goesOn =
+    pending !== null &&
+    !("status" in pending) &&
+    pending.from === from &&
+    pending.to === to;
+  if (goesOn) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, from);
+  } else await groupRunAndRenames(ctx, ask, from);
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,
@@ -1648,7 +1732,8 @@ export async function askSecondLook(
 
 /**
  * `kp share add <topic> --contact <handle> --every-role` (specification
- * 1.5, "Sharing"): any run first, then the addition. The review before
+ * 1.5, "Sharing"): any run first, asking about a member addition not in
+ * effect through `ask`, then the addition. The review before
  * the first reader is asked through `decide`, with every reader of the
  * topic as a person says them (specification 1.5, step 1); without it,
  * the items that need a decision are returned as `decision-needed`. The
@@ -1660,12 +1745,9 @@ export async function shareAddCommand(
   ctx: OwnerCommandContext,
   topic: string,
   options: { contact: string; everyRole: boolean; role?: string },
-  decide?: (
-    items: ReviewItem[],
-    readers: string,
-  ) => Promise<Record<string, Decision>>,
-  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
+  const { decide, recheck } = ask;
   if (options.role !== undefined)
     throw new CommandError(
       "role-agents-later",
@@ -1693,8 +1775,7 @@ export async function shareAddCommand(
     }),
     handles,
   );
-  await groupRun(ctx, { removal: false });
-  await completeRenames(ctx);
+  await groupRunAndRenames(ctx, ask);
   await refusePendingRename(ctx, topic);
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.
