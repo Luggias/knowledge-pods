@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import type { Checker, CheckInput } from "./check.js";
 import { promote, type PromoteContext } from "./promote.js";
+import { defaultRecallSettings, recall } from "./recall.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -295,11 +296,57 @@ describe("promote, the check before a write (#242)", () => {
     },
   );
 
-  it("keeps the item it replaces already, and names the one of the target", async () => {
+  it("replaces an item of the target next to the ones it replaces already (ADR-0084)", async () => {
     const kp = await setUp();
-    const bern = await store(kp, "work", older);
+    const bern = await store(kp, "work", {
+      ...older,
+      content: "I live in Bern.",
+    });
+    const id = await store(kp, "work", {
+      content: "I live in Zurich.",
+      supersedes: bern,
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const move = async (target: string) => {
+      const result = await promote(context(kp, { checker }), {
+        item: id,
+        target,
+      });
+      expect(result).toMatchObject({ output: { outcome: "replaced" } });
+      return (await itemAt(kp, target, id)).supersedes;
+    };
+
+    const basel = await store(kp, "product", {
+      ...older,
+      content: "I live in Basel.",
+    });
+    expect(await move("product")).toEqual([bern, basel]);
+    const chur = await store(kp, "health", {
+      ...older,
+      content: "I live in Chur.",
+    });
+    expect(await move("health")).toEqual([bern, basel, chur]);
+
+    const found = await recall(
+      { query: "live" },
+      {
+        fetch: session.fetch,
+        memory: `${kp}memory/`,
+        settings: defaultRecallSettings,
+      },
+    );
+    if (found.status !== "ok") throw new Error(found.code);
+    expect(found.output.own.facts.map((item) => item.identifier)).toEqual([id]);
+  });
+
+  it("names an item once that it waits to replace already", async () => {
+    const kp = await setUp();
     const there = await store(kp, "product", older);
-    const id = await store(kp, "work", { supersedes: bern });
+    const id = await store(kp, "private", {
+      topic: "product",
+      confirmation: "waiting",
+      supersedes: there,
+    });
     const { checker } = deciding({ decision: "replace", item: 1 });
 
     const result = await promote(context(kp, { checker }), {
@@ -307,10 +354,8 @@ describe("promote, the check before a write (#242)", () => {
       target: "product",
     });
 
-    expect(result).toMatchObject({
-      output: { outcome: "moved", existing: { identifier: there } },
-    });
-    expect((await itemAt(kp, "product", id)).supersedes).toBe(bern);
+    expect(result).toMatchObject({ output: { outcome: "replaced" } });
+    expect((await itemAt(kp, "product", id)).supersedes).toBe(there);
   });
 
   it("is never compared with itself: an item that waits for the target already", async () => {

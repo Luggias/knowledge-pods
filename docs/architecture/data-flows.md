@@ -166,8 +166,9 @@ Decided in ADR-0015.
 Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
 
 - Replace: a new item with `supersedes`, written by `remember` (above),
-  or an item that `promote` moves. The old one stays; it is no longer
-  valid for a reader who can read the new one.
+  or an item that `promote` moves, which may replace several (ADR-0084,
+  proposed). The old one stays; it is no longer valid for a reader who
+  can read the new one.
 - Withdraw: owner tool (person) sets `invalidatedAt`.
 - Delete: owner tool (person) removes the resource; by default with the
   earlier versions in its chain.

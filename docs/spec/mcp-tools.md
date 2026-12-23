@@ -33,9 +33,9 @@ not needed by this specification: the memory server only reads the
 entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
-Pod by the handle; `remember` asks for facts in the first person) and
+Pod by the handle; `remember` asks for facts in the first person),
 ADR-0074 (the check before a write also compares with items that wait
-with the fact's topic).
+with the fact's topic) and ADR-0084 (an item can replace several).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -1336,7 +1336,7 @@ search, call, check of the answer and rules on replacing, with the
 item's `content` and `memoryType` as those of the fact. No model is
 called under `classifier-mismatch`. No usable answer, or an item or a
 container that cannot be read, moves the item and gives the warning
-`check-skipped`. Since the item exists already, four things differ:
+`check-skipped`. Since the item exists already, three things differ:
 
 - **Never with itself.** The item is left out of the comparison. One
   that waits with the target as its `topic` would otherwise be found
@@ -1348,25 +1348,21 @@ container that cannot be read, moves the item and gives the warning
   one named only if that one was written before it
   (`prov:generatedAtTime`): the model sees no dates, and the item
   moved may be the outdated one.
-- **A `supersedes` that is there stays.** It names one item
-  (ADR-0011). Naming another one would put the item replaced before
-  in effect again.
+
+An item that replaces others already keeps them: `supersedes` then
+names them and the new one (the **proposed** ADR-0084).
 
 | Decision | What is done | `outcome` | `existing` | Line of the text rendering |
 |---|---|---|---|---|
 | `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work` |
-| `replace` | Moved with `supersedes` naming the other item, which stays; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
-| `replace` that the last two points forbid, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
+| `replace` | Moved with the other item, which stays, added to `supersedes`; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
+| `replace` of an item that was not written earlier, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
 | `add`, or a `replace` or `nothing` that the memory types forbid | Moved | `moved` | `null` | None |
 
 `existing.newer` is `true` when the other item was written after the
 item moved. An item that lies in the target already is `unchanged`
 with `existing` `null`. The line is left out for an item declined,
 deleted or withdrawn while the question was open.
-
-**Limit** (ADR-0011): an item that replaces another one already
-replaces no second one, so an outdated item of the target stays in
-effect until the owner withdraws it.
 
 ## Tool descriptions
 
@@ -1962,11 +1958,10 @@ recall(query: "how do we merge", topics: ["work"])
   same call count as stored.
 - **Confirmed by Amelia** (2026-12-23, #242): in `promote`, the check
   leaves out the item itself; a later item of the target is not
-  replaced (alternative: follow the model, which sees no dates); a
-  `supersedes` that is there is not overwritten (alternative:
-  `supersedes` names several items, which changes the item format of
-  ADR-0011); in the last two cases the result names the other item, so
-  that the user can withdraw the outdated one.
+  replaced (alternative: follow the model, which sees no dates), and
+  the result names it, so that the user can withdraw the outdated one;
+  an item can replace several (ADR-0084, proposed; alternative: it
+  keeps the one it replaces and the user is told of the other).
 - **Assumption** (agent, for Lukas and Amelia to confirm in the review
   of the pull request of #242): an item that is not in effect is moved
   without the check; the names `outcome` and `existing`, and the lines

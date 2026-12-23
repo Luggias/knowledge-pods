@@ -1,6 +1,6 @@
 // Which items are valid (ADR-0016): in core, so that `recall` and the
 // owner's views (the app's Pod and Shared with me) apply one rule.
-import type { MemoryItem } from "./item.js";
+import { supersededBy, type MemoryItem } from "./item.js";
 
 /** An item and the name of its container: a topic, or `private`. */
 export interface ContainedItem {
@@ -31,13 +31,12 @@ export function validItems<T extends ContainedItem>(found: readonly T[]): T[] {
   // invariant 5 of specification 1.1.
   const replaced = new Set(
     live.flatMap((entry) =>
-      entry.item.supersedes === undefined ||
-      entry.item.confirmation !== undefined ||
-      entry.container === "private" ||
-      (procedural.has(entry.item.supersedes) &&
-        entry.item.memoryType !== "procedural")
+      entry.item.confirmation !== undefined || entry.container === "private"
         ? []
-        : [entry.item.supersedes],
+        : supersededBy(entry.item).filter(
+            (id) =>
+              entry.item.memoryType === "procedural" || !procedural.has(id),
+          ),
     ),
   );
   return live.filter((entry) => !replaced.has(entry.item.identifier));

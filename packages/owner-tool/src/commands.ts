@@ -17,6 +17,7 @@ import {
   parseTopicList,
   read,
   rulesMet,
+  supersededBy,
   validItems,
   withAlwaysAsk,
   withThreshold,
@@ -2095,6 +2096,31 @@ export async function itemList(
 }
 
 /**
+ * The items `item` replaces, those they replace, and so on, each once
+ * and after the ones it replaces itself: the oldest first (ADR-0084).
+ * Links to items that are not there are passed over, and a loop of
+ * links ends.
+ */
+function earlierVersions(
+  item: MemoryItem,
+  find: (identifier: string) => MemoryItem | undefined,
+): string[] {
+  const seen = new Set([item.identifier]);
+  const versions: string[] = [];
+  const visit = (one: MemoryItem) => {
+    for (const id of supersededBy(one)) {
+      const earlier = find(id);
+      if (earlier === undefined || seen.has(id)) continue;
+      seen.add(id);
+      visit(earlier);
+      versions.push(id);
+    }
+  };
+  visit(item);
+  return versions;
+}
+
+/**
  * `kp item show <id>` (specification 1.5, "Items"): one item in full,
  * with its chain of versions (the items it supersedes and that
  * supersede it, oldest first); for an invalid item, the document as
@@ -2134,20 +2160,17 @@ export async function itemShow(
   const valid = new Set(validItems(all).map((f) => f.item.identifier));
   // Back through `supersedes`, then forward to the items that name the
   // one before; each identifier once, so a loop of links ends.
-  const chain: Found[] = [entry];
-  const seen = new Set([identifier]);
-  for (
-    let back = byId.get(entry.item.supersedes ?? "");
-    back !== undefined && !seen.has(back.item.identifier);
-    back = byId.get(back.item.supersedes ?? "")
-  ) {
-    seen.add(back.item.identifier);
-    chain.unshift(back);
-  }
+  const chain: Found[] = [
+    ...earlierVersions(entry.item, (id) => byId.get(id)?.item).map((id) =>
+      byId.get(id)!,
+    ),
+    entry,
+  ];
+  const seen = new Set(chain.map((f) => f.item.identifier));
   for (let last = entry; ;) {
     const next = all.find(
       (f) =>
-        f.item.supersedes === last.item.identifier &&
+        supersededBy(f.item).includes(last.item.identifier) &&
         !seen.has(f.item.identifier),
     );
     if (next === undefined) break;
@@ -2657,28 +2680,20 @@ export async function itemDeleteCommand(
   );
   if (copies.length === 0)
     throw new CommandError("item-not-found", `No item ${identifier}.`);
-  // The earlier versions, newest first, each once.
+  // The earlier versions, oldest first, each once.
   const byId = new Map(
     documents.flatMap((d) =>
       d.check.ok ? [[d.check.item.identifier, d] as const] : [],
     ),
   );
-  const earlier: OwnDocument[] = [];
-  const seen = new Set([identifier]);
   const start = copies.find((d) => d.check.ok);
-  for (
-    let back =
-      start?.check.ok === true
-        ? byId.get(start.check.item.supersedes ?? "")
-        : undefined;
-    back?.check.ok === true && !seen.has(back.check.item.identifier);
-    back = back.check.ok
-      ? byId.get(back.check.item.supersedes ?? "")
-      : undefined
-  ) {
-    seen.add(back.check.item.identifier);
-    earlier.push(back);
-  }
+  const earlier: OwnDocument[] =
+    start?.check.ok === true
+      ? earlierVersions(start.check.item, (id) => {
+          const check = byId.get(id)?.check;
+          return check?.ok === true ? check.item : undefined;
+        }).map((id) => byId.get(id)!)
+      : [];
   if (
     "ask" in confirmation &&
     !(await confirmation.ask({
@@ -2701,7 +2716,7 @@ export async function itemDeleteCommand(
   const deleted: string[] = [];
   const withdrawn: string[] = [];
   // Oldest first, then the item itself.
-  for (const d of [...earlier].reverse()) {
+  for (const d of earlier) {
     if (!options.keepEarlier) {
       await deleteOne(d);
       deleted.push(idOf(d));

@@ -4654,6 +4654,63 @@ test("kp item delete deletes an item for good with its earlier versions, or with
   await revoke(stored(h));
 });
 
+test("an item that replaces several keeps them all when shown, edited, withdrawn and deleted (ADR-0084)", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const oldest = await itemIn(h, "food", { sensitivity: "low" });
+  const bern = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: oldest },
+  });
+  // Both name `oldest`, which is listed and deleted once.
+  const basel = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: oldest },
+  });
+  const zurich = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: [bern, basel] },
+  });
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([zurich]);
+
+  expect(await run(["item", "show", zurich, "--json"], h.deps)).toBe(0);
+  expect(
+    (lastJson(h) as { versions: { identifier: string }[] }).versions.map(
+      (v) => v.identifier,
+    ),
+  ).toEqual([oldest, bern, basel, zurich]);
+  expect(await run(["item", "show", basel, "--json"], h.deps)).toBe(0);
+  expect(
+    (lastJson(h) as { versions: { identifier: string }[] }).versions.map(
+      (v) => v.identifier,
+    ),
+  ).toEqual([oldest, basel, zurich]);
+
+  // An edit of one that waits keeps every item it replaces.
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: [bern, basel], content: "Changed." },
+  });
+  expect(
+    await run(["item", "edit", waiting, "Changed again.", "--json"], h.deps),
+  ).toBe(0);
+  const { identifier: edited } = lastJson(h) as { identifier: string };
+  expect(await run(["item", "show", edited, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ item: { supersedes: [bern, basel] } });
+
+  expect(
+    await run(
+      ["item", "delete", zurich, "--confirm-delete", zurich, "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    deleted: [oldest, bern, basel, zurich],
+    withdrawn: [],
+  });
+  await revoke(stored(h));
+});
+
 test("the app offers item move, assign-topic, withdraw and delete, with the results of the command line", async () => {
   const h = await ownerWithPod({ interactive: false });
   const id = await itemIn(h, "food", { sensitivity: "low" });

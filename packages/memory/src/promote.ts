@@ -18,6 +18,7 @@ import {
   parseTopicList,
   read,
   remove,
+  supersededBy,
   write,
   checkItem,
   type MemoryItem,
@@ -420,15 +421,12 @@ export async function promote(
               answer: null,
             },
           };
-        // Unlike a fact of `remember`, the item is not new. It replaces
-        // only an item written before it, and never gives up the item it
-        // replaces already, which would be in effect again: `supersedes`
-        // names one item. Two waiting items both wait (ADR-0074).
-        // Otherwise both stay, and the result names the other one.
+        // Unlike a fact of `remember`, the item is not new, so it
+        // replaces only an item written before it. Two waiting items
+        // both wait (ADR-0074). Otherwise both stay, and the result
+        // names the other one.
         if (
           written(other.item) < written(item) &&
-          (item.supersedes === undefined ||
-            item.supersedes === other.item.identifier) &&
           !(held && other.container === "private")
         )
           replaces = other.item.identifier;
@@ -445,7 +443,12 @@ export async function promote(
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
-  if (replaces !== null) moved.supersedes = replaces;
+  // What the item replaces already stays replaced; one identifier alone
+  // is written as a string, which every version reads (ADR-0084).
+  if (replaces !== null) {
+    const all = [...new Set([...supersededBy(item), replaces])];
+    moved.supersedes = all.length === 1 ? replaces : all;
+  }
   if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;
