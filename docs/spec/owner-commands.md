@@ -880,9 +880,10 @@ finished as an individual one is.
   ("Adding a member"); (7) writes every entry that differs from what
   the record gives; (8) brings the grant directories in line with the
   ACLs. The address book is compared as "A changed default agent" says.
-  `kp share add --contact` and `kp topic rename` complete the removals
-  of (3) and (4) before the pending rename of (2), so that it copies no
-  ACL that a removal had still to change.
+  `kp share add --contact` and `kp topic rename` complete the group
+  grants `removing` of (3) before the pending rename of (2), so that it
+  copies no block of a group that was taken away. A member removal under
+  way in a topic being renamed is completed after the rename.
   No question in it stops a removal.
 - **Conditional writes.** The record and the list as above (three tries,
   then `shared-list-busy`); a group document and an ACL with `If-Match`,
@@ -1121,7 +1122,7 @@ content. Examples:
 | Decision needed without terminal | `decision-needed` (with `items`; for `kp share add` also `stayReleased`, where the second look left items released) | "3 items need your decision: <ids>. Run `kp item release <id>` or `kp item keep-private <id>` for each." | 2 |
 | Write refused because the document changed (412) | `changed-elsewhere` | A grant directory is read and compared again once; the sharing record and the list of shared topics are tried three times (`shared-list-busy`); every other write (a topic ACL, an item) stops at once, and the next run goes on. Then "Changed on another device; run the command again." | 1 |
 | Part of a removal not in effect | none: a result with `notInEffect` | "Removal of amelia from team not in effect in 2 of 5 topics; completed on the next run." | 3 |
-| Unfinished addition, no terminal, or a topic of it has a pending rename; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." For a group grant (ADR-0078): "Sharing project-x with team is not in effect; run `kp share add project-x --group team`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
+| Unfinished addition, no terminal, or a topic of it has a pending rename; for an individual reader also a grant `adding` whose ACL does not grant the contact yet, or a grant of a topic whose ACL is missing ("How an entry is kept") | `addition-unfinished` | "Addition of amelia to team not in effect in 2 of 5 topics. Run `kp group member add team amelia ...` to complete it, or `kp group member remove team amelia` to take it back." With a pending rename it names the rename and `kp sync`, which completes it, in place of `kp group member add`. For an individual reader: "Sharing food with amelia is not in effect; run `kp share add food --contact amelia`, or `kp share remove`." For a group grant (ADR-0078): "Sharing project-x with team is not in effect; run `kp share add project-x --group team`, or `kp share remove`." | 2; 0 for a grant `adding`, which asks nothing |
 | Topic not empty | `topic-not-empty` | "project-x holds 12 items. Move them with `kp item move <id> <topic>` or delete them with `kp item delete <id>` first." | 1 |
 | Start value missing | `start-value-missing` | "No WebID of the owner. Run `kp config set webid <WebID>` or set the variable." | 1 |
 | A start value that cannot be used (a broken file, a machine that is no UUID, an agent name that is no local name, an empty model, a WebID, Pod, classification, `chat.endpoint` or `speech.endpoint` that is no https address, http only on this machine, or one that holds a user name or a password; a Pod or endpoint with a query or fragment; `kp app` checks `chat.endpoint`, `chat.model` and `speech.endpoint` when it starts, before it signs in, and stops) | `start-value-invalid` | Names the file and the key, or for the WebID and the Pod the key and what is wrong; never the value, which may hold a secret | 1 |
