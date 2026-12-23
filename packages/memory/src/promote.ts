@@ -141,9 +141,9 @@ async function find(
 // the tags together, as `remember` checks what it writes (ADR-0032).
 // A string that is an item identifier and nothing else is left out: it
 // is random, and about one in 1600 holds digits that pass as a card
-// number, so the item could never be moved (#274). For the tags
-// together `numbers` is false, as in `remember`: number tags joined can
-// pass as a card number by chance, and each tag is checked by itself.
+// number, so `promote` would refuse the item every time (#274). For the
+// tags together `numbers` is false, as in `remember`: number tags joined
+// can pass as a card number by chance, and each tag is checked by itself.
 function textsOf(item: MemoryItem): { text: string; numbers: boolean }[] {
   const texts = [item.tags.join(" "), item.tags.join("")].map((text) => ({
     text,

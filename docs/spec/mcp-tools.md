@@ -1726,20 +1726,6 @@ recall(query: "how do we merge", topics: ["work"])
   `item-without-topic`, `item-is-rule`, `secret-found`,
   `topic-unknown`, then the old name of a pending rename
   (`write-incomplete`).
-- **Confirmed by Amelia** (2026-12-23, #274): the secret check of
-  `promote` leaves out a string that is an item identifier and nothing
-  else, which narrows "every string of the item" above (alternative:
-  leave out only the key `identifier`; an item whose `supersedes` or
-  `prov:wasDerivedFrom` names an identifier that reads like a card
-  number would still be refused every time).
-- **Confirmed by Amelia** (2026-12-23, #274): `promote` checks the tags
-  together for no card number or IBAN, as `remember` does, so that an
-  item `remember` stored is not refused for number tags that join into
-  one by chance (alternative: keep the check, and such an item can
-  never be moved). The limit is wider than in `remember`, whose tags
-  hold only words of the checked fact: tags entered by hand may hold a
-  number that stands nowhere else, and a card number or an IBAN spread
-  over several of them is not found.
 - **Decided** (Lukas, 2026-11-29, same review): an item in
   `/memory/private/` without `confirmation` (one the owner parked) is
   refused with the new code `item-parked` instead of being moved into
@@ -1755,6 +1741,20 @@ recall(query: "how do we merge", topics: ["work"])
   agent's own document names (Lukas, 2026-11-30, review of #193): a
   project's MCP configuration may set the start value, and a wrong one
   would let items about that person pass.
+- **Confirmed by Amelia** (2026-12-23, #274): the secret check of
+  `promote` leaves out a string that is an item identifier and nothing
+  else, which narrows "every string of the item" above (alternative:
+  leave out only the key `identifier`; an item whose `supersedes` or
+  `prov:wasDerivedFrom` names an identifier that reads like a card
+  number would still be refused every time).
+- **Confirmed by Amelia** (2026-12-23, #274): `promote` checks the tags
+  together for no card number or IBAN, as `remember` does, so that an
+  item `remember` stored is not refused for number tags that join into
+  one by chance (alternative: keep the check, and `promote` refuses
+  such an item every time). The limit is wider than in `remember`,
+  whose tags hold only words of the checked fact: tags entered by hand
+  may hold a number that stands nowhere else, and a card number or an
+  IBAN spread over several of them is not found.
 - **Closed by ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
   #204), decided by both (2026-11-28, #182): the memory
