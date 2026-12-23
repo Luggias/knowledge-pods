@@ -1735,8 +1735,10 @@ recall(query: "how do we merge", topics: ["work"])
   together for no card number or IBAN, as `remember` does, so that an
   item `remember` stored is not refused for number tags that join into
   one by chance (alternative: keep the check, and such an item can
-  never be moved). The limit is the same: a card number spread over
-  several tags of an item entered by hand is not found.
+  never be moved). The limit is wider than in `remember`, whose tags
+  hold only words of the checked fact: tags entered by hand may hold a
+  number that stands nowhere else, and a card number or an IBAN spread
+  over several of them is not found.
 - **Decided** (Lukas, 2026-11-29, same review): an item in
   `/memory/private/` without `confirmation` (one the owner parked) is
   refused with the new code `item-parked` instead of being moved into
