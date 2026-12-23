@@ -364,6 +364,86 @@ describe("promote, the check before a write (#242)", () => {
     },
   );
 
+  // As `kp item edit` does: the old item stays as it is, a new one
+  // replaces it.
+  it("an item edited while the model thinks is not moved", async () => {
+    const kp = await setUp();
+    await store(kp, "product", older);
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      await store(kp, "work", { ...newer, supersedes: id });
+      return { decision: "replace", item: 1 };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it("an item of the target edited while the model thinks is not the same any more", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product", older);
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      await store(kp, "product", {
+        ...newer,
+        content: "The release is planned for 9 April.",
+        supersedes: there,
+      });
+      return { decision: "nothing", item: 1 };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ output: { outcome: "moved", existing: null } });
+  });
+
+  it.each(["nothing", "replace"])(
+    "says so when the target cannot be read again after the model answered: %s",
+    async (decision) => {
+      const kp = await setUp();
+      const there = await store(kp, "product", older);
+      const id = await store(kp, "work");
+      const file = `${there.slice("urn:uuid:".length)}.jsonld`;
+      let answered = false;
+      const failing: typeof fetch = (input, init) =>
+        answered && new Request(input, init).url.endsWith(file)
+          ? Promise.resolve(new Response(null, { status: 503 }))
+          : session.fetch(input, init);
+      const checker: Checker = () => {
+        answered = true;
+        return Promise.resolve({ decision, item: 1 });
+      };
+
+      expect(
+        await promote(context(kp, { checker, fetch: failing }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({
+        output: { outcome: "moved", warnings: ["check-skipped"] },
+      });
+    },
+  );
+
+  it("an item that names the other one already replaces it, also if both are as old", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product");
+    const id = await store(kp, "private", {
+      topic: "product",
+      confirmation: "waiting",
+      supersedes: there,
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "replaced", existing: { identifier: there } },
+    });
+  });
+
   it("compares an event only with those of its own day", async () => {
     const kp = await setUp();
     const event = { memoryType: "episodic", content: "We had the retro." };
@@ -1608,6 +1688,48 @@ describe("promote, the confirmation question (task 3.4)", () => {
       output: { state: "waiting", asked: true, answer: null },
     });
     expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("reports no replacement when the owner moves the item elsewhere meanwhile", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "product", older);
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const result = await promote(
+      context(kp, {
+        checker,
+        asking: {
+          ask: async () => {
+            // As `kp item move` into a topic without readers.
+            const url = `${kp}memory/private/${id.slice(9)}.jsonld`;
+            const held = await itemAt(kp, "private", id);
+            delete held.confirmation;
+            delete held.supersedes;
+            const done = await write(
+              session.fetch,
+              `${kp}memory/health/${id.slice(9)}.jsonld`,
+              JSON.stringify({ ...held, topic: "health" }),
+              { contentType: "application/ld+json" },
+            );
+            expect(done.status).toBe("written");
+            const gone = await session.fetch(url, { method: "DELETE" });
+            await gone.body?.cancel();
+            expect(gone.ok).toBe(true);
+            return { action: "accept", content: { item1: "release" } };
+          },
+        },
+      }),
+      { item: id, target: "product" },
+    );
+
+    expect(result).toMatchObject({
+      output: {
+        topic: "health",
+        answer: "filed-meanwhile",
+        outcome: "moved",
+        existing: null,
+      },
+    });
   });
 
   it("asks nothing when the target has no container", async () => {

@@ -523,7 +523,14 @@ export function PodView() {
   };
   const moveTo = async (ids: string[], to: string) => {
     select([]);
-    for (const id of ids) if (!(await moveItem(id, to))) break;
+    // The waiting ones first: what one would replace is looked for in
+    // the topic it leaves, so it must still lie there.
+    const waits = (id: string) => itemOf(id)?.state === "waiting";
+    for (const id of [
+      ...ids.filter(waits),
+      ...ids.filter((one) => !waits(one)),
+    ])
+      if (!(await moveItem(id, to))) break;
     await app.refresh();
   };
   const keepPrivate = (ids: string[]) =>

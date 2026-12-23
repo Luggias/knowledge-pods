@@ -1369,11 +1369,12 @@ The result then carries `replacement-dropped`.
 The model can take minutes to answer. The topic list is read again
 after it, and the list of shared topics and the privacy preferences
 only then, so that a rename or a sharing that began meanwhile counts.
-The item is read again too, right before the write and before
-`unchanged` is answered: if it is gone or was changed, nothing is moved
-(`write-incomplete`), so that an item the owner deleted, declined or
-withdrew meanwhile does not come back. If the item the model named is
-gone from where it lay or was changed, its answer counts as `add`.
+The own items are read again too. If the item is gone, was changed or
+is no longer in effect, nothing is moved (`write-incomplete`), so that
+an item the owner deleted, declined, withdrew or edited meanwhile does
+not come back. If that holds for the item the model named, its answer
+counts as `add`; if the items cannot be read again, too, with
+`check-skipped`.
 A call the client cancels meanwhile is still carried out, as for
 `remember`.
 
@@ -1388,7 +1389,9 @@ A call the client cancels meanwhile is still carried out, as for
 is not in the topic yet, and never will be if the owner declines it.
 `existing.newer` is `true` when it was written after the item moved. An item that lies in the target already is `unchanged`
 with `existing` `null`. The line is left out for an item declined,
-deleted or withdrawn while the question was open.
+deleted or withdrawn while the question was open; for one the owner
+moved to another topic or edited meanwhile, the result is `moved` with
+`existing` `null`, since it may no longer replace the other one.
 
 ## Tool descriptions
 

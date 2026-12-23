@@ -14,6 +14,7 @@ import {
   parseTopicList,
   read,
   remove,
+  supersededBy,
   supersedesOf,
   write,
   type MemoryItem,
@@ -393,11 +394,15 @@ export async function moveById(
   if (back.status !== "ok") return stopped("move", back);
   // There already: from a run that stopped after this write, or
   // something else, which is never overwritten.
-  // The links are left out: what the item waited to replace may have been
-  // deleted or moved since, and is then not dropped again.
+  // The links may differ, since what the item waited to replace may have
+  // been deleted or moved since; only what is dropped now must not be
+  // named there.
   if (
     written.status === "changed-elsewhere" &&
-    !sameJson(back.body, body, ["supersedes"])
+    (!sameJson(back.body, body, ["supersedes"]) ||
+      supersededBy(JSON.parse(back.body) as MemoryItem).some((id) =>
+        names.dropped.includes(id),
+      ))
   )
     return stopped("move", { status: "target-exists" });
   const gone = await remove(fetchFn, found.url, { ifMatch: found.etag });

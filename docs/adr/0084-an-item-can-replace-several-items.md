@@ -55,11 +55,11 @@ item out of effect and leaves every stored item as it is.
   procedural one among them (ADR-0052).
 - `promote` adds the item it replaces to the ones named already.
   `remember` still names at most one.
-- An item that waits and is moved to another topic drops the items it
-  names in the topic it waited for. They are in effect until the owner
-  confirms the replacement (ADR-0016), and moving the item, by
-  `promote` or by the owner with `kp item move`, confirms nothing
-  (proposed by an agent).
+- An item that waits or was declined and is moved to another topic
+  drops the items it names in the topic it was meant for. They are in
+  effect until the owner confirms the replacement (ADR-0016), and
+  moving the item, by `promote` or by the owner with `kp item move`,
+  confirms nothing (proposed by an agent).
 
 Amendment of ADR-0011. The row of `supersedes` in "The state of the
 item":

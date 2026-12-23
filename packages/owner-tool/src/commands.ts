@@ -2434,7 +2434,7 @@ export async function itemMoveCommand(
     return result(done.item.releasedAt === undefined ? "stored" : "released");
   if (done.dropped.length > 0)
     ctx.report(
-      `It no longer replaces what it waited to replace: ${done.dropped.join(", ")}.`,
+      `It no longer names what it would have replaced: ${done.dropped.join(", ")}.`,
     );
   if (!done.held) {
     ctx.report(`Moved ${identifier} into ${topic}.`);

@@ -340,41 +340,42 @@ export async function promote(
   // in effect (replaced or withdrawn) is filed without the check, since
   // it must not take an item of the target out of effect. The model can
   // take minutes to answer, so the topic list is read again after it, and
-  // the settings that decide who reads the item only then.
-  // What the owner did meanwhile counts too: an item they deleted,
-  // declined or withdrew must not come back, and one of the target they
-  // deleted, moved or changed is neither the same nor replaced.
-  const sourceChanged = async (): Promise<PromoteResult | null> => {
-    const now = await read(fetchFn, source);
-    if (now.status === "ok" && now.etag === etag) return null;
-    if (now.status !== "ok" && unreachable(now.status))
-      return ownPodUnreachable();
-    return error(
-      "write-incomplete",
-      "The item changed meanwhile; nothing was moved.",
+  // the settings that decide who reads the item only then. What the
+  // owner did meanwhile counts too: an item they deleted, declined,
+  // withdrew or edited is not moved, and one of the target they deleted,
+  // moved or edited is neither the same nor replaced.
+  // The valid own items; null when one cannot be read, which stops
+  // nothing, as in `remember`.
+  const ownNow = async (): Promise<ContainedItem[] | null> => {
+    try {
+      return await ownItems(fetchFn, kp);
+    } catch (caught) {
+      if (!(caught instanceof Unreachable)) throw caught;
+      warnings.push("check-skipped");
+      return null;
+    }
+  };
+  // In effect as before: an edit leaves the old item as it is and writes
+  // a new one that replaces it.
+  const isIn = (own: readonly ContainedItem[], entry: ContainedItem) =>
+    own.some(
+      (one) =>
+        one.item.identifier === entry.item.identifier &&
+        one.container === entry.container &&
+        JSON.stringify(one.item) === JSON.stringify(entry.item),
     );
-  };
-  const stillThere = async ({ item: other, container }: ContainedItem) => {
-    const address = `${memory}${container}/${itemFileName(other.identifier)}`;
-    const now = await read(fetchFn, address);
-    if (now.status !== "ok") return false;
-    const parsed = parseItem(now.body, address);
-    return parsed.ok && JSON.stringify(parsed.item) === JSON.stringify(other);
-  };
   let outdated: ContainedItem | null = null;
   let existing: PromoteOutput["existing"] = null;
   if (!context.classifierMismatch) {
-    let own: ContainedItem[] | null = null;
-    try {
-      own = await ownItems(fetchFn, kp);
-    } catch (caught) {
-      if (!(caught instanceof Unreachable)) throw caught;
-      // As in `remember`: an item that cannot be read stops nothing.
-      warnings.push("check-skipped");
-    }
-    if (own?.some((entry) => entry.item.identifier === identifier) === true) {
+    const own = await ownNow();
+    const self = own?.find((entry) => entry.item.identifier === identifier);
+    if (own !== null && self !== undefined) {
+      let asked = false;
       const result = await compare(
-        context.checker,
+        (input) => {
+          asked = true;
+          return context.checker(input);
+        },
         item,
         candidates(
           // The model sees no dates: the same words about another day
@@ -388,11 +389,21 @@ export async function promote(
         ),
         context.log,
       );
-      topics = await readTopics();
-      if (!Array.isArray(topics)) return topics;
+      let after: ContainedItem[] | null = own;
+      if (asked) {
+        topics = await readTopics();
+        if (!Array.isArray(topics)) return topics;
+        after = await ownNow();
+        if (after !== null && !isIn(after, self))
+          return error(
+            "write-incomplete",
+            "The item changed meanwhile; nothing was moved.",
+          );
+      }
       if (result.outcome === "added") {
-        if (result.skipped !== null) warnings.push("check-skipped");
-      } else if (await stillThere(result.item)) {
+        if (result.skipped !== null && !warnings.includes("check-skipped"))
+          warnings.push("check-skipped");
+      } else if (after !== null && isIn(after, result.item)) {
         const other = result.item;
         const written = (of: MemoryItem) =>
           Date.parse(of["prov:generatedAtTime"]);
@@ -407,8 +418,6 @@ export async function promote(
                 : "stored",
           newer: written(other.item) > written(item),
         };
-        const changed = await sourceChanged();
-        if (changed !== null) return changed;
         if (result.outcome === "unchanged")
           return {
             status: "ok",
@@ -523,7 +532,11 @@ export async function promote(
     topic: target,
     state,
     asked: false,
-    outcome: replaces === null ? "moved" : "replaced",
+    // Also when it names the other one already, from before it waited.
+    outcome:
+      existing !== null && named.includes(existing.identifier)
+        ? "replaced"
+        : "moved",
     existing,
     warnings,
     answer: null,
@@ -596,9 +609,21 @@ export async function promote(
       !warnings.includes("topic-folder-missing")
     )
       warnings.push("topic-folder-missing");
+    // Moved elsewhere or edited in the owner tool while the question was
+    // open: whether it still replaces the other one is not known here.
+    const elsewhere =
+      outcome?.kind === "changed-meanwhile" ||
+      ((outcome?.kind === "filed-meanwhile" ||
+        outcome?.kind === "released-meanwhile") &&
+        outcome.topic !== target);
     return {
       status: "ok",
-      output: { ...output, ...after, asked: confirmation.asked },
+      output: {
+        ...output,
+        ...after,
+        ...(elsewhere ? { outcome: "moved", existing: null } : {}),
+        asked: confirmation.asked,
+      },
     };
   };
   const body = JSON.stringify(moved);
@@ -608,10 +633,17 @@ export async function promote(
       "The server sent the item without a version, so it cannot be moved safely; nothing was moved.",
     );
 
-  // Read again also before a rewrite in place: the Solid server makes a
-  // missing resource anew whatever the version asked for (core, solid.ts).
-  const changed = await sourceChanged();
-  if (changed !== null) return changed;
+  // Read again right before the write, also before a rewrite in place:
+  // the Solid server makes a missing resource anew whatever the version
+  // asked for (core, solid.ts), so a deleted item would come back.
+  const now = await read(fetchFn, source);
+  if (now.status !== "ok" && unreachable(now.status))
+    return ownPodUnreachable();
+  if (now.status !== "ok" || now.etag !== etag)
+    return error(
+      "write-incomplete",
+      "The item changed meanwhile; nothing was moved.",
+    );
 
   // Within `private` the item is rewritten in place, on the version read.
   if (destination === source) {
