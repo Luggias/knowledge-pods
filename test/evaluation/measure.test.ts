@@ -399,7 +399,14 @@ describe("a call that is fast because a part of it was missing", () => {
           webId: owner.webId,
           fetch: async () => {
             await pause(300);
-            return new Response("");
+            return new Response(
+              new ReadableStream({
+                async start(controller) {
+                  await pause(400);
+                  controller.close();
+                },
+              }),
+            );
           },
           active: () => true,
           close: () => Promise.resolve(),
@@ -408,15 +415,14 @@ describe("a call that is fast because a part of it was missing", () => {
     });
     const { fetch: read } = await measure.signIn("/nowhere");
     // The first call answers while a worker still reads three items, one
-    // after the other, with a pause for each body. Each request takes
-    // longer than the quiet time, so one wait alone is not enough.
+    // after the other. The headers and the body of each take longer than
+    // the quiet time, so neither one wait nor the headers are enough.
     let left = 3;
     const client = {
       callTool: () => {
         void (async () => {
           for (; left > 0; left -= 1) {
-            await read(base);
-            await pause(100);
+            await (await read(base)).text();
           }
         })();
         return Promise.resolve({ content: [], isError: true });
@@ -509,12 +515,28 @@ describe("a call that is fast because a part of it was missing", () => {
     expect(lines(file)).toHaveLength(1);
   });
 
-  it("takes no record when the counter does not work, and writes one at a time", async () => {
+  it("fails when the counter does not work, but writes what was measured", async () => {
+    const { file, measure } = await recorded({
+      content: [{ type: "text", text: content }],
+    });
+    let asked = 0;
+    const broken = () => {
+      asked += 1;
+      return Promise.reject(new Error("no counter"));
+    };
+
+    await expect(measure.write(file, broken)).rejects.toThrow("no counter");
+    // A counter that hangs until its timeout is not asked per record.
+    expect(asked).toBe(1);
+    expect(lines(file)).toMatchObject([{ outcome: "ok", textTokens: null }]);
+    // Before the first call there is nothing to write, only the error.
+    await expect(measure.write(file, broken)).rejects.toThrow("no counter");
+    expect(lines(file)).toHaveLength(1);
+  });
+
+  it("writes one at a time", async () => {
     const { file, measure } = await recorded({ content: [] });
 
-    await expect(
-      measure.write(file, () => Promise.reject(new Error("no counter"))),
-    ).rejects.toThrow("no counter");
     const first = measure.write(file, words);
     await expect(measure.write(file, words)).rejects.toThrow("once at a time");
     await first;

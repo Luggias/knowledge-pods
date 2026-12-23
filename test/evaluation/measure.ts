@@ -109,7 +109,7 @@ const errorOutcome = (text: string): CallRecord["outcome"] =>
   errorCodes.find((code) => text.startsWith(`${code}: `)) ?? "other-error";
 
 // How long no request may run before a call counts as over: a server
-// that reads a body starts its next request within it.
+// that has read a body starts its next request within it.
 const quietMs = 250;
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -164,9 +164,13 @@ export function measuring(options: MeasuringOptions) {
     // No spread: it would copy `renewalError` once instead of reading it.
     return {
       webId: session.webId,
-      fetch: (input, init) => {
+      fetch: async (input, init) => {
         if (running !== null) running.podRequests += 1;
-        return watched(() => session.fetch(input, init));
+        const response = await watched(() => session.fetch(input, init));
+        // A request is under way until its body has arrived. A copy is
+        // read for that, since the server may leave the body unread.
+        void watched(() => response.clone().arrayBuffer()).catch(() => {});
+        return response;
       },
       active: () => session.active(),
       close: () => session.close(),
@@ -275,9 +279,10 @@ export function measuring(options: MeasuringOptions) {
   /**
    * Adds one line per call since the last `write` to `file`. Tokens are
    * counted only here: a local model that counts between two calls is
-   * loaded anew, which would slow the next call down. A counter that
-   * does not work at all is an error before a record is taken; a single
-   * count that fails leaves null, never a missing record.
+   * loaded anew, which would slow the next call down. A count that
+   * fails leaves null, never a missing record. A counter that does not
+   * work at all is an error too, once the records are written without
+   * tokens: they may be all that is left of a long run.
    */
   async function write(
     file: string,
@@ -287,9 +292,13 @@ export function measuring(options: MeasuringOptions) {
       throw new Error("Write once at a time, and after the calls.");
     writing = true;
     try {
-      await countTokens("token");
+      const check = countTokens("token");
+      const works = await check.then(
+        () => true,
+        () => false,
+      );
       const count = async (text: string | null) => {
-        if (text === null) return null;
+        if (text === null || !works) return null;
         return text === "" ? 0 : countTokens(text).catch(() => null);
       };
       for (let next = measured[0]; next !== undefined; next = measured[0]) {
@@ -302,6 +311,7 @@ export function measuring(options: MeasuringOptions) {
         // Only now, so that a file that cannot be written loses nothing.
         measured.shift();
       }
+      await check;
     } finally {
       writing = false;
     }
