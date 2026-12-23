@@ -283,7 +283,7 @@ const warningSentences: Record<string, string> = {
   "check-skipped":
     "A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.",
   "replacement-dropped":
-    "The item no longer replaces what it waited to replace in the topic it was held back for; that stays in effect.",
+    "The item no longer replaces what it waited to replace in the topic it was held back for.",
 };
 
 // `check-skipped` of promote, which stores nothing new.

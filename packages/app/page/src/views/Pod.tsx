@@ -19,7 +19,7 @@ import type { Item, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
-import { useApp, useSaveEdit } from "../state.tsx";
+import { useApp, useMoveItem, useSaveEdit } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 
 // CodeMirror loads when a memory is first edited, not with the page.
@@ -291,6 +291,7 @@ export function PodView() {
   const app = useApp();
   const ask = useDialog();
   const saveEdit = useSaveEdit();
+  const moveItem = useMoveItem();
   const root = useRef<HTMLDivElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const topics = app.pod?.topics ?? [];
@@ -522,7 +523,8 @@ export function PodView() {
   };
   const moveTo = async (ids: string[], to: string) => {
     select([]);
-    await runEach(ids, "item move", (id) => ({ id, topic: to }));
+    for (const id of ids) if (!(await moveItem(id, to))) break;
+    await app.refresh();
   };
   const keepPrivate = (ids: string[]) =>
     runEach(

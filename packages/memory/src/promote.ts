@@ -341,6 +341,26 @@ export async function promote(
   // it must not take an item of the target out of effect. The model can
   // take minutes to answer, so the topic list is read again after it, and
   // the settings that decide who reads the item only then.
+  // What the owner did meanwhile counts too: an item they deleted,
+  // declined or withdrew must not come back, and one of the target they
+  // deleted, moved or changed is neither the same nor replaced.
+  const sourceChanged = async (): Promise<PromoteResult | null> => {
+    const now = await read(fetchFn, source);
+    if (now.status === "ok" && now.etag === etag) return null;
+    if (now.status !== "ok" && unreachable(now.status))
+      return ownPodUnreachable();
+    return error(
+      "write-incomplete",
+      "The item changed meanwhile; nothing was moved.",
+    );
+  };
+  const stillThere = async ({ item: other, container }: ContainedItem) => {
+    const address = `${memory}${container}/${itemFileName(other.identifier)}`;
+    const now = await read(fetchFn, address);
+    if (now.status !== "ok") return false;
+    const parsed = parseItem(now.body, address);
+    return parsed.ok && JSON.stringify(parsed.item) === JSON.stringify(other);
+  };
   let outdated: ContainedItem | null = null;
   let existing: PromoteOutput["existing"] = null;
   if (!context.classifierMismatch) {
@@ -357,7 +377,13 @@ export async function promote(
         context.checker,
         item,
         candidates(
-          own.filter((entry) => entry.item.identifier !== identifier),
+          // The model sees no dates: the same words about another day
+          // are another event, so those are not compared at all.
+          own.filter(
+            (entry) =>
+              entry.item.identifier !== identifier &&
+              !onOtherDays(item, entry.item),
+          ),
           target,
         ),
         context.log,
@@ -366,12 +392,7 @@ export async function promote(
       if (!Array.isArray(topics)) return topics;
       if (result.outcome === "added") {
         if (result.skipped !== null) warnings.push("check-skipped");
-      } else if (
-        // The model sees no dates: the same words about another day are
-        // another event, not the same one.
-        result.outcome === "replaced" ||
-        !onOtherDays(item, result.item.item)
-      ) {
+      } else if (await stillThere(result.item)) {
         const other = result.item;
         const written = (of: MemoryItem) =>
           Date.parse(of["prov:generatedAtTime"]);
@@ -386,6 +407,8 @@ export async function promote(
                 : "stored",
           newer: written(other.item) > written(item),
         };
+        const changed = await sourceChanged();
+        if (changed !== null) return changed;
         if (result.outcome === "unchanged")
           return {
             status: "ok",
@@ -585,6 +608,11 @@ export async function promote(
       "The server sent the item without a version, so it cannot be moved safely; nothing was moved.",
     );
 
+  // Read again also before a rewrite in place: the Solid server makes a
+  // missing resource anew whatever the version asked for (core, solid.ts).
+  const changed = await sourceChanged();
+  if (changed !== null) return changed;
+
   // Within `private` the item is rewritten in place, on the version read.
   if (destination === source) {
     const rewritten = await write(fetchFn, destination, body, {
@@ -598,17 +626,6 @@ export async function promote(
       "The item changed meanwhile; nothing was moved.",
     );
   }
-
-  // Deleted, declined or withdrawn by the owner while the model thought,
-  // the item must not come back at the target.
-  const now = await read(fetchFn, source);
-  if (now.status !== "ok" && unreachable(now.status))
-    return ownPodUnreachable();
-  if (now.status !== "ok" || now.etag !== etag)
-    return error(
-      "write-incomplete",
-      "The item changed meanwhile; nothing was moved.",
-    );
 
   // A move writes first, reads the copy back, and deletes after
   // (ADR-0016): two copies at worst, never none.

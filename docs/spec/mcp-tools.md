@@ -359,7 +359,7 @@ in the text; they decide which line is used:
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 | `check-skipped` | `A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.` (for `remember`; "The check before a write"); for `promote`: `The item could not be compared with what the target holds, so the same may be there twice.` |
-| `replacement-dropped` | `The item no longer replaces what it waited to replace in the topic it was held back for; that stays in effect.` (for `promote`) |
+| `replacement-dropped` | `The item no longer replaces what it waited to replace in the topic it was held back for.` (for `promote`) |
 | `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
@@ -1353,11 +1353,11 @@ container that cannot be read, moves the item and gives the warning
   one named only if that one was written before it
   (`prov:generatedAtTime`): the model sees no dates, and the item
   moved may be the outdated one.
-- **An event on another day is another event.** `nothing` for two
-  episodic items that happened on different days (`occurredAt`, else
-  the time of writing, in UTC) counts as `add`: both dates are stored,
-  so recurring events in the same words are told apart here, unlike in
-  `remember`.
+- **An event on another day is another event.** An episodic item is not
+  compared with one that happened on another day (`occurredAt`, else
+  the time of writing, in UTC): both dates are stored, so recurring
+  events in the same words are told apart here, unlike in `remember`
+  (ADR-0074).
 
 An item that replaces others already keeps them: `supersedes` then
 names them and the new one (the **proposed** ADR-0084). One that waits
@@ -1369,9 +1369,11 @@ The result then carries `replacement-dropped`.
 The model can take minutes to answer. The topic list is read again
 after it, and the list of shared topics and the privacy preferences
 only then, so that a rename or a sharing that began meanwhile counts.
-Right before the write the item is read again: if it is gone or was
-changed, nothing is moved (`write-incomplete`), so that an item the
-owner deleted, declined or withdrew meanwhile does not come back.
+The item is read again too, right before the write and before
+`unchanged` is answered: if it is gone or was changed, nothing is moved
+(`write-incomplete`), so that an item the owner deleted, declined or
+withdrew meanwhile does not come back. If the item the model named is
+gone from where it lay or was changed, its answer counts as `add`.
 A call the client cancels meanwhile is still carried out, as for
 `remember`.
 

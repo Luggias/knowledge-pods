@@ -32,7 +32,12 @@ import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
-import { useApp, useSaveEdit, type PendingShare } from "../state.tsx";
+import {
+  useApp,
+  useMoveItem,
+  useSaveEdit,
+  type PendingShare,
+} from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
 
@@ -179,6 +184,7 @@ function Card({
   below?: ReactNode;
 }) {
   const app = useApp();
+  const moveItem = useMoveItem();
   const ask = useDialog();
   const [open, setOpen] = useState(false);
   const self = useRef<HTMLLIElement>(null);
@@ -207,8 +213,7 @@ function Card({
     if (done.ok) await app.refresh();
   };
   const move = async (topic: string) => {
-    const done = await app.run("item move", { id: item.identifier, topic });
-    if (done.ok) await app.refresh();
+    if (await moveItem(item.identifier, topic)) await app.refresh();
   };
   return (
     <li

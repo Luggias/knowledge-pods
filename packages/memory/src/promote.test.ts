@@ -270,14 +270,22 @@ describe("promote, the check before a write (#242)", () => {
     expect(await itemAt(kp, "health", one)).not.toHaveProperty("supersedes");
   });
 
-  it.each<[string, string, string]>([
-    ["deleted", "work", "delete"],
-    ["withdrawn", "work", "withdraw"],
-    ["declined", "private", "decline"],
+  it.each<[string, string, string, string[], string]>([
+    ["deleted", "work", "delete", [], "add"],
+    ["withdrawn", "work", "withdraw", [], "add"],
+    ["declined", "private", "decline", [], "add"],
+    [
+      "deleted, for a topic with readers",
+      "private",
+      "delete",
+      ["product"],
+      "add",
+    ],
+    ["deleted, held by the target already", "work", "delete", [], "nothing"],
   ])(
-    "an item %s while the model thinks does not come back at the target",
-    async (_, container, action) => {
-      const kp = await setUp();
+    "an item is not moved when the owner acts while the model thinks: %s",
+    async (_, container, action, readers, decision) => {
+      const kp = await setUp({ sharedTopics: shared(...readers) });
       await store(kp, "product");
       const id = await store(
         kp,
@@ -304,7 +312,7 @@ describe("promote, the check before a write (#242)", () => {
           );
           expect(done.status).toBe("written");
         }
-        return { decision: "add", item: null };
+        return { decision, item: decision === "add" ? null : 1 };
       };
 
       expect(
@@ -318,6 +326,68 @@ describe("promote, the check before a write (#242)", () => {
       );
     },
   );
+
+  it.each(["nothing", "replace"])(
+    "an item that left the target while the model thinks counts for nothing: %s",
+    async (decision) => {
+      const kp = await setUp();
+      const there = await store(kp, "product", older);
+      const id = await store(kp, "work");
+      const checker: Checker = async () => {
+        // The owner moves it to another topic.
+        const file = `${there.slice("urn:uuid:".length)}.jsonld`;
+        const done = await write(
+          session.fetch,
+          `${kp}memory/health/${file}`,
+          JSON.stringify({
+            ...(await itemAt(kp, "product", there)),
+            topic: "health",
+          }),
+          { contentType: "application/ld+json" },
+        );
+        expect(done.status).toBe("written");
+        const gone = await session.fetch(`${kp}memory/product/${file}`, {
+          method: "DELETE",
+        });
+        await gone.body?.cancel();
+        expect(gone.ok).toBe(true);
+        return { decision, item: 1 };
+      };
+
+      expect(
+        await promote(context(kp, { checker }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({ output: { outcome: "moved", existing: null } });
+      expect(await itemAt(kp, "product", id)).not.toHaveProperty("supersedes");
+    },
+  );
+
+  it("compares an event only with those of its own day", async () => {
+    const kp = await setUp();
+    const event = { memoryType: "episodic", content: "We had the retro." };
+    await store(kp, "product", {
+      ...event,
+      occurredAt: "2026-12-02T09:00:00Z",
+    });
+    const same = await store(kp, "product", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const id = await store(kp, "work", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "unchanged", existing: { identifier: same } },
+    });
+    expect(asked[0]?.items).toHaveLength(1);
+  });
 
   it("a rename of the target that starts while the model thinks is seen", async () => {
     const kp = await setUp();

@@ -98,7 +98,8 @@ items that wait for confirmation with that topic in
   check before a write in `promote`"). The item exists already, so it
   replaces only an item written before it (Amelia, 2026-12-23), and
   one that is replaced or withdrawn is moved without the check
-  (proposed by an agent).
+  (proposed by an agent). An event is compared only with events of the
+  same day, since the dates of both are stored (proposed by an agent).
 
 ### Consequences
 

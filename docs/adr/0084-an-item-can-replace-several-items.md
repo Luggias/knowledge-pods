@@ -58,7 +58,8 @@ item out of effect and leaves every stored item as it is.
 - An item that waits and is moved to another topic drops the items it
   names in the topic it waited for. They are in effect until the owner
   confirms the replacement (ADR-0016), and moving the item, by
-  `promote` or by the owner with `kp item move`, confirms nothing.
+  `promote` or by the owner with `kp item move`, confirms nothing
+  (proposed by an agent).
 
 Amendment of ADR-0011. The row of `supersedes` in "The state of the
 item":
@@ -85,7 +86,8 @@ items it does not replace, and an item that is not procedural names a
 rule without replacing it (ADR-0052). The reason of the rule, that the
 version before would be valid again, does not hold for them. An item
 that waits, was declined or is withdrawn also leaves a version that an
-item in effect replaces: it is the history of that one.
+item in effect replaces: it is the history of that one (proposed by an
+agent).
 
 ### Consequences
 

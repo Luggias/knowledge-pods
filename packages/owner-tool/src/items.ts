@@ -393,7 +393,12 @@ export async function moveById(
   if (back.status !== "ok") return stopped("move", back);
   // There already: from a run that stopped after this write, or
   // something else, which is never overwritten.
-  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+  // The links are left out: what the item waited to replace may have been
+  // deleted or moved since, and is then not dropped again.
+  if (
+    written.status === "changed-elsewhere" &&
+    !sameJson(back.body, body, ["supersedes"])
+  )
     return stopped("move", { status: "target-exists" });
   const gone = await remove(fetchFn, found.url, { ifMatch: found.etag });
   if (gone.status !== "deleted" && gone.status !== "not-found")

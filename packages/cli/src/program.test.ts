@@ -4129,7 +4129,7 @@ test("kp item move takes nothing out of effect that a waiting item only waited t
   expect(await run(["item", "move", waiting, "work", "--json"], h.deps)).toBe(
     0,
   );
-  expect(h.err.join("\n")).toContain(`still valid: ${valid}`);
+  expect(lastJson(h)).toMatchObject({ state: "stored", dropped: [valid] });
   expect((await listed(h)).map((i) => i.identifier).sort()).toEqual(
     [valid, waiting].sort(),
   );

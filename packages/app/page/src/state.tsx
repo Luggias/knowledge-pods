@@ -138,6 +138,26 @@ export function useSaveEdit() {
   };
 }
 
+/**
+ * Moves a memory into another topic. One that waited may no longer
+ * replace what it would have replaced in the topic it leaves (ADR-0084);
+ * the person is told, since both then stay.
+ */
+export function useMoveItem() {
+  const app = useApp();
+  return async (id: string, topic: string): Promise<boolean> => {
+    const done = await app.run<{ dropped?: string[] }>("item move", {
+      id,
+      topic,
+    });
+    if (done.ok && (done.body.dropped ?? []).length > 0)
+      app.notify(
+        "The memory you moved no longer replaces the earlier one in the topic it waited for. Withdraw the earlier one if it is out of date.",
+      );
+    return done.ok;
+  };
+}
+
 const seenKey = (webId: string) => `kp-seen:${webId}`;
 
 function readSeen(webId: string): Set<string> {
