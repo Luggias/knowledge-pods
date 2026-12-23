@@ -1293,7 +1293,7 @@ item waits. The check before a write (step 4 of
 `remember`, ADR-0016) is not made by `promote` yet (Open points). Like
 `remember`, it checks the item for secrets (every string it holds, at
 any depth and as it is, unknown keys and IRIs among them, and the tags
-together, but not a string that is an item identifier and nothing
+together, these except for card numbers and IBANs, but not a string that is an item identifier and nothing
 else, `urn:uuid:` and a lowercase UUID, as `identifier`, `supersedes`
 and `prov:wasDerivedFrom` may hold: it is random, and about one in 1600
 holds digits that pass as a card number; an item entered by hand was
@@ -1731,6 +1731,12 @@ recall(query: "how do we merge", topics: ["work"])
   leave out only the key `identifier`; an item whose `supersedes` or
   `prov:wasDerivedFrom` names an identifier that reads like a card
   number would still be refused every time).
+- **Assumption** (agent, #274, to confirm): `promote` checks the tags
+  together for no card number or IBAN, as `remember` does, so that an
+  item `remember` stored is not refused for number tags that join into
+  one by chance (alternative: keep the check, and such an item can
+  never be moved). The limit is the same: a card number spread over
+  several tags of an item entered by hand is not found.
 - **Decided** (Lukas, 2026-11-29, same review): an item in
   `/memory/private/` without `confirmation` (one the owner parked) is
   refused with the new code `item-parked` instead of being moved into

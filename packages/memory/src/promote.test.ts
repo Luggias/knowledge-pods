@@ -929,6 +929,28 @@ describe("promote, a move that stops half way", () => {
     },
   );
 
+  it("number tags that joined would pass as a card number are no secret, as in remember", async () => {
+    const tags = ["3200", "1500", "2400", "3100"];
+    expect(findSecret(tags.join(""))).toBe("card number");
+    expect(findSecret(tags.join(" "))).toBe("card number");
+    const kp = await setUp();
+    const id = await store(kp, "work", { tags });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("a card number in one tag is found", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      tags: [["3200", "1500", "2400", "3100"].join("-")],
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+
   it("a secret behind an identifier in the same string is found", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", {

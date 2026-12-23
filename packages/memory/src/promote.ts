@@ -141,12 +141,18 @@ async function find(
 // the tags together, as `remember` checks what it writes (ADR-0032).
 // A string that is an item identifier and nothing else is left out: it
 // is random, and about one in 1600 holds digits that pass as a card
-// number, so the item could never be moved (#274).
-function textsOf(item: MemoryItem): string[] {
-  const texts: string[] = [item.tags.join(" "), item.tags.join("")];
+// number, so the item could never be moved (#274). For the tags
+// together `numbers` is false, as in `remember`: number tags joined can
+// pass as a card number by chance, and each tag is checked by itself.
+function textsOf(item: MemoryItem): { text: string; numbers: boolean }[] {
+  const texts = [item.tags.join(" "), item.tags.join("")].map((text) => ({
+    text,
+    numbers: false,
+  }));
   const walk = (value: unknown): void => {
     if (typeof value === "string") {
-      if (!itemIdentifier.test(value)) texts.push(value);
+      if (!itemIdentifier.test(value))
+        texts.push({ text: value, numbers: true });
     } else if (Array.isArray(value)) value.forEach(walk);
     else if (typeof value === "object" && value !== null)
       Object.values(value).forEach(walk);
@@ -245,8 +251,8 @@ export async function promote(
     );
   // The checks of `remember`: the item is checked for secrets again,
   // since an item entered by hand never was (ADR-0032).
-  for (const text of textsOf(item)) {
-    const secret = findSecret(text);
+  for (const { text, numbers } of textsOf(item)) {
+    const secret = findSecret(text, { numbers });
     if (secret !== null)
       return error(
         "secret-found",
