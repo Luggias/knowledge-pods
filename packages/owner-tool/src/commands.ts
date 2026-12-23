@@ -1028,7 +1028,7 @@ export async function groupRun(
       : 0;
   const lines = open.map(
     (a) =>
-      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or kp group member remove ${a.group} ${who(a.person)} to take it back.`,
+      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. ${a.renamePending === true ? "A rename of one of them is not finished; kp sync completes it once it can, and then asks about the addition. Until then run" : `Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or`} kp group member remove ${a.group} ${who(a.person)} to take it back.`,
   );
   if (options.removal === true) {
     for (const line of lines) ctx.report(line);

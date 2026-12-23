@@ -3283,6 +3283,9 @@ test("while a rename is half-way no command adds a member to either name or asks
       code: 2,
       out: { error: { code: "addition-unfinished" } },
     });
+  expect(JSON.stringify(lastJson(h))).toContain(
+    "A rename of one of them is not finished",
+  );
   const goOn = ["topic", "rename", "food", "meals"];
   expect(await terminal(goOn)).toMatchObject({ code: 3 });
   await nobodyAdded();

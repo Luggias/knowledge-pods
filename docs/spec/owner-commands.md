@@ -880,6 +880,9 @@ finished as an individual one is.
   ("Adding a member"); (7) writes every entry that differs from what
   the record gives; (8) brings the grant directories in line with the
   ACLs. The address book is compared as "A changed default agent" says.
+  `kp share add --contact` and `kp topic rename` complete the removals
+  of (3) and (4) before the pending rename of (2), so that it copies no
+  ACL that a removal had still to change.
   No question in it stops a removal.
 - **Conditional writes.** The record and the list as above (three tries,
   then `shared-list-busy`); a group document and an ACL with `If-Match`,

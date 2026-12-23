@@ -1781,8 +1781,16 @@ export interface GroupRunDone {
   additionUnfinished: { topic: string; group: string }[];
   /** Group blocks without a grant, taken out (a change made by hand). */
   blocksRemoved: { topic: string; seeAlso: string }[];
-  /** Member additions not in effect, not asked or answered later. */
-  additionsNotInEffect: { group: string; person: string; topics: string[] }[];
+  /**
+   * Member additions not in effect, not asked or answered later;
+   * `renamePending` where a pending rename puts the question off.
+   */
+  additionsNotInEffect: {
+    group: string;
+    person: string;
+    topics: string[];
+    renamePending?: true;
+  }[];
   /** What could not be completed; the run went on with the rest. */
   stops: { topic?: string; group?: string; stop: ShareStop }[];
   /**
@@ -2162,6 +2170,9 @@ export async function compareGroups(
           group: g.id,
           person,
           topics: missing,
+          ...(!("status" in renaming) && !canComplete(missing)
+            ? { renamePending: true as const }
+            : {}),
         });
         continue;
       }
