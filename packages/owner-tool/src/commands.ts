@@ -2644,7 +2644,8 @@ export type DeleteConfirmation =
  * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
  * ADR-0016): deletes the item for good, also an invalid one, by default
  * with its earlier versions (the items it supersedes, back to the
- * first), which `keepEarlier` withdraws instead. The earlier versions go
+ * first, but none that is still valid), which `keepEarlier` withdraws
+ * instead. The earlier versions go
  * first: deleted after the item, a stop would leave the version before
  * it valid again.
  */
@@ -2680,7 +2681,14 @@ export async function itemDeleteCommand(
   );
   if (copies.length === 0)
     throw new CommandError("item-not-found", `No item ${identifier}.`);
-  // The earlier versions, oldest first, each once.
+  // The earlier versions, oldest first, each once; never one that is
+  // still valid, nor the ones behind it. The item may name such a one
+  // without replacing it: while it waits, or once it is withdrawn.
+  const valid = new Set(
+    validItems(oncePerIdentifier(validOf(documents), new Map())).map(
+      (f) => f.item.identifier,
+    ),
+  );
   const byId = new Map(
     documents.flatMap((d) =>
       d.check.ok ? [[d.check.item.identifier, d] as const] : [],
@@ -2690,7 +2698,7 @@ export async function itemDeleteCommand(
   const earlier: OwnDocument[] =
     start?.check.ok === true
       ? earlierVersions(start.check.item, (id) => {
-          const check = byId.get(id)?.check;
+          const check = valid.has(id) ? undefined : byId.get(id)?.check;
           return check?.ok === true ? check.item : undefined;
         }).map((id) => byId.get(id)!)
       : [];

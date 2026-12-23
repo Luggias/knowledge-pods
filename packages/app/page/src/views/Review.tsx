@@ -193,7 +193,7 @@ function Card({
     const yes = await ask({
       title: "Delete this memory for good?",
       lines: [
-        "It leaves your Pod with its earlier versions.",
+        "It leaves your Pod with its earlier versions, except one still in use.",
         "This cannot be undone.",
       ],
       confirm: "Delete",

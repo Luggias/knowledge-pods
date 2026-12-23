@@ -556,7 +556,7 @@ export function PodView() {
           ? "Delete this memory for good?"
           : `Delete ${String(ids.length)} memories for good?`,
       lines: [
-        "It is deleted from your Pod with its earlier versions.",
+        "It is deleted from your Pod with its earlier versions, except one still in use.",
         ...(readers === "" ? [] : [`${readers} no longer find it.`]),
         "This cannot be undone.",
       ],

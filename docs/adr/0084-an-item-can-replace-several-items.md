@@ -1,5 +1,5 @@
 ---
-summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version it replaces, directly or through another one; amends ADR-0011 and ADR-0016.
+summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version, directly or through another one, but none that is still valid; amends ADR-0011 and ADR-0016.
 read_when:
   - Reading or writing `supersedes`, or working out which items are valid.
   - Showing, editing or deleting an item together with its earlier versions.
@@ -75,7 +75,11 @@ deleting":
 holds with "earlier versions" meaning every item it replaces, directly
 or through another one. Each is deleted or withdrawn once, and before
 the items that replace it. The question before a delete says how many
-they are.
+they are. One that is still valid is left alone, and so is what lies
+behind it: an item that waits, was declined or is withdrawn names
+items it does not replace, and an item that is not procedural names a
+rule without replacing it (ADR-0052). The reason of the rule, that the
+version before would be valid again, does not hold for them.
 
 ### Consequences
 
@@ -98,6 +102,9 @@ they are.
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a
   topic they can read.
+- Deleting an item also deletes an earlier version that another item
+  replaced as well. That one stays valid and loses this version from
+  its history.
 
 ## Pros and cons of the options
 

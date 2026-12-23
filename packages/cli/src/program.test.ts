@@ -4654,7 +4654,53 @@ test("kp item delete deletes an item for good with its earlier versions, or with
   await revoke(stored(h));
 });
 
-test("an item that replaces several keeps them all when shown, edited, withdrawn and deleted (ADR-0084)", async () => {
+test("kp item delete never takes along an item that is still valid", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const first = await itemIn(h, "food", { sensitivity: "low" });
+  const valid = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: first },
+  });
+  const remove = async (id: string, ...flags: string[]) => {
+    expect(
+      await run(
+        ["item", "delete", id, "--confirm-delete", id, "--json", ...flags],
+        h.deps,
+      ),
+    ).toBe(0);
+    return lastJson(h);
+  };
+
+  // A new version that waits replaces nothing yet; the draft of it
+  // before, withdrawn by an edit, goes too.
+  const draft = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { invalidatedAt: "2026-12-02T10:00:00Z" },
+  });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: [valid, draft] },
+  });
+  expect(await remove(waiting)).toMatchObject({ deleted: [draft, waiting] });
+
+  // One the owner withdrew no longer replaces it either.
+  const withdrawn = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: valid, invalidatedAt: "2026-12-02T10:00:00Z" },
+  });
+  expect(await remove(withdrawn, "--keep-earlier")).toMatchObject({
+    deleted: [withdrawn],
+    withdrawn: [],
+  });
+
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([valid]);
+  expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
+  await revoke(stored(h));
+});
+
+test("an item that replaces several keeps them all when shown, edited and deleted (ADR-0084)", async () => {
   const h = await ownerWithPod({ interactive: false });
   const oldest = await itemIn(h, "food", { sensitivity: "low" });
   const bern = await itemIn(h, "food", {
