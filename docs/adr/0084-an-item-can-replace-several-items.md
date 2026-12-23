@@ -57,8 +57,8 @@ item out of effect and leaves every stored item as it is.
   `remember` still names at most one.
 - An item that waits and is moved to another topic drops the items it
   names in the topic it waited for. They are in effect until the owner
-  confirms the replacement (ADR-0016), and moving the item confirms
-  nothing.
+  confirms the replacement (ADR-0016), and moving the item, by
+  `promote` or by the owner with `kp item move`, confirms nothing.
 
 Amendment of ADR-0011. The row of `supersedes` in "The state of the
 item":
@@ -104,6 +104,11 @@ item in effect replaces: it is the history of that one.
 
 ### Limits
 
+- An item that waits can name a valid item in a topic other than the
+  one it waits for, if that item was moved meanwhile. Filed in a topic
+  without readers, it still takes that one out of effect. The stored
+  data cannot tell this from an item it had replaced before it was
+  held back, whose link has to stay.
 - Software from before this ADR refuses an item with a list as
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a

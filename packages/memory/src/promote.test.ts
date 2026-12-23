@@ -264,8 +264,104 @@ describe("promote, the check before a write (#242)", () => {
     expect((await itemAt(kp, "health", both)).supersedes).toBe(bern);
 
     const one = await waiting(basel);
-    await promote(context(kp), { item: one, target: "health" });
+    expect(
+      await promote(context(kp), { item: one, target: "health" }),
+    ).toMatchObject({ output: { warnings: ["replacement-dropped"] } });
     expect(await itemAt(kp, "health", one)).not.toHaveProperty("supersedes");
+  });
+
+  it.each<[string, string, string]>([
+    ["deleted", "work", "delete"],
+    ["withdrawn", "work", "withdraw"],
+    ["declined", "private", "decline"],
+  ])(
+    "an item %s while the model thinks does not come back at the target",
+    async (_, container, action) => {
+      const kp = await setUp();
+      await store(kp, "product");
+      const id = await store(
+        kp,
+        container,
+        container === "private" ? { confirmation: "waiting" } : {},
+      );
+      const url = `${kp}memory/${container}/${id.slice("urn:uuid:".length)}.jsonld`;
+      const checker: Checker = async () => {
+        if (action === "delete") {
+          const gone = await session.fetch(url, { method: "DELETE" });
+          await gone.body?.cancel();
+          expect(gone.ok).toBe(true);
+        } else {
+          const done = await write(
+            session.fetch,
+            url,
+            JSON.stringify({
+              ...(await itemAt(kp, container, id)),
+              ...(action === "withdraw"
+                ? { invalidatedAt: "2026-12-02T10:00:00Z" }
+                : { confirmation: "declined" }),
+            }),
+            { contentType: "application/ld+json" },
+          );
+          expect(done.status).toBe("written");
+        }
+        return { decision: "add", item: null };
+      };
+
+      expect(
+        await promote(context(kp, { checker }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({ status: "error", code: "write-incomplete" });
+      expect(await whereIs(kp, id)).toEqual(
+        action === "delete" ? [] : [container],
+      );
+    },
+  );
+
+  it("a rename of the target that starts while the model thinks is seen", async () => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      const done = await write(
+        session.fetch,
+        `${kp}settings/topics.ttl`,
+        topicsTtl.replace(
+          'kp:topicIdentifier "product"',
+          'kp:topicIdentifier "product" ; kp:renamedTo <#relatives>',
+        ),
+        { contentType: "text/turtle" },
+      );
+      expect(done.status).toBe("written");
+      return { decision: "add", item: null };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "topic-unknown" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it.each<[string, string, string]>([
+    ["another day is another event", "2026-12-02T09:00:00Z", "moved"],
+    ["the same day is the same one", "2026-12-09T18:00:00Z", "unchanged"],
+  ])("an event told in the same words: %s", async (_, occurredAt, outcome) => {
+    const kp = await setUp();
+    const event = { memoryType: "episodic", content: "We had the retro." };
+    await store(kp, "product", { ...event, occurredAt });
+    const id = await store(kp, "work", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), {
+        item: id,
+        target: "product",
+      }),
+    ).toMatchObject({ output: { outcome } });
   });
 
   it("reads who the target is shared with after the model answered", async () => {

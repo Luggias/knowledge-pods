@@ -4118,6 +4118,24 @@ test("kp item move files an item under another topic, without its release; into 
   await revoke(stored(h));
 });
 
+test("kp item move takes nothing out of effect that a waiting item only waited to replace (ADR-0084)", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const valid = await itemIn(h, "food", { sensitivity: "low" });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "low",
+    confirmation: "waiting",
+    fields: { topic: "food", supersedes: valid },
+  });
+  expect(await run(["item", "move", waiting, "work", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(h.err.join("\n")).toContain(`still valid: ${valid}`);
+  expect((await listed(h)).map((i) => i.identifier).sort()).toEqual(
+    [valid, waiting].sort(),
+  );
+  await revoke(stored(h));
+});
+
 test("kp item move and assign-topic refuse what the error table names", async () => {
   const h = await ownerWithPod({ interactive: false });
   const id = await itemIn(h, "food", { sensitivity: "low" });

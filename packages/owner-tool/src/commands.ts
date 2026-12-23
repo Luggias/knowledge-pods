@@ -2424,6 +2424,10 @@ export async function itemMoveCommand(
   });
   if (done.status === "unchanged")
     return result(done.item.releasedAt === undefined ? "stored" : "released");
+  if (done.dropped.length > 0)
+    ctx.report(
+      `It no longer replaces what it waited to replace; still valid: ${done.dropped.join(", ")}.`,
+    );
   if (!done.held) {
     ctx.report(`Moved ${identifier} into ${topic}.`);
     return result("stored");

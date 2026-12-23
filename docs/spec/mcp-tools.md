@@ -108,7 +108,11 @@ specification 1.3.
     start values differs from the preferences document, or the
     document names none, so `remember` called no model and held the
     content back as one item, and `promote` counted every topic as in
-    `always_ask` (below).
+    `always_ask` (below);
+  - `replacement-dropped`: `promote` moved an item that waited to
+    another topic, so that it no longer replaces what it would have
+    replaced in the one it waited for ("The check before a write in
+    `promote`").
 - Every successful result also has `notes`, an array of strings: the
   sentences the text rendering gives for the warnings and, in
   `recall`, for omitted items, in the same order. A client may hand
@@ -355,6 +359,7 @@ in the text; they decide which line is used:
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
 | `check-skipped` | `A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.` (for `remember`; "The check before a write"); for `promote`: `The item could not be compared with what the target holds, so the same may be there twice.` |
+| `replacement-dropped` | `The item no longer replaces what it waited to replace in the topic it was held back for; that stays in effect.` (for `promote`) |
 | `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
@@ -1336,7 +1341,7 @@ search, call, check of the answer and rules on replacing, with the
 item's `content` and `memoryType` as those of the fact. No model is
 called under `classifier-mismatch`. No usable answer, or an item or a
 container that cannot be read, moves the item and gives the warning
-`check-skipped`. Since the item exists already, three things differ:
+`check-skipped`. Since the item exists already, four things differ:
 
 - **Never with itself.** The item is left out of the comparison. One
   that waits with the target as its `topic` would otherwise be found
@@ -1348,15 +1353,25 @@ container that cannot be read, moves the item and gives the warning
   one named only if that one was written before it
   (`prov:generatedAtTime`): the model sees no dates, and the item
   moved may be the outdated one.
+- **An event on another day is another event.** `nothing` for two
+  episodic items that happened on different days (`occurredAt`, else
+  the time of writing, in UTC) counts as `add`: both dates are stored,
+  so recurring events in the same words are told apart here, unlike in
+  `remember`.
 
 An item that replaces others already keeps them: `supersedes` then
 names them and the new one (the **proposed** ADR-0084). One that waits
 and goes to another topic drops the items it names in the topic it
 waited for: they are in effect until the owner confirms the
 replacement (ADR-0016), and filing the item elsewhere confirms nothing.
+The result then carries `replacement-dropped`.
 
-The list of shared topics and the privacy preferences are read after
-the model answered, so that a topic shared meanwhile counts as shared.
+The model can take minutes to answer. The topic list is read again
+after it, and the list of shared topics and the privacy preferences
+only then, so that a rename or a sharing that began meanwhile counts.
+Right before the write the item is read again: if it is gone or was
+changed, nothing is moved (`write-incomplete`), so that an item the
+owner deleted, declined or withdrew meanwhile does not come back.
 A call the client cancels meanwhile is still carried out, as for
 `remember`.
 
@@ -1365,7 +1380,7 @@ A call the client cancels meanwhile is still carried out, as for
 | `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work`; if the item named only waits, `the same is held back for the target already, waiting for your confirmation in the owner tool: "...".` |
 | `replace` | Moved with the other item, which stays, added to `supersedes`; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
 | `replace` of an item that was not written earlier, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
-| `add`, or a `replace` or `nothing` that the memory types forbid | Moved | `moved` | `null` | None |
+| `add`, or a `replace` or `nothing` that the memory types or the days forbid | Moved | `moved` | `null` | None |
 
 `existing.state` is the state of the other item: one that is `waiting`
 is not in the topic yet, and never will be if the owner declines it.
@@ -1975,7 +1990,9 @@ recall(query: "how do we merge", topics: ["work"])
   of the pull request of #242): an item that is not in effect is moved
   without the check; a waiting item that goes to another topic drops
   what it would have replaced in the old one (alternative: keep it, so
-  that the replacement takes effect without a confirmation); the names `outcome` and `existing`, and the lines
+  that the replacement takes effect without a confirmation); events on
+  different days are never the same (alternative: name it as a limit,
+  as for `remember`); the names `outcome` and `existing`, and the lines
   of the text rendering.
 
 ## Not verified

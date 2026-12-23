@@ -8,9 +8,11 @@
 import {
   aclAddress,
   isTopicIdentifier,
+  itemDate,
   itemFileName,
   list,
   meetsRule as meetsAnyRule,
+  namesAfterMove,
   ownerOfAgent,
   parseItem,
   parsePrivacy,
@@ -18,7 +20,7 @@ import {
   parseTopicList,
   read,
   remove,
-  supersededBy,
+  supersedesOf,
   write,
   checkItem,
   type ContainedItem,
@@ -175,6 +177,12 @@ function textsOf(item: MemoryItem): string[] {
   return texts;
 }
 
+/** Whether both items are events and happened on different days. */
+const onOtherDays = (one: MemoryItem, other: MemoryItem) =>
+  one.memoryType === "episodic" &&
+  other.memoryType === "episodic" &&
+  itemDate(one).slice(0, 10) !== itemDate(other).slice(0, 10);
+
 /** Files the item `input.item` of the own Pod under `input.target`. */
 export async function promote(
   context: PromoteContext,
@@ -273,39 +281,42 @@ export async function promote(
       );
   }
 
-  // The settings, as `remember` reads them.
-  const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
-    accept: "text/turtle",
-  });
-  if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
-    return ownPodUnreachable();
-  const topicList =
-    topicsRead.status === "ok"
-      ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
-      : ({ status: "invalid" } as const);
-  // Without a list no target can be checked; the old name of a pending
-  // rename is no target either (ADR-0041).
-  const listed = topicList.status === "ok" ? topicList.topics : [];
-  if (!listed.some((topic) => topic.identifier === target && !topic.renamed))
-    return error(
-      "topic-unknown",
-      topicList.status === "ok"
-        ? "The target is not a topic of the owner's list."
-        : "The topic list could not be read, so no target can be checked.",
-    );
-
-  if (context.classifierMismatch) warnings.push("classifier-mismatch");
-  // An item under the old name of a pending rename is the rename's to
-  // move (ADR-0041).
-  if (
-    listed.some(
-      (topic) => topic.identifier === found.container && topic.renamed,
+  // The topic list: the target must be on it, and neither the target nor
+  // the item's topic may be under the old name of a pending rename, which
+  // is the rename's to move (ADR-0041).
+  const readTopics = async (): Promise<PromoteResult | string[]> => {
+    const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
+      accept: "text/turtle",
+    });
+    if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
+      return ownPodUnreachable();
+    const topicList =
+      topicsRead.status === "ok"
+        ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
+        : ({ status: "invalid" } as const);
+    // Without a list no target can be checked.
+    const listed = topicList.status === "ok" ? topicList.topics : [];
+    if (!listed.some((topic) => topic.identifier === target && !topic.renamed))
+      return error(
+        "topic-unknown",
+        topicList.status === "ok"
+          ? "The target is not a topic of the owner's list."
+          : "The topic list could not be read, so no target can be checked.",
+      );
+    if (
+      listed.some(
+        (topic) => topic.identifier === found.container && topic.renamed,
+      )
     )
-  )
-    return error(
-      "write-incomplete",
-      `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
-    );
+      return error(
+        "write-incomplete",
+        `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
+      );
+    return listed.map((topic) => topic.identifier);
+  };
+  let topics = await readTopics();
+  if (!Array.isArray(topics)) return topics;
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
   // Already there: nothing to move, and the state stays as it is.
   if (found.container === target)
     return {
@@ -328,8 +339,8 @@ export async function promote(
   // its topic would be found as its own duplicate. An item that is not
   // in effect (replaced or withdrawn) is filed without the check, since
   // it must not take an item of the target out of effect. The model can
-  // take minutes to answer, so the settings that decide who reads the
-  // item are read only after it.
+  // take minutes to answer, so the topic list is read again after it, and
+  // the settings that decide who reads the item only then.
   let outdated: ContainedItem | null = null;
   let existing: PromoteOutput["existing"] = null;
   if (!context.classifierMismatch) {
@@ -351,9 +362,16 @@ export async function promote(
         ),
         context.log,
       );
+      topics = await readTopics();
+      if (!Array.isArray(topics)) return topics;
       if (result.outcome === "added") {
         if (result.skipped !== null) warnings.push("check-skipped");
-      } else {
+      } else if (
+        // The model sees no dates: the same words about another day are
+        // another event, not the same one.
+        result.outcome === "replaced" ||
+        !onOtherDays(item, result.item.item)
+      ) {
         const other = result.item;
         const written = (of: MemoryItem) =>
           Date.parse(of["prov:generatedAtTime"]);
@@ -409,10 +427,7 @@ export async function promote(
   const privacyRead = await read(fetchFn, `${settings}privacy.md`);
   const privacy =
     privacyRead.status === "ok"
-      ? parsePrivacy(
-          privacyRead.body,
-          listed.map((topic) => topic.identifier),
-        )
+      ? parsePrivacy(privacyRead.body, topics)
       : ({ status: "invalid" } as const);
   if (privacy.status !== "ok") warnings.push("privacy-unusable");
 
@@ -449,23 +464,17 @@ export async function promote(
     outdated === null || (held && outdated.container === "private")
       ? null
       : outdated.item.identifier;
-  // An item that waits replaces nothing yet. What it would replace in the
-  // topic it leaves stays in effect: filed elsewhere, it would take that
-  // out of effect without the owner's confirmation. A link to an item
-  // that lies anywhere else stays.
-  const named: string[] = [];
-  for (const id of supersededBy(item)) {
-    if (found.container === "private" && item.topic !== target) {
-      const there = await read(
-        fetchFn,
-        `${memory}${item.topic}/${itemFileName(id)}`,
-      );
-      if (there.status === "ok") continue;
-      if (there.status !== "not-found") return ownPodUnreachable();
-    }
-    named.push(id);
-  }
-  if (replaces !== null && !named.includes(replaces)) named.push(replaces);
+  const names = await namesAfterMove(
+    fetchFn,
+    memory,
+    { item, container: found.container },
+    target,
+  );
+  if (names.status !== "ok") return ownPodUnreachable();
+  if (names.dropped.length > 0) warnings.push("replacement-dropped");
+  const named = [
+    ...new Set([...names.kept, ...(replaces === null ? [] : [replaces])]),
+  ];
 
   // The moved item: the target as its topic, without the release and
   // the confirmation of before (a release covers one topic, ADR-0014),
@@ -476,11 +485,8 @@ export async function promote(
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
-  // One identifier alone is written as a string, which every version
-  // reads (ADR-0084).
   delete moved.supersedes;
-  if (named.length > 0)
-    moved.supersedes = named.length === 1 ? named[0] : named;
+  if (named.length > 0) moved.supersedes = supersedesOf(named);
   if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;
@@ -592,6 +598,17 @@ export async function promote(
       "The item changed meanwhile; nothing was moved.",
     );
   }
+
+  // Deleted, declined or withdrawn by the owner while the model thought,
+  // the item must not come back at the target.
+  const now = await read(fetchFn, source);
+  if (now.status !== "ok" && unreachable(now.status))
+    return ownPodUnreachable();
+  if (now.status !== "ok" || now.etag !== etag)
+    return error(
+      "write-incomplete",
+      "The item changed meanwhile; nothing was moved.",
+    );
 
   // A move writes first, reads the copy back, and deletes after
   // (ADR-0016): two copies at worst, never none.
