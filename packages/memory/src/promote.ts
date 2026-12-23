@@ -23,8 +23,9 @@ import {
   type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
+import { check as compare, candidates, type Checker } from "./check.js";
 import { confirm, readersOf, type Asking } from "./question.js";
-import type { FactAnswer } from "./remember.js";
+import { ownItems, Unreachable, type FactAnswer } from "./remember.js";
 import { findSecret } from "./secrets.js";
 
 export interface PromoteContext {
@@ -32,10 +33,14 @@ export interface PromoteContext {
   fetch: typeof fetch;
   /** The app folder `<kp>` of the owner's Pod, ending with a slash. */
   appFolder: string;
+  /** The model of the check before a write, as for `remember` (#242). */
+  checker: Checker;
+  /** One line for standard error when the check's model answers out of form. */
+  log?: (line: string) => void;
   /**
    * The classification of the start values differs from the preferences
    * document: every topic counts as in `always_ask` (specification 1.4,
-   * "User settings"; ADR-0039), as for `remember`.
+   * "User settings"; ADR-0039), and no model is called, as for `remember`.
    */
   classifierMismatch: boolean;
   /**
@@ -56,6 +61,19 @@ export interface PromoteOutput {
   topic: string;
   state: "stored" | "released" | "waiting" | "declined";
   asked: boolean;
+  /**
+   * What the check before a write did: filed under the target, filed as
+   * the replacement of `existing`, or nothing written (`unchanged`),
+   * where `topic` and `state` say where the item still lies.
+   */
+  outcome: "moved" | "replaced" | "unchanged";
+  /**
+   * The item of the target the check named: the one that holds the fact
+   * already (`unchanged`), the one replaced (`replaced`), or a similar
+   * one that stays in effect next to the item (`moved`). `newer`: it was
+   * written after the item.
+   */
+  existing: { identifier: string; content: string; newer: boolean } | null;
   warnings: string[];
   /**
    * What the question made of the item, for its sentence of the text
@@ -101,8 +119,6 @@ const ownPodUnreachable = () =>
     "own-pod-unreachable",
     "The own Pod did not answer or refused access. Nothing was moved.",
   );
-
-class Unreachable extends Error {}
 
 // Every copy of the item: the containers that hold its file, `private`
 // and the topic containers. Two copies are left by a rename or a move
@@ -291,6 +307,8 @@ export async function promote(
         topic: target,
         state: item.releasedAt !== undefined ? "released" : "stored",
         asked: false,
+        outcome: "unchanged",
+        existing: null,
         warnings,
         answer: null,
       },
@@ -344,6 +362,80 @@ export async function promote(
     (shared && (found.container === "private" || meetsRule)) ||
     folderMissing;
 
+  // The check before a write, as in `remember` (#242): does an item of
+  // the target hold this fact already, or does this one make it out of
+  // date? The item itself is left out: one that waits with the target as
+  // its topic would be found as its own duplicate. An item that is not
+  // in effect (replaced or withdrawn) is filed without the check, since
+  // it must not take an item of the target out of effect.
+  let replaces: string | null = null;
+  let existing: PromoteOutput["existing"] = null;
+  if (!context.classifierMismatch) {
+    let own: Awaited<ReturnType<typeof ownItems>> | null = null;
+    try {
+      own = await ownItems(fetchFn, kp);
+    } catch (caught) {
+      if (!(caught instanceof Unreachable)) throw caught;
+      // As in `remember`: an item that cannot be read stops nothing.
+      warnings.push("check-skipped");
+    }
+    if (own?.some((entry) => entry.item.identifier === identifier) === true) {
+      const result = await compare(
+        context.checker,
+        item,
+        candidates(
+          own.filter((entry) => entry.item.identifier !== identifier),
+          target,
+        ),
+        context.log,
+      );
+      if (result.outcome === "added") {
+        if (result.skipped !== null) warnings.push("check-skipped");
+      } else {
+        const other = result.item;
+        const written = (of: MemoryItem) =>
+          Date.parse(of["prov:generatedAtTime"]);
+        existing = {
+          identifier: other.item.identifier,
+          content: other.item.content,
+          newer: written(other.item) > written(item),
+        };
+        if (result.outcome === "unchanged")
+          return {
+            status: "ok",
+            output: {
+              identifier,
+              topic:
+                found.container === "private" ? item.topic : found.container,
+              state:
+                found.container === "private"
+                  ? "waiting"
+                  : item.releasedAt !== undefined
+                    ? "released"
+                    : "stored",
+              asked: false,
+              outcome: "unchanged",
+              existing,
+              warnings,
+              answer: null,
+            },
+          };
+        // Unlike a fact of `remember`, the item is not new. It replaces
+        // only an item written before it, and never gives up the item it
+        // replaces already, which would be in effect again: `supersedes`
+        // names one item. Two waiting items both wait (ADR-0074).
+        // Otherwise both stay, and the result names the other one.
+        if (
+          written(other.item) < written(item) &&
+          (item.supersedes === undefined ||
+            item.supersedes === other.item.identifier) &&
+          !(held && other.container === "private")
+        )
+          replaces = other.item.identifier;
+      }
+    }
+  }
+
   // The moved item: the target as its topic, without the release and
   // the confirmation of before (a release covers one topic, ADR-0014),
   // waiting if held, and without its provenance link once it lies where
@@ -353,6 +445,7 @@ export async function promote(
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
+  if (replaces !== null) moved.supersedes = replaces;
   if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;
@@ -366,6 +459,8 @@ export async function promote(
     topic: target,
     state,
     asked: false,
+    outcome: replaces === null ? "moved" : "replaced",
+    existing,
     warnings,
     answer: null,
   };

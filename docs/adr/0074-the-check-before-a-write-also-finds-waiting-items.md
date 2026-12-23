@@ -124,10 +124,9 @@ items that wait for confirmation with that topic in
   replacing hold in code, and the agent is told which item holds the
   fact (threat model).
 
-### Open points
-
-- Which items the check compares with does not change what `promote`
-  does; it makes no check yet (#242).
+- `promote` makes the same check for the item it moves, waiting items
+  of the target among those compared (#242; specification 1.4, "The
+  check before a write in `promote`").
 
 ## Pros and cons of the options
 

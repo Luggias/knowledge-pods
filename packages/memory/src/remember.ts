@@ -158,7 +158,7 @@ const secretReturned = (kind: string) =>
     `The classification returned ${article(kind)} ${kind}, perhaps joined from parts of the content. Nothing was stored; call remember again without it.`,
   );
 
-class Unreachable extends Error {}
+export class Unreachable extends Error {}
 
 // A refusal in the own Pod that is not "does not exist" means the Pod
 // cannot be read, as in `recall`.
@@ -173,8 +173,8 @@ function reachable<T extends { status: string }>(
 // The valid own items, one copy per identifier, read from every
 // container as `recall` reads them: an item that replaces another may
 // lie in another container (ADR-0016). Items that fail a check are left
-// out, as `recall` leaves them out.
-async function ownItems(
+// out, as `recall` leaves them out. `promote` reads them the same way.
+export async function ownItems(
   fetchFn: typeof fetch,
   kp: string,
 ): Promise<ContainedItem[]> {

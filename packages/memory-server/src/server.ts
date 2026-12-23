@@ -99,6 +99,14 @@ const promoteOutput = z.object({
   topic: z.string(),
   state: z.enum(["stored", "released", "waiting", "declined"]),
   asked: z.boolean(),
+  outcome: z.enum(["moved", "replaced", "unchanged"]),
+  existing: z
+    .object({
+      identifier: z.string(),
+      content: z.string(),
+      newer: z.boolean(),
+    })
+    .nullable(),
   warnings: z.array(z.string()),
   notes: z.array(z.string()),
 });
@@ -116,20 +124,40 @@ const promoteAnswers: Record<FactAnswer, (topic: string) => string> = {
   gone: () => "Deleted or withdrawn in the owner tool meanwhile.",
 };
 
+type Promoted = Extract<PromoteResult, { status: "ok" }>["output"];
+
+// What promote says of the item of the target the check before a write
+// named (#242); null for `unchanged`, which the first sentence says, and
+// for an item that was declined or is gone by now.
+function existingNote(output: Promoted): string | null {
+  if (
+    output.existing === null ||
+    output.outcome === "unchanged" ||
+    output.answer === "declined-meanwhile" ||
+    output.answer === "gone"
+  )
+    return null;
+  const content = quoted(output.existing.content);
+  if (output.outcome === "replaced")
+    return output.state === "waiting"
+      ? `Once confirmed, it replaces an earlier item: ${content}.`
+      : `It replaces an earlier item: ${content}.`;
+  return `There is already a similar${output.existing.newer ? ", newer" : ""} item for that topic, and both stay: ${content}. Tell the user, who can withdraw the one that is out of date in the owner tool.`;
+}
+
 // The text of promote: one sentence for where the item now lies, then
-// the sentences of the warnings (the agent's proposal for task 3.5).
-function promoteText(
-  output: Extract<PromoteResult, { status: "ok" }>["output"],
-  notes: string[],
-): string {
+// the notes (the agent's proposal for task 3.5).
+function promoteText(output: Promoted, notes: string[]): string {
   const line =
-    output.answer !== null
-      ? promoteAnswers[output.answer](output.topic)
-      : output.state === "waiting"
-        ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
-        : output.state === "released"
-          ? `Already in ${output.topic}, where it was released.`
-          : `Filed under ${output.topic}.`;
+    output.outcome === "unchanged" && output.existing !== null
+      ? `Nothing was moved, the item stays ${output.state === "waiting" ? "held back for" : "in"} ${output.topic}: the target holds the same already: ${quoted(output.existing.content)}.`
+      : output.answer !== null
+        ? promoteAnswers[output.answer](output.topic)
+        : output.state === "waiting"
+          ? `Held back for ${output.topic} - waiting for your confirmation in the owner tool.`
+          : output.state === "released"
+            ? `Already in ${output.topic}, where it was released.`
+            : `Filed under ${output.topic}.`;
   return [line, ...notes].join("\n");
 }
 
@@ -254,6 +282,10 @@ const warningSentences: Record<string, string> = {
   "check-skipped":
     "A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.",
 };
+
+// `check-skipped` of promote, which stores nothing new.
+const promoteUnchecked =
+  "The item could not be compared with what the target holds, so the same may be there twice.";
 
 // A content as one line of the text: a JSON string, with the line and
 // paragraph separators of Unicode escaped too, which JSON leaves as they
@@ -535,9 +567,15 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
           ...options.startWarnings,
           ...promoted.output.warnings,
         ];
-        const notes = warnings.map(
-          (warning) => warningSentences[warning] ?? warning,
-        );
+        const existing = existingNote(promoted.output);
+        const notes = [
+          ...(existing === null ? [] : [existing]),
+          ...warnings.map((warning) =>
+            warning === "check-skipped"
+              ? promoteUnchecked
+              : (warningSentences[warning] ?? warning),
+          ),
+        ];
         const output: Partial<typeof promoted.output> = {
           ...promoted.output,
         };
