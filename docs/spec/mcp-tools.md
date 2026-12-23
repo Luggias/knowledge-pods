@@ -1725,13 +1725,13 @@ recall(query: "how do we merge", topics: ["work"])
   `item-without-topic`, `item-is-rule`, `secret-found`,
   `topic-unknown`, then the old name of a pending rename
   (`write-incomplete`).
-- **Assumption** (agent, #274, to confirm): the secret check of
+- **Confirmed by Amelia** (2026-12-23, #274): the secret check of
   `promote` leaves out a string that is an item identifier and nothing
   else, which narrows "every string of the item" above (alternative:
   leave out only the key `identifier`; an item whose `supersedes` or
   `prov:wasDerivedFrom` names an identifier that reads like a card
   number would still be refused every time).
-- **Assumption** (agent, #274, to confirm): `promote` checks the tags
+- **Confirmed by Amelia** (2026-12-23, #274): `promote` checks the tags
   together for no card number or IBAN, as `remember` does, so that an
   item `remember` stored is not refused for number tags that join into
   one by chance (alternative: keep the check, and such an item can
