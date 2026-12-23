@@ -255,8 +255,9 @@ Steps (ADR-0013, ADR-0014, ADR-0016, ADR-0029, ADR-0032):
    check does not know, for example with dots between its groups
    (`4111.1111.1111.1111`), is therefore no longer caught when the
    model splits it into several tags, and is stored with its sentence
-   (a limit of the secret check, ADR-0032); kept as one tag, it is
-   rebuilt with hyphens and refused. On a match: error `secret-found`, and nothing of
+   (a limit of the secret check, ADR-0032); a card number kept as one
+   tag is rebuilt with hyphens and refused, an IBAN is not, since its
+   pattern knows no hyphens and no lower case. On a match: error `secret-found`, and nothing of
    the call is written.
 4. Per fact: the check before a write (ADR-0016); for an episodic item
    only add or nothing (ADR-0029), and an item that is not procedural
