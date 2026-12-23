@@ -1,7 +1,8 @@
 ---
-summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; a waiting item is replaced only by an item that does not wait itself. Amends ADR-0016.
+summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; a waiting item is replaced only by an item that does not wait itself; promote makes the same check. Amends ADR-0016.
 read_when:
   - Changing which items the check before a write compares a fact with.
+  - Changing the check before a write in promote.
   - Changing how remember treats a fact that is said again while an earlier one waits for confirmation.
 ---
 
@@ -92,6 +93,12 @@ items that wait for confirmation with that topic in
 - A waiting item whose `supersedes` names a valid item that is
   compared as well is left out: the model sees the valid item, and a
   fact that makes it out of date replaces it.
+- `promote` makes the same check for the item it moves, waiting items
+  of the target among those compared (#242; specification 1.4, "The
+  check before a write in `promote`"). The item exists already, so it
+  replaces only an item written before it (Amelia, 2026-12-23), and
+  one that is replaced or withdrawn is moved without the check
+  (proposed by an agent).
 
 ### Consequences
 
@@ -123,10 +130,6 @@ items that wait for confirmation with that topic in
   drop the facts of that topic the search finds it for. The rules on
   replacing hold in code, and the agent is told which item holds the
   fact (threat model).
-
-- `promote` makes the same check for the item it moves, waiting items
-  of the target among those compared (#242; specification 1.4, "The
-  check before a write in `promote`").
 
 ## Pros and cons of the options
 

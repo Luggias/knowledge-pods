@@ -2644,10 +2644,10 @@ export type DeleteConfirmation =
  * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
  * ADR-0016): deletes the item for good, also an invalid one, by default
  * with its earlier versions (the items it supersedes, back to the
- * first, but none that is still valid), which `keepEarlier` withdraws
- * instead. The earlier versions go
- * first: deleted after the item, a stop would leave the version before
- * it valid again.
+ * first, but none that is still valid or only another item's), which
+ * `keepEarlier` withdraws instead. The earlier versions go first:
+ * deleted after the item, a stop would leave the version before it
+ * valid again.
  */
 export async function itemDeleteCommand(
   ctx: OwnerCommandContext,
@@ -2683,12 +2683,18 @@ export async function itemDeleteCommand(
     throw new CommandError("item-not-found", `No item ${identifier}.`);
   // The earlier versions, oldest first, each once; never one that is
   // still valid, nor the ones behind it. The item may name such a one
-  // without replacing it: while it waits, or once it is withdrawn.
-  const valid = new Set(
-    validItems(oncePerIdentifier(validOf(documents), new Map())).map(
-      (f) => f.item.identifier,
-    ),
-  );
+  // without replacing it: while it waits, or once it is withdrawn. Such
+  // an item also leaves what an item in effect replaces: that is the
+  // other one's history, not its own.
+  const all = oncePerIdentifier(validOf(documents), new Map());
+  const inEffect = (f: Found) =>
+    f.container !== "private" &&
+    f.item.confirmation === undefined &&
+    f.item.invalidatedAt === undefined;
+  const left = new Set(validItems(all).map((f) => f.item.identifier));
+  if (!all.some((f) => f.item.identifier === identifier && inEffect(f)))
+    for (const f of all.filter(inEffect))
+      for (const id of supersededBy(f.item)) left.add(id);
   const byId = new Map(
     documents.flatMap((d) =>
       d.check.ok ? [[d.check.item.identifier, d] as const] : [],
@@ -2698,7 +2704,7 @@ export async function itemDeleteCommand(
   const earlier: OwnDocument[] =
     start?.check.ok === true
       ? earlierVersions(start.check.item, (id) => {
-          const check = valid.has(id) ? undefined : byId.get(id)?.check;
+          const check = left.has(id) ? undefined : byId.get(id)?.check;
           return check?.ok === true ? check.item : undefined;
         }).map((id) => byId.get(id)!)
       : [];

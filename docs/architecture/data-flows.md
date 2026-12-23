@@ -15,7 +15,7 @@ read_when:
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
 > ADR-0074 (the check before a write also compares with items that
-> wait) is proposed;
+> wait) and ADR-0084 (an item can replace several) are proposed;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -171,7 +171,8 @@ Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
   can read the new one.
 - Withdraw: owner tool (person) sets `invalidatedAt`.
 - Delete: owner tool (person) removes the resource; by default with the
-  earlier versions in its chain.
+  earlier versions in its chain, but none that is still valid
+  (ADR-0084, proposed).
 - Move (`promote` or after a confirmation): write at the target, read
   back, delete at the source. Two copies after a stop: the one in
   `/memory/private/` stays; otherwise the one at the source stays, the

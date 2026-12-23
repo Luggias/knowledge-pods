@@ -4697,6 +4697,16 @@ test("kp item delete never takes along an item that is still valid", async () =>
 
   expect((await listed(h)).map((i) => i.identifier)).toEqual([valid]);
   expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
+
+  // Nor what only another item replaced: `first` is the history of the
+  // valid one, not of a draft that names it too.
+  const late = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: first },
+  });
+  expect(await remove(late)).toMatchObject({ deleted: [late] });
+  expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
   await revoke(stored(h));
 });
 

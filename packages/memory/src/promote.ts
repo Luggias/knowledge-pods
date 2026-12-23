@@ -21,6 +21,7 @@ import {
   supersededBy,
   write,
   checkItem,
+  type ContainedItem,
   type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
@@ -71,10 +72,16 @@ export interface PromoteOutput {
   /**
    * The item of the target the check named: the one that holds the fact
    * already (`unchanged`), the one replaced (`replaced`), or a similar
-   * one that stays in effect next to the item (`moved`). `newer`: it was
-   * written after the item.
+   * one that stays in effect next to the item (`moved`). `state`: one
+   * that waits for the owner has no effect yet. `newer`: it was written
+   * after the item.
    */
-  existing: { identifier: string; content: string; newer: boolean } | null;
+  existing: {
+    identifier: string;
+    content: string;
+    state: "stored" | "released" | "waiting";
+    newer: boolean;
+  } | null;
   warnings: string[];
   /**
    * What the question made of the item, for its sentence of the text
@@ -315,6 +322,80 @@ export async function promote(
       },
     };
 
+  // The check before a write, as in `remember` (#242): does an item of
+  // the target hold this fact already, or does this one make it out of
+  // date? The item itself is left out: one that waits with the target as
+  // its topic would be found as its own duplicate. An item that is not
+  // in effect (replaced or withdrawn) is filed without the check, since
+  // it must not take an item of the target out of effect. The model can
+  // take minutes to answer, so the settings that decide who reads the
+  // item are read only after it.
+  let outdated: ContainedItem | null = null;
+  let existing: PromoteOutput["existing"] = null;
+  if (!context.classifierMismatch) {
+    let own: ContainedItem[] | null = null;
+    try {
+      own = await ownItems(fetchFn, kp);
+    } catch (caught) {
+      if (!(caught instanceof Unreachable)) throw caught;
+      // As in `remember`: an item that cannot be read stops nothing.
+      warnings.push("check-skipped");
+    }
+    if (own?.some((entry) => entry.item.identifier === identifier) === true) {
+      const result = await compare(
+        context.checker,
+        item,
+        candidates(
+          own.filter((entry) => entry.item.identifier !== identifier),
+          target,
+        ),
+        context.log,
+      );
+      if (result.outcome === "added") {
+        if (result.skipped !== null) warnings.push("check-skipped");
+      } else {
+        const other = result.item;
+        const written = (of: MemoryItem) =>
+          Date.parse(of["prov:generatedAtTime"]);
+        existing = {
+          identifier: other.item.identifier,
+          content: other.item.content,
+          state:
+            other.container === "private"
+              ? "waiting"
+              : other.item.releasedAt !== undefined
+                ? "released"
+                : "stored",
+          newer: written(other.item) > written(item),
+        };
+        if (result.outcome === "unchanged")
+          return {
+            status: "ok",
+            output: {
+              identifier,
+              topic:
+                found.container === "private" ? item.topic : found.container,
+              state:
+                found.container === "private"
+                  ? "waiting"
+                  : item.releasedAt !== undefined
+                    ? "released"
+                    : "stored",
+              asked: false,
+              outcome: "unchanged",
+              existing,
+              warnings,
+              answer: null,
+            },
+          };
+        // Unlike a fact of `remember`, the item is not new, so it
+        // replaces only an item written before it. Otherwise both stay,
+        // and the result names the other one.
+        if (written(other.item) < written(item)) outdated = other;
+      }
+    }
+  }
+
   const sharedRead = await read(fetchFn, `${settings}shared-topics.ttl`, {
     accept: "text/turtle",
   });
@@ -363,76 +444,28 @@ export async function promote(
     (shared && (found.container === "private" || meetsRule)) ||
     folderMissing;
 
-  // The check before a write, as in `remember` (#242): does an item of
-  // the target hold this fact already, or does this one make it out of
-  // date? The item itself is left out: one that waits with the target as
-  // its topic would be found as its own duplicate. An item that is not
-  // in effect (replaced or withdrawn) is filed without the check, since
-  // it must not take an item of the target out of effect.
-  let replaces: string | null = null;
-  let existing: PromoteOutput["existing"] = null;
-  if (!context.classifierMismatch) {
-    let own: Awaited<ReturnType<typeof ownItems>> | null = null;
-    try {
-      own = await ownItems(fetchFn, kp);
-    } catch (caught) {
-      if (!(caught instanceof Unreachable)) throw caught;
-      // As in `remember`: an item that cannot be read stops nothing.
-      warnings.push("check-skipped");
-    }
-    if (own?.some((entry) => entry.item.identifier === identifier) === true) {
-      const result = await compare(
-        context.checker,
-        item,
-        candidates(
-          own.filter((entry) => entry.item.identifier !== identifier),
-          target,
-        ),
-        context.log,
+  // Two waiting items both wait (ADR-0074).
+  const replaces =
+    outdated === null || (held && outdated.container === "private")
+      ? null
+      : outdated.item.identifier;
+  // An item that waits replaces nothing yet. What it would replace in the
+  // topic it leaves stays in effect: filed elsewhere, it would take that
+  // out of effect without the owner's confirmation. A link to an item
+  // that lies anywhere else stays.
+  const named: string[] = [];
+  for (const id of supersededBy(item)) {
+    if (found.container === "private" && item.topic !== target) {
+      const there = await read(
+        fetchFn,
+        `${memory}${item.topic}/${itemFileName(id)}`,
       );
-      if (result.outcome === "added") {
-        if (result.skipped !== null) warnings.push("check-skipped");
-      } else {
-        const other = result.item;
-        const written = (of: MemoryItem) =>
-          Date.parse(of["prov:generatedAtTime"]);
-        existing = {
-          identifier: other.item.identifier,
-          content: other.item.content,
-          newer: written(other.item) > written(item),
-        };
-        if (result.outcome === "unchanged")
-          return {
-            status: "ok",
-            output: {
-              identifier,
-              topic:
-                found.container === "private" ? item.topic : found.container,
-              state:
-                found.container === "private"
-                  ? "waiting"
-                  : item.releasedAt !== undefined
-                    ? "released"
-                    : "stored",
-              asked: false,
-              outcome: "unchanged",
-              existing,
-              warnings,
-              answer: null,
-            },
-          };
-        // Unlike a fact of `remember`, the item is not new, so it
-        // replaces only an item written before it. Two waiting items
-        // both wait (ADR-0074). Otherwise both stay, and the result
-        // names the other one.
-        if (
-          written(other.item) < written(item) &&
-          !(held && other.container === "private")
-        )
-          replaces = other.item.identifier;
-      }
+      if (there.status === "ok") continue;
+      if (there.status !== "not-found") return ownPodUnreachable();
     }
+    named.push(id);
   }
+  if (replaces !== null && !named.includes(replaces)) named.push(replaces);
 
   // The moved item: the target as its topic, without the release and
   // the confirmation of before (a release covers one topic, ADR-0014),
@@ -443,12 +476,11 @@ export async function promote(
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
-  // What the item replaces already stays replaced; one identifier alone
-  // is written as a string, which every version reads (ADR-0084).
-  if (replaces !== null) {
-    const all = [...new Set([...supersededBy(item), replaces])];
-    moved.supersedes = all.length === 1 ? replaces : all;
-  }
+  // One identifier alone is written as a string, which every version
+  // reads (ADR-0084).
+  delete moved.supersedes;
+  if (named.length > 0)
+    moved.supersedes = named.length === 1 ? named[0] : named;
   if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;

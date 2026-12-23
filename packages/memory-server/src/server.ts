@@ -104,6 +104,7 @@ const promoteOutput = z.object({
     .object({
       identifier: z.string(),
       content: z.string(),
+      state: z.enum(["stored", "released", "waiting"]),
       newer: z.boolean(),
     })
     .nullable(),
@@ -150,7 +151,7 @@ function existingNote(output: Promoted): string | null {
 function promoteText(output: Promoted, notes: string[]): string {
   const line =
     output.outcome === "unchanged" && output.existing !== null
-      ? `Nothing was moved, the item stays ${output.state === "waiting" ? "held back for" : "in"} ${output.topic}: the target holds the same already: ${quoted(output.existing.content)}.`
+      ? `Nothing was moved, the item stays ${output.state === "waiting" ? "held back for" : "in"} ${output.topic}: ${output.existing.state === "waiting" ? "the same is held back for the target already, waiting for your confirmation in the owner tool" : "the target holds the same already"}: ${quoted(output.existing.content)}.`
       : output.answer !== null
         ? promoteAnswers[output.answer](output.topic)
         : output.state === "waiting"

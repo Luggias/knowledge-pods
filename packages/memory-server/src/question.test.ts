@@ -201,6 +201,7 @@ describe("asking over elicitation", () => {
 const existing = {
   identifier: "urn:uuid:8c1f0a2b-1d3e-4f5a-9b6c-7d8e9f0a1b2c",
   content: "The release is on 3 March.",
+  state: "stored" as const,
   newer: false,
 };
 
@@ -334,6 +335,15 @@ describe("the lines of the answers", () => {
       "held by the target already, waiting",
       { topic: "work", state: "waiting", outcome: "unchanged", existing },
       'Nothing was moved, the item stays held back for work: the target holds the same already: "The release is on 3 March.".',
+    ],
+    [
+      "waiting for the target already",
+      {
+        topic: "work",
+        outcome: "unchanged",
+        existing: { ...existing, state: "waiting" },
+      },
+      'Nothing was moved, the item stays in work: the same is held back for the target already, waiting for your confirmation in the owner tool: "The release is on 3 March.".',
     ],
     [
       "replacing",

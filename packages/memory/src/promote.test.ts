@@ -192,6 +192,7 @@ describe("promote, the check before a write (#242)", () => {
         existing: {
           identifier: there,
           content: "The release is on 3 March.",
+          state: "stored",
           newer: false,
         },
         warnings: [],
@@ -223,6 +224,70 @@ describe("promote, the check before a write (#242)", () => {
       output: { topic: "work", state: "waiting", outcome: "unchanged" },
     });
     expect((await itemAt(kp, "private", id)).topic).toBe("work");
+  });
+
+  it("says so when the item that holds the fact only waits", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "private", { topic: "product", confirmation: "waiting" });
+    const id = await store(kp, "work");
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "unchanged", existing: { state: "waiting" } },
+    });
+  });
+
+  it("an item that waits takes nothing of the topic it leaves out of effect", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const bern = await store(kp, "work", older);
+    const basel = await store(kp, "product", older);
+    // Once confirmed for product, it would replace the one there.
+    const waiting = (supersedes: unknown) =>
+      store(kp, "private", {
+        topic: "product",
+        confirmation: "waiting",
+        supersedes,
+      });
+
+    // What the check of the new target finds takes its place.
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const other = await waiting(basel);
+    await promote(context(kp, { checker }), { item: other, target: "work" });
+    expect((await itemAt(kp, "work", other)).supersedes).toBe(bern);
+
+    // Never confirmed, it goes into a topic without readers instead. The
+    // link to an item elsewhere stays, or that one would come back.
+    const both = await waiting([bern, basel]);
+    await promote(context(kp), { item: both, target: "health" });
+    expect((await itemAt(kp, "health", both)).supersedes).toBe(bern);
+
+    const one = await waiting(basel);
+    await promote(context(kp), { item: one, target: "health" });
+    expect(await itemAt(kp, "health", one)).not.toHaveProperty("supersedes");
+  });
+
+  it("reads who the target is shared with after the model answered", async () => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const checker: Checker = async () => {
+      // The owner shares the topic while the model thinks.
+      const done = await write(
+        session.fetch,
+        `${kp}settings/shared-topics.ttl`,
+        shared("product"),
+        { contentType: "text/turtle" },
+      );
+      expect(done.status).toBe("written");
+      return { decision: "add", item: null };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ output: { state: "waiting" } });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
   });
 
   it("replaces an item of the target written before it, which stays", async () => {

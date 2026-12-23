@@ -55,6 +55,10 @@ item out of effect and leaves every stored item as it is.
   procedural one among them (ADR-0052).
 - `promote` adds the item it replaces to the ones named already.
   `remember` still names at most one.
+- An item that waits and is moved to another topic drops the items it
+  names in the topic it waited for. They are in effect until the owner
+  confirms the replacement (ADR-0016), and moving the item confirms
+  nothing.
 
 Amendment of ADR-0011. The row of `supersedes` in "The state of the
 item":
@@ -79,7 +83,9 @@ they are. One that is still valid is left alone, and so is what lies
 behind it: an item that waits, was declined or is withdrawn names
 items it does not replace, and an item that is not procedural names a
 rule without replacing it (ADR-0052). The reason of the rule, that the
-version before would be valid again, does not hold for them.
+version before would be valid again, does not hold for them. An item
+that waits, was declined or is withdrawn also leaves a version that an
+item in effect replaces: it is the history of that one.
 
 ### Consequences
 
@@ -102,8 +108,8 @@ version before would be valid again, does not hold for them.
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a
   topic they can read.
-- Deleting an item also deletes an earlier version that another item
-  replaced as well. That one stays valid and loses this version from
+- Deleting an item in effect also deletes an earlier version that
+  another item replaced as well. That one stays valid and loses this version from
   its history.
 
 ## Pros and cons of the options

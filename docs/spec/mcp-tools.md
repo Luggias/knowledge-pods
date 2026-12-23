@@ -1276,7 +1276,7 @@ procedural item always asks (ADR-0029); move (ADR-0016), writing
 of the target set the state again. An item moved into a topic on the list of shared
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
-Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "outcome": "moved" | "replaced" | "unchanged", "existing": { "identifier": "...", "content": "...", "newer": boolean } | null, "warnings": [] }`, `declined` only as said below, `outcome` and `existing` as said in "The check before a write in `promote`"; `identifier` is always the item of the input.
+Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "outcome": "moved" | "replaced" | "unchanged", "existing": { "identifier": "...", "content": "...", "state": "stored" | "released" | "waiting", "newer": boolean } | null, "warnings": [] }`, `declined` only as said below, `outcome` and `existing` as said in "The check before a write in `promote`"; `identifier` is always the item of the input.
 No answer to the question declines (ADR-0058), and `promote` refuses
 an item the owner tool declined, so the result is `declined` only for
 an item the owner declined in the owner tool while the question was
@@ -1350,17 +1350,26 @@ container that cannot be read, moves the item and gives the warning
   moved may be the outdated one.
 
 An item that replaces others already keeps them: `supersedes` then
-names them and the new one (the **proposed** ADR-0084).
+names them and the new one (the **proposed** ADR-0084). One that waits
+and goes to another topic drops the items it names in the topic it
+waited for: they are in effect until the owner confirms the
+replacement (ADR-0016), and filing the item elsewhere confirms nothing.
+
+The list of shared topics and the privacy preferences are read after
+the model answered, so that a topic shared meanwhile counts as shared.
+A call the client cancels meanwhile is still carried out, as for
+`remember`.
 
 | Decision | What is done | `outcome` | `existing` | Line of the text rendering |
 |---|---|---|---|---|
-| `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work` |
+| `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work`; if the item named only waits, `the same is held back for the target already, waiting for your confirmation in the owner tool: "...".` |
 | `replace` | Moved with the other item, which stays, added to `supersedes`; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
 | `replace` of an item that was not written earlier, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
 | `add`, or a `replace` or `nothing` that the memory types forbid | Moved | `moved` | `null` | None |
 
-`existing.newer` is `true` when the other item was written after the
-item moved. An item that lies in the target already is `unchanged`
+`existing.state` is the state of the other item: one that is `waiting`
+is not in the topic yet, and never will be if the owner declines it.
+`existing.newer` is `true` when it was written after the item moved. An item that lies in the target already is `unchanged`
 with `existing` `null`. The line is left out for an item declined,
 deleted or withdrawn while the question was open.
 
@@ -1964,7 +1973,9 @@ recall(query: "how do we merge", topics: ["work"])
   keeps the one it replaces and the user is told of the other).
 - **Assumption** (agent, for Lukas and Amelia to confirm in the review
   of the pull request of #242): an item that is not in effect is moved
-  without the check; the names `outcome` and `existing`, and the lines
+  without the check; a waiting item that goes to another topic drops
+  what it would have replaced in the old one (alternative: keep it, so
+  that the replacement takes effect without a confirmation); the names `outcome` and `existing`, and the lines
   of the text rendering.
 
 ## Not verified
