@@ -139,10 +139,12 @@ function existingNote(output: Promoted): string | null {
   )
     return null;
   const content = quoted(output.existing.content);
-  if (output.outcome === "replaced")
+  if (output.outcome === "replaced") {
+    const other = output.existing.newer ? "another" : "an earlier";
     return output.state === "waiting"
-      ? `Once confirmed, it replaces an earlier item: ${content}.`
-      : `It replaces an earlier item: ${content}.`;
+      ? `Once confirmed, it replaces ${other} item: ${content}.`
+      : `It replaces ${other} item: ${content}.`;
+  }
   return `There is already a similar${output.existing.newer ? ", newer" : ""} item for that topic, and both stay: ${content}. Tell the user, who can withdraw the one that is out of date in the owner tool.`;
 }
 

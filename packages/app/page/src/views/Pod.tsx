@@ -523,9 +523,10 @@ export function PodView() {
   };
   const moveTo = async (ids: string[], to: string) => {
     select([]);
-    // The waiting ones first: what one would replace is looked for in
-    // the topic it leaves, so it must still lie there.
-    const waits = (id: string) => itemOf(id)?.state === "waiting";
+    // The waiting and declined ones first: what one would replace is
+    // looked for in the topic it leaves, so it must still lie there.
+    const waits = (id: string) =>
+      ["waiting", "declined"].includes(itemOf(id)?.state ?? "");
     for (const id of [
       ...ids.filter(waits),
       ...ids.filter((one) => !waits(one)),

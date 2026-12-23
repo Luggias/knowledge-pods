@@ -351,6 +351,11 @@ describe("the lines of the answers", () => {
       'Filed under product.\nIt replaces an earlier item: "The release is on 3 March.".',
     ],
     [
+      "replacing a newer one it named already",
+      { outcome: "replaced", existing: { ...existing, newer: true } },
+      'Filed under product.\nIt replaces another item: "The release is on 3 March.".',
+    ],
+    [
       "replacing, waiting",
       { state: "waiting", outcome: "replaced", existing },
       'Held back for product - waiting for your confirmation in the owner tool.\nOnce confirmed, it replaces an earlier item: "The release is on 3 March.".',

@@ -1352,7 +1352,9 @@ container that cannot be read, moves the item and gives the warning
 - **`replace` holds only for an earlier item.** The item replaces the
   one named only if that one was written before it
   (`prov:generatedAtTime`): the model sees no dates, and the item
-  moved may be the outdated one.
+  moved may be the outdated one. One that names the other item in
+  `supersedes` already, from before it waited, replaces it whatever the
+  dates say (`replaced`; for a later item the line says `another item`).
 - **An event on another day is another event.** An episodic item is not
   compared with one that happened on another day (`occurredAt`, else
   the time of writing, in UTC): both dates are stored, so recurring
@@ -1382,16 +1384,17 @@ A call the client cancels meanwhile is still carried out, as for
 |---|---|---|---|---|
 | `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work`; if the item named only waits, `the same is held back for the target already, waiting for your confirmation in the owner tool: "...".` |
 | `replace` | Moved with the other item, which stays, added to `supersedes`; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
-| `replace` of an item that was not written earlier, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
+| `replace` of an item that was not written earlier and is not named already, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
 | `add`, or a `replace` or `nothing` that the memory types or the days forbid | Moved | `moved` | `null` | None |
 
 `existing.state` is the state of the other item: one that is `waiting`
 is not in the topic yet, and never will be if the owner declines it.
 `existing.newer` is `true` when it was written after the item moved. An item that lies in the target already is `unchanged`
-with `existing` `null`. The line is left out for an item declined,
-deleted or withdrawn while the question was open; for one the owner
-moved to another topic or edited meanwhile, the result is `moved` with
-`existing` `null`, since it may no longer replace the other one.
+with `existing` `null`. The line is left out for an item declined
+while the question was open; for one the owner deleted, withdrew,
+edited or moved to another topic meanwhile, the result is `moved` with
+`existing` `null`, since it does not, or may no longer, replace the
+other one.
 
 ## Tool descriptions
 
@@ -1457,7 +1460,7 @@ same bound ("The check before a write", #137).
 | `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
 | `item-parked` | `promote`: the item lies in `/memory/private/` without `confirmation`, put there by the owner; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none), and after the answers to the question also the other facts and their state ("The confirmation question") | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, came without an ETag, or was changed, deleted or put out of effect meanwhile, in which four cases nothing was moved; the message names the items (ADR-0016: two copies, never none), and after the answers to the question also the other facts and their state ("The confirmation question") | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be

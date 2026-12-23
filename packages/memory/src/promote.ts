@@ -609,9 +609,11 @@ export async function promote(
       !warnings.includes("topic-folder-missing")
     )
       warnings.push("topic-folder-missing");
-    // Moved elsewhere or edited in the owner tool while the question was
-    // open: whether it still replaces the other one is not known here.
+    // Gone (deleted, withdrawn, edited) it replaces nothing; moved
+    // elsewhere in the owner tool while the question was open, whether it
+    // still replaces the other one is not known here.
     const elsewhere =
+      outcome?.kind === "gone" ||
       outcome?.kind === "changed-meanwhile" ||
       ((outcome?.kind === "filed-meanwhile" ||
         outcome?.kind === "released-meanwhile") &&

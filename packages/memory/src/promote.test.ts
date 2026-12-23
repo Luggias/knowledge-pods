@@ -1690,6 +1690,39 @@ describe("promote, the confirmation question (task 3.4)", () => {
     expect(await whereIs(kp, id)).toEqual(["private"]);
   });
 
+  it("reports no replacement when the owner edits the item meanwhile", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "product", older);
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const result = await promote(
+      context(kp, {
+        checker,
+        asking: {
+          ask: async () => {
+            // As `kp item edit` in private: the old one is withdrawn.
+            const done = await write(
+              session.fetch,
+              `${kp}memory/private/${id.slice(9)}.jsonld`,
+              JSON.stringify({
+                ...(await itemAt(kp, "private", id)),
+                invalidatedAt: "2026-12-02T10:00:00Z",
+              }),
+              { contentType: "application/ld+json" },
+            );
+            expect(done.status).toBe("written");
+            return { action: "accept", content: { item1: "release" } };
+          },
+        },
+      }),
+      { item: id, target: "product" },
+    );
+
+    expect(result).toMatchObject({
+      output: { answer: "gone", outcome: "moved", existing: null },
+    });
+  });
+
   it("reports no replacement when the owner moves the item elsewhere meanwhile", async () => {
     const kp = await setUp({ sharedTopics: shared("product") });
     await store(kp, "product", older);
