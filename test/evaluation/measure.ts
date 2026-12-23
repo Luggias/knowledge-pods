@@ -119,7 +119,10 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
  * call its tools through `call`, one at a time (the requests of two
  * calls running together could not be told apart), and write the records
  * with `write`. Until then they are only in memory, so call it in a
- * `finally`, and after each series of a long run.
+ * `finally`, and once before the first call: with no records it only
+ * checks that the counter works. After a `write` between two series,
+ * make one `remember` that is not evaluated, since counting made the
+ * local model load anew.
  */
 export function measuring(options: MeasuringOptions) {
   let running: Pick<

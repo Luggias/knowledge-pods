@@ -398,7 +398,7 @@ describe("a call that is fast because a part of it was missing", () => {
         Promise.resolve({
           webId: owner.webId,
           fetch: async () => {
-            await pause(40);
+            await pause(300);
             return new Response("");
           },
           active: () => true,
@@ -408,14 +408,15 @@ describe("a call that is fast because a part of it was missing", () => {
     });
     const { fetch: read } = await measure.signIn("/nowhere");
     // The first call answers while a worker still reads three items, one
-    // after the other, with a pause for each body.
+    // after the other, with a pause for each body. Each request takes
+    // longer than the quiet time, so one wait alone is not enough.
     let left = 3;
     const client = {
       callTool: () => {
         void (async () => {
           for (; left > 0; left -= 1) {
             await read(base);
-            await pause(20);
+            await pause(100);
           }
         })();
         return Promise.resolve({ content: [], isError: true });
@@ -430,7 +431,7 @@ describe("a call that is fast because a part of it was missing", () => {
     const [first, second] = lines(file);
     expect(first?.podRequests).toBe(3);
     // The time is the caller's, without the wait for what is left.
-    expect(first?.durationMs).toBeLessThan(40);
+    expect(first?.durationMs).toBeLessThan(300);
     expect(second?.podRequests).toBe(0);
   });
 
