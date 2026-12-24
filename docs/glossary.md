@@ -43,7 +43,7 @@ Terms are in alphabetical order.
 | `privacy.md` | The owner's policy in their own words. Never an access rule; can only lead to proposals. Front matter with the confidence threshold and the topics that always ask, four sections of free text | ADR-0010, ADR-0024 |
 | Project Pod | A Pod of its own for a team's shared memory, append-only. After the prototype | ADR-0001 |
 | Release | The owner's confirmation that the readers of a topic may read an item (`releasedAt`) | ADR-0014 |
-| Replace | Writing a new item that names an earlier one in `supersedes`. Content is never overwritten | ADR-0016 |
+| Replace | An item names one or several earlier ones in `supersedes`, which are then no longer valid. Content is never overwritten | ADR-0016, ADR-0084 (proposed) |
 | Review not finished | A first reader's grant still `adding` whose review has not finished (ADR-0054, specification 1.5); a review that runs only out of doubt and stops before its ACL write is an addition not finished instead (specification 1.5). Stopped after its ACL write where the review cannot ask again (no terminal, or a command that is not `kp share add` for that grant), it is reported as `review-unfinished` (specification 1.5) until the owner runs `kp share add` in a terminal; ADR-0057 ends that case for a grant whose ACL grants the WebID and every agent of the grant: any run completes it | ADR-0054, ADR-0057 |
 | Role | An area of life a person acts in, for example work or family. A role is a role agent | ADR-0005 |
 | Role agent | An agent that stands for one role of a user. A session in a role signs in as it | ADR-0005 |

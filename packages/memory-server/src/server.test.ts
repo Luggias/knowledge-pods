@@ -799,6 +799,8 @@ describe("promote as a tool", () => {
             topic: "product",
             state: "waiting",
             asked: false,
+            outcome: "moved",
+            existing: null,
             warnings: ["classifier-mismatch"],
             answer: null,
           },

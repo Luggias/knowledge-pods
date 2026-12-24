@@ -276,6 +276,25 @@ test("a withdrawn or replaced item is never returned", async () => {
   ]);
 });
 
+test("an item replaces every item it names, but as a fact no rule among them (ADR-0084)", async () => {
+  const memory = memoryFolder();
+  const bern = await store(memory, "work", { content: "I live in Bern." });
+  const basel = await store(memory, "health", { content: "I live in Basel." });
+  const rule = await store(memory, "work", {
+    memoryType: "procedural",
+    content: "Say where I live.",
+  });
+  await store(memory, "work", {
+    content: "I live in Zurich.",
+    supersedes: [bern, rule, basel],
+  });
+  const output = await ok(memory, { query: "live" });
+  expect(contents(output).sort()).toEqual([
+    "I live in Zurich.",
+    "Say where I live.",
+  ]);
+});
+
 test("procedural items: confirmed are rules, waiting are proposed, declined never come back", async () => {
   const memory = memoryFolder();
   await store(memory, "work", {

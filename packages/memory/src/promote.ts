@@ -8,9 +8,11 @@
 import {
   aclAddress,
   isTopicIdentifier,
+  itemDate,
   itemFileName,
   list,
   meetsRule as meetsAnyRule,
+  namesAfterMove,
   ownerOfAgent,
   parseItem,
   parsePrivacy,
@@ -18,13 +20,16 @@ import {
   parseTopicList,
   read,
   remove,
+  supersedesOf,
   write,
   checkItem,
+  type ContainedItem,
   type MemoryItem,
 } from "@knowledge-pods/core";
 import { z } from "zod";
+import { check as compare, candidates, type Checker } from "./check.js";
 import { confirm, readersOf, type Asking } from "./question.js";
-import type { FactAnswer } from "./remember.js";
+import { ownItems, Unreachable, type FactAnswer } from "./remember.js";
 import { findSecret } from "./secrets.js";
 
 export interface PromoteContext {
@@ -32,10 +37,14 @@ export interface PromoteContext {
   fetch: typeof fetch;
   /** The app folder `<kp>` of the owner's Pod, ending with a slash. */
   appFolder: string;
+  /** The model of the check before a write, as for `remember` (#242). */
+  checker: Checker;
+  /** One line for standard error when the check's model answers out of form. */
+  log?: (line: string) => void;
   /**
    * The classification of the start values differs from the preferences
    * document: every topic counts as in `always_ask` (specification 1.4,
-   * "User settings"; ADR-0039), as for `remember`.
+   * "User settings"; ADR-0039), and no model is called, as for `remember`.
    */
   classifierMismatch: boolean;
   /**
@@ -56,6 +65,25 @@ export interface PromoteOutput {
   topic: string;
   state: "stored" | "released" | "waiting" | "declined";
   asked: boolean;
+  /**
+   * What the check before a write did: filed under the target, filed as
+   * the replacement of `existing`, or nothing written (`unchanged`),
+   * where `topic` and `state` say where the item still lies.
+   */
+  outcome: "moved" | "replaced" | "unchanged";
+  /**
+   * The item of the target the check named: the one that holds the fact
+   * already (`unchanged`), the one replaced (`replaced`), or a similar
+   * one that stays in effect next to the item (`moved`). `state`: one
+   * that waits for the owner has no effect yet. `newer`: it was written
+   * after the item.
+   */
+  existing: {
+    identifier: string;
+    content: string;
+    state: "stored" | "released" | "waiting";
+    newer: boolean;
+  } | null;
   warnings: string[];
   /**
    * What the question made of the item, for its sentence of the text
@@ -101,8 +129,6 @@ const ownPodUnreachable = () =>
     "own-pod-unreachable",
     "The own Pod did not answer or refused access. Nothing was moved.",
   );
-
-class Unreachable extends Error {}
 
 // Every copy of the item: the containers that hold its file, `private`
 // and the topic containers. Two copies are left by a rename or a move
@@ -150,6 +176,12 @@ function textsOf(item: MemoryItem): string[] {
     if (key !== "@context") walk(value);
   return texts;
 }
+
+/** Whether both items are events and happened on different days. */
+const onOtherDays = (one: MemoryItem, other: MemoryItem) =>
+  one.memoryType === "episodic" &&
+  other.memoryType === "episodic" &&
+  itemDate(one).slice(0, 10) !== itemDate(other).slice(0, 10);
 
 /** Files the item `input.item` of the own Pod under `input.target`. */
 export async function promote(
@@ -249,39 +281,42 @@ export async function promote(
       );
   }
 
-  // The settings, as `remember` reads them.
-  const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
-    accept: "text/turtle",
-  });
-  if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
-    return ownPodUnreachable();
-  const topicList =
-    topicsRead.status === "ok"
-      ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
-      : ({ status: "invalid" } as const);
-  // Without a list no target can be checked; the old name of a pending
-  // rename is no target either (ADR-0041).
-  const listed = topicList.status === "ok" ? topicList.topics : [];
-  if (!listed.some((topic) => topic.identifier === target && !topic.renamed))
-    return error(
-      "topic-unknown",
-      topicList.status === "ok"
-        ? "The target is not a topic of the owner's list."
-        : "The topic list could not be read, so no target can be checked.",
-    );
-
-  if (context.classifierMismatch) warnings.push("classifier-mismatch");
-  // An item under the old name of a pending rename is the rename's to
-  // move (ADR-0041).
-  if (
-    listed.some(
-      (topic) => topic.identifier === found.container && topic.renamed,
+  // The topic list: the target must be on it, and neither the target nor
+  // the item's topic may be under the old name of a pending rename, which
+  // is the rename's to move (ADR-0041).
+  const readTopics = async (): Promise<PromoteResult | string[]> => {
+    const topicsRead = await read(fetchFn, `${settings}topics.ttl`, {
+      accept: "text/turtle",
+    });
+    if (topicsRead.status !== "ok" && unreachable(topicsRead.status))
+      return ownPodUnreachable();
+    const topicList =
+      topicsRead.status === "ok"
+        ? parseTopicList(topicsRead.body, `${settings}topics.ttl`)
+        : ({ status: "invalid" } as const);
+    // Without a list no target can be checked.
+    const listed = topicList.status === "ok" ? topicList.topics : [];
+    if (!listed.some((topic) => topic.identifier === target && !topic.renamed))
+      return error(
+        "topic-unknown",
+        topicList.status === "ok"
+          ? "The target is not a topic of the owner's list."
+          : "The topic list could not be read, so no target can be checked.",
+      );
+    if (
+      listed.some(
+        (topic) => topic.identifier === found.container && topic.renamed,
+      )
     )
-  )
-    return error(
-      "write-incomplete",
-      `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
-    );
+      return error(
+        "write-incomplete",
+        `The item lies in ${found.container}, which is being renamed; the owner tool moves it, so nothing was moved: ${identifier}.`,
+      );
+    return listed.map((topic) => topic.identifier);
+  };
+  let topics = await readTopics();
+  if (!Array.isArray(topics)) return topics;
+  if (context.classifierMismatch) warnings.push("classifier-mismatch");
   // Already there: nothing to move, and the state stays as it is.
   if (found.container === target)
     return {
@@ -291,10 +326,125 @@ export async function promote(
         topic: target,
         state: item.releasedAt !== undefined ? "released" : "stored",
         asked: false,
+        outcome: "unchanged",
+        existing: null,
         warnings,
         answer: null,
       },
     };
+
+  // The check before a write, as in `remember` (#242): does an item of
+  // the target hold this fact already, or does this one make it out of
+  // date? The item itself is left out: one that waits with the target as
+  // its topic would be found as its own duplicate. An item that is not
+  // in effect (replaced or withdrawn) is filed without the check, since
+  // it must not take an item of the target out of effect. The model can
+  // take minutes to answer, so the topic list is read again after it, and
+  // the settings that decide who reads the item only then. What the
+  // owner did meanwhile counts too: an item they deleted, declined,
+  // withdrew or edited is not moved, and one of the target they deleted,
+  // moved or edited is neither the same nor replaced.
+  // The valid own items; null when one cannot be read, which stops
+  // nothing, as in `remember`.
+  const ownNow = async (): Promise<ContainedItem[] | null> => {
+    try {
+      return await ownItems(fetchFn, kp);
+    } catch (caught) {
+      if (!(caught instanceof Unreachable)) throw caught;
+      warnings.push("check-skipped");
+      return null;
+    }
+  };
+  // In effect as before: an edit leaves the old item as it is and writes
+  // a new one that replaces it.
+  const isIn = (own: readonly ContainedItem[], entry: ContainedItem) =>
+    own.some(
+      (one) =>
+        one.item.identifier === entry.item.identifier &&
+        one.container === entry.container &&
+        JSON.stringify(one.item) === JSON.stringify(entry.item),
+    );
+  let outdated: ContainedItem | null = null;
+  let existing: PromoteOutput["existing"] = null;
+  if (!context.classifierMismatch) {
+    const own = await ownNow();
+    const self = own?.find((entry) => entry.item.identifier === identifier);
+    if (own !== null && self !== undefined) {
+      let asked = false;
+      const result = await compare(
+        (input) => {
+          asked = true;
+          return context.checker(input);
+        },
+        item,
+        candidates(
+          // The model sees no dates: the same words about another day
+          // are another event, so those are not compared at all.
+          own.filter(
+            (entry) =>
+              entry.item.identifier !== identifier &&
+              !onOtherDays(item, entry.item),
+          ),
+          target,
+        ),
+        context.log,
+      );
+      let after: ContainedItem[] | null = own;
+      if (asked) {
+        topics = await readTopics();
+        if (!Array.isArray(topics)) return topics;
+        after = await ownNow();
+        if (after !== null && !isIn(after, self))
+          return error(
+            "write-incomplete",
+            "The item changed meanwhile; nothing was moved.",
+          );
+      }
+      if (result.outcome === "added") {
+        if (result.skipped !== null && !warnings.includes("check-skipped"))
+          warnings.push("check-skipped");
+      } else if (after !== null && isIn(after, result.item)) {
+        const other = result.item;
+        const written = (of: MemoryItem) =>
+          Date.parse(of["prov:generatedAtTime"]);
+        existing = {
+          identifier: other.item.identifier,
+          content: other.item.content,
+          state:
+            other.container === "private"
+              ? "waiting"
+              : other.item.releasedAt !== undefined
+                ? "released"
+                : "stored",
+          newer: written(other.item) > written(item),
+        };
+        if (result.outcome === "unchanged")
+          return {
+            status: "ok",
+            output: {
+              identifier,
+              topic:
+                found.container === "private" ? item.topic : found.container,
+              state:
+                found.container === "private"
+                  ? "waiting"
+                  : item.releasedAt !== undefined
+                    ? "released"
+                    : "stored",
+              asked: false,
+              outcome: "unchanged",
+              existing,
+              warnings,
+              answer: null,
+            },
+          };
+        // Unlike a fact of `remember`, the item is not new, so it
+        // replaces only an item written before it. Otherwise both stay,
+        // and the result names the other one.
+        if (written(other.item) < written(item)) outdated = other;
+      }
+    }
+  }
 
   const sharedRead = await read(fetchFn, `${settings}shared-topics.ttl`, {
     accept: "text/turtle",
@@ -309,10 +459,7 @@ export async function promote(
   const privacyRead = await read(fetchFn, `${settings}privacy.md`);
   const privacy =
     privacyRead.status === "ok"
-      ? parsePrivacy(
-          privacyRead.body,
-          listed.map((topic) => topic.identifier),
-        )
+      ? parsePrivacy(privacyRead.body, topics)
       : ({ status: "invalid" } as const);
   if (privacy.status !== "ok") warnings.push("privacy-unusable");
 
@@ -344,6 +491,23 @@ export async function promote(
     (shared && (found.container === "private" || meetsRule)) ||
     folderMissing;
 
+  // Two waiting items both wait (ADR-0074).
+  const replaces =
+    outdated === null || (held && outdated.container === "private")
+      ? null
+      : outdated.item.identifier;
+  const names = await namesAfterMove(
+    fetchFn,
+    memory,
+    { item, container: found.container },
+    target,
+  );
+  if (names.status !== "ok") return ownPodUnreachable();
+  if (names.dropped.length > 0) warnings.push("replacement-dropped");
+  const named = [
+    ...new Set([...names.kept, ...(replaces === null ? [] : [replaces])]),
+  ];
+
   // The moved item: the target as its topic, without the release and
   // the confirmation of before (a release covers one topic, ADR-0014),
   // waiting if held, and without its provenance link once it lies where
@@ -353,6 +517,8 @@ export async function promote(
   delete moved.releasedAt;
   delete moved.confirmation;
   if (held) moved.confirmation = "waiting";
+  delete moved.supersedes;
+  if (named.length > 0) moved.supersedes = supersedesOf(named);
   if (shared && !held) delete moved["prov:wasDerivedFrom"];
   const container = held ? "private" : target;
   const destination = `${memory}${container}/${itemFileName(identifier)}`;
@@ -366,6 +532,12 @@ export async function promote(
     topic: target,
     state,
     asked: false,
+    // Also when it names the other one already, from before it waited.
+    outcome:
+      existing !== null && named.includes(existing.identifier)
+        ? "replaced"
+        : "moved",
+    existing,
     warnings,
     answer: null,
   };
@@ -437,9 +609,23 @@ export async function promote(
       !warnings.includes("topic-folder-missing")
     )
       warnings.push("topic-folder-missing");
+    // Gone (deleted, withdrawn, edited) it replaces nothing; moved
+    // elsewhere in the owner tool while the question was open, whether it
+    // still replaces the other one is not known here.
+    const elsewhere =
+      outcome?.kind === "gone" ||
+      outcome?.kind === "changed-meanwhile" ||
+      ((outcome?.kind === "filed-meanwhile" ||
+        outcome?.kind === "released-meanwhile") &&
+        outcome.topic !== target);
     return {
       status: "ok",
-      output: { ...output, ...after, asked: confirmation.asked },
+      output: {
+        ...output,
+        ...after,
+        ...(elsewhere ? { outcome: "moved", existing: null } : {}),
+        asked: confirmation.asked,
+      },
     };
   };
   const body = JSON.stringify(moved);
@@ -447,6 +633,18 @@ export async function promote(
     return error(
       "write-incomplete",
       "The server sent the item without a version, so it cannot be moved safely; nothing was moved.",
+    );
+
+  // Read again right before the write, also before a rewrite in place:
+  // the Solid server makes a missing resource anew whatever the version
+  // asked for (core, solid.ts), so a deleted item would come back.
+  const now = await read(fetchFn, source);
+  if (now.status !== "ok" && unreachable(now.status))
+    return ownPodUnreachable();
+  if (now.status !== "ok" || now.etag !== etag)
+    return error(
+      "write-incomplete",
+      "The item changed meanwhile; nothing was moved.",
     );
 
   // Within `private` the item is rewritten in place, on the version read.

@@ -680,7 +680,7 @@ Which item counts (ADR-0081):
   above holds, also after the author has left and when the agent
   document is gone (ADR-0081, Open points; #10). Until then P.7 is
   not built.
-- **Replacing.** An item with `supersedes` replaces the item it names
+- **Replacing.** An item with `supersedes` replaces an item it names
   only when both have the same author; otherwise the link has no
   effect and both items count. **Confirmed** (Lukas, 2026-12-21;
   proposed by an agent): an item of an unknown author replaces

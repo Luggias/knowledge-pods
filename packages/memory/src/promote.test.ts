@@ -4,7 +4,9 @@
 import { itemContext, list, read, write } from "@knowledge-pods/core";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
+import type { Checker, CheckInput } from "./check.js";
 import { promote, type PromoteContext } from "./promote.js";
+import { defaultRecallSettings, recall } from "./recall.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -122,6 +124,8 @@ const context = (
 ): PromoteContext => ({
   fetch: session.fetch,
   appFolder: kp,
+  // By default the check before a write finds nothing.
+  checker: () => Promise.resolve({ decision: "add", item: null }),
   classifierMismatch: false,
   ...values,
 });
@@ -152,6 +156,663 @@ async function itemAt(
   return JSON.parse(result.body) as Record<string, unknown>;
 }
 
+/** A checker that answers `answer` and keeps what it was asked. */
+function deciding(answer: unknown) {
+  const asked: CheckInput[] = [];
+  const checker: Checker = (input) => {
+    asked.push(input);
+    return Promise.resolve(answer);
+  };
+  return { asked, checker };
+}
+const older = { "prov:generatedAtTime": "2026-10-01T09:30:00Z" };
+const newer = { "prov:generatedAtTime": "2026-12-01T09:30:00Z" };
+
+describe("promote, the check before a write (#242)", () => {
+  it("writes nothing when the target holds the fact already, and names that item", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product", {
+      content: "The release is on 3 March.",
+    });
+    const id = await store(kp, "work");
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      status: "ok",
+      output: {
+        identifier: id,
+        topic: "work",
+        state: "stored",
+        outcome: "unchanged",
+        existing: {
+          identifier: there,
+          content: "The release is on 3 March.",
+          state: "stored",
+          newer: false,
+        },
+        warnings: [],
+      },
+    });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+    expect((await itemAt(kp, "work", id)).topic).toBe("work");
+    // Only the contents go to the model.
+    expect(asked).toEqual([
+      {
+        fact: { content: "The release is planned for 3 March." },
+        items: [{ number: 1, content: "The release is on 3 March." }],
+      },
+    ]);
+  });
+
+  it("leaves an item waiting that the target holds already", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "product");
+    const id = await store(kp, "private", { confirmation: "waiting" });
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      output: { topic: "work", state: "waiting", outcome: "unchanged" },
+    });
+    expect((await itemAt(kp, "private", id)).topic).toBe("work");
+  });
+
+  it("says so when the item that holds the fact only waits", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "private", { topic: "product", confirmation: "waiting" });
+    const id = await store(kp, "work");
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "unchanged", existing: { state: "waiting" } },
+    });
+  });
+
+  it("an item that waits takes nothing of the topic it leaves out of effect", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const bern = await store(kp, "work", older);
+    const basel = await store(kp, "product", older);
+    // Once confirmed for product, it would replace the one there.
+    const waiting = (supersedes: unknown) =>
+      store(kp, "private", {
+        topic: "product",
+        confirmation: "waiting",
+        supersedes,
+      });
+
+    // What the check of the new target finds takes its place.
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const other = await waiting(basel);
+    await promote(context(kp, { checker }), { item: other, target: "work" });
+    expect((await itemAt(kp, "work", other)).supersedes).toBe(bern);
+
+    // Never confirmed, it goes into a topic without readers instead. The
+    // link to an item elsewhere stays, or that one would come back.
+    const both = await waiting([bern, basel]);
+    await promote(context(kp), { item: both, target: "health" });
+    expect((await itemAt(kp, "health", both)).supersedes).toBe(bern);
+
+    const one = await waiting(basel);
+    expect(
+      await promote(context(kp), { item: one, target: "health" }),
+    ).toMatchObject({ output: { warnings: ["replacement-dropped"] } });
+    expect(await itemAt(kp, "health", one)).not.toHaveProperty("supersedes");
+  });
+
+  it.each<[string, string, string, string[], string]>([
+    ["deleted", "work", "delete", [], "add"],
+    ["withdrawn", "work", "withdraw", [], "add"],
+    ["declined", "private", "decline", [], "add"],
+    [
+      "deleted, for a topic with readers",
+      "private",
+      "delete",
+      ["product"],
+      "add",
+    ],
+    ["deleted, held by the target already", "work", "delete", [], "nothing"],
+  ])(
+    "an item is not moved when the owner acts while the model thinks: %s",
+    async (_, container, action, readers, decision) => {
+      const kp = await setUp({ sharedTopics: shared(...readers) });
+      await store(kp, "product");
+      const id = await store(
+        kp,
+        container,
+        container === "private" ? { confirmation: "waiting" } : {},
+      );
+      const url = `${kp}memory/${container}/${id.slice("urn:uuid:".length)}.jsonld`;
+      const checker: Checker = async () => {
+        if (action === "delete") {
+          const gone = await session.fetch(url, { method: "DELETE" });
+          await gone.body?.cancel();
+          expect(gone.ok).toBe(true);
+        } else {
+          const done = await write(
+            session.fetch,
+            url,
+            JSON.stringify({
+              ...(await itemAt(kp, container, id)),
+              ...(action === "withdraw"
+                ? { invalidatedAt: "2026-12-02T10:00:00Z" }
+                : { confirmation: "declined" }),
+            }),
+            { contentType: "application/ld+json" },
+          );
+          expect(done.status).toBe("written");
+        }
+        return { decision, item: decision === "add" ? null : 1 };
+      };
+
+      expect(
+        await promote(context(kp, { checker }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({ status: "error", code: "write-incomplete" });
+      expect(await whereIs(kp, id)).toEqual(
+        action === "delete" ? [] : [container],
+      );
+    },
+  );
+
+  it.each(["nothing", "replace"])(
+    "an item that left the target while the model thinks counts for nothing: %s",
+    async (decision) => {
+      const kp = await setUp();
+      const there = await store(kp, "product", older);
+      const id = await store(kp, "work");
+      const checker: Checker = async () => {
+        // The owner moves it to another topic.
+        const file = `${there.slice("urn:uuid:".length)}.jsonld`;
+        const done = await write(
+          session.fetch,
+          `${kp}memory/health/${file}`,
+          JSON.stringify({
+            ...(await itemAt(kp, "product", there)),
+            topic: "health",
+          }),
+          { contentType: "application/ld+json" },
+        );
+        expect(done.status).toBe("written");
+        const gone = await session.fetch(`${kp}memory/product/${file}`, {
+          method: "DELETE",
+        });
+        await gone.body?.cancel();
+        expect(gone.ok).toBe(true);
+        return { decision, item: 1 };
+      };
+
+      expect(
+        await promote(context(kp, { checker }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({ output: { outcome: "moved", existing: null } });
+      expect(await itemAt(kp, "product", id)).not.toHaveProperty("supersedes");
+    },
+  );
+
+  // As `kp item edit` does: the old item stays as it is, a new one
+  // replaces it.
+  it("an item edited while the model thinks is not moved", async () => {
+    const kp = await setUp();
+    await store(kp, "product", older);
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      await store(kp, "work", { ...newer, supersedes: id });
+      return { decision: "replace", item: 1 };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "write-incomplete" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it("an item of the target edited while the model thinks is not the same any more", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product", older);
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      await store(kp, "product", {
+        ...newer,
+        content: "The release is planned for 9 April.",
+        supersedes: there,
+      });
+      return { decision: "nothing", item: 1 };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ output: { outcome: "moved", existing: null } });
+  });
+
+  it.each(["nothing", "replace"])(
+    "says so when the target cannot be read again after the model answered: %s",
+    async (decision) => {
+      const kp = await setUp();
+      const there = await store(kp, "product", older);
+      const id = await store(kp, "work");
+      const file = `${there.slice("urn:uuid:".length)}.jsonld`;
+      let answered = false;
+      const failing: typeof fetch = (input, init) =>
+        answered && new Request(input, init).url.endsWith(file)
+          ? Promise.resolve(new Response(null, { status: 503 }))
+          : session.fetch(input, init);
+      const checker: Checker = () => {
+        answered = true;
+        return Promise.resolve({ decision, item: 1 });
+      };
+
+      expect(
+        await promote(context(kp, { checker, fetch: failing }), {
+          item: id,
+          target: "product",
+        }),
+      ).toMatchObject({
+        output: { outcome: "moved", warnings: ["check-skipped"] },
+      });
+    },
+  );
+
+  it("an item that names the other one already replaces it, also if both are as old", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product");
+    const id = await store(kp, "private", {
+      topic: "product",
+      confirmation: "waiting",
+      supersedes: there,
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "replaced", existing: { identifier: there } },
+    });
+  });
+
+  it("compares an event only with those of its own day", async () => {
+    const kp = await setUp();
+    const event = { memoryType: "episodic", content: "We had the retro." };
+    await store(kp, "product", {
+      ...event,
+      occurredAt: "2026-12-02T09:00:00Z",
+    });
+    const same = await store(kp, "product", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const id = await store(kp, "work", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({
+      output: { outcome: "unchanged", existing: { identifier: same } },
+    });
+    expect(asked[0]?.items).toHaveLength(1);
+  });
+
+  it("a rename of the target that starts while the model thinks is seen", async () => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work");
+    const checker: Checker = async () => {
+      const done = await write(
+        session.fetch,
+        `${kp}settings/topics.ttl`,
+        topicsTtl.replace(
+          'kp:topicIdentifier "product"',
+          'kp:topicIdentifier "product" ; kp:renamedTo <#relatives>',
+        ),
+        { contentType: "text/turtle" },
+      );
+      expect(done.status).toBe("written");
+      return { decision: "add", item: null };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "topic-unknown" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
+  it.each<[string, string, string]>([
+    ["another day is another event", "2026-12-02T09:00:00Z", "moved"],
+    ["the same day is the same one", "2026-12-09T18:00:00Z", "unchanged"],
+  ])("an event told in the same words: %s", async (_, occurredAt, outcome) => {
+    const kp = await setUp();
+    const event = { memoryType: "episodic", content: "We had the retro." };
+    await store(kp, "product", { ...event, occurredAt });
+    const id = await store(kp, "work", {
+      ...event,
+      occurredAt: "2026-12-09T09:00:00Z",
+    });
+    const { checker } = deciding({ decision: "nothing", item: 1 });
+
+    expect(
+      await promote(context(kp, { checker }), {
+        item: id,
+        target: "product",
+      }),
+    ).toMatchObject({ output: { outcome } });
+  });
+
+  it("reads who the target is shared with after the model answered", async () => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const checker: Checker = async () => {
+      // The owner shares the topic while the model thinks.
+      const done = await write(
+        session.fetch,
+        `${kp}settings/shared-topics.ttl`,
+        shared("product"),
+        { contentType: "text/turtle" },
+      );
+      expect(done.status).toBe("written");
+      return { decision: "add", item: null };
+    };
+
+    expect(
+      await promote(context(kp, { checker }), { item: id, target: "product" }),
+    ).toMatchObject({ output: { state: "waiting" } });
+    expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("replaces an item of the target written before it, which stays", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product", older);
+    const id = await store(kp, "work");
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      output: {
+        topic: "product",
+        state: "stored",
+        outcome: "replaced",
+        existing: { identifier: there, newer: false },
+      },
+    });
+    expect((await itemAt(kp, "product", id)).supersedes).toBe(there);
+    expect(await whereIs(kp, there)).toEqual(["product"]);
+  });
+
+  it("holds an item back with the item it will replace once confirmed", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const there = await store(kp, "product", older);
+    const id = await store(kp, "work", { sensitivity: "medium" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      output: { state: "waiting", outcome: "replaced" },
+    });
+    expect(await itemAt(kp, "private", id)).toMatchObject({
+      confirmation: "waiting",
+      supersedes: there,
+    });
+  });
+
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["newer", newer, true],
+    ["written at the same time", {}, false],
+  ])(
+    "does not replace an item of the target that is %s, but names it",
+    async (_, values, isNewer) => {
+      const kp = await setUp();
+      const there = await store(kp, "product", values);
+      const id = await store(kp, "work");
+      const { checker } = deciding({ decision: "replace", item: 1 });
+
+      const result = await promote(context(kp, { checker }), {
+        item: id,
+        target: "product",
+      });
+
+      expect(result).toMatchObject({
+        output: {
+          topic: "product",
+          state: "stored",
+          outcome: "moved",
+          existing: { identifier: there, newer: isNewer },
+        },
+      });
+      expect(await itemAt(kp, "product", id)).not.toHaveProperty("supersedes");
+    },
+  );
+
+  it("replaces an item of the target next to the ones it replaces already (ADR-0084)", async () => {
+    const kp = await setUp();
+    const bern = await store(kp, "work", {
+      ...older,
+      content: "I live in Bern.",
+    });
+    const id = await store(kp, "work", {
+      content: "I live in Zurich.",
+      supersedes: bern,
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const move = async (target: string) => {
+      const result = await promote(context(kp, { checker }), {
+        item: id,
+        target,
+      });
+      expect(result).toMatchObject({ output: { outcome: "replaced" } });
+      return (await itemAt(kp, target, id)).supersedes;
+    };
+
+    const basel = await store(kp, "product", {
+      ...older,
+      content: "I live in Basel.",
+    });
+    expect(await move("product")).toEqual([bern, basel]);
+    const chur = await store(kp, "health", {
+      ...older,
+      content: "I live in Chur.",
+    });
+    expect(await move("health")).toEqual([bern, basel, chur]);
+
+    const found = await recall(
+      { query: "live" },
+      {
+        fetch: session.fetch,
+        memory: `${kp}memory/`,
+        settings: defaultRecallSettings,
+      },
+    );
+    if (found.status !== "ok") throw new Error(found.code);
+    expect(found.output.own.facts.map((item) => item.identifier)).toEqual([id]);
+  });
+
+  it("names an item once that it waits to replace already", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product", older);
+    const id = await store(kp, "private", {
+      topic: "product",
+      confirmation: "waiting",
+      supersedes: there,
+    });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({ output: { outcome: "replaced" } });
+    expect((await itemAt(kp, "product", id)).supersedes).toBe(there);
+  });
+
+  it("is never compared with itself: an item that waits for the target already", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", {
+      topic: "product",
+      confirmation: "waiting",
+    });
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({
+      output: { state: "waiting", outcome: "moved", existing: null },
+    });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    [
+      "an episodic item",
+      { memoryType: "episodic", occurredAt: "2026-10-01T09:00:00Z" },
+    ],
+    ["a rule, by a fact", { memoryType: "procedural" }],
+  ])("a replace that a rule forbids moves the item: %s", async (_, there) => {
+    const kp = await setUp();
+    await store(kp, "product", { ...older, ...there });
+    const id = await store(kp, "work");
+    const { asked, checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(asked).toHaveLength(1);
+    expect(result).toMatchObject({
+      output: { state: "stored", outcome: "moved", existing: null },
+    });
+    expect(await itemAt(kp, "product", id)).not.toHaveProperty("supersedes");
+  });
+
+  it("two waiting items both wait, and the other one is named", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const there = await store(kp, "private", {
+      ...older,
+      topic: "product",
+      confirmation: "waiting",
+    });
+    const id = await store(kp, "work", { sensitivity: "medium" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      output: {
+        state: "waiting",
+        outcome: "moved",
+        existing: { identifier: there },
+      },
+    });
+    expect(await itemAt(kp, "private", id)).not.toHaveProperty("supersedes");
+  });
+
+  it("files an item that is replaced itself without the check", async () => {
+    const kp = await setUp();
+    await store(kp, "product", older);
+    const id = await store(kp, "work");
+    await store(kp, "health", { ...newer, supersedes: id });
+    const { asked, checker } = deciding({ decision: "replace", item: 1 });
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({ output: { outcome: "moved" } });
+    expect(await itemAt(kp, "product", id)).not.toHaveProperty("supersedes");
+  });
+
+  it.each<[string, Checker]>([
+    ["no answer", () => Promise.reject(new Error("no answer"))],
+    ["an answer out of form", () => Promise.resolve({ decision: "delete" })],
+  ])("moves the item and says so on %s", async (_, checker) => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work");
+
+    const result = await promote(context(kp, { checker }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(result).toMatchObject({
+      output: { outcome: "moved", warnings: ["check-skipped"] },
+    });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("moves the item and says so when another item cannot be read", async () => {
+    const kp = await setUp();
+    const there = await store(kp, "product");
+    const id = await store(kp, "work");
+    const file = `${there.slice("urn:uuid:".length)}.jsonld`;
+    const failing: typeof fetch = (input, init) =>
+      new Request(input, init).url.endsWith(file)
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : session.fetch(input, init);
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await promote(context(kp, { checker, fetch: failing }), {
+      item: id,
+      target: "product",
+    });
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({
+      output: { outcome: "moved", warnings: ["check-skipped"] },
+    });
+  });
+
+  it("calls no model while the Pod does not agree with the classification", async () => {
+    const kp = await setUp();
+    await store(kp, "product");
+    const id = await store(kp, "work");
+    const { asked, checker } = deciding({ decision: "nothing", item: 1 });
+
+    const result = await promote(
+      context(kp, { checker, classifierMismatch: true }),
+      { item: id, target: "product" },
+    );
+
+    expect(asked).toEqual([]);
+    expect(result).toMatchObject({
+      output: { outcome: "moved", warnings: ["classifier-mismatch"] },
+    });
+  });
+});
+
 describe("promote, where an item goes", () => {
   it("moves an item into a topic without readers, under the same identifier, and leaves no copy", async () => {
     const kp = await setUp();
@@ -166,6 +827,8 @@ describe("promote, where an item goes", () => {
         topic: "product",
         state: "stored",
         asked: false,
+        outcome: "moved",
+        existing: null,
         warnings: [],
         answer: null,
       },
@@ -670,6 +1333,7 @@ describe("promote, what it refuses", () => {
         fetch: () =>
           Promise.reject(new TypeError("fetch failed", { cause: 1 })),
         appFolder: `${base}owner/promote-test-${crypto.randomUUID()}/`,
+        checker: () => Promise.reject(new Error("not expected")),
         classifierMismatch: false,
       },
       { item: `urn:uuid:${crypto.randomUUID()}`, target: "product" },
@@ -942,6 +1606,8 @@ describe("promote, the confirmation question (task 3.4)", () => {
         topic: "product",
         state: "released",
         asked: true,
+        outcome: "moved",
+        existing: null,
         warnings: [],
         answer: "released",
       },
@@ -1022,6 +1688,81 @@ describe("promote, the confirmation question (task 3.4)", () => {
       output: { state: "waiting", asked: true, answer: null },
     });
     expect(await whereIs(kp, id)).toEqual(["private"]);
+  });
+
+  it("reports no replacement when the owner edits the item meanwhile", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "product", older);
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const result = await promote(
+      context(kp, {
+        checker,
+        asking: {
+          ask: async () => {
+            // As `kp item edit` in private: the old one is withdrawn.
+            const done = await write(
+              session.fetch,
+              `${kp}memory/private/${id.slice(9)}.jsonld`,
+              JSON.stringify({
+                ...(await itemAt(kp, "private", id)),
+                invalidatedAt: "2026-12-02T10:00:00Z",
+              }),
+              { contentType: "application/ld+json" },
+            );
+            expect(done.status).toBe("written");
+            return { action: "accept", content: { item1: "release" } };
+          },
+        },
+      }),
+      { item: id, target: "product" },
+    );
+
+    expect(result).toMatchObject({
+      output: { answer: "gone", outcome: "moved", existing: null },
+    });
+  });
+
+  it("reports no replacement when the owner moves the item elsewhere meanwhile", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    await store(kp, "product", older);
+    const id = await store(kp, "work", { sensitivity: "high" });
+    const { checker } = deciding({ decision: "replace", item: 1 });
+    const result = await promote(
+      context(kp, {
+        checker,
+        asking: {
+          ask: async () => {
+            // As `kp item move` into a topic without readers.
+            const url = `${kp}memory/private/${id.slice(9)}.jsonld`;
+            const held = await itemAt(kp, "private", id);
+            delete held.confirmation;
+            delete held.supersedes;
+            const done = await write(
+              session.fetch,
+              `${kp}memory/health/${id.slice(9)}.jsonld`,
+              JSON.stringify({ ...held, topic: "health" }),
+              { contentType: "application/ld+json" },
+            );
+            expect(done.status).toBe("written");
+            const gone = await session.fetch(url, { method: "DELETE" });
+            await gone.body?.cancel();
+            expect(gone.ok).toBe(true);
+            return { action: "accept", content: { item1: "release" } };
+          },
+        },
+      }),
+      { item: id, target: "product" },
+    );
+
+    expect(result).toMatchObject({
+      output: {
+        topic: "health",
+        answer: "filed-meanwhile",
+        outcome: "moved",
+        existing: null,
+      },
+    });
   });
 
   it("asks nothing when the target has no container", async () => {

@@ -9,10 +9,13 @@ import {
   isTopicIdentifier,
   itemFileName,
   list,
+  namesAfterMove,
   parseItem,
   parseTopicList,
   read,
   remove,
+  supersededBy,
+  supersedesOf,
   write,
   type MemoryItem,
 } from "@knowledge-pods/core";
@@ -290,6 +293,8 @@ export type MoveByIdResult =
       /** Whether the target is on the list of shared topics. */
       shared: boolean;
       item: MemoryItem;
+      /** What it waited to replace in the topic it left (ADR-0084). */
+      dropped: string[];
     }
   /** It lies in the target already: nothing to do. */
   | { status: "unchanged"; topic: string; item: MemoryItem }
@@ -349,6 +354,16 @@ export async function moveById(
   // Into a topic with readers it always waits, so the source address
   // never goes there here; the release drops it (ADR-0030).
   if (held) moved.confirmation = "waiting";
+  const names = await namesAfterMove(
+    fetchFn,
+    `${kp}memory/`,
+    { item, container: found.place === "private" ? "private" : found.topic },
+    target,
+  );
+  if (names.status !== "ok") return stopped("move", names);
+  const supersedes = supersedesOf(names.kept);
+  if (supersedes === undefined) delete moved.supersedes;
+  else moved.supersedes = supersedes;
   const destination = `${kp}memory/${held ? "private" : target}/${itemFileName(identifier)}`;
   const body = JSON.stringify(moved);
   const done = {
@@ -357,6 +372,7 @@ export async function moveById(
     held,
     shared,
     item: moved,
+    dropped: names.dropped,
   } as const;
   // Within /memory/private/ the item is rewritten in place.
   if (destination === found.url) {
@@ -378,7 +394,16 @@ export async function moveById(
   if (back.status !== "ok") return stopped("move", back);
   // There already: from a run that stopped after this write, or
   // something else, which is never overwritten.
-  if (written.status === "changed-elsewhere" && !sameJson(back.body, body))
+  // The links may differ, since what the item waited to replace may have
+  // been deleted or moved since; only what is dropped now must not be
+  // named there.
+  if (
+    written.status === "changed-elsewhere" &&
+    (!sameJson(back.body, body, ["supersedes"]) ||
+      supersededBy(JSON.parse(back.body) as MemoryItem).some((id) =>
+        names.dropped.includes(id),
+      ))
+  )
     return stopped("move", { status: "target-exists" });
   const gone = await remove(fetchFn, found.url, { ifMatch: found.etag });
   if (gone.status !== "deleted" && gone.status !== "not-found")

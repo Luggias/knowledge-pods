@@ -15,7 +15,7 @@ read_when:
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
 > ADR-0074 (the check before a write also compares with items that
-> wait) is proposed;
+> wait) and ADR-0084 (an item can replace several) are proposed;
 > what rests on them can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
@@ -165,16 +165,22 @@ Decided in ADR-0015.
 
 Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
 
-- Replace: a new item with `supersedes`, written by `remember` (above).
-  The old one stays; it is no longer valid for a reader who can read the
-  new one.
+- Replace: a new item with `supersedes`, written by `remember` (above),
+  or an item that `promote` moves, which may replace several (ADR-0084,
+  proposed). The old one stays; it is no longer valid for a reader who
+  can read the new one.
 - Withdraw: owner tool (person) sets `invalidatedAt`.
 - Delete: owner tool (person) removes the resource; by default with the
-  earlier versions in its chain.
+  earlier versions in its chain, but none that is still valid
+  (ADR-0084, proposed).
 - Move (`promote` or after a confirmation): write at the target, read
   back, delete at the source. Two copies after a stop: the one in
   `/memory/private/` stays; otherwise the one at the source stays, the
   move counts as not done, and the owner tool reports it.
+- `promote` makes the check before a write as `remember` does (step 3
+  above): it moves nothing if the target holds the same already, and
+  the moved item may replace an earlier one (specification 1.4, "The
+  check before a write in `promote`").
 - `promote` out of `/memory/private/` into a topic with readers always
   asks the owner; an item the owner declined cannot be promoted
   (ADR-0013).

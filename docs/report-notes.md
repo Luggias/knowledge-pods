@@ -1543,3 +1543,13 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   and that the stand's reset and the demo's prepare store without a
   model check, since they write into Pods they just emptied. A
   renamed topic stays a limit (2026-12-07).
+- `promote` moved an item without the check before a write, so the same
+  fact could lie in a topic twice (#242). It now makes the check of
+  `remember`, but replaces only an item written earlier: the model sees
+  no dates, and the item moved may be the outdated one; otherwise both
+  stay and the user is told (Amelia, 2026-12-23). An item can replace
+  several (ADR-0084, proposed). The agent review found that an item
+  that waited for one topic and was moved to another would have
+  replaced an item without any confirmation, and that deleting a
+  waiting item for good deleted versions it had never replaced; both
+  are fixed.

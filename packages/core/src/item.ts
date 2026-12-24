@@ -46,12 +46,20 @@ export interface MemoryItem {
   uncertainty?: string[];
   confirmation?: "waiting" | "declined";
   releasedAt?: string;
-  supersedes?: string;
+  /** One identifier, or a list of several (ADR-0084); read it with `supersededBy`. */
+  supersedes?: string | string[];
   invalidatedAt?: string;
   "prov:wasAttributedTo": string;
   "prov:generatedAtTime": string;
   "prov:wasDerivedFrom"?: string;
   [key: string]: unknown;
+}
+
+/** The identifiers of the items `item` replaces, none, one or several (ADR-0084). */
+export function supersededBy(item: Pick<MemoryItem, "supersedes">): string[] {
+  const { supersedes } = item;
+  if (supersedes === undefined) return [];
+  return typeof supersedes === "string" ? [supersedes] : supersedes;
 }
 
 /**
@@ -153,7 +161,13 @@ const values = {
   uncertainty: z.array(z.string()),
   confirmation: z.enum(["waiting", "declined"]),
   releasedAt: dateTime,
-  supersedes: identifier,
+  supersedes: z.union([
+    identifier,
+    z
+      .array(identifier)
+      .min(1)
+      .refine((all) => new Set(all).size === all.length),
+  ]),
   invalidatedAt: dateTime,
   "prov:wasAttributedTo": webId,
   "prov:generatedAtTime": dateTime,
@@ -267,7 +281,8 @@ export function checkItem(
   )
     return fail("item-identifier");
   // 9
-  if (value.supersedes === value.identifier) return fail("item-supersedes");
+  if (supersededBy(value).includes(value.identifier as string))
+    return fail("item-supersedes");
   // 10
   if (options.created === true)
     for (const key of Object.keys(value))

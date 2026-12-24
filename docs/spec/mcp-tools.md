@@ -33,9 +33,9 @@ not needed by this specification: the memory server only reads the
 entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
-Pod by the handle; `remember` asks for facts in the first person) and
+Pod by the handle; `remember` asks for facts in the first person),
 ADR-0074 (the check before a write also compares with items that wait
-with the fact's topic).
+with the fact's topic) and ADR-0084 (an item can replace several).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -108,7 +108,11 @@ specification 1.3.
     start values differs from the preferences document, or the
     document names none, so `remember` called no model and held the
     content back as one item, and `promote` counted every topic as in
-    `always_ask` (below).
+    `always_ask` (below);
+  - `replacement-dropped`: `promote` moved an item that waited to
+    another topic, so that it no longer replaces what it would have
+    replaced in the one it waited for ("The check before a write in
+    `promote`").
 - Every successful result also has `notes`, an array of strings: the
   sentences the text rendering gives for the warnings and, in
   `recall`, for omitted items, in the same order. A client may hand
@@ -354,7 +358,8 @@ in the text; they decide which line is used:
 | `privacy-unusable` | `privacy.md could not be used, so every topic counted as one that always asks.` |
 | `classifier-mismatch` | `No classification is configured that the Pod agrees with, so no model was asked: remember holds back what it was given as one item, and promote holds back every item in a topic others can read.` |
 | `settings-defaults` | `The preferences of the Pod could not be used, so the defaults apply.` |
-| `check-skipped` | `A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.` (for `remember`; "The check before a write") |
+| `check-skipped` | `A fact could not be compared with what the memory holds, so it was stored as new; it may be there twice.` (for `remember`; "The check before a write"); for `promote`: `The item could not be compared with what the target holds, so the same may be there twice.` |
+| `replacement-dropped` | `The item no longer replaces what it waited to replace in the topic it was held back for.` (for `promote`) |
 | `sources-unusable` | `The list of the Pods of others could not be used, so no Pod of others was read.` (for `recall`; specification 1.2, "The source list") |
 
 ## The classification (ADR-0013)
@@ -1276,7 +1281,7 @@ procedural item always asks (ADR-0029); move (ADR-0016), writing
 of the target set the state again. An item moved into a topic on the list of shared
 topics loses `prov:wasDerivedFrom` (ADR-0030).
 
-Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "warnings": [] }`, `declined` only as said below.
+Result: `{ "identifier": "...", "topic": "<target>", "state": "stored" | "released" | "waiting" | "declined", "asked": boolean, "outcome": "moved" | "replaced" | "unchanged", "existing": { "identifier": "...", "content": "...", "state": "stored" | "released" | "waiting", "newer": boolean } | null, "warnings": [] }`, `declined` only as said below, `outcome` and `existing` as said in "The check before a write in `promote`"; `identifier` is always the item of the input.
 No answer to the question declines (ADR-0058), and `promote` refuses
 an item the owner tool declined, so the result is `declined` only for
 an item the owner declined in the owner tool while the question was
@@ -1289,8 +1294,7 @@ elicitation, the question of "The confirmation question" is sent for
 this one item, and its answer has the effect given there. Without
 elicitation, or when the item is left out of the question
 (`topic-folder-missing`), nothing is asked, `asked` is `false` and the
-item waits. The check before a write (step 4 of
-`remember`, ADR-0016) is not made by `promote` yet (Open points). Like
+item waits. Like
 `remember`, it checks the item for secrets (every string it holds, at
 any depth and as it is, unknown keys and IRIs among them, and the tags
 together; an item entered by hand was never checked, ADR-0032), holds back an item whose target has no
@@ -1325,8 +1329,72 @@ released." after the answer "release", "Filed under product as a rule." after "a
 rule" (Lukas, 2026-12-19, as the lines of `remember`), "Held back for
 product - waiting for your confirmation in the owner tool.", also
 after any no or no answer to the question, "Already in product, where
-it was released."), then the sentences of the warnings; the structured
-result also carries `notes`, as the other tools do.
+it was released."), then the line of the check before a write (below)
+and the sentences of the warnings; the structured
+result also carries both as `notes`, as the other tools do.
+
+### The check before a write in `promote` (ADR-0016, #242)
+
+Before it writes, `promote` compares the item with the items of the
+target as "The check before a write" says for a fact: the same items,
+search, call, check of the answer and rules on replacing, with the
+item's `content` and `memoryType` as those of the fact. No model is
+called under `classifier-mismatch`. No usable answer, or an item or a
+container that cannot be read, moves the item and gives the warning
+`check-skipped`. Since the item exists already, four things differ:
+
+- **Never with itself.** The item is left out of the comparison. One
+  that waits with the target as its `topic` would otherwise be found
+  as its own duplicate.
+- **Only an item in effect is checked.** One that is replaced or
+  withdrawn is moved without the check, so that it takes no item of
+  the target out of effect.
+- **`replace` holds only for an earlier item.** The item replaces the
+  one named only if that one was written before it
+  (`prov:generatedAtTime`): the model sees no dates, and the item
+  moved may be the outdated one. One that names the other item in
+  `supersedes` already, from before it waited, replaces it whatever the
+  dates say (`replaced`; for a later item the line says `another item`).
+- **An event on another day is another event.** An episodic item is not
+  compared with one that happened on another day (`occurredAt`, else
+  the time of writing, in UTC): both dates are stored, so recurring
+  events in the same words are told apart here, unlike in `remember`
+  (ADR-0074).
+
+An item that replaces others already keeps them: `supersedes` then
+names them and the new one (the **proposed** ADR-0084). One that waits
+and goes to another topic drops the items it names in the topic it
+waited for: they are in effect until the owner confirms the
+replacement (ADR-0016), and filing the item elsewhere confirms nothing.
+The result then carries `replacement-dropped`.
+
+The model can take minutes to answer. The topic list is read again
+after it, and the list of shared topics and the privacy preferences
+only then, so that a rename or a sharing that began meanwhile counts.
+The own items are read again too. If the item is gone, was changed or
+is no longer in effect, nothing is moved (`write-incomplete`), so that
+an item the owner deleted, declined, withdrew or edited meanwhile does
+not come back. If that holds for the item the model named, its answer
+counts as `add`; if the items cannot be read again, too, with
+`check-skipped`.
+A call the client cancels meanwhile is still carried out, as for
+`remember`.
+
+| Decision | What is done | `outcome` | `existing` | Line of the text rendering |
+|---|---|---|---|---|
+| `nothing` | Nothing is written; `topic` and `state` say where the item still lies | `unchanged` | The item that holds the fact | Instead of the first sentence: `Nothing was moved, the item stays in work: the target holds the same already: "...".`, for a waiting item `stays held back for work`; if the item named only waits, `the same is held back for the target already, waiting for your confirmation in the owner tool: "...".` |
+| `replace` | Moved with the other item, which stays, added to `supersedes`; while the item waits, it replaces nothing (ADR-0016) | `replaced` | The item replaced | `It replaces an earlier item: "...".`, while it waits `Once confirmed, it replaces an earlier item: "...".` |
+| `replace` of an item that was not written earlier and is not named already, or of a waiting item by one that waits as well (ADR-0074) | Moved; both items stay | `moved` | The other item | `There is already a similar item for that topic, and both stay: "...". Tell the user, who can withdraw the one that is out of date in the owner tool.`, for a later item `a similar, newer item` |
+| `add`, or a `replace` or `nothing` that the memory types or the days forbid | Moved | `moved` | `null` | None |
+
+`existing.state` is the state of the other item: one that is `waiting`
+is not in the topic yet, and never will be if the owner declines it.
+`existing.newer` is `true` when it was written after the item moved. An item that lies in the target already is `unchanged`
+with `existing` `null`. The line is left out for an item declined
+while the question was open; for one the owner deleted, withdrew,
+edited or moved to another topic meanwhile, the result is `moved` with
+`existing` `null`, since it does not, or may no longer, replace the
+other one.
 
 ## Tool descriptions
 
@@ -1392,7 +1460,7 @@ same bound ("The check before a write", #137).
 | `item-is-rule` | `promote`: the item is a confirmed rule; only the owner moves it (`kp item move`) | Unchanged |
 | `item-parked` | `promote`: the item lies in `/memory/private/` without `confirmation`, put there by the owner; only the owner moves it (`kp item move`) | Unchanged |
 | `invalid-input` | The input does not match the `inputSchema` | Nothing done |
-| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, or came without an ETag, in which three cases nothing was moved; the message names the items (ADR-0016: two copies, never none), and after the answers to the question also the other facts and their state ("The confirmation question") | As far as it got |
+| `write-incomplete` | A move or write stopped half-way, or (`promote`) the item already lies at two addresses, lies under the old name of a pending rename, came without an ETag, or was changed, deleted or put out of effect meanwhile, in which four cases nothing was moved; the message names the items (ADR-0016: two copies, never none), and after the answers to the question also the other facts and their state ("The confirmation question") | As far as it got |
 
 An answer of the classifier that cannot be parsed is not an error: the
 item is held back (ADR-0013). A Pod of another owner that cannot be
@@ -1920,9 +1988,20 @@ recall(query: "how do we merge", topics: ["work"])
   pull request of task 5.3): at most 5 items per call; the query cut
   to the first 64 terms; the items written by earlier facts of the
   same call count as stored.
-- **Open point** (#242): `promote` makes no check before a write: an
-  item moved into a topic that holds the same fact already lies there
-  twice. Not in the scope of task 5.3 (#116), which names `remember`.
+- **Confirmed by Amelia** (2026-12-23, #242): in `promote`, the check
+  leaves out the item itself; a later item of the target is not
+  replaced (alternative: follow the model, which sees no dates), and
+  the result names it, so that the user can withdraw the outdated one;
+  an item can replace several (ADR-0084, proposed; alternative: it
+  keeps the one it replaces and the user is told of the other).
+- **Assumption** (agent, for Lukas and Amelia to confirm in the review
+  of the pull request of #242): an item that is not in effect is moved
+  without the check; a waiting item that goes to another topic drops
+  what it would have replaced in the old one (alternative: keep it, so
+  that the replacement takes effect without a confirmation); events on
+  different days are never the same (alternative: name it as a limit,
+  as for `remember`); the names `outcome` and `existing`, and the lines
+  of the text rendering.
 
 ## Not verified
 
