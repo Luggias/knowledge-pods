@@ -303,7 +303,7 @@ export async function defaultAgentsOf(
   profile.hash = "";
   const current = await read(fetchFn, profile.href, { accept: turtleType });
   if (current.status !== "ok") return current;
-  return (parse(current.body, profile.href) ?? [])
+  const named = (parse(current.body, profile.href) ?? [])
     .filter(
       (q) =>
         q.subject.value === person &&
@@ -314,19 +314,22 @@ export async function defaultAgentsOf(
         ? q.object.value
         : JSON.stringify(q.object.value),
     );
+  // The same triple written twice names one agent.
+  return [...new Set(named)];
 }
 
 /**
  * Names the default agent in the person's profile (step 9) with an N3
  * Patch that inserts one triple and leaves every other one. The profile
  * names exactly one default agent: another one is reported, or taken
- * out in the same patch with `replace` (`kp agent replace-default`).
+ * out in the same patch if `replace` lists it (`kp agent replace-default`,
+ * which lists the agents whose credentials it deleted).
  */
 export async function nameDefaultAgent(
   fetchFn: typeof fetch,
   owner: string,
   agent: string,
-  options: { replace?: boolean } = {},
+  options: { replace?: string[] } = {},
 ): Promise<
   | { status: "named" }
   | { status: "other-default"; agent: string }
@@ -344,9 +347,10 @@ export async function nameDefaultAgent(
   // next to this one, is reported.
   const others = before.filter((value) => value !== id);
   // Only an agent's address is taken out, and written into the patch.
-  const kept = options.replace
-    ? others.find((value) => !isDefaultAgentAddress(value))
-    : others[0];
+  const kept = others.find(
+    (value) =>
+      !isDefaultAgentAddress(value) || !options.replace?.includes(value),
+  );
   if (kept !== undefined) return { status: "other-default", agent: kept };
   if (before.length === 1 && before[0] === id) return { status: "named" };
   const triples = (agents: string[]) =>

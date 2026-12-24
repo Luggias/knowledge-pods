@@ -1143,7 +1143,7 @@ content. Examples:
 | The account refuses to link the agent otherwise | `link-refused` | The server's message, without control characters | 1 |
 | The agent's credentials file cannot be written (step 7) | `credentials-file-unwritable` | Names the file and says that the new credentials were deleted again | 1 |
 | The agent cannot be entered in an ACL (step 8) | `agent-rights-failed` | Names the ACL; running the command again continues | 1 |
-| The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default`; that command itself refuses only a value that is no default agent's address, and says to take it out of the profile | 1 |
+| The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default`; that command stops with it, after the deletion, for a value that is no default agent's address, and says to take it out of the profile | 1 |
 | The new agent signs in but cannot read `memory/` (step 10) | `agent-check-failed` | Names the status; running the command again continues | 1 |
 | `kp agent replace-default`: a set of the agent's credentials could not be read or deleted | `agent-credentials-left` | Says that a set that is left may still sign in, and why it failed; no new set is created, and running the command again continues | 1 |
 | `kp agent replace-default`: the profile cannot be read, or does not name the issuer of the person's sign-in on this machine as its only one | `issuer-changed` | Says that the credentials are deleted and no new ones were created, and to check `solid:oidcIssuer` in the profile | 1 |

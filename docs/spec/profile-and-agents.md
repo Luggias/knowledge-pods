@@ -433,10 +433,7 @@ although only the secret is lost and not the address.
 
 Signed in as the person and to the account, the owner tool:
 
-1. reads the default agent the profile names, without signing in. A
-   value that is not the address of a default agent
-   (`.../knowledge-pods/agents/default#id`), the person's own WebID for
-   example, stops it before anything is asked or deleted;
+1. reads the default agent the profile names, without signing in;
 2. asks for the account login at the issuer of the person's sign-in on
    this machine (ADR-0031), not at the one the profile names now, since
    whoever holds a lost machine may have changed the profile; then
@@ -446,10 +443,14 @@ Signed in as the person and to the account, the owner tool:
    that agent's sets in this account as well. This needs only the
    account, so it also works when the Pod no longer accepts the person's
    sign-in. If the profile cannot be read, or does not name the issuer
-   of the sign-in as its only one, it stops here (`issuer-changed`);
+   of the sign-in as its only one, it stops here (`issuer-changed`). It
+   also stops here if the profile names a default agent whose value is no
+   such address (`.../knowledge-pods/agents/default#id`), the person's
+   own WebID for example; no credentials are looked up for that value;
 3. checks that `<kp>agents/` exists and goes through steps 3 to 10 of
    "Creating an agent", with a new set for this machine. In step 9 the
-   profile names this agent in place of another one, in one patch.
+   profile names this agent in place of another one, in one patch, but
+   only of one whose credentials step 2 deleted.
 
 **Assumption** (agent, for Amelia to confirm in the PR): the credentials
 are deleted before new ones are made, so that a run that stops never
@@ -493,6 +494,17 @@ own.
   added issuer among it, agent documents and ACLs. A browser on that
   machine that is signed in to the account can create new sets until
   that session ends (14 days on CSS 7.3.0, longer with "remember login").
+- Whoever holds the person's sign-in can also link the agent's WebID to
+  an account of their own, by writing a registration token into the agent
+  document, and create credentials there (read from the code of CSS
+  7.3.0, compare spike 8). The command does not see them, and they stay
+  in effect, since the agent keeps its address.
+  **Open point:** the remedy for that case, for example a new address for
+  the agent (#162).
+- The command needs the person's sign-in on this machine to know the
+  account's server. If the person has none, and a changed profile keeps
+  `kp owner login` from making one, the person deletes the credentials on
+  the account page.
 - A set made after the owner tool last looked at the account's sets, by a
   command running on another machine at the same time, stays.
 - A subscription to notifications, where the Solid server offers them,

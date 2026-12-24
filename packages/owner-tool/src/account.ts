@@ -465,7 +465,8 @@ export async function deleteClientCredentials(
 
 /**
  * Deletes every set of client credentials of an agent, on whichever
- * machine it was made (specification 1.3, "Removing an agent"; #162).
+ * machine it was made (specification 1.3, "Deleting an agent's
+ * credentials"; #162).
  * The sets are chosen by the WebID the server names for each, not by
  * their name: the default agents of two Pods of one account share the
  * name. A set that fails does not stop the others, since each one left

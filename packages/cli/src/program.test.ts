@@ -1178,11 +1178,12 @@ test.each([
     `"${base}x/knowledge-pods/agents/default#id"`,
   ],
 ])(
-  "kp agent replace-default refuses %s as the default agent in the profile before anything is asked or deleted",
+  "kp agent replace-default with %s as another default agent in the profile deletes only the agent's credentials, then stops",
   async (_, value) => {
+    const pod = await newPod();
     const h = harness({
-      config: { webid: member.webId, pod: await newPod() },
-      answers: [email, password],
+      config: { webid: member.webId, pod },
+      answers: Array.from({ length: 3 }, () => [email, password]).flat(),
     });
     await run(["owner", "login"], h.deps);
     await run(["init"], h.deps);
@@ -1198,17 +1199,18 @@ _:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defau
       expect(response.ok).toBe(true);
       await person.close();
     };
-    await patch("inserts");
     try {
-      const asked = h.asked.length;
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+      await patch("inserts");
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "default-agent-exists" },
       });
-      expect(h.asked.length).toBe(asked);
+      expect(await agentSetsOf(machineOf(h))).toEqual([]);
       expect(await setsOf(machineOf(h))).toEqual([stored(h).id]);
     } finally {
       await patch("deletes");
+      await forgetDefaultAgent(`${pod}knowledge-pods/agents/default#id`);
       await revoke(stored(h));
     }
   },
@@ -1268,6 +1270,65 @@ test.each([
     }
   },
 );
+
+test("kp agent replace-default never takes an agent out of the profile whose credentials it did not delete", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const other = `${base}member/elsewhere/knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const person = await asMember();
+  await nameDefaultAgent(person.fetch, member.webId, other);
+  await person.close();
+  // The first read of the profile fails, the later ones do not.
+  const profile = member.webId.replace(/#.*$/, "");
+  let failed = false;
+  h.deps.fetch = (input, init) => {
+    if (input !== profile || failed) return fetch(input, init);
+    failed = true;
+    return Promise.resolve(new Response(null, { status: 500 }));
+  };
+  try {
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+    expect(failed).toBe(true);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "default-agent-exists" },
+    });
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([other]);
+
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    await forgetDefaultAgent(other);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("a profile that names the default agent twice names one", async () => {
+  const agent = "https://pod.example/knowledge-pods/agents/default#id";
+  const owner = "https://pod.example/profile/card#me";
+  const triple = `<${owner}> <${kpNs}defaultAgent> <${agent}>.`;
+  const methods: string[] = [];
+  const twice: typeof fetch = (_, init) => {
+    methods.push(init?.method ?? "GET");
+    return Promise.resolve(
+      new Response(`${triple}\n${triple}`, {
+        headers: { "content-type": "text/turtle" },
+      }),
+    );
+  };
+  expect(await nameDefaultAgent(twice, owner, agent)).toEqual({
+    status: "named",
+  });
+  expect(methods).not.toContain("PATCH");
+});
 
 test("kp agent replace-default deletes the credentials also when the person can no longer sign in to the Pod", async () => {
   const pod = await newPod();
