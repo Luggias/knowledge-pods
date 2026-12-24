@@ -194,6 +194,41 @@ test("a set that cannot be deleted is reported, and the others are deleted all t
   await accountLogout(fetch, account);
 });
 
+test("a set that cannot be read, or names no WebID, is reported, and one gone meanwhile is not (#162)", async () => {
+  const account = await signedInAccount();
+  const agent = agentInPod();
+  const made = await createdFor(
+    account,
+    agentCredentialsName("default", crypto.randomUUID()),
+    agent,
+  );
+  const answering =
+    (response: () => Response): typeof fetch =>
+    (input, init) =>
+      input === made.resource
+        ? Promise.resolve(response())
+        : fetch(input, init);
+  const run = (response: () => Response) =>
+    deleteAgentCredentials(answering(response), account, agent);
+
+  expect(await run(() => new Response(null, { status: 500 }))).toEqual({
+    status: "failed",
+    httpStatus: 500,
+    deleted: [],
+  });
+  expect(await run(() => Response.json({ id: made.id }))).toEqual({
+    status: "failed",
+    httpStatus: 200,
+    deleted: [],
+  });
+  expect(await run(() => new Response(null, { status: 404 }))).toEqual({
+    status: "ok",
+    deleted: [],
+  });
+  await deleteClientCredentials(fetch, account, made.resource);
+  await accountLogout(fetch, account);
+});
+
 test("an account interface that names an address on another server is refused", async () => {
   // The password and the account token must never leave the issuer.
   const sent: string[] = [];

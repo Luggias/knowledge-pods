@@ -38,6 +38,19 @@ export function agentWebId(kp: string, segment: string): string {
   return `${appFolder(kp)}agents/${segment}#id`;
 }
 
+/**
+ * Whether a value names a default agent as this project makes them
+ * (specification 1.3, "Addresses"), in whichever Pod. The profile may
+ * hold anything there, also the person's own WebID.
+ */
+export function isDefaultAgentAddress(value: string): boolean {
+  return (
+    URL.canParse(value) &&
+    !notInIri.test(value) &&
+    /^https?:\/\/[^?#]+\/knowledge-pods\/agents\/default#id$/.test(value)
+  );
+}
+
 function turtle(quads: Quad[], base: string, prefixes: (keyof typeof ns)[]) {
   const writer = new Writer({
     baseIRI: base,
@@ -277,7 +290,10 @@ export async function enterAgent(
   return { status: "entered" };
 }
 
-/** The default agents the person's profile names. */
+/**
+ * The default agents the person's profile names. A value that is no
+ * address comes in quotes, so that it is never taken for one.
+ */
 export async function defaultAgentsOf(
   fetchFn: typeof fetch,
   owner: string,
@@ -293,7 +309,11 @@ export async function defaultAgentsOf(
         q.subject.value === person &&
         q.predicate.value === `${ns.kp}defaultAgent`,
     )
-    .map((q) => q.object.value);
+    .map((q) =>
+      q.object.termType === "NamedNode"
+        ? q.object.value
+        : JSON.stringify(q.object.value),
+    );
 }
 
 /**
@@ -323,9 +343,9 @@ export async function nameDefaultAgent(
   // Exactly one default agent (specification 1.3): another one, also
   // next to this one, is reported.
   const others = before.filter((value) => value !== id);
-  // A value that is no address cannot be written into the patch.
+  // Only an agent's address is taken out, and written into the patch.
   const kept = options.replace
-    ? others.find((value) => !URL.canParse(value) || notInIri.test(value))
+    ? others.find((value) => !isDefaultAgentAddress(value))
     : others[0];
   if (kept !== undefined) return { status: "other-default", agent: kept };
   if (before.length === 1 && before[0] === id) return { status: "named" };
