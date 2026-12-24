@@ -1214,52 +1214,87 @@ _:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defau
   },
 );
 
-test("kp agent replace-default asks for the password at the server of the sign-in, not at one the profile names now, and the next run goes on", async () => {
+test.each([
+  ["another issuer", ["https://evil.example/"]],
+  ["a second issuer", [base, "https://evil.example/"]],
+])(
+  "kp agent replace-default with %s in the profile asks for the password at the server of the sign-in, and the next run goes on",
+  async (_, issuers) => {
+    const pod = await newPod();
+    const agent = `${pod}knowledge-pods/agents/default#id`;
+    const h = harness({
+      config: { webid: member.webId, pod },
+      answers: Array.from({ length: 4 }, () => [email, password]).flat(),
+    });
+    await run(["owner", "login"], h.deps);
+    await run(["init"], h.deps);
+    try {
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+      const profile = member.webId.replace(/#.*$/, "");
+      const sent: string[] = [];
+      h.deps.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        sent.push(url);
+        return url === profile
+          ? Promise.resolve(
+              new Response(
+                `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> ${issuers.map((i) => `<${i}>`).join(", ")}.`,
+                { headers: { "content-type": "text/turtle" } },
+              ),
+            )
+          : fetch(input, init);
+      };
+
+      expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+      expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+        error: { code: "issuer-changed" },
+      });
+      expect(h.asked.join()).not.toContain("evil.example");
+      expect(sent.join()).not.toContain("evil.example");
+      expect(await agentSetsOf(machineOf(h))).toEqual([]);
+
+      // Stopped between deleting and creating: the next run completes it.
+      h.deps.fetch = fetch;
+      expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+      expect(await agentSetsOf(machineOf(h))).toEqual([
+        h.agentFiles.get(agentFile)?.id,
+      ]);
+    } finally {
+      await forgetDefaultAgent(agent);
+      const credentials = h.agentFiles.get(agentFile);
+      if (credentials !== undefined) await revoke(credentials);
+      await revoke(stored(h));
+    }
+  },
+);
+
+test("kp agent replace-default deletes the credentials also when the person can no longer sign in to the Pod", async () => {
   const pod = await newPod();
   const agent = `${pod}knowledge-pods/agents/default#id`;
   const h = harness({
     config: { webid: member.webId, pod },
-    answers: Array.from({ length: 4 }, () => [email, password]).flat(),
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
   });
   await run(["owner", "login"], h.deps);
   await run(["init"], h.deps);
+  const owner = stored(h);
   try {
     expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
-    const profile = member.webId.replace(/#.*$/, "");
-    const sent: string[] = [];
-    h.deps.fetch = (input, init) => {
-      const url = input instanceof Request ? input.url : input.toString();
-      sent.push(url);
-      return url === profile
-        ? Promise.resolve(
-            new Response(
-              `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> <https://evil.example/>.`,
-              { headers: { "content-type": "text/turtle" } },
-            ),
-          )
-        : fetch(input, init);
-    };
+    h.keychain.set(
+      member.webId,
+      JSON.stringify({ ...owner, secret: "refused" }),
+    );
 
     expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
 
     expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
-      error: { code: "issuer-changed" },
+      error: { code: "credentials-invalid" },
     });
-    expect(h.asked.join()).not.toContain("evil.example");
-    expect(sent.join()).not.toContain("evil.example");
     expect(await agentSetsOf(machineOf(h))).toEqual([]);
-
-    // Stopped between deleting and creating: the next run completes it.
-    h.deps.fetch = fetch;
-    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
-    expect(await agentSetsOf(machineOf(h))).toEqual([
-      h.agentFiles.get(agentFile)?.id,
-    ]);
   } finally {
     await forgetDefaultAgent(agent);
-    const credentials = h.agentFiles.get(agentFile);
-    if (credentials !== undefined) await revoke(credentials);
-    await revoke(stored(h));
+    await revoke(owner);
   }
 });
 

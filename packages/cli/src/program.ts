@@ -525,6 +525,21 @@ async function addDefaultAgent(
     }
   }
 
+  // Before any request signed in as the person: whoever holds a lost
+  // machine may have changed the profile so that the Pod refuses the
+  // person, and the account needs no Pod. A profile that cannot be read
+  // is reported below, once the agent's own credentials are gone.
+  if (replace) {
+    const named = await defaultAgentsOf(deps.fetch, webId);
+    deletedCredentials = await deleteEveryCredential(
+      deps,
+      accounts,
+      webId,
+      agent,
+      Array.isArray(named) ? named.filter((value) => value !== agent) : [],
+    );
+  }
+
   const person = await signInAsOwner(deps.keychain, webId);
   try {
     // Step 2: agents/ and its ACL come from kp init.
@@ -551,17 +566,8 @@ async function addDefaultAgent(
         "profile-unreadable",
         `The profile of ${webId} could not be read (${named.status}).`,
       );
-    const others = named.filter((value) => value !== agent);
-    const other = others[0];
-    if (replace)
-      deletedCredentials = await deleteEveryCredential(
-        deps,
-        accounts,
-        webId,
-        agent,
-        others,
-      );
-    else if (other !== undefined)
+    const other = named.find((value) => value !== agent);
+    if (!replace && other !== undefined)
       throw new CommandError(
         "default-agent-exists",
         `Your profile names another default agent, ${printable(other)}; replace it with kp agent replace-default.`,
@@ -653,7 +659,10 @@ async function deleteEveryCredential(
   // to have the password sent to a server of their own.
   const issuer = (await readOwner(deps.keychain, owner))?.issuer;
   if (issuer === undefined)
-    throw new CommandError("not-signed-in", "Not signed in as the owner.");
+    throw new CommandError(
+      "not-signed-in",
+      "Not signed in as the owner. Run `kp owner login`.",
+    );
   // Said before the password is asked, while the person can still stop.
   for (const other of others)
     deps.err(
@@ -670,7 +679,7 @@ async function deleteEveryCredential(
     else
       deps.err(
         found === 0
-          ? `This account holds no credentials of ${printable(webId)}; any made in another account still sign in.`
+          ? `This account holds no credentials of ${printable(webId)} (an earlier run may have deleted them); any made in another account still sign in.`
           : `Deleted ${found} ${found === 1 ? "set" : "sets"} of credentials of ${printable(webId)}, of every machine; a sign-in made with them before ends within ten minutes.`,
       );
   }
@@ -682,10 +691,11 @@ async function deleteEveryCredential(
   deps.err(
     "On each other machine you still use, run kp agent add --default. A lost machine may also hold your own sign-in, which controls the whole Pod: delete it on your account page, then check your profile and who reads your topics.",
   );
-  if ((await issuerOf(deps, owner)) !== issuer)
+  const now = await readIssuer(deps.fetch, owner);
+  if (now.status !== "ok" || now.issuer !== issuer)
     throw new CommandError(
       "issuer-changed",
-      `The credentials are deleted, but your profile now names another issuer than your sign-in on this machine (${issuerOrigin(issuer)}), so no new ones were created. Check solid:oidcIssuer in your profile; if you changed it yourself, run kp owner login. Then run the command again.`,
+      `The credentials are deleted, but your profile cannot be read or does not name the issuer of your sign-in on this machine (${issuerOrigin(issuer)}) as its only one, so no new ones were created. Check solid:oidcIssuer in your profile; if you changed it yourself, run kp owner login. Then run the command again.`,
     );
   return count;
 }

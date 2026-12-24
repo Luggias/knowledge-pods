@@ -1146,7 +1146,7 @@ content. Examples:
 | The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default`; that command itself refuses only a value that is no default agent's address, and says to take it out of the profile | 1 |
 | The new agent signs in but cannot read `memory/` (step 10) | `agent-check-failed` | Names the status; running the command again continues | 1 |
 | `kp agent replace-default`: a set of the agent's credentials could not be read or deleted | `agent-credentials-left` | Says that a set that is left may still sign in, and why it failed; no new set is created, and running the command again continues | 1 |
-| `kp agent replace-default`: the profile names another issuer than the person's sign-in on this machine | `issuer-changed` | Says that the credentials are deleted and no new ones were created, and to check `solid:oidcIssuer` in the profile | 1 |
+| `kp agent replace-default`: the profile cannot be read, or does not name the issuer of the person's sign-in on this machine as its only one | `issuer-changed` | Says that the credentials are deleted and no new ones were created, and to check `solid:oidcIssuer` in the profile | 1 |
 | Another step of creating the agent failed | `agent-failed` | Names the step and why | 1 |
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |

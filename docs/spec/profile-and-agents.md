@@ -416,9 +416,10 @@ one's WebID (`GET` on its address) and deletes (`DELETE`) every set of
 the agent's WebID (#162). The name does not choose them: the default
 agents of two Pods of one account have the same one. A set made by hand
 for the agent's WebID is deleted too. The person's own sets carry the
-person's WebID and stay. A set that cannot be read or deleted does not
-stop the others; the command then stops with `agent-credentials-left`,
-and the next run deletes what is left.
+person's WebID and stay. It then looks again, until none of the agent's
+is listed (at most three times). A set that cannot be read or deleted
+does not stop the others; the command then stops with
+`agent-credentials-left`, and the next run deletes what is left.
 
 ## Replacing the default agent
 
@@ -432,8 +433,8 @@ although only the secret is lost and not the address.
 
 Signed in as the person and to the account, the owner tool:
 
-1. checks that `<kp>agents/` exists and reads the default agent the
-   profile names. A value that is not the address of a default agent
+1. reads the default agent the profile names, without signing in. A
+   value that is not the address of a default agent
    (`.../knowledge-pods/agents/default#id`), the person's own WebID for
    example, stops it before anything is asked or deleted;
 2. asks for the account login at the issuer of the person's sign-in on
@@ -442,19 +443,22 @@ Signed in as the person and to the account, the owner tool:
    deletes every set of credentials of the default agent (above). If the
    profile names another default agent, for example after the start value
    `pod` changed, it says so before it asks for the password and deletes
-   that agent's sets in this account as well. If the profile names
-   another issuer than the sign-in, it stops here (`issuer-changed`);
-3. goes through steps 3 to 10 of "Creating an agent", with a new set for
-   this machine. In step 9 the profile names this agent in place of
-   another one, in one patch.
+   that agent's sets in this account as well. This needs only the
+   account, so it also works when the Pod no longer accepts the person's
+   sign-in. If the profile cannot be read, or does not name the issuer
+   of the sign-in as its only one, it stops here (`issuer-changed`);
+3. checks that `<kp>agents/` exists and goes through steps 3 to 10 of
+   "Creating an agent", with a new set for this machine. In step 9 the
+   profile names this agent in place of another one, in one patch.
 
 **Assumption** (agent, for Amelia to confirm in the PR): the credentials
 are deleted before new ones are made, so that a run that stops never
 leaves the lost machine's in effect; and another default agent the
 profile names loses its credentials too, also when its Pod is still in
 use. A run that stops after step 2 leaves the person without a working
-agent until the command runs again. On every other machine still in use the person runs
-`kp agent add --default`, which gives it a set of its own.
+agent until the command runs again. On every other machine still in use
+the person runs `kp agent add --default`, which gives it a set of its
+own.
 
 ## Errors
 
@@ -489,7 +493,7 @@ agent until the command runs again. On every other machine still in use the pers
   added issuer among it, agent documents and ACLs. A browser on that
   machine that is signed in to the account can create new sets until
   that session ends (14 days on CSS 7.3.0, longer with "remember login").
-- A set made after the owner tool listed the account's sets, by a
+- A set made after the owner tool last looked at the account's sets, by a
   command running on another machine at the same time, stays.
 - A subscription to notifications, where the Solid server offers them,
   is checked only when it is made (read from the code of CSS 7.3.0): one

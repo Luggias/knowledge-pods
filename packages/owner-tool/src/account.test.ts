@@ -221,11 +221,22 @@ test("a set that cannot be read, or names no WebID, is reported, and one gone me
     httpStatus: 200,
     deleted: [],
   });
+  // Listed, but always 404: nothing shows that it is gone.
   expect(await run(() => new Response(null, { status: 404 }))).toEqual({
+    status: "failed",
+    httpStatus: 404,
+    deleted: [],
+  });
+  // Deleted by someone else between the list and the look at it.
+  const meanwhile: typeof fetch = async (input, init) => {
+    if (input === made.resource)
+      await deleteClientCredentials(fetch, account, made.resource);
+    return fetch(input, init);
+  };
+  expect(await deleteAgentCredentials(meanwhile, account, agent)).toEqual({
     status: "ok",
     deleted: [],
   });
-  await deleteClientCredentials(fetch, account, made.resource);
   await accountLogout(fetch, account);
 });
 
