@@ -388,7 +388,8 @@ Node-only package `signin` that `memory-server` and `cli` depend on
 
 The owner tool, signed in as the person and to the account:
 
-1. deletes the client credentials: `DELETE` on `resource`;
+1. deletes every set of client credentials of the agent, on whichever
+   machine it was made ("Deleting an agent's credentials" below);
 2. removes the agent from the ACLs of the person's own Pod
    (specification 1.2), and, for a role agent, from every role view;
 3. unlinks the WebID from the account: `DELETE` on the link's
@@ -401,16 +402,64 @@ Grants that other owners made to the agent stay until those owners
 remove them (ADR-0007, Limits); their owner tool reports the agent as
 gone, since its document no longer exists (ADR-0009).
 
-The default agent cannot be removed, only replaced (ADR-0005): a new
-default agent is created first, the profile is changed to name it,
-then the old one is removed.
+`kp agent remove` is not built yet (#162 stays open for it): it removes
+a role agent, and role agents come after the prototype. The default agent cannot be removed,
+only replaced (below), since every user has exactly one (ADR-0005).
 
-**Open point:** an agent has one set of client credentials per machine
-(step 6), but step 1 above deletes only the set of this machine's
-credentials file; the sets of other machines stay valid, and so do sets
-left when a machine's configuration is lost. Removing and replacing an
-agent therefore have to delete every set named for it, on every
-machine, when they are built (#162).
+### Deleting an agent's credentials
+
+An agent has one set of client credentials per machine ("Creating an
+agent", step 6), and a set stays valid until it is deleted, also when
+the machine is lost. The owner tool therefore lists all sets of the
+account (`GET` on `controls.account.clientCredentials`), reads each
+one's WebID (`GET` on its address) and deletes (`DELETE`) every set of
+the agent's WebID (#162). The name does not choose them: the default
+agents of two Pods of one account have the same one. A set made by hand
+for the agent's WebID is deleted too. The person's own sets carry the
+person's WebID and stay. It then looks again, until none of the agent's
+is listed (at most three times). A set that cannot be read or deleted
+does not stop the others; the command then stops with
+`agent-credentials-left`, and the next run deletes what is left.
+
+## Replacing the default agent
+
+`kp agent replace-default` is for a machine that was lost, sold or
+broken into. The default agent keeps its address `<kp>agents/default#id`
+and gets new credentials: what others shared with it stays shared, and
+nobody has to confirm a new agent. Decided by Amelia on 2026-12-24
+(#162); the alternative, a new agent under a new address, would have
+made every owner who shares with the person confirm it (ADR-0009),
+although only the secret is lost and not the address.
+
+Signed in as the person and to the account, the owner tool:
+
+1. reads the default agent the profile names, without signing in;
+2. asks for the account login at the issuer of the person's sign-in on
+   this machine (ADR-0031), not at the one the profile names now, since
+   whoever holds a lost machine may have changed the profile; then
+   deletes every set of credentials of the default agent (above). If the
+   profile names another default agent, for example after the start value
+   `pod` changed, it says so before it asks for the password and deletes
+   that agent's sets in this account as well. This needs only the
+   account, so it also works when the Pod no longer accepts the person's
+   sign-in. If the profile cannot be read, or does not name the issuer
+   of the sign-in as its only one, it stops here (`issuer-changed`). It
+   also stops here if the profile names a default agent whose value is no
+   such address (`.../knowledge-pods/agents/default#id`), the person's
+   own WebID for example; no credentials are looked up for that value;
+3. checks that `<kp>agents/` exists and goes through steps 3 to 10 of
+   "Creating an agent", with a new set for this machine. In step 9 the
+   profile names this agent in place of another one, in one patch, but
+   only of one whose credentials step 2 deleted.
+
+**Assumption** (agent, for Amelia to confirm in the PR): the credentials
+are deleted before new ones are made, so that a run that stops never
+leaves the lost machine's in effect; and another default agent the
+profile names loses its credentials too, also when its Pod is still in
+use. A run that stops after step 2 leaves the person without a working
+agent until the command runs again. On every other machine still in use
+the person runs `kp agent add --default`, which gives it a set of its
+own.
 
 ## Errors
 
@@ -438,6 +487,34 @@ machine, when they are built (#162).
   access token issued before stays valid until it expires, up to 600
   seconds on CSS 7.3.0 (spike 7). Ending an agent's access therefore
   takes effect within ten minutes, not at once (ADR-0008).
+- Replacing the default agent does not end the person's own sign-in on
+  a lost machine (ADR-0031), which holds full control of the Pod. The
+  person deletes that set on the account page; the command says so. What
+  was changed with it stays until the person undoes it: the profile, an
+  added issuer among it, agent documents and ACLs. A browser on that
+  machine that is signed in to the account can create new sets until
+  that session ends (14 days on CSS 7.3.0, longer with "remember login").
+- Whoever holds the person's sign-in can also link the agent's WebID to
+  an account of their own, by writing a registration token into the agent
+  document, and create credentials there (read from the code of CSS
+  7.3.0, compare spike 8). The command does not see them, and they stay
+  in effect, since the agent keeps its address.
+  **Open point:** the remedy for that case, for example a new address for
+  the agent (#162).
+- The command needs the person's sign-in on this machine to know the
+  account's server. If the person has none, and a changed profile keeps
+  `kp owner login` from making one, the person deletes the credentials on
+  the account page.
+- A set made after the owner tool last looked at the account's sets, by a
+  command running on another machine at the same time, stays.
+- A subscription to notifications, where the Solid server offers them,
+  is checked only when it is made (read from the code of CSS 7.3.0): one
+  made with an agent's credentials can go on for up to 14 days after
+  they are deleted, and tells which items change and when, not what they
+  say.
+- When the profile named another default agent, its sets in another
+  account, its document and an entry made for it by hand in an ACL of
+  this Pod stay; `kp agent add` enters only `<kp>agents/default#id`.
 - The account steps (link, client credentials) are an interface of
   CSS, not of Solid; on another Solid server this procedure does not
   apply (ADR-0008, ADR-0021).

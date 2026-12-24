@@ -38,6 +38,19 @@ export function agentWebId(kp: string, segment: string): string {
   return `${appFolder(kp)}agents/${segment}#id`;
 }
 
+/**
+ * Whether a value names a default agent as this project makes them
+ * (specification 1.3, "Addresses"), in whichever Pod. The profile may
+ * hold anything there, also the person's own WebID.
+ */
+export function isDefaultAgentAddress(value: string): boolean {
+  return (
+    URL.canParse(value) &&
+    !notInIri.test(value) &&
+    /^https?:\/\/[^?#]+\/knowledge-pods\/agents\/default#id$/.test(value)
+  );
+}
+
 function turtle(quads: Quad[], base: string, prefixes: (keyof typeof ns)[]) {
   const writer = new Writer({
     baseIRI: base,
@@ -277,7 +290,10 @@ export async function enterAgent(
   return { status: "entered" };
 }
 
-/** The default agents the person's profile names. */
+/**
+ * The default agents the person's profile names. A value that is no
+ * address comes in quotes, so that it is never taken for one.
+ */
 export async function defaultAgentsOf(
   fetchFn: typeof fetch,
   owner: string,
@@ -287,24 +303,33 @@ export async function defaultAgentsOf(
   profile.hash = "";
   const current = await read(fetchFn, profile.href, { accept: turtleType });
   if (current.status !== "ok") return current;
-  return (parse(current.body, profile.href) ?? [])
+  const named = (parse(current.body, profile.href) ?? [])
     .filter(
       (q) =>
         q.subject.value === person &&
         q.predicate.value === `${ns.kp}defaultAgent`,
     )
-    .map((q) => q.object.value);
+    .map((q) =>
+      q.object.termType === "NamedNode"
+        ? q.object.value
+        : JSON.stringify(q.object.value),
+    );
+  // The same triple written twice names one agent.
+  return [...new Set(named)];
 }
 
 /**
  * Names the default agent in the person's profile (step 9) with an N3
  * Patch that inserts one triple and leaves every other one. The profile
- * names exactly one default agent: another one is reported.
+ * names exactly one default agent: another one is reported, or taken
+ * out in the same patch if `replace` lists it (`kp agent replace-default`,
+ * which lists the agents whose credentials it deleted).
  */
 export async function nameDefaultAgent(
   fetchFn: typeof fetch,
   owner: string,
   agent: string,
+  options: { replace?: string[] } = {},
 ): Promise<
   | { status: "named" }
   | { status: "other-default"; agent: string }
@@ -320,16 +345,27 @@ export async function nameDefaultAgent(
   if (!Array.isArray(before)) return before;
   // Exactly one default agent (specification 1.3): another one, also
   // next to this one, is reported.
-  const other = before.find((value) => value !== id);
-  if (other !== undefined) return { status: "other-default", agent: other };
-  if (before.includes(id)) return { status: "named" };
+  const others = before.filter((value) => value !== id);
+  // Only an agent's address is taken out, and written into the patch.
+  const kept = others.find(
+    (value) =>
+      !isDefaultAgentAddress(value) || !options.replace?.includes(value),
+  );
+  if (kept !== undefined) return { status: "other-default", agent: kept };
+  if (before.length === 1 && before[0] === id) return { status: "named" };
+  const triples = (agents: string[]) =>
+    agents.map((a) => `<${person}> <${ns.kp}defaultAgent> <${a}>.`).join(" ");
+  const clauses = [
+    ...(others.length > 0 ? [`solid:deletes { ${triples(others)} }`] : []),
+    ...(before.includes(id) ? [] : [`solid:inserts { ${triples([id])} }`]),
+  ];
   let response: Response;
   try {
     response = await fetchFn(profile.href, {
       method: "PATCH",
       redirect: "manual",
       headers: { "content-type": "text/n3" },
-      body: `@prefix solid: <${ns.solid}>.\n_:patch a solid:InsertDeletePatch;\n  solid:inserts { <${person}> <${ns.kp}defaultAgent> <${id}>. }.\n`,
+      body: `@prefix solid: <${ns.solid}>.\n_:patch a solid:InsertDeletePatch;\n  ${clauses.join(";\n  ")}.\n`,
     });
   } catch {
     return { status: "unreachable" };

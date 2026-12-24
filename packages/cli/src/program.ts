@@ -20,6 +20,7 @@ import {
   agentWebId,
   createClientCredentials,
   defaultAgentsOf,
+  deleteAgentCredentials,
   enterAgent,
   isAgentSetOfMachine,
   linkWebId,
@@ -29,6 +30,7 @@ import {
   isOfMachine,
   listClientCredentials,
   ownerCredentialsName,
+  isDefaultAgentAddress,
   issuerOrigin,
   printable,
   readIssuer,
@@ -492,10 +494,15 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
 // task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
 // signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
 // run, so that a run after a stop goes on where it stopped.
+//
+// With `replace` it is `kp agent replace-default` ("Replacing the
+// default agent"; #162): the agent keeps its address, and every set of
+// its credentials, on every machine, is deleted before a new one is made.
 async function addDefaultAgent(
   deps: Deps,
   accounts: AccountSession,
-): Promise<{ webId: string; created: boolean }> {
+  replace = false,
+): Promise<{ webId: string; created: boolean; deletedCredentials: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
@@ -504,7 +511,8 @@ async function addDefaultAgent(
 
   const existing = deps.readCredentials(path);
   let working = false;
-  if (existing !== null && existing.webId === agent) {
+  let deletedCredentials = 0;
+  if (!replace && existing !== null && existing.webId === agent) {
     try {
       const session = await deps.signInAgent(path);
       try {
@@ -515,6 +523,24 @@ async function addDefaultAgent(
     } catch {
       // Not working: created again below.
     }
+  }
+
+  // Before any request signed in as the person: whoever holds a lost
+  // machine may have changed the profile so that the Pod refuses the
+  // person, and the account needs no Pod. A profile that cannot be read
+  // is reported below, once the agent's own credentials are gone.
+  let replaced: string[] = [];
+  if (replace) {
+    const named = await defaultAgentsOf(deps.fetch, webId);
+    if (Array.isArray(named))
+      replaced = named.filter((value) => value !== agent);
+    deletedCredentials = await deleteEveryCredential(
+      deps,
+      accounts,
+      webId,
+      agent,
+      replaced,
+    );
   }
 
   const person = await signInAsOwner(deps.keychain, webId);
@@ -543,12 +569,11 @@ async function addDefaultAgent(
         "profile-unreadable",
         `The profile of ${webId} could not be read (${named.status}).`,
       );
-    const other = named.find((value) => value !== agent);
+    const other = named.find(
+      (value) => value !== agent && !replaced.includes(value),
+    );
     if (other !== undefined)
-      throw new CommandError(
-        "default-agent-exists",
-        `Your profile names another default agent, ${printable(other)}; replace it with kp agent replace-default.`,
-      );
+      throw new CommandError("default-agent-exists", otherAgent(other));
 
     if (!working)
       await createDefaultAgent(
@@ -572,12 +597,11 @@ async function addDefaultAgent(
           : `The agent could not be entered in ${entered.at} (${entered.status}); run the command again.`,
       );
     // Step 9.
-    const done = await nameDefaultAgent(person.fetch, webId, agent);
+    const done = await nameDefaultAgent(person.fetch, webId, agent, {
+      replace: replaced,
+    });
     if (done.status === "other-default")
-      throw new CommandError(
-        "default-agent-exists",
-        `Your profile names another default agent, ${printable(done.agent)}; replace it with kp agent replace-default.`,
-      );
+      throw new CommandError("default-agent-exists", otherAgent(done.agent));
     if (done.status !== "named")
       throw new CommandError(
         "agent-failed",
@@ -600,11 +624,83 @@ async function addDefaultAgent(
     await session.close();
   }
   deps.err(
-    working
-      ? `The default agent exists: ${agent}`
-      : `Created agent default: ${agent}`,
+    replace
+      ? `New credentials for the default agent on this machine: ${agent}`
+      : working
+        ? `The default agent exists: ${agent}`
+        : `Created agent default: ${agent}`,
   );
-  return { webId: agent, created: !working };
+  return { webId: agent, created: !working, deletedCredentials };
+}
+
+const otherAgent = (value: string) =>
+  `Your profile names another default agent, ${printable(value)}; replace it with kp agent replace-default.`;
+
+// The first half of `kp agent replace-default`: nobody signs in as the
+// agent any more, nor as another default agent the profile names. It
+// comes before the new credentials and before the profile changes, so
+// that a run after a stop still finds what is left.
+async function deleteEveryCredential(
+  deps: Deps,
+  accounts: AccountSession,
+  owner: string,
+  agent: string,
+  others: string[],
+): Promise<number> {
+  // A value that is no agent's is never looked up: the person's own WebID
+  // would delete the person's own sign-ins. It stops the command only
+  // after the deletion, or whoever wrote it there could prevent that.
+  const agents = [agent, ...others.filter(isDefaultAgentAddress)];
+  const wrong = others.find((value) => !isDefaultAgentAddress(value));
+  // The server of the sign-in on this machine, not the one the profile
+  // names now: whoever holds a lost machine may have changed the profile
+  // to have the password sent to a server of their own.
+  const issuer = (await readOwner(deps.keychain, owner))?.issuer;
+  if (issuer === undefined)
+    throw new CommandError(
+      "not-signed-in",
+      "Not signed in as the owner; nothing was deleted. Run `kp owner login`. If that fails, delete the agent's credentials on your account page.",
+    );
+  // Said before the password is asked, while the person can still stop.
+  for (const other of agents.slice(1))
+    deps.err(
+      `Your profile names another default agent, ${printable(other)}; its credentials in this account are deleted as well, and your profile will name ${agent}.`,
+    );
+  const account = await accounts.get(issuer);
+  let count = 0;
+  let failure: AccountFailure | null = null;
+  for (const webId of agents) {
+    const result = await deleteAgentCredentials(deps.fetch, account, webId);
+    const found = result.deleted.length;
+    count += found;
+    if (result.status !== "ok") failure ??= result;
+    else
+      deps.err(
+        found === 0
+          ? `This account holds no credentials of ${printable(webId)} (an earlier run may have deleted them); any made in another account still sign in.`
+          : `Deleted ${found} ${found === 1 ? "set" : "sets"} of credentials of ${printable(webId)}, of every machine; a sign-in made with them before ends within ten minutes.`,
+      );
+  }
+  if (failure !== null)
+    throw new CommandError(
+      "agent-credentials-left",
+      `Not every set of credentials in your account could be read and deleted; one that is left may still sign in as your agent. ${accountError(failure).message} Run the command again.`,
+    );
+  deps.err(
+    "On each other machine you still use, run kp agent add --default. A lost machine may also hold your own sign-in, which controls the whole Pod: delete it on your account page, then check your profile and who reads your topics.",
+  );
+  if (wrong !== undefined)
+    throw new CommandError(
+      "default-agent-exists",
+      `The credentials are deleted, but your profile names ${printable(wrong)} as your default agent, which is no agent's address, so no new ones were created. Take it out of the profile, then run the command again.`,
+    );
+  const now = await readIssuer(deps.fetch, owner);
+  if (now.status !== "ok" || now.issuer !== issuer)
+    throw new CommandError(
+      "issuer-changed",
+      `The credentials are deleted, but your profile cannot be read or does not name the issuer of your sign-in on this machine (${issuerOrigin(issuer)}) as its only one, so no new ones were created. Check solid:oidcIssuer in your profile; if you changed it yourself, run kp owner login. Then run the command again.`,
+    );
+  return count;
 }
 
 // Steps 3 to 7: the document, the link, this machine's left-over sets,
@@ -621,7 +717,7 @@ async function createDefaultAgent(
 ): Promise<void> {
   const webId = person.webId;
   // A file of another agent (after the start value `pod` changed): its
-  // set belongs to that agent's account, so this run never deletes it
+  // set belongs to that agent's account, so this step never deletes it
   // and says why the file is replaced (#173).
   const foreign = existing !== null && existing.webId !== agent;
   if (foreign)
@@ -710,7 +806,9 @@ async function createDefaultAgent(
       account,
       own.resource,
     );
-    if (gone.status !== "ok")
+    // Deleted before, for example by `kp agent replace-default`.
+    const missing = gone.status === "failed" && gone.httpStatus === 404;
+    if (gone.status !== "ok" && !missing)
       deps.err(
         `Warning: the set of the old credentials file (${printable(own.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
@@ -1937,12 +2035,27 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .requiredOption("--default", "the default agent (role agents come later)")
     .option("--json", "print one JSON object")
     .action(
-      action(async () => ({
-        result: await withAccount(deps, (accounts) =>
+      action(async () => {
+        const { webId, created } = await withAccount(deps, (accounts) =>
           addDefaultAgent(deps, accounts),
-        ),
-        exit: 0,
-      })),
+        );
+        return { result: { webId, created }, exit: 0 };
+      }),
+    );
+  agent
+    .command("replace-default")
+    .description(
+      "Delete the default agent's credentials on every machine and create new ones here; its address stays",
+    )
+    .option("--json", "print one JSON object")
+    .action(
+      action(async () => {
+        const { webId, deletedCredentials } = await withAccount(
+          deps,
+          (accounts) => addDefaultAgent(deps, accounts, true),
+        );
+        return { result: { webId, deletedCredentials }, exit: 0 };
+      }),
     );
   program
     .command("init")

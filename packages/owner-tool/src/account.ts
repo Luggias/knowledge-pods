@@ -463,6 +463,54 @@ export async function deleteClientCredentials(
     : { status: "failed", httpStatus: response.status };
 }
 
+/**
+ * Deletes every set of client credentials of an agent, on whichever
+ * machine it was made (specification 1.3, "Deleting an agent's
+ * credentials"; #162).
+ * The sets are chosen by the WebID the server names for each, not by
+ * their name: the default agents of two Pods of one account share the
+ * name. A set that fails does not stop the others, since each one left
+ * still signs in; the first failure is returned with what was deleted.
+ * Done only when a new look at the account finds none of them: a 404
+ * can mean a set deleted meanwhile, but also a session that has ended.
+ */
+export async function deleteAgentCredentials(
+  fetchFn: typeof fetch,
+  account: Account,
+  agent: string,
+): Promise<({ status: "ok" } | AccountFailure) & { deleted: string[] }> {
+  const deleted: string[] = [];
+  const missing = (result: { status: string; httpStatus?: number }) =>
+    result.status === "failed" && result.httpStatus === 404;
+  for (let look = 0; look < 3; look++) {
+    const listed = await listClientCredentials(fetchFn, account);
+    if (listed.status !== "ok") return { ...listed, deleted };
+    let failure: AccountFailure | null = null;
+    let lookAgain = false;
+    for (const { id, resource } of listed.sets) {
+      const details = await call(fetchFn, resource, {
+        headers: { authorization: account.token },
+      });
+      if (details.status !== "ok") {
+        if (missing(details)) lookAgain = true;
+        else failure ??= details;
+        continue;
+      }
+      const webId = at(details.body, "webId");
+      // A set whose WebID is not named may be the agent's: not passed over.
+      if (webId === null) failure ??= { status: "failed", httpStatus: 200 };
+      if (webId !== agent) continue;
+      lookAgain = true;
+      const result = await deleteClientCredentials(fetchFn, account, resource);
+      if (result.status === "ok") deleted.push(id);
+      else if (!missing(result)) failure ??= result;
+    }
+    if (failure !== null) return { ...failure, deleted };
+    if (!lookAgain) return { status: "ok", deleted };
+  }
+  return { status: "failed", httpStatus: 404, deleted };
+}
+
 /** Ends the account's session; a failure leaves the token to expire. */
 export async function accountLogout(
   fetchFn: typeof fetch,
