@@ -299,12 +299,14 @@ export async function defaultAgentsOf(
 /**
  * Names the default agent in the person's profile (step 9) with an N3
  * Patch that inserts one triple and leaves every other one. The profile
- * names exactly one default agent: another one is reported.
+ * names exactly one default agent: another one is reported, or taken
+ * out in the same patch with `replace` (`kp agent replace-default`).
  */
 export async function nameDefaultAgent(
   fetchFn: typeof fetch,
   owner: string,
   agent: string,
+  options: { replace?: boolean } = {},
 ): Promise<
   | { status: "named" }
   | { status: "other-default"; agent: string }
@@ -320,16 +322,26 @@ export async function nameDefaultAgent(
   if (!Array.isArray(before)) return before;
   // Exactly one default agent (specification 1.3): another one, also
   // next to this one, is reported.
-  const other = before.find((value) => value !== id);
-  if (other !== undefined) return { status: "other-default", agent: other };
-  if (before.includes(id)) return { status: "named" };
+  const others = before.filter((value) => value !== id);
+  // A value that is no address cannot be written into the patch.
+  const kept = options.replace
+    ? others.find((value) => !URL.canParse(value) || notInIri.test(value))
+    : others[0];
+  if (kept !== undefined) return { status: "other-default", agent: kept };
+  if (before.length === 1 && before[0] === id) return { status: "named" };
+  const triples = (agents: string[]) =>
+    agents.map((a) => `<${person}> <${ns.kp}defaultAgent> <${a}>.`).join(" ");
+  const clauses = [
+    ...(others.length > 0 ? [`solid:deletes { ${triples(others)} }`] : []),
+    ...(before.includes(id) ? [] : [`solid:inserts { ${triples([id])} }`]),
+  ];
   let response: Response;
   try {
     response = await fetchFn(profile.href, {
       method: "PATCH",
       redirect: "manual",
       headers: { "content-type": "text/n3" },
-      body: `@prefix solid: <${ns.solid}>.\n_:patch a solid:InsertDeletePatch;\n  solid:inserts { <${person}> <${ns.kp}defaultAgent> <${id}>. }.\n`,
+      body: `@prefix solid: <${ns.solid}>.\n_:patch a solid:InsertDeletePatch;\n  ${clauses.join(";\n  ")}.\n`,
     });
   } catch {
     return { status: "unreachable" };

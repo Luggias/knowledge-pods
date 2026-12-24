@@ -1072,6 +1072,142 @@ test("a credentials file of another agent is named and replaced, and its set is 
   }
 });
 
+// kp agent replace-default (#162): the address stays, every credential
+// of the agent goes, on whichever machine it was made.
+test("kp agent replace-default locks out a lost machine and keeps the agent's address; another machine gets new credentials with kp agent add", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const config = { webid: member.webId, pod };
+  const twice = [email, password, email, password];
+  const here = harness({ config, answers: [...twice, email, password] });
+  const lost = harness({ config, answers: [...twice, email, password] });
+  await run(["owner", "login"], here.deps);
+  await run(["init"], here.deps);
+  await run(["owner", "login"], lost.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], here.deps)).toBe(0);
+    expect(await run(["agent", "add", "--default"], lost.deps)).toBe(0);
+    const before = here.agentFiles.get(agentFile) as Credentials;
+    const copied = lost.agentFiles.get(agentFile) as Credentials;
+
+    expect(await run(["agent", "replace-default", "--json"], here.deps)).toBe(
+      0,
+    );
+
+    expect(JSON.parse(here.out.at(-1) ?? "")).toEqual({
+      webId: agent,
+      deletedCredentials: 2,
+    });
+    for (const old of [before, copied])
+      await expect(signInWith(old, "the test")).rejects.toMatchObject({
+        code: "credentials-invalid",
+      });
+    const after = here.agentFiles.get(agentFile) as Credentials;
+    expect(after.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(here))).toEqual([after.id]);
+    expect(await agentSetsOf(machineOf(lost))).toEqual([]);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+    expect(here.err.join("\n")).not.toContain("Warning");
+    const printed = [...here.out, ...here.err].join("\n");
+    expect(printed).not.toContain(password);
+    expect(printed).not.toContain(after.secret);
+
+    // A machine that is kept: its file no longer signs in, so it gets a
+    // set of its own; the first machine's stays.
+    expect(await run(["agent", "add", "--default"], lost.deps)).toBe(0);
+    expect(lost.err.join("\n")).not.toContain("Warning");
+    expect(await agentSetsOf(machineOf(lost))).toEqual([
+      lost.agentFiles.get(agentFile)?.id,
+    ]);
+    expect(await agentSetsOf(machineOf(here))).toEqual([after.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    for (const h of [here, lost]) {
+      const credentials = h.agentFiles.get(agentFile);
+      if (credentials !== undefined) await revoke(credentials);
+      await revoke(stored(h));
+    }
+  }
+});
+
+test("kp agent replace-default puts this Pod's agent in place of another one the profile names, and deletes that one's credentials", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const other = `${await newPod()}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const machine = crypto.randomUUID();
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  await linkWebId(fetch, login.account, other);
+  const made = await createClientCredentials(
+    fetch,
+    login.account,
+    agentCredentialsName("default", machine),
+    other,
+  );
+  expect(made.status).toBe("ok");
+  await accountLogout(fetch, login.account);
+  const person = await asMember();
+  await nameDefaultAgent(person.fetch, member.webId, other);
+  await person.close();
+  try {
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+
+    expect(h.err.join("\n")).toContain(other);
+    expect(await agentSetsOf(machine)).toEqual([]);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+    expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
+  } finally {
+    await forgetDefaultAgent(agent);
+    await forgetDefaultAgent(other);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent replace-default says when credentials are left, creates none, and the next run completes it", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 4 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    const before = h.agentFiles.get(agentFile) as Credentials;
+    h.deps.fetch = (input, init) =>
+      init?.method === "DELETE" && input === before.resource
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : fetch(input, init);
+
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "agent-credentials-left" },
+    });
+    expect(await agentSetsOf(machineOf(h))).toEqual([before.id]);
+
+    h.deps.fetch = fetch;
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+    const after = h.agentFiles.get(agentFile) as Credentials;
+    expect(after.id).not.toBe(before.id);
+    expect(await agentSetsOf(machineOf(h))).toEqual([after.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
 test("the agent sets of one machine are told apart from those of another", () => {
   const mine = crypto.randomUUID();
   const name = agentCredentialsName("default", mine);

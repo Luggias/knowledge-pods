@@ -20,6 +20,7 @@ import {
   agentWebId,
   createClientCredentials,
   defaultAgentsOf,
+  deleteAgentCredentials,
   enterAgent,
   isAgentSetOfMachine,
   linkWebId,
@@ -492,10 +493,15 @@ async function memoryAnswers(session: SignedIn, kp: string): Promise<number> {
 // task 2.0c). Steps 3 to 7 are skipped for a default agent whose file
 // signs in and reads memory/ (Lukas, 2026-11-27); steps 8 to 10 always
 // run, so that a run after a stop goes on where it stopped.
+//
+// With `replace` it is `kp agent replace-default` ("Replacing the
+// default agent"; #162): the agent keeps its address, and every set of
+// its credentials, on every machine, is deleted before a new one is made.
 async function addDefaultAgent(
   deps: Deps,
   accounts: AccountSession,
-): Promise<{ webId: string; created: boolean }> {
+  replace = false,
+): Promise<{ webId: string; created: boolean; deletedCredentials: number }> {
   const values = readStartValues(deps);
   const webId = startValue(values, "webid");
   const kp = `${podRoot(startValue(values, "pod"))}knowledge-pods/`;
@@ -504,7 +510,8 @@ async function addDefaultAgent(
 
   const existing = deps.readCredentials(path);
   let working = false;
-  if (existing !== null && existing.webId === agent) {
+  let deletedCredentials = 0;
+  if (!replace && existing !== null && existing.webId === agent) {
     try {
       const session = await deps.signInAgent(path);
       try {
@@ -543,8 +550,17 @@ async function addDefaultAgent(
         "profile-unreadable",
         `The profile of ${webId} could not be read (${named.status}).`,
       );
-    const other = named.find((value) => value !== agent);
-    if (other !== undefined)
+    const others = named.filter((value) => value !== agent);
+    const other = others[0];
+    if (replace)
+      deletedCredentials = await deleteEveryCredential(
+        deps,
+        accounts,
+        await issuerOf(deps, webId),
+        agent,
+        others,
+      );
+    else if (other !== undefined)
       throw new CommandError(
         "default-agent-exists",
         `Your profile names another default agent, ${printable(other)}; replace it with kp agent replace-default.`,
@@ -572,11 +588,15 @@ async function addDefaultAgent(
           : `The agent could not be entered in ${entered.at} (${entered.status}); run the command again.`,
       );
     // Step 9.
-    const done = await nameDefaultAgent(person.fetch, webId, agent);
+    const done = await nameDefaultAgent(person.fetch, webId, agent, {
+      replace,
+    });
     if (done.status === "other-default")
       throw new CommandError(
         "default-agent-exists",
-        `Your profile names another default agent, ${printable(done.agent)}; replace it with kp agent replace-default.`,
+        replace
+          ? `Your profile names a default agent that is no address, ${printable(done.agent)}; take it out of the profile, then run the command again.`
+          : `Your profile names another default agent, ${printable(done.agent)}; replace it with kp agent replace-default.`,
       );
     if (done.status !== "named")
       throw new CommandError(
@@ -600,11 +620,49 @@ async function addDefaultAgent(
     await session.close();
   }
   deps.err(
-    working
-      ? `The default agent exists: ${agent}`
-      : `Created agent default: ${agent}`,
+    replace
+      ? `New credentials for the default agent on this machine: ${agent}`
+      : working
+        ? `The default agent exists: ${agent}`
+        : `Created agent default: ${agent}`,
   );
-  return { webId: agent, created: !working };
+  return { webId: agent, created: !working, deletedCredentials };
+}
+
+// The first half of `kp agent replace-default`: nobody signs in as the
+// agent any more, nor as another default agent the profile names. It
+// comes before the new credentials and before the profile changes, so
+// that a run after a stop still finds what is left.
+async function deleteEveryCredential(
+  deps: Deps,
+  accounts: AccountSession,
+  issuer: string,
+  agent: string,
+  others: string[],
+): Promise<number> {
+  // Said before the password is asked, while the person can still stop.
+  for (const other of others)
+    deps.err(
+      `Your profile names another default agent, ${printable(other)}; its credentials are deleted as well, and your profile will name ${agent}.`,
+    );
+  const account = await accounts.get(issuer);
+  let count = 0;
+  for (const webId of [agent, ...others]) {
+    const result = await deleteAgentCredentials(deps.fetch, account, webId);
+    count += result.deleted.length;
+    if (result.status !== "ok")
+      throw new CommandError(
+        "agent-credentials-left",
+        `Not every set of credentials of ${printable(webId)} could be deleted, and one that is left still signs in. ${accountError(result).message} Run the command again.`,
+      );
+  }
+  deps.err(
+    `Deleted ${count} ${count === 1 ? "set" : "sets"} of credentials, on every machine; access with them ends within ten minutes.`,
+  );
+  deps.err(
+    "On each other machine you still use, run kp agent add --default. A lost machine may also hold your own sign-in: delete that on your account page.",
+  );
+  return count;
 }
 
 // Steps 3 to 7: the document, the link, this machine's left-over sets,
@@ -710,7 +768,9 @@ async function createDefaultAgent(
       account,
       own.resource,
     );
-    if (gone.status !== "ok")
+    // Deleted before, for example by `kp agent replace-default`.
+    const missing = gone.status === "failed" && gone.httpStatus === 404;
+    if (gone.status !== "ok" && !missing)
       deps.err(
         `Warning: the set of the old credentials file (${printable(own.id)}) could not be deleted (${gone.status}); delete it on your account page.`,
       );
@@ -1937,12 +1997,27 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .requiredOption("--default", "the default agent (role agents come later)")
     .option("--json", "print one JSON object")
     .action(
-      action(async () => ({
-        result: await withAccount(deps, (accounts) =>
+      action(async () => {
+        const { webId, created } = await withAccount(deps, (accounts) =>
           addDefaultAgent(deps, accounts),
-        ),
-        exit: 0,
-      })),
+        );
+        return { result: { webId, created }, exit: 0 };
+      }),
+    );
+  agent
+    .command("replace-default")
+    .description(
+      "Delete the default agent's credentials on every machine and create new ones here; its address stays",
+    )
+    .option("--json", "print one JSON object")
+    .action(
+      action(async () => {
+        const { webId, deletedCredentials } = await withAccount(
+          deps,
+          (accounts) => addDefaultAgent(deps, accounts, true),
+        );
+        return { result: { webId, deletedCredentials }, exit: 0 };
+      }),
     );
   program
     .command("init")

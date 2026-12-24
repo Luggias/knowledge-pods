@@ -283,8 +283,8 @@ standard error, also with `--json`, and the write goes on.
 | `kp agent add --default` | Creates the default agent |
 | `kp agent add <name>` | Creates a role agent with the local name `<name>`; asks for the account login once (specification 1.3) |
 | `kp agent list` | Agents with local name, WebID and whether their credentials file is valid. In the app (ADR-0063), which reads no credentials file, the last is whether the memory server signed in as the agent (specification of the app) |
-| `kp agent remove <name>` | Removes a role agent (specification 1.3); the default agent can only be replaced |
-| `kp agent replace-default` | Creates a new default agent, names it in the profile, removes the old one |
+| `kp agent remove <name>` | Removes a role agent (specification 1.3); the default agent can only be replaced. Not built yet: it comes with the role agents |
+| `kp agent replace-default` | For a lost machine: deletes the default agent's credentials on every machine and creates new ones on this one; the agent keeps its address (specification 1.3, "Replacing the default agent"). Asks for the account login once. With `--json` `{webId, deletedCredentials}`, the number of sets deleted |
 
 ## Topics and `privacy.md`
 
@@ -1145,6 +1145,7 @@ content. Examples:
 | The agent cannot be entered in an ACL (step 8) | `agent-rights-failed` | Names the ACL; running the command again continues | 1 |
 | The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default` | 1 |
 | The new agent signs in but cannot read `memory/` (step 10) | `agent-check-failed` | Names the status; running the command again continues | 1 |
+| `kp agent replace-default`: a set of the agent's credentials could not be read or deleted | `agent-credentials-left` | Says that a set that is left still signs in, and why it failed; no new set is created, and running the command again continues | 1 |
 | Another step of creating the agent failed | `agent-failed` | Names the step and why | 1 |
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
