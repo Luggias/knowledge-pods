@@ -8,7 +8,9 @@ import { localServer } from "../../../test/local-server.js";
 import {
   accountLogin,
   accountLogout,
+  agentCredentialsName,
   createClientCredentials,
+  deleteAgentCredentials,
   deleteClientCredentials,
   isOfMachine,
   linkWebId,
@@ -98,6 +100,97 @@ test("the sets of one machine are told apart from every other set", async () => 
   expect(ofMine.map((set) => set.id)).toEqual([a.credentials.id]);
   for (const created of [a, b])
     await deleteClientCredentials(fetch, account, created.credentials.resource);
+  await accountLogout(fetch, account);
+});
+
+// Sets for WebIDs in the member's own Pod, made as on several machines.
+async function createdFor(account: Account, name: string, webId: string) {
+  const linked = await linkWebId(fetch, account, webId);
+  if (linked.status !== "linked") throw new Error(linked.status);
+  const created = await createClientCredentials(fetch, account, name, webId);
+  if (created.status !== "ok") throw new Error(created.status);
+  return created.credentials;
+}
+
+const agentInPod = () =>
+  `${member.webId.replace(/profile\/card#me$/, "")}${crypto.randomUUID()}/knowledge-pods/agents/default#id`;
+
+const idsOf = async (account: Account) => {
+  const listed = await listClientCredentials(fetch, account);
+  if (listed.status !== "ok") throw new Error(listed.status);
+  return listed.sets.map((set) => set.id);
+};
+
+test("deletes an agent's sets of every machine, and neither the person's nor another agent's of the same name (#162)", async () => {
+  const account = await signedInAccount();
+  const agent = agentInPod();
+  // The default agent of another Pod of the same account: its sets have
+  // the same name, so only the WebID tells them apart.
+  const other = agentInPod();
+  const [laptop, desktop] = [crypto.randomUUID(), crypto.randomUUID()];
+  const here = await createdFor(
+    account,
+    agentCredentialsName("default", laptop),
+    agent,
+  );
+  const elsewhere = await createdFor(
+    account,
+    agentCredentialsName("default", desktop),
+    agent,
+  );
+  const otherPod = await createdFor(
+    account,
+    agentCredentialsName("default", laptop),
+    other,
+  );
+  const person = await createClientCredentials(
+    fetch,
+    account,
+    ownerCredentialsName(laptop),
+    member.webId,
+  );
+  if (person.status !== "ok") throw new Error(person.status);
+
+  const result = await deleteAgentCredentials(fetch, account, agent);
+
+  expect(result.status).toBe("ok");
+  expect([...result.deleted].sort()).toEqual([here.id, elsewhere.id].sort());
+  const left = await idsOf(account);
+  expect(left).not.toContain(here.id);
+  expect(left).not.toContain(elsewhere.id);
+  expect(left).toContain(otherPod.id);
+  expect(left).toContain(person.credentials.id);
+  // A second run finds nothing left.
+  expect(await deleteAgentCredentials(fetch, account, agent)).toEqual({
+    status: "ok",
+    deleted: [],
+  });
+  for (const set of [otherPod, person.credentials])
+    await deleteClientCredentials(fetch, account, set.resource);
+  await accountLogout(fetch, account);
+});
+
+test("a set that cannot be deleted is reported, and the others are deleted all the same (#162)", async () => {
+  const account = await signedInAccount();
+  const agent = agentInPod();
+  const name = () => agentCredentialsName("default", crypto.randomUUID());
+  const stuck = await createdFor(account, name(), agent);
+  const gone = await createdFor(account, name(), agent);
+  const failing: typeof fetch = (input, init) =>
+    init?.method === "DELETE" && input === stuck.resource
+      ? Promise.resolve(new Response(null, { status: 500 }))
+      : fetch(input, init);
+
+  expect(await deleteAgentCredentials(failing, account, agent)).toEqual({
+    status: "failed",
+    httpStatus: 500,
+    deleted: [gone.id],
+  });
+
+  expect(await deleteAgentCredentials(fetch, account, agent)).toEqual({
+    status: "ok",
+    deleted: [stuck.id],
+  });
   await accountLogout(fetch, account);
 });
 
