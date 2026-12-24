@@ -441,6 +441,40 @@ describe("a call that is fast because a part of it was missing", () => {
     expect(second?.podRequests).toBe(0);
   });
 
+  it("waits for a server that pauses after its client gave up", async () => {
+    const measure = measuring({
+      modelFetch: model(0),
+      signIn: () =>
+        Promise.resolve({
+          webId: owner.webId,
+          fetch: () => Promise.resolve(new Response("")),
+          active: () => true,
+          close: () => Promise.resolve(),
+          renewalError: undefined,
+        }),
+    });
+    const { fetch: read } = await measure.signIn("/nowhere");
+    // Longer than the quiet time without a request, so only `idle` tells
+    // that the server is still at work.
+    let work = Promise.resolve();
+    const client = {
+      callTool: () => {
+        work = (async () => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          await read(base);
+        })();
+        return Promise.reject(new Error("timed out"));
+      },
+    } as unknown as Client;
+    await expect(
+      measure.call({ client, idle: () => work }, "remember", { content }),
+    ).rejects.toThrow("timed out");
+    const file = join(folder, `${crypto.randomUUID()}.jsonl`);
+    await measure.write(file, words);
+
+    expect(lines(file)).toMatchObject([{ outcome: "failed", podRequests: 1 }]);
+  });
+
   /** The record of a call answered with `result`, and what was asked. */
   async function recorded(result: object) {
     const asked: unknown[][] = [];
@@ -526,26 +560,88 @@ describe("a call that is fast because a part of it was missing", () => {
     };
 
     await expect(measure.write(file, broken)).rejects.toThrow("no counter");
-    // A counter that hangs until its timeout is not asked per record.
-    expect(asked).toBe(1);
+    // Tried twice, but not once more per record: it may hang each time.
+    expect(asked).toBe(2);
     expect(lines(file)).toMatchObject([{ outcome: "ok", textTokens: null }]);
     // Before the first call there is nothing to write, only the error.
     await expect(measure.write(file, broken)).rejects.toThrow("no counter");
     expect(lines(file)).toHaveLength(1);
   });
 
-  it("writes one at a time", async () => {
-    const { file, measure } = await recorded({ content: [] });
+  it("counts the tokens when the counter works at its second try", async () => {
+    const { file, measure } = await recorded({
+      content: [{ type: "text", text: content }],
+    });
+    let asked = 0;
+    await measure.write(file, (text) => {
+      asked += 1;
+      return asked === 1
+        ? Promise.reject(new Error("the model has crashed"))
+        : words(text);
+    });
 
-    const first = measure.write(file, words);
+    expect(lines(file)).toMatchObject([{ textTokens: await words(content) }]);
+  });
+
+  it("writes one at a time, and never while a call runs", async () => {
+    const { file, measure } = await recorded({ content: [] });
+    const target = {
+      client: {
+        callTool: () => Promise.resolve({ content: [] }),
+      } as unknown as Client,
+      idle: () => Promise.resolve(),
+    };
+
+    const first = measure.write(file, async (text) => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return words(text);
+    });
     await expect(measure.write(file, words)).rejects.toThrow("once at a time");
+    await expect(measure.call(target, "recall", { query })).rejects.toThrow(
+      "one call at a time",
+    );
     await first;
+    const call = measure.call(target, "recall", { query });
+    await expect(measure.write(file, words)).rejects.toThrow("after the calls");
+    await call;
 
     expect(lines(file)).toHaveLength(1);
   });
 });
 
 describe("the measured session", () => {
+  it("passes a discarded body on, without waiting for its end", async () => {
+    let cancelled = false;
+    const { signIn } = measuring({
+      modelFetch: model(0),
+      signIn: () =>
+        Promise.resolve({
+          webId: owner.webId,
+          fetch: () =>
+            Promise.resolve(
+              // A body that never ends.
+              new Response(
+                new ReadableStream({
+                  cancel: () => {
+                    cancelled = true;
+                  },
+                }),
+                { status: 404, headers: { etag: '"1"' } },
+              ),
+            ),
+          active: () => true,
+          close: () => Promise.resolve(),
+          renewalError: undefined,
+        }),
+    });
+    const response = await (await signIn("/nowhere")).fetch(base);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("etag")).toBe('"1"');
+
+    await response.body?.cancel();
+    expect(cancelled).toBe(true);
+  });
+
   it("reads the renewal error when asked and closes the session it wraps", async () => {
     let renewalError: unknown = undefined;
     let closed = false;

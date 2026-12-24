@@ -120,9 +120,9 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
  * calls running together could not be told apart), and write the records
  * with `write`. Until then they are only in memory, so call it in a
  * `finally`, and once before the first call: with no records it only
- * checks that the counter works. After a `write` between two series,
- * make one `remember` that is not evaluated, since counting made the
- * local model load anew.
+ * checks that the counter works. After every `write` that calls follow,
+ * this first one included, make one `remember` that is not evaluated,
+ * since counting made the local model load anew.
  */
 export function measuring(options: MeasuringOptions) {
   let running: Pick<
@@ -167,10 +167,28 @@ export function measuring(options: MeasuringOptions) {
       fetch: async (input, init) => {
         if (running !== null) running.podRequests += 1;
         const response = await watched(() => session.fetch(input, init));
-        // A request is under way until its body has arrived. A copy is
-        // read for that, since the server may leave the body unread.
-        void watched(() => response.clone().arrayBuffer()).catch(() => {});
-        return response;
+        if (response.body === null) return response;
+        // A request is under way as long as the server waits for a part
+        // of its body. The body is passed on part by part and cancelled
+        // when the server cancels it, so nothing takes longer or keeps
+        // a connection because it is measured.
+        const reader = response.body.getReader();
+        const body = new ReadableStream<Uint8Array>(
+          {
+            pull: async (controller) => {
+              const { done, value } = await watched(() => reader.read());
+              if (done) controller.close();
+              else controller.enqueue(value);
+            },
+            cancel: (reason) => reader.cancel(reason),
+          },
+          { highWaterMark: 0 },
+        );
+        return new Response(body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
       },
       active: () => session.active(),
       close: () => session.close(),
@@ -281,8 +299,9 @@ export function measuring(options: MeasuringOptions) {
    * counted only here: a local model that counts between two calls is
    * loaded anew, which would slow the next call down. A count that
    * fails leaves null, never a missing record. A counter that does not
-   * work at all is an error too, once the records are written without
-   * tokens: they may be all that is left of a long run.
+   * work at all, also not at a second try (Ollama starts a model that
+   * crashed again), is an error too, once the records are written
+   * without tokens: they may be all that is left of a long run.
    */
   async function write(
     file: string,
@@ -292,7 +311,7 @@ export function measuring(options: MeasuringOptions) {
       throw new Error("Write once at a time, and after the calls.");
     writing = true;
     try {
-      const check = countTokens("token");
+      const check = countTokens("token").catch(() => countTokens("token"));
       const works = await check.then(
         () => true,
         () => false,
