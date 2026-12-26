@@ -140,10 +140,10 @@ holds for every version the old one replaced.
   moved item makes it valid again; deleting the moved item for good
   deletes it as an earlier version, and the question before the delete
   does not name it.
-- An item that waits for a topic with readers and is filed there once
-  the topic has none replaces what it named, as the owner's release
-  would have done. When the check does not find the replaced item
-  itself, nothing in the result of `promote` names it.
+- An item that waits and is filed by `promote` in the topic it waited
+  for, because the owner answers the question with yes or because the
+  topic has no readers any more, replaces what it named. The result of
+  `promote` names the replaced item only if the check finds it.
 - Software from before this ADR refuses an item with a list as
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a
