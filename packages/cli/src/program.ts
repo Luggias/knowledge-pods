@@ -661,17 +661,23 @@ async function deleteEveryCredential(
   // The server of the sign-in on this machine, not the one the profile
   // names now: whoever holds a lost machine may have changed the profile
   // to have the password sent to a server of their own.
-  const issuer = (await readOwner(deps.keychain, owner))?.issuer;
-  if (issuer === undefined)
+  const signIn = await readOwner(deps.keychain, owner);
+  if (signIn === null)
     throw new CommandError(
       "not-signed-in",
       "Not signed in as the owner; nothing was deleted. Run `kp owner login`, and enter your password only if the address it shows is your own Solid server: whoever has a lost machine may have changed your profile to name another. If that fails, delete the agent's credentials on your account page.",
     );
+  const { issuer } = signIn;
+  const sameIssuer = async () => {
+    const named = await readIssuer(deps.fetch, owner);
+    return named.status === "ok" && named.issuer === issuer;
+  };
+  const issuerFits = await sameIssuer();
   // Said before the password is asked, while the person can still stop.
   for (const other of agents.slice(1))
     deps.err(
       `Your profile names another default agent, ${printable(other)}; its credentials in this account are deleted as well.${
-        wrong === undefined
+        wrong === undefined && issuerFits
           ? ` Your profile will name ${agent} instead; anyone who shares with you and has confirmed the other agent has to confirm this one.`
           : ""
       }`,
@@ -680,11 +686,7 @@ async function deleteEveryCredential(
     deps.err(
       `Your profile names ${printable(wrong)} as your default agent, which is no agent's address. The credentials of your agent are deleted on every machine all the same, but no new ones are created until you take it out of the profile.`,
     );
-  const sameIssuer = async () => {
-    const named = await readIssuer(deps.fetch, owner);
-    return named.status === "ok" && named.issuer === issuer;
-  };
-  if (!(await sameIssuer()))
+  if (!issuerFits)
     deps.err(
       `Your profile cannot be read or does not name the issuer of your sign-in on this machine (${issuerOrigin(issuer)}) as its only one. The credentials of your agent are deleted on every machine all the same, but no new ones are created until solid:oidcIssuer in your profile is right.`,
     );
@@ -712,6 +714,10 @@ async function deleteEveryCredential(
   // profile again while the other machines are set up.
   deps.err(
     "A lost machine may also hold your own sign-in, which controls the whole Pod: delete it on your account page, then check your profile and who reads your topics.",
+  );
+  // The account page of CSS lists the sets by their ids alone.
+  deps.err(
+    `On that page your sign-ins start with knowledge-pods-owner-; this machine's is ${printable(signIn.id)}. If you cannot tell which one is the lost machine's, delete all of them and run kp owner login again on each machine you keep.`,
   );
   deps.err(
     "A browser there that is still signed in to your account can create new credentials. Look at your account page again later, and run this command again if a set you do not know appears. An app signed in from that browser keeps its access until that sign-in expires; this command cannot end it.",

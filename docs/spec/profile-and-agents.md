@@ -502,7 +502,8 @@ sign-in and checking the profile.
   takes effect within ten minutes, not at once (ADR-0008).
 - Replacing the default agent does not end the person's own sign-in on
   a lost machine (ADR-0031), which holds full control of the Pod. The
-  person deletes that set on the account page; the command says so. What
+  person deletes that set on the account page; the command says so, and
+  names the set of this machine, since the page lists ids only. What
   was changed with it stays until the person undoes it: the profile, an
   added issuer among it, agent documents and ACLs. A browser on that
   machine that is signed in to the account can create new sets until

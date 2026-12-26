@@ -1108,6 +1108,8 @@ test("kp agent replace-default locks out a lost machine and keeps the agent's ad
     expect(await agentSetsOf(machineOf(lost))).toEqual([]);
     expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
     expect(here.err.join("\n")).not.toContain("Warning");
+    // The account page lists ids only: which one is this machine's.
+    expect(here.err.join("\n")).toContain(stored(here).id);
     const printed = [...here.out, ...here.err].join("\n");
     expect(printed).not.toContain(password);
     expect(printed).not.toContain(after.secret);
@@ -1239,7 +1241,7 @@ _:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defau
       const saidBefore = saidBeforeAsking(h);
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
       expect(saidBefore()).toContain("no new ones are created");
-      expect(saidBefore()).not.toContain("your profile will name");
+      expect(saidBefore()).not.toMatch(/your profile will name/i);
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "default-agent-exists" },
       });
@@ -1270,6 +1272,7 @@ test.each([
     try {
       expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
       const profile = member.webId.replace(/#.*$/, "");
+      const other = `${base}member/elsewhere/knowledge-pods/agents/default#id`;
       const sent: string[] = [];
       h.deps.fetch = (input, init) => {
         const url = input instanceof Request ? input.url : input.toString();
@@ -1277,7 +1280,7 @@ test.each([
         return url === profile
           ? Promise.resolve(
               new Response(
-                `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> ${issuers.map((i) => `<${i}>`).join(", ")}.`,
+                `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> ${issuers.map((i) => `<${i}>`).join(", ")}; <${kpNs}defaultAgent> <${other}>.`,
                 { headers: { "content-type": "text/turtle" } },
               ),
             )
@@ -1288,6 +1291,8 @@ test.each([
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
 
       expect(saidBefore()).toContain("no new ones are created");
+      expect(saidBefore()).toContain(`another default agent, ${other}`);
+      expect(saidBefore()).not.toMatch(/your profile will name/i);
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "issuer-changed" },
       });
