@@ -28,8 +28,11 @@ import {
   shareCancel,
   shareRemoveGroup,
 } from "./group-share.js";
-import { contactRemoveCommand } from "./commands.js";
-import { groupMemberAddCommand } from "./group-commands.js";
+import { contactRemoveCommand, shareAddCommand } from "./commands.js";
+import {
+  groupMemberAddCommand,
+  shareRemoveGroupCommand,
+} from "./group-commands.js";
 import type { ProfileCheck } from "./group-share.js";
 import { readGroup } from "./groups.js";
 import { setGroupBlock } from "./topic-acl.js";
@@ -1402,6 +1405,43 @@ test("kp group member add whose review needs a decision exits 2 with the items",
     exit: 2,
     extra: { items: [secret], notInEffect: ["work"] },
   });
+});
+
+test("kp share add --contact finishes a group removal under way before a pending rename copies the old ACL", async () => {
+  const kp = await appFolder();
+  // Bob's own grant keeps the ACL when the group's block goes.
+  await bobReadsWork(kp);
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  // Something that is no item keeps the rename from being completed.
+  const odd = await sessions.owner.fetch(`${kp}memory/work/sub/x.jsonld`, {
+    method: "PUT",
+    headers: { "content-type": "application/ld+json" },
+    body: "{}",
+  });
+  await odd.body?.cancel();
+  // No ACL can be written: the rename stops before the new name has one,
+  // then the removal before the old one's is changed.
+  const noAcl: typeof fetch = (input, init) =>
+    init?.method === "PUT" &&
+    (input instanceof Request ? input.url : input.toString()).endsWith("/.acl")
+      ? Promise.resolve(new Response(null, { status: 500 }))
+      : sessions.owner.fetch(input, init);
+  expect(
+    await renameTopic(noAcl, { kp, owner, from: "work", to: "jobs" }),
+  ).toMatchObject({ status: "half-way" });
+  await expect(
+    shareRemoveGroupCommand({ ...ctxOf(kp), fetch: noAcl }, "work", "team"),
+  ).rejects.toThrow();
+  expect(await aclText(kp, "work")).toContain("reader/profile/card#me");
+
+  await shareAddCommand(ctxOf(kp), "food", {
+    contact: "bob",
+    everyRole: true,
+  });
+  for (const topic of ["work", "jobs"])
+    expect((await aclText(kp, topic)) ?? "").not.toContain(
+      "reader/profile/card#me",
+    );
 });
 
 test("any run writes a missing ACL again with the block of the group's grant", async () => {
