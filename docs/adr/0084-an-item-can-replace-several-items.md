@@ -99,9 +99,10 @@ topic:
 > `topic` and the release state (ADR-0037 as amended by ADR-0041) and
 > keeps every other key as read
 
-hold with one more key that such a move can change: `supersedes`, as
-the last two rules above say. A rename of a topic still leaves it as
-it is.
+hold with one more key that such a move can change: `supersedes`, to
+which `promote` adds an item it replaces, and from which an item that
+waits or was declined loses names, as decided above. A rename of a
+topic still leaves it as it is.
 
 ### Consequences
 
