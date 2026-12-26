@@ -14,9 +14,9 @@ read_when:
 > ADR-0057 (a first reader in doubt) is named where it applies;
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
+> ADR-0084 (an item can replace several) is named where it applies;
 > ADR-0074 (the check before a write also compares with items that
-> wait) and ADR-0084 (an item can replace several) are proposed;
-> what rests on them can still change. Each flow names the ADR that
+> wait) is proposed; what rests on it can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
 Notation: each step names the component and, in brackets, the WebID it
@@ -163,16 +163,16 @@ Decided in ADR-0015.
 
 ## Replacing, withdrawing, deleting
 
-Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
+Decided in ADR-0016, amended by ADR-0029, ADR-0052 and ADR-0084.
 
 - Replace: a new item with `supersedes`, written by `remember` (above),
-  or an item that `promote` moves, which may replace several (ADR-0084,
-  proposed). The old one stays; it is no longer valid for a reader who
-  can read the new one.
+  or an item that `promote` moves, which may replace several
+  (ADR-0084). The old one stays; it is no longer valid for a reader
+  who can read the new one.
 - Withdraw: owner tool (person) sets `invalidatedAt`.
 - Delete: owner tool (person) removes the resource; by default with the
   earlier versions in its chain, but none that is still valid
-  (ADR-0084, proposed).
+  (ADR-0084).
 - Move (`promote` or after a confirmation): write at the target, read
   back, delete at the source. Two copies after a stop: the one in
   `/memory/private/` stays; otherwise the one at the source stays, the

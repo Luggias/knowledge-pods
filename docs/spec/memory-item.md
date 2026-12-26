@@ -17,7 +17,7 @@ read_when:
 - ADR-0029: the three memory types and what each requires.
 - ADR-0014, ADR-0015: `confirmation` and `releasedAt`.
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
-- ADR-0084 (proposed): `supersedes` may name several items.
+- ADR-0084: `supersedes` may name several items.
 - ADR-0052: a `supersedes` link from an item that is not
   procedural to a procedural item has no effect.
 - ADR-0026: an item is read as plain JSON with a fixed context and
@@ -154,7 +154,7 @@ The state of the item:
 |---|---|---|---|---|
 | `confirmation` | string | string | no | `waiting` or `declined` |
 | `releasedAt` | string | `xsd:dateTime` | no | When the owner released the item |
-| `supersedes` | string, or array of strings | IRI, one or several | no | The `identifier` of the item this one replaces, or the identifiers of several (the **proposed** ADR-0084): at least one, none twice. Our code writes a string for one and an array only for several |
+| `supersedes` | string, or array of strings | IRI, one or several | no | The `identifier` of the item this one replaces, or the identifiers of several (ADR-0084): at least one, none twice. Our code writes a string for one and an array only for several |
 | `invalidatedAt` | string | `xsd:dateTime` | no | When the owner withdrew the item |
 
 Where the item comes from:

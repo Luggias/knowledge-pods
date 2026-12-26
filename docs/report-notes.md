@@ -1548,7 +1548,7 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   `remember`, but replaces only an item written earlier: the model sees
   no dates, and the item moved may be the outdated one; otherwise both
   stay and the user is told (Amelia, 2026-12-23). An item can replace
-  several (ADR-0084, proposed). The agent review found that an item
+  several (ADR-0084). The agent review found that an item
   that waited for one topic and was moved to another would have
   replaced an item without any confirmation, and that deleting a
   waiting item for good deleted versions it had never replaced; both

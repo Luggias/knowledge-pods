@@ -8,8 +8,8 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052, ADR-0070 and
-  ADR-0081
+- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052, ADR-0070,
+  ADR-0081 and ADR-0084
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -146,7 +146,8 @@ Withdrawing and deleting:
   version before it valid again. The owner tool therefore shows the
   chain; by default it deletes the earlier versions as well, and
   otherwise it withdraws them. (Amended by ADR-0081: in a Project Pod
-  it always deletes them.)
+  it always deletes them.) (Amended by ADR-0084: every item it
+  replaces, but none that is still valid.)
 - The tools stay `remember`, `recall` and `promote` (ADR-0012).
 
 Identifier, links and moves:

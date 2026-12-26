@@ -8,7 +8,8 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045, ADR-0046 and ADR-0059
+- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045, ADR-0046,
+  ADR-0059 and ADR-0084
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -80,7 +81,7 @@ The state of the item:
 |---|---|---|
 | `confirmation` | `waiting`, `declined` | Optional. On an item in `/memory/private/` that was held back: it waits for the owner's confirmation, or the owner declined it. An item there without this field is simply private (ADR-0014, ADR-0015) |
 | `releasedAt` | xsd:dateTime | Optional. When the owner confirmed that the readers of its topic may read the item (ADR-0014) |
-| `supersedes` | IRI, `urn:uuid:…` | Optional. The identifier of the item this one replaces (ADR-0016) |
+| `supersedes` | IRI, `urn:uuid:…` | Optional. The identifier of the item this one replaces (ADR-0016) (amended by ADR-0084: or a list of the identifiers of several) |
 | `invalidatedAt` | xsd:dateTime | Optional. When the owner withdrew the item (ADR-0016) |
 
 Where the item comes from:

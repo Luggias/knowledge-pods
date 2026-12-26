@@ -31,11 +31,13 @@ ADR-0078 (group grants in the sharing record, from which the owner
 tool writes the entries the question shows), accepted 2026-12-19, is
 not needed by this specification: the memory server only reads the
 entries, whose form comes from ADR-0044 and specification 1.2.
+ADR-0084 (an item can replace several), accepted 2026-12-26, amends
+ADR-0011 and ADR-0016.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
-Pod by the handle; `remember` asks for facts in the first person),
+Pod by the handle; `remember` asks for facts in the first person) and
 ADR-0074 (the check before a write also compares with items that wait
-with the fact's topic) and ADR-0084 (an item can replace several).
+with the fact's topic).
 
 Choices made while drafting (Lukas, 2026-11-22): the limits of
 `recall` are user settings with conservative defaults; every tool
@@ -1362,7 +1364,7 @@ container that cannot be read, moves the item and gives the warning
   (ADR-0074).
 
 An item that replaces others already keeps them: `supersedes` then
-names them and the new one (the **proposed** ADR-0084). One that waits
+names them and the new one (ADR-0084). One that waits
 and goes to another topic drops the items it names in the topic it
 waited for: they are in effect until the owner confirms the
 replacement (ADR-0016), and filing the item elsewhere confirms nothing.
@@ -1992,16 +1994,18 @@ recall(query: "how do we merge", topics: ["work"])
   leaves out the item itself; a later item of the target is not
   replaced (alternative: follow the model, which sees no dates), and
   the result names it, so that the user can withdraw the outdated one;
-  an item can replace several (ADR-0084, proposed; alternative: it
+  an item can replace several (ADR-0084; alternative: it
   keeps the one it replaces and the user is told of the other).
-- **Assumption** (agent, for Lukas and Amelia to confirm in the review
-  of the pull request of #242): an item that is not in effect is moved
-  without the check; a waiting item that goes to another topic drops
-  what it would have replaced in the old one (alternative: keep it, so
-  that the replacement takes effect without a confirmation); events on
+- **Confirmed by Amelia** (2026-12-26, #242; proposed by an agent): an
+  item that is replaced or withdrawn is moved without the check; a
+  waiting item that goes to another topic drops what it would have
+  replaced in the old one (alternative: keep it, so that the
+  replacement takes effect without a confirmation); events on
   different days are never the same (alternative: name it as a limit,
-  as for `remember`); the names `outcome` and `existing`, and the lines
-  of the text rendering.
+  as for `remember`).
+- **Assumption** (agent, for Amelia to confirm in the review of the
+  pull request of #242): the names `outcome` and `existing`, and the
+  lines of the text rendering.
 
 ## Not verified
 
