@@ -135,9 +135,10 @@ holds for every version the old one replaced.
   without readers, it still takes that one out of effect. The stored
   data cannot tell this from an item it had replaced before it was
   held back, whose link has to stay. An agent can cause this by
-  itself, by moving both items with `promote`, and no result or
-  warning names the item that went out of effect. Withdrawing the
-  moved item makes it valid again; deleting the moved item for good
+  itself, by moving both items with `promote`. The result names the
+  item that went out of effect only if the check finds it, which it
+  cannot when that item lies in another topic than the target.
+  Withdrawing the moved item makes it valid again; deleting the moved item for good
   deletes it as an earlier version, and the question before the delete
   does not name it.
 - An item that waits and is filed by `promote` in the topic it waited
