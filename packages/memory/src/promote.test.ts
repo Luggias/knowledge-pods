@@ -5,6 +5,7 @@ import { itemContext, list, read, write } from "@knowledge-pods/core";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import { promote, type PromoteContext } from "./promote.js";
+import { findSecret } from "./secrets.js";
 
 const base = inject("solidServerUrl");
 const { owner } = inject("solidAccounts");
@@ -85,8 +86,8 @@ async function store(
   kp: string,
   container: string,
   values: Record<string, unknown> = {},
+  uuid: string = crypto.randomUUID(),
 ): Promise<string> {
-  const uuid = crypto.randomUUID();
   const item: Record<string, unknown> = {
     "@context": itemContext,
     "@id": "",
@@ -897,6 +898,63 @@ describe("promote, a move that stops half way", () => {
     const kp = await setUp();
     const id = await store(kp, "work", {
       subject: `https://x.example/?t=sk-${"c".repeat(24)}`,
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+
+  // `4899-8896-5419589` in it passes as a card number, as in about one
+  // random UUID of 1600 (#274).
+  const cardLike = "36082ff4-e94f-4899-8896-5419589e0be8";
+
+  it("an identifier that reads like a card number is no secret", async () => {
+    expect(findSecret(`urn:uuid:${cardLike}`)).toBe("card number");
+    const kp = await setUp();
+    const id = await store(kp, "work", {}, cardLike);
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it.each(["supersedes", "prov:wasDerivedFrom"])(
+    "nor is the identifier of another item in %s",
+    async (key) => {
+      const kp = await setUp();
+      const id = await store(kp, "work", { [key]: `urn:uuid:${cardLike}` });
+      expect(
+        await promote(context(kp), { item: id, target: "product" }),
+      ).toMatchObject({ status: "ok", output: { state: "stored" } });
+    },
+  );
+
+  it("number tags that joined would pass as a card number are no secret, as in remember", async () => {
+    const tags = ["3200", "1500", "2400", "3100"];
+    expect(findSecret(tags.join(""))).toBe("card number");
+    expect(findSecret(tags.join(" "))).toBe("card number");
+    const kp = await setUp();
+    const id = await store(kp, "work", { tags });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it("a card number in one tag is found", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      tags: [["3200", "1500", "2400", "3100"].join("-")],
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+
+  it("a secret behind an identifier in the same string is found", async () => {
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      note: `urn:uuid:${crypto.randomUUID()}\nsk-${"d".repeat(24)}`,
     });
     expect(
       await promote(context(kp), { item: id, target: "product" }),

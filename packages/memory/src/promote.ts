@@ -70,10 +70,11 @@ export type PromoteResult =
   | { status: "error"; code: string; message: string };
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const itemIdentifier = new RegExp(`^urn:uuid:${uuid}$`);
 
 /** The input of `promote` (specification 1.4). */
 export const promoteInputSchema = z.strictObject({
-  item: z.string().regex(new RegExp(`^urn:uuid:${uuid}$`)),
+  item: z.string().regex(itemIdentifier),
   target: z.string().refine(isTopicIdentifier),
 });
 
@@ -138,11 +139,21 @@ async function find(
 // item holds, at any depth, unknown keys and IRIs among them, as it is
 // (not JSON-encoded, which would hide a value on the next line), and
 // the tags together, as `remember` checks what it writes (ADR-0032).
-function textsOf(item: MemoryItem): string[] {
-  const texts: string[] = [item.tags.join(" "), item.tags.join("")];
+// A string that is an item identifier and nothing else is left out: it
+// is random, and about one in 1600 holds digits that pass as a card
+// number, so `promote` would refuse the item every time (#274). For the
+// tags together `numbers` is false, as in `remember`: number tags joined
+// can pass as a card number by chance, and each tag is checked by itself.
+function textsOf(item: MemoryItem): { text: string; numbers: boolean }[] {
+  const texts = [item.tags.join(" "), item.tags.join("")].map((text) => ({
+    text,
+    numbers: false,
+  }));
   const walk = (value: unknown): void => {
-    if (typeof value === "string") texts.push(value);
-    else if (Array.isArray(value)) value.forEach(walk);
+    if (typeof value === "string") {
+      if (!itemIdentifier.test(value))
+        texts.push({ text: value, numbers: true });
+    } else if (Array.isArray(value)) value.forEach(walk);
     else if (typeof value === "object" && value !== null)
       Object.values(value).forEach(walk);
   };
@@ -240,8 +251,8 @@ export async function promote(
     );
   // The checks of `remember`: the item is checked for secrets again,
   // since an item entered by hand never was (ADR-0032).
-  for (const text of textsOf(item)) {
-    const secret = findSecret(text);
+  for (const { text, numbers } of textsOf(item)) {
+    const secret = findSecret(text, { numbers });
     if (secret !== null)
       return error(
         "secret-found",
