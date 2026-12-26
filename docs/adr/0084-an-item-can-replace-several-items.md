@@ -1,5 +1,5 @@
 ---
-summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version, directly or through another one, but none that is still valid; amends ADR-0011, ADR-0016, ADR-0041 and ADR-0047.
+summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version, directly or through another one, but none that is still valid; amends ADR-0011, ADR-0016, ADR-0041, ADR-0047 and ADR-0070.
 read_when:
   - Reading or writing `supersedes`, or working out which items are valid.
   - Showing, editing or deleting an item together with its earlier versions.
@@ -104,6 +104,15 @@ which `promote` adds an item it replaces, and from which an item that
 waits or was declined loses names, as decided above. A rename of a
 topic still leaves it as it is.
 
+Amendment of ADR-0070. The rule on editing an item that waits or was
+declined:
+
+> `supersedes` then names the version the old one replaced, if it
+> replaced one, so that the chain holds once the new version is
+> released.
+
+holds for every version the old one replaced.
+
 ### Consequences
 
 - Good: the second item out of date goes out of effect without the
@@ -131,6 +140,10 @@ topic still leaves it as it is.
   moved item makes it valid again; deleting the moved item for good
   deletes it as an earlier version, and the question before the delete
   does not name it.
+- An item that waits for a topic with readers and is filed there once
+  the topic has none replaces what it named, as the owner's release
+  would have done. When the check does not find the replaced item
+  itself, nothing in the result of `promote` names it.
 - Software from before this ADR refuses an item with a list as
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a
@@ -164,8 +177,8 @@ topic still leaves it as it is.
 ## Links
 
 - ADR-0011 (the item format), ADR-0016 (replacing, deleting), ADR-0041
-  and ADR-0047 (what a move into another topic changes), which this
-  ADR amends; ADR-0052 (a fact never replaces a rule), ADR-0074
+  and ADR-0047 (what a move into another topic changes) and ADR-0070
+  (editing an item), which this ADR amends; ADR-0052 (a fact never replaces a rule), ADR-0074
   (the check before a write also finds waiting items, proposed)
 - Specification 1.1, `supersedes`; specification 1.4, "The check
   before a write in `promote`"; specification 1.5, "Items"

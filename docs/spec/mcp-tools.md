@@ -32,7 +32,7 @@ tool writes the entries the question shows), accepted 2026-12-19, is
 not needed by this specification: the memory server only reads the
 entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0084 (an item can replace several), accepted 2026-12-26, amends
-ADR-0011, ADR-0016, ADR-0041 and ADR-0047.
+ADR-0011, ADR-0016, ADR-0041, ADR-0047 and ADR-0070.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and
@@ -752,9 +752,11 @@ Limits:
 - A stored item whose text tells the model to answer `nothing` (an
   instruction in a pasted email, or content taken from someone else)
   can make `remember` drop every fact of that topic that the search
-  finds it for, as "Stored already". No access rule is touched: the
-  rules on replacing hold in code, and the agent is told which item
-  holds the fact.
+  finds it for, as "Stored already", and `promote` leave an item where
+  it is. Text that leads to `replace` takes an older fact of the same
+  topic out of effect. No access rule is touched: the rules on
+  replacing hold in code, and the agent is told which item holds the
+  fact or was replaced (ADR-0074, Limits).
 
 ## The secret check (ADR-0032)
 
