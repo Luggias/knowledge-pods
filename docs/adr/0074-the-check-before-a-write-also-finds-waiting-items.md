@@ -128,9 +128,11 @@ items that wait for confirmation with that topic in
   that fact, and the owner sees both.
 - A stored item whose text tells the model to answer `nothing` (an
   instruction in a pasted email, for example) can make `remember`
-  drop the facts of that topic the search finds it for. The rules on
+  drop the facts of that topic the search finds it for, or make
+  `promote` leave an item where it is. Text that leads to `replace`
+  takes an older fact of the same topic out of effect. The rules on
   replacing hold in code, and the agent is told which item holds the
-  fact (threat model).
+  fact or was replaced (threat model).
 
 ## Pros and cons of the options
 

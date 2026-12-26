@@ -109,7 +109,12 @@ item in effect replaces: it is the history of that one.
   one it waits for, if that item was moved meanwhile. Filed in a topic
   without readers, it still takes that one out of effect. The stored
   data cannot tell this from an item it had replaced before it was
-  held back, whose link has to stay.
+  held back, whose link has to stay. An agent can cause this by
+  itself, by moving both items with `promote`, and no result or
+  warning names the item that went out of effect. Withdrawing the
+  moved item makes it valid again; deleting the moved item for good
+  deletes it as an earlier version, which the question before the
+  delete counts and does not name.
 - Software from before this ADR refuses an item with a list as
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a

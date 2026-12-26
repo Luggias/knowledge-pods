@@ -116,8 +116,9 @@ specification 1.3.
     replaced in the one it waited for ("The check before a write in
     `promote`").
 - Every successful result also has `notes`, an array of strings: the
-  sentences the text rendering gives for the warnings and, in
-  `recall`, for omitted items, in the same order. A client may hand
+  sentences the text rendering gives for the warnings, in `recall` for
+  omitted items, and in `promote` for the item the check before a
+  write found, in the same order. A client may hand
   the model the structured result alone, as Claude Code did in the
   first run (2026-11-28), so what the model must understand stands in
   the structured result too.
@@ -2023,8 +2024,9 @@ recall(query: "how do we merge", topics: ["work"])
   different days are never the same (alternative: name it as a limit,
   as for `remember`).
 - **Assumption** (agent, for Amelia to confirm in the review of the
-  pull request of #242): the names `outcome` and `existing`, and the
-  lines of the text rendering.
+  pull request of #242): the names `outcome`, `existing` with its
+  `newer`, the warning `replacement-dropped`, the key `dropped` of `kp
+  item move`, and the lines of the text rendering.
 
 ## Not verified
 
