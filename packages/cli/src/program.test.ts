@@ -1202,6 +1202,10 @@ test.each([
     "a text that reads like an agent",
     `"${base}x/knowledge-pods/agents/default#id"`,
   ],
+  [
+    "another agent's address and a text",
+    `<${base}member/elsewhere/knowledge-pods/agents/default#id>, "a text"`,
+  ],
 ])(
   "kp agent replace-default with %s as another default agent in the profile deletes only the agent's credentials, then stops",
   async (_, value) => {
@@ -1235,6 +1239,7 @@ _:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defau
       const saidBefore = saidBeforeAsking(h);
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
       expect(saidBefore()).toContain("no new ones are created");
+      expect(saidBefore()).not.toContain("your profile will name");
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "default-agent-exists" },
       });
@@ -1279,8 +1284,10 @@ test.each([
           : fetch(input, init);
       };
 
+      const saidBefore = saidBeforeAsking(h);
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
 
+      expect(saidBefore()).toContain("no new ones are created");
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "issuer-changed" },
       });
@@ -1302,6 +1309,50 @@ test.each([
     }
   },
 );
+
+test("kp agent add --default never asks for the password at another server than the one of the sign-in on this machine, and writes nothing", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  h.asked.length = 0;
+  // The real issuer as a text: the Pod still accepts the person, while
+  // only the other one counts as an address.
+  const profile = member.webId.replace(/#.*$/, "");
+  const sent: string[] = [];
+  h.deps.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    sent.push(url);
+    return url === profile
+      ? Promise.resolve(
+          new Response(
+            `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> "${base}", <https://evil.example/>.`,
+            { headers: { "content-type": "text/turtle" } },
+          ),
+        )
+      : fetch(input, init);
+  };
+  try {
+    expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "issuer-changed" },
+    });
+    expect(h.asked).toEqual([]);
+    expect(sent.join()).not.toContain("evil.example");
+    const person = await asMember();
+    const document = await person.fetch(agent.replace(/#.*$/, ""));
+    await document.body?.cancel();
+    await person.close();
+    expect(document.status).toBe(404);
+  } finally {
+    await revoke(stored(h));
+  }
+});
 
 test("kp agent replace-default never takes an agent out of the profile whose credentials it did not delete", async () => {
   const pod = await newPod();

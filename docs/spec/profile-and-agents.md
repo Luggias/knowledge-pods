@@ -187,7 +187,12 @@ at sign-in (Option iii, specification 1.5).
    specification 1.2); if they are missing the owner tool stops
    (`pod-not-set-up`). A profile that names another default agent
    stops it here too, before anything is written (step 9).
-3. Write the agent document (three triples).
+3. Write the agent document (three triples). Before that the owner tool
+   compares the issuer the profile names with the one of the person's
+   sign-in on this machine, and stops if they differ
+   (`issuer-changed`), before anything is written or the password is
+   asked: whoever holds the person's sign-in of a lost machine can have
+   the profile name a server of their own (#162).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
    the account token (`CSS-Account-Token`). Then `GET <server>/.account/`
@@ -444,7 +449,8 @@ Signed in as the person and to the account, the owner tool:
    and the entry of the person's sign-in on this machine, but not the
    Pod, so it also works when the Pod no longer accepts that
    sign-in. If the profile cannot be read, or does not name the issuer
-   of the sign-in as its only one, it stops here (`issuer-changed`). It
+   of the sign-in as its only one, it stops here (`issuer-changed`),
+   which it also announces before it asks for the password. It
    also stops here if the profile names a default agent whose value is no
    such address (`.../knowledge-pods/agents/default#id`), the person's
    own WebID for example; no credentials are looked up for that value,
@@ -459,12 +465,14 @@ Signed in as the person and to the account, the owner tool:
 are deleted before new ones are made, so that a run that stops never
 leaves the lost machine's in effect; and another default agent the
 profile names loses its credentials too, also when its Pod is still in
-use. In that case the address in the profile changes, so whoever shares
-with the person has to confirm this agent (ADR-0009); the command says
-so before it asks for the password. A run that stops after step 2 leaves the person without a working
-agent until the command runs again. On every other machine still in use
-the person runs `kp agent add --default`, which gives it a set of its
-own.
+use. In that case the address in the profile changes, so anyone who
+shares with the person and has confirmed the other agent has to confirm
+this one (ADR-0009); the command says so before it asks for the
+password. A run that stops after step 2 leaves the person without a
+working agent until the command runs again. On every other machine still
+in use the person runs `kp agent add --default`, which gives it a set of
+its own; the command names this last, after deleting the person's own
+sign-in and checking the profile.
 
 ## Errors
 
@@ -498,7 +506,8 @@ own.
   was changed with it stays until the person undoes it: the profile, an
   added issuer among it, agent documents and ACLs. A browser on that
   machine that is signed in to the account can create new sets until
-  that session ends (14 days on CSS 7.3.0, longer with "remember login").
+  that session ends (14 days on CSS 7.3.0, longer with "remember login");
+  the command says to look at the account page again.
 - An app that was signed in from such a browser, as the agent or as the
   person, has tokens of its own, not client credentials. Neither this
   command nor deleting a set on the account page ends them: on CSS 7.3.0
