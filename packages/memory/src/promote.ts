@@ -523,7 +523,8 @@ export async function promote(
   // the confirmation of before (a release covers one topic, ADR-0014),
   // waiting if held, and without its provenance link once it lies where
   // others read it (ADR-0030); a held item keeps it until the owner
-  // decides. Every other key stays (ADR-0047).
+  // decides. `supersedes` names what the item replaces now (ADR-0084).
+  // Every other key stays (ADR-0047).
   const moved: Record<string, unknown> = { ...item, topic: target };
   delete moved.releasedAt;
   delete moved.confirmation;

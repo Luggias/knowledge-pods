@@ -177,8 +177,9 @@ fractions of a second.
    is read from, and a move rewrites nothing in the item for its
    address (ADR-0037). A move into another topic (`promote`, `kp item
    move`) sets `topic` to the target and leaves out `releasedAt` and
-   `confirmation`; a rename of the topic rewrites `topic` only and
-   keeps both (ADR-0037 as amended by ADR-0041). A move and a rename
+   `confirmation`, and it can change `supersedes` (ADR-0084); a rename
+   of the topic rewrites `topic` only and keeps all three (ADR-0037 as
+   amended by ADR-0041). A move and a rename
    keep `uncertainty`, as they keep `sensitivity` (ADR-0059).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other

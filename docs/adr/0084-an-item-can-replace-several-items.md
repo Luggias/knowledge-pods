@@ -1,5 +1,5 @@
 ---
-summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version, directly or through another one, but none that is still valid; amends ADR-0011 and ADR-0016.
+summary: An item can replace several items; `supersedes` holds one identifier as a string, or several as a list, so that items already stored stay valid; each item named is replaced under the rules of ADR-0016 and ADR-0052; deleting an item for good takes along every earlier version, directly or through another one, but none that is still valid; amends ADR-0011, ADR-0016, ADR-0041 and ADR-0047.
 read_when:
   - Reading or writing `supersedes`, or working out which items are valid.
   - Showing, editing or deleting an item together with its earlier versions.
@@ -88,6 +88,21 @@ version before would be valid again, does not hold for them. An item
 that waits, was declined or is withdrawn also leaves a version that an
 item in effect replaces: it is the history of that one.
 
+Amendment of ADR-0041 and ADR-0047. The rules on a move into another
+topic:
+
+> A move into another topic (`promote`, the owner tool's `kp item
+> move`) sets `topic` to the target and leaves out `releasedAt` and
+> `confirmation`
+
+> a move into another topic (`promote`, `kp item move`) changes only
+> `topic` and the release state (ADR-0037 as amended by ADR-0041) and
+> keeps every other key as read
+
+hold with one more key that such a move can change: `supersedes`, as
+the last two rules above say. A rename of a topic still leaves it as
+it is.
+
 ### Consequences
 
 - Good: the second item out of date goes out of effect without the
@@ -113,8 +128,8 @@ item in effect replaces: it is the history of that one.
   itself, by moving both items with `promote`, and no result or
   warning names the item that went out of effect. Withdrawing the
   moved item makes it valid again; deleting the moved item for good
-  deletes it as an earlier version, which the question before the
-  delete counts and does not name.
+  deletes it as an earlier version, and the question before the delete
+  does not name it.
 - Software from before this ADR refuses an item with a list as
   invalid. A reader of a shared topic who has not updated does not see
   that item, and sees the items it replaced as valid if they lie in a
@@ -147,8 +162,9 @@ item in effect replaces: it is the history of that one.
 
 ## Links
 
-- ADR-0011 (the item format) and ADR-0016 (replacing, deleting), which
-  this ADR amends; ADR-0052 (a fact never replaces a rule), ADR-0074
+- ADR-0011 (the item format), ADR-0016 (replacing, deleting), ADR-0041
+  and ADR-0047 (what a move into another topic changes), which this
+  ADR amends; ADR-0052 (a fact never replaces a rule), ADR-0074
   (the check before a write also finds waiting items, proposed)
 - Specification 1.1, `supersedes`; specification 1.4, "The check
   before a write in `promote`"; specification 1.5, "Items"

@@ -32,7 +32,7 @@ tool writes the entries the question shows), accepted 2026-12-19, is
 not needed by this specification: the memory server only reads the
 entries, whose form comes from ADR-0044 and specification 1.2.
 ADR-0084 (an item can replace several), accepted 2026-12-26, amends
-ADR-0011 and ADR-0016.
+ADR-0011, ADR-0016, ADR-0041 and ADR-0047.
 ADR-0038 (the placeholder until task 5.2) is superseded by ADR-0064.
 Proposed, not accepted: ADR-0073 (`recall` names the person of another
 Pod by the handle; `remember` asks for facts in the first person) and

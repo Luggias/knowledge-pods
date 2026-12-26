@@ -34,7 +34,8 @@ record, which amends ADR-0054), accepted 2026-12-19; and ADR-0078
 shared topics written from the record; it amends ADR-0009, ADR-0042,
 ADR-0054 and ADR-0057), accepted 2026-12-19; and ADR-0084 (an item can
 replace several; what `kp item delete` and `kp item move` do with the
-items it names; it amends ADR-0011 and ADR-0016), accepted 2026-12-26.
+items it names; it amends ADR-0011, ADR-0016, ADR-0041 and ADR-0047),
+accepted 2026-12-26.
 
 Proposed, not accepted: ADR-0073 (`kp contact add` writes the handle
 into the source list). Every row and sentence that rests on it says

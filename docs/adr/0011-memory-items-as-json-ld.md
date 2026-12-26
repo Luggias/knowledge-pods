@@ -255,6 +255,7 @@ now in scope, ADR-0029):
 - Amended by ADR-0045 (`topic` absent on an item that waits without a topic)
 - Amended by ADR-0046 (`subject` a WebID only; `aboutOtherPerson`)
 - Amended by ADR-0059 (the mark of an uncertain classification that `remember` saw)
+- Amended by ADR-0084 (`supersedes` can name several items)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016

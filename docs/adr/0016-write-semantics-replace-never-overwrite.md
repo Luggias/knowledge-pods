@@ -338,6 +338,7 @@ effect yet (ADR-0029). Deleted is not a state: the item is gone.
 - Amended by ADR-0029 (episodic items are never replaced)
 - Amended by ADR-0041 (the copies of a pending rename)
 - Amended by ADR-0081 (write rules in the Project Pod)
+- Amended by ADR-0084 (what deleting an item takes along)
 - Issue #10; related #24 (use of Mem0), #36 (lifecycle of the Project
   Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0009 (owner tool), ADR-0011
