@@ -440,13 +440,16 @@ Signed in as the person and to the account, the owner tool:
    deletes every set of credentials of the default agent (above). If the
    profile names another default agent, for example after the start value
    `pod` changed, it says so before it asks for the password and deletes
-   that agent's sets in this account as well. This needs only the
-   account, so it also works when the Pod no longer accepts the person's
+   that agent's sets in this account as well. This needs the account
+   and the entry of the person's sign-in on this machine, but not the
+   Pod, so it also works when the Pod no longer accepts that
    sign-in. If the profile cannot be read, or does not name the issuer
    of the sign-in as its only one, it stops here (`issuer-changed`). It
    also stops here if the profile names a default agent whose value is no
    such address (`.../knowledge-pods/agents/default#id`), the person's
-   own WebID for example; no credentials are looked up for that value;
+   own WebID for example; no credentials are looked up for that value,
+   and the command says before it asks for the password that it will
+   create no new ones;
 3. checks that `<kp>agents/` exists and goes through steps 3 to 10 of
    "Creating an agent", with a new set for this machine. In step 9 the
    profile names this agent in place of another one, in one patch, but
@@ -456,7 +459,9 @@ Signed in as the person and to the account, the owner tool:
 are deleted before new ones are made, so that a run that stops never
 leaves the lost machine's in effect; and another default agent the
 profile names loses its credentials too, also when its Pod is still in
-use. A run that stops after step 2 leaves the person without a working
+use. In that case the address in the profile changes, so whoever shares
+with the person has to confirm this agent (ADR-0009); the command says
+so before it asks for the password. A run that stops after step 2 leaves the person without a working
 agent until the command runs again. On every other machine still in use
 the person runs `kp agent add --default`, which gives it a set of its
 own.
@@ -494,6 +499,14 @@ own.
   added issuer among it, agent documents and ACLs. A browser on that
   machine that is signed in to the account can create new sets until
   that session ends (14 days on CSS 7.3.0, longer with "remember login").
+- An app that was signed in from such a browser, as the agent or as the
+  person, has tokens of its own, not client credentials. Neither this
+  command nor deleting a set on the account page ends them: on CSS 7.3.0
+  the app can renew them for up to 14 days after that sign-in, and the
+  last one stays valid for an hour (tried for the agent on the local
+  server, also after the account session had ended; the durations are
+  read from the code and configuration of CSS 7.3.0). As the agent the app
+  reads and writes `memory/`, as the person it controls the whole Pod.
 - Whoever holds the person's sign-in can also link the agent's WebID to
   an account of their own, by writing a registration token into the agent
   document, and create credentials there (read from the code of CSS
@@ -502,9 +515,12 @@ own.
   **Open point:** the remedy for that case, for example a new address for
   the agent (#162).
 - The command needs the person's sign-in on this machine to know the
-  account's server. If the person has none, and a changed profile keeps
-  `kp owner login` from making one, the person deletes the credentials on
-  the account page.
+  account's server. If the person has none, `kp owner login` makes one, but
+  at the issuer the profile names. Whoever holds a lost machine may have
+  changed it: to their own server, which would then receive the account
+  password, or so that the login fails. The command therefore says to
+  enter the password only if the address shown is the person's own Solid
+  server; otherwise the person deletes the credentials on the account page.
 - A set made after the owner tool last looked at the account's sets, by a
   command running on another machine at the same time, stays.
 - A subscription to notifications, where the Solid server offers them,

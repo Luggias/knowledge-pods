@@ -1130,6 +1130,29 @@ test("kp agent replace-default locks out a lost machine and keeps the agent's ad
   }
 });
 
+// What the person has read when the command first asks something: the
+// last moment to stop it.
+function saidBeforeAsking(h: Harness): () => string {
+  const { ask } = h.deps;
+  const from = h.err.length;
+  let said: string | undefined;
+  h.deps.ask = (question, hidden) => {
+    said ??= h.err.slice(from).join("\n");
+    return ask(question, hidden);
+  };
+  return () => said ?? "";
+}
+
+test("kp agent replace-default without a sign-in on this machine deletes nothing and warns that the profile may name another server", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  expect(await run(["agent", "replace-default"], h.deps)).toBe(1);
+  expect(h.asked).toEqual([]);
+  expect(h.err.at(-1)).toContain("nothing was deleted");
+  expect(h.err.at(-1)).toContain(
+    "only if the address it shows is your own Solid server",
+  );
+});
+
 test("kp agent replace-default puts this Pod's agent in place of another one the profile names, and deletes that one's credentials", async () => {
   const pod = await newPod();
   const agent = `${pod}knowledge-pods/agents/default#id`;
@@ -1155,10 +1178,12 @@ test("kp agent replace-default puts this Pod's agent in place of another one the
   const person = await asMember();
   await nameDefaultAgent(person.fetch, member.webId, other);
   await person.close();
+  const saidBefore = saidBeforeAsking(h);
   try {
     expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
 
-    expect(h.err.join("\n")).toContain(other);
+    expect(saidBefore()).toContain(`another default agent, ${other}`);
+    expect(saidBefore()).toContain("confirm");
     expect(await agentSetsOf(machine)).toEqual([]);
     expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
     expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
@@ -1202,7 +1227,14 @@ _:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defau
     try {
       expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
       await patch("inserts");
+      // Replacing would delete every credential and create none here.
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(1);
+      expect(h.err.at(-1)).toContain("Take it out of the profile");
+      expect(h.err.at(-1)).not.toContain("replace-default");
+
+      const saidBefore = saidBeforeAsking(h);
       expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+      expect(saidBefore()).toContain("no new ones are created");
       expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
         error: { code: "default-agent-exists" },
       });

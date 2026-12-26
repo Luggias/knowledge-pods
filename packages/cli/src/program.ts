@@ -634,7 +634,9 @@ async function addDefaultAgent(
 }
 
 const otherAgent = (value: string) =>
-  `Your profile names another default agent, ${printable(value)}; replace it with kp agent replace-default.`;
+  isDefaultAgentAddress(value)
+    ? `Your profile names another default agent, ${printable(value)}; replace it with kp agent replace-default.`
+    : `Your profile names ${printable(value)} as your default agent, which is no agent's address. Take it out of the profile, then run the command again.`;
 
 // The first half of `kp agent replace-default`: nobody signs in as the
 // agent any more, nor as another default agent the profile names. It
@@ -659,12 +661,16 @@ async function deleteEveryCredential(
   if (issuer === undefined)
     throw new CommandError(
       "not-signed-in",
-      "Not signed in as the owner; nothing was deleted. Run `kp owner login`. If that fails, delete the agent's credentials on your account page.",
+      "Not signed in as the owner; nothing was deleted. Run `kp owner login`, and enter your password only if the address it shows is your own Solid server: whoever has a lost machine may have changed your profile to name another. If that fails, delete the agent's credentials on your account page.",
     );
   // Said before the password is asked, while the person can still stop.
   for (const other of agents.slice(1))
     deps.err(
-      `Your profile names another default agent, ${printable(other)}; its credentials in this account are deleted as well, and your profile will name ${agent}.`,
+      `Your profile names another default agent, ${printable(other)}; its credentials in this account are deleted as well, and your profile will name ${agent}. Whoever shares with you has to confirm that agent before it can read what they share.`,
+    );
+  if (wrong !== undefined)
+    deps.err(
+      `Your profile names ${printable(wrong)} as your default agent, which is no agent's address. The credentials of your agent are deleted on every machine all the same, but no new ones are created until you take it out of the profile.`,
     );
   const account = await accounts.get(issuer);
   let count = 0;
@@ -687,7 +693,7 @@ async function deleteEveryCredential(
       `Not every set of credentials in your account could be read and deleted; one that is left may still sign in as your agent. ${accountError(failure).message} Run the command again.`,
     );
   deps.err(
-    "On each other machine you still use, run kp agent add --default. A lost machine may also hold your own sign-in, which controls the whole Pod: delete it on your account page, then check your profile and who reads your topics.",
+    "On each other machine you still use, run kp agent add --default. A lost machine may also hold your own sign-in, which controls the whole Pod: delete it on your account page, then check your profile and who reads your topics. An app that was signed in from a browser there keeps its access until that sign-in expires; this command cannot end it.",
   );
   if (wrong !== undefined)
     throw new CommandError(
