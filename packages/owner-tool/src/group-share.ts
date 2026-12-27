@@ -26,6 +26,7 @@ import {
 import {
   aclState,
   changeDirectory,
+  enterInDirectory,
   entryContext,
   entryFor,
   finishKeptPrivate,
@@ -336,16 +337,21 @@ async function directories(
   add: boolean,
   keep: Set<string> = new Set(),
 ): Promise<ShareStop | null> {
+  let first: ShareStop | null = null;
   for (const agent of agents) {
     const person = actsFor[agent];
     if (person === undefined || (!add && keep.has(agent))) continue;
     // A grant changed by hand can name the owner, who is never the
     // reader of a grant directory (specification 1.5, `grant-invalid`).
     if (person === target.owner || agent === target.owner) continue;
-    const stop = await changeDirectory(fetchFn, target, agent, person, add);
-    if (stop !== null) return stop;
+    // A directory that cannot be entered holds back no other agent's.
+    const stop = add
+      ? await enterInDirectory(fetchFn, target, agent, person)
+      : await changeDirectory(fetchFn, target, agent, person, false);
+    if (stop !== null && !add) return stop;
+    first ??= stop;
   }
-  return null;
+  return first;
 }
 
 // Agents that read the topic through another block than the group's.

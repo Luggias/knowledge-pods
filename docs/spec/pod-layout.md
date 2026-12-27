@@ -418,31 +418,17 @@ Its ACL, `<name>.ttl.acl`:
   for a Pod on another server the reader does not sign in again for
   it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
-  and compares it with the ACLs on every run (ADR-0009); what is not
-  built yet of that comparison is named below.
+  and compares it with the ACLs on every run (ADR-0009).
 - A new directory is written before its ACL. Until then it falls under
   the owner-only ACL of `<kp>`, unless a hand edit gave `grants/` an
   ACL of its own, which then applies. A run stopped between the two
-  writes leaves the reader without its directory. A run that enters a
-  topic the directory names already therefore writes the directory's ACL
-  where it is missing: when a grant `adding` is completed, by
-  `kp share add` or by any run that completes it, and for every group
-  grant `granted` of a valid group on every run.
-- Not built until task 5.1 (#114): comparing a directory's ACL that is
-  there but differs, such as one edited by hand, which is replaced only
-  when the directory is written again; and comparing the directory and
-  its ACL for a contact grant already `granted`, which `kp share add`
-  leaves as they are. A replacement of the contact's default agent
-  stopped while the new agent's directory or its ACL is written can
-  leave such a grant (specification 1.5, "A changed default agent"):
-  the topic's ACL grants the new agent, but it cannot find the topic.
-  `kp share remove` and then `kp share add` puts it right.
-- **Assumption** (agent, to confirm): the owner is the reader of no
-  grant directory. An agent that a group document edited by hand ties to
-  the owner gets no topic entered through that group. A topic still
-  leaves its directory, and a directory rewritten for that is readable by
-  the agent and the owner only, until it is written again for the
-  agent's person.
+  writes leaves the reader without its directory. The ACL is therefore
+  written where it is missing whenever a grant is completed, and on every
+  run for each agent that a grant `granted`, of a contact or of a valid
+  group, lets read a topic.
+- A directory's ACL that is there but differs, such as one edited by
+  hand, is not compared or reported yet (#114); it is replaced when the
+  directory is written again.
 
 ## Role views
 

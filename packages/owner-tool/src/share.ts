@@ -784,12 +784,7 @@ const isWebId = (value: string) => {
 
 // --------------------------------------------------------- grant directory
 
-/**
- * Adds or removes the topic in one agent's grant directory; an addition
- * also writes the ACL of a directory that names the topic already and has
- * none.
- * Internal.
- */
+/** Adds or removes the topic in one agent's grant directory. Internal. */
 export async function changeDirectory(
   fetchFn: typeof fetch,
   target: Pick<ShareTarget, "kp" | "owner" | "topic">,
@@ -797,12 +792,6 @@ export async function changeDirectory(
   person: string,
   add: boolean,
 ): Promise<ShareStop | null> {
-  // The owner is the reader of no grant directory. A group document
-  // edited by hand can tie an agent to them: it gets no topic, and that
-  // stops no run, since a removal comes after it. A topic still leaves its
-  // directory, which then only the agent reads.
-  const reader = person === target.owner ? agent : person;
-  if (add && reader !== person) return null;
   const folder = topicFolder(target.kp, target.topic);
   // A refused write is read and compared again once, then reported
   // (specification 1.5, Errors: 412); only the record and the list are
@@ -818,21 +807,8 @@ export async function changeDirectory(
     if (
       after.length === before.length &&
       after.every((c) => before.includes(c))
-    ) {
-      if (!add) return null;
-      // A run that stopped after the directory was written and before its
-      // ACL left it readable by the owner only.
-      const acl = await putMissingDirectoryAcl(fetchFn, {
-        kp: target.kp,
-        owner: target.owner,
-        agent,
-        person,
-      });
-      if (acl.status === "there") return null;
-      if (acl.status !== "changed-elsewhere")
-        return stopped("grant-directory", acl);
-      continue;
-    }
+    )
+      return null;
     const basedOn =
       current.status === "none"
         ? ("none" as const)
@@ -845,7 +821,7 @@ export async function changeDirectory(
       kp: target.kp,
       owner: target.owner,
       agent,
-      person: reader,
+      person,
       containers: after,
       basedOn,
     });
@@ -855,6 +831,29 @@ export async function changeDirectory(
       return stopped("grant-directory", written);
   }
   return stopped("grant-directory", { status: "changed-elsewhere" });
+}
+
+/**
+ * Adds the topic to one agent's grant directory and writes the
+ * directory's ACL where it is missing: a run that stopped between the two
+ * leaves a directory that names the topic and that only the owner reads.
+ * Internal.
+ */
+export async function enterInDirectory(
+  fetchFn: typeof fetch,
+  target: Pick<ShareTarget, "kp" | "owner" | "topic">,
+  agent: string,
+  person: string,
+): Promise<ShareStop | null> {
+  const stop = await changeDirectory(fetchFn, target, agent, person, true);
+  if (stop !== null) return stop;
+  const acl = await putMissingDirectoryAcl(fetchFn, {
+    kp: target.kp,
+    owner: target.owner,
+    agent,
+    person,
+  });
+  return acl.status === "there" ? null : stopped("grant-directory", acl);
 }
 
 // ----------------------------------------------------------------- items
@@ -1860,12 +1859,11 @@ async function addGrant(
 
   // Step 4: the grant directory of each of the contact's agents.
   for (const agent of target.contact.agents) {
-    const directory = await changeDirectory(
+    const directory = await enterInDirectory(
       fetchFn,
       target,
       agent,
       target.contact.person,
-      true,
     );
     if (directory !== null) return directory;
   }
