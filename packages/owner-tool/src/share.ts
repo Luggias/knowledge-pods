@@ -353,6 +353,28 @@ export async function entryContext(
 }
 
 /**
+ * Whether the topic's ACL, outside its group blocks, grants anyone no
+ * contact grant of the topic names: a class, a foreign group or an
+ * origin, an agent in `#owner` or `#agents` that is none of the owner's,
+ * or a WebID or agent of no grant (specification 1.5, "Readers not
+ * known"). Internal to the package.
+ */
+export function grantsOthers(
+  topic: string,
+  grants: Grant[],
+  acl: Readers,
+): boolean {
+  const known = new Set(
+    grants
+      .filter((g) => g.topic === topic)
+      .flatMap((g) => [g.person, ...g.agents]),
+  );
+  return (
+    acl.foreign || acl.forced.length > 0 || acl.plain.some((r) => !known.has(r))
+  );
+}
+
+/**
  * The entry of `topic` as the record gives it (specification 1.5, "How an
  * entry is kept, for groups"): the current name of every group with a
  * grant of the topic, in any state, and the number of the topic's
@@ -375,13 +397,7 @@ export function entryFor(
   if (current !== undefined && current.individual === null) return unknown;
   const own = grants.filter((g) => g.topic === topic);
   const ownGroups = ctx.groupGrants.filter((g) => g.topic === topic);
-  const known = new Set(own.flatMap((g) => [g.person, ...g.agents]));
-  if (
-    acl.foreign ||
-    acl.forced.length > 0 ||
-    acl.plain.some((r) => !known.has(r))
-  )
-    return unknown;
+  if (grantsOthers(topic, grants, acl)) return unknown;
   const groupOf = (id: string) => {
     const found = ctx.groups?.get(id);
     return found?.status === "valid" ? found.group : null;
