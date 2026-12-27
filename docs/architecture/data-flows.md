@@ -206,7 +206,7 @@ ADR-0054.
    with keeping preselected; a profile with more than one agent, a
    profile naming another agent whose document does not name the
    contact, and an agent server that does not answer are only reported
-   (ADR-0085).
+   (ADR-0086).
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 

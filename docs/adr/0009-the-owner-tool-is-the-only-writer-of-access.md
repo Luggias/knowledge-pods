@@ -9,7 +9,7 @@ read_when:
 # 0009. The owner tool is the only writer of access
 
 - Status: accepted, amended by ADR-0028, ADR-0042, ADR-0054, ADR-0078,
-  ADR-0079 and ADR-0085
+  ADR-0079 and ADR-0086
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #25
@@ -137,7 +137,7 @@ On every run the owner tool compares and corrects:
 - the agents entered as readers with the profile and the role view of
   the person they belong to. An agent that no longer exists or was
   replaced is reported, and the owner confirms removing or replacing
-  the entry; removing is preselected. (Amended by ADR-0085: keeping is
+  the entry; removing is preselected. (Amended by ADR-0086: keeping is
   preselected for an agent whose document is gone or names someone
   else, and some states are only reported.) A role view that the person
   withdrew is reported in the same way for the agents it listed
@@ -268,7 +268,7 @@ Two devices:
 - Amended by ADR-0054 (a sharing record for individual grants)
 - Amended by ADR-0078 (group grants in the sharing record)
 - Amended by ADR-0079 (a missing ACL in a Project Pod)
-- Amended by ADR-0085 (an agent that may still be in use is not
+- Amended by ADR-0086 (an agent that may still be in use is not
   removed by Return)
 - ADR-0002 (topics), ADR-0003 (ACLs and group documents), ADR-0004
   (grant directories), ADR-0005 (agents), ADR-0006 (who is entered),

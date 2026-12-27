@@ -150,7 +150,7 @@ The owner tool runs this check when an owner enters a contact
 (ADR-0007) and when it compares the agents entered as readers on every
 run (ADR-0009). An agent that fails it is treated like an agent that
 no longer exists (ADR-0009): reported, removal preselected, except
-where ADR-0085 preselects keeping it (its document is gone or names
+where ADR-0086 preselects keeping it (its document is gone or names
 someone else) or only reports it (its server does not answer).
 
 The memory server reads only the second side, of its own agent: for
