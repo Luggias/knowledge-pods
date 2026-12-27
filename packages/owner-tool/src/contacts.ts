@@ -68,8 +68,13 @@ export type ContactProfile =
    * character a shell would read).
    */
   | { status: "default-agent-unclear" }
-  /** The agent's document does not name the person, or cannot be read. */
-  | { status: "agent-not-theirs"; agent: string };
+  /**
+   * The agent's document does not name the person, or cannot be read.
+   * `answered`: its server answered, with a document that names someone
+   * else or with 404 or 410; false when it did not answer, too slowly,
+   * with another status or with something other than Turtle.
+   */
+  | { status: "agent-not-theirs"; agent: string; answered: boolean };
 
 export type AddressBookRead =
   | { status: "ok"; contacts: AddressBookEntry[]; etag: string | null }
@@ -133,6 +138,15 @@ async function publicTurtle(
   fetchFn: typeof fetch,
   iri: string,
 ): Promise<Quad[] | null> {
+  const read = await publicRead(fetchFn, iri);
+  return read === "gone" ? null : read;
+}
+
+// As `publicTurtle`, with "gone" for a server that answers 404 or 410.
+async function publicRead(
+  fetchFn: typeof fetch,
+  iri: string,
+): Promise<Quad[] | "gone" | null> {
   const url = documentOf(iri);
   try {
     const response = await fetchFn(url, {
@@ -140,6 +154,10 @@ async function publicTurtle(
       redirect: "manual",
       signal: AbortSignal.timeout(documentTimeout),
     });
+    if (response.status === 404 || response.status === 410) {
+      await response.body?.cancel();
+      return "gone";
+    }
     const type = response.headers.get("content-type") ?? "";
     if (!response.ok || response.body === null || !type.includes(turtleType)) {
       await response.body?.cancel();
@@ -249,16 +267,22 @@ export async function readContactProfile(
     .filter((q) => q.object.termType === "Literal")
     .map((q) => q.object.value);
   // The other side: the agent's document names the person.
-  const document = await publicTurtle(fetchFn, agent.value);
+  const document = await publicRead(fetchFn, agent.value);
   const actsFor =
-    document?.some(
+    Array.isArray(document) &&
+    document.some(
       (q) =>
         q.subject.value === agent.value &&
         q.predicate.value === `${ns.prov}actedOnBehalfOf` &&
         q.object.termType === "NamedNode" &&
         q.object.value === id,
-    ) ?? false;
-  if (!actsFor) return { status: "agent-not-theirs", agent: agent.value };
+    );
+  if (!actsFor)
+    return {
+      status: "agent-not-theirs",
+      agent: agent.value,
+      answered: document !== null,
+    };
   const storages = [
     ...new Map(
       of(`${ns.pim}storage`).map((q) => [
