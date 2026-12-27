@@ -425,18 +425,25 @@ Its ACL, `<name>.ttl.acl`:
   writes leaves the reader without its directory. The directory's ACL is
   compared, and written only where it differs, when a grant `adding` is
   completed, by `kp share add` or by any run that completes it, and for
-  every group grant `granted` on every run. A hand-edited ACL of a group
-  reader's directory is thus put right without a report; reporting it is
-  task 5.1 (#114).
-- Not covered until task 5.1 (#114): the directory's ACL for a contact
-  grant already `granted`, which `kp share add` leaves as it is. A
-  replacement of the contact's default agent stopped between the new
-  agent's directory and its ACL leaves this state (specification 1.5,
-  "A changed default agent"): the topic's ACL grants the new agent, but
-  it cannot read its directory.
-- The owner is the reader of no grant directory: an agent that a group
-  document edited by hand ties to the owner gets none, and one it has is
-  left as it is.
+  every group grant `granted` of a valid group on every run. A
+  hand-edited ACL of a group reader's directory is thus put right
+  without a report; reporting it is task 5.1 (#114).
+- No run compares the directory's ACL for a contact grant already
+  `granted` until task 5.1 (#114), and `kp share add` leaves it as it
+  is; it is put right only when the directory is written again, for
+  example when another topic is shared with the contact. A replacement
+  of the contact's default agent stopped between the new agent's
+  directory and its ACL leaves this state (specification 1.5, "A
+  changed default agent"): the topic's ACL grants the new agent, but it
+  cannot read its directory. `kp share remove` and then `kp share add`
+  puts it right.
+- **Assumption** (agent, to confirm): the person in the directory's ACL
+  is the one a contact grant or the address book names for the agent; a
+  group document says it only for an agent neither of them names. The
+  owner is the reader of no grant directory: an agent that only a group
+  document edited by hand ties to the owner gets no topic entered, and
+  a directory rewritten to take a topic away from it is then readable by
+  the agent and the owner only.
 
 ## Role views
 

@@ -781,9 +781,11 @@ export async function changeDirectory(
   add: boolean,
 ): Promise<ShareStop | null> {
   // The owner is the reader of no grant directory. A group document
-  // edited by hand can tie an agent to them; that stops no run, since a
-  // removal comes after it.
-  if (person === target.owner) return null;
+  // edited by hand can tie an agent nobody else names to them: it gets no
+  // topic, and that stops no run, since a removal comes after it. A topic
+  // still leaves its directory, which then only the agent reads.
+  const reader = person === target.owner ? agent : person;
+  if (add && reader !== person) return null;
   const folder = topicFolder(target.kp, target.topic);
   // A refused write is read and compared again once, then reported
   // (specification 1.5, Errors: 412); only the record and the list are
@@ -826,7 +828,7 @@ export async function changeDirectory(
       kp: target.kp,
       owner: target.owner,
       agent,
-      person,
+      person: reader,
       containers: after,
       basedOn,
     });

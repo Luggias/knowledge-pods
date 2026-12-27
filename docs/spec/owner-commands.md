@@ -574,8 +574,9 @@ can finish what a stopped one began and the entry can be counted.
 - **Stop points** (tests of task 4.1, plan row 4.1): `kp share add`
   stopped after step 1, 2, 3 or 4, then run again, names the reader
   once and grants them, and a stop after step 3 is completed by any
-  run, also one within step 4, between a grant directory and its own
-  ACL (specification 1.2, "Grant directories"); `kp share add` for a
+  run, for a topic with readers also one within step 4, between a grant
+  directory and its own ACL (specification 1.2, "Grant directories");
+  `kp share add` for a
   topic's first reader stopped during the
   review starts the review again at its step 1, and one stopped after
   the ACL write gets the review's step 6 from any run and is

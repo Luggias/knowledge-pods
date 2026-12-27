@@ -619,15 +619,17 @@ async function moveDirectories(
     book.status !== "invalid"
   )
     return stopped("contacts", book);
-  if (book.status === "ok")
-    for (const c of book.contacts)
-      if (c.defaultAgent !== null) actsFor[c.defaultAgent] = c.person;
   const groups = await listGroups(fetchFn, kp);
   if (groups.status !== "ok") return stopped("groups", groups);
   for (const g of groups.groups)
     if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
     else if (g.problem === "unreadable")
       return stopped("groups", { status: "group-unreadable" });
+  // What the owner confirmed goes before what a group document says, as
+  // in the group code.
+  if (book.status === "ok")
+    for (const c of book.contacts)
+      if (c.defaultAgent !== null) actsFor[c.defaultAgent] = c.person;
   const record = await readSharingRecord(fetchFn, kp);
   if (
     record.status !== "ok" &&
