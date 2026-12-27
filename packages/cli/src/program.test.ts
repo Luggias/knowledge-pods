@@ -1183,7 +1183,7 @@ test("kp agent replace-default with a wrong password says that nothing was delet
     const { error } = JSON.parse(h.out.at(-1) ?? "") as {
       error: { message: string };
     };
-    expect(error.message).toContain("Nothing was deleted");
+    expect(error.message).toContain("This run deleted nothing");
     expect(before).toHaveLength(1);
     expect(await agentSetsOf(machineOf(h))).toEqual(before);
   } finally {

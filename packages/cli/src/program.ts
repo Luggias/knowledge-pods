@@ -699,7 +699,7 @@ async function deleteEveryCredential(
     if (!(error instanceof CommandError)) throw error;
     throw new CommandError(
       error.code,
-      `Nothing was deleted; the credentials of your agent still sign in. ${error.message}`,
+      `This run deleted nothing; any credentials of your agent that are left still sign in. ${error.message}`,
       error.exit,
       error.extra,
     );

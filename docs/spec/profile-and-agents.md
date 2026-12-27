@@ -654,9 +654,6 @@ credentials that sign in as the agent (6 of 6).
 - The N3 Patch on the profile document that CSS created (task 2.1).
 - The error answers of CSS for a WebID linked to another account, and
   for a wrong account password (task 2.1).
-- That `GET` on `controls.account.clientCredentials` names, for each
-  set, the WebID or the name it was created with, which the clean-up
-  of left-over credentials needs (task 2.1).
 - The Windows path of the credentials file (ADR-0023).
 
 ## Examples
