@@ -193,9 +193,9 @@ at sign-in (Option iii, specification 1.5).
    sign-in on this machine, and stops if they differ
    (`issuer-changed`), before anything is written or the password is
    asked: whoever holds the person's sign-in of a lost machine can have
-   the profile name a server of their own (#162). **Assumption** (agent,
-   for Amelia to confirm in the PR): a person who moved to another server
-   themselves runs `kp owner login` first.
+   the profile name a server of their own (#162). A person who moved to
+   another server themselves runs `kp owner login` first (Amelia,
+   2026-12-27).
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
    the account token (`CSS-Account-Token`). Then `GET <server>/.account/`
@@ -464,11 +464,10 @@ Signed in as the person and to the account, the owner tool:
    profile names this agent in place of another one, in one patch, but
    only of one whose credentials step 2 deleted.
 
-**Assumption** (agent, for Amelia to confirm in the PR): the credentials
-are deleted before new ones are made, so that a run that stops never
-leaves the lost machine's in effect; and another default agent the
-profile names loses its credentials too, also when its Pod is still in
-use. In that case the address in the profile changes, so anyone who
+The credentials are deleted before new ones are made, so that a run that
+stops never leaves the lost machine's in effect; and another default
+agent the profile names loses its credentials too, also when its Pod is
+still in use (Amelia, 2026-12-27). In that case the address in the profile changes, so anyone who
 shares with the person and has confirmed the other agent has to confirm
 this one (ADR-0009); the command says so before it asks for the
 password. A run that stops after step 2 leaves the person without a
