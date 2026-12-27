@@ -507,13 +507,15 @@ holds up no removal either (step 4).
   it is and is reported, since a profile can name anyone, another
   member's own WebID among them.
 - **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): when the person's profile cannot be read, an
-  agent whose document names the person leaves with them on `member
-  remove` and `owner remove` and becomes a reader with them, so that a
-  member cannot keep an agent's rights by taking their own profile
-  offline; it is never raised: with the level `contributor` it is left
-  in place. Either change of level reports it (exit 3), with the command
-  to run once the profile can be read.
+  maintainer confirms it): when the person's profile cannot be read, an agent whose document
+  names the person leaves with them on `member remove` and `owner
+  remove` and becomes a reader with them in the containers it was in,
+  so that a member cannot keep an agent's rights by taking their own
+  profile offline; it is never raised: with the level `contributor` it
+  is left in place. Either change of level reports it (exit 3), with
+  the command to run once the profile can be read. An agent not
+  written as a WebID (specification 1.3), which grants nobody
+  anything, is always taken out and reported.
 - **Open point:** how the owner tool knows which agent belongs to which
   person without trusting a document the member controls (#289, point
   17). Until then a member who rewrites their agent's document before

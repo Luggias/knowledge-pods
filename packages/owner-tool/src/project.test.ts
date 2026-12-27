@@ -725,6 +725,22 @@ describe("what a stopped change or an unreadable document leaves", () => {
       return Promise.reject(new TypeError("fetch failed"));
     return publicWeb(input, init);
   };
+  // Adds a statement to the container's ACL, as an edit by hand would.
+  const byHand = async (statement: string) => {
+    const aclUrl = `${notes}.acl`;
+    const got = await sessions.owner.fetch(aclUrl, {
+      headers: { accept: "text/turtle" },
+    });
+    const put = await sessions.owner.fetch(aclUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "text/turtle",
+        "if-match": got.headers.get("etag") ?? "",
+      },
+      body: `${await got.text()}\n${statement}\n`,
+    });
+    expect(put.ok).toBe(true);
+  };
   const append = () =>
     block(sessions.owner.fetch, notes, "contributors-append");
   const readers = () => block(sessions.owner.fetch, notes, "readers");
@@ -736,19 +752,7 @@ describe("what a stopped change or an unreadable document leaves", () => {
     "https://u:p@agents.example/kim#id",
   ])("an agent %s does not stop an owner's removal", async (odd) => {
     await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
-    const aclUrl = `${notes}.acl`;
-    const got = await sessions.owner.fetch(aclUrl, {
-      headers: { accept: "text/turtle" },
-    });
-    const put = await sessions.owner.fetch(aclUrl, {
-      method: "PUT",
-      headers: {
-        "content-type": "text/turtle",
-        "if-match": got.headers.get("etag") ?? "",
-      },
-      body: `${await got.text()}\n<#contributors-read> <${aclNs}agent> <${odd}>.\n`,
-    });
-    expect(put.ok).toBe(true);
+    await byHand(`<#contributors-read> <${aclNs}agent> <${odd}>.`);
 
     const removed = await projectOwnerRemove(ctx(project), amelia.person, {});
     // It is not known whose that address is: it stays and is reported.
@@ -885,6 +889,51 @@ describe("what a stopped change or an unreadable document leaves", () => {
       ).exit,
     ).toBe(0);
     expect(await append()).toEqual(ofOwner);
+  });
+
+  test("an agent not written as a WebID is taken out, not written back", async () => {
+    // A capital in the host: such an address grants nobody anything, and
+    // no block is written with it.
+    const odd = "https://Agents.example/kim#id";
+    const names = `<${odd}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${amelia.person}>.`;
+    const web = publicWebWith([[amelia.person, odd]], {
+      [odd]: names,
+      [odd.toLowerCase()]: names,
+    });
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    await byHand(`<#contributors-read> <${aclNs}agent> <${odd}>.`);
+    const kept = await projectOwnerRemove(
+      { ...ctx(project), publicFetch: web },
+      amelia.person,
+      { keepAs: "reader" },
+    );
+    expect(kept.exit).toBe(3);
+    for (const resource of [project.kp, `${project.kp}memory/`, notes])
+      expect(await block(sessions.owner.fetch, resource, "owners")).toEqual([
+        accounts.owner.webId,
+      ]);
+    expect(
+      await block(sessions.owner.fetch, notes, "contributors-read"),
+    ).not.toContain(odd);
+    expect(await readers()).toEqual([amelia.person]);
+  });
+
+  test("an agent lowered without the profile gains no container", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    // A container the agent is in no block of.
+    const plans = await memoryContainer(project, "plans", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent, amelia.person],
+    });
+    const unread = { ...ctx(project), publicFetch: noProfile };
+    await projectMemberLevel(unread, amelia.person, { level: "reader" });
+    expect(await readers()).toEqual([amelia.person, amelia.agent].sort());
+    expect(await block(sessions.owner.fetch, plans, "readers")).toEqual([
+      amelia.person,
+    ]);
   });
 
   test("a level is lowered for the agent too when the profile cannot be read", async () => {

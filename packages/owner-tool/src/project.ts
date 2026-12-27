@@ -161,6 +161,14 @@ function checkedWebId(value: string): string {
   }
 }
 
+const isWebId = (value: string): boolean => {
+  try {
+    return webId(value) === value;
+  } catch {
+    return false;
+  }
+};
+
 async function ownAcl(
   ctx: ProjectContext,
   resource: string,
@@ -384,6 +392,14 @@ export function levelIn(a: ReadAcl, person: string): ProjectLevel | null {
   return null;
 }
 
+/** Those of `ids` that a member block of this container names. */
+const inContainer = (quads: Quad[], url: string, ids: string[]) =>
+  ids.filter((w) =>
+    memberFragments.some((f) =>
+      agentsIn(quads, blockSubject(url, f)).includes(w),
+    ),
+  );
+
 /** What the public document of an IRI states about it. */
 interface PublicDoc {
   readable: boolean;
@@ -483,7 +499,10 @@ async function agentsOf(
     const doc = await docOf(ctx, cache, w);
     const claims = doc.actsFor.length === 1 && doc.actsFor[0] === person;
     const named = profile.defaultAgents.includes(w);
-    if (claims && named) tied.push(w);
+    // Not written as a WebID it grants nobody anything (the server
+    // compares exactly) and can be written into no block: only out.
+    if (!isWebId(w) && doc.actsFor.includes(person)) loose.push(w);
+    else if (claims && named) tied.push(w);
     else if (doc.actsFor.includes(person))
       (profile.readable ? loose : unchecked).push(w);
     else if (!doc.readable || named) unclear.push(w);
@@ -533,7 +552,7 @@ const finishRemoval = (
 const looseOf = (person: string, loose: string[]) =>
   loose.map(
     (w) =>
-      `${printable(w)} names ${printable(person)} in its agent document, but their profile does not name it back: it was taken out and given no level`,
+      `${printable(w)} names ${printable(person)} in its agent document, but their profile does not name it back, or it is not written as a WebID: it was taken out and given no level`,
   );
 
 // The blocks of a group in one container: by `rdfs:seeAlso`, never by
@@ -1148,10 +1167,12 @@ export async function projectOwnerRemove(
       ...uncheckedOf(state, target, unchecked, keepAs),
     );
   else for (const line of looseOf(target, loose)) ctx.report(line);
-  // Lowered without the profile, or a member could keep an agent's rights
-  // by taking their own profile offline.
-  const kept = [target, ...tied, ...(keepAs === "reader" ? unchecked : [])];
-  const gone = [...kept, ...loose, ...(keepAs === undefined ? unchecked : [])];
+  const kept = [target, ...tied];
+  const gone = [
+    ...kept,
+    ...loose,
+    ...(keepAs === "contributor" ? [] : unchecked),
+  ];
   if (keepAs !== undefined && tied.length > 0)
     ctx.report(
       `Kept as ${keepAs} with ${printable(target)}, as their agents: ${tied.map(printable).join(", ")}.`,
@@ -1184,7 +1205,13 @@ export async function projectOwnerRemove(
             return intoContainer(next, a, url, "contributors-append", kept);
           }
           return keepAs === "reader"
-            ? intoContainer(next, a, url, "readers", kept)
+            ? intoContainer(next, a, url, "readers", [
+                ...kept,
+                // Lowered without the profile, or a member could keep an
+                // agent's rights by taking their own profile offline; but
+                // into no container the agent was not in.
+                ...inContainer(quads, url, unchecked),
+              ])
             : next;
         },
         ctx.person,
@@ -1378,7 +1405,7 @@ export async function projectMemberLevel(
       if (level === "reader")
         return intoContainer(next, a, url, "readers", [
           ...member.moved,
-          ...lowered,
+          ...inContainer(quads, url, lowered),
         ]);
       next = intoContainer(next, a, url, "contributors-read", member.moved);
       return intoContainer(next, a, url, "contributors-append", member.moved);
