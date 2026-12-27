@@ -28,7 +28,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { readAddressBook } from "./contacts.js";
-import { writeGrantDirectory } from "./grants.js";
+import { putGrantDirectoryAcl, writeGrantDirectory } from "./grants.js";
 import { listGroups, type GroupState } from "./groups.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
 import {
@@ -768,7 +768,11 @@ const isWebId = (value: string) => {
 
 // --------------------------------------------------------- grant directory
 
-/** Adds or removes the topic in one agent's grant directory. Internal. */
+/**
+ * Adds or removes the topic in one agent's grant directory; an addition
+ * also puts the ACL of a directory right that names the topic already.
+ * Internal.
+ */
 export async function changeDirectory(
   fetchFn: typeof fetch,
   target: Pick<ShareTarget, "kp" | "owner" | "topic">,
@@ -791,8 +795,21 @@ export async function changeDirectory(
     if (
       after.length === before.length &&
       after.every((c) => before.includes(c))
-    )
-      return null;
+    ) {
+      if (!add) return null;
+      // A run that stopped after the directory was written and before its
+      // ACL left it readable by the owner only.
+      const acl = await putGrantDirectoryAcl(fetchFn, {
+        kp: target.kp,
+        owner: target.owner,
+        agent,
+        person,
+      });
+      if (acl.status === "right") return null;
+      if (acl.status !== "changed-elsewhere")
+        return stopped("grant-directory", acl);
+      continue;
+    }
     const basedOn =
       current.status === "none"
         ? ("none" as const)

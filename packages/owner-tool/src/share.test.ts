@@ -459,6 +459,75 @@ test.each([
   },
 );
 
+// The directory written, its ACL not: it names the topic already, but
+// only the owner may read it.
+test.each([
+  [
+    "kp share add",
+    (fetchFn: typeof fetch, kp: string) =>
+      shareAdd(fetchFn, { ...target(kp), decide: noQuestions }),
+    { status: "shared" },
+  ],
+  [
+    "any run",
+    (fetchFn: typeof fetch, kp: string) =>
+      completeStopped(fetchFn, { kp, owner: accounts.owner.webId }),
+    { status: "done", completed: 1, stops: [] },
+  ],
+])(
+  "an addition stopped before the grant directory's ACL gets it from %s, and the agent reads its directory",
+  async (_, again, outcome) => {
+    const kp = await appFolder();
+    // With a reader before, any run completes the grant.
+    await shareAdd(sessions.owner.fetch, target(kp, bob));
+    // Stopped there twice: the second run finds the directory naming the
+    // topic, and does not report it shared either.
+    for (let run = 0; run < 2; run += 1)
+      expect(
+        await shareAdd(
+          stoppingAt(sessions.owner.fetch, put(".ttl.acl")()),
+          target(kp),
+        ),
+      ).toMatchObject({ status: "stopped", at: "grant-directory" });
+    const asReader = () =>
+      readGrantDirectory(sessions.readerAgent.fetch, kp, agents.reader.webId, {
+        asReader: true,
+      });
+    expect(await asReader()).toEqual({ status: "none" });
+
+    expect(await again(sessions.owner.fetch, kp)).toMatchObject(outcome);
+    expect(await asReader()).toMatchObject({
+      status: "ok",
+      containers: [`${kp}memory/food/`],
+    });
+    expect(await grantsOf(kp)).toMatchObject([
+      { state: "granted" },
+      { state: "granted" },
+    ]);
+  },
+);
+
+test("an addition stopped after the grant directory's ACL writes neither again", async () => {
+  const kp = await appFolder();
+  const stopped = await shareAdd(
+    stoppingAt(sessions.owner.fetch, secondRecordPut()),
+    target(kp),
+  );
+  expect(stopped).toMatchObject({ status: "stopped", at: "record" });
+
+  const written: string[] = [];
+  const watching: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (init?.method === "PUT") written.push(url);
+    return sessions.owner.fetch(input, init);
+  };
+  expect(
+    await shareAdd(watching, { ...target(kp), decide: noQuestions }),
+  ).toMatchObject({ status: "shared" });
+  expect(written).toContain(`${kp}owner/sharing.ttl`);
+  expect(written.filter((url) => url.includes("/grants/"))).toEqual([]);
+});
+
 test.each([
   ["after the grant became removing", put("memory/food/.acl"), true],
   // The directory of the last container is deleted, not written.

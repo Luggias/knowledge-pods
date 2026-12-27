@@ -419,6 +419,12 @@ Its ACL, `<name>.ttl.acl`:
   it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
+- A new directory is written before its ACL and falls under the
+  owner-only ACL of `<kp>` until then. An addition that finds the
+  directory naming the topic already still compares the directory's own
+  ACL and writes it where it differs, so that a run stopped between the
+  two writes does not leave a reader without its directory; an ACL that
+  is right is not written again.
 
 ## Role views
 

@@ -619,6 +619,39 @@ test.each(
   },
 );
 
+// The directory written, its ACL not: it names the topic already, but
+// only the owner may read it.
+test.each([
+  [
+    "kp share add --group",
+    (kp: string) => shareAddGroup(sessions.owner.fetch, team(kp)),
+    { status: "shared", already: false },
+  ],
+  ["any run", (kp: string) => sync(kp), { status: "done", stops: [] }],
+])(
+  "kp share add --group stopped before a grant directory's ACL gets it from %s, and the agent reads its directory",
+  async (_, again, outcome) => {
+    const kp = await appFolder();
+    const stopped = await shareAddGroup(
+      stoppingAt(sessions.owner.fetch, nth("PUT", ".ttl.acl")()),
+      team(kp),
+    );
+    expect(stopped).toMatchObject({ status: "stopped", at: "grant-directory" });
+    const asReader = () =>
+      readGrantDirectory(sessions.readerAgent.fetch, kp, agents.reader.webId, {
+        asReader: true,
+      });
+    expect(await asReader()).toEqual({ status: "none" });
+
+    expect(await again(kp)).toMatchObject(outcome);
+    expect(await asReader()).toMatchObject({
+      status: "ok",
+      containers: [`${kp}memory/work/`],
+    });
+    expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+  },
+);
+
 test.each([
   ["after step 1", nth("PUT", "memory/work/.acl"), true],
   ["after steps 2 and 3", nth("DELETE", "grants/"), false],
