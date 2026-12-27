@@ -8,7 +8,8 @@ read_when:
 
 # 0011. Memory items as JSON-LD with natural-language content
 
-- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045, ADR-0046 and ADR-0059
+- Status: accepted, amended by ADR-0030, ADR-0037, ADR-0045, ADR-0046,
+  ADR-0059 and ADR-0084
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #6
@@ -80,7 +81,7 @@ The state of the item:
 |---|---|---|
 | `confirmation` | `waiting`, `declined` | Optional. On an item in `/memory/private/` that was held back: it waits for the owner's confirmation, or the owner declined it. An item there without this field is simply private (ADR-0014, ADR-0015) |
 | `releasedAt` | xsd:dateTime | Optional. When the owner confirmed that the readers of its topic may read the item (ADR-0014) |
-| `supersedes` | IRI, `urn:uuid:…` | Optional. The identifier of the item this one replaces (ADR-0016) |
+| `supersedes` | IRI, `urn:uuid:…` | Optional. The identifier of the item this one replaces (ADR-0016) (amended by ADR-0084: or a list of the identifiers of several) |
 | `invalidatedAt` | xsd:dateTime | Optional. When the owner withdrew the item (ADR-0016) |
 
 Where the item comes from:
@@ -254,6 +255,7 @@ now in scope, ADR-0029):
 - Amended by ADR-0045 (`topic` absent on an item that waits without a topic)
 - Amended by ADR-0046 (`subject` a WebID only; `aboutOtherPerson`)
 - Amended by ADR-0059 (the mark of an uncertain classification that `remember` saw)
+- Amended by ADR-0084 (`supersedes` can name several items)
 - Issue #6; related #7 (memory types)
 - ADR-0002 (topics), ADR-0005 (agents as authors), ADR-0013
   (classification), ADR-0014 (confirmation and release), ADR-0016

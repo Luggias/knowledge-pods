@@ -1530,7 +1530,8 @@ function oneReader(options: Record<string, unknown>): "contact" | "group" {
   return group ? "group" : "contact";
 }
 
-// How a group command asks in a terminal; without one, nothing is asked.
+// How a command asks about readers in a terminal; without one, nothing
+// is asked.
 function groupQuestions(deps: Deps): GroupQuestions {
   return {
     checkProfile: profileCheckWith(deps.fetch),
@@ -2216,14 +2217,8 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
                   ...(typeof options.role === "string"
                     ? { role: options.role }
                     : {}),
-                  checkProfile: profileCheckWith(deps.fetch),
                 },
-                deps.interactive
-                  ? (items, readers) => askDecisions(deps, items, readers)
-                  : undefined,
-                deps.interactive
-                  ? (items) => askSecondLook(deps, items)
-                  : undefined,
+                groupQuestions(deps),
               ),
             ),
       )(options),
@@ -2283,7 +2278,9 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--json", "print one JSON object")
     .action((id: string, options: Record<string, unknown>) =>
       action(() =>
-        asOwner(deps, (ctx) => groupAddCommand(ctx, id, String(options.name))),
+        asOwner(deps, (ctx) =>
+          groupAddCommand(ctx, id, String(options.name), groupQuestions(deps)),
+        ),
       )(options),
     );
   group
@@ -2293,9 +2290,11 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .argument("<name>")
     .option("--json", "print one JSON object")
     .action((id: string, name: string, options: Record<string, unknown>) =>
-      action(() => asOwner(deps, (ctx) => groupRenameCommand(ctx, id, name)))(
-        options,
-      ),
+      action(() =>
+        asOwner(deps, (ctx) =>
+          groupRenameCommand(ctx, id, name, groupQuestions(deps)),
+        ),
+      )(options),
     );
   group
     .command("remove")
@@ -2357,13 +2356,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     .option("--json", "print one JSON object")
     .action(
       action(() =>
-        asOwner(deps, (ctx) => {
-          const { ask, checkProfile } = groupQuestions(deps);
-          return syncCommand(ctx, {
-            ...(ask === undefined ? {} : { ask }),
-            ...(checkProfile === undefined ? {} : { checkProfile }),
-          });
-        }),
+        asOwner(deps, (ctx) => syncCommand(ctx, groupQuestions(deps))),
       ),
     );
   const item = program
@@ -2659,6 +2652,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
                 ? async (question) =>
                     /^y(es)?$/i.test((await deps.ask(question, false)).trim())
                 : undefined,
+              groupQuestions(deps),
             ),
           () => {
             checkTopicIdentifier(from);

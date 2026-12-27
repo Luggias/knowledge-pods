@@ -11,12 +11,14 @@ import {
   completeRenames,
   groupRun,
   handlesOf,
+  memberQuestions,
   placeReady,
   refusePendingRename,
   reportAnyRun,
   spoken,
   stopError,
   type CommandResult,
+  type GroupQuestions,
   type OwnerCommandContext,
 } from "./commands.js";
 import { contactOf } from "./contacts.js";
@@ -34,38 +36,18 @@ import {
   shareCancel,
   shareRemoveGroup,
   type MemberResult,
-  type ProfileCheck,
 } from "./group-share.js";
 import { listGroups, peopleOf, readGroup, tiedTo } from "./groups.js";
 import { isOwnersTopic } from "./items.js";
 import {
   completeStopped,
   itemsOf,
-  type Decision,
-  type ReleasedItem,
   type ReviewItem,
-  type ReviewQuestions,
-  type SecondLook,
   type ShareStop,
 } from "./share.js";
 import { readSharingRecord } from "./sharing.js";
 import { stopped } from "./stops.js";
 import { pendingRenameOf, readTopicList } from "./topics.js";
-
-/** How a group command asks, where someone can be asked. */
-export interface GroupQuestions {
-  /** The review before the first reader (specification 1.5). */
-  decide?: (
-    items: ReviewItem[],
-    readers: string,
-  ) => Promise<Record<string, Decision>>;
-  /** The second look of a review continued with another reader. */
-  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>;
-  /** A member addition not in effect: yes completes it, no takes it back. */
-  ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
-  /** Whether a member's profile still names the confirmed default agent. */
-  checkProfile?: ProfileCheck;
-}
 
 /** Whether a value is a group identifier: the characters of a topic. */
 export function checkGroupIdentifier(group: string): string {
@@ -114,29 +96,6 @@ async function anyRun(
 }
 
 // A group the command names, or `group-unknown` / `group-invalid`.
-// The review a yes to a member addition not in effect runs, with the
-// readers named by handle.
-function reviewQuestions(
-  ctx: OwnerCommandContext,
-  ask: GroupQuestions,
-): ReviewQuestions {
-  const named = async (readers: string[]) => {
-    const handles = await handlesOf(ctx);
-    return spoken(readers.map((w) => handles.get(w) ?? printable(w)).sort());
-  };
-  const decide = ask.decide;
-  return {
-    recheck: async (items, readers, known) =>
-      askSecondLook(ctx, items, await named(readers), known, ask.recheck),
-    ...(decide === undefined
-      ? {}
-      : {
-          decide: async (items: ReviewItem[], readers: string[]) =>
-            decide(items, await named(readers)),
-        }),
-  };
-}
-
 async function knownGroup(ctx: OwnerCommandContext, group: string) {
   const found = await readGroup(ctx.fetch, ctx.kp, group);
   if (found.status === "none")
@@ -212,10 +171,11 @@ export async function groupAddCommand(
   ctx: OwnerCommandContext,
   group: string,
   name: string,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   checkGroupIdentifier(group);
   await placeReady(ctx.fetch, ctx.kp);
-  await anyRun(ctx);
+  await anyRun(ctx, memberQuestions(ctx, ask));
   const added = await addGroup(ctx.fetch, { kp: ctx.kp, group, name });
   if (added.status === "stopped") throw stopError(added);
   if (added.status === "group-exists")
@@ -239,10 +199,11 @@ export async function groupRenameCommand(
   ctx: OwnerCommandContext,
   group: string,
   name: string,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   checkGroupIdentifier(group);
   await placeReady(ctx.fetch, ctx.kp);
-  await anyRun(ctx);
+  await anyRun(ctx, memberQuestions(ctx, ask));
   const renamed = await renameGroup(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -341,7 +302,7 @@ function memberDone(
   const m = new Set([...done.topics, ...done.notInEffect]).size;
   for (const s of done.stops)
     ctx.report(
-      `${s.topic}: ${s.stop.reason.startsWith("decision-needed") ? "items need your decision; run the command again in a terminal" : printable(s.stop.reason)}.`,
+      `${s.topic}: ${s.stop.reason.startsWith("decision-needed") ? "items need your decision; run the command again in a terminal" : s.stop.reason.startsWith("rename-pending") ? "its rename is not finished, and nobody is added until it is; kp sync completes it once it can" : printable(s.stop.reason)}.`,
     );
   if (n > 0)
     ctx.report(
@@ -417,11 +378,7 @@ export async function groupMemberAddCommand(
   await knownGroup(ctx, group);
   await anyRun(ctx, {
     exceptMembers: [{ group, person: before.person }],
-    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
-    ...(ask.checkProfile === undefined
-      ? {}
-      : { checkProfile: ask.checkProfile }),
-    review: reviewQuestions(ctx, ask),
+    ...memberQuestions(ctx, ask),
   });
   // The run may have changed the default agent (a question in a
   // terminal): the member is added with the agent as it is now.
@@ -564,11 +521,7 @@ export async function shareAddGroupCommand(
   await sharedTopic(ctx, topic, false);
   await anyRun(ctx, {
     exceptGrants: [{ topic, group }],
-    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
-    ...(ask.checkProfile === undefined
-      ? {}
-      : { checkProfile: ask.checkProfile }),
-    review: reviewQuestions(ctx, ask),
+    ...memberQuestions(ctx, ask),
   });
   await refusePendingRename(ctx, topic);
   const handles = await handlesOf(ctx);
@@ -750,16 +703,10 @@ export async function shareCancelCommand(
  */
 export async function syncCommand(
   ctx: OwnerCommandContext,
-  ask: Pick<GroupQuestions, "ask" | "checkProfile"> = {},
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
-  const { agentsNotInEffect } = await anyRun(ctx, {
-    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
-    ...(ask.checkProfile === undefined
-      ? {}
-      : { checkProfile: ask.checkProfile }),
-    review: reviewQuestions(ctx, ask),
-  });
+  const { agentsNotInEffect } = await anyRun(ctx, memberQuestions(ctx, ask));
   ctx.report(
     "Compared groups, blocks, grant directories, the list of shared topics, the source list and the contacts' profiles.",
   );

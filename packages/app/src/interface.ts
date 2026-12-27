@@ -207,9 +207,8 @@ const offered: Record<string, Offered> = {
           contact: String(args.contact),
           everyRole: args["every-role"] === true,
           ...(role === undefined ? {} : { role }),
-          checkProfile: profileCheckWith(c.publicFetch),
         },
-        undefined,
+        { checkProfile: profileCheckWith(c.publicFetch) },
       );
     },
   },
