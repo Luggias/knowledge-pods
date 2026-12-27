@@ -419,12 +419,24 @@ Its ACL, `<name>.ttl.acl`:
   it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
-- A new directory is written before its ACL and falls under the
-  owner-only ACL of `<kp>` until then. An addition that finds the
-  directory naming the topic already still compares the directory's own
-  ACL and writes it where it differs, so that a run stopped between the
-  two writes does not leave a reader without its directory; an ACL that
-  is right is not written again.
+- A new directory is written before its ACL. Until then it falls under
+  the owner-only ACL of `<kp>`, unless a hand edit gave `grants/` an
+  ACL of its own, which then applies. A run stopped between the two
+  writes leaves the reader without its directory. The directory's ACL is
+  compared, and written only where it differs, when a grant `adding` is
+  completed, by `kp share add` or by any run that completes it, and for
+  every group grant `granted` on every run. A hand-edited ACL of a group
+  reader's directory is thus put right without a report; reporting it is
+  task 5.1 (#114).
+- Not covered until task 5.1 (#114): the directory's ACL for a contact
+  grant already `granted`, which `kp share add` leaves as it is. A
+  replacement of the contact's default agent stopped between the new
+  agent's directory and its ACL leaves this state (specification 1.5,
+  "A changed default agent"): the topic's ACL grants the new agent, but
+  it cannot read its directory.
+- The owner is the reader of no grant directory: an agent that a group
+  document edited by hand ties to the owner gets none, and one it has is
+  left as it is.
 
 ## Role views
 

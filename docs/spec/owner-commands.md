@@ -575,7 +575,8 @@ can finish what a stopped one began and the entry can be counted.
   stopped after step 1, 2, 3 or 4, then run again, names the reader
   once and grants them, and a stop after step 3 is completed by any
   run, also one within step 4, between a grant directory and its own
-  ACL (specification 1.2, "Grant directories"); `kp share add` for a topic's first reader stopped during the
+  ACL (specification 1.2, "Grant directories"); `kp share add` for a
+  topic's first reader stopped during the
   review starts the review again at its step 1, and one stopped after
   the ACL write gets the review's step 6 from any run and is
   completed, after step 6 and the review again from its step 1, by a
@@ -896,7 +897,8 @@ finished as an individual one is.
 - **Stop points** (tests of task 5.6, plan row 5.6). After each stop,
   the next run (`kp sync`) and the same command again: `kp share add
   --group` stopped after each of its steps 1 to 7, for a first reader
-  and for a topic with readers; `kp share remove --group` stopped after
+  and for a topic with readers, and within step 6, between a grant
+  directory and its own ACL; `kp share remove --group` stopped after
   each of its steps 1 to 5; `kp share cancel` of a review with a group
   grant, stopped after removing the grants; `kp group member add`
   stopped after each of its steps 1 to 3, then a run answered yes and

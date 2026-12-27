@@ -4,6 +4,7 @@
 // group's name and the count of individual people, the members, the
 // name, and what the next run does after a stop.
 import {
+  grantDirectoryUrl,
   itemContext,
   itemFileName,
   readGrantDirectory,
@@ -28,7 +29,11 @@ import {
   shareCancel,
   shareRemoveGroup,
 } from "./group-share.js";
-import { contactRemoveCommand, shareAddCommand } from "./commands.js";
+import {
+  contactRemoveCommand,
+  shareAddCommand,
+  shareRemoveCommand,
+} from "./commands.js";
 import {
   groupMemberAddCommand,
   shareRemoveGroupCommand,
@@ -1399,6 +1404,72 @@ test("a block with a seeAlso that is no IRI is taken out, and a group document n
   expect(await sync(kp)).toMatchObject({ additionsNotInEffect: [] });
 });
 
+// The owner is the reader of no grant directory: a group document edited
+// by hand to say that a member's agent acts for the owner stops no run,
+// and above all no removal.
+test.each([
+  [
+    "another group",
+    (kp: string) => shareRemoveGroupCommand(ctxOf(kp), "food", "other"),
+    "food",
+    bob.person,
+  ],
+  [
+    "a contact",
+    (kp: string) => shareRemoveCommand(ctxOf(kp), "work", "bob"),
+    "work",
+    bob.person,
+  ],
+  [
+    "the group itself",
+    (kp: string) => shareRemoveGroupCommand(ctxOf(kp), "work", "team"),
+    "work",
+    amelia.agent,
+  ],
+] as const)(
+  "with a group document that ties a member's agent to the owner, kp sync runs and %s is taken away",
+  async (_, removal, topic, gone) => {
+    const kp = await appFolder();
+    await addGroup(sessions.owner.fetch, { kp, group: "other", name: "Other" });
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "other",
+      ...bob,
+    });
+    await bobReadsWork(kp);
+    expect(await shareAddGroup(sessions.owner.fetch, team(kp))).toMatchObject({
+      status: "shared",
+    });
+    expect(
+      await shareAddGroup(sessions.owner.fetch, {
+        ...team(kp, "food"),
+        group: "other",
+      }),
+    ).toMatchObject({ status: "shared" });
+    const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+      method: "PUT",
+      headers: { "content-type": "text/turtle" },
+      body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${owner}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${owner}> .`,
+    });
+    await put.body?.cancel();
+    expect(put.ok).toBe(true);
+
+    expect(await sync(kp)).toMatchObject({ status: "done", stops: [] });
+    const granted = async () => {
+      const acl = await aclOf(sessions.owner.fetch, { kp, owner, topic });
+      if ("status" in acl) throw new Error(acl.reason);
+      return acl.others;
+    };
+    expect(await granted()).toContain(gone);
+    expect(await removal(kp)).toMatchObject({ exit: 0 });
+    expect(await granted()).not.toContain(gone);
+  },
+);
+
 test("a block whose rdfs:seeAlso is a blank node is taken out, and stays out", async () => {
   const kp = await appFolder();
   await shareAddGroup(sessions.owner.fetch, team(kp));
@@ -1662,6 +1733,38 @@ test.each([
     ]);
   },
 );
+
+test("a rename completed forward puts the ACL of a grant directory right that names the new topic already", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "work",
+    contact: { person: amelia.person, agents: [amelia.agent] },
+  });
+  // Stopped once the directories name the new topic only.
+  expect(
+    await renameTopic(
+      stoppingAt(sessions.owner.fetch, nth("PUT", "owner/sharing.ttl", 2)()),
+      { kp, owner, from: "work", to: "job" },
+    ),
+  ).toMatchObject({ status: "half-way" });
+  const directory = await grantDirectoryUrl(kp, amelia.agent);
+  const gone = await sessions.owner.fetch(`${directory}.acl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(await status(sessions.readerAgent, directory)).toBe(403);
+
+  expect(
+    await completePendingRenames(sessions.owner.fetch, { kp, owner }),
+  ).toMatchObject([{ from: "work", to: "job", stop: null }]);
+  expect(
+    await readGrantDirectory(sessions.readerAgent.fetch, kp, amelia.agent, {
+      asReader: true,
+    }),
+  ).toMatchObject({ status: "ok", containers: [`${kp}memory/job/`] });
+});
 
 test("kp topic rename refuses a topic whose group grant is not granted", async () => {
   const kp = await appFolder();
