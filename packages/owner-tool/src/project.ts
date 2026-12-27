@@ -402,6 +402,22 @@ const inContainer = (quads: Quad[], url: string, ids: string[]) =>
     ),
   );
 
+/**
+ * Whether another owner took a person out of this container since `a` was
+ * read: a change applied again on the newer version would otherwise give
+ * them their access back.
+ */
+const takenOut = (a: ReadAcl, quads: Quad[], url: string, ids: string[]) => {
+  const named = (now: Quad[]) =>
+    ["owners", ...memberFragments].some((f) =>
+      agentsIn(now, blockSubject(url, f)).some((w) => ids.includes(w)),
+    );
+  return named(a.quads) && !named(quads);
+};
+
+const meanwhile = (person: string, a: ReadAcl) =>
+  `${a.resource} (${printable(person)} was taken out meanwhile by another owner and given no level)`;
+
 /** What the public document of an IRI states about it. */
 interface PublicDoc {
   readable: boolean;
@@ -1227,7 +1243,8 @@ export async function projectOwnerRemove(
         ctx.person,
       ),
     );
-  for (const a of state.containers)
+  for (const a of state.containers) {
+    let removed = false;
     note(
       a.resource,
       await rewriteAcl(
@@ -1239,6 +1256,8 @@ export async function projectOwnerRemove(
           ]);
           for (const f of memberFragments)
             next = outOfBlock(next, url, f, gone);
+          removed = keepAs !== undefined && takenOut(a, quads, url, kept);
+          if (removed) return next;
           if (keepAs === "contributor") {
             next = intoContainer(next, a, url, "contributors-read", kept);
             return intoContainer(next, a, url, "contributors-append", kept);
@@ -1256,6 +1275,8 @@ export async function projectOwnerRemove(
         ctx.person,
       ),
     );
+    if (removed) missing.push(meanwhile(target, a));
+  }
   for (const g of state.groups)
     if (g.acl !== null)
       note(
@@ -1438,8 +1459,19 @@ export async function projectMemberLevel(
   ];
   // As in projectOwnerRemove: lowered without the profile, never raised.
   const lowered = level === "reader" ? member.unchecked : [];
-  for (const a of state.containers) {
+  // Containers that name the person first: where another owner took them
+  // out meanwhile, nothing is given in the others either.
+  const names = (a: ReadAcl) =>
+    inContainer(a.quads, a.url, member.moved).length > 0;
+  const containers = [
+    ...state.containers.filter(names),
+    ...state.containers.filter((a) => !names(a)),
+  ];
+  for (const a of containers) {
+    let gone = false;
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
+      gone = takenOut(a, quads, url, member.moved);
+      if (gone) return quads;
       // Out of every member block, then into those of the level: an
       // agent tied one way only stays out (fail closed).
       let next = quads;
@@ -1453,6 +1485,10 @@ export async function projectMemberLevel(
       next = intoContainer(next, a, url, "contributors-read", member.moved);
       return intoContainer(next, a, url, "contributors-append", member.moved);
     });
+    if (gone) {
+      missing.push(meanwhile(target, a));
+      break;
+    }
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }

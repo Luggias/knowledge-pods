@@ -458,7 +458,7 @@ export async function projectGroupLevel(
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const level = checkGroupLevel(given.level);
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { state, notInEffect, declined } = await prepareProject(ctx, questions);
   const group = groupByUrl(ctx, state, groupUrl);
   if (state.containers.every((a) => groupBlocks(a, group.iri).length === 0))
     throw new CommandError(
@@ -481,9 +481,11 @@ export async function projectGroupLevel(
       const blocks = groupBlocks({ ...a, url, quads }, group.iri);
       if (blocks.length === 0 || levelOf(blocks) === level) return quads;
       // The WebIDs in effect: those of the read block, which both levels
-      // have.
+      // have, without who was answered no just now.
       const read = blocks.find((b) => !b.append);
-      const agents = read === undefined ? [] : agentsIn(quads, read.subject);
+      const agents = (
+        read === undefined ? [] : agentsIn(quads, read.subject)
+      ).filter((w) => !declined.has(`${group.iri} ${w}`));
       const rest = withoutGroup(quads, url, a, group);
       return [
         ...rest,
@@ -520,7 +522,7 @@ export async function projectGroupLeave(
   // An ACL that cannot be read may still name it: then the command goes
   // on and says so.
   if (
-    state.unwritable.length === 0 &&
+    !state.unwritable.some((r) => r.startsWith(`${state.kp}memory/`)) &&
     state.containers.every((a) => groupBlocks(a, group.iri).length === 0)
   )
     throw new CommandError(

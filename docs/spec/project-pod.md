@@ -565,7 +565,9 @@ holds up no removal either (step 4).
   maintainer confirms it): `member remove` for a person who is in no
   block any more still takes out an agent whose document names them, as
   the first run would have; `project-member-unknown` names the ACLs and
-  the agents that could not be read. `kp project show` reports a
+  the agents that could not be read. A person another owner takes out
+  while `member level` or `owner remove --keep-as` runs is given no
+  level, and the command says so (exit 3). `kp project show` reports a
   member's agent that holds another level than the member, and asks for
   the profile an agent's document names only at an https address, or on
   this machine when the agent's document lies there too, as for a

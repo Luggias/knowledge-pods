@@ -551,6 +551,38 @@ describe("shared groups of a Project Pod", () => {
         expect(b.agents).toEqual([]);
   });
 
+  test("a no holds for the level change it was asked in, though a block still names the person", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    // Her addition reaches the first container only.
+    await projectGroupMemberAdd(
+      ctx(
+        project,
+        failingPut((u) => u === `${plans}.acl`),
+      ),
+      "backend",
+      amelia,
+      { everyRole: true },
+    );
+    // The first write to that container, which would take her out, fails.
+    let failed = false;
+    const once = failingPut((u) => {
+      if (failed || u !== `${notes}.acl`) return false;
+      failed = true;
+      return true;
+    });
+    const raised = await projectGroupLevel(
+      ctx(project, once),
+      backend,
+      { level: "contributor" },
+      { ask: () => Promise.resolve(false) },
+    );
+    expect(failed).toBe(true);
+    expect(raised.exit).toBe(3);
+    for (const container of [notes, plans])
+      for (const b of await blocksOf(container, backend))
+        expect(b.agents).toEqual([]);
+  });
+
   test("a level change names the containers the group is missing from", async () => {
     await projectGroupJoin(
       ctx(

@@ -968,6 +968,60 @@ describe("what a stopped change or an unreadable document leaves", () => {
     expect(await append()).toEqual(ofOwner);
   });
 
+  // The owner's fetch, where another owner's command runs to its end just
+  // before the first write to the container's ACL.
+  const overtakenBy = (other: () => Promise<unknown>): typeof fetch => {
+    let done = false;
+    return async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!done && init?.method === "PUT" && url === `${notes}.acl`) {
+        done = true;
+        await other();
+      }
+      return sessions.owner.fetch(input, init);
+    };
+  };
+
+  test("a level is not given back to someone removed meanwhile", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    const changed = await projectMemberLevel(
+      ctx(
+        project,
+        "owner",
+        overtakenBy(() => projectMemberRemove(ctx(project), amelia.person)),
+      ),
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(changed.exit).toBe(3);
+    expect(JSON.stringify(changed.result)).toContain("taken out meanwhile");
+    expect(await readers()).toEqual([]);
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("an owner removed meanwhile is not kept at a level", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const kept = await projectOwnerRemove(
+      ctx(
+        project,
+        "owner",
+        overtakenBy(() => projectOwnerRemove(ctx(project), amelia.person, {})),
+      ),
+      amelia.person,
+      { keepAs: "contributor" },
+    );
+    // The other removal finds her out of the root ACL already and takes
+    // her out of the rest.
+    expect(kept.exit).toBe(3);
+    expect(await block(sessions.owner.fetch, notes, "owners")).toEqual([
+      accounts.owner.webId,
+    ]);
+    expect(await append()).toEqual(ofOwner);
+  });
+
   test("a person is not called unknown without naming the ACLs that cannot be read", async () => {
     const unreadable: typeof fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
