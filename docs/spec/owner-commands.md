@@ -489,12 +489,15 @@ can finish what a stopped one began and the entry can be counted.
   before any ACL changes; then the steps of the removal run for the old
   name, and after it for the new one. While a grant of the old name is
   `removing` and its container is still there, the rename copies no ACL
-  (`removal-unfinished`): it goes on in the run after the removal. So a
-  removal that stops is completed by a later run, and none gives the
+  (`removal-not-finished`), nor while the record cannot be read: it goes
+  on in the run after the removal. So a removal that stops once its
+  grants are `removing` is completed by a later run, and none gives the
   reader either name back. When the command's own run completes the
-  rename, the removal runs for the new name, and the command names that
-  one. For a contact, a record that cannot be written stops the removal
-  of neither ACL; the command reports it afterwards.
+  rename, or the name given has no container, the removal runs for the
+  other name, and the command names that one. For a contact, a record
+  whose write is refused stops the removal of neither ACL, and the
+  command reports it afterwards; one that others keep changing
+  (`shared-list-busy`) stops it before any ACL changes.
 - **An agent that cannot be checked.** When the check of
   specification 1.3 cannot be run for an agent in the block for
   individual grants, because its agent document cannot be read, the

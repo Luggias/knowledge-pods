@@ -30,6 +30,7 @@ import {
 } from "./group-share.js";
 import {
   contactRemoveCommand,
+  removeFromNames,
   shareAddCommand,
   shareRemoveCommand,
 } from "./commands.js";
@@ -1548,6 +1549,9 @@ test.each([
     await syncCommand(ctxOf(kp));
     await readsNeither();
     await noGrantLeft();
+    expect(await status(sessions.owner, `${kp}memory/work/`)).toBe(
+      rename === "completed" ? 404 : 200,
+    );
   },
 );
 
@@ -1614,6 +1618,106 @@ test.each(["work", "jobs"])(
     await readsNeither();
     await syncCommand(ctxOf(kp)).catch(() => null);
     await readsNeither();
+  },
+);
+
+// Refuses the first read of the sharing record once `armed`.
+const oneReadFailing = () => {
+  const state = { armed: false };
+  const fetchFn: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (
+      state.armed &&
+      (init?.method ?? "GET") === "GET" &&
+      url.endsWith("owner/sharing.ttl")
+    ) {
+      state.armed = false;
+      return Promise.resolve(new Response(null, { status: 500 }));
+    }
+    return sessions.owner.fetch(input, init);
+  };
+  return { state, fetchFn };
+};
+
+test("a pending rename copies no ACL when it cannot read whether a removal is open", async () => {
+  const { kp, refusing, removeReader, readsNeither, noGrantLeft } =
+    await renamedHalfWay("the contact", { stuck: false, bobReads: true });
+  await expect(removeReader("jobs", refusing("/.acl"))).rejects.toThrow();
+  // The removal is done for jobs, which has no ACL, and open for work.
+  await runs["kp share add --contact"](kp, refusing("memory/work/.acl")).catch(
+    () => null,
+  );
+  // The rename lists the old container, then reads the record once more.
+  const { state, fetchFn } = oneReadFailing();
+  let failed = false;
+  const done = await completePendingRenames(
+    (input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith("memory/work/") && !failed) failed = state.armed = true;
+      return fetchFn(input, init);
+    },
+    { kp, owner },
+  );
+  expect([failed, state.armed]).toEqual([true, false]);
+  expect(done).toMatchObject([{ from: "work", stop: { at: "record" } }]);
+  expect((await aclText(kp, "jobs")) ?? "").not.toContain(
+    "reader/profile/card#me",
+  );
+
+  await syncCommand(ctxOf(kp));
+  await syncCommand(ctxOf(kp));
+  await readsNeither();
+  await noGrantLeft();
+});
+
+test("a removal during a pending rename marks both names although the first read of the record fails", async () => {
+  const { kp } = await renamedHalfWay("the group", {
+    stuck: false,
+    bobReads: true,
+  });
+  const { state, fetchFn } = oneReadFailing();
+  state.armed = true;
+  await expect(
+    removeFromNames(
+      { ...ctxOf(kp), fetch: fetchFn },
+      "jobs",
+      ["work", "jobs"],
+      { group: "team" },
+      () => Promise.resolve({ status: "stopped", at: "acl", reason: "test" }),
+    ),
+  ).rejects.toThrow();
+  expect(state.armed).toBe(false);
+  expect(
+    (await groupGrantsOf(kp)).map((g) => `${g.topic} ${g.state}`).sort(),
+  ).toEqual(["jobs removing", "work removing"]);
+});
+
+test.each(["the group", "the contact"] as const)(
+  "%s taken off the new name before its container exists is out of the old one, and the command succeeds",
+  async (reader) => {
+    const { kp, removeReader, readsNeither, noGrantLeft } =
+      await renamedHalfWay(reader, { stuck: false, bobReads: true });
+    const gone = await sessions.owner.fetch(`${kp}memory/jobs/`, {
+      method: "DELETE",
+    });
+    await gone.body?.cancel();
+    expect(gone.ok).toBe(true);
+    // The command's own run cannot make the container either.
+    const noFolder: typeof fetch = (input, init) =>
+      init?.method === "PUT" &&
+      (input instanceof Request ? input.url : input.toString()).endsWith(
+        "memory/jobs/",
+      )
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : sessions.owner.fetch(input, init);
+    expect(await removeReader("jobs", noFolder)).toMatchObject({
+      result: { status: "removed", topic: "work", hadGrant: true },
+    });
+    await readsNeither();
+    await syncCommand(ctxOf(kp));
+    await syncCommand(ctxOf(kp));
+    await readsNeither();
+    await noGrantLeft();
   },
 );
 

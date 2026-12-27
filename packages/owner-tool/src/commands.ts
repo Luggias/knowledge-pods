@@ -1868,8 +1868,8 @@ export async function removeFromNames<T extends { status: "removed" }>(
   remove: (name: string) => Promise<T | ShareStop>,
 ): Promise<{ name: string; removed: T }> {
   const names = await namesOf(ctx, topic);
-  const name = names.length === 1 ? (before.at(-1) ?? topic) : topic;
   if (names.length === 1) {
+    const name = before.at(-1) ?? topic;
     const removed = await remove(name);
     if (removed.status === "stopped") throw stopError(removed);
     return { name, removed };
@@ -1892,16 +1892,27 @@ export async function removeFromNames<T extends { status: "removed" }>(
             groupGrants: r.groupGrants,
           },
     );
-  // Once more after a request that failed. A record that stays unusable
-  // is met again by `remove`, which knows what a removal does then.
-  if ("status" in (await mark())) await mark();
-  let named: T | ShareStop = stopped("acl", { status: "not-found" });
+  // Once more after a request that failed. A group stays in the ACL when
+  // a record that can be read cannot be written; what a removal does with
+  // a record that cannot be used, and for a contact, is `remove`'s.
+  let marked = await mark();
+  if ("status" in marked) marked = await mark();
+  if (
+    "status" in marked &&
+    "group" in reader &&
+    (await readSharingRecord(ctx.fetch, ctx.kp)).status === "ok"
+  )
+    throw stopError(marked);
+  let done: { name: string; removed: T } | undefined;
   let recordStop: ShareStop | undefined;
   for (const n of names) {
     const removed = await remove(n);
-    if (n === topic) named = removed;
-    if (removed.status !== "stopped" || removed.reason.startsWith("not-found"))
+    if (removed.status !== "stopped") {
+      // The other name's result only where the named one has no container.
+      if (n === topic || done === undefined) done = { name: n, removed };
       continue;
+    }
+    if (removed.reason.startsWith("not-found")) continue;
     // A contact is out of the ACL when only the record could not be
     // written (`shareRemove`, step 1): then out of the other one too.
     if (
@@ -1913,8 +1924,9 @@ export async function removeFromNames<T extends { status: "removed" }>(
     else throw stopError(removed);
   }
   if (recordStop !== undefined) throw stopError(recordStop);
-  if (named.status === "stopped") throw stopError(named);
-  return { name, removed: named };
+  if (done === undefined)
+    throw stopError(stopped("acl", { status: "not-found" }));
+  return done;
 }
 
 /**
