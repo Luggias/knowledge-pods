@@ -124,10 +124,12 @@ test("a reset after a visitor leaves the prepared state and the check passes", a
       ctx,
       "product",
       { contact: "jonas", everyRole: true },
-      (items) =>
-        Promise.resolve(
-          Object.fromEntries(items.map((i) => [i.identifier, "release"])),
-        ),
+      {
+        decide: (items) =>
+          Promise.resolve(
+            Object.fromEntries(items.map((i) => [i.identifier, "release"])),
+          ),
+      },
     );
     expect(shared.result).toMatchObject({ status: "shared" });
     // Left half way: the item about another person waits for a decision.

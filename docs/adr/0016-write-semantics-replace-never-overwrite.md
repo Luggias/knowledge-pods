@@ -8,8 +8,8 @@ read_when:
 
 # 0016. Write semantics: replace, never overwrite
 
-- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052, ADR-0070 and
-  ADR-0081
+- Status: accepted, amended by ADR-0029, ADR-0041, ADR-0052, ADR-0070,
+  ADR-0081 and ADR-0084
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #10
@@ -146,7 +146,8 @@ Withdrawing and deleting:
   version before it valid again. The owner tool therefore shows the
   chain; by default it deletes the earlier versions as well, and
   otherwise it withdraws them. (Amended by ADR-0081: in a Project Pod
-  it always deletes them.)
+  it always deletes them.) (Amended by ADR-0084: every item it
+  replaces, but none that is still valid.)
 - The tools stay `remember`, `recall` and `promote` (ADR-0012).
 
 Identifier, links and moves:
@@ -337,6 +338,7 @@ effect yet (ADR-0029). Deleted is not a state: the item is gone.
 - Amended by ADR-0029 (episodic items are never replaced)
 - Amended by ADR-0041 (the copies of a pending rename)
 - Amended by ADR-0081 (write rules in the Project Pod)
+- Amended by ADR-0084 (what deleting an item takes along)
 - Issue #10; related #24 (use of Mem0), #36 (lifecycle of the Project
   Pod), #25 (owner tool)
 - ADR-0001 (append-only Project Pod), ADR-0009 (owner tool), ADR-0011

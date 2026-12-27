@@ -7,7 +7,7 @@ read_when:
 
 # 0070. The owner's edit keeps the release
 
-- Status: accepted
+- Status: accepted, amended by ADR-0084
 - Date: 2026-12-06
 - Deciders: Lukas Kapferer
 - Issue: #149
@@ -100,7 +100,7 @@ The owner's edit:
   nothing in `/memory/private/` replaces another item (ADR-0016);
   `supersedes` then names the version the old one replaced, if it
   replaced one, so that the chain holds once the new version is
-  released.
+  released (amended by ADR-0084: every version it replaced).
 - The new content is at most 8000 characters, as much as `remember`
   takes and the reader of others keeps (specification 1.4); a longer
   one is refused, since readers would not see it.
@@ -192,6 +192,7 @@ Weighed within Option 1 and not taken (Lukas, 2026-12-06):
 
 ## Links
 
+- Amended by ADR-0084 (an item can replace several)
 - ADR-0016 (write semantics), which this ADR amends; ADR-0014
   (review before others can read), ADR-0029 (episodic items),
   ADR-0068 (the editor), ADR-0009 (the owner tool writes access).

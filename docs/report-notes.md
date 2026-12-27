@@ -1247,6 +1247,14 @@ levels, worked out in ADR-0006:
   notice if the group's owners withdraw the owner's read grant; whoever
   shares with a group learns its members; the creator's credentials
   give a power the other owners lack (ADR-0079 to ADR-0081).
+- An account links only WebIDs in its own Pods (ADR-0085, accepted by
+  Amelia on 2026-12-27, #305): on Community Solid Server whoever has the
+  person's sign-in once can keep credentials for the agent and for the
+  person in an account of their own, and the person neither sees nor ends
+  them (tried locally). A new address for the agent, the first idea, does
+  not help, since the person's own WebID is open to the same. The servers
+  we start now refuse such links with one setting. Limit: on a server
+  others run, only its operator can.
 - The memory commands go through the memory server (ADR-0083,
   accepted by Lukas on 2026-12-21, #91): on 2026-12-20 Lukas chose that `kp remember`,
   `kp recall` and `kp promote` start the memory server as `kp app`
@@ -1442,7 +1450,8 @@ specification 1.3):
   a document, the server wants a token in the document, which only the
   owner can write, and issues no token for it (spike 8, Amelia,
   2026-11-26, 6 of 6). Another account cannot take over an agent on
-  the hosted server (#70).
+  the hosted server (#70), unless someone there has the person's own
+  sign-in (ADR-0085).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first
@@ -1543,3 +1552,13 @@ in Chrome, checked by the demo's browser tests (ADR-0049):
   and that the stand's reset and the demo's prepare store without a
   model check, since they write into Pods they just emptied. A
   renamed topic stays a limit (2026-12-07).
+- `promote` moved an item without the check before a write, so the same
+  fact could lie in a topic twice (#242). It now makes the check of
+  `remember`, but replaces only an item written earlier: the model sees
+  no dates, and the item moved may be the outdated one; otherwise both
+  stay and the user is told (Amelia, 2026-12-23). An item can replace
+  several (ADR-0084). The agent review found that an item
+  that waited for one topic and was moved to another would have
+  replaced an item without any confirmation, and that deleting a
+  waiting item for good deleted versions it had never replaced; both
+  are fixed.

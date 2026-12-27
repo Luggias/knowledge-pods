@@ -17,6 +17,7 @@ import {
   parseTopicList,
   read,
   rulesMet,
+  supersededBy,
   validItems,
   withAlwaysAsk,
   withThreshold,
@@ -914,6 +915,56 @@ export interface GroupRunOptions {
   removal?: boolean;
 }
 
+/** How a command asks about readers, where someone can be asked. */
+export interface GroupQuestions {
+  /** The review before the first reader (specification 1.5). */
+  decide?: (
+    items: ReviewItem[],
+    readers: string,
+  ) => Promise<Record<string, Decision>>;
+  /** The second look of a review continued with another reader. */
+  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>;
+  /** A member addition not in effect: yes completes it, no takes it back. */
+  ask?: (group: string, person: string, topics: string[]) => Promise<boolean>;
+  /** Whether a member's profile still names the confirmed default agent. */
+  checkProfile?: ProfileCheck;
+}
+
+/**
+ * The questions of the comparison about a member addition not in effect
+ * (specification 1.5, "Global rules"): whether to complete it, the check
+ * of the member's profile, and the review a yes runs where the member is
+ * a first reader, with the readers named by handle. A command that runs
+ * `groupRun` without `removal` passes them: without them it stops at such
+ * an addition instead of asking.
+ */
+export function memberQuestions(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+): Pick<GroupRunOptions, "ask" | "checkProfile" | "review"> {
+  const named = async (readers: string[]) => {
+    const handles = await handlesOf(ctx);
+    return spoken(readers.map((w) => handles.get(w) ?? printable(w)).sort());
+  };
+  const decide = ask.decide;
+  return {
+    ...(ask.ask === undefined ? {} : { ask: ask.ask }),
+    ...(ask.checkProfile === undefined
+      ? {}
+      : { checkProfile: ask.checkProfile }),
+    review: {
+      recheck: async (items, readers, known) =>
+        askSecondLook(ctx, items, await named(readers), known, ask.recheck),
+      ...(decide === undefined
+        ? {}
+        : {
+            decide: async (items: ReviewItem[], readers: string[]) =>
+              decide(items, await named(readers)),
+          }),
+    },
+  };
+}
+
 /**
  * The comparison of every run for groups (specification 1.5, "How an
  * entry is kept, for groups"), reported as the Errors table says. A
@@ -978,7 +1029,7 @@ export async function groupRun(
       : 0;
   const lines = open.map(
     (a) =>
-      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or kp group member remove ${a.group} ${who(a.person)} to take it back.`,
+      `Addition of ${who(a.person)} to ${a.group} not in effect in ${a.topics.length.toString()} of ${Math.max(ofGroup(a.group), a.topics.length).toString()} topics. ${a.renamePending === true ? "A rename of one of them is not finished; kp sync completes it once it can, and then asks about the addition. Until then run" : `Run kp group member add ${a.group} ${who(a.person)} --every-role to complete it, or`} kp group member remove ${a.group} ${who(a.person)} to take it back.`,
   );
   if (options.removal === true) {
     for (const line of lines) ctx.report(line);
@@ -1401,9 +1452,31 @@ export async function refusePendingRename(
   );
 }
 
+// The comparison of groups with its questions, and the pending renames
+// but that of `except`. While one is pending the comparison runs twice:
+// first without a question, so that a group removal under way leaves the
+// old ACL before the rename copies it, then, the rename completed, to ask
+// about the member additions it put off.
+async function groupRunAndRenames(
+  ctx: OwnerCommandContext,
+  ask: GroupQuestions,
+  except?: string,
+): Promise<void> {
+  const listed = await readTopicList(ctx.fetch, ctx.kp);
+  if (
+    "status" in listed ||
+    [...listed.renamedTo.keys()].some((from) => from !== except)
+  ) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, except);
+  }
+  await groupRun(ctx, memberQuestions(ctx, ask));
+}
+
 /**
  * `kp topic rename <from> <to>` (ADR-0041; specification 1.5): any run
- * first, then the seven steps. Afterwards it names the tags and lines
+ * first, asking about a member addition not in effect through `ask`,
+ * then the seven steps. Afterwards it names the tags and lines
  * of privacy.md that keep the old name; with `confirm` (a terminal) it
  * offers to replace them, one yes each.
  */
@@ -1412,6 +1485,7 @@ export async function topicRenameCommand(
   from: string,
   to: string,
   confirm?: (question: string) => Promise<boolean>,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   checkTopicIdentifier(from);
   checkTopicIdentifier(to);
@@ -1425,8 +1499,19 @@ export async function topicRenameCommand(
     }),
     await handlesOf(ctx),
   );
-  await groupRun(ctx, { removal: false });
-  await completeRenames(ctx, from);
+  // Going on with this very rename adds no reader, so a member addition
+  // not in effect is reported and does not stop it (ADR-0041: the next
+  // run completes a rename); a run after it asks.
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, from);
+  const goesOn =
+    pending !== null &&
+    !("status" in pending) &&
+    pending.from === from &&
+    pending.to === to;
+  if (goesOn) {
+    await groupRun(ctx, { removal: true });
+    await completeRenames(ctx, from);
+  } else await groupRunAndRenames(ctx, ask, from);
   await refusePendingRename(ctx, from, { from, to });
   const renamed = await renameTopic(ctx.fetch, {
     kp: ctx.kp,
@@ -1648,7 +1733,8 @@ export async function askSecondLook(
 
 /**
  * `kp share add <topic> --contact <handle> --every-role` (specification
- * 1.5, "Sharing"): any run first, then the addition. The review before
+ * 1.5, "Sharing"): any run first, asking about a member addition not in
+ * effect through `ask`, then the addition. The review before
  * the first reader is asked through `decide`, with every reader of the
  * topic as a person says them (specification 1.5, step 1); without it,
  * the items that need a decision are returned as `decision-needed`. The
@@ -1660,12 +1746,9 @@ export async function shareAddCommand(
   ctx: OwnerCommandContext,
   topic: string,
   options: { contact: string; everyRole: boolean; role?: string },
-  decide?: (
-    items: ReviewItem[],
-    readers: string,
-  ) => Promise<Record<string, Decision>>,
-  recheck?: (items: ReleasedItem[]) => Promise<Record<string, SecondLook>>,
+  ask: GroupQuestions = {},
 ): Promise<CommandResult> {
+  const { decide, recheck } = ask;
   if (options.role !== undefined)
     throw new CommandError(
       "role-agents-later",
@@ -1693,8 +1776,7 @@ export async function shareAddCommand(
     }),
     handles,
   );
-  await groupRun(ctx, { removal: false });
-  await completeRenames(ctx);
+  await groupRunAndRenames(ctx, ask);
   await refusePendingRename(ctx, topic);
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.
@@ -2095,6 +2177,31 @@ export async function itemList(
 }
 
 /**
+ * The items `item` replaces, those they replace, and so on, each once
+ * and after the ones it replaces itself: the oldest first (ADR-0084).
+ * Links to items that are not there are passed over, and a loop of
+ * links ends.
+ */
+function earlierVersions(
+  item: MemoryItem,
+  find: (identifier: string) => MemoryItem | undefined,
+): string[] {
+  const seen = new Set([item.identifier]);
+  const versions: string[] = [];
+  const visit = (one: MemoryItem) => {
+    for (const id of supersededBy(one)) {
+      const earlier = find(id);
+      if (earlier === undefined || seen.has(id)) continue;
+      seen.add(id);
+      visit(earlier);
+      versions.push(id);
+    }
+  };
+  visit(item);
+  return versions;
+}
+
+/**
  * `kp item show <id>` (specification 1.5, "Items"): one item in full,
  * with its chain of versions (the items it supersedes and that
  * supersede it, oldest first); for an invalid item, the document as
@@ -2134,20 +2241,17 @@ export async function itemShow(
   const valid = new Set(validItems(all).map((f) => f.item.identifier));
   // Back through `supersedes`, then forward to the items that name the
   // one before; each identifier once, so a loop of links ends.
-  const chain: Found[] = [entry];
-  const seen = new Set([identifier]);
-  for (
-    let back = byId.get(entry.item.supersedes ?? "");
-    back !== undefined && !seen.has(back.item.identifier);
-    back = byId.get(back.item.supersedes ?? "")
-  ) {
-    seen.add(back.item.identifier);
-    chain.unshift(back);
-  }
+  const chain: Found[] = [
+    ...earlierVersions(entry.item, (id) => byId.get(id)?.item).map((id) =>
+      byId.get(id)!,
+    ),
+    entry,
+  ];
+  const seen = new Set(chain.map((f) => f.item.identifier));
   for (let last = entry; ;) {
     const next = all.find(
       (f) =>
-        f.item.supersedes === last.item.identifier &&
+        supersededBy(f.item).includes(last.item.identifier) &&
         !seen.has(f.item.identifier),
     );
     if (next === undefined) break;
@@ -2396,11 +2500,23 @@ export async function itemMoveCommand(
   if (done.status !== "moved" && done.status !== "unchanged")
     throw itemRefusal(identifier, done);
   const result = (state: string) => ({
-    result: { status: "moved", identifier, topic, state },
+    result: {
+      status: "moved",
+      identifier,
+      topic,
+      state,
+      ...(done.status === "moved" && done.dropped.length > 0
+        ? { dropped: done.dropped }
+        : {}),
+    },
     exit: 0,
   });
   if (done.status === "unchanged")
     return result(done.item.releasedAt === undefined ? "stored" : "released");
+  if (done.dropped.length > 0)
+    ctx.report(
+      `It no longer names what it would have replaced: ${done.dropped.join(", ")}.`,
+    );
   if (!done.held) {
     ctx.report(`Moved ${identifier} into ${topic}.`);
     return result("stored");
@@ -2621,9 +2737,10 @@ export type DeleteConfirmation =
  * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
  * ADR-0016): deletes the item for good, also an invalid one, by default
  * with its earlier versions (the items it supersedes, back to the
- * first), which `keepEarlier` withdraws instead. The earlier versions go
- * first: deleted after the item, a stop would leave the version before
- * it valid again.
+ * first, but none that is still valid or only another item's), which
+ * `keepEarlier` withdraws instead. The earlier versions go first:
+ * deleted after the item, a stop would leave the version before it
+ * valid again.
  */
 export async function itemDeleteCommand(
   ctx: OwnerCommandContext,
@@ -2657,28 +2774,33 @@ export async function itemDeleteCommand(
   );
   if (copies.length === 0)
     throw new CommandError("item-not-found", `No item ${identifier}.`);
-  // The earlier versions, newest first, each once.
+  // The earlier versions, oldest first, each once; never one that is
+  // still valid, nor the ones behind it. The item may name such a one
+  // without replacing it: while it waits, or once it is withdrawn. Such
+  // an item also leaves what an item in effect replaces: that is the
+  // other one's history, not its own.
+  const all = oncePerIdentifier(validOf(documents), new Map());
+  const inEffect = (f: Found) =>
+    f.container !== "private" &&
+    f.item.confirmation === undefined &&
+    f.item.invalidatedAt === undefined;
+  const left = new Set(validItems(all).map((f) => f.item.identifier));
+  if (!all.some((f) => f.item.identifier === identifier && inEffect(f)))
+    for (const f of all.filter(inEffect))
+      for (const id of supersededBy(f.item)) left.add(id);
   const byId = new Map(
     documents.flatMap((d) =>
       d.check.ok ? [[d.check.item.identifier, d] as const] : [],
     ),
   );
-  const earlier: OwnDocument[] = [];
-  const seen = new Set([identifier]);
   const start = copies.find((d) => d.check.ok);
-  for (
-    let back =
-      start?.check.ok === true
-        ? byId.get(start.check.item.supersedes ?? "")
-        : undefined;
-    back?.check.ok === true && !seen.has(back.check.item.identifier);
-    back = back.check.ok
-      ? byId.get(back.check.item.supersedes ?? "")
-      : undefined
-  ) {
-    seen.add(back.check.item.identifier);
-    earlier.push(back);
-  }
+  const earlier: OwnDocument[] =
+    start?.check.ok === true
+      ? earlierVersions(start.check.item, (id) => {
+          const check = left.has(id) ? undefined : byId.get(id)?.check;
+          return check?.ok === true ? check.item : undefined;
+        }).map((id) => byId.get(id)!)
+      : [];
   if (
     "ask" in confirmation &&
     !(await confirmation.ask({
@@ -2701,7 +2823,7 @@ export async function itemDeleteCommand(
   const deleted: string[] = [];
   const withdrawn: string[] = [];
   // Oldest first, then the item itself.
-  for (const d of [...earlier].reverse()) {
+  for (const d of earlier) {
     if (!options.keepEarlier) {
       await deleteOne(d);
       deleted.push(idOf(d));
