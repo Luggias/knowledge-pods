@@ -509,10 +509,11 @@ holds up no removal either (step 4).
 - **Assumption** (proposed by an agent after the agent review; a
   maintainer confirms it): when the person's profile cannot be read, an
   agent whose document names the person leaves with them on `member
-  remove` and `owner remove`, but `member level` and `--keep-as` leave
-  it at its level and report it (exit 3), with the command to run once
-  the profile can be read: a profile that is unreachable says nothing
-  about the agent.
+  remove` and `owner remove` and becomes a reader with them, so that a
+  member cannot keep an agent's rights by taking their own profile
+  offline; it is never raised: with the level `contributor` it is left
+  in place. Either change of level reports it (exit 3), with the command
+  to run once the profile can be read.
 - **Open point:** how the owner tool knows which agent belongs to which
   person without trusting a document the member controls (#289, point
   17). Until then a member who rewrites their agent's document before

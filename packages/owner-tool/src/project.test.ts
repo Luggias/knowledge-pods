@@ -730,7 +730,11 @@ describe("what a stopped change or an unreadable document leaves", () => {
   const readers = () => block(sessions.owner.fetch, notes, "readers");
   const ofOwner = [accounts.owner.webId, lukasAgent].sort();
 
-  test("an agent that is no http address does not stop an owner's removal", async () => {
+  test.each([
+    "mailto:kim@example.org",
+    "https://[x",
+    "https://u:p@agents.example/kim#id",
+  ])("an agent %s does not stop an owner's removal", async (odd) => {
     await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
     const aclUrl = `${notes}.acl`;
     const got = await sessions.owner.fetch(aclUrl, {
@@ -742,14 +746,14 @@ describe("what a stopped change or an unreadable document leaves", () => {
         "content-type": "text/turtle",
         "if-match": got.headers.get("etag") ?? "",
       },
-      body: `${await got.text()}\n<#contributors-read> <${aclNs}agent> <mailto:kim@example.org>.\n`,
+      body: `${await got.text()}\n<#contributors-read> <${aclNs}agent> <${odd}>.\n`,
     });
     expect(put.ok).toBe(true);
 
     const removed = await projectOwnerRemove(ctx(project), amelia.person, {});
     // It is not known whose that address is: it stays and is reported.
     expect(removed.exit).toBe(3);
-    expect(JSON.stringify(removed.result)).toContain("mailto:kim@example.org");
+    expect(JSON.stringify(removed.result)).toContain(odd);
     for (const resource of [project.kp, `${project.kp}memory/`, notes])
       expect(await block(sessions.owner.fetch, resource, "owners")).toEqual([
         accounts.owner.webId,
@@ -881,6 +885,31 @@ describe("what a stopped change or an unreadable document leaves", () => {
       ).exit,
     ).toBe(0);
     expect(await append()).toEqual(ofOwner);
+  });
+
+  test("a level is lowered for the agent too when the profile cannot be read", async () => {
+    // Otherwise a member could keep the agent's rights by taking their
+    // own profile offline.
+    const unread = { ...ctx(project), publicFetch: noProfile };
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    const lowered = await projectMemberLevel(unread, amelia.person, {
+      level: "reader",
+    });
+    expect(lowered.exit).toBe(3);
+    expect(await append()).toEqual(ofOwner);
+    expect(await readers()).toEqual([amelia.person, amelia.agent].sort());
+    await projectMemberRemove(ctx(project), amelia.person);
+
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const kept = await projectOwnerRemove(unread, amelia.person, {
+      keepAs: "reader",
+    });
+    expect(kept.exit).toBe(3);
+    expect(await append()).toEqual(ofOwner);
+    expect(await readers()).toEqual([amelia.person, amelia.agent].sort());
   });
 
   test("an owner kept at a level keeps the agent when the profile cannot be read", async () => {

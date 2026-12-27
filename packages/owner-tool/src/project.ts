@@ -403,17 +403,13 @@ async function docOf(
   if (known !== undefined) return known;
   const doc = iri.replace(/#.*$/, "");
   let found: PublicDoc = { readable: false, actsFor: [], defaultAgents: [] };
-  // An ACL can name anything: what is no http or https address has no
-  // document to read, and must not stop the command.
-  const got = /^https?:/i.test(doc)
-    ? await read(ctx.publicFetch, doc, {
-        accept: turtleType,
-        timeoutMs: 5_000,
-        maxBytes: 64 * 1024,
-      })
-    : null;
-  if (got?.status === "ok" && got.contentType.includes(turtleType)) {
-    try {
+  try {
+    const got = await read(ctx.publicFetch, doc, {
+      accept: turtleType,
+      timeoutMs: 5_000,
+      maxBytes: 64 * 1024,
+    });
+    if (got.status === "ok" && got.contentType.includes(turtleType)) {
       const quads = new Parser({ baseIRI: doc }).parse(got.body);
       const objects = (predicate: string) => [
         ...new Set(
@@ -432,9 +428,10 @@ async function docOf(
         actsFor: objects(actedOnBehalfOf),
         defaultAgents: objects(`${kpNs}defaultAgent`),
       };
-    } catch {
-      // Not Turtle: unreadable.
     }
+  } catch {
+    // Not Turtle, or an address nothing can be fetched from: an ACL can
+    // name anything, and none of it may stop a command half-way.
   }
   cache.set(iri, found);
   return found;
@@ -460,8 +457,8 @@ function memberWebIds(state: ProjectState): Set<string> {
  * never moved to a level or kept; `unclear` have a document that cannot
  * be read, or are named by the profile only, so it is not known whose
  * they are and they stay where they are; `unchecked` name the person,
- * whose profile cannot be read: they leave with the person, but a change
- * of level leaves them where they are. A WebID is never taken out
+ * whose profile cannot be read: they leave with the person and are
+ * lowered with them, but are never raised. A WebID is never taken out
  * because the person's profile names it: a profile could name anyone,
  * another member's own WebID among them.
  */
@@ -502,7 +499,7 @@ const uncheckedOf = (
 ) =>
   unchecked.map(
     (w) =>
-      `${printable(w)} names ${printable(person)} in its agent document, but their profile cannot be read; it was left in place. Run kp project member level ${shellWord(person)} --level ${level} --project ${shellWord(state.root)} once it can`,
+      `${printable(w)} names ${printable(person)} in its agent document, but their profile cannot be read; it was ${level === "reader" ? "made a reader with them" : "left in place"}. Run kp project member level ${shellWord(person)} --level ${level} --project ${shellWord(state.root)} once it can`,
   );
 
 /**
@@ -1151,7 +1148,9 @@ export async function projectOwnerRemove(
       ...uncheckedOf(state, target, unchecked, keepAs),
     );
   else for (const line of looseOf(target, loose)) ctx.report(line);
-  const kept = [target, ...tied];
+  // Lowered without the profile, or a member could keep an agent's rights
+  // by taking their own profile offline.
+  const kept = [target, ...tied, ...(keepAs === "reader" ? unchecked : [])];
   const gone = [...kept, ...loose, ...(keepAs === undefined ? unchecked : [])];
   if (keepAs !== undefined && tied.length > 0)
     ctx.report(
@@ -1367,15 +1366,20 @@ export async function projectMemberLevel(
     ...member.loose,
     ...uncheckedOf(state, target, member.unchecked, level),
   ];
+  // As in projectOwnerRemove: lowered without the profile, never raised.
+  const lowered = level === "reader" ? member.unchecked : [];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       // Out of every member block, then into those of the level: an
       // agent tied one way only stays out (fail closed).
       let next = quads;
       for (const f of memberFragments)
-        next = outOfBlock(next, url, f, member.gone);
+        next = outOfBlock(next, url, f, [...member.gone, ...lowered]);
       if (level === "reader")
-        return intoContainer(next, a, url, "readers", member.moved);
+        return intoContainer(next, a, url, "readers", [
+          ...member.moved,
+          ...lowered,
+        ]);
       next = intoContainer(next, a, url, "contributors-read", member.moved);
       return intoContainer(next, a, url, "contributors-append", member.moved);
     });
