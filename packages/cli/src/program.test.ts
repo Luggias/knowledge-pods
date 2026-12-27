@@ -1072,6 +1072,478 @@ test("a credentials file of another agent is named and replaced, and its set is 
   }
 });
 
+// kp agent replace-default (#162): the address stays, every credential
+// of the agent goes, on whichever machine it was made.
+test("kp agent replace-default locks out a lost machine and keeps the agent's address; another machine gets new credentials with kp agent add", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const config = { webid: member.webId, pod };
+  const twice = [email, password, email, password];
+  const here = harness({ config, answers: [...twice, email, password] });
+  const lost = harness({ config, answers: [...twice, email, password] });
+  await run(["owner", "login"], here.deps);
+  await run(["init"], here.deps);
+  await run(["owner", "login"], lost.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], here.deps)).toBe(0);
+    expect(await run(["agent", "add", "--default"], lost.deps)).toBe(0);
+    const before = here.agentFiles.get(agentFile) as Credentials;
+    const copied = lost.agentFiles.get(agentFile) as Credentials;
+
+    expect(await run(["agent", "replace-default", "--json"], here.deps)).toBe(
+      0,
+    );
+
+    expect(JSON.parse(here.out.at(-1) ?? "")).toEqual({
+      webId: agent,
+      deletedCredentials: 2,
+    });
+    for (const old of [before, copied])
+      await expect(signInWith(old, "the test")).rejects.toMatchObject({
+        code: "credentials-invalid",
+      });
+    const after = here.agentFiles.get(agentFile) as Credentials;
+    expect(after.webId).toBe(agent);
+    expect(await agentSetsOf(machineOf(here))).toEqual([after.id]);
+    expect(await agentSetsOf(machineOf(lost))).toEqual([]);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+    expect(here.err.join("\n")).not.toContain("Warning");
+    // The account page lists ids only: which one is this machine's.
+    expect(here.err.join("\n")).toContain(stored(here).id);
+    // What the command cannot end itself (specification 1.3, Limits).
+    for (const said of [
+      "may also hold your own sign-in",
+      "a name proves nothing",
+      `only if the address shown is ${new URL(base).origin}`,
+      "in another account of this server",
+      "every login you do not know",
+      "every owner you do not know",
+      "An app signed in from that browser keeps its access",
+    ])
+      expect(here.err.join("\n")).toContain(said);
+    const printed = [...here.out, ...here.err].join("\n");
+    expect(printed).not.toContain(password);
+    expect(printed).not.toContain(after.secret);
+
+    // A machine that is kept: its file no longer signs in, so it gets a
+    // set of its own; the first machine's stays.
+    expect(await run(["agent", "add", "--default"], lost.deps)).toBe(0);
+    expect(lost.err.join("\n")).not.toContain("Warning");
+    expect(await agentSetsOf(machineOf(lost))).toEqual([
+      lost.agentFiles.get(agentFile)?.id,
+    ]);
+    expect(await agentSetsOf(machineOf(here))).toEqual([after.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    for (const h of [here, lost]) {
+      const credentials = h.agentFiles.get(agentFile);
+      if (credentials !== undefined) await revoke(credentials);
+      await revoke(stored(h));
+    }
+  }
+});
+
+// What the person has read when the command first asks something: the
+// last moment to stop it.
+function saidBeforeAsking(h: Harness): () => string {
+  const { ask } = h.deps;
+  const from = h.err.length;
+  let said: string | undefined;
+  h.deps.ask = (question, hidden) => {
+    said ??= h.err.slice(from).join("\n");
+    return ask(question, hidden);
+  };
+  return () => said ?? "";
+}
+
+test("kp agent replace-default without a sign-in on this machine deletes nothing and warns that the profile may name another server", async () => {
+  const h = harness({ config: { webid: member.webId, pod: await newPod() } });
+  expect(await run(["agent", "replace-default"], h.deps)).toBe(1);
+  expect(h.asked).toEqual([]);
+  expect(h.err.at(-1)).toContain("nothing was deleted");
+  expect(h.err.at(-1)).toContain(
+    "only if the address it shows is your own Solid server",
+  );
+});
+
+test("kp agent replace-default with a wrong password says that nothing was deleted", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password, email, "not-the-password"],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    const before = await agentSetsOf(machineOf(h));
+
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    const { error } = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { message: string };
+    };
+    expect(error.message).toContain("This run deleted nothing");
+    expect(before).toHaveLength(1);
+    expect(await agentSetsOf(machineOf(h))).toEqual(before);
+  } finally {
+    await forgetDefaultAgent(`${pod}knowledge-pods/agents/default#id`);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent replace-default with a start value pod that is not set up says that the credentials are deleted and to check it", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  try {
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    const { error } = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { code: string; message: string };
+    };
+    expect(error.code).toBe("pod-not-set-up");
+    expect(error.message).toContain("The credentials are deleted");
+    expect(error.message).toContain("Check that start value");
+  } finally {
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent replace-default puts this Pod's agent in place of another one the profile names, and deletes that one's credentials", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const other = `${await newPod()}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const machine = crypto.randomUUID();
+  const login = await accountLogin(fetch, base, email, password);
+  if (login.status !== "ok") throw new Error(login.status);
+  await linkWebId(fetch, login.account, other);
+  const made = await createClientCredentials(
+    fetch,
+    login.account,
+    agentCredentialsName("default", machine),
+    other,
+  );
+  expect(made.status).toBe("ok");
+  await accountLogout(fetch, login.account);
+  const person = await asMember();
+  await nameDefaultAgent(person.fetch, member.webId, other);
+  await person.close();
+  const saidBefore = saidBeforeAsking(h);
+  try {
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+
+    expect(saidBefore()).toContain(`another default agent, ${other}`);
+    expect(saidBefore()).toContain("confirm");
+    expect(await agentSetsOf(machine)).toEqual([]);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+    expect(h.agentFiles.get(agentFile)?.webId).toBe(agent);
+  } finally {
+    await forgetDefaultAgent(agent);
+    await forgetDefaultAgent(other);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test.each([
+  ["the person's own WebID", `<${member.webId}>`],
+  [
+    "a text that reads like an agent",
+    `"${base}x/knowledge-pods/agents/default#id"`,
+  ],
+  [
+    "another agent's address and a text",
+    `<${base}member/elsewhere/knowledge-pods/agents/default#id>, "a text"`,
+  ],
+])(
+  "kp agent replace-default with %s as another default agent in the profile deletes only the agent's credentials, then stops",
+  async (_, value) => {
+    const pod = await newPod();
+    const h = harness({
+      config: { webid: member.webId, pod },
+      answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+    });
+    await run(["owner", "login"], h.deps);
+    await run(["init"], h.deps);
+    const patch = async (clause: string) => {
+      const person = await asMember();
+      const response = await person.fetch(member.webId.replace(/#.*$/, ""), {
+        method: "PATCH",
+        headers: { "content-type": "text/n3" },
+        body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.
+_:p a solid:InsertDeletePatch; solid:${clause} { <${member.webId}> <${kpNs}defaultAgent> ${value}. }.`,
+      });
+      await response.body?.cancel();
+      expect(response.ok).toBe(true);
+      await person.close();
+    };
+    try {
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+      await patch("inserts");
+      // Replacing would delete every credential and create none here.
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(1);
+      expect(h.err.at(-1)).toContain("Take it out of the profile");
+      expect(h.err.at(-1)).not.toContain("replace-default");
+
+      const saidBefore = saidBeforeAsking(h);
+      expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+      expect(saidBefore()).toContain("no new ones are created");
+      expect(saidBefore()).not.toMatch(/your profile will name/i);
+      expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+        error: { code: "default-agent-exists" },
+      });
+      expect(await agentSetsOf(machineOf(h))).toEqual([]);
+      expect(await setsOf(machineOf(h))).toEqual([stored(h).id]);
+    } finally {
+      await patch("deletes");
+      await forgetDefaultAgent(`${pod}knowledge-pods/agents/default#id`);
+      await revoke(stored(h));
+    }
+  },
+);
+
+test.each([
+  ["another issuer", ["https://evil.example/"]],
+  ["a second issuer", [base, "https://evil.example/"]],
+])(
+  "kp agent replace-default with %s in the profile asks for the password at the server of the sign-in, and the next run goes on",
+  async (_, issuers) => {
+    const pod = await newPod();
+    const agent = `${pod}knowledge-pods/agents/default#id`;
+    const h = harness({
+      config: { webid: member.webId, pod },
+      answers: Array.from({ length: 4 }, () => [email, password]).flat(),
+    });
+    await run(["owner", "login"], h.deps);
+    await run(["init"], h.deps);
+    try {
+      expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+      const profile = member.webId.replace(/#.*$/, "");
+      const other = `${base}member/elsewhere/knowledge-pods/agents/default#id`;
+      const sent: string[] = [];
+      h.deps.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        sent.push(url);
+        return url === profile
+          ? Promise.resolve(
+              new Response(
+                `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> ${issuers.map((i) => `<${i}>`).join(", ")}; <${kpNs}defaultAgent> <${other}>.`,
+                { headers: { "content-type": "text/turtle" } },
+              ),
+            )
+          : fetch(input, init);
+      };
+
+      const saidBefore = saidBeforeAsking(h);
+      expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+      expect(saidBefore()).toContain("no new ones are created");
+      expect(saidBefore()).toContain(`another default agent, ${other}`);
+      expect(saidBefore()).not.toMatch(/your profile will name/i);
+      expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+        error: { code: "issuer-changed" },
+      });
+      expect(h.asked.join()).not.toContain("evil.example");
+      expect(sent.join()).not.toContain("evil.example");
+      expect(await agentSetsOf(machineOf(h))).toEqual([]);
+
+      // Stopped between deleting and creating: the next run completes it.
+      h.deps.fetch = fetch;
+      expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+      expect(await agentSetsOf(machineOf(h))).toEqual([
+        h.agentFiles.get(agentFile)?.id,
+      ]);
+    } finally {
+      await forgetDefaultAgent(agent);
+      const credentials = h.agentFiles.get(agentFile);
+      if (credentials !== undefined) await revoke(credentials);
+      await revoke(stored(h));
+    }
+  },
+);
+
+test("kp agent add --default never asks for the password at another server than the one of the sign-in on this machine, and writes nothing", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  h.asked.length = 0;
+  // The real issuer as a text: the Pod still accepts the person, while
+  // only the other one counts as an address.
+  const profile = member.webId.replace(/#.*$/, "");
+  const sent: string[] = [];
+  h.deps.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    sent.push(url);
+    return url === profile
+      ? Promise.resolve(
+          new Response(
+            `<${member.webId}> <http://www.w3.org/ns/solid/terms#oidcIssuer> "${base}", <https://evil.example/>.`,
+            { headers: { "content-type": "text/turtle" } },
+          ),
+        )
+      : fetch(input, init);
+  };
+  try {
+    expect(await run(["agent", "add", "--default", "--json"], h.deps)).toBe(1);
+
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "issuer-changed" },
+    });
+    expect(h.asked).toEqual([]);
+    expect(sent.join()).not.toContain("evil.example");
+    const person = await asMember();
+    const document = await person.fetch(agent.replace(/#.*$/, ""));
+    await document.body?.cancel();
+    await person.close();
+    expect(document.status).toBe(404);
+  } finally {
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent replace-default never takes an agent out of the profile whose credentials it did not delete", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const other = `${base}member/elsewhere/knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const person = await asMember();
+  await nameDefaultAgent(person.fetch, member.webId, other);
+  await person.close();
+  // The first read of the profile fails, the later ones do not.
+  const profile = member.webId.replace(/#.*$/, "");
+  let failed = false;
+  h.deps.fetch = (input, init) => {
+    if (input !== profile || failed) return fetch(input, init);
+    failed = true;
+    return Promise.resolve(new Response(null, { status: 500 }));
+  };
+  try {
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+    expect(failed).toBe(true);
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "default-agent-exists" },
+    });
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([other]);
+
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+    expect(await defaultAgentsOf(fetch, member.webId)).toEqual([agent]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    await forgetDefaultAgent(other);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("a profile that names the default agent twice names one", async () => {
+  const agent = "https://pod.example/knowledge-pods/agents/default#id";
+  const owner = "https://pod.example/profile/card#me";
+  const triple = `<${owner}> <${kpNs}defaultAgent> <${agent}>.`;
+  const methods: string[] = [];
+  const twice: typeof fetch = (_, init) => {
+    methods.push(init?.method ?? "GET");
+    return Promise.resolve(
+      new Response(`${triple}\n${triple}`, {
+        headers: { "content-type": "text/turtle" },
+      }),
+    );
+  };
+  expect(await nameDefaultAgent(twice, owner, agent)).toEqual({
+    status: "named",
+  });
+  expect(methods).not.toContain("PATCH");
+});
+
+test("kp agent replace-default deletes the credentials also when the person can no longer sign in to the Pod", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  const owner = stored(h);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    h.keychain.set(
+      member.webId,
+      JSON.stringify({ ...owner, secret: "refused" }),
+    );
+
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "credentials-invalid" },
+    });
+    expect(await agentSetsOf(machineOf(h))).toEqual([]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    await revoke(owner);
+  }
+});
+
+test("kp agent replace-default says when credentials are left, creates none, and the next run completes it", async () => {
+  const pod = await newPod();
+  const agent = `${pod}knowledge-pods/agents/default#id`;
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 4 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    const before = h.agentFiles.get(agentFile) as Credentials;
+    h.deps.fetch = (input, init) =>
+      init?.method === "DELETE" && input === before.resource
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : fetch(input, init);
+
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    expect(JSON.parse(h.out.at(-1) ?? "")).toMatchObject({
+      error: { code: "agent-credentials-left" },
+    });
+    expect(await agentSetsOf(machineOf(h))).toEqual([before.id]);
+
+    h.deps.fetch = fetch;
+    expect(await run(["agent", "replace-default"], h.deps)).toBe(0);
+    const after = h.agentFiles.get(agentFile) as Credentials;
+    expect(after.id).not.toBe(before.id);
+    expect(await agentSetsOf(machineOf(h))).toEqual([after.id]);
+  } finally {
+    await forgetDefaultAgent(agent);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
 test("the agent sets of one machine are told apart from those of another", () => {
   const mine = crypto.randomUUID();
   const name = agentCredentialsName("default", mine);

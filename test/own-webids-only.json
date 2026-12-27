@@ -1,0 +1,17 @@
+{
+  "@context": "https://linkedsoftwaredependencies.org/bundles/npm/@solid/community-server/^7.0.0/components/context.jsonld",
+  "@graph": [
+    {
+      "comment": "An account links only WebIDs in its own Pods (ADR-0085). Every other link needs a registration token in the WebID's document; the pattern matches every WebID, so none is offered. Without this, whoever once wrote to a Pod as its owner can keep credentials for the owner's WebID in an account of their own. Loaded next to a full configuration.",
+      "@id": "urn:knowledge-pods:own-webids-only",
+      "@type": "Override",
+      "overrideInstance": {
+        "@id": "urn:solid-server:default:OwnershipValidator"
+      },
+      "overrideParameters": {
+        "@type": "TokenOwnershipValidator",
+        "blockedWebIdPatterns": ["^"]
+      }
+    }
+  ]
+}

@@ -1247,6 +1247,14 @@ levels, worked out in ADR-0006:
   notice if the group's owners withdraw the owner's read grant; whoever
   shares with a group learns its members; the creator's credentials
   give a power the other owners lack (ADR-0079 to ADR-0081).
+- An account links only WebIDs in its own Pods (ADR-0085, accepted by
+  Amelia on 2026-12-27, #305): on Community Solid Server whoever has the
+  person's sign-in once can keep credentials for the agent and for the
+  person in an account of their own, and the person neither sees nor ends
+  them (tried locally). A new address for the agent, the first idea, does
+  not help, since the person's own WebID is open to the same. The servers
+  we start now refuse such links with one setting. Limit: on a server
+  others run, only its operator can.
 - The memory commands go through the memory server (ADR-0083,
   accepted by Lukas on 2026-12-21, #91): on 2026-12-20 Lukas chose that `kp remember`,
   `kp recall` and `kp promote` start the memory server as `kp app`
@@ -1442,7 +1450,8 @@ specification 1.3):
   a document, the server wants a token in the document, which only the
   owner can write, and issues no token for it (spike 8, Amelia,
   2026-11-26, 6 of 6). Another account cannot take over an agent on
-  the hosted server (#70).
+  the hosted server (#70), unless someone there has the person's own
+  sign-in (ADR-0085).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first

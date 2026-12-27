@@ -286,8 +286,8 @@ standard error, also with `--json`, and the write goes on.
 | `kp agent add --default` | Creates the default agent |
 | `kp agent add <name>` | Creates a role agent with the local name `<name>`; asks for the account login once (specification 1.3) |
 | `kp agent list` | Agents with local name, WebID and whether their credentials file is valid. In the app (ADR-0063), which reads no credentials file, the last is whether the memory server signed in as the agent (specification of the app) |
-| `kp agent remove <name>` | Removes a role agent (specification 1.3); the default agent can only be replaced |
-| `kp agent replace-default` | Creates a new default agent, names it in the profile, removes the old one |
+| `kp agent remove <name>` | Removes a role agent (specification 1.3); the default agent can only be replaced. Not built yet: it comes with the role agents (#162) |
+| `kp agent replace-default` | For a lost machine: deletes the default agent's credentials on every machine and creates new ones on this one; the agent keeps its address (specification 1.3, "Replacing the default agent"). Asks for the account login once. With `--json` `{webId, deletedCredentials}`, the number of sets deleted |
 
 ## Topics and `privacy.md`
 
@@ -1137,7 +1137,7 @@ content. Examples:
 
 | Situation | Code | Message | Exit |
 |---|---|---|---|
-| Not signed in | `not-signed-in` | "Not signed in as the owner. Run `kp owner login`." | 1 |
+| Not signed in | `not-signed-in` | "Not signed in as the owner. Run `kp owner login`."; `kp agent replace-default` adds that nothing was deleted and that the password belongs only at the person's own Solid server (specification 1.3, Limits) | 1 |
 | No keychain (ADR-0031) | `no-keychain` | "No keychain on this machine; your credentials cannot be stored here." | 1 |
 | Pod not set up | `pod-not-set-up` | "No /knowledge-pods/ in this Pod. Run `kp init`." | 1 |
 | A document `kp init` writes is missing: the topic list or the list of shared topics (`kp share`, `kp item release`) | `pod-not-set-up` | "The Pod is not fully set up. Run `kp init`." | 1 |
@@ -1165,8 +1165,13 @@ content. Examples:
 | The account refuses to link the agent otherwise | `link-refused` | The server's message, without control characters | 1 |
 | The agent's credentials file cannot be written (step 7) | `credentials-file-unwritable` | Names the file and says that the new credentials were deleted again | 1 |
 | The agent cannot be entered in an ACL (step 8) | `agent-rights-failed` | Names the ACL; running the command again continues | 1 |
-| The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default` | 1 |
+| The profile names another default agent (step 9) | `default-agent-exists` | Names it and points to `kp agent replace-default`; for a value that is no default agent's address it says to take it out of the profile instead. `kp agent replace-default` stops with it for such a value too, but only after the deletion, which it announces before it asks for the password | 1 |
 | The new agent signs in but cannot read `memory/` (step 10) | `agent-check-failed` | Names the status; running the command again continues | 1 |
+| `kp agent replace-default`: the login to the account fails | the code of the failure | Says before the failure's own message that this run deleted nothing and that any of the agent's credentials that are left still sign in | 1 |
+| `kp agent replace-default`: no `/knowledge-pods/` in the Pod of the start value `pod` | `pod-not-set-up` | Says that the credentials are deleted and no new ones were created, and to check the start value before `kp init` | 1 |
+| `kp agent replace-default`: a set of the agent's credentials could not be read or deleted | `agent-credentials-left` | Says that a set that is left may still sign in, and why it failed; no new set is created, and running the command again continues | 1 |
+| `kp agent replace-default`: the profile cannot be read, or does not name the issuer of the person's sign-in on this machine as its only one | `issuer-changed` | Says that the credentials are deleted and no new ones were created, and to check `solid:oidcIssuer` in the profile; the command announces this before it asks for the password | 1 |
+| Creating the default agent: the profile names another issuer than the person's sign-in on this machine (step 3) | `issuer-changed` | Names both servers and says that no credentials were created, and to check `solid:oidcIssuer` in the profile, or to run `kp owner login` if the person changed it | 1 |
 | Another step of creating the agent failed | `agent-failed` | Names the step and why | 1 |
 | The profile names an issuer that is no https address (http only on this machine) | `issuer-unsafe` | Says that nothing was asked, since the password and the secret would go there | 1 |
 | The account interface answered with an error | `account-failed` | Names the HTTP status | 1 |
