@@ -719,6 +719,10 @@ async function deleteEveryCredential(
   deps.err(
     `On that page your sign-ins start with knowledge-pods-owner-; this machine's is ${printable(signIn.id)}. If you cannot tell which one is the lost machine's, delete all of them and run kp owner login again on each machine you keep.`,
   );
+  // ADR-0085: refused by the servers this project starts, by others not.
+  deps.err(
+    "Whoever used your own sign-in may also have made credentials for you or your agent in another account of this server. Your account page does not show them, and nothing you delete ends them. If you suspect that, ask whoever runs the server to remove your WebID and your agent's from every other account.",
+  );
   deps.err(
     "A browser there that is still signed in to your account can create new credentials. Look at your account page again later, and run this command again if a set you do not know appears. An app signed in from that browser keeps its access until that sign-in expires; this command cannot end it.",
   );

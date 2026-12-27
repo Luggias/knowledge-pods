@@ -517,13 +517,13 @@ sign-in and checking the profile.
   server, also after the account session had ended; the durations are
   read from the code and configuration of CSS 7.3.0). As the agent the app
   reads and writes `memory/`, as the person it controls the whole Pod.
-- Whoever holds the person's sign-in can also link the agent's WebID to
-  an account of their own, by writing a registration token into the agent
-  document, and create credentials there (read from the code of CSS
-  7.3.0, compare spike 8). The command does not see them, and they stay
-  in effect, since the agent keeps its address.
-  **Open point:** the remedy for that case, for example a new address for
-  the agent (#305).
+- Whoever holds the person's sign-in can also link the agent's WebID, or
+  the person's own, to an account of their own, by writing a registration
+  token into its document, and create credentials there, unless the
+  server refuses such links ("Server configuration"). The account page
+  does not show them, and neither this command nor deleting the person's
+  sets ends them; only whoever runs the server can remove the link. The
+  command says so (ADR-0085).
 - The command needs the person's sign-in on this machine to know the
   account's server. If the person has none, `kp owner login` makes one, but
   at the issuer the profile names. Whoever holds a lost machine may have
@@ -567,10 +567,16 @@ imports, the server root is the storage of every resource, so CSS does
 not see the Pod as the account's own and asks for a registration token
 (spike 8), at which step 5 stops.
 
+The servers this project starts also load `test/own-webids-only.json`,
+which lets an account link only WebIDs in its own Pods (ADR-0085).
+Whoever runs another server for real data should set the same
+(`blockedWebIdPatterns` of `TokenOwnershipValidator`, CSS 7.3.0).
+
 | Where | Configuration | Agents can be created |
 |---|---|---|
-| Automated tests (ADR-0021) | `test/memory-pod.json` (a copy of `spikes/css/memory-pod.json` that logs nothing, for speed): `default.json` with `pod.json`, in memory, nothing on disk; the test harness (`test/solid-server.ts`) starts CSS with it (task 2.1) | Yes (spike 7, 23 of 23) |
-| Development (`pnpm run solid`) | `@css:config/file.json`, which imports `pod.json` | Yes (spike 8) |
+| Automated tests (ADR-0021) | `test/memory-pod.json` (a copy of `spikes/css/memory-pod.json` that logs nothing, for speed): `default.json` with `pod.json`, in memory, nothing on disk, and `test/own-webids-only.json`; the test harness (`test/solid-server.ts`) starts CSS with both (task 2.1) | Yes (spike 7, 23 of 23) |
+| Development (`pnpm run solid`) | `@css:config/file.json`, which imports `pod.json`, and `test/own-webids-only.json` | Yes (spike 8; with the second file 2026-12-27) |
+| Stand (ADR-0064) | `@css:config/https-file-cli.json`, which imports `pod.json`, and `test/own-webids-only.json` | Yes (2026-12-27) |
 | Hosted server (ADR-0021) | Not visible; links without a token, as with `pod.json` | Linking works: it links an agent WebID in the account's own Pod without a token (spike 8, 2026-11-23 and 2026-11-24). A second account is refused that WebID and gets no token for it (spike 8, 2026-11-26, 6 of 6) |
 
 ## Verified

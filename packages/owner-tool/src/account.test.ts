@@ -358,30 +358,64 @@ test("links a WebID in the account's own Pod, and a second link of it is done al
   await accountLogout(fetch, account);
 });
 
-test("a WebID in another account's Pod is refused, and named as the registration token CSS asks for", async () => {
-  // Spike 8: CSS asks for a registration token in the document, which the
-  // owner tool never writes.
+test("the project's Solid servers refuse a person's and an agent's WebID to every other account, and offer no registration token", async () => {
+  // ADR-0085: with a token, whoever holds the person's sign-in could
+  // write it into the document and keep credentials for the WebID in an
+  // account of their own, which the person neither sees nor ends.
   const account = await signedInAccount();
-  const webId = `${base}reader/l-${crypto.randomUUID()}/agents/default#id`;
+  const { reader } = inject("solidAccounts");
+  const { reader: agent } = inject("solidAgents");
 
-  expect(await linkWebId(fetch, account, webId)).toEqual({
-    status: "registration-token-required",
-  });
+  for (const webId of [reader.webId, agent.webId]) {
+    expect(await linkWebId(fetch, account, webId)).toEqual({
+      status: "link-refused",
+      message: "The provided WebID is not accepted by this server.",
+    });
+    expect(
+      (await createClientCredentials(fetch, account, "other", webId)).status,
+    ).not.toBe("ok");
+  }
   await accountLogout(fetch, account);
 });
 
-test("the message of a refused link keeps no character that could steer the terminal", async () => {
-  const server = await localServer((request, response) => {
+// An account interface that refuses every link with this message.
+const refusingLinks = (message: string) =>
+  localServer((request, response) => {
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ webIdLinks: {} }));
       return;
     }
     response.writeHead(400, { "content-type": "application/json" });
-    response.end(
-      JSON.stringify({ message: "no\u009b2J\u200e\u2028\u061c\u001b[2J way" }),
-    );
+    response.end(JSON.stringify({ message }));
   });
+
+test("a server that asks for a registration token is told apart from one that refuses the link", async () => {
+  // Spike 8: CSS asks for a token in the document, which the owner tool
+  // never writes. The wording is that of CSS 7.3.0, shortened.
+  const server = await refusingLinks(
+    'Verification token not found. Please add the RDF triple <x> <http://www.w3.org/ns/solid/terms#oidcIssuerRegistrationToken> "t".',
+  );
+  try {
+    const account: Account = {
+      issuer: server.url,
+      token: "CSS-Account-Token x",
+      clientCredentials: `${server.url}cc/`,
+      logout: null,
+      webIdLinks: `${server.url}webid/`,
+    };
+    expect(
+      await linkWebId(fetch, account, `${server.url}x/agents/default#id`),
+    ).toEqual({ status: "registration-token-required" });
+  } finally {
+    await server.close();
+  }
+});
+
+test("the message of a refused link keeps no character that could steer the terminal", async () => {
+  const server = await refusingLinks(
+    "no\u009b2J\u200e\u2028\u061c\u001b[2J way",
+  );
   try {
     const account: Account = {
       issuer: server.url,

@@ -1110,6 +1110,8 @@ test("kp agent replace-default locks out a lost machine and keeps the agent's ad
     expect(here.err.join("\n")).not.toContain("Warning");
     // The account page lists ids only: which one is this machine's.
     expect(here.err.join("\n")).toContain(stored(here).id);
+    // What the command cannot end (ADR-0085).
+    expect(here.err.join("\n")).toContain("in another account of this server");
     const printed = [...here.out, ...here.err].join("\n");
     expect(printed).not.toContain(password);
     expect(printed).not.toContain(after.secret);

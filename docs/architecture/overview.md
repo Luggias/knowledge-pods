@@ -104,7 +104,7 @@ commands, which start the memory server (ADR-0083).
 | Agents, sessions, rights in the own Pod | ADR-0005 |
 | Who is entered when sharing | ADR-0006 |
 | Address book and role views | ADR-0007 |
-| Sign-in | ADR-0008 |
+| Sign-in | ADR-0008, ADR-0085 |
 | Owner tool | ADR-0009 |
 | `privacy.md` | ADR-0010, ADR-0024 |
 | Items | ADR-0011 |
