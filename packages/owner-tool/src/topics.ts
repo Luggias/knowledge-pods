@@ -476,6 +476,16 @@ async function completeRename(
   if (!oldThere && members.status !== "not-found")
     return stopped("copy", members);
   if (oldThere) {
+    // The old ACL still grants a reader whose removal is not finished: it
+    // is copied only once that reader is out of it.
+    const record = await readSharingRecord(fetchFn, kp);
+    if (
+      record.status === "ok" &&
+      [...record.grants, ...record.groupGrants].some(
+        (g) => g.topic === from && g.state === "removing",
+      )
+    )
+      return stopped("acl", { status: "removal-unfinished" });
     const acl = await copyAcl(fetchFn, oldFolder, newFolder);
     if (acl !== null) return acl;
   }

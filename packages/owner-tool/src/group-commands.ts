@@ -12,6 +12,7 @@ import {
   groupRun,
   handlesOf,
   memberQuestions,
+  namesOf,
   placeReady,
   refusePendingRename,
   removeFromNames,
@@ -604,7 +605,11 @@ export async function shareRemoveGroupCommand(
 ): Promise<CommandResult> {
   checkGroupIdentifier(group);
   await sharedTopic(ctx, topic, true);
-  await anyRun(ctx, { exceptGrants: [{ topic, group }], removal: true });
+  const before = await namesOf(ctx, topic);
+  await anyRun(ctx, {
+    exceptGrants: before.map((name) => ({ topic: name, group })),
+    removal: true,
+  });
   // `group-unknown`: no group document, no grant and no block.
   const doc = await readGroup(ctx.fetch, ctx.kp, group);
   if (doc.status === "none") {
@@ -621,23 +626,33 @@ export async function shareRemoveGroupCommand(
         `No group ${group}. Create it with kp group add.`,
       );
   }
-  const removed = await removeFromNames(ctx, topic, { group }, (name) =>
-    shareRemoveGroup(ctx.fetch, {
-      kp: ctx.kp,
-      owner: ctx.owner,
-      topic: name,
-      group,
-    }),
+  const { name, removed } = await removeFromNames(
+    ctx,
+    topic,
+    before,
+    { group },
+    (n) =>
+      shareRemoveGroup(ctx.fetch, {
+        kp: ctx.kp,
+        owner: ctx.owner,
+        topic: n,
+        group,
+      }),
   );
   ctx.report(
     removed.hadGrant === false
-      ? `${group} had no grant for ${topic}; the ACL was put right.`
+      ? `${group} had no grant for ${name}; the ACL was put right.`
       : removed.hadGrant === null
-        ? `Took ${topic} away from ${group}; the sharing record cannot be read, so its grant is not known.`
-        : `Took ${topic} away from ${group}.`,
+        ? `Took ${name} away from ${group}; the sharing record cannot be read, so its grant is not known.`
+        : `Took ${name} away from ${group}.`,
   );
   return {
-    result: { status: "removed", topic, group, hadGrant: removed.hadGrant },
+    result: {
+      status: "removed",
+      topic: name,
+      group,
+      hadGrant: removed.hadGrant,
+    },
     exit: 0,
   };
 }

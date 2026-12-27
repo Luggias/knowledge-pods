@@ -1449,8 +1449,83 @@ test("kp share add --contact finishes a group removal under way before a pending
     );
 });
 
-// The removal stops at its first ACL write. Before, only one of the two
-// names had its grant marked, and the next run gave the reader the other.
+// A Pod whose rename of work to jobs stopped before jobs got an ACL, with
+// amelia as a reader of work, through the group team or as a contact.
+async function renamedHalfWay(
+  reader: "the group" | "the contact",
+  options: { stuck: boolean; bobReads: boolean },
+) {
+  const kp = await appFolder();
+  if (options.bobReads) await bobReadsWork(kp);
+  if (reader === "the group")
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+  else
+    await shareAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      topic: "work",
+      contact: { person: amelia.person, agents: [amelia.agent] },
+    });
+  expect(await aclText(kp, "work")).toContain("reader/profile/card#me");
+  if (options.stuck) {
+    // Something that is no item keeps the rename from being completed.
+    const odd = await sessions.owner.fetch(`${kp}memory/work/sub/x.jsonld`, {
+      method: "PUT",
+      headers: { "content-type": "application/ld+json" },
+      body: "{}",
+    });
+    await odd.body?.cancel();
+  }
+  /** Refuses every change of a document whose address ends so. */
+  const refusing =
+    (end: string): typeof fetch =>
+    (input, init) =>
+      ["PUT", "DELETE"].includes(init?.method ?? "") &&
+      (input instanceof Request ? input.url : input.toString()).endsWith(end)
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : sessions.owner.fetch(input, init);
+  expect(
+    await renameTopic(refusing("/.acl"), {
+      kp,
+      owner,
+      from: "work",
+      to: "jobs",
+    }),
+  ).toMatchObject({ status: "half-way" });
+  return {
+    kp,
+    refusing,
+    removeReader: (named: string, fetchFn = sessions.owner.fetch) => {
+      const ctx = { ...ctxOf(kp), fetch: fetchFn };
+      return reader === "the group"
+        ? shareRemoveGroupCommand(ctx, named, "team")
+        : shareRemoveCommand(ctx, named, "amelia");
+    },
+    readsNeither: async () => {
+      for (const topic of ["work", "jobs"])
+        expect((await aclText(kp, topic)) ?? "", topic).not.toContain(
+          "reader/profile/card#me",
+        );
+    },
+    noGrantLeft: async () => {
+      const record = await readSharingRecord(sessions.owner.fetch, kp);
+      if (record.status !== "ok") throw new Error(record.status);
+      expect(record.groupGrants).toEqual([]);
+      expect(record.grants.map((g) => g.person)).not.toContain(amelia.person);
+    },
+  };
+}
+
+const runs = {
+  "kp sync": (kp: string, fetchFn: typeof fetch) =>
+    syncCommand({ ...ctxOf(kp), fetch: fetchFn }),
+  "kp share add --contact": (kp: string, fetchFn: typeof fetch) =>
+    shareAddCommand({ ...ctxOf(kp), fetch: fetchFn }, "food", {
+      contact: "bob",
+      everyRole: true,
+    }),
+};
+
 test.each([
   ["the group", "jobs", "kp share add --contact", "completed", "the only"],
   ["the group", "jobs", "kp sync", "completed", "the only"],
@@ -1460,61 +1535,85 @@ test.each([
 ] as const)(
   "%s taken off %s while its rename is pending reads neither name after a stop and %s, the rename then %s, as %s reader",
   async (reader, named, command, rename, others) => {
-    const kp = await appFolder();
-    if (others === "not the only") await bobReadsWork(kp);
-    if (reader === "the group")
-      await shareAddGroup(sessions.owner.fetch, team(kp));
-    else
-      await shareAdd(sessions.owner.fetch, {
-        kp,
-        owner,
-        topic: "work",
-        contact: { person: amelia.person, agents: [amelia.agent] },
+    const { kp, refusing, removeReader, readsNeither, noGrantLeft } =
+      await renamedHalfWay(reader, {
+        stuck: rename === "stuck",
+        bobReads: others === "not the only",
       });
-    expect(await aclText(kp, "work")).toContain("reader/profile/card#me");
-    if (rename === "stuck") {
-      // Something that is no item keeps the rename from being completed.
-      const odd = await sessions.owner.fetch(`${kp}memory/work/sub/x.jsonld`, {
-        method: "PUT",
-        headers: { "content-type": "application/ld+json" },
-        body: "{}",
-      });
-      await odd.body?.cancel();
-    }
-    // No ACL can be changed: the rename stops before the new name has one.
-    const noAcl: typeof fetch = (input, init) =>
-      ["PUT", "DELETE"].includes(init?.method ?? "") &&
-      (input instanceof Request ? input.url : input.toString()).endsWith(
-        "/.acl",
-      )
-        ? Promise.resolve(new Response(null, { status: 500 }))
-        : sessions.owner.fetch(input, init);
-    expect(
-      await renameTopic(noAcl, { kp, owner, from: "work", to: "jobs" }),
-    ).toMatchObject({ status: "half-way" });
-    const failing = { ...ctxOf(kp), fetch: noAcl };
-    await expect(
-      reader === "the group"
-        ? shareRemoveGroupCommand(failing, named, "team")
-        : shareRemoveCommand(failing, named, "amelia"),
-    ).rejects.toThrow();
+    await expect(removeReader(named, refusing("/.acl"))).rejects.toThrow();
 
-    if (command === "kp sync") await syncCommand(ctxOf(kp));
-    else
-      await shareAddCommand(ctxOf(kp), "food", {
-        contact: "bob",
-        everyRole: true,
-      });
+    await runs[command](kp, sessions.owner.fetch);
+    await readsNeither();
     // The run after it finds nothing to give back either.
     await syncCommand(ctxOf(kp));
-    for (const topic of ["work", "jobs"])
-      expect((await aclText(kp, topic)) ?? "").not.toContain(
-        "reader/profile/card#me",
-      );
-    const record = await readSharingRecord(sessions.owner.fetch, kp);
-    if (record.status !== "ok") throw new Error(record.status);
-    expect(record.groupGrants).toEqual([]);
-    expect(record.grants.map((g) => g.person)).not.toContain(amelia.person);
+    await readsNeither();
+    await noGrantLeft();
+  },
+);
+
+test.each([
+  ["the group", "work"],
+  ["the group", "jobs"],
+  ["the contact", "work"],
+  ["the contact", "jobs"],
+] as const)(
+  "%s taken off %s, stopped during a pending rename, is out of both names once the same command runs again",
+  async (reader, named) => {
+    const { kp, refusing, removeReader, readsNeither, noGrantLeft } =
+      await renamedHalfWay(reader, { stuck: false, bobReads: true });
+    await expect(removeReader(named, refusing("/.acl"))).rejects.toThrow();
+    // One more run whose write of the old ACL fails copies nothing.
+    await runs["kp share add --contact"](
+      kp,
+      refusing("memory/work/.acl"),
+    ).catch(() => null);
+    expect((await aclText(kp, "jobs")) ?? "").not.toContain(
+      "reader/profile/card#me",
+    );
+
+    expect(await removeReader(named)).toMatchObject({
+      result: { status: "removed" },
+    });
+    await readsNeither();
+    await noGrantLeft();
+    // The rename waited for the removal and is completed now.
+    await syncCommand(ctxOf(kp));
+    expect(await aclText(kp, "work")).toBeNull();
+    expect(await aclText(kp, "jobs")).toContain("member/profile/card#me");
+    await readsNeither();
+  },
+);
+
+test.each(["the group", "the contact"] as const)(
+  "%s taken off the old name is out of the new one when the command itself completes the rename",
+  async (reader) => {
+    const { kp, removeReader, readsNeither, noGrantLeft } =
+      await renamedHalfWay(reader, { stuck: false, bobReads: true });
+    expect(await removeReader("work")).toMatchObject({
+      result: { status: "removed", topic: "jobs", hadGrant: true },
+    });
+    expect(await aclText(kp, "jobs")).toContain("member/profile/card#me");
+    await readsNeither();
+    await noGrantLeft();
+  },
+);
+
+test.each(["work", "jobs"])(
+  "a contact taken off %s during a pending rename leaves both ACLs although the record cannot be written",
+  async (named) => {
+    const { kp, refusing, removeReader, readsNeither } = await renamedHalfWay(
+      "the contact",
+      { stuck: true, bobReads: true },
+    );
+    // Both names have their ACL now, the rename still stops.
+    await syncCommand(ctxOf(kp));
+    expect(await aclText(kp, "jobs")).toContain("reader/profile/card#me");
+    await expect(
+      removeReader(named, refusing("owner/sharing.ttl")),
+    ).rejects.toThrow();
+    await readsNeither();
+    await syncCommand(ctxOf(kp)).catch(() => null);
+    await readsNeither();
   },
 );
 
