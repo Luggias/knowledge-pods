@@ -551,6 +551,63 @@ describe("shared groups of a Project Pod", () => {
         expect(b.agents).toEqual([]);
   });
 
+  test("a level change names the containers the group is missing from", async () => {
+    await projectGroupJoin(
+      ctx(
+        project,
+        failingPut((u) => u === `${plans}.acl`),
+      ),
+      backend,
+      { level: "reader" },
+    );
+    const raised = await projectGroupLevel(ctx(project), backend, {
+      level: "contributor",
+    });
+    expect(raised.exit).toBe(3);
+    expect(JSON.stringify(raised.result)).toContain(plans);
+    // Joining at that level completes it.
+    expect(
+      (await projectGroupJoin(ctx(project), backend, { level: "contributor" }))
+        .exit,
+    ).toBe(0);
+    expect(await blocksOf(plans, backend)).toHaveLength(2);
+  });
+
+  test("member add writes the tie of an agent the document lists without it", async () => {
+    const doc = backend.replace("#group", "");
+    const read = await readGroupAt(sessions.owner.fetch, doc, "backend");
+    if (read.status !== "ok" || read.etag === null) throw new Error("group");
+    await writeGroupAt(
+      sessions.owner.fetch,
+      doc,
+      { ...read.group, members: both, actsFor: {} },
+      { etag: read.etag },
+    );
+    await projectGroupMemberAdd(ctx(project), "backend", amelia, {
+      everyRole: true,
+    });
+    expect(
+      await readGroupAt(sessions.owner.fetch, doc, "backend"),
+    ).toMatchObject({ group: { actsFor: { [amelia.agent]: amelia.person } } });
+  });
+
+  test("a group that leaves takes its own open addition with it", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    await projectGroupMemberAdd(
+      ctx(
+        project,
+        failingPut((u) => u.endsWith(".acl")),
+      ),
+      "backend",
+      amelia,
+      { everyRole: true },
+    );
+    expect(await projectGroupLeave(ctx(project), backend)).toMatchObject({
+      exit: 0,
+      result: { openAdditions: [] },
+    });
+  });
+
   test("leaving with a group that is no member is refused", async () => {
     const typo = `${project.kp}groups/backned.ttl#group`;
     expect(await refused(projectGroupLeave(ctx(project), typo))).toBe(

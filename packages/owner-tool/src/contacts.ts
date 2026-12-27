@@ -196,11 +196,18 @@ const onThisMachine = (url: URL) =>
   ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 
 function acceptableAgent(iri: string, profile: string): boolean {
-  if (!isWebId(iri) || !/^[A-Za-z0-9._~:/?#@%+=,-]+$/.test(iri)) return false;
+  return /^[A-Za-z0-9._~:/?#@%+=,-]+$/.test(iri) && mayAskFor(iri, profile);
+}
+
+/**
+ * Whether the owner tool may ask for a WebID that a public document
+ * names: https, or on this machine only from a document on this machine,
+ * so that a document elsewhere cannot make it ask a local service.
+ */
+export function mayAskFor(iri: string, namedBy: string): boolean {
+  if (!isWebId(iri)) return false;
   const url = new URL(iri);
-  // An agent on this machine only from a profile on this machine: a
-  // profile elsewhere cannot make the owner tool ask a local service.
-  if (onThisMachine(url)) return onThisMachine(new URL(profile));
+  if (onThisMachine(url)) return onThisMachine(new URL(namedBy));
   return url.protocol === "https:";
 }
 

@@ -507,8 +507,8 @@ holds up no removal either (step 4).
   it is and is reported, since a profile can name anyone, another
   member's own WebID among them.
 - **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): when the person's profile cannot be read, an agent whose document
-  names the person leaves with them on `member remove` and `owner
+  maintainer confirms it): when the person's profile cannot be read,
+  an agent whose document names the person leaves with them on `member remove` and `owner
   remove` and becomes a reader with them in the containers it was in,
   so that a member cannot keep an agent's rights by taking their own
   profile offline; it is never raised: with the level `contributor` it
@@ -561,6 +561,15 @@ holds up no removal either (step 4).
   naming `kp project owner remove`, which completes the removal: the
   member commands would leave them `acl:Control`. `member add` is also
   refused when the person's agent holds another level.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): `member remove` for a person who is in no
+  block any more still takes out an agent whose document names them, as
+  the first run would have; `project-member-unknown` names the ACLs and
+  the agents that could not be read. `kp project show` reports a
+  member's agent that holds another level than the member, and asks for
+  the profile an agent's document names only at an https address, or on
+  this machine when the agent's document lies there too, as for a
+  contact (specification 1.3).
 
 ### Removing an owner, and the last owner
 
@@ -662,7 +671,10 @@ writes the other ACLs again, which changes nothing.
   container cannot be read; `join` with no memory container yet writes
   nothing and says so; a no to an addition that stopped (step 4 of the
   run) holds for the `join` it was asked in, also when the person could
-  not be taken out of the group document.
+  not be taken out of the group document. `group level` names the
+  containers that hold no block of the group (exit 3), which `join` at
+  that level completes; an addition to a group that stopped is not
+  reported by the `leave` of that group.
 - `kp project group join` with a group of an organisation Pod reads its
   group document as the person (the read grant above); a document it
   cannot read is refused with `group-unreadable`. The group's members

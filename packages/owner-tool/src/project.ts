@@ -16,6 +16,7 @@ import {
 import { Parser, type Quad } from "n3";
 import { printable } from "./account.js";
 import { CommandError, type CommandResult } from "./commands.js";
+import { mayAskFor } from "./contacts.js";
 import {
   peopleOf,
   readGroupAt,
@@ -141,7 +142,8 @@ const kpNs = "https://knowledge-pods.example/vocab#";
 const turtleType = "text/turtle";
 
 // A value in a command the owner may paste into a shell.
-const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+export const shellWord = (value: string) =>
+  `'${value.replaceAll("'", `'\\''`)}'`;
 
 const notOwner = (why: string) =>
   new CommandError(
@@ -539,6 +541,26 @@ const leftoverOwner = (state: ProjectState, person: string): boolean =>
         ),
     ));
 
+// Unknown as far as could be read: what could not be is named, so that
+// a removal run again is not taken for complete.
+const unknownMember = (
+  state: ProjectState,
+  text: string,
+  unclear: string[] = [],
+) =>
+  new CommandError(
+    "project-member-unknown",
+    [
+      text,
+      ...(state.unwritable.length === 0
+        ? []
+        : [
+            `These have no ACL that can be read, so they may still give access: ${state.unwritable.join(", ")}.`,
+          ]),
+      ...unclear.map((line) => `Also, ${line}.`),
+    ].join(" "),
+  );
+
 const finishRemoval = (
   state: ProjectState,
   person: string,
@@ -613,8 +635,8 @@ interface GroupSteps {
 
 /** What the run before a command leaves out or does not ask. */
 export interface PrepareOptions {
-  /** The member of a group the command itself adds or takes out. */
-  except?: { group: string; person: string };
+  /** The member the command adds or takes out, or its whole group. */
+  except?: { group: string; person?: string };
   /**
    * A command that only takes away: an addition that stopped is reported
    * and left open, so that no question holds up a removal.
@@ -687,7 +709,7 @@ async function groupSteps(
       if (
         except !== undefined &&
         except.group === g.id &&
-        except.person === person
+        (except.person === undefined || except.person === person)
       )
         continue;
       const ids = tiedTo(doc, person);
@@ -927,6 +949,7 @@ export async function projectShow(
       people.set(w, { levels: new Set(), agents: [] });
     else if (
       doc.actsFor.length === 1 &&
+      mayAskFor(actsFor, w) &&
       (await docOf(ctx, cache, actsFor)).defaultAgents.includes(w)
     )
       agents.push([w, actsFor]);
@@ -948,6 +971,22 @@ export async function projectShow(
       people.set(agent, { levels: new Set(), agents: [] });
     }
   }
+  // A change of level that did not reach an agent shows here only: the
+  // level listed is the person's own.
+  for (const [agent, person] of agents)
+    for (const a of state.containers) {
+      const level = levelIn(a, agent);
+      const own = levelIn(a, person);
+      if (
+        people.has(person) &&
+        level !== null &&
+        level !== own &&
+        !state.owners.includes(person)
+      )
+        late(
+          `${printable(agent)} is a ${level} in ${a.resource}, but ${printable(person)}, whose agent it is, is ${own === null ? "no member" : `a ${own}`} there: a change not in effect. Set both with kp project member level ${shellWord(person)} --level <level> --project ${shellWord(state.root)}.`,
+        );
+    }
   const order: ProjectLevel[] = ["owner", "contributor", "reader"];
   const individual = [...people.entries()]
     .filter(([person]) => !state.owners.includes(person))
@@ -1109,8 +1148,8 @@ export async function projectOwnerRemove(
     { removal: true },
   );
   if (!state.owners.includes(target) && !leftoverOwner(state, target))
-    throw new CommandError(
-      "project-member-unknown",
+    throw unknownMember(
+      state,
       `${printable(target)} is not an owner of this Project Pod.`,
     );
   const lastOwner = () =>
@@ -1321,6 +1360,7 @@ async function individualMember(
   ctx: ProjectContext,
   state: ProjectState,
   person: string,
+  removing: boolean,
 ): Promise<{
   moved: string[];
   /** Out with the person when the level changes. */
@@ -1345,10 +1385,13 @@ async function individualMember(
   );
   // Any member block counts, `#contributors-read` alone included, so
   // that every WebID `show` lists can be moved or taken out.
-  if (!memberWebIds(state).has(person) && tied.length === 0)
-    throw new CommandError(
-      "project-member-unknown",
+  // A removal run again also takes out what the first run had to leave.
+  const found = removing ? [...tied, ...loose, ...unchecked] : tied;
+  if (!memberWebIds(state).has(person) && found.length === 0)
+    throw unknownMember(
+      state,
       `${printable(person)} is no individual member of this Project Pod.`,
+      unclearOf(unclear),
     );
   const moved = [person, ...tied];
   // Every WebID moved besides the person is named (#289, point 17).
@@ -1385,7 +1428,7 @@ export async function projectMemberLevel(
     removal: (now) =>
       level === "reader" && individualLevels(now, target).has("contributor"),
   });
-  const member = await individualMember(ctx, state, target);
+  const member = await individualMember(ctx, state, target, false);
   const missing = [
     ...notInEffect,
     ...notInEffectOf(state),
@@ -1430,7 +1473,7 @@ export async function projectMemberRemove(
     {},
     { removal: true },
   );
-  const member = await individualMember(ctx, state, target);
+  const member = await individualMember(ctx, state, target, true);
   const missing = [...notInEffect, ...notInEffectOf(state), ...member.unclear];
   for (const line of member.loose) ctx.report(line);
   const gone = [...member.gone, ...member.unchecked];

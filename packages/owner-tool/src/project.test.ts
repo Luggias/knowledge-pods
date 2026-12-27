@@ -810,10 +810,10 @@ describe("what a stopped change or an unreadable document leaves", () => {
       message: expect.stringContaining("kp project owner remove") as string,
     });
     for (const command of [
-      projectMemberLevel(ctx(project), amelia.person, reader),
-      projectMemberRemove(ctx(project), amelia.person),
+      () => projectMemberLevel(ctx(project), amelia.person, reader),
+      () => projectMemberRemove(ctx(project), amelia.person),
     ])
-      await expect(command).rejects.toMatchObject({
+      await expect(command()).rejects.toMatchObject({
         code: "project-member-owner",
         message: expect.stringContaining("kp project owner remove") as string,
       });
@@ -916,6 +916,102 @@ describe("what a stopped change or an unreadable document leaves", () => {
       await block(sessions.owner.fetch, notes, "contributors-read"),
     ).not.toContain(odd);
     expect(await readers()).toEqual([amelia.person]);
+  });
+
+  // Amelia's agent's document cannot be reached.
+  const noAgentDocument: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url === amelia.agent.replace(/#.*$/, ""))
+      return Promise.reject(new TypeError("fetch failed"));
+    return publicWeb(input, init);
+  };
+
+  test("show says that a member's agent holds another level than the member", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    const lowered = await projectMemberLevel(
+      { ...ctx(project), publicFetch: noAgentDocument },
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(lowered.exit).toBe(3);
+    // The document is back: the agent is listed with her, and still a
+    // contributor.
+    const shown = ctx(project);
+    expect((await projectShow(shown)).result).toMatchObject({
+      members: [
+        { person: amelia.person, level: "reader", agents: [amelia.agent] },
+      ],
+    });
+    expect(shown.reports.join("\n")).toContain(
+      `${amelia.agent} is a contributor in ${notes}`,
+    );
+  });
+
+  test("member remove run again takes out the agent the first run left", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    const without = (publicFetch: typeof fetch) =>
+      projectMemberRemove({ ...ctx(project), publicFetch }, amelia.person);
+    expect((await without(noAgentDocument)).exit).toBe(3);
+    expect(await append()).toEqual([...ofOwner, amelia.agent].sort());
+    // Still not known whose it is: said, not hidden behind "no member".
+    await expect(without(noAgentDocument)).rejects.toMatchObject({
+      code: "project-member-unknown",
+      message: expect.stringContaining(amelia.agent) as string,
+    });
+    expect((await without(noProfile)).exit).toBe(0);
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("a person is not called unknown without naming the ACLs that cannot be read", async () => {
+    const unreadable: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url === `${notes}.acl` && (init?.method ?? "GET") === "GET"
+        ? new Response("", { status: 503 })
+        : sessions.owner.fetch(input, init);
+    };
+    for (const command of [
+      () =>
+        projectOwnerRemove(
+          ctx(project, "owner", unreadable),
+          amelia.person,
+          {},
+        ),
+      () =>
+        projectMemberRemove(ctx(project, "owner", unreadable), amelia.person),
+    ])
+      await expect(command()).rejects.toMatchObject({
+        code: "project-member-unknown",
+        message: expect.stringContaining(notes) as string,
+      });
+  });
+
+  test("an agent's document cannot send show to a service on this machine", async () => {
+    const agent = "https://agents.example/local#id";
+    const local = "http://127.0.0.1:9/service#me";
+    const asked: string[] = [];
+    const web = publicWebWith([], {
+      [agent]: `<${agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${local}>.`,
+    });
+    await projectMemberAdd(
+      ctx(project),
+      { person: amelia.person, agent },
+      { level: "reader", everyRole: true },
+    );
+    await projectShow({
+      ...ctx(project),
+      publicFetch: (input, init) => {
+        asked.push(input instanceof Request ? input.url : String(input));
+        return web(input, init);
+      },
+    });
+    expect(asked).toContain("https://agents.example/local");
+    expect(asked.filter((u) => u.startsWith("http://127.0.0.1:9"))).toEqual([]);
   });
 
   test("an agent lowered without the profile gains no container", async () => {

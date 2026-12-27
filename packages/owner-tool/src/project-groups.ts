@@ -33,7 +33,9 @@ import {
   groupBlocks,
   noContainerYet,
   prepareProject,
+  projectKp,
   rewriteAcl,
+  shellWord,
   takeOutOfGroup,
   withOpen,
   writeGroupMember,
@@ -92,6 +94,15 @@ function groupById(state: ProjectState, id: string): ProjectGroup {
   return group;
 }
 
+/** The identifier in a `<group-url>` of this Project Pod, or null. */
+function localGroupId(kp: string, value: string): string | null {
+  const folder = `${kp}groups/`;
+  const id = /^([a-z0-9-]+)\.ttl(#group)?$/.exec(
+    value.startsWith(folder) ? value.slice(folder.length) : "",
+  )?.[1];
+  return id !== undefined && isTopicIdentifier(id) ? id : null;
+}
+
 /** The group a `<group-url>` names, which must be one of this Project Pod. */
 function groupByUrl(
   ctx: ProjectContext,
@@ -100,11 +111,8 @@ function groupByUrl(
   gone = false,
 ): ProjectGroup {
   const folder = `${state.kp}groups/`;
-  const local = /^([a-z0-9-]+)\.ttl(#group)?$/.exec(
-    value.startsWith(folder) ? value.slice(folder.length) : "",
-  );
-  if (local?.[1] !== undefined && isTopicIdentifier(local[1])) {
-    const id = local[1];
+  const id = localGroupId(state.kp, value);
+  if (id !== null) {
     // `leave` also finds the blocks of a group whose document is gone,
     // by the IRI they name: otherwise nothing could take them out.
     if (gone && !state.groups.some((g) => g.id === id))
@@ -246,7 +254,11 @@ export async function projectGroupMemberAdd(
   const doc = groupDocument(group);
   const next = withMember(doc, who);
   const missing = [...notInEffect, ...unwritable(state)];
-  if (JSON.stringify(next.members) !== JSON.stringify(doc.members)) {
+  // Who an agent acts for counts too: member remove goes by that tie.
+  if (
+    JSON.stringify([next.members, next.actsFor]) !==
+    JSON.stringify([doc.members, doc.actsFor])
+  ) {
     const written = await writeGroupAt(ctx.fetch, group.doc, next, {
       etag: doc.etag,
     });
@@ -453,7 +465,17 @@ export async function projectGroupLevel(
       "project-member-unknown",
       `The group ${group.id} is no member of this Project Pod; make it one with kp project group join.`,
     );
-  const missing = [...notInEffect, ...unwritable(state)];
+  const missing = [
+    ...notInEffect,
+    ...unwritable(state),
+    // A `join` that stopped: this command changes blocks, it adds none.
+    ...state.containers
+      .filter((a) => groupBlocks(a, group.iri).length === 0)
+      .map(
+        (a) =>
+          `${a.resource} (the group is no member there; complete it with kp project group join ${shellWord(group.iri)} --level ${level} --project ${shellWord(state.root)})`,
+      ),
+  ];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       const blocks = groupBlocks({ ...a, url, quads }, group.iri);
@@ -484,10 +506,15 @@ export async function projectGroupLeave(
   ctx: ProjectContext,
   groupUrl: string,
 ): Promise<CommandResult> {
+  const leaving = localGroupId(projectKp(ctx.project), groupUrl);
   const { state, notInEffect, open } = await prepareProject(
     ctx,
     {},
-    { removal: true },
+    // Its own open additions go with its blocks.
+    {
+      removal: true,
+      ...(leaving === null ? {} : { except: { group: leaving } }),
+    },
   );
   const group = groupByUrl(ctx, state, groupUrl, true);
   // An ACL that cannot be read may still name it: then the command goes
