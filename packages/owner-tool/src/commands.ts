@@ -1913,13 +1913,17 @@ export async function removeFromNames<T extends { status: "removed" }>(
       continue;
     }
     if (removed.reason.startsWith("not-found")) continue;
-    // A contact is out of the ACL at every stop after it (`shareRemove`),
+    // A contact is out of the ACL at every later step (`shareRemove`),
     // and at a record whose write is refused: then out of the other one
     // too. Only a record others keep changing stops before the ACL.
     if (
       "person" in reader &&
       removed.at !== "acl" &&
-      !(removed.reason === "shared-list-busy" && "status" in marked)
+      !(
+        removed.at === "record" &&
+        removed.reason === "shared-list-busy" &&
+        "status" in marked
+      )
     )
       laterStop ??= removed;
     else throw stopError(removed);
@@ -1929,7 +1933,9 @@ export async function removeFromNames<T extends { status: "removed" }>(
     throw stopError(stopped("acl", { status: "not-found" }));
   if (done.name !== topic)
     ctx.report(
-      `${topic} has no container; a grant for it is taken away once the rename of ${names.join(" to ")} goes on.`,
+      "status" in marked
+        ? `${topic} has no container; the sharing record cannot be used, so whether a grant for it is left is not known.`
+        : `${topic} has no container; a grant for it is taken away once the rename of ${names.join(" to ")} goes on.`,
     );
   return done;
 }

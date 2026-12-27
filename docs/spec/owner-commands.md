@@ -495,8 +495,8 @@ can finish what a stopped one began and the entry can be counted.
   reader either name back. When the command's own run completes the
   rename, or the name given has no container, the removal runs for the
   other name, and the command names that one; it says when the name
-  given has no container. For a contact, a stop after the first ACL was
-  written, or a record whose write is refused, does not keep the removal
+  given has no container. For a contact, a stop at a step after the
+  ACL, or a record whose write is refused, does not keep the removal
   from the second ACL, and the command reports the stop afterwards; a
   record that others keep changing (`shared-list-busy`) while the grants
   are marked stops it before any ACL changes.
