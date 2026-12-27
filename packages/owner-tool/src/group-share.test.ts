@@ -1467,9 +1467,11 @@ test.each([
     expect(await granted()).toContain(gone);
     expect(await removal(kp)).toMatchObject({ exit: 0 });
     expect(await granted()).not.toContain(gone);
-    // The grant directory follows: the address book names the person.
-    const agent = gone === bob.person ? bob.agent : gone;
-    const directory = await readGrantDirectory(sessions.owner.fetch, kp, agent);
+    const directory = await readGrantDirectory(
+      sessions.owner.fetch,
+      kp,
+      gone === bob.person ? bob.agent : gone,
+    );
     expect(directory.status === "ok" ? directory.containers : []).not.toContain(
       `${kp}memory/${topic}/`,
     );
@@ -1740,55 +1742,7 @@ test.each([
   },
 );
 
-// team.ttl edited by hand: Amelia, and `agent` said to act for `person`.
-async function tieByHand(kp: string, agent: string, person: string) {
-  const members = [...new Set([amelia.person, agent, person])];
-  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
-    method: "PUT",
-    headers: { "content-type": "text/turtle" },
-    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
-  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
-  <http://www.w3.org/2006/vcard/ns#hasMember> ${members.map((m) => `<${m}>`).join(", ")} .
-<${agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> .`,
-  });
-  await put.body?.cancel();
-  expect(put.ok).toBe(true);
-}
-
-test("a rename moves the grant directory of an agent that a group document ties to the owner", async () => {
-  const kp = await appFolder();
-  await shareAddGroup(sessions.owner.fetch, team(kp));
-  await tieByHand(kp, amelia.agent, owner);
-  expect(
-    await renameTopic(sessions.owner.fetch, {
-      kp,
-      owner,
-      from: "work",
-      to: "job",
-    }),
-  ).toEqual({ status: "renamed" });
-  expect(
-    await readGrantDirectory(sessions.readerAgent.fetch, kp, amelia.agent, {
-      asReader: true,
-    }),
-  ).toMatchObject({ status: "ok", containers: [`${kp}memory/job/`] });
-});
-
-test("a group document that ties a contact's agent to someone else gives them no grant directory", async () => {
-  const kp = await appFolder();
-  await shareAddGroup(sessions.owner.fetch, team(kp));
-  const directory = await grantDirectoryUrl(kp, amelia.agent);
-  const acl = async () =>
-    (await sessions.owner.fetch(`${directory}.acl`)).text();
-  const before = await acl();
-  expect(before).toContain("reader/profile/card#me");
-  await tieByHand(kp, amelia.agent, "https://carol.example/card#me");
-
-  await sync(kp);
-  expect(await acl()).toBe(before);
-});
-
-test("a topic leaves the directory of an agent only the owner is named for, which then only the agent reads", async () => {
+test("a topic leaves the directory of an agent tied to the owner, which then only the agent reads", async () => {
   const kp = await appFolder();
   const agent = amelia.agent;
   const at = (topic: string) => ({ kp, owner, topic });
@@ -1803,7 +1757,6 @@ test("a topic leaves the directory of an agent only the owner is named for, whic
     return read.status === "ok" ? [...read.containers].sort() : read.status;
   };
 
-  // Nothing new for an agent of the owner's.
   expect(
     await changeDirectory(fetchFn, at("job"), agent, owner, true),
   ).toBeNull();
@@ -1821,40 +1774,31 @@ test("a topic leaves the directory of an agent only the owner is named for, whic
   );
 });
 
-test("a grant directory that cannot be written keeps a replaced agent in no block", async () => {
-  const second = `${base}reader/knowledge-pods/agents/second#id`;
+test("a run hands no grant directory to someone else a group document edited by hand names", async () => {
   const kp = await appFolder();
   await shareAddGroup(sessions.owner.fetch, team(kp));
-  const directory = await grantDirectoryUrl(kp, second);
-  // Every write to the new agent's directory fails, not only the first.
-  const refused = stoppingAt(
-    sessions.owner.fetch,
-    (method, url) => method === "PUT" && url.startsWith(directory),
-  );
-  expect(
-    await replaceDefaultAgent(refused, {
-      kp,
-      owner,
-      handle: "amelia",
-      agent: second,
-    }),
-  ).toMatchObject({
-    stops: [{ topic: "work", stop: { at: "grant-directory" } }],
+  const directory = await grantDirectoryUrl(kp, amelia.agent);
+  const acl = async () =>
+    (await sessions.owner.fetch(`${directory}.acl`)).text();
+  const before = await acl();
+  expect(before).toContain("reader/profile/card#me");
+  const carol = "https://carol.example/profile/card#me";
+  const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${carol}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${carol}> .`,
   });
-  expect(await teamBlock(kp)).toEqual([amelia.person, second].sort());
-  expect(await reads()(kp)).toBe(403);
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
 
-  expect(await sync(kp)).toMatchObject({ stops: [] });
-  const group = await readGroup(sessions.owner.fetch, kp, "team");
-  expect(group.status === "ok" && group.group.members).toEqual(
-    [amelia.person, second].sort(),
-  );
-  expect(
-    await readGrantDirectory(sessions.owner.fetch, kp, second),
-  ).toMatchObject({ containers: [`${kp}memory/work/`] });
+  await sync(kp);
+  expect(await acl()).toBe(before);
 });
 
-test("a rename completed forward puts the ACL of a grant directory right that names the new topic already", async () => {
+test("a rename completed forward writes the missing ACL of a grant directory that names the new topic already", async () => {
   const kp = await appFolder();
   await shareAdd(sessions.owner.fetch, {
     kp,

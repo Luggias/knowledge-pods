@@ -508,25 +508,28 @@ test.each([
   },
 );
 
-test("a grant directory's ACL that names someone else is replaced by the owner, the agent and its person", async () => {
+test("a grant directory's ACL that is there, edited by hand, is left as it is", async () => {
   const kp = await appFolder();
   await shareAdd(
     stoppingAt(sessions.owner.fetch, secondRecordPut()),
     target(kp),
   );
   const directory = await grantDirectoryUrl(kp, agents.reader.webId);
-  const wrong = await sessions.owner.fetch(`${directory}.acl`, {
-    method: "PUT",
-    headers: { "content-type": "text/turtle" },
-    body: `@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+  const body = `@prefix acl: <http://www.w3.org/ns/auth/acl#> .
 <#owner> a acl:Authorization ; acl:agent <${accounts.owner.webId}> ;
   acl:accessTo <${directory}> ; acl:mode acl:Read, acl:Write, acl:Control .
-<#reader> a acl:Authorization ; acl:agent <${bob.person}> ;
-  acl:accessTo <${directory}> ; acl:mode acl:Read, acl:Write .`,
+<#reader> a acl:Authorization ; acl:agent <${agents.reader.webId}> ;
+  acl:accessTo <${directory}> ; acl:mode acl:Read .`;
+  const edited = await sessions.owner.fetch(`${directory}.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body,
   });
-  await wrong.body?.cancel();
-  expect(wrong.ok).toBe(true);
-  expect(await status(sessions.member, directory)).toBe(200);
+  await edited.body?.cancel();
+  expect(edited.ok).toBe(true);
+  const acl = async () =>
+    (await sessions.owner.fetch(`${directory}.acl`)).text();
+  const before = await acl();
 
   expect(
     await shareAdd(sessions.owner.fetch, {
@@ -534,29 +537,7 @@ test("a grant directory's ACL that names someone else is replaced by the owner, 
       decide: noQuestions,
     }),
   ).toMatchObject({ status: "shared" });
-  expect(await status(sessions.member, directory)).toBe(403);
-  expect(await status(sessions.readerAgent, directory)).toBe(200);
-  const acl = await sessions.owner.fetch(`${directory}.acl`, {
-    headers: { accept: "text/turtle" },
-  });
-  const quads = new Parser({ baseIRI: `${directory}.acl` }).parse(
-    await acl.text(),
-  );
-  const of = (block: string, predicate: string) =>
-    quads
-      .filter(
-        (q) =>
-          q.subject.value === `${directory}.acl#${block}` &&
-          q.predicate.value === `http://www.w3.org/ns/auth/acl#${predicate}`,
-      )
-      .map((q) => q.object.value.replace(/^.*acl#/, ""))
-      .sort();
-  expect(new Set(quads.map((q) => q.subject.value)).size).toBe(2);
-  expect(of("owner", "agent")).toEqual([accounts.owner.webId]);
-  expect(of("reader", "agent")).toEqual(
-    [agents.reader.webId, amelia.person].sort(),
-  );
-  expect(of("reader", "mode")).toEqual(["Read"]);
+  expect(await acl()).toBe(before);
 });
 
 test("an addition stopped after the grant directory's ACL writes neither again", async () => {

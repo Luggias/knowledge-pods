@@ -192,19 +192,20 @@ async function putAcl(
 }
 
 /**
- * Puts the ACL of a directory that exists right, without writing the
- * directory: a run that stopped between the two writes of a new directory
- * leaves it readable by the owner only. An ACL that is right already is
- * not written; one that was written is read back. Signed in as the owner.
+ * Writes the ACL of a directory that exists and has none, and reads it
+ * back: a run that stopped between the two writes of a new directory
+ * leaves it readable by the owner only. An ACL that is there is left as it
+ * is, one edited by hand too: no stop leaves such a one, and comparing it
+ * is task 5.1. Signed in as the owner.
  */
-export async function putGrantDirectoryAcl(
+export async function putMissingDirectoryAcl(
   fetchFn: typeof fetch,
   options: Pick<
     WriteGrantDirectoryOptions,
     "kp" | "owner" | "agent" | "person"
   >,
 ): Promise<
-  { status: "right" } | Exclude<GrantDirectoryWrite, { status: "written" }>
+  { status: "there" } | Exclude<GrantDirectoryWrite, { status: "written" }>
 > {
   const owner = webId(options.owner);
   const agent = webId(options.agent);
@@ -212,15 +213,17 @@ export async function putGrantDirectoryAcl(
   if (agent === owner || person === owner)
     throw new TypeError("the owner is never the reader of a grant directory");
   const url = await grantDirectoryUrl(options.kp, agent);
+  const aclUrl = `${url}.acl`;
+  const now = await read(fetchFn, aclUrl, { accept: turtleType });
+  if (now.status === "ok") return { status: "there" };
+  if (now.status !== "not-found") return now;
   const acl = await directoryAcl(url, owner, agent, person);
   const done = await putAcl(fetchFn, url, acl);
   if (done.status !== "done") return done;
-  if (!done.wrote) return { status: "right" };
-  const aclUrl = `${url}.acl`;
   const back = await read(fetchFn, aclUrl, { accept: turtleType });
   return back.status === "ok" &&
     canonical(back.body, aclUrl) === canonical(acl, aclUrl)
-    ? { status: "right" }
+    ? { status: "there" }
     : { status: "not-confirmed" };
 }
 

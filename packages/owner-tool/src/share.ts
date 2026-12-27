@@ -28,7 +28,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { readAddressBook } from "./contacts.js";
-import { putGrantDirectoryAcl, writeGrantDirectory } from "./grants.js";
+import { putMissingDirectoryAcl, writeGrantDirectory } from "./grants.js";
 import { listGroups, type GroupState } from "./groups.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
 import {
@@ -770,7 +770,8 @@ const isWebId = (value: string) => {
 
 /**
  * Adds or removes the topic in one agent's grant directory; an addition
- * also puts the ACL of a directory right that names the topic already.
+ * also writes the ACL of a directory that names the topic already and has
+ * none.
  * Internal.
  */
 export async function changeDirectory(
@@ -781,9 +782,9 @@ export async function changeDirectory(
   add: boolean,
 ): Promise<ShareStop | null> {
   // The owner is the reader of no grant directory. A group document
-  // edited by hand can tie an agent nobody else names to them: it gets no
-  // topic, and that stops no run, since a removal comes after it. A topic
-  // still leaves its directory, which then only the agent reads.
+  // edited by hand can tie an agent to them: it gets no topic, and that
+  // stops no run, since a removal comes after it. A topic still leaves its
+  // directory, which then only the agent reads.
   const reader = person === target.owner ? agent : person;
   if (add && reader !== person) return null;
   const folder = topicFolder(target.kp, target.topic);
@@ -805,13 +806,13 @@ export async function changeDirectory(
       if (!add) return null;
       // A run that stopped after the directory was written and before its
       // ACL left it readable by the owner only.
-      const acl = await putGrantDirectoryAcl(fetchFn, {
+      const acl = await putMissingDirectoryAcl(fetchFn, {
         kp: target.kp,
         owner: target.owner,
         agent,
         person,
       });
-      if (acl.status === "right") return null;
+      if (acl.status === "there") return null;
       if (acl.status !== "changed-elsewhere")
         return stopped("grant-directory", acl);
       continue;
