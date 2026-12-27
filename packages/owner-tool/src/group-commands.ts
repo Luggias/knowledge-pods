@@ -14,6 +14,7 @@ import {
   memberQuestions,
   placeReady,
   refusePendingRename,
+  removeFromNames,
   reportAnyRun,
   spoken,
   stopError,
@@ -47,7 +48,7 @@ import {
 } from "./share.js";
 import { readSharingRecord } from "./sharing.js";
 import { stopped } from "./stops.js";
-import { pendingRenameOf, readTopicList } from "./topics.js";
+import { readTopicList } from "./topics.js";
 
 /** Whether a value is a group identifier: the characters of a topic. */
 export function checkGroupIdentifier(group: string): string {
@@ -620,28 +621,14 @@ export async function shareRemoveGroupCommand(
         `No group ${group}. Create it with kp group add.`,
       );
   }
-  // While a rename is pending, either name's container may hold the
-  // block: the group leaves both, where they exist.
-  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
-  if (pending !== null && "status" in pending) throw stopError(pending);
-  if (pending !== null) {
-    const other = pending.from === topic ? pending.to : pending.from;
-    const also = await shareRemoveGroup(ctx.fetch, {
+  const removed = await removeFromNames(ctx, topic, { group }, (name) =>
+    shareRemoveGroup(ctx.fetch, {
       kp: ctx.kp,
       owner: ctx.owner,
-      topic: other,
+      topic: name,
       group,
-    });
-    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
-      throw stopError(also);
-  }
-  const removed = await shareRemoveGroup(ctx.fetch, {
-    kp: ctx.kp,
-    owner: ctx.owner,
-    topic,
-    group,
-  });
-  if (removed.status === "stopped") throw stopError(removed);
+    }),
+  );
   ctx.report(
     removed.hadGrant === false
       ? `${group} had no grant for ${topic}; the ACL was put right.`

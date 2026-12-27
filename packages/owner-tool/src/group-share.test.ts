@@ -28,10 +28,15 @@ import {
   shareCancel,
   shareRemoveGroup,
 } from "./group-share.js";
-import { contactRemoveCommand, shareAddCommand } from "./commands.js";
+import {
+  contactRemoveCommand,
+  shareAddCommand,
+  shareRemoveCommand,
+} from "./commands.js";
 import {
   groupMemberAddCommand,
   shareRemoveGroupCommand,
+  syncCommand,
 } from "./group-commands.js";
 import type { ProfileCheck } from "./group-share.js";
 import { readGroup } from "./groups.js";
@@ -1443,6 +1448,75 @@ test("kp share add --contact finishes a group removal under way before a pending
       "reader/profile/card#me",
     );
 });
+
+// The removal stops at its first ACL write. Before, only one of the two
+// names had its grant marked, and the next run gave the reader the other.
+test.each([
+  ["the group", "jobs", "kp share add --contact", "completed", "the only"],
+  ["the group", "jobs", "kp sync", "completed", "the only"],
+  ["the group", "work", "kp sync", "stuck", "not the only"],
+  ["the contact", "jobs", "kp sync", "completed", "the only"],
+  ["the contact", "work", "kp sync", "stuck", "not the only"],
+] as const)(
+  "%s taken off %s while its rename is pending reads neither name after a stop and %s, the rename then %s, as %s reader",
+  async (reader, named, command, rename, others) => {
+    const kp = await appFolder();
+    if (others === "not the only") await bobReadsWork(kp);
+    if (reader === "the group")
+      await shareAddGroup(sessions.owner.fetch, team(kp));
+    else
+      await shareAdd(sessions.owner.fetch, {
+        kp,
+        owner,
+        topic: "work",
+        contact: { person: amelia.person, agents: [amelia.agent] },
+      });
+    expect(await aclText(kp, "work")).toContain("reader/profile/card#me");
+    if (rename === "stuck") {
+      // Something that is no item keeps the rename from being completed.
+      const odd = await sessions.owner.fetch(`${kp}memory/work/sub/x.jsonld`, {
+        method: "PUT",
+        headers: { "content-type": "application/ld+json" },
+        body: "{}",
+      });
+      await odd.body?.cancel();
+    }
+    // No ACL can be changed: the rename stops before the new name has one.
+    const noAcl: typeof fetch = (input, init) =>
+      ["PUT", "DELETE"].includes(init?.method ?? "") &&
+      (input instanceof Request ? input.url : input.toString()).endsWith(
+        "/.acl",
+      )
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : sessions.owner.fetch(input, init);
+    expect(
+      await renameTopic(noAcl, { kp, owner, from: "work", to: "jobs" }),
+    ).toMatchObject({ status: "half-way" });
+    const failing = { ...ctxOf(kp), fetch: noAcl };
+    await expect(
+      reader === "the group"
+        ? shareRemoveGroupCommand(failing, named, "team")
+        : shareRemoveCommand(failing, named, "amelia"),
+    ).rejects.toThrow();
+
+    if (command === "kp sync") await syncCommand(ctxOf(kp));
+    else
+      await shareAddCommand(ctxOf(kp), "food", {
+        contact: "bob",
+        everyRole: true,
+      });
+    // The run after it finds nothing to give back either.
+    await syncCommand(ctxOf(kp));
+    for (const topic of ["work", "jobs"])
+      expect((await aclText(kp, topic)) ?? "").not.toContain(
+        "reader/profile/card#me",
+      );
+    const record = await readSharingRecord(sessions.owner.fetch, kp);
+    if (record.status !== "ok") throw new Error(record.status);
+    expect(record.groupGrants).toEqual([]);
+    expect(record.grants.map((g) => g.person)).not.toContain(amelia.person);
+  },
+);
 
 test("any run writes a missing ACL again with the block of the group's grant", async () => {
   const kp = await appFolder();

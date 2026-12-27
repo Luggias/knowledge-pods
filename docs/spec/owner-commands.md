@@ -481,6 +481,17 @@ can finish what a stopped one began and the entry can be counted.
   named group's document and block both name them, who still reads
   through that group (ADR-0078; "How an entry is kept,
   for groups").
+- **Removing a reader during a pending rename** (`kp share remove`, of
+  a contact or of a group). Either name of the rename
+  (`kp:renamedTo`) may have an ACL that grants the reader, so the
+  reader leaves both, whichever name the command gives. The reader's
+  grants of both names become `removing` in one write of the record,
+  before any ACL changes; then the steps of the removal run for the old
+  name, whose ACL the rename copies, and after it for the new one. A
+  removal that stops leaves no grant `granted` for either name, so the
+  next run completes it and gives the reader neither name back (#302).
+  For a contact the removal goes on when the record cannot be written,
+  as it does without a rename.
 - **An agent that cannot be checked.** When the check of
   specification 1.3 cannot be run for an agent in the block for
   individual grants, because its agent document cannot be read, the

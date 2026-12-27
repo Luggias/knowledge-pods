@@ -75,6 +75,7 @@ import {
   shareAdd,
   shareRemove,
   topicHasReader,
+  updateBoth,
   type Decision,
   type ReleasedItem,
   type ReviewItem,
@@ -1840,6 +1841,66 @@ export async function shareAddCommand(
 }
 
 /**
+ * Takes a reader off `topic` with `remove`. While a rename is pending,
+ * either name's container may hold the ACL, the new one a copy, so the
+ * reader leaves both, where they exist. Both grants become `removing` in
+ * one write before any ACL is touched, so that a run after a stop finds
+ * neither to give back; the old name goes first, since the rename copies
+ * its ACL.
+ */
+export async function removeFromNames<T extends { status: "removed" }>(
+  ctx: OwnerCommandContext,
+  topic: string,
+  reader: { person: string } | { group: string },
+  remove: (name: string) => Promise<T | ShareStop>,
+): Promise<T> {
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending !== null && "status" in pending) throw stopError(pending);
+  if (pending === null) {
+    const removed = await remove(topic);
+    if (removed.status === "stopped") throw stopError(removed);
+    return removed;
+  }
+  const { from, to } = pending;
+  // A record that cannot be used has no grant to mark; `remove` says so.
+  if ((await readSharingRecord(ctx.fetch, ctx.kp)).status === "ok") {
+    const both = <G extends { topic: string }>(g: G) =>
+      g.topic === from || g.topic === to
+        ? { ...g, state: "removing" as const }
+        : g;
+    const marked = await updateBoth(ctx.fetch, ctx.kp, "record", (r) =>
+      "group" in reader
+        ? {
+            grants: r.grants,
+            groupGrants: r.groupGrants.map((g) =>
+              g.group === reader.group ? both(g) : g,
+            ),
+          }
+        : {
+            grants: r.grants.map((g) =>
+              g.person === reader.person ? both(g) : g,
+            ),
+            groupGrants: r.groupGrants,
+          },
+    );
+    // A contact leaves the ACL although the record cannot be written
+    // (`shareRemove`, step 1); a group does not.
+    if ("status" in marked && "group" in reader) throw stopError(marked);
+  }
+  const leave = async (name: string) => {
+    const removed = await remove(name);
+    if (removed.status === "stopped" && !removed.reason.startsWith("not-found"))
+      throw stopError(removed);
+    return removed;
+  };
+  const old = await leave(from);
+  const renamed = await leave(to);
+  const named = topic === from ? old : renamed;
+  if (named.status === "stopped") throw stopError(named);
+  return named;
+}
+
+/**
  * `kp share remove <topic> --contact <handle>`: any run first, then the
  * removal, which no question stops.
  */
@@ -1860,28 +1921,18 @@ export async function shareRemoveCommand(
   );
   await groupRun(ctx, { removal: true });
   await completeRenames(ctx);
-  // While a rename is pending, either name's container may hold the
-  // ACL, the new one a copy: the reader leaves both, where they exist.
-  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
-  if (pending !== null && "status" in pending) throw stopError(pending);
-  if (pending !== null) {
-    const other = pending.from === topic ? pending.to : pending.from;
-    const also = await shareRemove(ctx.fetch, {
-      kp: ctx.kp,
-      owner: ctx.owner,
-      topic: other,
-      contact,
-    });
-    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
-      throw stopError(also);
-  }
-  const removed = await shareRemove(ctx.fetch, {
-    kp: ctx.kp,
-    owner: ctx.owner,
+  const removed = await removeFromNames(
+    ctx,
     topic,
-    contact,
-  });
-  if (removed.status === "stopped") throw stopError(removed);
+    { person: contact.person },
+    (name) =>
+      shareRemove(ctx.fetch, {
+        kp: ctx.kp,
+        owner: ctx.owner,
+        topic: name,
+        contact,
+      }),
+  );
   ctx.report(
     removed.hadGrant === false
       ? `${handle} had no grant for ${topic}; the ACL was put right.`
