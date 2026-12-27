@@ -7,7 +7,7 @@ read_when:
 
 # 0047. Unknown keys: strict when writing, tolerant when reading
 
-- Status: accepted
+- Status: accepted, amended by ADR-0084
 - Date: 2026-11-24
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #80
@@ -57,7 +57,8 @@ while items written by a later version stay readable.
   (`promote`, `kp item move`) changes only `topic` and the release
   state (ADR-0037 as amended by ADR-0041) and keeps every
   other key as read (Lukas, 2026-11-24, from Amelia's review of PR
-  #132). The check applies to items our code creates.
+  #132) (amended by ADR-0084: it can change `supersedes` as well).
+  The check applies to items our code creates.
 
 ### Consequences
 
@@ -110,6 +111,7 @@ while items written by a later version stay readable.
 
 ## Links
 
+- Amended by ADR-0084 (a move into another topic can change `supersedes`)
 - ADR-0011 (the context and `@vocab`), ADR-0014 (rules that read
   keys), ADR-0016 (moves), ADR-0026 (validation), ADR-0030 (stable
   namespace), ADR-0037 (items copied as bytes)

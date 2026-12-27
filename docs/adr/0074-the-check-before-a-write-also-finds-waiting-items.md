@@ -1,7 +1,8 @@
 ---
-summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; a waiting item is replaced only by an item that does not wait itself. Amends ADR-0016.
+summary: The check before a write compares a fact also with the items that wait for confirmation with the same topic in /memory/private/, not only with the valid items of the topic container, so that a fact said again while the first waits is not stored twice; a waiting item is replaced only by an item that does not wait itself; promote makes the same check. Amends ADR-0016.
 read_when:
   - Changing which items the check before a write compares a fact with.
+  - Changing the check before a write in promote.
   - Changing how remember treats a fact that is said again while an earlier one waits for confirmation.
 ---
 
@@ -92,6 +93,13 @@ items that wait for confirmation with that topic in
 - A waiting item whose `supersedes` names a valid item that is
   compared as well is left out: the model sees the valid item, and a
   fact that makes it out of date replaces it.
+- `promote` makes the same check for the item it moves, waiting items
+  of the target among those compared (#242; specification 1.4, "The
+  check before a write in `promote`"). The item exists already, so it
+  replaces only an item written before it (Amelia, 2026-12-23), and
+  one that is replaced or withdrawn is moved without the check
+  (Amelia, 2026-12-26). An event is compared only with events of the
+  same day, since the dates of both are stored (Amelia, 2026-12-26).
 
 ### Consequences
 
@@ -120,14 +128,11 @@ items that wait for confirmation with that topic in
   that fact, and the owner sees both.
 - A stored item whose text tells the model to answer `nothing` (an
   instruction in a pasted email, for example) can make `remember`
-  drop the facts of that topic the search finds it for. The rules on
+  drop the facts of that topic the search finds it for, or make
+  `promote` leave an item where it is. Text that leads to `replace`
+  takes an older fact of the same topic out of effect. The rules on
   replacing hold in code, and the agent is told which item holds the
-  fact (threat model).
-
-### Open points
-
-- Which items the check compares with does not change what `promote`
-  does; it makes no check yet (#242).
+  fact or was replaced (threat model).
 
 ## Pros and cons of the options
 
