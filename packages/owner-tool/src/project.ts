@@ -419,21 +419,24 @@ const inAnyBlock = (quads: Quad[], url: string) =>
  */
 function givingLevel(state: ProjectState, person: string, ids: string[]) {
   const out = new Set<string>();
-  const names = (a: ReadAcl) => {
+  // Those that name the person first, then those that name an agent: a
+  // removal shows only where someone was named.
+  const order = (a: ReadAcl) => {
     const named = inAnyBlock(a.quads, a.url);
-    return ids.some((w) => named.has(w));
+    return named.has(person) ? 0 : ids.some((w) => named.has(w)) ? 1 : 2;
   };
   return {
-    /** Those that name someone first: only there a removal shows. */
-    containers: [
-      ...state.containers.filter(names),
-      ...state.containers.filter((a) => !names(a)),
-    ],
+    containers: [...state.containers].sort((a, b) => order(a) - order(b)),
     /** Who of `give` may be given the level on this version. */
     still: (a: ReadAcl, quads: Quad[], url: string, give: string[]) => {
       const before = inAnyBlock(a.quads, a.url);
       const now = inAnyBlock(quads, url);
-      for (const w of ids) if (before.has(w) && !now.has(w)) out.add(w);
+      for (const w of ids)
+        if (before.has(w) && !now.has(w)) {
+          out.add(w);
+          // Where the person was not named, their agent stands for them.
+          if (!before.has(person)) out.add(person);
+        }
       return out.has(person) ? [] : give.filter((w) => !out.has(w));
     },
     notGiven: () =>

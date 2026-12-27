@@ -969,12 +969,18 @@ describe("what a stopped change or an unreadable document leaves", () => {
   });
 
   // The owner's fetch, where another owner's command runs to its end just
-  // before the first write to the container's ACL.
+  // before the first write to the ACL of a memory container.
   const overtakenBy = (other: () => Promise<unknown>): typeof fetch => {
     let done = false;
     return async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      if (!done && init?.method === "PUT" && url === `${notes}.acl`) {
+      if (
+        !done &&
+        init?.method === "PUT" &&
+        url.startsWith(`${project.kp}memory/`) &&
+        url.endsWith("/.acl") &&
+        url !== `${project.kp}memory/.acl`
+      ) {
         done = true;
         await other();
       }
@@ -1036,6 +1042,70 @@ describe("what a stopped change or an unreadable document leaves", () => {
       expect(await of("contributors-append")).toEqual(ofOwner);
       expect(await of("contributors-read")).toEqual(ofOwner);
     }
+  });
+
+  test("someone whose agent alone was left is not given a level when both are removed meanwhile", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    await projectMemberRemove(
+      { ...ctx(project), publicFetch: noAgentDocument },
+      amelia.person,
+    );
+    expect(await append()).toEqual([...ofOwner, amelia.agent].sort());
+    const changed = await projectMemberLevel(
+      ctx(
+        project,
+        "owner",
+        overtakenBy(() => projectMemberRemove(ctx(project), amelia.person)),
+      ),
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(changed.exit).toBe(3);
+    expect(await readers()).toEqual([]);
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("a removal made meanwhile is looked for first where the person is named", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    // A container that names only her agent, listed before the other.
+    const agentOnly = await memoryContainer(project, "aaa", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent, amelia.agent],
+    });
+    const memory = `${project.kp}memory/`;
+    // The other removal leaves the agent, so nothing changes in that one.
+    const overtaken = overtakenBy(() =>
+      projectMemberRemove(
+        { ...ctx(project), publicFetch: noAgentDocument },
+        amelia.person,
+      ),
+    );
+    const agentOnlyFirst: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const response = await overtaken(input, init);
+      if (url !== memory || (init?.method ?? "GET") !== "GET") return response;
+      await response.body?.cancel();
+      return new Response(
+        `<${memory}> <http://www.w3.org/ns/ldp#contains> <${agentOnly}>, <${notes}>.`,
+        { headers: { "content-type": "text/turtle" } },
+      );
+    };
+    const changed = await projectMemberLevel(
+      ctx(project, "owner", agentOnlyFirst),
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(changed.exit).toBe(3);
+    for (const container of [notes, agentOnly])
+      expect(await block(sessions.owner.fetch, container, "readers")).toEqual(
+        [],
+      );
   });
 
   test("an owner removed meanwhile gets no level where they were not named before", async () => {
