@@ -217,9 +217,11 @@ async function afterSignIn(
           {
             fetch: session.fetch,
             appFolder,
+            checker,
             classifierMismatch,
             agent: session.webId,
             asking,
+            ...(log === undefined ? {} : { log }),
           },
           args,
         ),

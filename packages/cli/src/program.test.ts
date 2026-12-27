@@ -4364,6 +4364,24 @@ test("kp item move files an item under another topic, without its release; into 
   await revoke(stored(h));
 });
 
+test("kp item move takes nothing out of effect that a waiting item only waited to replace (ADR-0084)", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const valid = await itemIn(h, "food", { sensitivity: "low" });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "low",
+    confirmation: "waiting",
+    fields: { topic: "food", supersedes: valid },
+  });
+  expect(await run(["item", "move", waiting, "work", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(lastJson(h)).toMatchObject({ state: "stored", dropped: [valid] });
+  expect((await listed(h)).map((i) => i.identifier).sort()).toEqual(
+    [valid, waiting].sort(),
+  );
+  await revoke(stored(h));
+});
+
 test("kp item move and assign-topic refuse what the error table names", async () => {
   const h = await ownerWithPod({ interactive: false });
   const id = await itemIn(h, "food", { sensitivity: "low" });
@@ -4897,6 +4915,119 @@ test("kp item delete deletes an item for good with its earlier versions, or with
   expect(await run(["item", "delete", broken, "--json"], h.deps)).toBe(0);
   expect(await run(["item", "list", "--invalid", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toEqual({ invalid: [] });
+  await revoke(stored(h));
+});
+
+test("kp item delete never takes along an item that is still valid", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const first = await itemIn(h, "food", { sensitivity: "low" });
+  const valid = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: first },
+  });
+  const remove = async (id: string, ...flags: string[]) => {
+    expect(
+      await run(
+        ["item", "delete", id, "--confirm-delete", id, "--json", ...flags],
+        h.deps,
+      ),
+    ).toBe(0);
+    return lastJson(h);
+  };
+
+  // A new version that waits replaces nothing yet; the draft of it
+  // before, withdrawn by an edit, goes too.
+  const draft = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { invalidatedAt: "2026-12-02T10:00:00Z" },
+  });
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: [valid, draft] },
+  });
+  expect(await remove(waiting)).toMatchObject({ deleted: [draft, waiting] });
+
+  // One the owner withdrew no longer replaces it either.
+  const withdrawn = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: valid, invalidatedAt: "2026-12-02T10:00:00Z" },
+  });
+  expect(await remove(withdrawn, "--keep-earlier")).toMatchObject({
+    deleted: [withdrawn],
+    withdrawn: [],
+  });
+
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([valid]);
+  expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
+
+  // Nor what only another item replaced: `first` is the history of the
+  // valid one, not of a draft that names it too.
+  const late = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: first },
+  });
+  expect(await remove(late)).toMatchObject({ deleted: [late] });
+  expect(await run(["item", "show", first, "--json"], h.deps)).toBe(0);
+  await revoke(stored(h));
+});
+
+test("an item that replaces several keeps them all when shown, edited and deleted (ADR-0084)", async () => {
+  const h = await ownerWithPod({ interactive: false });
+  const oldest = await itemIn(h, "food", { sensitivity: "low" });
+  const bern = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: oldest },
+  });
+  // Both name `oldest`, which is listed and deleted once.
+  const basel = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: oldest },
+  });
+  const zurich = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { supersedes: [bern, basel] },
+  });
+  expect((await listed(h)).map((i) => i.identifier)).toEqual([zurich]);
+
+  expect(await run(["item", "show", zurich, "--json"], h.deps)).toBe(0);
+  expect(
+    (lastJson(h) as { versions: { identifier: string }[] }).versions.map(
+      (v) => v.identifier,
+    ),
+  ).toEqual([oldest, bern, basel, zurich]);
+  expect(await run(["item", "show", basel, "--json"], h.deps)).toBe(0);
+  expect(
+    (lastJson(h) as { versions: { identifier: string }[] }).versions.map(
+      (v) => v.identifier,
+    ),
+  ).toEqual([oldest, basel, zurich]);
+
+  // An edit of one that waits keeps every item it replaces.
+  const waiting = await itemIn(h, "private", {
+    sensitivity: "high",
+    confirmation: "waiting",
+    fields: { supersedes: [bern, basel], content: "Changed." },
+  });
+  expect(
+    await run(["item", "edit", waiting, "Changed again.", "--json"], h.deps),
+  ).toBe(0);
+  const { identifier: edited } = lastJson(h) as { identifier: string };
+  expect(await run(["item", "show", edited, "--json"], h.deps)).toBe(0);
+  expect(lastJson(h)).toMatchObject({ item: { supersedes: [bern, basel] } });
+
+  expect(
+    await run(
+      ["item", "delete", zurich, "--confirm-delete", zurich, "--json"],
+      h.deps,
+    ),
+  ).toBe(0);
+  expect(lastJson(h)).toMatchObject({
+    deleted: [oldest, bern, basel, zurich],
+    withdrawn: [],
+  });
   await revoke(stored(h));
 });
 

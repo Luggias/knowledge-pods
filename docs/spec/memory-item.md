@@ -17,6 +17,7 @@ read_when:
 - ADR-0029: the three memory types and what each requires.
 - ADR-0014, ADR-0015: `confirmation` and `releasedAt`.
 - ADR-0016: `supersedes`, `invalidatedAt`, the identifier.
+- ADR-0084: `supersedes` may name several items.
 - ADR-0052: a `supersedes` link from an item that is not
   procedural to a procedural item has no effect.
 - ADR-0026: an item is read as plain JSON with a fixed context and
@@ -153,7 +154,7 @@ The state of the item:
 |---|---|---|---|---|
 | `confirmation` | string | string | no | `waiting` or `declined` |
 | `releasedAt` | string | `xsd:dateTime` | no | When the owner released the item |
-| `supersedes` | string | IRI | no | The `identifier` of the item this one replaces |
+| `supersedes` | string, or array of strings | IRI, one or several | no | The `identifier` of the item this one replaces, or the identifiers of several (ADR-0084): at least one, none twice. Our code writes a string for one and an array only for several |
 | `invalidatedAt` | string | `xsd:dateTime` | no | When the owner withdrew the item |
 
 Where the item comes from:
@@ -176,8 +177,9 @@ fractions of a second.
    is read from, and a move rewrites nothing in the item for its
    address (ADR-0037). A move into another topic (`promote`, `kp item
    move`) sets `topic` to the target and leaves out `releasedAt` and
-   `confirmation`; a rename of the topic rewrites `topic` only and
-   keeps both (ADR-0037 as amended by ADR-0041). A move and a rename
+   `confirmation`, and it can change `supersedes` (ADR-0084); a rename
+   of the topic rewrites `topic` only and keeps all three (ADR-0037 as
+   amended by ADR-0041). A move and a rename
    keep `uncertainty`, as they keep `sensitivity` (ADR-0059).
 3. `content` is never changed after the item was written (ADR-0016).
 4. `occurredAt` is present on every episodic item and on no other
@@ -186,7 +188,7 @@ fractions of a second.
    (ADR-0011).
 6. An item has at most one of `confirmation` and `releasedAt`: it is
    waiting, declined, released, or none of these (ADR-0016).
-7. `supersedes` names an item of the same owner, never the item itself
+7. `supersedes` names items of the same owner, never the item itself
    (ADR-0016).
 8. An item says nothing about who may read it. Access lies in the ACL
    of its container only (ADR-0003).
@@ -228,7 +230,7 @@ do not name are ignored, and every key they name is checked as always
 | 6 | `occurredAt` is present if and only if `memoryType` is `episodic` | `item-occurred-at` |
 | 7 | Not both `confirmation` and `releasedAt` | `item-state` |
 | 8 | The file name in the address the item is read from, or is about to be written to, is the UUID of `identifier` and `.jsonld` | `item-identifier` |
-| 9 | `supersedes` differs from `identifier` | `item-supersedes` |
+| 9 | `supersedes` does not name `identifier` | `item-supersedes` |
 | 10 | Before writing an item our code creates only: every key is named in the tables above | `item-unknown-key:<key>` |
 
 Checks 1 to 7, 9 and 10 need the item only; check 8 needs its

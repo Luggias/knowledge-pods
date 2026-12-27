@@ -3,7 +3,11 @@
 // fact already, or does the fact make one out of date? The model
 // decides; what it returns is checked here, and the rules of the ADRs
 // are applied in code, whatever it says.
-import type { ContainedItem, MemoryItem } from "@knowledge-pods/core";
+import {
+  supersededBy,
+  type ContainedItem,
+  type MemoryItem,
+} from "@knowledge-pods/core";
 import { z } from "zod";
 import { maxQueryTerms, queryTerms, search } from "./search.js";
 import { findSecret } from "./secrets.js";
@@ -69,9 +73,7 @@ export function candidates(
   return compared.filter(
     ({ container, item }) =>
       !(
-        container === "private" &&
-        item.supersedes !== undefined &&
-        ids.has(item.supersedes)
+        container === "private" && supersededBy(item).some((id) => ids.has(id))
       ),
   );
 }

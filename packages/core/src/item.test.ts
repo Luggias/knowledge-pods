@@ -159,6 +159,15 @@ test("check 5: every value has its type and value, named in the error", () => {
     ["releasedAt", "2026-02-30T10:15:00Z"],
     ["releasedAt", "2026-11-05T10:15:00+01:00"],
     ["supersedes", "the old one"],
+    ["supersedes", []],
+    ["supersedes", ["the old one"]],
+    [
+      "supersedes",
+      [
+        "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
+        "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
+      ],
+    ],
     ["invalidatedAt", 20261105],
     ["prov:wasAttributedTo", "default agent"],
     ["prov:generatedAtTime", "yesterday"],
@@ -180,6 +189,15 @@ test("check 5 accepts the values the tables allow", () => {
     ["tags", []],
     ["subject", "http://localhost:3000/amelia/profile/card#me"],
     ["supersedes", "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63"],
+    // Several items (ADR-0084).
+    ["supersedes", ["urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63"]],
+    [
+      "supersedes",
+      [
+        "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
+        "urn:uuid:0b5c2f71-9a3e-4d68-8f14-7c2e9d0a6b35",
+      ],
+    ],
     ["invalidatedAt", "2026-11-06T08:00:00.5Z"],
     ["prov:wasDerivedFrom", "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63"],
     ["prov:wasDerivedFrom", "https://pod.example/amelia/notes/meeting.md"],
@@ -236,6 +254,15 @@ test("check 9: an item does not replace itself", () => {
   expect(error({ ...semantic(), supersedes: `urn:uuid:${uuid}` })).toBe(
     "item-supersedes",
   );
+  expect(
+    error({
+      ...semantic(),
+      supersedes: [
+        "urn:uuid:b27a90d5-3e16-4f8c-8d42-5a9c1e7f0b63",
+        `urn:uuid:${uuid}`,
+      ],
+    }),
+  ).toBe("item-supersedes");
 });
 
 test("check 10: an unknown key is refused only on an item our code creates", () => {

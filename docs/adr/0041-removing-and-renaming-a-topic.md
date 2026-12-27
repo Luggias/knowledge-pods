@@ -7,7 +7,7 @@ read_when:
 
 # 0041. Removing and renaming a topic
 
-- Status: accepted
+- Status: accepted, amended by ADR-0084
 - Date: 2026-11-23
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #69
@@ -136,7 +136,8 @@ Amendments:
   rewritten for its address. A move into another topic (`promote`,
   the owner tool's `kp item move`) sets `topic` to the target and
   leaves out `releasedAt` and `confirmation`, since a release covers
-  one topic (ADR-0014); the checks of the target set the state again.
+  one topic (ADR-0014); the checks of the target set the state again
+  (amended by ADR-0084: it can change `supersedes` as well).
   A rename is not a move into another topic: the topic and its readers
   stay the same, so the copy rewrites `topic` only and keeps
   `releasedAt` and `confirmation`. The Good consequence that the two
@@ -252,6 +253,7 @@ below) and that a rename is recorded as pending and completed forward
 
 ## Links
 
+- Amended by ADR-0084 (a move into another topic can change `supersedes`)
 - ADR-0002 (topic containers; this settles its open point on removed
   and renamed topics), ADR-0003 (removal as the critical direction),
   ADR-0004 (grant directories), ADR-0009 (owner tool, runs),
