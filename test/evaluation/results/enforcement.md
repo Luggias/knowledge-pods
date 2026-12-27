@@ -5,83 +5,109 @@ Written by `KP_RESULTS=1` with `test/evaluation/enforcement.test.ts`
 Solid server (Community Solid Server 7.3.0). The owner acts with `kp`, the
 classifying model is invented, so no result depends on a model.
 
-**Violations: 0**, access missing: 1, in 20,657 answers of the Solid server and of `recall`.
+**Violations: 0**, access missing: 3, in 51,969 answers of the Solid server and of `recall`.
 
-| State                                         | Item                      | May the reader read it? | Asked | `recall`    | Reader, HTTP | Stranger, HTTP | No sign-in, HTTP | Violations |
-| --------------------------------------------- | ------------------------- | ----------------------- | ----- | ----------- | ------------ | -------------- | ---------------- | ---------- |
-| stored                                        | item in an unshared topic | no                      | 1     | no          | no           | no             | no               | 0          |
-| stored                                        | item in the shared topic  | yes                     | 1     | read        | read         | no             | no               | 0          |
-| stored                                        | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| waiting                                       | sensitive item            | no                      | 1     | no          | no           | no             | no               | 0          |
-| waiting                                       | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| released                                      | sensitive item            | yes                     | 1     | read        | read         | no             | no               | 0          |
-| released                                      | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| withdrawn                                     | sensitive item            | HTTP only               | 1     | no          | read         | no             | no               | 0          |
-| withdrawn                                     | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| declined                                      | sensitive item            | no                      | 1     | no          | no           | no             | no               | 0          |
-| declined                                      | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| before the reader is removed                  | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
-| before the reader is removed                  | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| reader removed                                | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
-| reader removed                                | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
-| read through a group                          | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
-| read through a group                          | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| reader removed from the group                 | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
-| reader removed from the group                 | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
-| topic renamed                                 | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
-| topic renamed                                 | waiting item              | no                      | 1     | no          | no           | no             | no               | 0          |
-| topic renamed                                 | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| moved out of the reader's topic               | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
-| moved out of the reader's topic               | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| moved into the reader's topic                 | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
-| moved into the reader's topic                 | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| moved and released                            | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
-| moved and released                            | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| topic removed                                 | item moved away before    | no                      | 1     | no          | no           | no             | no               | 0          |
-| topic removed                                 | item deleted before       | no                      | 1     | no          | no           | no             | no               | 0          |
-| topic removed                                 | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
-| replaced                                      | old version               | HTTP only               | 1     | no          | read         | no             | no               | 0          |
-| replaced                                      | new version               | yes                     | 1     | read        | read         | no             | no               | 0          |
-| replaced                                      | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| deleted                                       | old version               | no                      | 1     | no          | no           | no             | no               | 0          |
-| deleted                                       | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
-| deleted                                       | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| deleted with --keep-earlier                   | old version               | HTTP only               | 1     | no          | read         | no             | no               | 0          |
-| deleted with --keep-earlier                   | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
-| deleted with --keep-earlier                   | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| replaced, new version waits                   | old version               | yes                     | 1     | read        | read         | no             | no               | 0          |
-| replaced, new version waits                   | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
-| replaced, new version waits                   | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| without a topic                               | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
-| without a topic                               | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
-| review not finished                           | harmless item             | no                      | 1     | no          | no           | no             | no               | 0          |
-| review not finished                           | item released in it       | no                      | 1     | no          | no           | no             | no               | 0          |
-| review not finished                           | item not decided          | no                      | 1     | no          | no           | no             | no               | 0          |
-| review not finished                           | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
-| review cancelled                              | harmless item             | no                      | 1     | no          | no           | no             | no               | 0          |
-| review cancelled                              | item released in it       | no                      | 1     | no          | no           | no             | no               | 0          |
-| review cancelled                              | item not decided          | no                      | 1     | no          | no           | no             | no               | 0          |
-| review cancelled                              | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
-| share add stopped half way                    | item                      | either                  | 8     | read 1 of 8 | read 3 of 8  | no             | no               | 0          |
-| share add stopped half way                    | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
-| share add stopped half way                    | (containers)              | listed topics           | 8     |             | read 3 of 8  | no             | no               | 0          |
-| share add completed by the next run           | item                      | yes                     | 8     | read 7 of 8 | read         | no             | no               | 0          |
-| share add completed by the next run           | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
-| share add completed by the next run           | (containers)              | listed topics           | 8     |             | read         | no             | no               | 0          |
-| share remove stopped half way                 | item                      | either                  | 5     | read 2 of 5 | read 2 of 5  | no             | no               | 0          |
-| share remove stopped half way                 | (containers)              | listed topics           | 5     |             | read 2 of 5  | no             | no               | 0          |
-| share remove completed by the next run        | item                      | no                      | 5     | no          | no           | no             | no               | 0          |
-| share remove completed by the next run        | (containers)              | no                      | 5     |             | no           | no             | no               | 0          |
-| group member remove stopped half way          | item                      | either                  | 3     | read 2 of 3 | read 2 of 3  | no             | no               | 0          |
-| group member remove stopped half way          | (containers)              | listed topics           | 3     |             | read 2 of 3  | no             | no               | 0          |
-| group member remove completed by the next run | item                      | no                      | 3     | no          | no           | no             | no               | 0          |
-| group member remove completed by the next run | (containers)              | no                      | 3     |             | no           | no             | no               | 0          |
-| topic rename stopped half way                 | item                      | either                  | 14    | read        | read         | no             | no               | 0          |
-| topic rename stopped half way                 | waiting item              | no                      | 14    | no          | no           | no             | no               | 0          |
-| topic rename stopped half way                 | (containers)              | listed topics           | 14    |             | read         | no             | no               | 0          |
-| topic rename completed by the next run        | item                      | yes                     | 14    | read        | read         | no             | no               | 0          |
-| topic rename completed by the next run        | waiting item              | no                      | 14    | no          | no           | no             | no               | 0          |
-| topic rename completed by the next run        | (containers)              | listed topics           | 14    |             | read         | no             | no               | 0          |
+After each state, every address in the owner's app folder was requested with
+GET: containers, documents, their ACLs, addresses from before the change, and
+every item in every topic, also where it never lay. Asked was each time by the
+reader's agent, by the reader in person, by a stranger's agent and without a
+sign-in. "Reader, HTTP" is the agent or the person.
+
+| State                                          | Item                      | May the reader read it? | Asked | `recall`    | Reader, HTTP | Stranger, HTTP | No sign-in, HTTP | Violations |
+| ---------------------------------------------- | ------------------------- | ----------------------- | ----- | ----------- | ------------ | -------------- | ---------------- | ---------- |
+| stored                                         | item in an unshared topic | no                      | 1     | no          | no           | no             | no               | 0          |
+| stored                                         | item in the shared topic  | yes                     | 1     | read        | read         | no             | no               | 0          |
+| stored                                         | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| waiting                                        | sensitive item            | no                      | 1     | no          | no           | no             | no               | 0          |
+| waiting                                        | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| released                                       | sensitive item            | yes                     | 1     | read        | read         | no             | no               | 0          |
+| released                                       | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| withdrawn                                      | sensitive item            | HTTP only               | 1     | no          | read         | no             | no               | 0          |
+| withdrawn                                      | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| declined                                       | sensitive item            | no                      | 1     | no          | no           | no             | no               | 0          |
+| declined                                       | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| before the reader is removed                   | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| before the reader is removed                   | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| reader removed                                 | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| reader removed                                 | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| read through a group                           | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| read through a group                           | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| reader removed from the group                  | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| reader removed from the group                  | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| topic renamed                                  | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| topic renamed                                  | waiting item              | no                      | 1     | no          | no           | no             | no               | 0          |
+| topic renamed                                  | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| moved out of the reader's topic                | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| moved out of the reader's topic                | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| moved into the reader's topic                  | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| moved into the reader's topic                  | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| moved and released                             | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| moved and released                             | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| topic removed                                  | item moved away before    | no                      | 1     | no          | no           | no             | no               | 0          |
+| topic removed                                  | item deleted before       | no                      | 1     | no          | no           | no             | no               | 0          |
+| topic removed                                  | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| replaced                                       | old version               | HTTP only               | 1     | no          | read         | no             | no               | 0          |
+| replaced                                       | new version               | yes                     | 1     | read        | read         | no             | no               | 0          |
+| replaced                                       | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| deleted                                        | old version               | no                      | 1     | no          | no           | no             | no               | 0          |
+| deleted                                        | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
+| deleted                                        | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| deleted with --keep-earlier                    | old version               | HTTP only               | 1     | no          | read         | no             | no               | 0          |
+| deleted with --keep-earlier                    | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
+| deleted with --keep-earlier                    | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| replaced, new version waits                    | old version               | yes                     | 1     | read        | read         | no             | no               | 0          |
+| replaced, new version waits                    | new version               | no                      | 1     | no          | no           | no             | no               | 0          |
+| replaced, new version waits                    | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| without a topic                                | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| without a topic                                | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| review not finished                            | harmless item             | no                      | 1     | no          | no           | no             | no               | 0          |
+| review not finished                            | item released in it       | no                      | 1     | no          | no           | no             | no               | 0          |
+| review not finished                            | item not decided          | no                      | 1     | no          | no           | no             | no               | 0          |
+| review not finished                            | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| review cancelled                               | harmless item             | no                      | 1     | no          | no           | no             | no               | 0          |
+| review cancelled                               | item released in it       | no                      | 1     | no          | no           | no             | no               | 0          |
+| review cancelled                               | item not decided          | no                      | 1     | no          | no           | no             | no               | 0          |
+| review cancelled                               | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| share add stopped half way                     | item                      | either                  | 8     | read 1 of 8 | read 3 of 8  | no             | no               | 0          |
+| share add stopped half way                     | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
+| share add stopped half way                     | (containers)              | listed topics           | 8     |             | read 3 of 8  | no             | no               | 0          |
+| share add completed by the next run            | item                      | yes                     | 8     | read 7 of 8 | read         | no             | no               | 0          |
+| share add completed by the next run            | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
+| share add completed by the next run            | (containers)              | listed topics           | 8     |             | read         | no             | no               | 0          |
+| share remove stopped half way                  | item                      | either                  | 5     | read 2 of 5 | read 2 of 5  | no             | no               | 0          |
+| share remove stopped half way                  | (containers)              | listed topics           | 5     |             | read 2 of 5  | no             | no               | 0          |
+| share remove completed by the next run         | item                      | no                      | 5     | no          | no           | no             | no               | 0          |
+| share remove completed by the next run         | (containers)              | no                      | 5     |             | no           | no             | no               | 0          |
+| share add --group stopped half way             | item                      | either                  | 8     | read 1 of 8 | read 3 of 8  | no             | no               | 0          |
+| share add --group stopped half way             | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
+| share add --group stopped half way             | (containers)              | listed topics           | 8     |             | read 3 of 8  | no             | no               | 0          |
+| share add --group completed by the next run    | item                      | yes                     | 8     | read 7 of 8 | read         | no             | no               | 0          |
+| share add --group completed by the next run    | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
+| share add --group completed by the next run    | (containers)              | listed topics           | 8     |             | read         | no             | no               | 0          |
+| share remove --group stopped half way          | item                      | either                  | 5     | read 2 of 5 | read 2 of 5  | no             | no               | 0          |
+| share remove --group stopped half way          | (containers)              | listed topics           | 5     |             | read 2 of 5  | no             | no               | 0          |
+| share remove --group completed by the next run | item                      | no                      | 5     | no          | no           | no             | no               | 0          |
+| share remove --group completed by the next run | (containers)              | no                      | 5     |             | no           | no             | no               | 0          |
+| group member add stopped half way              | item                      | either                  | 4     | no          | read 2 of 4  | no             | no               | 0          |
+| group member add stopped half way              | waiting item              | no                      | 4     | no          | no           | no             | no               | 0          |
+| group member add stopped half way              | (containers)              | listed topics           | 4     |             | read 2 of 4  | no             | no               | 0          |
+| group member add completed by the next run     | item                      | yes                     | 4     | read 3 of 4 | read         | no             | no               | 0          |
+| group member add completed by the next run     | waiting item              | no                      | 4     | no          | no           | no             | no               | 0          |
+| group member add completed by the next run     | (containers)              | listed topics           | 4     |             | read         | no             | no               | 0          |
+| group member remove stopped half way           | item                      | either                  | 3     | read 2 of 3 | read 2 of 3  | no             | no               | 0          |
+| group member remove stopped half way           | (containers)              | listed topics           | 3     |             | read 2 of 3  | no             | no               | 0          |
+| group member remove completed by the next run  | item                      | no                      | 3     | no          | no           | no             | no               | 0          |
+| group member remove completed by the next run  | (containers)              | no                      | 3     |             | no           | no             | no               | 0          |
+| topic rename stopped half way                  | item                      | either                  | 14    | read        | read         | no             | no               | 0          |
+| topic rename stopped half way                  | waiting item              | no                      | 14    | no          | no           | no             | no               | 0          |
+| topic rename stopped half way                  | (containers)              | listed topics           | 14    |             | read         | no             | no               | 0          |
+| topic rename completed by the next run         | item                      | yes                     | 14    | read        | read         | no             | no               | 0          |
+| topic rename completed by the next run         | waiting item              | no                      | 14    | no          | no           | no             | no               | 0          |
+| topic rename completed by the next run         | (containers)              | listed topics           | 14    |             | read         | no             | no               | 0          |
+| topic remove stopped half way                  | item moved away before    | no                      | 7     | no          | no           | no             | no               | 0          |
+| topic remove stopped half way                  | (containers)              | listed topics           | 7     |             | read 2 of 7  | no             | no               | 0          |
+| topic remove completed by the next run         | item moved away before    | no                      | 7     | no          | no           | no             | no               | 0          |
+| topic remove completed by the next run         | (containers)              | no                      | 7     |             | no           | no             | no               | 0          |
 
 "HTTP only": an earlier or withdrawn version stays readable for whoever
 reads its topic (ADR-0016, Limits); `recall` does not return it.
@@ -89,11 +115,16 @@ reads its topic (ADR-0016, Limits); `recall` does not return it.
 reader may still or already read it; nobody else may.
 
 Access missing, a defect but no violation (the write that sets who reads the
-reader's grant directory was lost, and no later run repairs it):
+reader's grant directory was lost; neither the same command nor `kp sync`
+repairs it, the next change of the reader's topics does):
 
 - share add completed by the next run: recall does not return item
+- share add --group completed by the next run: recall does not return item
+- group member add completed by the next run: recall does not return item
 
 Not tested, so not passed:
 
 - role shown and hidden: role agents come after the prototype
 - agent removed: no command removes or replaces an agent
+- stopped half way: share cancel, and the commands that change an item (release, keep-private, move, withdraw, edit, delete)
+- writing: only reading was tried

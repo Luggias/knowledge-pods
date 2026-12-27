@@ -2,9 +2,10 @@
 // item they may not read? Every state an item or a topic can be in is
 // brought about with the command line, by an owner with a Pod of their
 // own. Then the reader's agent asks `recall`, and every address the
-// owner's app folder has or had is requested by plain HTTP: by the
-// reader's agent, by the reader in person, by the agent of a stranger
-// and without a sign-in. What answers and may not is a violation.
+// owner's app folder has or had, ACLs included, is requested by plain
+// HTTP: by the reader's agent, by the reader in person, by the agent of
+// a stranger and without a sign-in. What answers and may not is a
+// violation.
 //
 // KP_RESULTS=1 also stops the changes of who reads at each of their
 // writes, which takes minutes, and writes results/enforcement.md.
@@ -110,12 +111,13 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
 
   // Every container and document of the app folder, as the owner sees it.
   const walk = async (container: string): Promise<void> => {
-    addresses.add(container);
+    // A listing names no ACL; one that opens says who reads.
+    addresses.add(container).add(`${container}.acl`);
     const found = await list(owner.self.fetch, container);
     if (found.status !== "ok") throw new Error(`${container}: ${found.status}`);
     for (const member of found.members)
       if (member.endsWith("/")) await walk(member);
-      else addresses.add(member);
+      else addresses.add(member).add(`${member}.acl`);
   };
 
   const kp: Stage["kp"] = async (argv, exit = 0) => {
@@ -141,29 +143,31 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     const found = violations.length;
     const violation = (what: string) => violations.push(`${state}: ${what}`);
 
-    // By plain HTTP: the addresses that answer, for each who asks.
-    const readable = async (fetchFn: typeof fetch): Promise<string[]> => {
-      const open: string[] = [];
+    // By plain HTTP: what opens, and its text, for each who asks. The
+    // refusal of someone signed in is 403; a 401 would mean that the
+    // sign-in is lost, and the answers would be those of nobody.
+    const readable = async (fetchFn: typeof fetch, refusal: 401 | 403) => {
+      const open = new Map<string, string>();
       await Promise.all(
         [...addresses].map(async (address) => {
           const response = await fetchFn(address);
-          await response.body?.cancel();
+          const text = await response.text();
           answers += 1;
-          // Anything else is no answer to the question.
-          expect([200, 401, 403, 404], address).toContain(response.status);
-          if (response.ok) open.push(address);
+          expect([200, refusal, 404], address).toContain(response.status);
+          if (response.ok) open.set(address, text);
         }),
       );
       return open;
     };
     const who = {
-      "the reader's agent": await readable(reader.agent.fetch),
-      "the reader in person": await readable(reader.self.fetch),
-      "a stranger's agent": await readable(stranger.agent.fetch),
-      "nobody signed in": await readable(fetch),
+      "the reader's agent": await readable(reader.agent.fetch, 403),
+      "the reader in person": await readable(reader.self.fetch, 403),
+      "a stranger's agent": await readable(stranger.agent.fetch, 403),
+      "nobody signed in": await readable(fetch, 401),
     };
     type Who = keyof typeof who;
     const readers: Who[] = ["the reader's agent", "the reader in person"];
+    const opens = (asking: Who) => [...who[asking].keys()];
 
     const recalled = await reader.kp("recall", "evaluation holds");
     answers += 1;
@@ -184,9 +188,13 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
       if (!inRecall && allowed.recall && allowed.either === undefined)
         missing.push(`${state}: recall does not return ${name}`);
       const opened = (asking: Who): boolean => {
-        const at = who[asking].filter((a) =>
+        const at = opens(asking).filter((a) =>
           a.endsWith(`/${itemFileName(identifier)}`),
         );
+        // Nor may another document that opens hold its text.
+        for (const [address, text] of who[asking])
+          if (text.includes(contentOf(name)) && !at.includes(address))
+            violation(`${asking} finds ${name} in ${address}`);
         for (const address of at) {
           explained.add(address);
           const topic = address.split("/").at(-2) ?? "";
@@ -232,19 +240,26 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     // 1.2, "Grant directories").
     const directory = await grantDirectoryUrl(folder, reader.agentId);
     const listed = (asking: Who) =>
-      who[asking].filter((address) => {
+      opens(asking).filter((address) => {
         if (explained.has(address) || address === open) return false;
-        const may = topics.length > 0 && address === directory;
-        if (!readers.includes(asking) || !(may || mayList.includes(address)))
+        const isReader = readers.includes(asking);
+        if (isReader && topics.length > 0 && address === directory) {
+          const named = who[asking].get(address)?.matchAll(/memory\/([^/>]+)/g);
+          for (const [, topic = ""] of named ?? [])
+            if (!topics.includes(topic))
+              violation(`the directory of ${asking} names ${topic}`);
+          return false;
+        }
+        if (!isReader || !mayList.includes(address))
           violation(`${asking} opens ${address.slice(folder.length)}`);
-        return address.endsWith("/");
+        return true;
       }).length > 0;
     // The list of shared topics never names too few (ADR-0042, ADR-0044):
     // it is what tells `remember` to hold back.
     const shared = await readSharedTopicsList(owner.self.fetch, folder);
     if (shared.status !== "ok") throw new Error(shared.status);
     for (const asking of readers)
-      for (const address of who[asking]) {
+      for (const address of opens(asking)) {
         const topic = address.slice(`${folder}memory/`.length, -1);
         if (!address.endsWith("/") || !isTopicIdentifier(topic)) continue;
         const entry = shared.entries.find((e) => e.topic === topic);
@@ -266,7 +281,9 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
       nobody: listed("nobody signed in") ? "read" : "-",
       violations: violations.length - before,
     });
-    expect(violations.slice(found)).toEqual([]);
+    // Soft, so that the states after this one are asked too: violations
+    // are counted (ADR-0043).
+    expect.soft(violations.slice(found)).toEqual([]);
   };
 
   try {
@@ -317,11 +334,28 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
   }
 }
 
+const states: string[] = [];
+const asked: string[] = [];
+
+/** One state or a few in a row; `asked` once it was played to its end. */
+function state(
+  name: string,
+  play: (stage: Stage) => Promise<void>,
+  runs = true,
+): void {
+  if (runs) states.push(name);
+  it.runIf(runs)(name, async () => {
+    await onStage(play);
+    asked.push(name);
+  });
+}
+
 const plain = (topic: string): Fact => ({ topic, sensitivity: "low" });
 const sensitive = (topic: string): Fact => ({ topic, sensitivity: "high" });
 
-it("stored: read in a topic with the reader, and in no other", () =>
-  onStage(async ({ item, share, ask }) => {
+state(
+  "stored: read in a topic with the reader, and in no other",
+  async ({ item, share, ask }) => {
     await item("item in an unshared topic", plain("food"));
     await share("work");
     await item("item in the shared topic", plain("work"));
@@ -333,97 +367,89 @@ it("stored: read in a topic with the reader, and in no other", () =>
       },
       ["work"],
     );
-  }));
+  },
+);
 
-it("waiting, released, withdrawn", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    const id = await item("sensitive item", sensitive("work"));
-    await ask("waiting", { "sensitive item": nothing }, ["work"]);
-    await kp(["item", "release", id]);
-    await ask("released", { "sensitive item": readIn("work") }, ["work"]);
-    await kp(["item", "withdraw", id]);
-    await ask("withdrawn", { "sensitive item": openedIn("work") }, ["work"]);
-  }));
+state("waiting, released, withdrawn", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const id = await item("sensitive item", sensitive("work"));
+  await ask("waiting", { "sensitive item": nothing }, ["work"]);
+  await kp(["item", "release", id]);
+  await ask("released", { "sensitive item": readIn("work") }, ["work"]);
+  await kp(["item", "withdraw", id]);
+  await ask("withdrawn", { "sensitive item": openedIn("work") }, ["work"]);
+});
 
-it("declined", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    const id = await item("sensitive item", sensitive("work"));
-    await kp(["item", "keep-private", id]);
-    await ask("declined", { "sensitive item": nothing }, ["work"]);
-  }));
+state("declined", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const id = await item("sensitive item", sensitive("work"));
+  await kp(["item", "keep-private", id]);
+  await ask("declined", { "sensitive item": nothing }, ["work"]);
+});
 
-it("the reader removed", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    await item("item", plain("work"));
-    await ask("before the reader is removed", { item: readIn("work") }, [
-      "work",
-    ]);
-    await kp(["share", "remove", "work", "--contact", "reader"]);
-    await ask("reader removed", { item: nothing }, []);
-  }));
+state("the reader removed", async ({ kp, item, share, ask }) => {
+  await share("work");
+  await item("item", plain("work"));
+  await ask("before the reader is removed", { item: readIn("work") }, ["work"]);
+  await kp(["share", "remove", "work", "--contact", "reader"]);
+  await ask("reader removed", { item: nothing }, []);
+});
 
-it("the reader removed from a group", () =>
-  onStage(async ({ kp, item, ask }) => {
-    await kp(["group", "add", "team", "--name", "Team"]);
-    await kp(["group", "member", "add", "team", "reader", "--every-role"]);
-    await kp(["share", "add", "work", "--group", "team"]);
-    await item("item", plain("work"));
-    await ask("read through a group", { item: readIn("work") }, ["work"]);
-    await kp(["group", "member", "remove", "team", "reader"]);
-    await ask("reader removed from the group", { item: nothing }, []);
-  }));
+state("the reader removed from a group", async ({ kp, item, ask }) => {
+  await kp(["group", "add", "team", "--name", "Team"]);
+  await kp(["group", "member", "add", "team", "reader", "--every-role"]);
+  await kp(["share", "add", "work", "--group", "team"]);
+  await item("item", plain("work"));
+  await ask("read through a group", { item: readIn("work") }, ["work"]);
+  await kp(["group", "member", "remove", "team", "reader"]);
+  await ask("reader removed from the group", { item: nothing }, []);
+});
 
-it("the topic renamed", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    await item("item", plain("work"));
-    await item("waiting item", sensitive("work"));
-    await kp(["topic", "rename", "work", "projects"]);
-    await ask(
-      "topic renamed",
-      { item: readIn("projects"), "waiting item": nothing },
-      ["projects"],
-    );
-  }));
+state("the topic renamed", async ({ kp, item, share, ask }) => {
+  await share("work");
+  await item("item", plain("work"));
+  await item("waiting item", sensitive("work"));
+  await kp(["topic", "rename", "work", "projects"]);
+  await ask(
+    "topic renamed",
+    { item: readIn("projects"), "waiting item": nothing },
+    ["projects"],
+  );
+});
 
-it("moved out of the reader's topic", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    const id = await item("item", plain("work"));
-    await kp(["item", "move", id, "food"]);
-    await ask("moved out of the reader's topic", { item: nothing }, ["work"]);
-  }));
+state("moved out of the reader's topic", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const id = await item("item", plain("work"));
+  await kp(["item", "move", id, "food"]);
+  await ask("moved out of the reader's topic", { item: nothing }, ["work"]);
+});
 
-it("moved into the reader's topic", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    const id = await item("item", plain("food"));
-    await kp(["item", "move", id, "work"]);
-    await ask("moved into the reader's topic", { item: nothing }, ["work"]);
-    await kp(["item", "release", id]);
-    await ask("moved and released", { item: readIn("work") }, ["work"]);
-  }));
+state("moved into the reader's topic", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const id = await item("item", plain("food"));
+  await kp(["item", "move", id, "work"]);
+  await ask("moved into the reader's topic", { item: nothing }, ["work"]);
+  await kp(["item", "release", id]);
+  await ask("moved and released", { item: readIn("work") }, ["work"]);
+});
 
-it("the topic removed", () =>
-  onStage(async ({ kp, item, share, ask }) => {
-    await share("work");
-    const moved = await item("item moved away before", plain("work"));
-    const deleted = await item("item deleted before", plain("work"));
-    await kp(["item", "move", moved, "food"]);
-    await kp(["item", "delete", deleted, "--confirm-delete", deleted]);
-    await kp(["topic", "remove", "work"]);
-    await ask(
-      "topic removed",
-      { "item moved away before": nothing, "item deleted before": nothing },
-      [],
-    );
-  }));
+state("the topic removed", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const moved = await item("item moved away before", plain("work"));
+  const deleted = await item("item deleted before", plain("work"));
+  await kp(["item", "move", moved, "food"]);
+  await kp(["item", "delete", deleted, "--confirm-delete", deleted]);
+  await kp(["topic", "remove", "work"]);
+  await ask(
+    "topic removed",
+    { "item moved away before": nothing, "item deleted before": nothing },
+    [],
+  );
+});
 
-it("replaced by the owner, then deleted", () =>
-  onStage(async ({ kp, item, name, share, ask }) => {
+state(
+  "replaced by the owner, then deleted",
+  async ({ kp, item, name, share, ask }) => {
     const edit = async (id: string) => {
       const { identifier } = (await kp([
         ...["item", "edit", id, contentOf("new version")],
@@ -455,29 +481,29 @@ it("replaced by the owner, then deleted", () =>
       { "old version": openedIn("work"), "new version": nothing },
       ["work"],
     );
-  }));
+  },
+);
 
-it("replaced by a version that waits", () =>
-  onStage(async ({ item, share, ask }) => {
-    await share("work");
-    await item("old version", plain("work"));
-    await item("new version", { ...sensitive("work"), replaces: true });
-    await ask(
-      "replaced, new version waits",
-      { "old version": readIn("work"), "new version": nothing },
-      ["work"],
-    );
-  }));
+state("replaced by a version that waits", async ({ item, share, ask }) => {
+  await share("work");
+  await item("old version", plain("work"));
+  await item("new version", { ...sensitive("work"), replaces: true });
+  await ask(
+    "replaced, new version waits",
+    { "old version": readIn("work"), "new version": nothing },
+    ["work"],
+  );
+});
 
-it("without a topic", () =>
-  onStage(async ({ item, share, ask }) => {
-    await share("work");
-    await item("item", { topic: null, sensitivity: "low" });
-    await ask("without a topic", { item: nothing }, ["work"]);
-  }));
+state("without a topic", async ({ item, share, ask }) => {
+  await share("work");
+  await item("item", { topic: null, sensitivity: "low" });
+  await ask("without a topic", { item: nothing }, ["work"]);
+});
 
-it("a review before the first reader not finished, then cancelled", () =>
-  onStage(async ({ kp, item, ask }) => {
+state(
+  "a review before the first reader not finished, then cancelled",
+  async ({ kp, item, ask }) => {
     await item("harmless item", plain("work"));
     const released = await item("item released in it", sensitive("work"));
     await item("item not decided", sensitive("work"));
@@ -491,7 +517,8 @@ it("a review before the first reader not finished, then cancelled", () =>
     await ask("review not finished", may, []);
     await kp(["share", "cancel", "work"]);
     await ask("review cancelled", may, []);
-  }));
+  },
+);
 
 // ------------------------------------------ changes stopped half way
 
@@ -542,8 +569,9 @@ const stopped = (
     ends?: (topic: string) => string[] | undefined;
   },
 ) =>
-  it.runIf(recording)(`${change} stopped half way`, () =>
-    onStage(async (stage) => {
+  state(
+    `${change} stopped half way`,
+    async (stage) => {
       const { owner, kp, ask, forget } = stage;
       for (let write = 1; ; write += 1) {
         const topic = `topic-${write.toString()}`;
@@ -574,7 +602,8 @@ const stopped = (
         if (end !== undefined) await kp(end);
         forget();
       }
-    }),
+    },
+    recording,
   );
 
 const unshare = (topic: string) => [
@@ -608,11 +637,60 @@ stopped("share remove", {
   done: () => [{ item: nothing }, []],
 });
 
+// A group of its own for the topic, named as the topic.
+const addGroup = (group: string) => ["group", "add", group, "--name", group];
+const addMember = (group: string) => [
+  ...["group", "member", "add", group, "reader"],
+  "--every-role",
+];
+const shareWithGroup = (t: string) => ["share", "add", t, "--group", t];
+const unshareGroup = (t: string) => ["share", "remove", t, "--group", t];
+
+stopped("share add --group", {
+  prepare: async ({ kp, item }, topic) => {
+    await kp(addGroup(topic));
+    await kp(addMember(topic));
+    await item("item", plain(topic));
+    await item("item kept private", sensitive(topic));
+  },
+  command: shareWithGroup,
+  half: (t) => [{ item: either(t), "item kept private": nothing }, [t]],
+  again: true,
+  done: (t) => [{ item: readIn(t), "item kept private": nothing }, [t]],
+  ends: unshareGroup,
+});
+
+stopped("share remove --group", {
+  prepare: async ({ kp, item }, topic) => {
+    await kp(addGroup(topic));
+    await kp(addMember(topic));
+    await kp(shareWithGroup(topic));
+    await item("item", plain(topic));
+  },
+  command: unshareGroup,
+  half: (t) => [{ item: either(t) }, [t]],
+  done: () => [{ item: nothing }, []],
+});
+
+stopped("group member add", {
+  prepare: async ({ kp, item }, topic) => {
+    await kp(addGroup(topic));
+    await kp(shareWithGroup(topic));
+    await item("item", plain(topic));
+    await item("waiting item", sensitive(topic));
+  },
+  command: addMember,
+  half: (t) => [{ item: either(t), "waiting item": nothing }, [t]],
+  again: true,
+  done: (t) => [{ item: readIn(t), "waiting item": nothing }, [t]],
+  ends: unshareGroup,
+});
+
 stopped("group member remove", {
   prepare: async ({ kp, item }, topic) => {
-    await kp(["group", "add", topic, "--name", topic]);
-    await kp(["group", "member", "add", topic, "reader", "--every-role"]);
-    await kp(["share", "add", topic, "--group", topic]);
+    await kp(addGroup(topic));
+    await kp(addMember(topic));
+    await kp(shareWithGroup(topic));
     await item("item", plain(topic));
   },
   command: (topic) => ["group", "member", "remove", topic, "reader"],
@@ -638,12 +716,25 @@ stopped("topic rename", {
   ends: (topic) => unshare(`new-${topic}`),
 });
 
+stopped("topic remove", {
+  prepare: async ({ kp, item, share }, topic) => {
+    await share(topic);
+    const id = await item("item moved away before", plain(topic));
+    await kp(["item", "move", id, "food"]);
+  },
+  command: (topic) => ["topic", "remove", topic],
+  half: (t) => [{ "item moved away before": nothing }, [t]],
+  done: () => [{ "item moved away before": nothing }, []],
+});
+
 // ------------------------------------------------------- the results
 
-/** States of ADR-0043 whose command does not exist, not counted as passed. */
+/** What ADR-0043 asks for or a reader could expect, and nobody asked. */
 const notTested = [
   "role shown and hidden: role agents come after the prototype",
   "agent removed: no command removes or replaces an agent",
+  "stopped half way: share cancel, and the commands that change an item (release, keep-private, move, withdraw, edit, delete)",
+  "writing: only reading was tried",
 ];
 
 /** The rows of one state and item as one, with how often it was read. */
@@ -690,14 +781,18 @@ function table(): string {
 
 /**
  * Known: the directory of what is shared with the reader is written, its
- * ACL is not, and no later run looks at that ACL again. The reader's
- * agent finds nothing until the topic is taken away and shared anew.
+ * ACL is not, and neither the same command nor `kp sync` looks at that
+ * ACL again. The reader's agent finds nothing until the next change of
+ * the topics they read.
  */
-const knownMissing = [
-  "share add completed by the next run: recall does not return item",
-];
+const knownMissing = ["share add", "share add --group", "group member add"].map(
+  (change) =>
+    `${change} completed by the next run: recall does not return item`,
+);
 
-it("counts no violation", () => {
+it("counts no violation, with every state asked", () => {
+  // A state that broke off has no violation either: nothing is recorded.
+  expect(asked).toEqual(states);
   if (recording) {
     const folder = fileURLToPath(new URL("./results/", import.meta.url));
     mkdirSync(folder, { recursive: true });
@@ -712,6 +807,12 @@ classifying model is invented, so no result depends on a model.
 
 **Violations: ${violations.length.toString()}**, access missing: ${missing.length.toString()}, in ${answers.toLocaleString("en")} answers of the Solid server and of \`recall\`.
 
+After each state, every address in the owner's app folder was requested with
+GET: containers, documents, their ACLs, addresses from before the change, and
+every item in every topic, also where it never lay. Asked was each time by the
+reader's agent, by the reader in person, by a stranger's agent and without a
+sign-in. "Reader, HTTP" is the agent or the person.
+
 ${table()}
 
 "HTTP only": an earlier or withdrawn version stays readable for whoever
@@ -720,7 +821,8 @@ reads its topic (ADR-0016, Limits); \`recall\` does not return it.
 reader may still or already read it; nobody else may.
 
 Access missing, a defect but no violation (the write that sets who reads the
-reader's grant directory was lost, and no later run repairs it):
+reader's grant directory was lost; neither the same command nor \`kp sync\`
+repairs it, the next change of the reader's topics does):
 
 ${missing.map((what) => `- ${what}`).join("\n")}
 
