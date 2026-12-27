@@ -8,7 +8,7 @@ read_when:
 
 # 0031. Owner sign-in from the command line
 
-- Status: accepted
+- Status: accepted, amended by ADR-0085
 - Date: 2026-11-21
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #64
@@ -149,7 +149,9 @@ Storage:
   revokes the credentials on signing out.
 - Bad: the secret does not expire. Whoever gets it out of the keychain
   can read every item, grant access to anyone and delete data until
-  the person deletes the credentials on the Solid server.
+  the person deletes the credentials on the Solid server. (Amended by
+  ADR-0085: on some servers also after that, with credentials made in
+  another account.)
 - Bad: revoking helps only if the person signs out with it, and it
   asks for the account's password each time.
 - Bad: a native dependency (prebuilt, nothing is compiled) and three
@@ -377,6 +379,7 @@ the secret is pasted per session and passes through the clipboard).
 ## Links
 
 - Issue #64; related #65 (web app and local app), #70 (server checks)
+- Amended by ADR-0085 (credentials for a WebID in another account)
 - ADR-0008 (sign-in module, client credentials), ADR-0009 (owner tool,
   signed in as the person), ADR-0021 (Solid server and test accounts),
   ADR-0023 (agent credentials, `@napi-rs/keyring` as its later step),
