@@ -5,7 +5,7 @@ read_when:
   - Writing the questions or reports of a changed default agent.
 ---
 
-# 0084. An agent that may still be in use is not removed by Return
+# 0085. An agent that may still be in use is not removed by Return
 
 - Status: accepted
 - Date: 2026-12-21

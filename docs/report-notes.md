@@ -1262,7 +1262,7 @@ levels, worked out in ADR-0006:
   it rather than add a package for the connection code or keep the
   finding (2026-12-21).
 - **An agent that may still be in use is not removed by Return
-  (ADR-0084, amends ADR-0009).** With task 5.1 every run in a terminal
+  (ADR-0085, amends ADR-0009).** With task 5.1 every run in a terminal
   compares a contact's default agent with the profile, so ADR-0009's
   "removing is preselected" was reached on every command. The agent
   reviews of the branch found that a press of Return then took access
