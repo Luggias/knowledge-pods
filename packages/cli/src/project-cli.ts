@@ -287,14 +287,26 @@ async function createCommand(
   let origin: string;
   try {
     origin = issuerOrigin(String(options.server));
+    // The password goes to the account interface at the server's root,
+    // so an address below it is not silently cut off.
+    if (new URL(String(options.server)).pathname !== "/")
+      throw new TypeError("a path");
   } catch {
     throw new CommandError(
       "usage",
-      "--server takes the Solid server's https address (http only on this machine).",
+      "--server takes the Solid server's https address (http only on this machine), without a path.",
       2,
     );
   }
   const name = String(options.name);
+  // Community Solid Server changes any other name (lowercase, hyphens for
+  // other characters) and makes a Pod this command would not find again.
+  if (!/^[a-z0-9_-]+$/.test(name))
+    throw new CommandError(
+      "usage",
+      "--name takes lowercase letters, digits, hyphens and underscores.",
+      2,
+    );
   // The server the password goes to is named before it is asked; both
   // stay in memory for this run only (ADR-0081).
   const email = (

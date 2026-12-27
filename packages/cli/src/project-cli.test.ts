@@ -150,6 +150,24 @@ test("kp project create with a server the password may not go to asks nothing", 
   expect(h.asked).toEqual([]);
 });
 
+// The server would make another Pod than the one named (Community Solid
+// Server lowercases a name and replaces other characters by hyphens), or
+// the password would go to another address than the one typed.
+test.each([
+  ["a name the server would change", base, "Acme"],
+  ["a name with a dot", base, "acme.team"],
+  ["a server address with a path", `${base}solid/`, "acme"],
+])("kp project create with %s asks nothing", async (_, server, name) => {
+  const h = harness(owner);
+  const exit = await run(
+    ["project", "create", "--server", server, "--name", name, "--json"],
+    h.deps,
+  );
+  expect(exit).toBe(2);
+  expect(printed(h)).toMatchObject({ error: { code: "usage" } });
+  expect(h.asked).toEqual([]);
+});
+
 describe("owners and members from the command line", () => {
   let project: TestProject;
   const web = publicWebWith([

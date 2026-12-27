@@ -21,7 +21,7 @@ import {
 } from "../../../test/project-pod.js";
 import { signedIn } from "../../../test/signed-in.js";
 import { CommandError } from "./commands.js";
-import { readGroupAt, writeGroupAt } from "./groups.js";
+import { readGroupAt, withoutMember, writeGroupAt } from "./groups.js";
 import {
   projectMemberAdd,
   projectMemberLevel,
@@ -512,6 +512,92 @@ describe("shared groups of a Project Pod", () => {
       ),
     ).toMatchObject({ group: { members: both } });
     expect(await refused(projectShow(own()))).toBe("decision-needed");
+  });
+
+  // The owner's fetch, with every matching write refused by 503.
+  const failingPut =
+    (matches: (url: string) => boolean): typeof fetch =>
+    async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && matches(url))
+        return new Response("", { status: 503 });
+      return sessions.owner.fetch(input, init);
+    };
+
+  test("a no holds for the join it was asked in, though the document still lists the person", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "contributor" });
+    await projectGroupMemberAdd(
+      ctx(
+        project,
+        failingPut((u) => u.endsWith(".acl")),
+      ),
+      "backend",
+      amelia,
+      { everyRole: true },
+    );
+    // The no cannot take her out of the document: that write fails.
+    const joined = await projectGroupJoin(
+      ctx(
+        project,
+        failingPut((u) => u.endsWith("/backend.ttl")),
+      ),
+      backend,
+      { level: "contributor" },
+      { ask: () => Promise.resolve(false) },
+    );
+    expect(joined.exit).toBe(3);
+    for (const container of [notes, plans])
+      for (const b of await blocksOf(container, backend))
+        expect(b.agents).toEqual([]);
+  });
+
+  test("leaving with a group that is no member is refused", async () => {
+    const typo = `${project.kp}groups/backned.ttl#group`;
+    expect(await refused(projectGroupLeave(ctx(project), typo))).toBe(
+      "project-member-unknown",
+    );
+    expect(await refused(projectGroupLeave(ctx(project), backend))).toBe(
+      "project-member-unknown",
+    );
+  });
+
+  test("a removal from a group that the run cannot write is reported", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    await projectGroupMemberAdd(ctx(project), "backend", amelia, {
+      everyRole: true,
+    });
+    // Another client took her out of the document only.
+    const doc = backend.replace("#group", "");
+    const read = await readGroupAt(sessions.owner.fetch, doc, "backend");
+    if (read.status !== "ok" || read.etag === null) throw new Error("group");
+    await writeGroupAt(
+      sessions.owner.fetch,
+      doc,
+      withoutMember(read.group, amelia.person),
+      { etag: read.etag },
+    );
+    const lines: string[] = [];
+    const shown = await projectShow({
+      ...ctx(
+        project,
+        failingPut((u) => u.endsWith(".acl")),
+      ),
+      report: (line) => lines.push(line),
+    });
+    expect(shown.exit).toBe(3);
+    expect(lines.join("\n")).toContain("a removal from a group");
+  });
+
+  test("a group joined before there is a memory container is told so", async () => {
+    const empty = await newProjectPod(base, accounts.owner.webId);
+    await projectGroupAdd(ctx(empty), "team", "Team");
+    const lines: string[] = [];
+    await projectGroupJoin(
+      { ...ctx(empty), report: (line) => lines.push(line) },
+      `${empty.kp}groups/team.ttl#group`,
+      { level: "reader" },
+    );
+    expect(lines.join("\n")).toContain("no memory container yet");
   });
 
   test("the blocks of a group whose document is gone can still be taken out", async () => {

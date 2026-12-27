@@ -697,3 +697,212 @@ describe("owners", () => {
     expect(shown.reports.join("\n")).toContain("a removal not in effect");
   });
 });
+
+describe("what a stopped change or an unreadable document leaves", () => {
+  let project: TestProject;
+  let notes: string;
+  beforeEach(async () => {
+    project = await newProjectPod(base, accounts.owner.webId);
+    notes = await memoryContainer(project, "notes", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+  });
+
+  // The owner's fetch, with every write to one address refused by 503.
+  const failingPut =
+    (address: string): typeof fetch =>
+    async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && url === address)
+        return new Response("", { status: 503 });
+      return sessions.owner.fetch(input, init);
+    };
+  // Amelia's profile cannot be reached.
+  const noProfile: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url === amelia.person.replace(/#.*$/, ""))
+      return Promise.reject(new TypeError("fetch failed"));
+    return publicWeb(input, init);
+  };
+  const append = () =>
+    block(sessions.owner.fetch, notes, "contributors-append");
+  const readers = () => block(sessions.owner.fetch, notes, "readers");
+  const ofOwner = [accounts.owner.webId, lukasAgent].sort();
+
+  test("an agent that is no http address does not stop an owner's removal", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const aclUrl = `${notes}.acl`;
+    const got = await sessions.owner.fetch(aclUrl, {
+      headers: { accept: "text/turtle" },
+    });
+    const put = await sessions.owner.fetch(aclUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "text/turtle",
+        "if-match": got.headers.get("etag") ?? "",
+      },
+      body: `${await got.text()}\n<#contributors-read> <${aclNs}agent> <mailto:kim@example.org>.\n`,
+    });
+    expect(put.ok).toBe(true);
+
+    const removed = await projectOwnerRemove(ctx(project), amelia.person, {});
+    // It is not known whose that address is: it stays and is reported.
+    expect(removed.exit).toBe(3);
+    expect(JSON.stringify(removed.result)).toContain("mailto:kim@example.org");
+    for (const resource of [project.kp, `${project.kp}memory/`, notes])
+      expect(await block(sessions.owner.fetch, resource, "owners")).toEqual([
+        accounts.owner.webId,
+      ]);
+    expect((await projectShow(ctx(project))).exit).toBe(0);
+  });
+
+  test("an owner's removal that stopped at a group document is completed by running it again", async () => {
+    await projectGroupAdd(ctx(project), "team", "Team");
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const team = `${project.kp}groups/team.ttl`;
+    expect(
+      (
+        await projectOwnerRemove(
+          ctx(project, "owner", failingPut(`${team}.acl`)),
+          amelia.person,
+          {},
+        )
+      ).exit,
+    ).toBe(3);
+    expect(await block(sessions.owner.fetch, team, "pod-owners")).toContain(
+      amelia.person,
+    );
+    expect(
+      (await projectOwnerRemove(ctx(project), amelia.person, {})).exit,
+    ).toBe(0);
+    expect(await block(sessions.owner.fetch, team, "pod-owners")).toEqual([
+      accounts.owner.webId,
+    ]);
+  });
+
+  test("a person still in #owners of a container is sent to owner remove", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    expect(
+      (
+        await projectOwnerRemove(
+          ctx(project, "owner", failingPut(`${notes}.acl`)),
+          amelia.person,
+          {},
+        )
+      ).exit,
+    ).toBe(3);
+    // Neither command would take the acl:Control away, so neither
+    // reports a success.
+    const reader = { level: "reader", everyRole: true };
+    await expect(
+      projectMemberAdd(ctx(project), amelia, reader),
+    ).rejects.toMatchObject({
+      code: "project-member-exists",
+      message: expect.stringContaining("kp project owner remove") as string,
+    });
+    for (const command of [
+      projectMemberLevel(ctx(project), amelia.person, reader),
+      projectMemberRemove(ctx(project), amelia.person),
+    ])
+      await expect(command).rejects.toMatchObject({
+        code: "project-member-owner",
+        message: expect.stringContaining("kp project owner remove") as string,
+      });
+    expect(
+      (await projectOwnerRemove(ctx(project), amelia.person, {})).exit,
+    ).toBe(0);
+    expect(await block(sessions.owner.fetch, notes, "owners")).toEqual([
+      accounts.owner.webId,
+    ]);
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("a person whose agent kept another level is not added beside it", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    // The agent's document names nobody when she is removed: it stays.
+    const blank = publicWebWith([[amelia.person, amelia.agent]], {
+      [amelia.agent]: `<${amelia.agent}> a <http://www.w3.org/ns/prov#SoftwareAgent>.`,
+    });
+    await projectMemberRemove(
+      { ...ctx(project), publicFetch: blank },
+      amelia.person,
+    );
+    expect(await append()).toEqual([...ofOwner, amelia.agent].sort());
+
+    const reader = { level: "reader", everyRole: true };
+    expect(
+      await refused(projectMemberAdd(ctx(project), amelia, reader)),
+    ).toEqual({ code: "project-member-exists", exit: 1 });
+    // The command it names gives both the level asked for.
+    expect(
+      (await projectMemberLevel(ctx(project), amelia.person, reader)).exit,
+    ).toBe(0);
+    expect(await readers()).toEqual([amelia.person, amelia.agent].sort());
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("a profile that cannot be read strips no agent of its level", async () => {
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "reader",
+      everyRole: true,
+    });
+    const raised = await projectMemberLevel(
+      { ...ctx(project), publicFetch: noProfile },
+      amelia.person,
+      { level: "contributor" },
+    );
+    expect(raised.exit).toBe(3);
+    expect(JSON.stringify(raised.result)).toContain("profile cannot be read");
+    expect(await readers()).toEqual([amelia.agent]);
+    expect(await append()).toEqual([...ofOwner, amelia.person].sort());
+    // Run again with the profile there, the agent follows.
+    expect(
+      (
+        await projectMemberLevel(ctx(project), amelia.person, {
+          level: "contributor",
+        })
+      ).exit,
+    ).toBe(0);
+    expect(await readers()).toEqual([]);
+    expect(await append()).toEqual(
+      [...ofOwner, amelia.person, amelia.agent].sort(),
+    );
+    // A removal needs no profile: what says it acts for her goes too.
+    expect(
+      (
+        await projectMemberRemove(
+          { ...ctx(project), publicFetch: noProfile },
+          amelia.person,
+        )
+      ).exit,
+    ).toBe(0);
+    expect(await append()).toEqual(ofOwner);
+  });
+
+  test("an owner kept at a level keeps the agent when the profile cannot be read", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    const removed = await projectOwnerRemove(
+      { ...ctx(project), publicFetch: noProfile },
+      amelia.person,
+      { keepAs: "contributor" },
+    );
+    expect(removed.exit).toBe(3);
+    expect(JSON.stringify(removed.result)).toContain("kp project member level");
+    expect(await append()).toEqual(
+      [...ofOwner, amelia.person, amelia.agent].sort(),
+    );
+  });
+
+  test("a server that cannot be reached is not reported as a missing owner", async () => {
+    const offline: typeof fetch = () =>
+      Promise.reject(new TypeError("fetch failed"));
+    expect(await refused(projectShow(ctx(project, "owner", offline)))).toEqual({
+      code: "server-unreachable",
+      exit: 1,
+    });
+  });
+});

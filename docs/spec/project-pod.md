@@ -437,6 +437,13 @@ creates another.
   WebID, as when someone types their personal email and password, is
   refused with `project-pod-own` before a Pod is made or anything is
   written (ADR-0081: a Project Pod has an account of its own).
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): a `--name` with other characters than
+  lowercase letters, digits, hyphens and underscores, and a `--server`
+  with a path, are refused with `usage` before anything is asked.
+  Community Solid Server 7.3.0 changes such a name (`Acme` becomes
+  `acme`), so the command would not find the Pod it made; and its
+  account interface lies at the server's root.
 
 - **Not verified:** that the hosted server of ADR-0021 lets an account
   be created through its account interface (#70); locally Community
@@ -499,6 +506,13 @@ holds up no removal either (step 4).
   to be kept). A WebID that only the person's profile names stays where
   it is and is reported, since a profile can name anyone, another
   member's own WebID among them.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): when the person's profile cannot be read, an
+  agent whose document names the person leaves with them on `member
+  remove` and `owner remove`, but `member level` and `--keep-as` leave
+  it at its level and report it (exit 3), with the command to run once
+  the profile can be read: a profile that is unreachable says nothing
+  about the agent.
 - **Open point:** how the owner tool knows which agent belongs to which
   person without trusting a document the member controls (#289, point
   17). Until then a member who rewrites their agent's document before
@@ -536,6 +550,14 @@ holds up no removal either (step 4).
   level`, `member remove` and `owner remove` for a person without such
   a level are refused with `project-member-unknown`; with no memory
   container yet, `member add` writes nothing and says so.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): a person whose removal as an owner stopped,
+  so that an ACL other than the root's still names them in `#owners` or
+  `#pod-owners`, is refused by `member add` (`project-member-exists`)
+  and by `member level` and `member remove` (`project-member-owner`),
+  naming `kp project owner remove`, which completes the removal: the
+  member commands would leave them `acl:Control`. `member add` is also
+  refused when the person's agent holds another level.
 
 ### Removing an owner, and the last owner
 
@@ -631,6 +653,13 @@ writes the other ACLs again, which changes nothing.
   completes a removal that stopped without asking about it as an
   addition; `group add` for a group whose document exists without an
   ACL of its own writes the ACL.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): `group leave` for a group no block names is
+  refused with `project-member-unknown`, unless the ACL of a memory
+  container cannot be read; `join` with no memory container yet writes
+  nothing and says so; a no to an addition that stopped (step 4 of the
+  run) holds for the `join` it was asked in, also when the person could
+  not be taken out of the group document.
 - `kp project group join` with a group of an organisation Pod reads its
   group document as the person (the read grant above); a document it
   cannot read is refused with `group-unreadable`. The group's members
@@ -925,15 +954,15 @@ Open points of this part:
 | Code | Situation |
 |---|---|
 | `project-address-invalid`, `org-address-invalid` | The root given is out of the form of "Addresses" |
-| `project-not-owner` | The person's own WebID is not in `#owners` of the Project Pod, or the root ACL cannot be read |
+| `project-not-owner` | The person's own WebID is not in `#owners` of the Project Pod, or the root ACL cannot be read though the server answers |
 | `project-last-owner` | The command would remove the last owner |
 | `project-level-invalid` | A level other than `owner`, `contributor` or `reader` |
 | `project-group-owner` | A group was to be made an owner |
 | `project-name-taken` | `kp project create`: another account on the server holds a Pod of that name |
 | `project-pod-unclear` | `kp project create`: the account holds a Pod of that name, but no single WebID in it |
 | `project-pod-own` | `kp project create`: the account holds the creator's own WebID |
-| `project-member-exists` | The person is an owner, or a member at another level; or the group is a member at another level |
-| `project-member-owner` | `member level` or `member remove` for an owner |
+| `project-member-exists` | The person is an owner, also one whose removal is not in effect everywhere, or they or their agent are a member at another level; or the group is a member at another level |
+| `project-member-owner` | `member level` or `member remove` for an owner, or for a person whose removal as an owner is not in effect everywhere |
 | `project-member-unknown` | The person or group holds no such level, or is no member of the group |
 | `org-groups-later` | A group of an organisation Pod, while #289, point 16, is open |
 | `group-unreadable` | The group document of an organisation Pod cannot be read by the person |

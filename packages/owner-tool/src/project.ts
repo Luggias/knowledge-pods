@@ -197,6 +197,11 @@ export async function readProject(ctx: ProjectContext): Promise<ProjectState> {
   const root = ctx.project;
   const kp = projectKp(root);
   const rootRead = await readAcl(ctx.fetch, root);
+  if (rootRead.status === "unreachable")
+    throw new CommandError(
+      "server-unreachable",
+      `${root} cannot be reached; nothing was changed.`,
+    );
   if (rootRead.status !== "ok")
     throw notOwner(`its root ACL cannot be read: ${rootRead.status}`);
   const owners = agentsIn(rootRead.quads, blockSubject(rootRead.url, "owners"));
@@ -398,12 +403,16 @@ async function docOf(
   if (known !== undefined) return known;
   const doc = iri.replace(/#.*$/, "");
   let found: PublicDoc = { readable: false, actsFor: [], defaultAgents: [] };
-  const got = await read(ctx.publicFetch, doc, {
-    accept: turtleType,
-    timeoutMs: 5_000,
-    maxBytes: 64 * 1024,
-  });
-  if (got.status === "ok" && got.contentType.includes(turtleType)) {
+  // An ACL can name anything: what is no http or https address has no
+  // document to read, and must not stop the command.
+  const got = /^https?:/i.test(doc)
+    ? await read(ctx.publicFetch, doc, {
+        accept: turtleType,
+        timeoutMs: 5_000,
+        maxBytes: 64 * 1024,
+      })
+    : null;
+  if (got?.status === "ok" && got.contentType.includes(turtleType)) {
     try {
       const quads = new Parser({ baseIRI: doc }).parse(got.body);
       const objects = (predicate: string) => [
@@ -450,7 +459,9 @@ function memberWebIds(state: ProjectState): Set<string> {
  * member could have written alone, so they leave with the person but are
  * never moved to a level or kept; `unclear` have a document that cannot
  * be read, or are named by the profile only, so it is not known whose
- * they are and they stay where they are. A WebID is never taken out
+ * they are and they stay where they are; `unchecked` name the person,
+ * whose profile cannot be read: they leave with the person, but a change
+ * of level leaves them where they are. A WebID is never taken out
  * because the person's profile names it: a profile could name anyone,
  * another member's own WebID among them.
  */
@@ -459,8 +470,14 @@ async function agentsOf(
   state: ProjectState,
   person: string,
   cache: Map<string, PublicDoc>,
-): Promise<{ tied: string[]; loose: string[]; unclear: string[] }> {
+): Promise<{
+  tied: string[];
+  loose: string[];
+  unclear: string[];
+  unchecked: string[];
+}> {
   const profile = await docOf(ctx, cache, person);
+  const unchecked: string[] = [];
   const tied: string[] = [];
   const loose: string[] = [];
   const unclear: string[] = [];
@@ -470,11 +487,51 @@ async function agentsOf(
     const claims = doc.actsFor.length === 1 && doc.actsFor[0] === person;
     const named = profile.defaultAgents.includes(w);
     if (claims && named) tied.push(w);
-    else if (doc.actsFor.includes(person)) loose.push(w);
+    else if (doc.actsFor.includes(person))
+      (profile.readable ? loose : unchecked).push(w);
     else if (!doc.readable || named) unclear.push(w);
   }
-  return { tied, loose, unclear };
+  return { tied, loose, unclear, unchecked };
 }
+
+const uncheckedOf = (
+  state: ProjectState,
+  person: string,
+  unchecked: string[],
+  level: string,
+) =>
+  unchecked.map(
+    (w) =>
+      `${printable(w)} names ${printable(person)} in its agent document, but their profile cannot be read; it was left in place. Run kp project member level ${shellWord(person)} --level ${level} --project ${shellWord(state.root)} once it can`,
+  );
+
+/**
+ * Whether a WebID the root ACL does not name as an owner still is in the
+ * owner block of another ACL: an owner's removal not in effect. Only
+ * `kp project owner remove` takes that `acl:Control` away.
+ */
+const leftoverOwner = (state: ProjectState, person: string): boolean =>
+  !state.owners.includes(person) &&
+  ([...state.folders, ...state.containers].some((a) =>
+    agentsIn(a.quads, blockSubject(a.url, "owners")).includes(person),
+  ) ||
+    state.groups.some(
+      (g) =>
+        g.acl !== null &&
+        agentsIn(g.acl.quads, blockSubject(g.acl.url, "pod-owners")).includes(
+          person,
+        ),
+    ));
+
+const finishRemoval = (
+  state: ProjectState,
+  person: string,
+  code: "project-member-exists" | "project-member-owner",
+) =>
+  new CommandError(
+    code,
+    `${printable(person)} was an owner of this Project Pod, and the removal is not in effect everywhere yet. Complete it with kp project owner remove ${shellWord(person)} --project ${shellWord(state.root)} (with --keep-as to keep a level).`,
+  );
 
 const looseOf = (person: string, loose: string[]) =>
   loose.map(
@@ -526,6 +583,18 @@ export interface OpenAddition {
   containers: string[];
 }
 
+/** What steps 2 to 4 of the run did, for the command that follows. */
+interface GroupSteps {
+  wrote: boolean;
+  notInEffect: string[];
+  open: OpenAddition[];
+  /**
+   * Who was answered no, as `<group IRI> <WebID>`: the group document
+   * still lists them when its write failed.
+   */
+  declined: Set<string>;
+}
+
 /** What the run before a command leaves out or does not ask. */
 export interface PrepareOptions {
   /** The member of a group the command itself adds or takes out. */
@@ -552,8 +621,14 @@ async function groupSteps(
   state: ProjectState,
   questions: ProjectQuestions,
   { except, removal }: PrepareOptions,
-): Promise<{ wrote: boolean; notInEffect: string[]; open: OpenAddition[] }> {
+): Promise<GroupSteps> {
   const notInEffect: string[] = [];
+  // Reported at once, so that it is said also when the command then ends
+  // with an error.
+  const missing = (line: string) => {
+    notInEffect.push(line);
+    ctx.report(`Not in effect: ${line}`);
+  };
   const local = new Map(state.groups.map((g) => [g.iri, g]));
   for (const iri of namedGroups(state)) {
     const g = local.get(iri);
@@ -585,7 +660,7 @@ async function groupSteps(
     });
     if (result.status === "written") wrote = true;
     if (result.status === "not-in-effect")
-      notInEffect.push(`${a.url}: a removal from a group (${result.reason})`);
+      missing(`${a.url}: a removal from a group (${result.reason})`);
   }
   // Step 4: additions that stopped, asked again (ADR-0042).
   const additions: Addition[] = [];
@@ -615,6 +690,7 @@ async function groupSteps(
   const only =
     typeof removal === "function" ? removal(state) : removal === true;
   const open: OpenAddition[] = [];
+  const declined = new Set<string>();
   for (const add of additions) {
     const line = `The addition of ${printable(add.person)} to ${add.group.id} is not in effect in ${add.containers.join(", ")}. Complete it, or take them out of the group:\n  kp project group member add ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)} --every-role --confirm-default-agent ${shellWord(add.ids.find((w) => w !== add.person) ?? "<agent>")}\n  kp project group member remove ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)}`;
     const named = {
@@ -633,10 +709,11 @@ async function groupSteps(
     const done = yes
       ? await writeGroupMember(ctx, state, add.group, add.ids)
       : await takeOutOfGroup(ctx, state, add.group, add.person);
-    notInEffect.push(...done);
+    if (!yes) for (const w of add.ids) declined.add(`${add.group.iri} ${w}`);
+    done.forEach(missing);
     wrote = true;
   }
-  return { wrote, notInEffect, open };
+  return { wrote, notInEffect, open, declined };
 }
 
 /**
@@ -725,11 +802,7 @@ export async function prepareProject(
   ctx: ProjectContext,
   questions: ProjectQuestions = {},
   options: PrepareOptions = {},
-): Promise<{
-  state: ProjectState;
-  notInEffect: string[];
-  open: OpenAddition[];
-}> {
+): Promise<{ state: ProjectState } & Omit<GroupSteps, "wrote">> {
   let state = await readProject(ctx);
   const steps = await groupSteps(ctx, state, questions, options);
   const reported = state.reported;
@@ -738,7 +811,12 @@ export async function prepareProject(
     ...new Set([...reported, ...state.reported, ...ownerMismatches(state)]),
   ];
   for (const line of state.reported) ctx.report(line);
-  return { state, notInEffect: steps.notInEffect, open: steps.open };
+  return {
+    state,
+    notInEffect: steps.notInEffect,
+    open: steps.open,
+    declined: steps.declined,
+  };
 }
 
 /**
@@ -1014,10 +1092,7 @@ export async function projectOwnerRemove(
     {},
     { removal: true },
   );
-  const inOther = [...state.folders, ...state.containers].some((a) =>
-    agentsIn(a.quads, blockSubject(a.url, "owners")).includes(target),
-  );
-  if (!state.owners.includes(target) && !inOther)
+  if (!state.owners.includes(target) && !leftoverOwner(state, target))
     throw new CommandError(
       "project-member-unknown",
       `${printable(target)} is not an owner of this Project Pod.`,
@@ -1063,17 +1138,21 @@ export async function projectOwnerRemove(
   const note = (resource: string, r: Rewrite) => {
     if (r.status === "not-in-effect") missing.push(`${resource} (${r.reason})`);
   };
-  const { tied, loose, unclear } = await agentsOf(
+  const { tied, loose, unclear, unchecked } = await agentsOf(
     ctx,
     state,
     target,
     new Map(),
   );
   missing.push(...unclearOf(unclear));
-  if (keepAs !== undefined) missing.push(...looseOf(target, loose));
+  if (keepAs !== undefined)
+    missing.push(
+      ...looseOf(target, loose),
+      ...uncheckedOf(state, target, unchecked, keepAs),
+    );
   else for (const line of looseOf(target, loose)) ctx.report(line);
   const kept = [target, ...tied];
-  const gone = [...kept, ...loose];
+  const gone = [...kept, ...loose, ...(keepAs === undefined ? unchecked : [])];
   if (keepAs !== undefined && tied.length > 0)
     ctx.report(
       `Kept as ${keepAs} with ${printable(target)}, as their agents: ${tied.map(printable).join(", ")}.`,
@@ -1135,6 +1214,10 @@ export async function projectOwnerRemove(
   );
 }
 
+/** Said by a command that adds to every container when there is none. */
+export const noContainerYet = (who: "member" | "group") =>
+  `The Project Pod has no memory container yet: nothing was written, and a container made later does not know this ${who} (#289, point 2).`;
+
 /** The level a person holds individually in the containers, checked. */
 function individualLevels(
   state: ProjectState,
@@ -1170,13 +1253,19 @@ export async function projectMemberAdd(
       "project-member-exists",
       `${printable(person)} is an owner of this Project Pod; take the owner level away with kp project owner remove --keep-as ${level}.`,
     );
-  const other = [...individualLevels(state, person)].find((l) => l !== level);
-  if (other !== undefined)
-    throw new CommandError(
-      "project-member-exists",
-      `${printable(person)} is ${other === "owner" ? "in #owners of a container" : `a ${other}`} already; change the level with kp project member level.`,
-    );
+  if (leftoverOwner(state, person))
+    throw finishRemoval(state, person, "project-member-exists");
   const ids = [person, agent];
+  // The agent too: one left at another level would keep it beside this.
+  for (const w of ids) {
+    if (state.owners.includes(w)) continue;
+    const other = [...individualLevels(state, w)].find((l) => l !== level);
+    if (other !== undefined)
+      throw new CommandError(
+        "project-member-exists",
+        `${printable(w)} is ${other === "owner" ? "in #owners of a container" : `a ${other}`} already; change the level with kp project member level ${shellWord(person)} --level ${level} --project ${shellWord(state.root)}.`,
+      );
+  }
   const missing = [...notInEffect, ...notInEffectOf(state)];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) =>
@@ -1193,10 +1282,7 @@ export async function projectMemberAdd(
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }
-  if (state.containers.length === 0)
-    ctx.report(
-      "The Project Pod has no memory container yet: nothing was written, and a container made later does not know this member (#289, point 2).",
-    );
+  if (state.containers.length === 0) ctx.report(noContainerYet("member"));
   return finished(
     "added",
     { person, agent, level, containers: state.containers.length },
@@ -1211,16 +1297,21 @@ async function individualMember(
   person: string,
 ): Promise<{
   moved: string[];
+  /** Out with the person when the level changes. */
   gone: string[];
   unclear: string[];
   loose: string[];
+  /** Out with the person only when they are removed. */
+  unchecked: string[];
 }> {
   if (state.owners.includes(person))
     throw new CommandError(
       "project-member-owner",
       `${printable(person)} is an owner of this Project Pod; use kp project owner remove (with --keep-as to keep a level).`,
     );
-  const { tied, loose, unclear } = await agentsOf(
+  if (leftoverOwner(state, person))
+    throw finishRemoval(state, person, "project-member-owner");
+  const { tied, loose, unclear, unchecked } = await agentsOf(
     ctx,
     state,
     person,
@@ -1244,6 +1335,7 @@ async function individualMember(
     gone: [...moved, ...loose],
     unclear: unclearOf(unclear),
     loose: looseOf(person, loose),
+    unchecked,
   };
 }
 
@@ -1273,6 +1365,7 @@ export async function projectMemberLevel(
     ...notInEffectOf(state),
     ...member.unclear,
     ...member.loose,
+    ...uncheckedOf(state, target, member.unchecked, level),
   ];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
@@ -1309,11 +1402,11 @@ export async function projectMemberRemove(
   const member = await individualMember(ctx, state, target);
   const missing = [...notInEffect, ...notInEffectOf(state), ...member.unclear];
   for (const line of member.loose) ctx.report(line);
+  const gone = [...member.gone, ...member.unchecked];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       let next = quads;
-      for (const f of memberFragments)
-        next = outOfBlock(next, url, f, member.gone);
+      for (const f of memberFragments) next = outOfBlock(next, url, f, gone);
       return next;
     });
     if (r.status === "not-in-effect")

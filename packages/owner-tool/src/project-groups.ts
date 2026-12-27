@@ -31,6 +31,7 @@ import {
 import {
   checkProjectRole,
   groupBlocks,
+  noContainerYet,
   prepareProject,
   rewriteAcl,
   takeOutOfGroup,
@@ -388,9 +389,13 @@ export async function projectGroupJoin(
   questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const level = checkGroupLevel(given.level);
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { state, notInEffect, declined } = await prepareProject(ctx, questions);
   const group = groupByUrl(ctx, state, groupUrl);
-  const doc = groupDocument(group);
+  // Without who was answered no just now: the document still lists them
+  // when they could not be taken out of it (ADR-0042).
+  const members = groupDocument(group).members.filter(
+    (w) => !declined.has(`${group.iri} ${w}`),
+  );
   for (const a of state.containers) {
     const now = levelOf(groupBlocks(a, group.iri));
     if (now !== null && now !== level)
@@ -406,15 +411,16 @@ export async function projectGroupJoin(
       if (blocks.length === 0)
         return [
           ...quads,
-          ...groupBlockQuads(quads, url, a.resource, group, level, doc.members),
+          ...groupBlockQuads(quads, url, a.resource, group, level, members),
         ];
       let next = quads;
-      for (const b of blocks) next = withAgents(next, b.subject, doc.members);
+      for (const b of blocks) next = withAgents(next, b.subject, members);
       return next;
     });
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }
+  if (state.containers.length === 0) ctx.report(noContainerYet("group"));
   return finished(
     "joined",
     {
@@ -484,6 +490,16 @@ export async function projectGroupLeave(
     { removal: true },
   );
   const group = groupByUrl(ctx, state, groupUrl, true);
+  // An ACL that cannot be read may still name it: then the command goes
+  // on and says so.
+  if (
+    state.unwritable.length === 0 &&
+    state.containers.every((a) => groupBlocks(a, group.iri).length === 0)
+  )
+    throw new CommandError(
+      "project-member-unknown",
+      `The group ${group.id} is no member of this Project Pod.`,
+    );
   const missing = [...notInEffect, ...unwritable(state)];
   for (const a of state.containers) {
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) =>
