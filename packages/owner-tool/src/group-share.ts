@@ -339,6 +339,9 @@ async function directories(
   for (const agent of agents) {
     const person = actsFor[agent];
     if (person === undefined || (!add && keep.has(agent))) continue;
+    // A grant changed by hand can name the owner, who is never the
+    // reader of a grant directory (specification 1.5, `grant-invalid`).
+    if (person === target.owner || agent === target.owner) continue;
     const stop = await changeDirectory(fetchFn, target, agent, person, add);
     if (stop !== null) return stop;
   }
@@ -1753,10 +1756,56 @@ export async function completeAgentChange(
   return { stops };
 }
 
+// The agents the contact's grants and the group documents name for them.
+const agentsNamedFor = (
+  record: RecordGrants,
+  groups: Map<string, GroupState>,
+  person: string,
+): Set<string> =>
+  new Set([
+    ...record.grants
+      .filter((g) => g.person === person)
+      .flatMap((g) => g.agents),
+    ...[...groups.values()].flatMap((g) =>
+      g.status === "valid"
+        ? Object.entries(g.group.actsFor)
+            .filter(([, p]) => p === person)
+            .map(([a]) => a)
+        : [],
+    ),
+  ]);
+
+/**
+ * The contact's agents other than `agent` that a grant or a group
+ * document still names: a stopped run leaves them there after the address
+ * book names them no more. A stop (`record-missing`) where the record is
+ * lost while someone reads, since nothing then says who does.
+ */
+export async function agentsLeft(
+  fetchFn: typeof fetch,
+  where: GroupWhere,
+  person: string,
+  agent: string | null,
+): Promise<string[] | ShareStop> {
+  const { recordMissing } = await import("./share.js");
+  const missing = await recordMissing(
+    fetchFn,
+    { ...where, topic: "", contact: { person: where.owner, agents: [] } },
+    null,
+  );
+  if (missing !== null) return missing;
+  const record = await recordOf(fetchFn, where.kp, "record");
+  if ("status" in record) return record;
+  const groups = await groupsOf(fetchFn, where.kp);
+  if ("status" in groups) return groups;
+  return [...agentsNamedFor(record, groups, person)].filter((a) => a !== agent);
+}
+
 /**
  * `kp contact add --confirm-default-agent` or `--remove-old-agent` for a
  * contact whose profile names another default agent: step 1, the address
- * book, then `completeAgentChange`.
+ * book, then `completeAgentChange`, also for an agent an earlier run left
+ * in the grants. Nothing is written while the record cannot be used.
  */
 export async function replaceDefaultAgent(
   fetchFn: typeof fetch,
@@ -1779,6 +1828,8 @@ export async function replaceDefaultAgent(
     );
     if (claimed !== null) return claimed;
   }
+  const left = await agentsLeft(fetchFn, where, contact.person, where.agent);
+  if ("status" in left) return left;
   const { setDefaultAgent } = await import("./contacts.js");
   const set = await setDefaultAgent(fetchFn, {
     kp: where.kp,
@@ -1791,7 +1842,10 @@ export async function replaceDefaultAgent(
     return stopped("contacts", { status: set.reason });
   return completeAgentChange(fetchFn, where, {
     person: contact.person,
-    leaving: contact.defaultAgent === null ? [] : [contact.defaultAgent],
+    leaving: [
+      ...left,
+      ...(contact.defaultAgent === null ? [] : [contact.defaultAgent]),
+    ],
     agent: where.agent,
     contactGrants: true,
   });
@@ -1988,18 +2042,7 @@ export async function compareGroups(
     for (const contact of book.contacts) {
       const record2 = await recordOf(fetchFn, kp, "record");
       if ("status" in record2) break;
-      const old = new Set([
-        ...record2.grants
-          .filter((g) => g.person === contact.person)
-          .flatMap((g) => g.agents),
-        ...[...groups.values()].flatMap((g) =>
-          g.status === "valid"
-            ? Object.entries(g.group.actsFor)
-                .filter(([, p]) => p === contact.person)
-                .map(([a]) => a)
-            : [],
-        ),
-      ]);
+      const old = agentsNamedFor(record2, groups, contact.person);
       old.delete(contact.defaultAgent ?? "");
       const lacking =
         contact.defaultAgent !== null &&
@@ -2067,6 +2110,8 @@ export async function compareGroups(
       done.stops.push({ topic, stop: acl });
       continue;
     }
+    if (recordMissing && (acl.others.length > 0 || acl.groupBlocks.length > 0))
+      done.recordUnusable = true;
     for (const block of acl.groupBlocks) {
       const grant =
         block.group === null
@@ -2081,10 +2126,7 @@ export async function compareGroups(
           done.stops.push({ topic, stop: entry });
           continue;
         }
-        if (recordMissing) {
-          done.recordUnusable = true;
-          continue;
-        }
+        if (recordMissing) continue;
         const fresh = await aclOf(fetchFn, where2);
         if ("status" in fresh) {
           done.stops.push({ topic, stop: fresh });

@@ -1124,7 +1124,185 @@ test("kp contact add --remove-old-agent without a readable profile completes a r
     await contactRemoveOldAgent(
       { fetch: sessions.owner.fetch, owner, kp, report: () => undefined },
       amelia.person,
+      { publicFetch: globalThis.fetch },
     ),
   ).toMatchObject({ exit: 0 });
   expect(await aclAgents(kp)).toEqual([amelia.person]);
+});
+
+// Every write of the ACL of `food` fails, as while its server refuses it.
+const foodAclFails = () =>
+  stoppingAt(
+    sessions.owner.fetch,
+    (method, url) => method === "PUT" && url.includes("memory/food/.acl"),
+  );
+
+test("kp contact add --remove-old-agent exits 3 while a removal under way still cannot be completed", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+  const failing = foodAclFails();
+  await replaceDefaultAgent(failing, {
+    kp,
+    owner,
+    handle: "dana",
+    agent: null,
+  });
+  const ctx = { fetch: failing, owner, kp, report: () => undefined };
+  const left = {
+    result: { status: "default-agent-removed", notInEffect: ["food"] },
+    exit: 3,
+  };
+
+  // Without a usable profile, then with one that names another agent.
+  expect(
+    await contactRemoveOldAgent(ctx, dana.person, {
+      publicFetch: globalThis.fetch,
+    }),
+  ).toMatchObject(left);
+  expect(
+    await contactAdd(
+      ctx,
+      await contactProfile(globalThis.fetch, dana.person, undefined),
+      { removeOldAgent: true, publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).toMatchObject(left);
+  expect(await aclAgents(kp)).toContain(dana.old);
+});
+
+test("kp contact add --confirm-default-agent takes out the old agent the run before it could not", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+  await replaceDefaultAgent(foodAclFails(), {
+    kp,
+    owner,
+    handle: "dana",
+    agent: dana.agent,
+  });
+
+  // The run's own write fails once; the command's writes do not.
+  expect(
+    await contactAdd(
+      {
+        fetch: stoppingAt(
+          sessions.owner.fetch,
+          nth("PUT", "memory/food/.acl")(),
+        ),
+        owner,
+        kp,
+        report: () => undefined,
+      },
+      await contactProfile(globalThis.fetch, dana.person, dana.agent),
+      { publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).toMatchObject({ result: { status: "default-agent-replaced" }, exit: 0 });
+  expect(await aclAgents(kp)).toEqual([dana.person, dana.agent].sort());
+});
+
+test("while the sharing record is missing and a contact reads, the run asks nothing and no agent is reported as removed", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, true);
+  const gone = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(gone.ok).toBe(true);
+  const asked: string[] = [];
+
+  const { reports } = await sync(kp, (handle) => {
+    asked.push(handle);
+    return Promise.resolve("remove");
+  });
+  expect(asked).toEqual([]);
+  expect(reports).toContain("The sharing record cannot be used");
+
+  const said: string[] = [];
+  await expect(
+    contactRemoveOldAgent(
+      {
+        fetch: sessions.owner.fetch,
+        owner,
+        kp,
+        report: (text) => said.push(text),
+      },
+      dana.person,
+      { publicFetch: globalThis.fetch },
+    ),
+  ).rejects.toMatchObject({ code: "record-missing" });
+  expect(said.join("\n")).toContain("dana's default agent is not changed.");
+  // The address book still names the agent, so the command can run again.
+  const book = await readAddressBook(sessions.owner.fetch, kp);
+  expect(
+    book.status === "ok" &&
+      book.contacts.find((c) => c.handle === "dana")?.defaultAgent,
+  ).toBe(dana.old);
+  expect(await aclAgents(kp)).toContain(dana.old);
+});
+
+test("kp contact add --remove-old-agent without a readable profile takes --no-pod and says that --handle was not used", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const own = ownPodOf(owner, kp);
+  expect(
+    await setSourceEntry(sessions.owner.fetch, {
+      kp,
+      own,
+      owner: dana.person,
+      pod: `${profiles.url}pod/`,
+    }),
+  ).toMatchObject({ status: "written" });
+  documents.delete(new URL(dana.person).pathname);
+  const said: string[] = [];
+
+  expect(
+    await contactRemoveOldAgent(
+      {
+        fetch: sessions.owner.fetch,
+        owner,
+        kp,
+        report: (text) => said.push(text),
+      },
+      dana.person,
+      { handle: "other", noPod: true, publicFetch: globalThis.fetch },
+    ),
+  ).toMatchObject({
+    result: { status: "default-agent-removed", pod: null },
+    exit: 0,
+  });
+  const sources = await sourcePods(sessions.owner.fetch, kp, own);
+  expect(sources.status === "ok" && sources.pods.has(dana.person)).toBe(false);
+  expect(said.join("\n")).toContain("--handle other was not used");
+});
+
+test("kp sync goes on past a grant that names the owner as contact", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const url = `${kp}owner/sharing.ttl`;
+  const text = await (await sessions.owner.fetch(url)).text();
+  expect(text).toContain(dana.person);
+  const put = await sessions.owner.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: text.replaceAll(dana.person, owner),
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+  const directory = await readGrantDirectory(
+    sessions.owner.fetch,
+    kp,
+    dana.agent,
+  );
+  if (directory.status !== "ok" || directory.etag === null)
+    throw new Error(directory.status);
+  await writeGrantDirectory(sessions.owner.fetch, {
+    kp,
+    owner,
+    agent: dana.agent,
+    person: dana.person,
+    containers: [],
+    basedOn: { etag: directory.etag },
+  });
+
+  expect(await sync(kp)).toMatchObject({ exit: 0 });
 });

@@ -740,7 +740,11 @@ export async function changeDefaultAgent(
     handle,
     agent,
   });
-  if ("status" in done) throw stopError(done);
+  if ("status" in done) {
+    if (done.reason === "record-missing")
+      ctx.report(`${handle}'s default agent is not changed.`);
+    throw stopError(done);
+  }
   const topics = [...new Set(done.stops.map((s) => s.topic))].sort();
   for (const s of done.stops)
     ctx.report(`${s.topic}: ${printable(s.stop.reason)}.`);

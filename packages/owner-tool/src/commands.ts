@@ -63,6 +63,7 @@ import {
 import { stopped } from "./stops.js";
 import {
   aclOf,
+  agentsLeft,
   compareGroups,
   readProfileCheck,
   stillToGrant,
@@ -362,11 +363,13 @@ async function replacementUnfinished(
 /**
  * `kp contact add <webid> --remove-old-agent` for a contact whose profile
  * names no agent that can be used (specification 1.5): removing needs
- * only the WebID. Undefined when the WebID is no contact.
+ * only the WebID. The source list is handled as `contactAdd` does, asking
+ * nothing. Undefined when the WebID is no contact.
  */
 export async function contactRemoveOldAgent(
   ctx: OwnerCommandContext,
   person: string,
+  options: { handle?: string } & ContactPodOptions,
 ): Promise<CommandResult | undefined> {
   await placeReady(ctx.fetch, ctx.kp);
   const book = await readAddressBook(ctx.fetch, ctx.kp);
@@ -376,12 +379,22 @@ export async function contactRemoveOldAgent(
   // The run completes a removal under way (specification 1.5), also
   // when the address book names no agent any more.
   await groupRun(ctx, { removal: true, exceptContact: known.person });
-  if (known.defaultAgent === null) {
-    ctx.report(`${known.handle} has no default agent to remove.`);
-    return { result: { status: "exists", handle: known.handle }, exit: 0 };
+  const { handle } = known;
+  if (options.handle !== undefined && options.handle !== handle)
+    ctx.report(`--handle ${options.handle} was not used.`);
+  const left = await agentsLeft(ctx.fetch, ctx, person, null);
+  let done: CommandResult;
+  if (known.defaultAgent === null && !("status" in left) && left.length === 0) {
+    ctx.report(`${handle} has no default agent to remove.`);
+    done = { result: { status: "exists", handle }, exit: 0 };
+  } else {
+    // Also for an agent the run could not take out: the command says so.
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    done = await changeDefaultAgent(ctx, handle, null);
   }
-  const { changeDefaultAgent } = await import("./group-commands.js");
-  return changeDefaultAgent(ctx, known.handle, null);
+  const shown = { person, storage: null };
+  const pod = await podStep(ctx, shown, handle, options, undefined);
+  return { ...done, result: { ...done.result, pod } };
 }
 
 // The first half of `kp contact add`: the address book.
@@ -606,7 +619,7 @@ function sourceStop(reason: string, added: string): CommandError {
  */
 async function podStep(
   ctx: OwnerCommandContext,
-  shown: ShownContact,
+  shown: Pick<ShownContact, "person" | "storage">,
   handle: string,
   options: ContactPodOptions,
   ask: ContactQuestions | undefined,

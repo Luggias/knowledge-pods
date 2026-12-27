@@ -1188,6 +1188,12 @@ async function contactAddCommand(
       const removed = await contactRemoveOldAgent(
         { fetch: session.fetch, owner: session.webId, kp, report: deps.err },
         checked,
+        {
+          ...(options.handle === undefined ? {} : { handle: options.handle }),
+          ...(given.pod === undefined ? {} : { pod: given.pod }),
+          ...(given.noPod === true ? { noPod: true } : {}),
+          publicFetch: deps.fetch,
+        },
       );
       if (removed === undefined) throw error;
       return removed;

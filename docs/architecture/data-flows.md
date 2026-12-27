@@ -15,6 +15,7 @@ read_when:
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
 > ADR-0084 (an item can replace several) is named where it applies;
+> ADR-0086 (an agent that may still be in use) is named where it applies;
 > ADR-0074 (the check before a write also compares with items that
 > wait) is proposed; what rests on it can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.

@@ -2653,11 +2653,25 @@ test("kp contact add --remove-old-agent removes the old agent of a contact whose
 
   expect(
     await run(
-      ["contact", "add", amelia.webId, "--remove-old-agent", "--json"],
+      [
+        "contact",
+        "add",
+        amelia.webId,
+        "--remove-old-agent",
+        "--handle",
+        "other",
+        "--no-pod",
+        "--json",
+      ],
       h.deps,
     ),
   ).toBe(0);
-  expect(lastJson(h)).toMatchObject({ status: "default-agent-removed" });
+  expect(lastJson(h)).toMatchObject({
+    status: "default-agent-removed",
+    pod: null,
+  });
+  expect(h.err.join("\n")).toContain("--handle other was not used");
+  expect(h.err.join("\n")).toContain("Your agents do not read from");
   expect(await aclOf(h, "food")).not.toContain(amelia.agent);
   await revoke(stored(h));
 });
