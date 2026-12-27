@@ -1306,3 +1306,203 @@ test("kp sync goes on past a grant that names the owner as contact", async () =>
 
   expect(await sync(kp)).toMatchObject({ exit: 0 });
 });
+
+// `kp contact add` for dana, whose profile names her new agent.
+const addDana = async (
+  kp: string,
+  d: Dana,
+  options: { confirm: boolean },
+  fetchFn: typeof fetch = sessions.owner.fetch,
+) =>
+  contactAdd(
+    { fetch: fetchFn, owner, kp, report: () => undefined },
+    await contactProfile(
+      globalThis.fetch,
+      d.person,
+      options.confirm ? d.agent : undefined,
+    ),
+    {
+      ...(options.confirm ? {} : { removeOldAgent: true }),
+      publicFetch: globalThis.fetch,
+    },
+    undefined,
+  );
+
+const removeDana = (kp: string, d: Dana, said: string[] = []) =>
+  contactRemoveOldAgent(
+    {
+      fetch: sessions.owner.fetch,
+      owner,
+      kp,
+      report: (text) => said.push(text),
+    },
+    d.person,
+    { publicFetch: globalThis.fetch },
+  );
+
+async function putTurtle(url: string, body: string) {
+  const put = await sessions.owner.fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body,
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+}
+
+// Dana reads `topic` only as a member of the group team, with her old agent.
+async function danaInTeam(kp: string, topic: string): Promise<Dana> {
+  const d = dana();
+  await addContact(sessions.owner.fetch, {
+    kp,
+    contact: {
+      handle: "dana",
+      name: "dana",
+      person: d.person,
+      defaultAgent: d.old,
+    },
+  });
+  await addGroup(sessions.owner.fetch, { kp, group: "team", name: "Team" });
+  await memberAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    group: "team",
+    person: d.person,
+    agent: d.old,
+  });
+  expect(
+    await shareAddGroup(sessions.owner.fetch, {
+      kp,
+      owner,
+      topic,
+      group: "team",
+      checkProfile: () => Promise.resolve("ok" as const),
+    }),
+  ).toMatchObject({ status: "shared" });
+  return d;
+}
+
+test.each([
+  ["--confirm-default-agent", true, "default-agent-replaced"],
+  ["--remove-old-agent", false, "default-agent-removed"],
+] as const)(
+  "kp contact add %s after a replacement that left the old agent takes it out, or exits 3",
+  async (_, confirm, status) => {
+    const kp = await appFolder();
+    const d = await danaReadsFood(kp, true);
+    // The new agent entered, the write that takes the old one out failed.
+    await replaceDefaultAgent(
+      stoppingAt(sessions.owner.fetch, nth("PUT", "memory/food/.acl", 2)()),
+      { kp, owner, handle: "dana", agent: d.agent },
+    );
+    expect(await aclAgents(kp)).toContain(d.old);
+
+    expect(await addDana(kp, d, { confirm }, foodAclFails())).toMatchObject({
+      result: { status, notInEffect: ["food"] },
+      exit: 3,
+    });
+    // The run before the command takes it out by itself.
+    expect(await addDana(kp, d, { confirm })).toMatchObject({ exit: 0 });
+    expect(await aclAgents(kp)).toEqual([d.person, d.agent].sort());
+  },
+);
+
+test("kp contact add --confirm-default-agent completes a stopped replacement of a contact who reads through a group", async () => {
+  const kp = await appFolder();
+  const d = await danaInTeam(kp, "food");
+  await replaceDefaultAgent(foodAclFails(), {
+    kp,
+    owner,
+    handle: "dana",
+    agent: d.agent,
+  });
+
+  expect(await addDana(kp, d, { confirm: true })).toMatchObject({ exit: 0 });
+  const agents = await aclAgents(kp);
+  expect(agents).toContain(d.agent);
+  expect(agents).not.toContain(d.old);
+});
+
+test("an old agent is taken out of the block of a group whose document is not valid", async () => {
+  const kp = await appFolder();
+  const d = await danaInTeam(kp, "food");
+  await putTurtle(`${kp}owner/groups/team.ttl`, "<#x> <#y> <#z> .");
+
+  expect(await removeDana(kp, d)).toMatchObject({ exit: 0 });
+  expect(await aclAgents(kp)).not.toContain(d.old);
+});
+
+test("an old agent that still reads through a block written by hand is not reported as removed", async () => {
+  const kp = await appFolder();
+  const d = await danaReadsFood(kp, true);
+  const url = `${kp}memory/food/.acl`;
+  const acl = await (await sessions.owner.fetch(url)).text();
+  await putTurtle(
+    url,
+    `${acl.replaceAll(`<${d.old}>`, `<${d.person}>`)}
+<${url}#agents> <http://www.w3.org/ns/auth/acl#agent> <${d.old}> .
+`,
+  );
+
+  // Every time, as long as it reads.
+  for (let time = 0; time < 2; time += 1)
+    expect(await removeDana(kp, d)).toMatchObject({
+      result: { notInEffect: ["food"] },
+      exit: 3,
+    });
+  expect(await aclAgents(kp)).toContain(d.old);
+});
+
+test("a removal is refused before anything is written while the record is missing, also for a topic off the list", async () => {
+  const kp = await appFolder();
+  const d = await danaInTeam(kp, "food");
+  await replaceDefaultAgent(foodAclFails(), {
+    kp,
+    owner,
+    handle: "dana",
+    agent: null,
+  });
+  const gone = await sessions.owner.fetch(`${kp}owner/sharing.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  await putTurtle(`${kp}settings/shared-topics.ttl`, "");
+  const writes: string[] = [];
+  const counted: typeof fetch = (input, init) => {
+    const method = init?.method ?? "GET";
+    if (method !== "GET" && method !== "HEAD") writes.push(method);
+    return sessions.owner.fetch(input, init);
+  };
+
+  await expect(
+    contactRemoveOldAgent(
+      { fetch: counted, owner, kp, report: () => undefined },
+      d.person,
+      { publicFetch: globalThis.fetch },
+    ),
+  ).rejects.toMatchObject({ code: "record-missing" });
+  expect(writes).toEqual([]);
+});
+
+test("kp sync leaves the source list alone while the address book is missing, and says so", async () => {
+  const kp = await appFolder();
+  const own = ownPodOf(owner, kp);
+  await setSourceEntry(sessions.owner.fetch, {
+    kp,
+    own,
+    owner: amelia.person,
+    pod: `${base}reader/`,
+  });
+  const gone = await sessions.owner.fetch(`${kp}owner/contacts.ttl`, {
+    method: "DELETE",
+  });
+  await gone.body?.cancel();
+  expect(gone.ok).toBe(true);
+
+  const { reports } = await sync(kp);
+  expect(reports).toContain(
+    "The address book is missing; the source list stays as it is.",
+  );
+  const pods = await sourcePods(sessions.owner.fetch, kp, own);
+  expect(pods.status === "ok" && pods.pods.has(amelia.person)).toBe(true);
+});

@@ -733,18 +733,17 @@ export async function changeDefaultAgent(
   ctx: OwnerCommandContext,
   handle: string,
   agent: string | null,
+  onlyRemove = false,
 ): Promise<CommandResult> {
   const done = await replaceDefaultAgent(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
     handle,
     agent,
+    onlyRemove,
   });
-  if ("status" in done) {
-    if (done.reason === "record-missing")
-      ctx.report(`${handle}'s default agent is not changed.`);
-    throw stopError(done);
-  }
+  if ("status" in done) throw stopError(done);
+  const removing = agent === null || onlyRemove;
   const topics = [...new Set(done.stops.map((s) => s.topic))].sort();
   for (const s of done.stops)
     ctx.report(`${s.topic}: ${printable(s.stop.reason)}.`);
@@ -752,17 +751,18 @@ export async function changeDefaultAgent(
     topics.length > 0
       ? // Any run completes a removal; only the confirmation again
         // completes a replacement (specification 1.5).
-        agent === null
+        removing
         ? `${handle}'s old agent is not removed in ${spoken(topics)}; the next run completes it.`
         : `${handle}'s new default agent is not in effect in ${spoken(topics)}; run kp contact add with --confirm-default-agent.`
       : agent === null
         ? `Removed ${handle}'s old default agent; ${handle} has none until one is confirmed.`
-        : `${handle}'s new default agent replaces the old one.`,
+        : onlyRemove
+          ? `${handle}'s old agent is removed; the default agent stays.`
+          : `${handle}'s new default agent replaces the old one.`,
   );
   return {
     result: {
-      status:
-        agent === null ? "default-agent-removed" : "default-agent-replaced",
+      status: removing ? "default-agent-removed" : "default-agent-replaced",
       handle,
       ...(topics.length > 0 ? { notInEffect: topics } : {}),
     },

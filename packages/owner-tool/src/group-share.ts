@@ -1655,7 +1655,13 @@ export async function completeAgentChange(
     ...new Set([
       ...record.grants.filter((g) => g.person === person).map((g) => g.topic),
       ...record.groupGrants
-        .filter((g) => theirs.some((t) => t.id === g.group))
+        .filter(
+          (g) =>
+            theirs.some((t) => t.id === g.group) ||
+            // A group that is not valid does not say whom it names; a
+            // removal goes on in its blocks (ADR-0078).
+            groups.get(g.group)?.status !== "valid",
+        )
         .map((g) => g.topic),
     ]),
   ];
@@ -1718,7 +1724,16 @@ export async function completeAgentChange(
       stops.push({ topic, stop: final });
       continue;
     }
-    for (const a of [...leaving].filter((a) => !final.others.includes(a))) {
+    for (const a of leaving) {
+      // Named in a block this tool does not write (a change made by hand):
+      // it still reads, so its grant keeps naming it and every run says so.
+      if (final.others.includes(a)) {
+        stops.push({
+          topic,
+          stop: stopped("acl", { status: "agent-still-reads" }),
+        });
+        continue;
+      }
       const dir = await changeDirectory(fetchFn, where2, a, person, false);
       if (dir !== null) stops.push({ topic, stop: dir });
     }
@@ -1787,13 +1802,17 @@ export async function agentsLeft(
   person: string,
   agent: string | null,
 ): Promise<string[] | ShareStop> {
-  const { recordMissing } = await import("./share.js");
-  const missing = await recordMissing(
-    fetchFn,
-    { ...where, topic: "", contact: { person: where.owner, agents: [] } },
-    null,
-  );
-  if (missing !== null) return missing;
+  if ((await readSharingRecord(fetchFn, where.kp)).status === "none") {
+    const { readTopicList } = await import("./topics.js");
+    const listed = await readTopicList(fetchFn, where.kp);
+    if ("status" in listed) return listed;
+    for (const { identifier } of listed.topics) {
+      const acl = await aclOf(fetchFn, { ...where, topic: identifier });
+      if ("status" in acl) return acl;
+      if (acl.others.length > 0 || acl.groupBlocks.length > 0)
+        return stopped("record", { status: "record-missing" });
+    }
+  }
   const record = await recordOf(fetchFn, where.kp, "record");
   if ("status" in record) return record;
   const groups = await groupsOf(fetchFn, where.kp);
@@ -1806,10 +1825,16 @@ export async function agentsLeft(
  * contact whose profile names another default agent: step 1, the address
  * book, then `completeAgentChange`, also for an agent an earlier run left
  * in the grants. Nothing is written while the record cannot be used.
+ * With `onlyRemove` the agent the address book names already stays, and
+ * only the others leave: nothing confirms it again.
  */
 export async function replaceDefaultAgent(
   fetchFn: typeof fetch,
-  where: GroupWhere & { handle: string; agent: string | null },
+  where: GroupWhere & {
+    handle: string;
+    agent: string | null;
+    onlyRemove?: boolean;
+  },
 ): Promise<{ stops: { topic: string; stop: ShareStop }[] } | ShareStop> {
   const book = await readAddressBook(fetchFn, where.kp);
   if (book.status !== "ok")
@@ -1819,7 +1844,7 @@ export async function replaceDefaultAgent(
   const contact = book.contacts.find((c) => c.handle === where.handle);
   if (contact === undefined)
     return stopped("contacts", { status: "contact-unknown" });
-  if (where.agent !== null) {
+  if (where.agent !== null && where.onlyRemove !== true) {
     const claimed = await agentClaimed(
       fetchFn,
       where,
@@ -1847,7 +1872,7 @@ export async function replaceDefaultAgent(
       ...(contact.defaultAgent === null ? [] : [contact.defaultAgent]),
     ],
     agent: where.agent,
-    contactGrants: true,
+    contactGrants: where.onlyRemove !== true,
   });
 }
 

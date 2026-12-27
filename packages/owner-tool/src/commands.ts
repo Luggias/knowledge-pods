@@ -360,6 +360,19 @@ async function replacementUnfinished(
   return false;
 }
 
+// The agents an earlier run left (`agentsLeft`), read before anything is
+// written: a record that is lost or not valid stops the command.
+async function agentsLeftOrStop(
+  ctx: OwnerCommandContext,
+  contact: { handle: string; person: string },
+  agent: string | null,
+): Promise<string[]> {
+  const left = await agentsLeft(ctx.fetch, ctx, contact.person, agent);
+  if (!("status" in left)) return left;
+  ctx.report(`${contact.handle}'s default agent is not changed.`);
+  throw stopError(left);
+}
+
 /**
  * `kp contact add <webid> --remove-old-agent` for a contact whose profile
  * names no agent that can be used (specification 1.5): removing needs
@@ -376,15 +389,16 @@ export async function contactRemoveOldAgent(
   if (book.status !== "ok") return undefined;
   const known = book.contacts.find((c) => c.person === person);
   if (known === undefined) return undefined;
+  await agentsLeftOrStop(ctx, known, null);
   // The run completes a removal under way (specification 1.5), also
   // when the address book names no agent any more.
   await groupRun(ctx, { removal: true, exceptContact: known.person });
   const { handle } = known;
   if (options.handle !== undefined && options.handle !== handle)
     ctx.report(`--handle ${options.handle} was not used.`);
-  const left = await agentsLeft(ctx.fetch, ctx, person, null);
+  const left = await agentsLeftOrStop(ctx, known, null);
   let done: CommandResult;
-  if (known.defaultAgent === null && !("status" in left) && left.length === 0) {
+  if (known.defaultAgent === null && left.length === 0) {
     ctx.report(`${handle} has no default agent to remove.`);
     done = { result: { status: "exists", handle }, exit: 0 };
   } else {
@@ -420,17 +434,22 @@ async function addToAddressBook(
     );
   const contacts = book.status === "ok" ? book.contacts : [];
   const known = contacts.find((c) => c.person === shown.person);
+  const removing = options.removeOldAgent === true;
+  const confirming = shown.confirmed === shown.defaultAgent;
   if (
     known !== undefined &&
     known.defaultAgent === shown.defaultAgent &&
-    shown.confirmed === shown.defaultAgent &&
-    (await replacementUnfinished(ctx, known.person, shown.defaultAgent))
+    (removing || confirming) &&
+    ((await agentsLeftOrStop(ctx, known, shown.defaultAgent)).length > 0 ||
+      (confirming &&
+        (await replacementUnfinished(ctx, known.person, shown.defaultAgent))))
   ) {
     // Specification 1.5: a replacement not finished (the address book
-    // names the agent already) is completed by this command, from step 2.
+    // names the agent already) is completed by this command, from step 2;
+    // `--remove-old-agent` only takes out the old agent it left.
     await groupRun(ctx, { removal: true, exceptContact: known.person });
     const { changeDefaultAgent } = await import("./group-commands.js");
-    return changeDefaultAgent(ctx, known.handle, shown.defaultAgent);
+    return changeDefaultAgent(ctx, known.handle, shown.defaultAgent, removing);
   }
   if (known !== undefined && known.defaultAgent === shown.defaultAgent) {
     ctx.report(
@@ -442,18 +461,17 @@ async function addToAddressBook(
     // Specification 1.5, "A changed default agent": without a terminal
     // `--confirm-default-agent` replaces and `--remove-old-agent`
     // removes; in a terminal the owner chooses, removing preselected.
-    const choice =
-      options.removeOldAgent === true
-        ? "remove"
-        : shown.confirmed === shown.defaultAgent
-          ? "replace"
-          : ask?.agentChange === undefined
-            ? "later"
-            : await ask.agentChange(
-                known.handle,
-                shown.defaultAgent,
-                known.defaultAgent,
-              );
+    const choice = removing
+      ? "remove"
+      : confirming
+        ? "replace"
+        : ask?.agentChange === undefined
+          ? "later"
+          : await ask.agentChange(
+              known.handle,
+              shown.defaultAgent,
+              known.defaultAgent,
+            );
     if (choice === "later") {
       ctx.report(
         `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it with kp contact add --confirm-default-agent, or remove the old one with --remove-old-agent.`,
@@ -463,6 +481,7 @@ async function addToAddressBook(
         exit: 0,
       };
     }
+    await agentsLeftOrStop(ctx, known, null);
     await groupRun(ctx, { removal: true, exceptContact: known.person });
     const { changeDefaultAgent } = await import("./group-commands.js");
     return changeDefaultAgent(
@@ -1173,10 +1192,12 @@ async function compareSources(ctx: OwnerCommandContext): Promise<void> {
   }
   if (found.status !== "ok") return;
   const book = await readAddressBook(ctx.fetch, ctx.kp);
-  if (book.status !== "ok" && book.status !== "none") return;
-  const contacts = new Set(
-    book.status === "ok" ? book.contacts.map((c) => c.person) : [],
-  );
+  // Missing while the source list has entries: lost, not empty, and the
+  // Pods the owner chose to read from would go with it.
+  if (book.status === "none" && found.entries.length > 0)
+    ctx.report("The address book is missing; the source list stays as it is.");
+  if (book.status !== "ok") return;
+  const contacts = new Set(book.contacts.map((c) => c.person));
   for (const entry of found.entries) {
     if (contacts.has(entry.owner)) continue;
     const removed = await setSourceEntry(ctx.fetch, {
