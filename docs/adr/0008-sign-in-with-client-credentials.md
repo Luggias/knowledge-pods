@@ -8,7 +8,7 @@ read_when:
 
 # 0008. Sign-in with client credentials
 
-- Status: accepted
+- Status: accepted, amended by ADR-0085
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #31
@@ -47,7 +47,8 @@ Rules:
   in to their account (ADR-0009). An agent never sees the login of the
   account.
 - Every agent WebID has its own client credentials. Deleting them on
-  the Solid server ends that agent's access.
+  the Solid server ends that agent's access. (Amended by ADR-0085: if
+  no other account of the server has linked the agent's WebID.)
 - Sign-in lives in one module. The module hands out a connection that
   is signed in as a given WebID; nothing else knows how the token was
   obtained. Client credentials are its only implementation in the
@@ -150,6 +151,7 @@ memory server. It would need:
 ## Links
 
 - Issue #31; related #12 (Solid server), #25 (owner tool)
+- Amended by ADR-0085 (credentials for a WebID in another account)
 - ADR-0005 (agents), ADR-0009 (owner tool creates credentials),
   ADR-0012 (CLI and evaluation runs)
 - Solid-OIDC: https://solidproject.org/TR/oidc

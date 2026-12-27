@@ -5,7 +5,8 @@
 // default.json with the storage location of pod.json, so that CSS
 // treats each Pod as its account's own and agents can be linked
 // without a registration token (specification 1.3), and without
-// logging, which slowed every request.
+// logging, which slowed every request; own-webids-only.json next to it
+// refuses every WebID outside the account's own Pods (ADR-0085).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AppRunner } from "@solid/community-server";
@@ -55,7 +56,9 @@ interface Account {
 }
 
 const seedPath = fileURLToPath(new URL("./seed.json", import.meta.url));
-const configPath = fileURLToPath(new URL("./memory-pod.json", import.meta.url));
+const configPaths = ["./memory-pod.json", "./own-webids-only.json"].map(
+  (path) => fileURLToPath(new URL(path, import.meta.url)),
+);
 const json = { "content-type": "application/json" };
 const turtle = { "content-type": "text/turtle" };
 
@@ -215,7 +218,7 @@ export default async function setup(
   const port = await freePort();
   const base = `http://localhost:${port}/`;
   const app = await new AppRunner().create({
-    config: configPath,
+    config: configPaths,
     shorthand: { port, seedConfig: seedPath },
   });
   await app.start();

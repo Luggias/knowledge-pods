@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { TokenOwnershipValidator } from "@solid/community-server";
+import { linkWebId } from "@knowledge-pods/owner-tool";
 import { expect, inject, test } from "vitest";
+import { localServer } from "./local-server.js";
 import { signedIn } from "./signed-in.js";
 
 const base = inject("solidServerUrl");
@@ -79,4 +83,51 @@ test("an agent document is readable without sign-in, its container is not listab
   const listing = await fetch(`${base}reader/knowledge-pods/agents/`);
   expect(listing.status).toBe(401);
   await listing.body?.cancel();
+});
+
+// ADR-0085. That the setting works is tested on the test server
+// (`account.test.ts` of the owner tool); the other two are only started
+// by hand, so this keeps the file from being dropped there.
+test("the development server and the stand load the setting that refuses foreign WebIDs", () => {
+  const { scripts } = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { scripts: { solid: string } };
+  expect(scripts.solid).toContain(" test/own-webids-only.json ");
+  expect(
+    readFileSync(new URL("../stand/server.ts", import.meta.url), "utf8"),
+  ).toContain('"../test/own-webids-only.json"');
+});
+
+// Spike 8: a server without that setting asks for a registration token
+// in the document, which the owner tool never writes. It is told by the
+// server's own words, so they are taken from the server's code.
+test("a server that asks for a registration token is told apart from one that refuses the link", async () => {
+  const webId = `${base}owner/knowledge-pods/agents/default#id`;
+  const asks = new TokenOwnershipValidator({
+    get: () => Promise.resolve(undefined),
+    set: () => Promise.resolve(),
+  } as unknown as ConstructorParameters<typeof TokenOwnershipValidator>[0]);
+  const message = await asks.handle({ webId }).then(
+    () => "",
+    (error: unknown) => (error as Error).message,
+  );
+  const server = await localServer((request, response) => {
+    const get = request.method === "GET";
+    response.writeHead(get ? 200 : 400, { "content-type": "application/json" });
+    response.end(JSON.stringify(get ? { webIdLinks: {} } : { message }));
+  });
+  try {
+    const account = {
+      issuer: server.url,
+      token: "CSS-Account-Token x",
+      clientCredentials: `${server.url}cc/`,
+      logout: null,
+      webIdLinks: `${server.url}webid/`,
+    };
+    expect(await linkWebId(fetch, account, webId)).toEqual({
+      status: "registration-token-required",
+    });
+  } finally {
+    await server.close();
+  }
 });
