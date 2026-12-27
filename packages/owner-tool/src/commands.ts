@@ -373,6 +373,33 @@ async function agentsLeftOrStop(
   throw stopError(left);
 }
 
+// Whether a grant `granted` names the agent and the ACL grants both.
+async function readsAlready(
+  ctx: OwnerCommandContext,
+  topic: string,
+  person: string,
+  agent: string,
+): Promise<boolean> {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (
+    record.status !== "ok" ||
+    !record.grants.some(
+      (g) =>
+        g.topic === topic &&
+        g.person === person &&
+        g.state === "granted" &&
+        g.agents.includes(agent),
+    )
+  )
+    return false;
+  const acl = await aclOf(ctx.fetch, { kp: ctx.kp, owner: ctx.owner, topic });
+  return (
+    !("status" in acl) &&
+    acl.own !== null &&
+    [person, agent].every((a) => acl.readers.includes(a))
+  );
+}
+
 /**
  * `kp contact add <webid> --remove-old-agent` for a contact whose profile
  * names no agent that can be used (specification 1.5): removing needs
@@ -2068,10 +2095,10 @@ export async function shareAddCommand(
       "no-default-agent",
       `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
     );
-  const profile = await (ask.checkProfile ?? readProfileCheck)(
-    contact.person,
-    agent,
-  );
+  // A contact who reads the topic already gets nothing new from it.
+  const profile = (await readsAlready(ctx, topic, contact.person, agent))
+    ? "ok"
+    : await (ask.checkProfile ?? readProfileCheck)(contact.person, agent);
   if (profile !== "ok")
     throw new CommandError(
       profile,

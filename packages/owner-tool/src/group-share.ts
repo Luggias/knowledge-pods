@@ -1676,7 +1676,10 @@ export async function completeAgentChange(
     // An ACL a stopped run already wrote without the old agent still
     // leaves its grant directory to rewrite (below).
     let state: AclState = acl;
-    if (out.some((a) => acl.plain.includes(a)) && acl.own !== null) {
+    if (
+      out.some((a) => acl.plain.includes(a) || acl.forced.includes(a)) &&
+      acl.own !== null
+    ) {
       const written = await editTopicAcl(
         fetchFn,
         topicFolder(kp, topic),
@@ -1725,8 +1728,9 @@ export async function completeAgentChange(
       continue;
     }
     for (const a of leaving) {
-      // Named in a block this tool does not write (a change made by hand):
-      // it still reads, so its grant keeps naming it and every run says so.
+      // It reads through a block of no group, which the next run takes
+      // out, or through the ACL of memory/ (changes made by hand): the
+      // grant keeps naming it, and every run says so while it reads.
       if (final.others.includes(a)) {
         stops.push({
           topic,

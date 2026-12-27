@@ -1432,7 +1432,7 @@ test("an old agent is taken out of the block of a group whose document is not va
   expect(await aclAgents(kp)).not.toContain(d.old);
 });
 
-test("an old agent that still reads through a block written by hand is not reported as removed", async () => {
+test("an old agent a hand edit put into the block of the owner's agents is taken out", async () => {
   const kp = await appFolder();
   const d = await danaReadsFood(kp, true);
   const url = `${kp}memory/food/.acl`;
@@ -1444,13 +1444,49 @@ test("an old agent that still reads through a block written by hand is not repor
 `,
   );
 
-  // Every time, as long as it reads.
-  for (let time = 0; time < 2; time += 1)
-    expect(await removeDana(kp, d)).toMatchObject({
-      result: { notInEffect: ["food"] },
-      exit: 3,
-    });
-  expect(await aclAgents(kp)).toContain(d.old);
+  expect(await removeDana(kp, d)).toMatchObject({ exit: 0 });
+  expect(await aclAgents(kp)).toEqual([d.person]);
+  // The owner's own agent keeps its access.
+  const left = await (await sessions.owner.fetch(url)).text();
+  expect(left).toContain("/owner/knowledge-pods/agents/default#id");
+});
+
+test("an old agent that still reads through a block of no group is a stop, and the next run completes it", async () => {
+  const kp = await appFolder();
+  const d = await danaReadsFood(kp, true);
+  const url = `${kp}memory/food/.acl`;
+  const acl = await (await sessions.owner.fetch(url)).text();
+  await putTurtle(
+    url,
+    `${acl}
+<${url}#by-hand> a <http://www.w3.org/ns/auth/acl#Authorization> ;
+  <http://www.w3.org/2000/01/rdf-schema#seeAlso> <${base}elsewhere> ;
+  <http://www.w3.org/ns/auth/acl#agent> <${d.old}> ;
+  <http://www.w3.org/ns/auth/acl#accessTo> <${kp}memory/food/> ;
+  <http://www.w3.org/ns/auth/acl#mode> <http://www.w3.org/ns/auth/acl#Read> .
+`,
+  );
+
+  expect(
+    await replaceDefaultAgent(sessions.owner.fetch, {
+      kp,
+      owner,
+      handle: "dana",
+      agent: null,
+    }),
+  ).toMatchObject({
+    stops: [{ topic: "food", stop: { reason: "agent-still-reads" } }],
+  });
+  await sync(kp);
+  expect(await removeDana(kp, d)).toMatchObject({ exit: 0 });
+  expect(await aclAgents(kp)).toEqual([d.person]);
+});
+
+test("kp share add for a contact who reads the topic already does not need the profile", async () => {
+  const kp = await appFolder();
+  const d = await danaReadsFood(kp, true);
+  expect(await shareAddAs(kp, "food")).toMatchObject({ exit: 0 });
+  expect(await aclAgents(kp)).toEqual([d.person, d.old].sort());
 });
 
 test("a removal is refused before anything is written while the record is missing, also for a topic off the list", async () => {
