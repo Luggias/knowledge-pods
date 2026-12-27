@@ -519,6 +519,24 @@ interface Addition {
   containers: string[];
 }
 
+/** An addition to a group that stopped and was left as it is. */
+export interface OpenAddition {
+  group: string;
+  person: string;
+  containers: string[];
+}
+
+/** What the run before a command leaves out or does not ask. */
+export interface PrepareOptions {
+  /** The member of a group the command itself adds or takes out. */
+  except?: { group: string; person: string };
+  /**
+   * A command that only takes away: an addition that stopped is reported
+   * and left open, so that no question holds up a removal.
+   */
+  removal?: boolean | ((state: ProjectState) => boolean);
+}
+
 /**
  * Run, steps 2 to 4, for the groups of this Project Pod: a WebID a
  * group document no longer lists leaves every block of the group
@@ -526,13 +544,15 @@ interface Addition {
  * block naming any other document is reported and left as it is: a
  * group of an organisation Pod is a member only from task P.12 on, and
  * anything else is a change made by hand. True when it wrote anything.
+ * Before a command that only takes away nothing is asked: the additions
+ * are reported and returned as open.
  */
 async function groupSteps(
   ctx: ProjectContext,
   state: ProjectState,
   questions: ProjectQuestions,
-  except: { group: string; person: string } | undefined,
-): Promise<{ wrote: boolean; notInEffect: string[] }> {
+  { except, removal }: PrepareOptions,
+): Promise<{ wrote: boolean; notInEffect: string[]; open: OpenAddition[] }> {
   const notInEffect: string[] = [];
   const local = new Map(state.groups.map((g) => [g.iri, g]));
   for (const iri of namedGroups(state)) {
@@ -592,14 +612,23 @@ async function groupSteps(
         additions.push({ group: g, person, ids, containers });
     }
   }
+  const only =
+    typeof removal === "function" ? removal(state) : removal === true;
+  const open: OpenAddition[] = [];
   for (const add of additions) {
+    const line = `The addition of ${printable(add.person)} to ${add.group.id} is not in effect in ${add.containers.join(", ")}. Complete it, or take them out of the group:\n  kp project group member add ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)} --every-role --confirm-default-agent ${shellWord(add.ids.find((w) => w !== add.person) ?? "<agent>")}\n  kp project group member remove ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)}`;
+    const named = {
+      group: add.group.id,
+      person: add.person,
+      containers: add.containers,
+    };
+    if (only) {
+      state.reported.push(line);
+      open.push(named);
+      continue;
+    }
     if (questions.ask === undefined)
-      throw new CommandError(
-        "decision-needed",
-        `The addition of ${printable(add.person)} to ${add.group.id} is not in effect in ${add.containers.join(", ")}. Complete it, or take them out of the group:\n  kp project group member add ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)} --every-role --confirm-default-agent ${shellWord(add.ids.find((w) => w !== add.person) ?? "<agent>")}\n  kp project group member remove ${add.group.id} ${shellWord(add.person)} --project ${shellWord(state.root)}`,
-        2,
-        { group: add.group.id, person: add.person, containers: add.containers },
-      );
+      throw new CommandError("decision-needed", line, 2, named);
     const yes = await questions.ask(add.group.id, add.person, add.containers);
     const done = yes
       ? await writeGroupMember(ctx, state, add.group, add.ids)
@@ -607,7 +636,7 @@ async function groupSteps(
     notInEffect.push(...done);
     wrote = true;
   }
-  return { wrote, notInEffect };
+  return { wrote, notInEffect, open };
 }
 
 /**
@@ -695,17 +724,35 @@ export async function takeOutOfGroup(
 export async function prepareProject(
   ctx: ProjectContext,
   questions: ProjectQuestions = {},
-  except?: { group: string; person: string },
-): Promise<{ state: ProjectState; notInEffect: string[] }> {
+  options: PrepareOptions = {},
+): Promise<{
+  state: ProjectState;
+  notInEffect: string[];
+  open: OpenAddition[];
+}> {
   let state = await readProject(ctx);
-  const steps = await groupSteps(ctx, state, questions, except);
+  const steps = await groupSteps(ctx, state, questions, options);
   const reported = state.reported;
   if (steps.wrote) state = await readProject(ctx);
   state.reported = [
     ...new Set([...reported, ...state.reported, ...ownerMismatches(state)]),
   ];
   for (const line of state.reported) ctx.report(line);
-  return { state, notInEffect: steps.notInEffect };
+  return { state, notInEffect: steps.notInEffect, open: steps.open };
+}
+
+/**
+ * The result of a command that only takes away, with the additions it
+ * left open: exit 3, though the command's own change is in effect.
+ */
+export function withOpen(
+  done: CommandResult,
+  open: OpenAddition[],
+): CommandResult {
+  return {
+    result: { ...done.result, openAdditions: open },
+    exit: open.length > 0 ? 3 : done.exit,
+  };
 }
 
 function finished(
@@ -958,12 +1005,15 @@ export async function projectOwnerRemove(
   ctx: ProjectContext,
   person: string,
   options: { keepAs?: string },
-  questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const target = checkedWebId(person);
   const keepAs =
     options.keepAs === undefined ? undefined : checkMemberLevel(options.keepAs);
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { state, notInEffect, open } = await prepareProject(
+    ctx,
+    {},
+    { removal: true },
+  );
   const inOther = [...state.folders, ...state.containers].some((a) =>
     agentsIn(a.quads, blockSubject(a.url, "owners")).includes(target),
   );
@@ -996,14 +1046,17 @@ export async function projectOwnerRemove(
       throw notOwner(
         "another owner took you out while this ran; nothing else was changed",
       );
-    return finished(
-      "not-in-effect",
-      { person: target },
-      [
-        ...notInEffect,
-        `${state.rootAcl.url} (${root.reason}); nothing else was changed`,
-      ],
-      state.reported,
+    return withOpen(
+      finished(
+        "not-in-effect",
+        { person: target },
+        [
+          ...notInEffect,
+          `${state.rootAcl.url} (${root.reason}); nothing else was changed`,
+        ],
+        state.reported,
+      ),
+      open,
     );
   }
   const missing = [...notInEffect, ...notInEffectOf(state)];
@@ -1071,11 +1124,14 @@ export async function projectOwnerRemove(
           ctx.person,
         ),
       );
-  return finished(
-    "removed",
-    { person: target, keptAs: keepAs ?? null },
-    missing,
-    state.reported,
+  return withOpen(
+    finished(
+      "removed",
+      { person: target, keptAs: keepAs ?? null },
+      missing,
+      state.reported,
+    ),
+    open,
   );
 }
 
@@ -1206,7 +1262,11 @@ export async function projectMemberLevel(
 ): Promise<CommandResult> {
   const level = checkMemberLevel(given.level);
   const target = checkedWebId(person);
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  // Lowering only takes away, so it is not held up by a question.
+  const { state, notInEffect, open } = await prepareProject(ctx, questions, {
+    removal: (now) =>
+      level === "reader" && individualLevels(now, target).has("contributor"),
+  });
   const member = await individualMember(ctx, state, target);
   const missing = [
     ...notInEffect,
@@ -1229,11 +1289,9 @@ export async function projectMemberLevel(
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }
-  return finished(
-    "changed",
-    { person: target, level },
-    missing,
-    state.reported,
+  return withOpen(
+    finished("changed", { person: target, level }, missing, state.reported),
+    open,
   );
 }
 
@@ -1241,10 +1299,13 @@ export async function projectMemberLevel(
 export async function projectMemberRemove(
   ctx: ProjectContext,
   person: string,
-  questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   const target = checkedWebId(person);
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { state, notInEffect, open } = await prepareProject(
+    ctx,
+    {},
+    { removal: true },
+  );
   const member = await individualMember(ctx, state, target);
   const missing = [...notInEffect, ...notInEffectOf(state), ...member.unclear];
   for (const line of member.loose) ctx.report(line);
@@ -1258,5 +1319,8 @@ export async function projectMemberRemove(
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }
-  return finished("removed", { person: target }, missing, state.reported);
+  return withOpen(
+    finished("removed", { person: target }, missing, state.reported),
+    open,
+  );
 }

@@ -23,7 +23,11 @@ import { signedIn } from "../../../test/signed-in.js";
 import { CommandError } from "./commands.js";
 import { readGroupAt, writeGroupAt } from "./groups.js";
 import {
+  projectMemberAdd,
+  projectMemberLevel,
+  projectMemberRemove,
   projectOwnerAdd,
+  projectOwnerRemove,
   projectShow,
   type ProjectContext,
 } from "./project.js";
@@ -389,6 +393,125 @@ describe("shared groups of a Project Pod", () => {
         agents: [],
       },
     ]);
+  });
+
+  test("an addition that stopped holds up no command that only takes away", async () => {
+    const kim = accounts.member.webId;
+    const kimAgent = "https://agents.example/kim#id";
+    const rea = "https://people.example/rea#me";
+    const reaAgent = "https://agents.example/rea#id";
+    const actsFor = (agent: string, person: string) =>
+      `<${agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}>.`;
+    const publicFetch = publicWebWith(
+      [
+        [amelia.person, amelia.agent],
+        [accounts.owner.webId, agents.owner.webId],
+        [kim, kimAgent],
+      ],
+      {
+        [kimAgent]: actsFor(kimAgent, kim),
+        [rea]: `<${rea}> <https://knowledge-pods.example/vocab#defaultAgent> <${reaAgent}>.`,
+        [reaAgent]: actsFor(reaAgent, rea),
+      },
+    );
+    const own = (f?: typeof fetch) => ({ ...ctx(project, f), publicFetch });
+    const design = `${project.kp}groups/design.ttl#group`;
+    await projectGroupJoin(own(), backend, { level: "reader" });
+    await projectGroupAdd(own(), "design", "Design");
+    await projectGroupJoin(own(), design, { level: "reader" });
+    const kimBoth = { person: kim, agent: kimAgent };
+    const everyRole = { everyRole: true };
+    await projectGroupMemberAdd(own(), "design", kimBoth, everyRole);
+    await projectMemberAdd(own(), kimBoth, {
+      level: "contributor",
+      everyRole: true,
+    });
+    await projectOwnerAdd(own(), { person: rea, agent: reaAgent }, everyRole);
+
+    // Amelia's addition to backend stops after the group document.
+    const stopAfterDoc: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (init?.method === "PUT" && url.endsWith(".acl"))
+        throw new Error("stopped");
+      return sessions.owner.fetch(input, init);
+    };
+    await projectGroupMemberAdd(
+      own(stopAfterDoc),
+      "backend",
+      amelia,
+      everyRole,
+    ).catch(() => undefined);
+    const open = {
+      exit: 3,
+      result: {
+        notInEffect: [],
+        openAdditions: [
+          {
+            group: "backend",
+            person: amelia.person,
+            containers: [notes, plans],
+          },
+        ],
+      },
+    };
+    const named = async () =>
+      (await aclOf(notes)).quads
+        .filter((q) => q.predicate.value === `${acl}agent`)
+        .map((q) => [
+          q.subject.value.slice(q.subject.value.indexOf("#") + 1),
+          q.object.value,
+        ]);
+    const blocksNaming = async (webId: string) =>
+      (await named())
+        .filter(([, w]) => w === webId)
+        .map(([f]) => f)
+        .sort();
+
+    // Lowering asks nobody, with a terminal either.
+    const never = () => Promise.reject(new Error("asked"));
+    expect(
+      await projectMemberLevel(own(), kim, { level: "reader" }, { ask: never }),
+    ).toMatchObject(open);
+    expect(await blocksNaming(kim)).toEqual(["group-design", "readers"]);
+    // Raising is no removal: it stops before it changes anything.
+    expect(
+      await refused(projectMemberLevel(own(), kim, { level: "contributor" })),
+    ).toBe("decision-needed");
+    expect(await blocksNaming(kim)).toEqual(["group-design", "readers"]);
+
+    expect(await projectMemberRemove(own(), kim)).toMatchObject(open);
+    expect(await blocksNaming(kim)).toEqual(["group-design"]);
+    expect(await projectGroupMemberRemove(own(), "design", kim)).toMatchObject(
+      open,
+    );
+    expect(await blocksNaming(kim)).toEqual([]);
+    expect(await projectGroupLeave(own(), design)).toMatchObject(open);
+    expect(await blocksOf(notes, design)).toEqual([]);
+    const lines: string[] = [];
+    expect(
+      await projectOwnerRemove(
+        { ...own(), report: (line) => lines.push(line) },
+        rea,
+        {},
+      ),
+    ).toMatchObject(open);
+    expect(await blocksNaming(rea)).toEqual([]);
+    // The report names the commands that settle the addition.
+    expect(lines.join("\n")).toContain("kp project group member add backend");
+    expect(lines.join("\n")).toContain(
+      "kp project group member remove backend",
+    );
+
+    // Amelia's addition is still open: in the document, in no block.
+    expect(await blocksNaming(amelia.person)).toEqual([]);
+    expect(
+      await readGroupAt(
+        sessions.owner.fetch,
+        backend.replace("#group", ""),
+        "backend",
+      ),
+    ).toMatchObject({ group: { members: both } });
+    expect(await refused(projectShow(own()))).toBe("decision-needed");
   });
 
   test("the blocks of a group whose document is gone can still be taken out", async () => {

@@ -34,6 +34,7 @@ import {
   prepareProject,
   rewriteAcl,
   takeOutOfGroup,
+  withOpen,
   writeGroupMember,
   type ConfirmedPerson,
   type ProjectContext,
@@ -238,8 +239,7 @@ export async function projectGroupMemberAdd(
   checkId(id);
   checkProjectRole(options);
   const { state, notInEffect } = await prepareProject(ctx, questions, {
-    group: id,
-    person: who.person,
+    except: { group: id, person: who.person },
   });
   const group = groupById(state, id);
   const doc = groupDocument(group);
@@ -280,15 +280,18 @@ export async function projectGroupMemberRemove(
   ctx: ProjectContext,
   id: string,
   person: string,
-  questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
   checkId(id);
   // A removal that stopped looks like an addition that stopped; it is
   // this command's to complete, not to ask about.
-  const { state, notInEffect } = await prepareProject(ctx, questions, {
-    group: id,
-    person,
-  });
+  const { state, notInEffect, open } = await prepareProject(
+    ctx,
+    {},
+    {
+      except: { group: id, person },
+      removal: true,
+    },
+  );
   const group = groupById(state, id);
   const doc = groupDocument(group);
   if (!doc.members.includes(person))
@@ -301,7 +304,10 @@ export async function projectGroupMemberRemove(
     ...unwritable(state),
     ...(await takeOutOfGroup(ctx, state, group, person)),
   ];
-  return finished("removed", { group: id, person }, missing, state.reported);
+  return withOpen(
+    finished("removed", { group: id, person }, missing, state.reported),
+    open,
+  );
 }
 
 // A fragment no block of the ACL uses yet: the name, or with -2, -3 and
@@ -471,9 +477,12 @@ export async function projectGroupLevel(
 export async function projectGroupLeave(
   ctx: ProjectContext,
   groupUrl: string,
-  questions: ProjectQuestions = {},
 ): Promise<CommandResult> {
-  const { state, notInEffect } = await prepareProject(ctx, questions);
+  const { state, notInEffect, open } = await prepareProject(
+    ctx,
+    {},
+    { removal: true },
+  );
   const group = groupByUrl(ctx, state, groupUrl, true);
   const missing = [...notInEffect, ...unwritable(state)];
   for (const a of state.containers) {
@@ -483,7 +492,10 @@ export async function projectGroupLeave(
     if (r.status === "not-in-effect")
       missing.push(`${a.resource} (${r.reason})`);
   }
-  return finished("left", { group: group.id }, missing, state.reported);
+  return withOpen(
+    finished("left", { group: group.id }, missing, state.reported),
+    open,
+  );
 }
 
 /**

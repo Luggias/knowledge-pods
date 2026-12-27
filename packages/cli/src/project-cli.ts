@@ -413,7 +413,6 @@ export function addProjectCommands(program: Command, cli: ProjectCli): void {
               ctx,
               webid,
               typeof o.keepAs === "string" ? { keepAs: o.keepAs } : {},
-              questions(cli),
             ),
           ),
           `${printable(webid)} is no owner of the Project Pod any more.`,
@@ -493,9 +492,7 @@ export function addProjectCommands(program: Command, cli: ProjectCli): void {
       cli.action(async (o) =>
         printed(
           cli,
-          await inProject(cli, o, (ctx) =>
-            projectMemberRemove(ctx, webid, questions(cli)),
-          ),
+          await inProject(cli, o, (ctx) => projectMemberRemove(ctx, webid)),
           `${printable(webid)} is no individual member of the Project Pod any more.`,
         ),
       )(options),
@@ -570,7 +567,7 @@ export function addProjectCommands(program: Command, cli: ProjectCli): void {
         printed(
           cli,
           await inProject(cli, o, (ctx) =>
-            projectGroupMemberRemove(ctx, id, webid, questions(cli)),
+            projectGroupMemberRemove(ctx, id, webid),
           ),
           `${printable(webid)} is no member of the group ${id} any more.`,
         ),
@@ -632,9 +629,7 @@ export function addProjectCommands(program: Command, cli: ProjectCli): void {
       cli.action(async (o) =>
         printed(
           cli,
-          await inProject(cli, o, (ctx) =>
-            projectGroupLeave(ctx, groupUrl, questions(cli)),
-          ),
+          await inProject(cli, o, (ctx) => projectGroupLeave(ctx, groupUrl)),
           "The group is no member of the Project Pod any more.",
         ),
       )(options),

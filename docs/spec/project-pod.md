@@ -427,13 +427,13 @@ leaves the credentials of step 4 in the account; the next run deletes
 every set it made (named `knowledge-pods project setup`) before it
 creates another.
 
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): when the delete of step 5 fails, the command
+- **Confirmed** (Lukas, 2026-12-27; proposed by an agent after the
+  agent review): when the delete of step 5 fails, the command
   names the credentials and exits 3 (`incomplete`) instead of printing
   the root, also after a stop in step 4; the next run deletes them as
   above.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): an account that holds the creator's own
+- **Confirmed** (Lukas, 2026-12-27; proposed by an agent after the
+  agent review): an account that holds the creator's own
   WebID, as when someone types their personal email and password, is
   refused with `project-pod-own` before a Pod is made or anything is
   written (ADR-0081: a Project Pod has an account of its own).
@@ -463,7 +463,8 @@ a Project Pod" before it changes anything; step 5 is the run's own
 command other than `kp project sync`, `join` and `confirm`, step 4 only
 reports additions through a group of an organisation Pod and asks
 nothing, so a pending addition never holds up a removal or the
-command itself.
+command itself. An addition to a group of the Project Pod that stopped
+holds up no removal either (step 4).
 
 | Command | Does |
 |---|---|
@@ -505,9 +506,10 @@ command itself.
   keeps that agent at its old level in the memory containers; and two
   members whose profile and document name each other move together, so
   a member's own WebID can rise with another's level. Every WebID moved
-  or kept with the person is named in a report line.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): `kp project show` lists every WebID that
+  or kept with the person is named in a report line (**Confirmed**,
+  Lukas, 2026-12-27; proposed by an agent after the agent review).
+- **Confirmed** (Lukas, 2026-12-27; proposed by an agent after the
+  agent review): `kp project show` lists every WebID that
   holds a level, besides the owners' own (an owner's agents with the
   owner), either with the person it is
   tied to both ways or, when that is not known or the person holds no
@@ -565,8 +567,8 @@ changes nothing else. A `412` comes when both authors keep their
 the owner tool then reads the root ACL again, finds the WebID gone, and
 writes the other ACLs again, which changes nothing.
 
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): an owner may remove themselves while another
+- **Confirmed** (Lukas, 2026-12-27; proposed by an agent after the
+  agent review): an owner may remove themselves while another
   owner stays. Reading an ACL needs `acl:Control`, so after each write
   that took them out of every block giving them `acl:Control`, the read
   back of step 3 is refused; the owner tool takes that refusal (`401`
@@ -615,8 +617,8 @@ writes the other ACLs again, which changes nothing.
   decided how the owner tool recognises a group document of an
   organisation Pod (#289, point 16), `join`, `level` and `leave` with
   a group of an organisation Pod are refused with `org-groups-later`.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): `group remove` is refused while the ACL of a
+- **Confirmed** (Lukas, 2026-12-27; proposed by an agent after the
+  agent review): `group remove` is refused while the ACL of a
   memory container cannot be read, since it may name the group; `group
   leave` with a group of the Project Pod whose document is gone takes
   the blocks that name its IRI out all the same, so that blocks left by
@@ -659,11 +661,19 @@ order:
      again before it is written (ADR-0042); yes writes the missing
      blocks, no takes the person out of the group document and every
      block of the group, as specification 1.5 does for a personal group
-     ("Removing a member"). **Assumption** (proposed by an agent; a
-     maintainer confirms it): without a terminal the command exits 2
-     before it changes anything and names the two commands that
-     complete the addition or take the person out; `group member add`
-     and `group member remove` for that person do not ask;
+     ("Removing a member"). **Confirmed** (Lukas, 2026-12-27; proposed
+     by an agent): a command that only takes away (`owner remove`,
+     `member remove`, `group member remove`, `group leave`, and `member
+     level` from contributor to reader) asks nothing, with a terminal
+     either: it does its own change, reports the addition with the two
+     commands that complete it or take the person out, leaves it open
+     and exits 3. Any other command asks, and without a terminal exits
+     2 before it makes its own change, naming the same two commands;
+     `group member add` does not ask about the person it adds.
+     **Assumption** (proposed by an agent; a maintainer confirms it):
+     the result lists such additions in `openAdditions`, apart from
+     `notInEffect`, since the command's own change is in effect and
+     running it again would not complete them;
    - in a group of an organisation Pod: shown as an addition not in
      effect, and written into the group's blocks only after an owner of
      the Project Pod says yes, one addition at a time (ADR-0079 Q7).
