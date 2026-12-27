@@ -54,6 +54,7 @@ import {
   contactAdd,
   contactList,
   contactProfile,
+  contactRemoveOldAgent,
   contactRemoveCommand,
   agentList,
   itemAssignTopicCommand,
@@ -76,6 +77,7 @@ import {
   topicRemoveCommand,
   topicRenameCommand,
   type OwnerCommandContext,
+  type ShownContact,
   shareAddCommand,
   podRootVerdict,
   shareRemoveCommand,
@@ -986,6 +988,60 @@ async function init(
   }
 }
 
+// The question of specification 1.5, "A changed default agent": remove
+// the old agent (preselected), replace it, or later; with no agent in
+// the profile, only remove or later; with no old agent, only replace or
+// later (later preselected: nothing is granted without a yes); for an
+// agent whose document is gone or names someone else, remove or later
+// with later preselected.
+async function askAgentChange(
+  deps: Deps,
+  handle: string,
+  agent: string | null,
+  old: string | null,
+  later = false,
+): Promise<"remove" | "replace" | "later"> {
+  if (later) {
+    const typed = (
+      await deps.ask(
+        `${handle}'s default agent no longer acts for ${handle}. Remove it (r), or later (l)? [r/L] `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    return typed === "r" ? "remove" : "later";
+  }
+  if (old === null && agent !== null) {
+    const typed = (
+      await deps.ask(
+        `${handle}'s profile names a default agent, ${printable(agent)}. Confirm it (n), or later (l)? [n/L] `,
+        false,
+      )
+    )
+      .trim()
+      .toLowerCase();
+    return typed === "n" ? "replace" : "later";
+  }
+  const typed = (
+    await deps.ask(
+      agent === null
+        ? `${handle}'s profile names no default agent that can be used. Remove the old agent (r), or later (l)? [R/l] `
+        : `${handle}'s profile names another default agent, ${printable(agent)}. Remove the old agent (r), replace it with the new one (n), or later (l)? [R/n/l] `,
+      false,
+    )
+  )
+    .trim()
+    .toLowerCase();
+  if (agent === null) return typed === "" || typed === "r" ? "remove" : "later";
+  // Only r or Return removes: any other answer changes nothing.
+  return typed === "n"
+    ? "replace"
+    : typed === "" || typed === "r"
+      ? "remove"
+      : "later";
+}
+
 // The context of an owner command: the person signed in, the Pod's app
 // folder, reports on standard error. The steps of each command lie in
 // owner-tool (ADR-0027 as amended by ADR-0062), so that the app runs
@@ -1006,6 +1062,9 @@ async function asOwner(
       owner: session.webId,
       kp,
       report: deps.err,
+      ...(deps.interactive
+        ? { askDefaultAgent: (h, a, o, l) => askAgentChange(deps, h, a, o, l) }
+        : {}),
     });
   } finally {
     await session.close();
@@ -1103,11 +1162,46 @@ async function contactAddCommand(
       throw notAWebId();
     throw error;
   }
-  const shown = await contactProfile(
-    deps.fetch,
-    checked,
-    options.confirmDefaultAgent,
-  );
+  let shown: ShownContact;
+  try {
+    shown = await contactProfile(
+      deps.fetch,
+      checked,
+      options.confirmDefaultAgent,
+    );
+  } catch (error) {
+    // Removing the old agent needs only the WebID (specification 1.5):
+    // a profile that names no agent that can be used, or cannot be read
+    // at all, does not stop it.
+    if (
+      options.removeOldAgent !== true ||
+      !(error instanceof CommandError) ||
+      ![
+        "no-default-agent",
+        "default-agent-unclear",
+        "agent-not-theirs",
+        "contact-profile-unreadable",
+      ].includes(error.code)
+    )
+      throw error;
+    const session = await signInAsOwner(deps.keychain, owner);
+    try {
+      const removed = await contactRemoveOldAgent(
+        { fetch: session.fetch, owner: session.webId, kp, report: deps.err },
+        checked,
+        {
+          ...(options.handle === undefined ? {} : { handle: options.handle }),
+          ...(given.pod === undefined ? {} : { pod: given.pod }),
+          ...(given.noPod === true ? { noPod: true } : {}),
+          publicFetch: deps.fetch,
+        },
+      );
+      if (removed === undefined) throw error;
+      return removed;
+    } finally {
+      await session.close();
+    }
+  }
   const session = await signInAsOwner(deps.keychain, owner);
   try {
     return await contactAdd(
@@ -1157,21 +1251,8 @@ async function contactAddCommand(
               ).trim();
               return typed === "" ? proposed : typed;
             },
-            agentChange: async (handle, agent) => {
-              const typed = (
-                await deps.ask(
-                  `${handle}'s profile names another default agent, ${printable(agent)}. Remove the old agent (r), replace it with the new one (n), or later (l)? [R/n/l] `,
-                  false,
-                )
-              )
-                .trim()
-                .toLowerCase();
-              return typed === "n"
-                ? "replace"
-                : typed === "l"
-                  ? "later"
-                  : "remove";
-            },
+            agentChange: (handle, agent, old) =>
+              askAgentChange(deps, handle, agent, old),
             enterUnchecked: async (pod) =>
               /^y(es)?$/i.test(
                 (
@@ -2455,7 +2536,7 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   program
     .command("sync")
     .description(
-      "Compare and correct group blocks, grant directories and the list of shared topics",
+      "Compare and correct group blocks, grant directories, the list of shared topics and the source list, and check the contacts' profiles",
     )
     .option("--json", "print one JSON object")
     .action(

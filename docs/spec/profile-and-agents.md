@@ -18,8 +18,9 @@ views), ADR-0008 (client credentials, sign-in module), ADR-0021
 agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
 ADR-0034 (the `signin` package), ADR-0035 (the app folder),
 ADR-0048 (Solid access follows no redirect), ADR-0061 (a fetch
-outside `core`) and ADR-0085 (an account links only WebIDs in its own
-Pods), all accepted.
+outside `core`), ADR-0085 (an account links only WebIDs in its own
+Pods) and ADR-0086 (an agent that may still be in use is not removed by
+Return), all accepted.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -150,7 +151,9 @@ An agent belongs to a person only when both sides say so:
 The owner tool runs this check when an owner enters a contact
 (ADR-0007) and when it compares the agents entered as readers on every
 run (ADR-0009). An agent that fails it is treated like an agent that
-no longer exists (ADR-0009): reported, removal preselected.
+no longer exists (ADR-0009): reported, removal preselected, except
+where ADR-0086 preselects keeping it (its document is gone or names
+someone else) or only reports it (its server does not answer).
 
 The memory server reads only the second side, of its own agent: for
 `promote`, the owner is the person its document names in
@@ -494,7 +497,7 @@ sign-in and checking the profile.
 | `webid` claim differs from the file | The sign-in module refuses and names both WebIDs, never the secret |
 | Token request refused (credentials deleted) | The sign-in module stops and says that the agent's credentials are no longer valid |
 | Agent document without `solid:oidcIssuer` | Every request is refused with 401; the owner tool rewrites the document |
-| Check of person and agent fails | The agent counts as gone (ADR-0009) |
+| Check of person and agent fails | The agent counts as gone (ADR-0009), and the run preselects keeping it; one whose server does not answer is only reported (ADR-0086) |
 
 ## Limits
 

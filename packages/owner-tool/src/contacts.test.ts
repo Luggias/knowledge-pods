@@ -202,18 +202,23 @@ test.each([
   [
     "an agent document that names someone else",
     { agentActsFor: "https://elsewhere.example/profile/card#me" },
+    true,
   ],
-  ["an agent document that names nobody", { agentActsFor: null }],
-  ["an agent document that cannot be read", { agentStatus: 404 }],
+  ["an agent document that names nobody", { agentActsFor: null }, true],
+  ["an agent document that is gone", { agentStatus: 404 }, true],
   [
     "an agent document that names the person as a literal",
     { agentActsFor: "LITERAL" },
+    true,
   ],
-])("%s fails the check of the default agent", async (_, with_) => {
+  // A server that does not answer may be down for a moment.
+  ["an agent document that cannot be read", { agentStatus: 503 }, false],
+])("%s fails the check of the default agent", async (_, with_, answered) => {
   const amelia = person("Amelia Example", with_);
   expect(await readContactProfile(fetch, amelia.webId)).toEqual({
     status: "agent-not-theirs",
     agent: amelia.agent,
+    answered,
   });
 });
 
