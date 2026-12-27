@@ -988,6 +988,21 @@ describe("what a stopped change or an unreadable document leaves", () => {
     };
   };
 
+  // A fetch before whose first request something else runs to its end.
+  const beforeFirst = (
+    fetchFn: typeof fetch,
+    other: () => Promise<unknown>,
+  ): typeof fetch => {
+    let done = false;
+    return async (input, init) => {
+      if (!done) {
+        done = true;
+        await other();
+      }
+      return fetchFn(input, init);
+    };
+  };
+
   test("a level is not given back to someone removed meanwhile", async () => {
     await projectMemberAdd(ctx(project), amelia, {
       level: "contributor",
@@ -1003,7 +1018,7 @@ describe("what a stopped change or an unreadable document leaves", () => {
       { level: "reader" },
     );
     expect(changed.exit).toBe(3);
-    expect(JSON.stringify(changed.result)).toContain("taken out meanwhile");
+    expect(JSON.stringify(changed.result)).toContain("taken out by another");
     expect(await readers()).toEqual([]);
     expect(await append()).toEqual(ofOwner);
   });
@@ -1134,6 +1149,72 @@ describe("what a stopped change or an unreadable document leaves", () => {
       expect(
         await block(sessions.owner.fetch, container, "contributors-append"),
       ).toEqual(ofOwner);
+  });
+
+  test("a stopped addition is not completed for someone removed meanwhile", async () => {
+    // She is a reader in one container; the other was never reached.
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "reader",
+      everyRole: true,
+    });
+    const plans = await memoryContainer(project, "zzz", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+    // The first container needs no change, so only the write to the other
+    // one could notice.
+    const changed = await projectMemberLevel(
+      {
+        ...ctx(project),
+        // The other owner's removal ends while the agents are looked up.
+        publicFetch: beforeFirst(publicWeb, () =>
+          projectMemberRemove(ctx(project), amelia.person),
+        ),
+      },
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(changed.exit).toBe(3);
+    expect(JSON.stringify(changed.result)).toContain("taken out by another");
+    expect(await readers()).toEqual([]);
+    expect(await block(sessions.owner.fetch, plans, "readers")).toEqual([]);
+  });
+
+  test("an owner in no container who is removed meanwhile is not kept at a level", async () => {
+    // As after an owner add that stopped behind the root ACL.
+    const plain = await newProjectPod(base, accounts.owner.webId);
+    const only = await memoryContainer(plain, "notes", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+    const stopped: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return init?.method === "PUT" && url !== `${plain.root}.acl`
+        ? new Response("", { status: 503 })
+        : sessions.owner.fetch(input, init);
+    };
+    await projectOwnerAdd(ctx(plain, "owner", stopped), amelia, {
+      everyRole: true,
+    });
+    let done = false;
+    const overtaken: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!done && init?.method === "PUT" && url === `${plain.root}.acl`) {
+        done = true;
+        await projectOwnerRemove(ctx(plain), amelia.person, {});
+      }
+      return sessions.owner.fetch(input, init);
+    };
+    const kept = await projectOwnerRemove(
+      ctx(plain, "owner", overtaken),
+      amelia.person,
+      { keepAs: "contributor" },
+    );
+    expect(done).toBe(true);
+    expect(kept.exit).toBe(3);
+    expect(
+      await block(sessions.owner.fetch, only, "contributors-append"),
+    ).toEqual(ofOwner);
   });
 
   test("an owner removed meanwhile is not kept at a level", async () => {

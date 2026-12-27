@@ -522,7 +522,9 @@ export async function projectGroupLeave(
   // An ACL that cannot be read may still name it: then the command goes
   // on and says so.
   if (
-    !state.unwritable.some((r) => r.startsWith(`${state.kp}memory/`)) &&
+    !state.unwritable.some(
+      (r) => r.startsWith(`${state.kp}memory/`) && r !== `${state.kp}memory/`,
+    ) &&
     state.containers.every((a) => groupBlocks(a, group.iri).length === 0)
   )
     throw new CommandError(

@@ -417,33 +417,64 @@ const inAnyBlock = (quads: Quad[], url: string) =>
  * back by that. Who was seen to be gone in one container gets nothing in
  * any later one, and with the person nobody does; taking away goes on.
  */
-function givingLevel(state: ProjectState, person: string, ids: string[]) {
-  const out = new Set<string>();
+function givingLevel(
+  ctx: ProjectContext,
+  state: ProjectState,
+  person: string,
+  ids: string[],
+  gone = false,
+) {
+  const out = new Set<string>(gone ? [person] : []);
+  const unsure: string[] = [];
   // Those that name the person first, then those that name an agent: a
   // removal shows only where someone was named.
   const order = (a: ReadAcl) => {
     const named = inAnyBlock(a.quads, a.url);
     return named.has(person) ? 0 : ids.some((w) => named.has(w)) ? 1 : 2;
   };
+  const containers = [...state.containers].sort((a, b) => order(a) - order(b));
+  const seen = (a: ReadAcl, quads: Quad[], url: string) => {
+    const before = inAnyBlock(a.quads, a.url);
+    const now = inAnyBlock(quads, url);
+    for (const w of ids)
+      if (before.has(w) && !now.has(w)) {
+        out.add(w);
+        // Where the person was not named, their agent stands for them.
+        if (!before.has(person)) out.add(person);
+      }
+  };
   return {
-    containers: [...state.containers].sort((a, b) => order(a) - order(b)),
+    containers,
+    /**
+     * Before a container that did not name the person: whether one that
+     * did still does. That one may have needed no change, or was written
+     * before the removal, so its write showed nothing.
+     */
+    look: async (a: ReadAcl) => {
+      const [first] = containers;
+      if (first === undefined || first === a) return;
+      if (order(a) === 0 || order(first) === 2 || out.has(person)) return;
+      const got = await readAcl(ctx.fetch, first.resource);
+      if (got.status === "ok") seen(first, got.quads, got.url);
+      else {
+        out.add(person);
+        unsure.push(
+          `${first.resource} could not be read again (${got.status}), so it is not known whether ${printable(person)} is still a member: they were given no level in ${a.resource}`,
+        );
+      }
+    },
     /** Who of `give` may be given the level on this version. */
     still: (a: ReadAcl, quads: Quad[], url: string, give: string[]) => {
-      const before = inAnyBlock(a.quads, a.url);
-      const now = inAnyBlock(quads, url);
-      for (const w of ids)
-        if (before.has(w) && !now.has(w)) {
-          out.add(w);
-          // Where the person was not named, their agent stands for them.
-          if (!before.has(person)) out.add(person);
-        }
+      seen(a, quads, url);
       return out.has(person) ? [] : give.filter((w) => !out.has(w));
     },
     notGiven: () =>
-      [...out].map(
-        (w) =>
-          `${printable(w)} was taken out meanwhile by another owner and given no level`,
-      ),
+      unsure.length > 0
+        ? unsure
+        : [...out].map(
+            (w) =>
+              `${printable(w)} was taken out by another owner while this ran and was given no level after that; run this again only if they are to come back`,
+          ),
   };
 }
 
@@ -1204,12 +1235,15 @@ export async function projectOwnerRemove(
     );
   if (state.owners.length === 1 && state.owners[0] === target)
     throw lastOwner();
+  // Another owner took them out of the root ACL while this ran.
+  let gone = false;
   const root = await rewriteAcl(
     ctx.fetch,
     state.rootAcl,
     (quads, url) => {
       const subject = blockSubject(url, "owners");
       const owners = agentsIn(quads, subject);
+      gone = state.owners.includes(target) && !owners.includes(target);
       if (!owners.includes(target)) return quads;
       if (owners.length <= 1) throw lastOwner();
       return withoutAgents(quads, subject, [target]);
@@ -1252,7 +1286,7 @@ export async function projectOwnerRemove(
     );
   else for (const line of looseOf(target, loose)) ctx.report(line);
   const kept = [target, ...tied];
-  const gone = [
+  const leaving = [
     ...kept,
     ...loose,
     ...(keepAs === "contributor" ? [] : unchecked),
@@ -1272,8 +1306,9 @@ export async function projectOwnerRemove(
         ctx.person,
       ),
     );
-  const giving = givingLevel(state, target, [...kept, ...unchecked]);
-  for (const a of giving.containers)
+  const giving = givingLevel(ctx, state, target, [...kept, ...unchecked], gone);
+  for (const a of giving.containers) {
+    if (keepAs !== undefined) await giving.look(a);
     note(
       a.resource,
       await rewriteAcl(
@@ -1284,7 +1319,7 @@ export async function projectOwnerRemove(
             target,
           ]);
           for (const f of memberFragments)
-            next = outOfBlock(next, url, f, gone);
+            next = outOfBlock(next, url, f, leaving);
           if (keepAs === undefined) return next;
           const give = giving.still(a, quads, url, [
             ...kept,
@@ -1303,7 +1338,8 @@ export async function projectOwnerRemove(
         ctx.person,
       ),
     );
-  missing.push(...giving.notGiven());
+  }
+  if (keepAs !== undefined) missing.push(...giving.notGiven());
   for (const g of state.groups)
     if (g.acl !== null)
       note(
@@ -1486,11 +1522,12 @@ export async function projectMemberLevel(
   ];
   // As in projectOwnerRemove: lowered without the profile, never raised.
   const lowered = level === "reader" ? member.unchecked : [];
-  const giving = givingLevel(state, target, [
+  const giving = givingLevel(ctx, state, target, [
     ...member.moved,
     ...member.unchecked,
   ]);
   for (const a of giving.containers) {
+    await giving.look(a);
     const r = await rewriteAcl(ctx.fetch, a, (quads, url) => {
       const give = giving.still(a, quads, url, [
         ...member.moved,

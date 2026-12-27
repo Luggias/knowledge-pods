@@ -567,7 +567,18 @@ holds up no removal either (step 4).
   the first run would have; `project-member-unknown` names the ACLs and
   the agents that could not be read. A person another owner takes out
   while `member level` or `owner remove --keep-as` runs is given no
-  level, and the command says so (exit 3). `kp project show` reports a
+  level from the moment the command sees it, and it says so (exit 3).
+  `member level` for a person of whom only an agent is still named
+  gives both the level.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): a **limit**. Each ACL has a version of its
+  own and nothing locks a Project Pod, so two commands on the same
+  person whose reads and writes overlap can still leave that person a
+  level in a container that did not name them before, with both
+  commands reporting success. `kp project show` lists them, and
+  `member remove` takes them out.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): `kp project show` reports a
   member's agent that holds another level than the member, and asks for
   the profile an agent's document names only at an https address, or on
   this machine when the agent's document lies there too, as for a
@@ -672,8 +683,8 @@ writes the other ACLs again, which changes nothing.
   refused with `project-member-unknown`, unless the ACL of a memory
   container cannot be read; `join` with no memory container yet writes
   nothing and says so; a no to an addition that stopped (step 4 of the
-  run) holds for the `join` it was asked in, also when the person could
-  not be taken out of the group document. `group level` names the
+  run) holds for the `join` or `group level` it was asked in, also
+  when the person could not be taken out of the group document. `group level` names the
   containers that hold no block of the group (exit 3), which `join` at
   that level completes; an addition to a group that stopped is not
   reported by the `leave` of that group.
