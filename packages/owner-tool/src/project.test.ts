@@ -1002,6 +1002,70 @@ describe("what a stopped change or an unreadable document leaves", () => {
     expect(await append()).toEqual(ofOwner);
   });
 
+  test("someone removed meanwhile gets no level when the removal had to leave their agent", async () => {
+    const plans = await memoryContainer(project, "zzz", {
+      owners: [accounts.owner.webId],
+      contributors: [accounts.owner.webId, lukasAgent],
+    });
+    await projectMemberAdd(ctx(project), amelia, {
+      level: "contributor",
+      everyRole: true,
+    });
+    // The other owner cannot read the agent's document: the agent stays.
+    const changed = await projectMemberLevel(
+      ctx(
+        project,
+        "owner",
+        overtakenBy(() =>
+          projectMemberRemove(
+            { ...ctx(project), publicFetch: noAgentDocument },
+            amelia.person,
+          ),
+        ),
+      ),
+      amelia.person,
+      { level: "reader" },
+    );
+    expect(changed.exit).toBe(3);
+    // Nothing is given, and what this command knows as her agent leaves
+    // every container.
+    for (const container of [notes, plans]) {
+      const of = (fragment: string) =>
+        block(sessions.owner.fetch, container, fragment);
+      expect(await of("readers")).toEqual([]);
+      expect(await of("contributors-append")).toEqual(ofOwner);
+      expect(await of("contributors-read")).toEqual(ofOwner);
+    }
+  });
+
+  test("an owner removed meanwhile gets no level where they were not named before", async () => {
+    await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
+    // Containers her addition never reached, before and after the one
+    // where the other removal is seen.
+    const others = [];
+    for (const topic of ["aaa", "zzz"])
+      others.push(
+        await memoryContainer(project, topic, {
+          owners: [accounts.owner.webId],
+          contributors: [accounts.owner.webId, lukasAgent],
+        }),
+      );
+    const kept = await projectOwnerRemove(
+      ctx(
+        project,
+        "owner",
+        overtakenBy(() => projectOwnerRemove(ctx(project), amelia.person, {})),
+      ),
+      amelia.person,
+      { keepAs: "contributor" },
+    );
+    expect(kept.exit).toBe(3);
+    for (const container of [notes, ...others])
+      expect(
+        await block(sessions.owner.fetch, container, "contributors-append"),
+      ).toEqual(ofOwner);
+  });
+
   test("an owner removed meanwhile is not kept at a level", async () => {
     await projectOwnerAdd(ctx(project), amelia, { everyRole: true });
     const kept = await projectOwnerRemove(
