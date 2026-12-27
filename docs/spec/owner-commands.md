@@ -494,10 +494,12 @@ can finish what a stopped one began and the entry can be counted.
   grants are `removing` is completed by a later run, and none gives the
   reader either name back. When the command's own run completes the
   rename, or the name given has no container, the removal runs for the
-  other name, and the command names that one. For a contact, a record
-  whose write is refused stops the removal of neither ACL, and the
-  command reports it afterwards; one that others keep changing
-  (`shared-list-busy`) stops it before any ACL changes.
+  other name, and the command names that one; it says when the name
+  given has no container. For a contact, a stop after the first ACL was
+  written, or a record whose write is refused, does not keep the removal
+  from the second ACL, and the command reports the stop afterwards; a
+  record that others keep changing (`shared-list-busy`) while the grants
+  are marked stops it before any ACL changes.
 - **An agent that cannot be checked.** When the check of
   specification 1.3 cannot be run for an agent in the block for
   individual grants, because its agent document cannot be read, the

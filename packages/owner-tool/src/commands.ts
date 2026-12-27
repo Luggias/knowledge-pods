@@ -1904,7 +1904,7 @@ export async function removeFromNames<T extends { status: "removed" }>(
   )
     throw stopError(marked);
   let done: { name: string; removed: T } | undefined;
-  let recordStop: ShareStop | undefined;
+  let laterStop: ShareStop | undefined;
   for (const n of names) {
     const removed = await remove(n);
     if (removed.status !== "stopped") {
@@ -1913,19 +1913,24 @@ export async function removeFromNames<T extends { status: "removed" }>(
       continue;
     }
     if (removed.reason.startsWith("not-found")) continue;
-    // A contact is out of the ACL when only the record could not be
-    // written (`shareRemove`, step 1): then out of the other one too.
+    // A contact is out of the ACL at every stop after it (`shareRemove`),
+    // and at a record whose write is refused: then out of the other one
+    // too. Only a record others keep changing stops before the ACL.
     if (
       "person" in reader &&
-      removed.at === "record" &&
-      removed.reason !== "shared-list-busy"
+      removed.at !== "acl" &&
+      !(removed.reason === "shared-list-busy" && "status" in marked)
     )
-      recordStop ??= removed;
+      laterStop ??= removed;
     else throw stopError(removed);
   }
-  if (recordStop !== undefined) throw stopError(recordStop);
+  if (laterStop !== undefined) throw stopError(laterStop);
   if (done === undefined)
     throw stopError(stopped("acl", { status: "not-found" }));
+  if (done.name !== topic)
+    ctx.report(
+      `${topic} has no container; a grant for it is taken away once the rename of ${names.join(" to ")} goes on.`,
+    );
   return done;
 }
 

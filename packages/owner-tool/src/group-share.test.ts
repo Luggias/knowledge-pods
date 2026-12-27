@@ -1602,9 +1602,13 @@ test.each(["the group", "the contact"] as const)(
   },
 );
 
-test.each(["work", "jobs"])(
-  "a contact taken off %s during a pending rename leaves both ACLs although the record cannot be written",
-  async (named) => {
+test.each([
+  ["work", "the record", "owner/sharing.ttl"],
+  ["jobs", "the record", "owner/sharing.ttl"],
+  ["work", "the list of shared topics", "settings/shared-topics.ttl"],
+])(
+  "a contact taken off %s during a pending rename leaves both ACLs although %s cannot be written",
+  async (named, _, end) => {
     const { kp, refusing, removeReader, readsNeither } = await renamedHalfWay(
       "the contact",
       { stuck: true, bobReads: true },
@@ -1612,9 +1616,7 @@ test.each(["work", "jobs"])(
     // Both names have their ACL now, the rename still stops.
     await syncCommand(ctxOf(kp));
     expect(await aclText(kp, "jobs")).toContain("reader/profile/card#me");
-    await expect(
-      removeReader(named, refusing("owner/sharing.ttl")),
-    ).rejects.toThrow();
+    await expect(removeReader(named, refusing(end))).rejects.toThrow();
     await readsNeither();
     await syncCommand(ctxOf(kp)).catch(() => null);
     await readsNeither();
