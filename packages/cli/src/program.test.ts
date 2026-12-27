@@ -1110,8 +1110,17 @@ test("kp agent replace-default locks out a lost machine and keeps the agent's ad
     expect(here.err.join("\n")).not.toContain("Warning");
     // The account page lists ids only: which one is this machine's.
     expect(here.err.join("\n")).toContain(stored(here).id);
-    // What the command cannot end (ADR-0085).
-    expect(here.err.join("\n")).toContain("in another account of this server");
+    // What the command cannot end itself (specification 1.3, Limits).
+    for (const said of [
+      "may also hold your own sign-in",
+      "a name proves nothing",
+      `only if the address shown is ${new URL(base).origin}`,
+      "in another account of this server",
+      "every login you do not know",
+      "every owner you do not know",
+      "An app signed in from that browser keeps its access",
+    ])
+      expect(here.err.join("\n")).toContain(said);
     const printed = [...here.out, ...here.err].join("\n");
     expect(printed).not.toContain(password);
     expect(printed).not.toContain(after.secret);
@@ -1155,6 +1164,55 @@ test("kp agent replace-default without a sign-in on this machine deletes nothing
   expect(h.err.at(-1)).toContain(
     "only if the address it shows is your own Solid server",
   );
+});
+
+test("kp agent replace-default with a wrong password says that nothing was deleted", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: [email, password, email, password, email, "not-the-password"],
+  });
+  await run(["owner", "login"], h.deps);
+  await run(["init"], h.deps);
+  try {
+    expect(await run(["agent", "add", "--default"], h.deps)).toBe(0);
+    const before = await agentSetsOf(machineOf(h));
+
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    const { error } = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { message: string };
+    };
+    expect(error.message).toContain("Nothing was deleted");
+    expect(before).toHaveLength(1);
+    expect(await agentSetsOf(machineOf(h))).toEqual(before);
+  } finally {
+    await forgetDefaultAgent(`${pod}knowledge-pods/agents/default#id`);
+    const credentials = h.agentFiles.get(agentFile);
+    if (credentials !== undefined) await revoke(credentials);
+    await revoke(stored(h));
+  }
+});
+
+test("kp agent replace-default with a start value pod that is not set up says that the credentials are deleted and to check it", async () => {
+  const pod = await newPod();
+  const h = harness({
+    config: { webid: member.webId, pod },
+    answers: Array.from({ length: 3 }, () => [email, password]).flat(),
+  });
+  await run(["owner", "login"], h.deps);
+  try {
+    expect(await run(["agent", "replace-default", "--json"], h.deps)).toBe(1);
+
+    const { error } = JSON.parse(h.out.at(-1) ?? "") as {
+      error: { code: string; message: string };
+    };
+    expect(error.code).toBe("pod-not-set-up");
+    expect(error.message).toContain("The credentials are deleted");
+    expect(error.message).toContain("Check that start value");
+  } finally {
+    await revoke(stored(h));
+  }
 });
 
 test("kp agent replace-default puts this Pod's agent in place of another one the profile names, and deletes that one's credentials", async () => {

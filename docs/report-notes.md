@@ -1450,7 +1450,8 @@ specification 1.3):
   a document, the server wants a token in the document, which only the
   owner can write, and issues no token for it (spike 8, Amelia,
   2026-11-26, 6 of 6). Another account cannot take over an agent on
-  the hosted server (#70).
+  the hosted server (#70), unless someone there has the person's own
+  sign-in (ADR-0085).
 
 Search (`spikes/search/`, ADR-0036): on synthetic team memory, with
 the index rebuilt per request, MiniSearch found the right item first

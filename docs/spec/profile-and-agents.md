@@ -17,8 +17,9 @@ views), ADR-0008 (client credentials, sign-in module), ADR-0021
 (Community Solid Server 7.3.0), ADR-0023 (credentials in a file per
 agent), ADR-0030 (namespace), ADR-0031 (the person's sign-in),
 ADR-0034 (the `signin` package), ADR-0035 (the app folder),
-ADR-0048 (Solid access follows no redirect) and ADR-0061 (a fetch
-outside `core`), all accepted.
+ADR-0048 (Solid access follows no redirect), ADR-0061 (a fetch
+outside `core`) and ADR-0085 (an account links only WebIDs in its own
+Pods), all accepted.
 
 Evidence: `spikes/css/spike7.mjs` and `spike8.mjs`, run against CSS
 7.3.0 locally, see "Verified" below.
@@ -192,7 +193,9 @@ at sign-in (Option iii, specification 1.5).
    sign-in on this machine, and stops if they differ
    (`issuer-changed`), before anything is written or the password is
    asked: whoever holds the person's sign-in of a lost machine can have
-   the profile name a server of their own (#162).
+   the profile name a server of their own (#162). **Assumption** (agent,
+   for Amelia to confirm in the PR): a person who moved to another server
+   themselves runs `kp owner login` first.
 4. Sign in to the account: `GET <server>/.account/`, then `POST` to
    `controls.password.login` with email and password; the answer holds
    the account token (`CSS-Account-Token`). Then `GET <server>/.account/`
@@ -503,12 +506,20 @@ sign-in and checking the profile.
 - Replacing the default agent does not end the person's own sign-in on
   a lost machine (ADR-0031), which holds full control of the Pod. The
   person deletes that set on the account page; the command says so, and
-  names the set of this machine, since the page lists ids only. What
-  was changed with it stays until the person undoes it: the profile, an
-  added issuer among it, agent documents and ACLs. A browser on that
-  machine that is signed in to the account can create new sets until
-  that session ends (14 days on CSS 7.3.0, longer with "remember login");
-  the command says to look at the account page again.
+  names the set of this machine, since the page lists ids only. An id
+  proves nothing: one made by hand (`kp owner login --manual`) holds the
+  name someone gave it, so a person who cannot tell them apart deletes
+  all sets. What was changed with the sign-in stays until the person
+  undoes it: the profile, an added issuer among it, agent documents and
+  ACLs.
+- A browser on that machine that is signed in to the account needs no
+  password for the account. Until that session ends (14 days on CSS
+  7.3.0; with "remember login" every use starts them anew) it can create
+  new sets, add a login with an email and password of its own, and enter
+  another owner of the Pod, who then controls every ACL although none
+  names them (tried on the local server). The last two stay after the
+  session ends and after every set is deleted, until the person removes
+  them on the account page; the command says so, and to look there again.
 - An app that was signed in from such a browser, as the agent or as the
   person, has tokens of its own, not client credentials. Neither this
   command nor deleting a set on the account page ends them: on CSS 7.3.0
@@ -530,7 +541,8 @@ sign-in and checking the profile.
   changed it: to their own server, which would then receive the account
   password, or so that the login fails. The command therefore says to
   enter the password only if the address shown is the person's own Solid
-  server; otherwise the person deletes the credentials on the account page.
+  server, also at its end, where it sends the person to that login on the
+  other machines; otherwise the person deletes the credentials on the account page.
 - A set made after the owner tool last looked at the account's sets, by a
   command running on another machine at the same time, stays.
 - A subscription to notifications, where the Solid server offers them,

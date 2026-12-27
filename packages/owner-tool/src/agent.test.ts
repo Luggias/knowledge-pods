@@ -228,6 +228,13 @@ _:p a solid:InsertDeletePatch; solid:${verb} { <${accounts.reader.webId}> <${kpN
     expect(
       await nameDefaultAgent(reader.fetch, accounts.reader.webId, agent),
     ).toEqual({ status: "other-default", agent: other });
+    // Not an agent's address (specification 1.3, "Addresses"): never
+    // taken out of the profile, also when it is listed.
+    expect(
+      await nameDefaultAgent(reader.fetch, accounts.reader.webId, agent, {
+        replace: [other],
+      }),
+    ).toEqual({ status: "other-default", agent: other });
   } finally {
     await (await patch("deletes")).body?.cancel();
   }

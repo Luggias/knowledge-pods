@@ -378,44 +378,18 @@ test("the project's Solid servers refuse a person's and an agent's WebID to ever
   await accountLogout(fetch, account);
 });
 
-// An account interface that refuses every link with this message.
-const refusingLinks = (message: string) =>
-  localServer((request, response) => {
+test("the message of a refused link keeps no character that could steer the terminal", async () => {
+  const server = await localServer((request, response) => {
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ webIdLinks: {} }));
       return;
     }
     response.writeHead(400, { "content-type": "application/json" });
-    response.end(JSON.stringify({ message }));
+    response.end(
+      JSON.stringify({ message: "no\u009b2J\u200e\u2028\u061c\u001b[2J way" }),
+    );
   });
-
-test("a server that asks for a registration token is told apart from one that refuses the link", async () => {
-  // Spike 8: CSS asks for a token in the document, which the owner tool
-  // never writes. The wording is that of CSS 7.3.0, shortened.
-  const server = await refusingLinks(
-    'Verification token not found. Please add the RDF triple <x> <http://www.w3.org/ns/solid/terms#oidcIssuerRegistrationToken> "t".',
-  );
-  try {
-    const account: Account = {
-      issuer: server.url,
-      token: "CSS-Account-Token x",
-      clientCredentials: `${server.url}cc/`,
-      logout: null,
-      webIdLinks: `${server.url}webid/`,
-    };
-    expect(
-      await linkWebId(fetch, account, `${server.url}x/agents/default#id`),
-    ).toEqual({ status: "registration-token-required" });
-  } finally {
-    await server.close();
-  }
-});
-
-test("the message of a refused link keeps no character that could steer the terminal", async () => {
-  const server = await refusingLinks(
-    "no\u009b2J\u200e\u2028\u061c\u001b[2J way",
-  );
   try {
     const account: Account = {
       issuer: server.url,

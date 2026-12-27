@@ -554,7 +554,9 @@ async function addDefaultAgent(
     if (folder.status === 404)
       throw new CommandError(
         "pod-not-set-up",
-        "No /knowledge-pods/ in this Pod. Run `kp init`.",
+        replace
+          ? `The credentials are deleted, but there is no /knowledge-pods/ in the Pod of the start value pod, so no new ones were created. Check that start value (${kp}); if it is right, run \`kp init\`. Then run the command again.`
+          : "No /knowledge-pods/ in this Pod. Run `kp init`.",
       );
     if (folder.status !== 200)
       throw new CommandError(
@@ -676,21 +678,32 @@ async function deleteEveryCredential(
   // Said before the password is asked, while the person can still stop.
   for (const other of agents.slice(1))
     deps.err(
-      `Your profile names another default agent, ${printable(other)}; its credentials in this account are deleted as well.${
+      `Your profile names another default agent, ${printable(other)}; its credentials in this account will be deleted as well.${
         wrong === undefined && issuerFits
-          ? ` Your profile will name ${agent} instead; anyone who shares with you and has confirmed the other agent has to confirm this one.`
+          ? ` Once the new credentials are made, your profile will name ${agent} instead; anyone who shares with you and has confirmed the other agent has to confirm this one.`
           : ""
       }`,
     );
   if (wrong !== undefined)
     deps.err(
-      `Your profile names ${printable(wrong)} as your default agent, which is no agent's address. The credentials of your agent are deleted on every machine all the same, but no new ones are created until you take it out of the profile.`,
+      `Your profile names ${printable(wrong)} as your default agent, which is no agent's address. The credentials of your agent will be deleted on every machine all the same, but no new ones are created until you take it out of the profile.`,
     );
   if (!issuerFits)
     deps.err(
-      `Your profile cannot be read or does not name the issuer of your sign-in on this machine (${issuerOrigin(issuer)}) as its only one. The credentials of your agent are deleted on every machine all the same, but no new ones are created until solid:oidcIssuer in your profile is right.`,
+      `Your profile cannot be read or does not name the issuer of your sign-in on this machine (${issuerOrigin(issuer)}) as its only one. The credentials of your agent will be deleted on every machine all the same, but no new ones are created until solid:oidcIssuer in your profile is right.`,
     );
-  const account = await accounts.get(issuer);
+  let account: Account;
+  try {
+    account = await accounts.get(issuer);
+  } catch (error) {
+    if (!(error instanceof CommandError)) throw error;
+    throw new CommandError(
+      error.code,
+      `Nothing was deleted; the credentials of your agent still sign in. ${error.message}`,
+      error.exit,
+      error.extra,
+    );
+  }
   let count = 0;
   let failure: AccountFailure | null = null;
   for (const webId of agents) {
@@ -701,7 +714,7 @@ async function deleteEveryCredential(
     else
       deps.err(
         found === 0
-          ? `This account holds no credentials of ${printable(webId)} (an earlier run may have deleted them); any made in another account still sign in.`
+          ? `This account holds no credentials of ${printable(webId)} (an earlier run may have deleted them); any made in another account would still sign in.`
           : `Deleted ${found} ${found === 1 ? "set" : "sets"} of credentials of ${printable(webId)}, of every machine; a sign-in made with them before ends within ten minutes.`,
       );
   }
@@ -717,14 +730,18 @@ async function deleteEveryCredential(
   );
   // The account page of CSS lists the sets by their ids alone.
   deps.err(
-    `On that page your sign-ins start with knowledge-pods-owner-; this machine's is ${printable(signIn.id)}. If you cannot tell which one is the lost machine's, delete all of them and run kp owner login again on each machine you keep.`,
+    `This machine's sign-in on that page is ${printable(signIn.id)}. The page shows names only, and a name proves nothing: whoever makes a set chooses it. If you cannot tell which sets the lost machine had, delete all of them, then run kp owner login and kp agent add --default again on each machine you keep, this one too.`,
+  );
+  // `kp owner login` goes to the issuer the profile names by then.
+  deps.err(
+    `Whenever kp owner login asks for your password, enter it only if the address shown is ${issuerOrigin(issuer)}: whoever has the lost machine may change your profile to name a server of their own.`,
   );
   // ADR-0085: refused by the servers this project starts, by others not.
   deps.err(
     "Whoever used your own sign-in may also have made credentials for you or your agent in another account of this server. Your account page does not show them, and nothing you delete ends them. If you suspect that, ask whoever runs the server to remove your WebID and your agent's from every other account.",
   );
   deps.err(
-    "A browser there that is still signed in to your account can create new credentials. Look at your account page again later, and run this command again if a set you do not know appears. An app signed in from that browser keeps its access until that sign-in expires; this command cannot end it.",
+    "A browser there that is still signed in to your account can create new credentials, add an email and password of its own to your account, and enter another owner of your Pod. On your account page, delete every login you do not know, and in the settings of your Pod every owner you do not know. Look again later, and run this command again if a set you do not know appears. An app signed in from that browser keeps its access until that sign-in expires; this command cannot end it.",
   );
   deps.err(
     "Then, on each other machine you still use, run kp agent add --default.",

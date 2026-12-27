@@ -49,7 +49,7 @@ Chosen option: "Option 1", because it is the only one that prevents the
 credentials instead of looking for them afterwards, and it costs our
 servers nothing they use.
 
-- Every Solid server this project starts loads
+- Every Solid server this project starts, the spikes excepted, loads
   `test/own-webids-only.json` next to its configuration: the automated
   tests, `pnpm run solid` and the stand. It sets
   `blockedWebIdPatterns` of the server's ownership check to a pattern
@@ -69,7 +69,7 @@ Replaced rule of ADR-0008 (amended), in "Decision outcome":
 
 now: every agent WebID has its own client credentials. Deleting them
 ends that agent's access if no other account of the server has linked
-the agent's WebID. The servers we start allow no such link.
+the agent's WebID. The servers we start refuse such a link.
 
 Replaced consequence of ADR-0031 (amended), in "Consequences":
 
@@ -86,7 +86,9 @@ Every other rule of ADR-0008 and ADR-0031 stays.
 ### Consequences
 
 - Good: on the servers we start, deleting the credentials in the
-  person's account leaves none for their WebIDs elsewhere.
+  person's account leaves none for their WebIDs in another account. This
+  closes one way to keep the access of a lost machine; the others are in
+  specification 1.3, Limits.
 - Good: nothing changes for a person or an agent whose WebID lies in the
   account's own Pod, which is how the owner tool creates agents
   (specification 1.3).
@@ -103,14 +105,19 @@ Every other rule of ADR-0008 and ADR-0031 stays.
   for a registration token (spike 8, 2026-11-26), which a server with
   this setting does not.
 - The setting refuses new links. One made before stays.
+- CSS 7.3.0 takes a spelling with `..` or `%2e` that begins in the
+  account's own Pod for the account's own (`<base>mine/../yours/card#me`)
+  and links it. To its ACLs that is a different WebID, so it opens
+  nothing unless someone with the person's sign-in enters that spelling
+  in an ACL. Such an entry is a stranger's, although it looks like the
+  person's own.
+- Someone at a browser that is still signed in to the person's own
+  account needs no link: they can add a login of their own to the
+  account, or enter another owner of the Pod (specification 1.3,
+  Limits).
 - What was changed in the Pod with the person's sign-in stays until the
   person undoes it, on every server (specification 1.3, Limits): an ACL
   that names another WebID, or another issuer in the profile.
-
-### Not verified
-
-- That removing the link ends the credentials is read from the code of
-  CSS 7.3.0, which looks for the link at every sign-in (#70).
 
 ## Pros and cons of the options
 
@@ -160,5 +167,6 @@ Every other rule of ADR-0008 and ADR-0031 stays.
   the agent and as the person, and as the person also its ACL. With the
   setting no token was named and the link was refused, on the test
   server and on the configurations of `pnpm run solid` and of the stand;
-  without it, `file.json` named a token.
+  without it, `file.json` named a token. Removing a link ended the
+  credentials made with it at the next sign-in.
 - Spike 8 (`spikes/css/spike8.mjs`): the same for an agent's WebID
