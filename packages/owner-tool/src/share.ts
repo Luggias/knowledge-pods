@@ -834,10 +834,11 @@ export async function changeDirectory(
 }
 
 /**
- * Adds the topic to one agent's grant directory and writes the
- * directory's ACL where it is missing: a run that stopped between the two
- * leaves a directory that names the topic and that only the owner reads.
- * Internal.
+ * Enters the topic in one agent's grant directory. One that names it
+ * already gets its ACL where that is missing: a run that stopped between
+ * the two writes leaves it readable by the owner only. A directory that
+ * goes meanwhile is entered anew, so that the caller goes on to the step
+ * that notices a removal on another device. Internal.
  */
 export async function enterInDirectory(
   fetchFn: typeof fetch,
@@ -845,15 +846,22 @@ export async function enterInDirectory(
   agent: string,
   person: string,
 ): Promise<ShareStop | null> {
-  const stop = await changeDirectory(fetchFn, target, agent, person, true);
-  if (stop !== null) return stop;
-  const acl = await putMissingDirectoryAcl(fetchFn, {
-    kp: target.kp,
-    owner: target.owner,
-    agent,
-    person,
-  });
-  return acl.status === "there" ? null : stopped("grant-directory", acl);
+  const now = await readGrantDirectory(fetchFn, target.kp, agent);
+  if (
+    now.status === "ok" &&
+    now.containers.includes(topicFolder(target.kp, target.topic))
+  ) {
+    const acl = await putMissingDirectoryAcl(fetchFn, {
+      kp: target.kp,
+      owner: target.owner,
+      agent,
+      person,
+    });
+    if (acl.status === "there") return null;
+    if (acl.status !== "changed-elsewhere")
+      return stopped("grant-directory", acl);
+  }
+  return changeDirectory(fetchFn, target, agent, person, true);
 }
 
 // ----------------------------------------------------------------- items

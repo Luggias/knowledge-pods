@@ -508,6 +508,34 @@ test.each([
   },
 );
 
+test("a contact removed on another device while a missing directory ACL is written reads nothing after", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put(".ttl.acl")()),
+    target(kp),
+  );
+  let removed = "";
+  const racing: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (removed === "" && url.endsWith(".ttl.acl")) {
+      removed = "under way";
+      removed = (await shareRemove(sessions.owner.fetch, target(kp))).status;
+    }
+    return sessions.owner.fetch(input, init);
+  };
+
+  expect(await shareAdd(racing, target(kp))).toMatchObject({
+    status: "stopped",
+    reason: "review-changed",
+  });
+  expect(removed).toBe("removed");
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+  expect(
+    await readGrantDirectory(sessions.owner.fetch, kp, agents.reader.webId),
+  ).toEqual({ status: "none" });
+});
+
 test("a grant directory's ACL that is there, edited by hand, is left as it is", async () => {
   const kp = await appFolder();
   await shareAdd(
