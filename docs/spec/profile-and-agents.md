@@ -523,7 +523,7 @@ sign-in and checking the profile.
   7.3.0, compare spike 8). The command does not see them, and they stay
   in effect, since the agent keeps its address.
   **Open point:** the remedy for that case, for example a new address for
-  the agent (#162).
+  the agent (#305).
 - The command needs the person's sign-in on this machine to know the
   account's server. If the person has none, `kp owner login` makes one, but
   at the issuer the profile names. Whoever holds a lost machine may have
