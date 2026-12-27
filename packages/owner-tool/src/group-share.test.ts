@@ -1736,15 +1736,10 @@ test.each([
   },
 );
 
-test("a run hands no grant directory to someone else a group document edited by hand names", async () => {
-  const kp = await appFolder();
-  await shareAddGroup(sessions.owner.fetch, team(kp));
-  const directory = await grantDirectoryUrl(kp, amelia.agent);
-  const acl = async () =>
-    (await sessions.owner.fetch(`${directory}.acl`)).text();
-  const before = await acl();
-  expect(before).toContain("reader/profile/card#me");
-  const carol = "https://carol.example/profile/card#me";
+// A valid team.ttl edited by hand: Amelia's agent said to act for Carol,
+// a member no block names yet.
+const carol = "https://carol.example/profile/card#me";
+async function tieToCarol(kp: string) {
   const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
     method: "PUT",
     headers: { "content-type": "text/turtle" },
@@ -1755,9 +1750,53 @@ test("a run hands no grant directory to someone else a group document edited by 
   });
   await put.body?.cancel();
   expect(put.ok).toBe(true);
+}
+
+test.each([
+  ["with its ACL", false, true, "amelia"],
+  ["whose ACL is missing", true, true, "amelia"],
+  ["whose ACL is missing, without a contact grant", true, false, null],
+] as const)(
+  "a run hands a grant directory %s to nobody whom only a group document edited by hand names",
+  async (_, missing, contactGrant, reader) => {
+    const kp = await appFolder();
+    if (contactGrant)
+      expect(
+        await shareAdd(sessions.owner.fetch, {
+          kp,
+          owner,
+          topic: "food",
+          contact: { person: amelia.person, agents: [amelia.agent] },
+        }),
+      ).toMatchObject({ status: "shared" });
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const directory = `${await grantDirectoryUrl(kp, amelia.agent)}.acl`;
+    if (missing) {
+      const gone = await sessions.owner.fetch(directory, { method: "DELETE" });
+      await gone.body?.cancel();
+    }
+    await tieToCarol(kp);
+
+    await sync(kp);
+    const acl = await sessions.owner.fetch(directory);
+    const text = await acl.text();
+    expect(acl.status).toBe(reader === null ? 404 : 200);
+    expect(text).not.toContain("carol.example");
+    if (reader !== null) expect(text).toContain("reader/profile/card#me");
+  },
+);
+
+test("a group grant any run completes hands no grant directory to someone the block does not name", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(
+    stoppingAt(sessions.owner.fetch, nth("PUT", ".ttl.acl")()),
+    team(kp),
+  );
+  await tieToCarol(kp);
 
   await sync(kp);
-  expect(await acl()).toBe(before);
+  const directory = await grantDirectoryUrl(kp, amelia.agent);
+  expect(await status(sessions.owner, `${directory}.acl`)).toBe(404);
 });
 
 const aclStatus = async (kp: string, agent: string) =>

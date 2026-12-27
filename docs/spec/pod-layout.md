@@ -423,9 +423,14 @@ Its ACL, `<name>.ttl.acl`:
   the owner-only ACL of `<kp>`, unless a hand edit gave `grants/` an
   ACL of its own, which then applies. A run stopped between the two
   writes leaves the reader without its directory. The ACL is therefore
-  written where it is missing whenever a grant is completed, and on every
-  run for each agent that a grant `granted`, of a contact or of a valid
-  group, lets read a topic.
+  written where it is missing when a grant of a contact or of a valid
+  group is completed, and on every run for each agent that such a grant,
+  `granted`, lets read a topic. An agent that a hand edit ties to the
+  owner is passed over. **Assumption** (agent, to confirm): a run goes
+  through the contact grants first, so that a missing ACL gets the person
+  the contact grant names; for the agents of a group it then enters
+  nothing while the topic's group block does not name the person the
+  group document ties the agent to.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
   directory is written again.

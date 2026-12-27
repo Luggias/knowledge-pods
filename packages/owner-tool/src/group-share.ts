@@ -354,6 +354,13 @@ async function directories(
   return first;
 }
 
+// The agents of a block whose person it names too: what a run enters
+// without asking. A group document edited by hand can tie an agent to
+// someone whose addition the owner has not confirmed (ADR-0042); they get
+// no grant directory to read.
+const withTheirPerson = (block: string[], actsFor: Record<string, string>) =>
+  block.filter((a) => block.includes(actsFor[a] ?? ""));
+
 // Agents that read the topic through another block than the group's.
 const readingElsewhere = (acl: AclState, seeAlso: string) =>
   new Set([
@@ -2383,29 +2390,12 @@ export async function compareGroups(
     }
   }
 
-  // (8) The grant directories in line with the ACLs: the agents of the
-  // blocks of the grants `granted` list the topic; an agent of a group
-  // member or a contact that no block of the topic names does not.
-  for (const g of record.groupGrants.filter((g) => g.state === "granted")) {
-    const doc = docOf(g.group);
-    if (doc === null) continue;
-    const target = { ...where, topic: g.topic };
-    const acl = await aclOf(fetchFn, target);
-    if ("status" in acl) continue;
-    const block = blockOf(acl, kp, g.group);
-    if (block === undefined) continue;
-    const stop = await directories(
-      fetchFn,
-      target,
-      block.agents,
-      doc.actsFor,
-      true,
-    );
-    if (stop !== null)
-      done.stops.push({ topic: g.topic, group: g.group, stop });
-  }
-  // The agents of each contact grant `granted` that the ACL grants list
-  // the topic (specification 1.2, invariant 6).
+  // (8) The grant directories in line with the ACLs (specification 1.2,
+  // invariant 6): the agents of each contact grant `granted` that the ACL
+  // grants list the topic, first, since that grant names the person the
+  // owner confirmed; then the agents of the blocks of the group grants
+  // `granted`; an agent of a group member or a contact that no block of
+  // the topic names does not.
   for (const g of record.grants.filter((g) => g.state === "granted")) {
     const target = { ...where, topic: g.topic };
     const acl = await aclOf(fetchFn, target);
@@ -2419,6 +2409,24 @@ export async function compareGroups(
       true,
     );
     if (stop !== null) done.stops.push({ topic: g.topic, stop });
+  }
+  for (const g of record.groupGrants.filter((g) => g.state === "granted")) {
+    const doc = docOf(g.group);
+    if (doc === null) continue;
+    const target = { ...where, topic: g.topic };
+    const acl = await aclOf(fetchFn, target);
+    if ("status" in acl) continue;
+    const block = blockOf(acl, kp, g.group);
+    if (block === undefined) continue;
+    const stop = await directories(
+      fetchFn,
+      target,
+      withTheirPerson(block.agents, doc.actsFor),
+      doc.actsFor,
+      true,
+    );
+    if (stop !== null)
+      done.stops.push({ topic: g.topic, group: g.group, stop });
   }
   const actsFor = await principals(fetchFn, kp, null);
   for (const g of record.grants)
@@ -2470,7 +2478,13 @@ async function completeGroupGrant(
   const block = blockOf(acl, kp, group)?.agents ?? [];
   const doc = await readGroup(fetchFn, kp, group);
   const actsFor = doc.status === "ok" ? doc.group.actsFor : {};
-  const dirs = await directories(fetchFn, target, block, actsFor, true);
+  const dirs = await directories(
+    fetchFn,
+    target,
+    withTheirPerson(block, actsFor),
+    actsFor,
+    true,
+  );
   if (dirs !== null) return dirs;
   const entry = await writeEntry(fetchFn, target);
   if (entry !== null) return entry;
