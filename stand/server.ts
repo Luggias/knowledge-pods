@@ -15,6 +15,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   dataFolder,
   readServer,
@@ -165,6 +166,8 @@ const server = spawn(
     entry,
     "-c",
     "@css:config/https-file-cli.json",
+    // An account links only WebIDs in its own Pods (ADR-0085).
+    fileURLToPath(new URL("../test/own-webids-only.json", import.meta.url)),
     "-f",
     dataFolder,
     "-p",
