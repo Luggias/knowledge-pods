@@ -95,6 +95,8 @@ interface Stage {
       inPerson?: true;
       /** A change is under way: a topic listed may still be closed. */
       half?: true;
+      /** Another run opened a topic that was closed, without a yes. */
+      gained?: boolean;
     },
   ) => Promise<void>;
 }
@@ -140,7 +142,7 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
   };
 
   const ask: Stage["ask"] = async (state, may, topics, how = {}) => {
-    const { inPerson, half } = how;
+    const { inPerson, half, gained } = how;
     await walk(folder);
     expect(Object.keys(may).sort()).toEqual([...items.keys()].sort());
     // Also where an item could lie and never did.
@@ -246,6 +248,7 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     // One row for everything else: the containers, whose listing names
     // their items, and the owner's documents.
     const before = violations.length;
+    if (gained) violation("another run gives access without a yes");
     const mayList = topics.map((t) => `${folder}memory/${t}/`);
     // The agent's document is public (specification 1.3).
     const open = `${folder}agents/default`;
@@ -294,6 +297,21 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     // each group is called what its identifier says.
     const shared = await readSharedTopicsList(owner.self.fetch, folder);
     if (shared.status !== "ok") throw new Error(shared.status);
+    // First from what opened, whatever the ACLs say.
+    for (const asking of reading)
+      for (const address of opens(asking)) {
+        const topic = address.slice(`${folder}memory/`.length, -1);
+        if (!address.endsWith("/") || !isTopicIdentifier(topic)) continue;
+        const entry = shared.entries.find((e) => e.topic === topic);
+        if (
+          entry === undefined ||
+          (entry.individual === 0 && entry.groups.length === 0)
+        )
+          violation(
+            `${asking} reads ${topic}, not on the list of shared topics`,
+          );
+      }
+    // Then each reader the ACLs name.
     for (const container of containers) {
       const topic = container.split("/").at(-2) ?? "";
       if (!isTopicIdentifier(topic)) continue;
@@ -310,7 +328,10 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
       for (const block of text.split(/^(?=<#)/m)) {
         const [, name = "", agents = ""] =
           /^<#([a-z0-9-]+)>[^;]*;\s*acl:agent ([^;]*);/.exec(block) ?? [];
+        // A block written in another way must not pass unread.
+        expect(name !== "" || !/acl:agent|foaf:/.test(block), block).toBe(true);
         const who = agents.match(/<[^>]+>/g) ?? [];
+        expect(name, block).toMatch(/^$|^owner$|^agents$|^individual$|^group-/);
         if (name === "individual") alone.push(...who);
         if (!name.startsWith("group-")) continue;
         for (const member of who) inGroups.add(member);
@@ -742,12 +763,12 @@ const stopped = (
           const before = await readable(topic);
           const { with: answer } = owner.answers;
           delete owner.answers.with;
-          await owner.kp("sync");
+          // 2 names what waits for a yes, 3 what is not in effect yet.
+          expect([0, 2, 3]).toContain((await owner.kp("sync")).exit);
           owner.answers.with = answer;
           const after = `${change} stopped half way, then another run`;
-          if (!before && (await readable(topic)))
-            violations.push(`${after}: gives access without a yes`);
-          await ask(after, ...steps.half(topic), { half: true });
+          const gained = !before && (await readable(topic));
+          await ask(after, ...steps.half(topic), { half: true, gained });
         }
         // Any run completes a stopped removal or rename (ADR-0042); what
         // gives access is run again, since another run may need the
