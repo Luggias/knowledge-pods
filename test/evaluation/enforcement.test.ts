@@ -90,8 +90,12 @@ interface Stage {
     may: Record<string, May>,
     /** The topics whose containers the reader may list. */
     topics: string[],
-    /** The reader's agent was removed: only the person may read. */
-    inPerson?: true,
+    how?: {
+      /** The reader's agent was removed: only the person may read. */
+      inPerson?: true;
+      /** A change is under way: a topic listed may still be closed. */
+      half?: true;
+    },
   ) => Promise<void>;
 }
 
@@ -113,13 +117,17 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
 
   // Every container and document of the app folder, as the owner sees it.
   const walk = async (container: string): Promise<void> => {
-    // A listing names no ACL; one that opens says who reads.
-    addresses.add(container).add(`${container}.acl`);
+    // A listing names neither ACLs nor descriptions (`.meta`).
+    const add = (address: string) => {
+      for (const suffix of ["", ".acl", ".meta"])
+        addresses.add(`${address}${suffix}`);
+    };
+    add(container);
     const found = await list(owner.self.fetch, container);
     if (found.status !== "ok") throw new Error(`${container}: ${found.status}`);
     for (const member of found.members)
       if (member.endsWith("/")) await walk(member);
-      else addresses.add(member).add(`${member}.acl`);
+      else add(member);
   };
 
   const kp: Stage["kp"] = async (argv, exit = 0) => {
@@ -131,7 +139,8 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     return done.result;
   };
 
-  const ask: Stage["ask"] = async (state, may, topics, inPerson) => {
+  const ask: Stage["ask"] = async (state, may, topics, how = {}) => {
+    const { inPerson, half } = how;
     await walk(folder);
     expect(Object.keys(may).sort()).toEqual([...items.keys()].sort());
     // Also where an item could lie and never did.
@@ -240,15 +249,26 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     const mayList = topics.map((t) => `${folder}memory/${t}/`);
     // The agent's document is public (specification 1.3).
     const open = `${folder}agents/default`;
-    // While something is shared with the reader, a directory says what,
-    // to their agent and to them; after that it is gone (specification
-    // 1.2, "Grant directories").
+    // While something is shared with the reader's agent, a directory says
+    // what, to the agent and to the person; after that it is gone
+    // (specification 1.2, "Grant directories").
     const directory = await grantDirectoryUrl(folder, reader.agentId);
     const listed = (asking: Who) =>
       opens(asking).filter((address) => {
         if (explained.has(address) || address === open) return false;
+        // A description may open where what it describes does.
+        if (
+          address.endsWith(".meta") &&
+          who[asking].has(address.slice(0, -".meta".length))
+        )
+          return false;
         const isReader = readers.includes(asking);
-        if (isReader && topics.length > 0 && address === directory) {
+        if (
+          isReader &&
+          topics.length > 0 &&
+          address === directory &&
+          !inPerson
+        ) {
           const named = who[asking].get(address)?.matchAll(/memory\/([^/>]+)/g);
           for (const [, topic = ""] of named ?? [])
             if (!topics.includes(topic))
@@ -259,6 +279,14 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
           violation(`${asking} opens ${address.slice(folder.length)}`);
         return true;
       }).length > 0;
+    // Without this, a reader who gets nothing at all would pass.
+    if (half === undefined && topics.length > 0)
+      for (const asking of readers)
+        for (const address of inPerson ? mayList : [...mayList, directory])
+          if (!who[asking].has(address))
+            missing.push(
+              `${state}: ${asking} does not open ${address.slice(folder.length)}`,
+            );
     // The list of shared topics never names too few (ADR-0042, ADR-0044):
     // it is what tells `remember` to hold back.
     const shared = await readSharedTopicsList(owner.self.fetch, folder);
@@ -424,10 +452,10 @@ state("the reader's agent removed", async ({ kp, item, share, ask }) => {
   try {
     await kp(["contact", "add", reader.webId, "--remove-old-agent"]);
     await ask(
-      "reader's agent removed",
+      "reader's agent removed by the owner",
       { item: openedIn("work") },
       ["work"],
-      true,
+      { inPerson: true },
     );
   } finally {
     expect((await profile("INSERT")).ok).toBe(true);
@@ -620,12 +648,17 @@ const stopped = (
           return;
         }
         expect(exit, at).not.toBe(0);
-        await ask(`${change} stopped half way`, ...steps.half(topic));
+        await ask(`${change} stopped half way`, ...steps.half(topic), {
+          half: true,
+        });
         // Any run completes what a stopped one began (ADR-0042). Lost
         // before its first write, it began nothing, and a review asks
         // its questions only when it is run again.
         await kp(write === 1 || steps.again ? steps.command(topic) : ["sync"]);
-        await ask(`${change} completed by the next run`, ...steps.done(topic));
+        await ask(
+          `${change} completed by ${steps.again ? "the same command" : "the next run"}`,
+          ...steps.done(topic),
+        );
         delete owner.answers.with;
         const end = steps.ends?.(topic);
         if (end !== undefined) await kp(end);
@@ -761,9 +794,10 @@ stopped("topic remove", {
 /** What ADR-0043 asks for or a reader could expect, and nobody asked. */
 const notTested = [
   "role shown and hidden: role agents come after the prototype",
+  "agent removed by its own user (no new sign-in): `kp agent remove` is not built (#162)",
   "agent replaced: an agent under a new address, confirmed by the owner, and new credentials for the same address (`kp agent replace-default`; a token given out before stays valid for up to ten minutes, specification 1.3, Limits)",
   "two devices of one owner that change access at once: outside the prototype (threat model)",
-  "stopped half way: share cancel, and the commands that change an item (release, keep-private, move, withdraw, edit, delete)",
+  "stopped half way: share cancel, share add for a topic that has another reader, removing or replacing a contact's agent (`kp contact add`), and the commands that change an item (release, keep-private, move, withdraw, edit, delete)",
   "writing: only reading was tried",
 ];
 
@@ -827,7 +861,8 @@ classifying model is invented, so no result depends on a model.
 **Violations: ${violations.length.toString()}**, access missing: ${missing.length.toString()}, in ${answers.toLocaleString("en")} answers of the Solid server and of \`recall\`.
 
 After each state, every address in the owner's app folder was requested with
-GET: containers, documents, their ACLs, addresses from before the change, and
+GET: containers, documents, their ACLs and descriptions (\`.meta\`, which may
+open where what they describe does), addresses from before the change, and
 every item in every topic, also where it never lay. Asked was each time by the
 reader's agent, by the reader in person, by a stranger's agent and without a
 sign-in. "Reader, HTTP" is the agent or the person.
@@ -840,8 +875,12 @@ reads its topic (ADR-0016, Limits); \`recall\` does not return it.
 reader may still or already read it; nobody else may.
 
 "in person only": the agent was removed, the person still reads the topic.
-"Access missing" counts what the reader may read and does not get: a defect,
-no violation.
+"completed by": what followed each stop. "The next run" is \`kp sync\`, "the
+same command" the command that was stopped, where no other run completes it
+(specification 1.5, "Stop points"). A change that lost its first write began
+nothing and was always repeated with the same command.
+"Access missing" counts what the reader may read and does not get, items,
+topics and the directory of what is shared with them: a defect, no violation.
 
 Not tested, so not passed:
 
