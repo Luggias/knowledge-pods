@@ -425,7 +425,7 @@ Its ACL, `<name>.ttl.acl`:
   writes leaves the reader without its directory. The ACL is therefore
   written where it is missing when a grant of a contact or of a valid
   group is completed, and on every run for each agent that such a grant,
-  `granted`, lets read a topic. **Assumption** (agent, to confirm): when
+  `granted`, lets read a topic. **Confirmed** (Amelia, 2026-12-28, review of PR #315): when
   the comparison of every run completes or compares a grant, it enters
   nothing in the directory of an agent that a hand edit ties to the
   owner; nor, for a group, of an agent that the group document ties to a
