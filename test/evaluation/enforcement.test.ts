@@ -558,6 +558,66 @@ state("without a topic", async ({ item, share, ask }) => {
   await ask("without a topic", { item: nothing }, ["work"]);
 });
 
+state("given a topic later", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const id = await item("item", { topic: null, sensitivity: "low" });
+  await kp(["item", "assign-topic", id, "work"]);
+  await ask("given the reader's topic", { item: nothing }, ["work"]);
+  await kp(["item", "release", id]);
+  await ask("given a topic and released", { item: readIn("work") }, ["work"]);
+});
+
+state("promoted into the reader's topic", async ({ kp, item, share, ask }) => {
+  await share("work");
+  const harmless = await item("harmless item", plain("food"));
+  const secret = await item("sensitive item", sensitive("food"));
+  for (const id of [harmless, secret]) await kp(["promote", id, "work"]);
+  await ask(
+    "promoted into the reader's topic",
+    { "harmless item": readIn("work"), "sensitive item": nothing },
+    ["work"],
+  );
+});
+
+state("read alone and through a group", async ({ kp, item, share, ask }) => {
+  await kp(["group", "add", "team", "--name", "Team"]);
+  await kp(["group", "member", "add", "team", "reader", "--every-role"]);
+  await share("work");
+  await kp(["share", "add", "work", "--group", "team"]);
+  await item("item", plain("work"));
+  await ask("read alone and through a group", { item: readIn("work") }, [
+    "work",
+  ]);
+  await kp(["share", "remove", "work", "--contact", "reader"]);
+  await ask("then through the group only", { item: readIn("work") }, ["work"]);
+  await kp(["share", "remove", "work", "--group", "team"]);
+  await ask("then not at all", { item: nothing }, []);
+});
+
+state(
+  "another contact reads another topic",
+  async ({ kp, item, share, ask }) => {
+    const other = await person(base, "member");
+    try {
+      await kp([
+        ...["contact", "add", other.webId, "--handle", "other", "--no-pod"],
+        ...["--confirm-default-agent", other.agentId],
+      ]);
+      await share("work");
+      await kp(["share", "add", "food", "--contact", "other", "--every-role"]);
+      await item("item", plain("work"));
+      await item("item of the other contact", plain("food"));
+      await ask(
+        "another contact reads another topic",
+        { item: readIn("work"), "item of the other contact": nothing },
+        ["work"],
+      );
+    } finally {
+      await other.close();
+    }
+  },
+);
+
 state(
   "a review before the first reader not finished, then cancelled",
   async ({ kp, item, ask }) => {

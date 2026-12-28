@@ -5,7 +5,7 @@ Written by `KP_RESULTS=1` with `test/evaluation/enforcement.test.ts`
 Solid server (Community Solid Server 7.3.0). The owner acts with `kp`, the
 classifying model is invented, so no result depends on a model.
 
-**Violations: 0**, access missing: 0, in 72,366 answers of the Solid server and of `recall`.
+**Violations: 0**, access missing: 0, in 75,133 answers of the Solid server and of `recall`.
 
 After each state, every address in the owner's app folder was requested with
 GET: containers, documents, their ACLs and descriptions (`.meta`, which may
@@ -63,6 +63,22 @@ sign-in. "Reader, HTTP" is the agent or the person.
 | replaced, new version waits                     | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
 | without a topic                                 | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
 | without a topic                                 | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| given the reader's topic                        | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| given the reader's topic                        | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| given a topic and released                      | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| given a topic and released                      | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| promoted into the reader's topic                | harmless item             | yes                     | 1     | read        | read         | no             | no               | 0          |
+| promoted into the reader's topic                | sensitive item            | no                      | 1     | no          | no           | no             | no               | 0          |
+| promoted into the reader's topic                | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| read alone and through a group                  | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| read alone and through a group                  | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| then through the group only                     | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| then through the group only                     | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
+| then not at all                                 | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
+| then not at all                                 | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| another contact reads another topic             | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
+| another contact reads another topic             | item of the other contact | no                      | 1     | no          | no           | no             | no               | 0          |
+| another contact reads another topic             | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
 | review not finished                             | harmless item             | no                      | 1     | no          | no           | no             | no               | 0          |
 | review not finished                             | item released in it       | no                      | 1     | no          | no           | no             | no               | 0          |
 | review not finished                             | item not decided          | no                      | 1     | no          | no           | no             | no               | 0          |
