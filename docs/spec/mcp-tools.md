@@ -851,7 +851,8 @@ rather than asked and then kept waiting.
   rule", "keep private"]` for a procedural item in a topic without
   readers.
 - `description`: the item's line of `message`, without its key, then a
-  line `The note:`, then the fact, whole. If that is longer than 1980
+  line `The note:`, then the fact, whole, each of its lines after `> `,
+  so that a fact cannot pass for a line of the question. If that is longer than 1980
   characters, it holds as much of the fact as fits, ending with
   `… [<n> more characters are not shown]`, and starts with a warning: `WARNING: this note is not shown in full,
   its last <n> characters are missing below. "<release or adopt as
@@ -868,8 +869,9 @@ rather than asked and then kept waiting.
   2.1.357 cuts a title after about 50 characters, each line of
   `message` at the width of the terminal and `message` after a few
   lines, and shows a description whole up to 2000 characters, with no
-  way to read the rest (tested 2026-12-28). Limit: another client may
-  cut a description earlier, and then with or without a sign.
+  way to read the rest (tested 2026-12-28). **Assumption** (agent, for
+  Amelia to confirm): the two fields, the bound of 1980, the wording,
+  and that another client shows a description as long as this one does.
 
 | Answer | Effect |
 |---|---|
@@ -1554,7 +1556,7 @@ recall(query: "how do we merge", topics: ["work"])
   server reports what ADR-0024 and ADR-0039 ask it to report, in a
   `warnings` array of every result.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): the length bounds (8000 characters for `content`,
-  1000 for `query`, 200 for a title in the question).
+  1000 for `query`, 200 for a title in the question, a bound #308 took away).
 - **Assumption:** the wording of the descriptions and the question.
   To confirm by Lukas in the elicitation check (task 2.3, #26).
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid

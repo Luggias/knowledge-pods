@@ -129,6 +129,11 @@ class Unreachable extends Error {}
 // the rest (tested with 2.1.357, 2026-12-28); a little less, to be safe.
 const descriptionChars = 1980;
 
+// A fact inside a description: every line of it starts with a mark, so
+// that a fact cannot pass for a line of the question.
+const quoted = (text: string) =>
+  `> ${text.replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n> ")}`;
+
 /**
  * What a form shows of an item before the answer: who reads it and the
  * fact, whole where it fits (#308). A longer one starts with a warning
@@ -137,7 +142,7 @@ const descriptionChars = 1980;
  */
 function description(item: HeldItem, line: string, yes: string): string {
   const { content, identifier } = item;
-  const whole = `${line}\nThe note:\n${content}`;
+  const whole = `${line}\nThe note:\n${quoted(content)}`;
   if (whole.length <= descriptionChars) return whole;
   const before = (missing: number) =>
     [
@@ -154,11 +159,15 @@ function description(item: HeldItem, line: string, yes: string): string {
     descriptionChars -
     before(content.length).length -
     after(content.length).length;
-  let start = content.slice(0, Math.max(0, room));
+  let start = content.slice(0, Math.max(0, room - 2));
+  // The marks of the lines take room too.
+  for (let over; (over = quoted(start).length - room) > 0 && start !== "";)
+    start = start.slice(0, -Math.max(1, Math.ceil(over / 3)));
   // Not ending in half a character.
   if (/[\uD800-\uDBFF]$/.test(start)) start = start.slice(0, -1);
-  const missing = content.length - start.length;
-  return `${before(missing)}${start}${after(missing)}`;
+  // Counted as `kp item edit` counts: a character outside the BMP is one.
+  const missing = [...content.slice(start.length)].length;
+  return `${before(missing)}${quoted(start)}${after(missing)}`;
 }
 
 /** Asks about the held items and carries out the answers. */

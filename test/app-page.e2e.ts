@@ -76,8 +76,9 @@ const classification = {
   model: "scripted-classifier",
 };
 const lisbon = "We fly to Lisbon in May.";
-// Long, so that the Review must show more than a few lines (#308).
-const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}`;
+// Long, and with an end that Markdown would not show, so that the
+// Review must show more than a few lines and the text as stored (#308).
+const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}\n\n[^1]: The other from the owner.`;
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
 const rule = "Always name the sources of a recipe.";

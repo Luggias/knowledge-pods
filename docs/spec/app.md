@@ -250,9 +250,11 @@ seen (below).
   and "Continue sharing"; that runs `share add` for the two again,
   whose `decision-needed` answer names the items. Then waiting items by
   topic, then items without a topic. Each item is a card with its
-  whole text, however long (#308), its date and why it waits (the
-  rules it meets, as chips: "Always asks", "Sensitive", "N% sure",
-  "Agent unsure", "About someone else"; a rule the page does not know is shown by its name), its
+  whole text as it is stored, however long, not rendered as Markdown,
+  which leaves out some of it, such as a footnote nothing refers to
+  (#308), its date, "A rule for your agents" for a procedural item, and
+  why it waits (the rules it meets, as chips: "Always asks",
+  "Sensitive", "N% sure", "Agent unsure", "About someone else"; a rule the page does not know is shown by its name), its
   readers, and Include, Keep private and a menu (edit, move, delete
   for good). A topic's items can be decided at once, after a
   confirmation. An item without a topic gets one from the list of

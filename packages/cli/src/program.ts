@@ -1328,11 +1328,14 @@ async function askDecisions(
   for (const [n, i] of items.entries()) {
     // An answer that is none of the three is asked again; nothing is
     // released that was not answered.
+    // The fact on a line of its own, so that it cannot pass for the
+    // question, which is asked below it.
+    deps.err(`${i.identifier}:\n  ${shownItem(i)}`);
     let answer = "";
     while (!["r", "k", "a"].includes(answer))
       answer = (
         await deps.ask(
-          `${i.identifier} (${shownItem(i)}): [r]elease, [k]eep private, release [a]ll the rest? `,
+          `${i.identifier}: [r]elease, [k]eep private, release [a]ll the rest? `,
           false,
         )
       )
@@ -1854,11 +1857,12 @@ async function askMove(deps: Deps, q: MoveQuestion): Promise<Decision> {
     ...(q.readers === null ? [] : [`read by ${readersText(q.readers)}`]),
     ...(q.rule ? ["where it becomes a rule for your agents"] : []),
   ].join(", ");
+  deps.err(`${q.identifier}:\n  ${printableLine(q.content)}`);
   let answer = "";
   while (!["r", "k"].includes(answer))
     answer = (
       await deps.ask(
-        `Move ${q.identifier} (${printableLine(q.content)}) into ${printable(where)}: [r]elease or [k]eep private? `,
+        `Move ${q.identifier} into ${printable(where)}: [r]elease or [k]eep private? `,
         false,
       )
     )

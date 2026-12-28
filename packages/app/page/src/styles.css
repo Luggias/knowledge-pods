@@ -1411,6 +1411,7 @@ svg {
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .rmeta {
   display: flex;
@@ -1494,6 +1495,8 @@ svg {
   font-size: 13px;
 }
 .ralso li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding-left: 12px;
   border-left: 2px solid var(--edge);
 }

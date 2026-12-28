@@ -211,7 +211,7 @@ export function memoryCallsServer(giveUpMs = 60_000): MemoryCalls {
                           item1: {
                             type: "string",
                             enum: ["release", "keep private"],
-                            title: "Deploys run at 02:00.",
+                            title: `Deploys run at 02:00.\n\n${"Then we wait. ".repeat(200)}The end of the note.`,
                           },
                           item2: {
                             type: "string",

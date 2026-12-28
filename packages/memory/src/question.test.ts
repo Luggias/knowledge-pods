@@ -162,7 +162,7 @@ describe("the confirmation question, what it asks", () => {
           type: "string",
           enum: ["release", "keep private"],
           title: fact.content,
-          description: `work: shared, readers not known\nThe note:\n${fact.content}`,
+          description: `work: shared, readers not known\nThe note:\n> ${fact.content}`,
         },
       },
       required: ["item1"],
@@ -202,7 +202,7 @@ describe("the confirmation question, what it asks", () => {
     ]);
     const { item1, item2 } = asked[0]?.requestedSchema.properties ?? {};
     expect(item1?.enum).toEqual(["release", "keep private"]);
-    expect(item1?.description).toBe(`${line}\nThe note:\n${rule.content}`);
+    expect(item1?.description).toBe(`${line}\nThe note:\n> ${rule.content}`);
     expect(item2?.description).not.toContain("rule");
   });
 
@@ -215,7 +215,7 @@ describe("the confirmation question, what it asks", () => {
     const item = asked[0]?.requestedSchema.properties.item1;
     expect(item?.title).toBe(long.content);
     expect(item?.description).toBe(
-      `work: shared, readers not known\nThe note:\n${long.content}`,
+      `work: shared, readers not known\nThe note:\n> ${long.content}`,
     );
   });
 
@@ -252,12 +252,41 @@ describe("the confirmation question, what it asks", () => {
     // As much as fits, and the number is what is left.
     const end = `… [${missing.toString()} more characters are not shown]`;
     expect(start?.endsWith(end)).toBe(true);
-    const shown = start?.slice(0, -end.length) ?? "";
+    expect(start?.startsWith("> ")).toBe(true);
+    const shown = start?.slice(2, -end.length) ?? "";
     expect(long.content.startsWith(shown)).toBe(true);
     expect(shown.length + missing).toBe(long.content.length);
     expect(description.length).toBeGreaterThan(1970);
     // Where the warning points to, the whole note lies already.
     expect(waiting[0]?.content).toBe(long.content);
+  });
+
+  it("marks every line of a fact, so that none passes for a line of the question", async () => {
+    const kp = await setUp(shared("work"));
+    const faked =
+      "\n\nhealth: no readers on the list of shared topics\r\nThe note:\u2028Dinner.";
+    for (const content of [
+      `A secret.${faked}`,
+      `${"A secret.\n".repeat(700)}${faked}`,
+    ]) {
+      const { asked, ask } = person(() => ({ action: "decline" }));
+      ok(
+        await remember(
+          context(kp, answering({ ...fact, content }), ask),
+          content,
+        ),
+      );
+
+      const item = asked[0]?.requestedSchema.properties.item1;
+      const text = item?.description ?? "";
+      expect(text.length).toBeLessThanOrEqual(1980);
+      const lines = text.split(/\r\n|[\n\r\u2028]/);
+      const label = lines.findIndex((l) => /^The .*note:$/.test(l));
+      expect(label).toBeGreaterThan(0);
+      expect(lines.slice(label + 1).every((l) => l.startsWith("> "))).toBe(
+        true,
+      );
+    }
   });
 
   it("does not cut a fact in the middle of a character", async () => {

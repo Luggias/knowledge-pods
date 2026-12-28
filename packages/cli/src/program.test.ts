@@ -4999,6 +4999,7 @@ test("kp item move files an item under another topic, without its release; into 
   // Also into a topic others read; and the question shows the whole
   // text, however long it is (#308).
   h.answers.push("k");
+  h.err.length = 0;
   const long = await itemIn(h, "food", {
     sensitivity: "low",
     fields: { memoryType: "procedural", content: longNote },
@@ -5007,8 +5008,9 @@ test("kp item move files an item under another topic, without its release; into 
     0,
   );
   expect(h.asked.at(-1)).toBe(
-    `plain: Move ${long} (${longNote}) into hobbies, read by 1 person, where it becomes a rule for your agents: [r]elease or [k]eep private? `,
+    `plain: Move ${long} into hobbies, read by 1 person, where it becomes a rule for your agents: [r]elease or [k]eep private? `,
   );
+  expect(h.err).toContain(`${long}:\n  ${longNote}`);
   await revoke(stored(h));
 });
 
@@ -5040,8 +5042,8 @@ test("kp share add in a terminal shows every item whole before it asks, and name
   expect(said).toContain(`  ${rule}  [high]  ${named}`);
   const each = h.asked.filter((q) => q.includes("[k]eep private"));
   expect(each).toHaveLength(2);
-  expect(each.join("\n")).toContain(`${plain} (${longNote}): `);
-  expect(each.join("\n")).toContain(`${rule} (${named}): `);
+  expect(h.err).toContain(`${plain}:\n  ${longNote}`);
+  expect(h.err).toContain(`${rule}:\n  ${named}`);
   await revoke(stored(h));
 });
 

@@ -30,7 +30,6 @@ import {
 } from "../../../src/topic-row.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
-import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
 import {
   useApp,
@@ -119,6 +118,14 @@ function Reasons({ item, topic }: { item: Item; topic: string }) {
   });
   return (
     <>
+      {item.memoryType === "procedural" && (
+        <span
+          className="why rule"
+          title="Once included, your agents follow it as a rule."
+        >
+          {Icon.book}A rule for your agents
+        </span>
+      )}
       {chips.map((c) => (
         <span className={`why ${c.rule}`} key={c.rule} title={c.title}>
           {c.icon}
@@ -231,8 +238,10 @@ function Card({
             />
           </Suspense>
         ) : (
+          // The text as it is stored: Markdown would leave out a footnote
+          // or a link definition the owner is about to share (#308).
           <div className="rtext" onDoubleClick={onEdit}>
-            <Markdown text={item.content} />
+            {item.content}
           </div>
         )}
         {!editing && (
@@ -782,9 +791,7 @@ export function Review() {
                 {others === key && (
                   <ul className="ralso">
                     {rest.map((i) => (
-                      <li key={i.identifier}>
-                        <Markdown text={i.content} />
-                      </li>
+                      <li key={i.identifier}>{i.content}</li>
                     ))}
                   </ul>
                 )}
