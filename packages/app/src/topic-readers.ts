@@ -1,39 +1,49 @@
-// Who reads a topic, in words, for the Pod view (specification of the
-// app, "The views"). Shared by the page.
+// Who reads a topic, for the Pod view (specification of the app, "The
+// views"). Shared by the page.
 import type { TopicReaders } from "./topic-choices.ts";
 
-/** What of `share list` this needs: the topic is on the list or in the record. */
+/** What `share list` says about a topic, as far as this needs it. */
 export interface TopicSharing {
+  /** Every individual grant, a finished one or not. */
+  readers: { handle: string | null; person: string }[];
   /** The topic's ACL grants nobody yet. */
   review: boolean;
 }
 
-/** A group among the readers, told apart from a person by the word. */
-export const groupReader = (name: string) => `${name} (group)`;
+export interface TopicReader {
+  /** In words that fit "read by ..." and "... can read". */
+  name: string;
+  /** The WebID of a person; a group and unknown readers have none. */
+  person?: string;
+}
 
 /**
- * Everyone who reads the topic, each in words that fit "read by ..." and
- * "... can read"; empty only when nobody does. Counted as in the list of
- * topics (`topicChoices`): the groups, readers whose grant is not
- * finished, and "others" where the readers are not known, so that a
- * topic others read is never shown as private. While the review before
- * the first reader is open, nobody reads it yet.
+ * Everyone who reads the topic, as far as the sharing record and the
+ * list of shared topics tell: the people, one whose grant is not
+ * finished among them, the groups, and "others" where the readers are
+ * not known or more are counted than named. While the review before the
+ * first reader is open, nobody reads it yet.
  */
 export function readersOf(
   topic: TopicReaders,
   sharing: TopicSharing | undefined,
   nameOf: (webId: string) => string | null,
-): string[] {
-  const { people, groups, individual } = topic.readers;
+): TopicReader[] {
   if (sharing?.review === true) return [];
-  const more = (individual ?? 0) - people.length;
-  const word = people.length > 0 ? "more " : "";
+  const { people, groups, individual } = topic.readers;
+  const grants = sharing?.readers ?? [];
+  const persons = [...new Set([...people, ...grants.map((g) => g.person)])];
+  const others =
+    individual === null ? sharing !== undefined : individual > persons.length;
   return [
-    ...people.map((p) => nameOf(p) ?? p),
-    ...(more > 0
-      ? [`${String(more)} ${word}${more === 1 ? "person" : "people"}`]
-      : []),
-    ...groups.map(groupReader),
-    ...(individual === null && sharing !== undefined ? ["others"] : []),
+    ...persons.map((person) => ({
+      name:
+        nameOf(person) ??
+        grants.find((g) => g.person === person)?.handle ??
+        person,
+      person,
+    })),
+    ...groups.map((name) => ({ name: `${name} (group)` })),
+    ...(others ? [{ name: "others" }] : []),
   ];
 }

@@ -221,8 +221,10 @@ seen (below).
   like any item without a topic.
 - **Pod.** The topics of the topic list with their labels, their
   readers (from the sharing record and the group documents, as `kp share
-  list` gives them) and their valid items (an item another item
-  supersedes is not shown, ADR-0016); per topic: share, stop sharing,
+  list` gives them: a person by name, also while their grant is not
+  finished, a group by its name, marked as a group, and "others" where
+  the readers are not known) and their valid items (an item another
+  item supersedes is not shown, ADR-0016); per topic: share, stop sharing,
   rename, remove when empty; per item: edit, move, keep private (only
   for an item that waits), "Withdraw"
   (explained as: no longer used, kept as an earlier version) and
