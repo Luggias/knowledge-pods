@@ -141,7 +141,7 @@ const quoted = (text: string) =>
   `> ${text
     .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
     .replace(
-      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu,
+      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/gu,
       "\ufffd",
     )
     .replaceAll("\n", "\n> ")}`;

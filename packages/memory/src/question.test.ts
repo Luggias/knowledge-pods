@@ -245,6 +245,7 @@ describe("the confirmation question, what it asks", () => {
       "b".repeat(46),
       "食".repeat(23),
       "Dinner was good.\nA secret.",
+      `Dinner.${"\u2800".repeat(9)}Eva is ill.`,
     ]) {
       const { lines, ids } = await first(content);
       expect(lines[0]).toBe(hint);
@@ -338,7 +339,7 @@ describe("the confirmation question, what it asks", () => {
   it("shows a sign for every character that shows nothing, which Claude Code would write out before it cuts", async () => {
     const kp = await setUp(shared("work"));
     const hidden =
-      "\u200b\u202e\u200d\ufe0f\u3164\u034f\u00ad\u0007\u001b\u{e0041}\ud800 ";
+      "\u200b\u202e\u200d\ufe0f\u3164\u034f\u00ad\u0007\u001b\u{e0041}\ue000\u2800\u{1107f}\u{16fe4}\ud800 ";
     const long = {
       ...fact,
       content: `Dinner\twas good.${hidden.repeat(20)} Zoë paid 5 €. 😀`,
@@ -347,7 +348,7 @@ describe("the confirmation question, what it asks", () => {
     ok(await remember(context(kp, answering(long), ask), long.content));
 
     expect(asked[0]?.requestedSchema.properties.item1?.description).toBe(
-      `work: shared, readers not known\nThe note:\n> Dinner\twas good.${`${"\ufffd".repeat(11)} `.repeat(20)} Zoë paid 5 €. 😀`,
+      `work: shared, readers not known\nThe note:\n> Dinner\twas good.${`${"\ufffd".repeat(15)} `.repeat(20)} Zoë paid 5 €. 😀`,
     );
   });
 

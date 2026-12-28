@@ -861,10 +861,11 @@ rather than asked and then kept waiting.
   next line `Read it in full before you answer: in the app under Review
   (reload the page), or in a terminal with: kp item show <identifier>`,
   and then `The start of the note:`. It holds `U+FFFD` in place of each
-  control character except the tab, and of each format, unassigned or
-  default ignorable character and half of a surrogate pair, since Claude
-  Code writes these out, for example as `<U+200B>`, before it cuts; the
-  `title` holds the fact as it is.
+  control character except the tab, of each format, unassigned, private
+  use or default ignorable character, of half a surrogate pair, and of
+  U+2800, U+1107F and U+16FE4, since Claude Code writes most of these
+  out, for example as `<U+200B>`, before it cuts, and the others show
+  nothing; the `title` holds the fact as it is.
 - A hint before the text of `message`, when a fact of the question takes
   more than 45 columns (a character from U+1100 on counted as two), has
   a line break or holds a character `description` replaces: `If a note
