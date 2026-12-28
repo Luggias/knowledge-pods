@@ -869,10 +869,14 @@ rather than asked and then kept waiting.
   2.1.357 cuts a title after about 50 characters, each line of
   `message` at the width of the terminal and `message` after a few
   lines, and shows a description whole up to 2000 characters, with no
-  way to read the rest; in it, it makes control characters, marks that
-  turn the text and characters without a width visible (tested
-  2026-12-28). **Assumption** (agent, for Amelia to confirm): the two
-  fields, the bound of 1980, the wording, and that another client shows a description as long as this one does.
+  way to read the rest (tested 2026-12-28). It also writes out
+  characters that show nothing, for example as `<U+200B>`, before it
+  cuts, so `description` holds `U+FFFD` in place of each control
+  character except the tab, and of each format, unassigned or default
+  ignorable character; the `title` holds the fact as it is.
+  **Assumption** (agent, for Amelia to confirm): the two fields, the
+  bound of 1980, the wording, and that another client shows a
+  description as long as this one does.
 
 | Answer | Effect |
 |---|---|

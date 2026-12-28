@@ -130,9 +130,18 @@ class Unreachable extends Error {}
 const descriptionChars = 1980;
 
 // A fact inside a description: every line of it starts with a mark, so
-// that a fact cannot pass for a line of the question.
+// that a fact cannot pass for a line of the question. A character that
+// shows nothing gets a sign of length 1: Claude Code writes it out, for
+// example as <U+200B>, before it cuts, so that the end would be missing
+// without the warning.
 const quoted = (text: string) =>
-  `> ${text.replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n> ")}`;
+  `> ${text
+    .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
+    .replace(
+      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Default_Ignorable_Code_Point}]/gu,
+      "\ufffd",
+    )
+    .replaceAll("\n", "\n> ")}`;
 
 /**
  * What a form shows of an item before the answer: who reads it and the
