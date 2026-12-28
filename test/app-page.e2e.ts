@@ -80,7 +80,7 @@ const approvals = "A deploy needs two approvals.";
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
 const rule = "Always name the sources of a recipe.";
-const key = "The workshop key hangs behind the blue door.";
+const doorKey = "The workshop key hangs behind the blue door.";
 const oven = "The oven in the kitchen runs ten degrees too hot.";
 const ladder = "The ladder is on loan until Friday.";
 const paint = "The fence gets two coats of paint.";
@@ -88,7 +88,7 @@ const paint = "The fence gets two coats of paint.";
 // The topic the model finds for a fact; none for any other.
 const topicFor: Record<string, string> = {
   [rule]: "hobbies",
-  [key]: "workshop",
+  [doorKey]: "workshop",
   [oven]: "kitchen",
   [ladder]: "attic",
   [paint]: "garden",
@@ -585,17 +585,17 @@ test("a question the memory server gave up on is taken off the page (task 3.4)",
 // An owner command through the interface of the person's app, to put in
 // place what a test starts from.
 async function command(
-  running: RunningApp,
+  started: RunningApp,
   words: string,
   args: Record<string, string | boolean> = {},
 ): Promise<unknown> {
   const response = await fetch(
-    new URL("/api/command", running.server.url).href,
+    new URL("/api/command", started.server.url).href,
     {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-kp-token": running.server.token,
+        "x-kp-token": started.server.token,
       },
       body: JSON.stringify({ command: words.split(" "), args }),
     },
@@ -606,12 +606,12 @@ async function command(
 }
 
 // `other` in the address book of the app's person, unless there already.
-async function knows(running: RunningApp, other: Person, handle: string) {
-  const { contacts } = (await command(running, "contact list")) as {
+async function knows(started: RunningApp, other: Person, handle: string) {
+  const { contacts } = (await command(started, "contact list")) as {
     contacts: { handle: string }[];
   };
   if (contacts.some((c) => c.handle === handle)) return;
-  await command(running, "contact add", {
+  await command(started, "contact add", {
     webid: other.account.webId,
     handle,
     "confirm-default-agent": other.agent.webId,
@@ -647,6 +647,19 @@ async function itemsIn(
   );
 }
 
+// What the owner's grant directories name for the agents of others: the
+// topics an agent is told it may read (ADR-0004).
+async function grantsOf(fetchFn: typeof fetch): Promise<string> {
+  const container = `${owner.kp}grants/`;
+  const listed = await fetchFn(container);
+  expect(listed.status).toBe(200);
+  const files = (await listed.text()).match(/[0-9a-f]{64}\.ttl/g) ?? [];
+  const texts = [...new Set(files)].map(async (file) =>
+    (await fetchFn(container + file)).text(),
+  );
+  return (await Promise.all(texts)).join("\n");
+}
+
 const statusOf = async (fetchFn: typeof fetch, url: string) => {
   const response = await fetchFn(url);
   await response.body?.cancel();
@@ -673,7 +686,7 @@ async function write(page: Page, text: string): Promise<void> {
 
 test("after the owner stops sharing a topic, the reader's chat no longer finds its memory and the reader is refused; what is still shared stays", async () => {
   const owners = await app(owner, [
-    { calls: [{ name: "remember", arguments: { content: key } }] },
+    { calls: [{ name: "remember", arguments: { content: doorKey } }] },
     { reply: "Noted the key." },
     { calls: [{ name: "remember", arguments: { content: oven } }] },
     { reply: "Noted the oven." },
@@ -702,7 +715,7 @@ test("after the owner stops sharing a topic, the reader's chat no longer finds i
 
   const a = await browser.newPage();
   await a.goto(owners.server.url);
-  await say(a, `Remember: ${key}`);
+  await say(a, `Remember: ${doorKey}`);
   await reply(a, "Noted the key.");
   await say(a, `Remember: ${oven}`);
   await reply(a, "Noted the oven.");
@@ -716,14 +729,17 @@ test("after the owner stops sharing a topic, the reader's chat no longer finds i
     // While it is shared: the chat finds it, and both may read it.
     await say(b, "What do you know about the house?");
     await reply(b, "I found both.");
-    expect(readers.asked()).toContain(key);
+    expect(readers.asked()).toContain(doorKey);
     expect(readers.asked()).toContain(oven);
     const item = (await itemsIn(asOwner.fetch, "workshop")).find(
-      (i) => i.content === key,
+      (i) => i.content === doorKey,
     );
     if (item === undefined) throw new Error("The memory is not in its topic.");
+    const places = [item.url, `${owner.kp}memory/workshop/`];
     for (const who of [asAgent, asReader])
-      expect(await statusOf(who.fetch, item.url)).toBe(200);
+      for (const url of places)
+        expect(await statusOf(who.fetch, url)).toBe(200);
+    expect(await grantsOf(asOwner.fetch)).toContain("memory/workshop/");
 
     // The owner takes the reader off the topic; the button waits for
     // the handle.
@@ -745,18 +761,22 @@ test("after the owner stops sharing a topic, the reader's chat no longer finds i
 
     // The Pod refuses the reader and their agent, item and list alike.
     for (const who of [asAgent, asReader])
-      for (const url of [item.url, `${owner.kp}memory/workshop/`])
+      for (const url of places)
         expect(await statusOf(who.fetch, url)).toBe(403);
+    // Nor is the agent still told of the topic.
+    const grants = await grantsOf(asOwner.fetch);
+    expect(grants).toContain("memory/kitchen/");
+    expect(grants).not.toContain("memory/workshop/");
 
     // The same question finds only what is still shared.
     await say(b, "And now?");
     await reply(b, "I found one.");
     expect(readers.asked()).toContain(oven);
-    expect(readers.asked()).not.toContain(key);
+    expect(readers.asked()).not.toContain(doorKey);
     await b.reload();
     await go(b, "Shared with me");
     await poll(() => b.locator(".mrow", { hasText: oven }).count()).toBe(1);
-    expect(await b.locator(".mrow", { hasText: key }).count()).toBe(0);
+    expect(await b.locator(".mrow", { hasText: doorKey }).count()).toBe(0);
   } finally {
     await asAgent.close();
     await asReader.close();
@@ -904,7 +924,8 @@ test("the settings of the Privacy view are saved in the Pod and still there afte
   const general = page.getByRole("button", { name: "Edit In general" });
   const wish = "When in doubt, ask me before anyone reads it.";
   await poll(() => always.getAttribute("aria-checked")).toBe("false");
-  expect(await threshold.inputValue()).not.toBe("0.85");
+  const before = await threshold.inputValue();
+  expect(before).not.toBe("0.85");
   expect(await general.textContent()).not.toContain(wish);
 
   const session = await signedIn(owner.account);
@@ -914,8 +935,16 @@ test("the settings of the Privacy view are saved in the Pod and still there afte
 
     await always.click();
     await poll(file).toMatch(/always_ask:[^#]*\bletters\b/);
+    // Until the page has read the file again: it saves the text only on
+    // the version it holds.
+    const readAgain = page.waitForResponse(
+      async (response) =>
+        response.url().endsWith("/api/command") &&
+        (await response.text()).includes("confidence_threshold: 0.85"),
+    );
     await threshold.fill("0.85");
-    await poll(file).toMatch(/confidence_threshold: 0\.85\b/);
+    await readAgain;
+    expect(await file()).toMatch(/confidence_threshold: 0\.85\b/);
     // The first edit opens the guide; writing starts at the section.
     await general.click();
     await page.getByRole("button", { name: "Start writing" }).click();
@@ -935,6 +964,9 @@ test("the settings of the Privacy view are saved in the Pod and still there afte
   await poll(() => always.getAttribute("aria-checked")).toBe("true");
   expect(await threshold.inputValue()).toBe("0.85");
   expect(await general.textContent()).toContain(wish);
+  // As they were, for a test that comes after this one.
+  await command(owners, "privacy threshold", { value: before });
+  await command(owners, "privacy ask remove", { topic: "letters" });
   await page.close();
 });
 
@@ -946,33 +978,39 @@ test("when the Solid server cannot be reached, the page says so, for a command a
       provided[name] = value;
     },
   } as unknown as TestProject);
-  const alone = person("owner", "Nora Winter", provided as ProvidedContext);
-  await setUp(alone);
-  const alones = await app(alone, []);
-  running.push(alones);
-  const page = await browser.newPage();
-  await page.goto(alones.server.url);
-  await go(page, "Pod");
-  await poll(() => page.locator(".trow").count()).toBeGreaterThan(0);
-  const notes = page.getByRole("alert");
-  expect(await notes.count()).toBe(0);
+  let stopped = false;
+  try {
+    const alone = person("owner", "Nora Winter", provided as ProvidedContext);
+    await setUp(alone);
+    const alones = await app(alone, []);
+    running.push(alones);
+    const page = await browser.newPage();
+    await page.goto(alones.server.url);
+    await go(page, "Pod");
+    await poll(() => page.locator(".trow").count()).toBeGreaterThan(0);
+    const notes = page.getByRole("alert");
+    expect(await notes.count()).toBe(0);
 
-  await stopServer();
-  // That something failed and what; the wording of specification 1.5 for
-  // a server that does not answer is still open (#309).
-  const down = /cannot be read/;
-  await page.getByRole("button", { name: "New topic" }).click();
-  const name = page.getByLabel("Name of the new topic");
-  await name.fill("Attic finds");
-  await name.press("Enter");
-  await poll(() => notes.allTextContents()).toEqual([
-    expect.stringMatching(down),
-  ]);
-  // What was typed stays, to try again.
-  expect(await name.inputValue()).toBe("Attic finds");
-  await page.reload();
-  await poll(() => notes.allTextContents()).toEqual([
-    expect.stringMatching(down),
-  ]);
-  await page.close();
+    stopped = true;
+    await stopServer();
+    // That something failed and what; the wording of specification 1.5 for
+    // a server that does not answer is still open (#309).
+    const down = /cannot be read/;
+    await page.getByRole("button", { name: "New topic" }).click();
+    const name = page.getByLabel("Name of the new topic");
+    await name.fill("Attic finds");
+    await name.press("Enter");
+    await poll(() => notes.allTextContents()).toEqual([
+      expect.stringMatching(down),
+    ]);
+    // What was typed stays, to try again.
+    expect(await name.inputValue()).toBe("Attic finds");
+    await page.reload();
+    await poll(() => notes.allTextContents()).toEqual([
+      expect.stringMatching(down),
+    ]);
+    await page.close();
+  } finally {
+    if (!stopped) await stopServer();
+  }
 });
