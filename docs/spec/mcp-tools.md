@@ -854,29 +854,39 @@ rather than asked and then kept waiting.
   line `The note:`, then the fact, whole, each of its lines after `> `,
   so that a fact cannot pass for a line of the question. If that is
   longer than 1980 characters, it holds as much of the fact as fits,
-  ending with `… [<n> more characters are not shown]`, and starts with
-  a warning: `WARNING: this note is not shown in full, its last <n>
-  characters are missing below. "<release or adopt as rule>" applies to the whole note, also to the part you do not see.`,
-  on the next line `Read it in full before you answer: in the app under
-  Review (reload the page), or in a terminal with: kp item show
-  <identifier>`, and `The start of the note:` in place of `The note:`.
-  The item lies in `/memory/private/` before the question is sent, so
+  ending with `… [<n> more characters are not shown]`, after a warning
+  in place of `The note:`: `WARNING: this note is not shown in full, its
+  last <n> characters are missing below. "<release or adopt as rule>"
+  applies to the whole note, also to the part you do not see.`, on the
+  next line `Read it in full before you answer: in the app under Review
+  (reload the page), or in a terminal with: kp item show <identifier>`,
+  and then `The start of the note:`. It holds `U+FFFD` in place of each
+  control character except the tab, and of each format, unassigned or
+  default ignorable character and half of a surrogate pair, since Claude
+  Code writes these out, for example as `<U+200B>`, before it cuts; the
+  `title` holds the fact as it is.
+- A hint before the text of `message`, when a fact of the question takes
+  more than 45 columns (a character from U+1100 on counted as two), has
+  a line break or holds a character `description` replaces: `If a note
+  ends in "…", a yes still covers all of it. Read it whole first:`, and
+  on the next line `app: Review, or kp item show <identifier>`, for
+  several items `app: Review, or kp item list --waiting, then kp item
+  show <id>`.
+- The item lies in `/memory/private/` before the question is sent, so
   the owner finds it there while the question is open. The app and the
-  command line show the `title`, so the whole fact and no warning
-  (Amelia, 2026-12-28, #308: as much as fits in Claude Code, the
-  warning before the note, and always the whole fact in the app and in
-  the terminal). Reason for both fields and the number: Claude Code
-  2.1.357 cuts a title after about 50 characters, each line of
-  `message` at the width of the terminal and `message` after a few
-  lines, and shows a description whole up to 2000 characters, with no
-  way to read the rest (tested 2026-12-28). It also writes out
-  characters that show nothing, for example as `<U+200B>`, before it
-  cuts, so `description` holds `U+FFFD` in place of each control
-  character except the tab, and of each format, unassigned or default
-  ignorable character; the `title` holds the fact as it is.
+  command line show the `title`, so always the whole fact.
+- Decided by Amelia, 2026-12-28, #308: as much of the fact as fits in
+  Claude Code, the warning before it, the whole fact in the app and in
+  the terminal, and the hint for every fact that may not fit in one
+  line. Reason: Claude Code 2.1.357 (tested 2026-12-28) cuts a title
+  after about 50 characters, each line of `message` at the width of the
+  terminal, and `message` after four lines. It shows 2000 characters of
+  a description, but in its fullscreen view (`"tui": "fullscreen"`) only
+  one line, with no way to read the rest, and the memory server cannot
+  tell which view runs.
   **Assumption** (agent, for Amelia to confirm): the two fields, the
-  bound of 1980, the wording, and that another client shows a
-  description as long as this one does.
+  bounds of 1980 and 45, the wording, and that another client shows no
+  less than this one does.
 
 | Answer | Effect |
 |---|---|

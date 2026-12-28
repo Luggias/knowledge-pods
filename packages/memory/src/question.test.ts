@@ -219,6 +219,52 @@ describe("the confirmation question, what it asks", () => {
     );
   });
 
+  it("starts with a hint when a client may show only one line of a fact (#308)", async () => {
+    const kp = await setUp(shared("work"));
+    const hint = `If a note ends in "…", a yes still covers all of it. Read it whole first:`;
+    const first = async (...contents: string[]) => {
+      const ids: string[] = [];
+      const { asked, ask } = person(async () => {
+        ids.push(...(await items(kp, "private")).map((i) => i.identifier));
+        return { action: "decline" };
+      });
+      const facts = contents.map((content) => ({ ...fact, content }));
+      ok(
+        await remember(
+          context(kp, answering(...facts), ask),
+          contents.join(" "),
+        ),
+      );
+      return { lines: asked[0]?.message.split("\n") ?? [], ids };
+    };
+
+    // What a title shows whole needs none.
+    const short = await first("a".repeat(45));
+    expect(short.lines[0]).toMatch(/^Your agent wants to store 1 item/);
+    for (const content of [
+      "b".repeat(46),
+      "食".repeat(23),
+      "Dinner was good.\nA secret.",
+    ]) {
+      const { lines, ids } = await first(content);
+      expect(lines[0]).toBe(hint);
+      const id = /^app: Review, or kp item show (urn:uuid:[0-9a-f-]{36})$/.exec(
+        lines[1] ?? "",
+      )?.[1];
+      expect(ids).toContain(id);
+      expect(lines[2]).toMatch(/^Your agent wants to store 1 item/);
+      expect(lines[3]).toBe("item1: work: shared, readers not known");
+      // Both fit in a terminal of 80 columns, where a line is cut.
+      expect(lines[0]?.length).toBeLessThanOrEqual(74);
+      expect(lines[1]?.length).toBeLessThanOrEqual(74);
+    }
+    const several = await first("Short.", "c".repeat(46));
+    expect(several.lines.slice(0, 2)).toEqual([
+      hint,
+      "app: Review, or kp item list --waiting, then kp item show <id>",
+    ]);
+  });
+
   it("warns before a fact too long for a client's form, and the whole fact can be read while the question is open (#308)", async () => {
     const kp = await setUp(shared("work"));
     const long = {
@@ -237,7 +283,7 @@ describe("the confirmation question, what it asks", () => {
     expect(item?.title).toBe(long.content);
     const description = item?.description ?? "";
     expect(description.length).toBeLessThanOrEqual(1980);
-    const [warning, where, readers, label, start] = description.split("\n");
+    const [readers, warning, where, label, start] = description.split("\n");
     const missing = Number(
       /^WARNING: this note is not shown in full, its last (\d+) characters are missing below\. "release" applies to the whole note, also to the part you do not see\.$/.exec(
         warning ?? "",
@@ -292,7 +338,7 @@ describe("the confirmation question, what it asks", () => {
   it("shows a sign for every character that shows nothing, which Claude Code would write out before it cuts", async () => {
     const kp = await setUp(shared("work"));
     const hidden =
-      "\u200b\u202e\u200d\ufe0f\u3164\u034f\u00ad\u0007\u001b\u{e0041}\u{e0100}";
+      "\u200b\u202e\u200d\ufe0f\u3164\u034f\u00ad\u0007\u001b\u{e0041}\ud800 ";
     const long = {
       ...fact,
       content: `Dinner\twas good.${hidden.repeat(20)} Zoë paid 5 €. 😀`,
@@ -301,7 +347,7 @@ describe("the confirmation question, what it asks", () => {
     ok(await remember(context(kp, answering(long), ask), long.content));
 
     expect(asked[0]?.requestedSchema.properties.item1?.description).toBe(
-      `work: shared, readers not known\nThe note:\n> Dinner\twas good.${"\ufffd".repeat(220)} Zoë paid 5 €. 😀`,
+      `work: shared, readers not known\nThe note:\n> Dinner\twas good.${`${"\ufffd".repeat(11)} `.repeat(20)} Zoë paid 5 €. 😀`,
     );
   });
 

@@ -125,9 +125,12 @@ const unreachable = (status: string) =>
 
 class Unreachable extends Error {}
 
-// Claude Code shows at most 2000 characters of a description and cuts
-// the rest (tested with 2.1.357, 2026-12-28); a little less, to be safe.
+// What Claude Code shows (tested with 2.1.357, 2026-12-28), a little
+// less to be safe: 2000 characters of a description, but in its
+// fullscreen view only one line of it, and about 50 of a title in both.
+// The server cannot tell which view runs.
 const descriptionChars = 1980;
+const titleChars = 45;
 
 // A fact inside a description: every line of it starts with a mark, so
 // that a fact cannot pass for a line of the question. A character that
@@ -138,14 +141,43 @@ const quoted = (text: string) =>
   `> ${text
     .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
     .replace(
-      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Default_Ignorable_Code_Point}]/gu,
+      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu,
       "\ufffd",
     )
     .replaceAll("\n", "\n> ")}`;
 
+// The columns a text takes at most: from U+1100 on a character can take
+// two, as an emoji or a Chinese one does.
+const columns = (text: string) =>
+  [...text].reduce(
+    (sum, char) => sum + ((char.codePointAt(0) ?? 0) < 0x1100 ? 1 : 2),
+    0,
+  );
+
+/**
+ * The first lines of the question when a client may cut one of its facts
+ * without our warning: one the title does not show whole (Amelia,
+ * 2026-12-28, #308). Short, since a line of the message is cut at the
+ * width of the terminal.
+ */
+function cutHint(items: readonly HeldItem[]): string[] {
+  const cut = items.some(
+    ({ content }) =>
+      columns(content) > titleChars || quoted(content) !== `> ${content}`,
+  );
+  if (!cut) return [];
+  const [first] = items;
+  return [
+    'If a note ends in "…", a yes still covers all of it. Read it whole first:',
+    items.length === 1 && first !== undefined
+      ? `app: Review, or kp item show ${first.identifier}`
+      : "app: Review, or kp item list --waiting, then kp item show <id>",
+  ];
+}
+
 /**
  * What a form shows of an item before the answer: who reads it and the
- * fact, whole where it fits (#308). A longer one starts with a warning
+ * fact, whole where it fits (#308). Before a longer one stands a warning
  * that says how much is missing, what a yes covers and where the owner
  * reads it in full: the item waits there already.
  */
@@ -155,9 +187,9 @@ function description(item: HeldItem, line: string, yes: string): string {
   if (whole.length <= descriptionChars) return whole;
   const before = (missing: number) =>
     [
+      line,
       `WARNING: this note is not shown in full, its last ${missing.toString()} characters are missing below. "${yes}" applies to the whole note, also to the part you do not see.`,
       `Read it in full before you answer: in the app under Review (reload the page), or in a terminal with: kp item show ${identifier}`,
-      line,
       "The start of the note:\n",
     ].join("\n");
   // Said at the end too: a client that scrolls shows the end first.
@@ -224,7 +256,11 @@ export async function confirm(
     return `${key}: ${line}`;
   });
   const question: Question = {
-    message: [header(asked.length), ...lines].join("\n"),
+    message: [
+      ...cutHint(asked.map(({ item }) => item)),
+      header(asked.length),
+      ...lines,
+    ].join("\n"),
     requestedSchema: {
       type: "object",
       properties,
