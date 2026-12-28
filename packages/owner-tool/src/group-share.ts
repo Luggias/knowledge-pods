@@ -1788,7 +1788,8 @@ export async function completeAgentChange(
   ];
   // What an agent that is not the contact's own reads for someone else: by
   // another contact's grant of the topic, or in the block of a group that
-  // keeps it.
+  // keeps it. A hand edit can also make another contact's own WebID an
+  // agent: their grant keeps it as well.
   const grantedToOther = (topic: string, a: string) =>
     !isOwn(a) &&
     record.grants.some(
@@ -1796,7 +1797,7 @@ export async function completeAgentChange(
         g.topic === topic &&
         g.state === "granted" &&
         g.person !== person &&
-        g.agents.includes(a),
+        (g.person === a || g.agents.includes(a)),
     );
   const blockOfOther = (block: GroupBlock, a: string) => {
     const g = groups.get(block.group ?? "");

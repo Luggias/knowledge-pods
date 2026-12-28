@@ -2972,11 +2972,14 @@ test.each([
       { group: "other" },
     );
     for (let run = 0; run < 2; run++) {
-      const { additionsNotInEffect } = await sync(kp);
-      expect(additionsNotInEffect).toMatchObject([{ person: bob.person }]);
+      await sync(kp);
       // An agent the address book names no more leaves, as always.
       expect(await individual()).toEqual(hasAgent ? before : [amelia.person]);
     }
+    // Out of the group it is no member of, as an agent would be.
+    expect(await membersOf(kp, "other")).toEqual(
+      [bob.agent, bob.person].sort(),
+    );
     expect(await directoryTopics(kp, amelia.person)).toBeNull();
   },
 );
@@ -3008,4 +3011,30 @@ test("an old agent the owner removes leaves the topic's ACL though another conta
   expect((await sync(kp)).stops).toMatchObject([
     { topic: "work", stop: { reason: "replacement-unfinished" } },
   ]);
+});
+
+test("a stopped removal of an old agent is completed though that agent is a contact itself", async () => {
+  const kp = await appFolder();
+  await bobReadsWork(kp);
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await addContact(sessions.owner.fetch, {
+    kp,
+    contact: {
+      handle: "helper",
+      name: "helper",
+      person: amelia.agent,
+      defaultAgent: `${base}member/knowledge-pods/agents/helper#id`,
+    },
+  });
+  expect(
+    await replaceDefaultAgent(
+      stoppingAt(sessions.owner.fetch, nth("PUT", "memory/work/.acl")()),
+      { kp, owner, handle: "amelia", agent: null },
+    ),
+  ).toMatchObject({ stops: [{ topic: "work" }] });
+  expect(await reads("work")(kp)).toBe(200);
+
+  await sync(kp);
+  expect(await reads("work")(kp)).toBe(403);
+  expect(await teamBlock(kp)).toEqual([amelia.person]);
 });
