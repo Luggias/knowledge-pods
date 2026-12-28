@@ -526,13 +526,16 @@ export function PodView() {
         (i): i is Item =>
           i !== undefined && kindOf(i, topicOf(i.topic)) === "shared",
       );
+    // Once each, by WebID: two people may have the same name.
     return [
-      ...new Set(
+      ...new Map(
         shared.flatMap((i) => {
           const t = topicOf(i.topic);
-          return t === undefined ? [] : whoReads(t).map((r) => r.name);
+          return t === undefined
+            ? []
+            : whoReads(t).map((r) => [r.person ?? r.name, r.name] as const);
         }),
-      ),
+      ).values(),
     ].join(", ");
   };
   const moveTo = async (ids: string[], to: string) => {

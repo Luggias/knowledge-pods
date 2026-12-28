@@ -17,6 +17,7 @@ const shared = (...people: string[]) => ({
     handle: person === "w:carol" ? "carol" : null,
     person,
   })),
+  groupReaders: [] as { group: string }[],
   review: false,
 });
 const read = (...args: Parameters<typeof readersOf>) =>
@@ -66,6 +67,16 @@ it("says others where the readers are not known, or more are counted than named"
     "Lea",
     "others",
   ]);
+});
+
+it("names a group of the record where the list says readers not known", () => {
+  expect(
+    read(
+      topic([], [], null),
+      { ...shared(), groupReaders: [{ group: "crew" }] },
+      nameOf,
+    ),
+  ).toEqual(["crew (group)", "others"]);
 });
 
 it("names nobody while the review before the first reader is open", () => {

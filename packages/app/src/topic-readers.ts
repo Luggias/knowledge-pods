@@ -6,6 +6,8 @@ import type { TopicReaders } from "./topic-choices.ts";
 export interface TopicSharing {
   /** Every individual grant, a finished one or not. */
   readers: { handle: string | null; person: string }[];
+  /** Every group grant, by the group's identifier. */
+  groupReaders: { group: string }[];
   /** The topic's ACL grants nobody yet. */
   review: boolean;
 }
@@ -33,6 +35,12 @@ export function readersOf(
   const { people, groups, individual } = topic.readers;
   const grants = sharing?.readers ?? [];
   const persons = [...new Set([...people, ...grants.map((g) => g.person)])];
+  // The list names no group once it says "readers not known"; the record
+  // still does, by identifier.
+  const known =
+    individual === null
+      ? (sharing?.groupReaders ?? []).map((g) => g.group)
+      : groups;
   const others =
     individual === null ? sharing !== undefined : individual > persons.length;
   return [
@@ -43,7 +51,7 @@ export function readersOf(
         person,
       person,
     })),
-    ...groups.map((name) => ({ name: `${name} (group)` })),
+    ...known.map((name) => ({ name: `${name} (group)` })),
     ...(others ? [{ name: "others" }] : []),
   ];
 }
