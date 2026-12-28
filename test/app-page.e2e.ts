@@ -964,7 +964,7 @@ test("the settings of the Privacy view are saved in the Pod and still there afte
   await poll(() => always.getAttribute("aria-checked")).toBe("true");
   expect(await threshold.inputValue()).toBe("0.85");
   expect(await general.textContent()).toContain(wish);
-  // As they were, for a test that comes after this one.
+  // The two values as they were, for a test that comes after this one.
   await command(owners, "privacy threshold", { value: before });
   await command(owners, "privacy ask remove", { topic: "letters" });
   await page.close();
