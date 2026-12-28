@@ -10,7 +10,7 @@
     "@knowledge-pods/owner-tool": "workspace:*",
     "@knowledge-pods/signin": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@solid/community-server": "7.3.0",
     "zod": "4.6.7"
   }
