@@ -227,11 +227,12 @@ seen (below).
   for an item that waits), "Withdraw"
   (explained as: no longer used, kept as an earlier version) and
   "Delete for good" (explained as: cannot be undone; asks first).
-  Assumption: a person whose grant is not finished is named as a reader
-  too, except while the review before the first reader is open, when
-  nobody reads; a group is shown by its name, marked as a group; and
-  "others" stands for readers who are not known, or counted but not
-  named. A new topic is added from a + in the head of the topic column (or the
+  Assumption (agent, to confirm by the maintainer who merges): a person
+  whose grant is not finished is named as a reader too, except while the
+  review before the first reader is open, when nobody reads; a group is
+  shown by its name, or by its identifier where the readers are not
+  known, marked as a group; and "others" stands for readers who are not
+  known, or counted but not named. A new topic is added from a + in the head of the topic column (or the
   key N): a row at the top of the column takes one name, shows the
   identifier the name gives (small letters, umlauts spelled out, a to
   z and 0 to 9 kept, any other run of characters one hyphen, what
