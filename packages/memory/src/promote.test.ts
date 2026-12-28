@@ -1651,12 +1651,10 @@ describe("promote, a move that stops half way", () => {
     ).toMatchObject({ status: "error", code: "secret-found" });
   });
 
-  it("a key and its value that together would pass as a card number are no secret (#300)", async () => {
-    const [key, value] = ["32001500", "24003100"];
-    expect(findSecret(`${key} ${value}`)).toBe("card number");
+  it("a long key over a long list is checked without its length counting per entry (#300)", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", {
-      note: { [key]: value },
+      ["k".repeat(100_000)]: Array.from({ length: 100_000 }, () => 1),
     });
     expect(
       await promote(context(kp), { item: id, target: "product" }),

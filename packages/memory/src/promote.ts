@@ -171,9 +171,12 @@ async function find(
 // random and about one in 1600 holds digits that pass as a card number,
 // so `promote` would refuse the item every time: one that is an item
 // identifier and nothing else (#274), and in `prov:wasAttributedTo` the
-// WebID of a role agent of this Pod (#300). For the tags together and a
-// key with its value `numbers` is false: joined, they can pass as a card
-// number by chance, and each part is checked by itself.
+// WebID of a role agent of this Pod (#300). For the tags together
+// `numbers` is false: joined, they can pass as a card number by chance.
+// For a key with its value too: next to its key an identifier would no
+// longer stand alone. Each part is checked for numbers by itself. Of a
+// key and its value only the ends that meet are joined, so that a long
+// key does not count once per entry of its list.
 function textsOf(
   item: MemoryItem,
   kp: string,
@@ -188,7 +191,10 @@ function textsOf(
   const walk = (key: string, value: unknown): void => {
     if (typeof value === "string" || Number.isInteger(value)) {
       const text = String(value);
-      texts.push({ text: `${key}: ${text}`, numbers: false });
+      texts.push({
+        text: `${key.slice(-40)}: ${text.slice(0, 40)}`,
+        numbers: false,
+      });
       add(text);
     } else if (Array.isArray(value))
       value.forEach((entry) => {

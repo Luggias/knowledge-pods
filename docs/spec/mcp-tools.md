@@ -1303,19 +1303,23 @@ elicitation, or when the item is left out of the question
 item waits. Like
 `remember`, it checks the item for secrets (every string, every whole
 number and every key name it holds, at any depth and as it is, unknown
-keys and IRIs among them, and, these except for card numbers and
-IBANs, the tags together and every key with its value as `key: value`;
-an item entered by hand was never checked, ADR-0032). Two strings are
-left out, since they are random and about one in 1600 holds digits that
-pass as a card number: one that is an item identifier and nothing else,
-`urn:uuid:` and a lowercase UUID, as `identifier`, `supersedes` and
-`prov:wasDerivedFrom` may hold; and, in `prov:wasAttributedTo` only,
-the WebID of a role agent of the own Pod, exactly
-`<kp>agents/<uuid>#id`. A UUID in any other address is checked. Not
-found are a number with a fraction, which `confidence` may be, and a
+keys and IRIs among them, and, these except for card numbers and IBANs,
+the tags together and every key with its value, or with each entry of
+its list, as `key: value` (the last 40 characters of the key and the
+first 40 of the value); an item entered by hand was never checked,
+ADR-0032). Two strings are left out, since they are random and about one
+in 1600 holds digits that pass as a card number: one that is an item
+identifier and nothing else, `urn:uuid:` and a lowercase UUID, as
+`identifier`, `supersedes` and `prov:wasDerivedFrom` may hold; and, in
+`prov:wasAttributedTo` only, the WebID of a role agent of the own Pod,
+exactly `<kp>agents/<uuid>#id`. A UUID in any other address is checked.
+Not found are a number with a fraction, which `confidence` may be; a
 card number of more than 16 digits stored as a number, which is rounded
-when the item is read. `promote` also holds back an item whose target has no
-container (`topic-folder-missing`), and reads the rules of ADR-0014
+when the item is read; a password in an object under the key that names
+it (`{ "password": { "value": "..." } }`) or next to that name
+(`{ "name": "password", "value": "..." }`); and a card number or an IBAN
+spread over several entries of a list. `promote` also holds back an item
+whose target has no container (`topic-folder-missing`), and reads the rules of ADR-0014
 from the values the item holds; it classifies nothing. An item whose
 `subject` is not the owner counts as about another person, whatever
 `aboutOtherPerson` says (invariant 11 of specification 1.1,
