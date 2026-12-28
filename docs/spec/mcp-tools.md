@@ -852,11 +852,11 @@ rather than asked and then kept waiting.
   readers.
 - `description`: the item's line of `message`, without its key, then a
   line `The note:`, then the fact, whole, each of its lines after `> `,
-  so that a fact cannot pass for a line of the question. If that is longer than 1980
-  characters, it holds as much of the fact as fits, ending with
-  `… [<n> more characters are not shown]`, and starts with a warning: `WARNING: this note is not shown in full,
-  its last <n> characters are missing below. "<release or adopt as
-  rule>" applies to the whole note, also to the part you do not see.`,
+  so that a fact cannot pass for a line of the question. If that is
+  longer than 1980 characters, it holds as much of the fact as fits,
+  ending with `… [<n> more characters are not shown]`, and starts with
+  a warning: `WARNING: this note is not shown in full, its last <n>
+  characters are missing below. "<release or adopt as rule>" applies to the whole note, also to the part you do not see.`,
   on the next line `Read it in full before you answer: in the app under
   Review (reload the page), or in a terminal with: kp item show
   <identifier>`, and `The start of the note:` in place of `The note:`.
@@ -869,9 +869,10 @@ rather than asked and then kept waiting.
   2.1.357 cuts a title after about 50 characters, each line of
   `message` at the width of the terminal and `message` after a few
   lines, and shows a description whole up to 2000 characters, with no
-  way to read the rest (tested 2026-12-28). **Assumption** (agent, for
-  Amelia to confirm): the two fields, the bound of 1980, the wording,
-  and that another client shows a description as long as this one does.
+  way to read the rest; in it, it makes control characters, marks that
+  turn the text and characters without a width visible (tested
+  2026-12-28). **Assumption** (agent, for Amelia to confirm): the two
+  fields, the bound of 1980, the wording, and that another client shows a description as long as this one does.
 
 | Answer | Effect |
 |---|---|

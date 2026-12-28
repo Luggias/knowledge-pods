@@ -81,7 +81,8 @@ const lisbon = "We fly to Lisbon in May.";
 const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}\n\n[^1]: The other from the owner.`;
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
-const rule = "Always name the sources of a recipe.";
+// Long, since the chat must show the whole fact it asks about (#308).
+const rule = `Always name the sources of a recipe.${" A link is enough, a book needs its page.".repeat(60)}`;
 const doorKey = "The workshop key hangs behind the blue door.";
 const oven = "The oven in the kitchen runs ten degrees too hot.";
 const ladder = "The ladder is on loan until Friday.";
@@ -522,6 +523,17 @@ test("the memory server's question appears in the chat, and the answer adopts th
     "hobbies: no readers on the list of shared topics; becomes a rule for your agents",
   );
   expect(text).toContain(rule);
+
+  // While the question is open, another window already shows the whole
+  // fact in the Review, named as a rule (#308).
+  const second = await browser.newPage();
+  await second.goto(owners.server.url);
+  await go(second, "Review");
+  const waiting = second.locator(".rcard", { hasText: rule });
+  await poll(() => waiting.count()).toBe(1);
+  expect(await waiting.getByText("A rule for your agents").count()).toBe(1);
+  await second.close();
+
   await card.getByRole("button", { name: "adopt as rule" }).click();
   await poll(() =>
     page.locator(".msg.theirs .bubble").last().textContent(),
