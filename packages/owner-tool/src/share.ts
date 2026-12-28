@@ -28,7 +28,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { readAddressBook } from "./contacts.js";
-import { writeGrantDirectory } from "./grants.js";
+import { putMissingDirectoryAcl, writeGrantDirectory } from "./grants.js";
 import { listGroups, type GroupState } from "./groups.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
 import {
@@ -831,6 +831,37 @@ export async function changeDirectory(
       return stopped("grant-directory", written);
   }
   return stopped("grant-directory", { status: "changed-elsewhere" });
+}
+
+/**
+ * Enters the topic in one agent's grant directory. One that names it
+ * already gets its ACL where that is missing: a run that stopped between
+ * the two writes leaves it readable by the owner only. A directory that
+ * goes meanwhile is entered anew, so that the caller goes on to the step
+ * that notices a removal on another device. Internal.
+ */
+export async function enterInDirectory(
+  fetchFn: typeof fetch,
+  target: Pick<ShareTarget, "kp" | "owner" | "topic">,
+  agent: string,
+  person: string,
+): Promise<ShareStop | null> {
+  const now = await readGrantDirectory(fetchFn, target.kp, agent);
+  if (
+    now.status === "ok" &&
+    now.containers.includes(topicFolder(target.kp, target.topic))
+  ) {
+    const acl = await putMissingDirectoryAcl(fetchFn, {
+      kp: target.kp,
+      owner: target.owner,
+      agent,
+      person,
+    });
+    if (acl.status === "there") return null;
+    if (acl.status !== "changed-elsewhere")
+      return stopped("grant-directory", acl);
+  }
+  return changeDirectory(fetchFn, target, agent, person, true);
 }
 
 // ----------------------------------------------------------------- items
@@ -1836,12 +1867,11 @@ async function addGrant(
 
   // Step 4: the grant directory of each of the contact's agents.
   for (const agent of target.contact.agents) {
-    const directory = await changeDirectory(
+    const directory = await enterInDirectory(
       fetchFn,
       target,
       agent,
       target.contact.person,
-      true,
     );
     if (directory !== null) return directory;
   }
