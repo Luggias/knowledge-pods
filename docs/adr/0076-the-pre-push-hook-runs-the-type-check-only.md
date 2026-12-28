@@ -76,6 +76,8 @@ all of them again, since hooks can be skipped locally." becomes:
 
 - The end-to-end tests (`pnpm run test:e2e`) run neither in CI nor in a
   hook, as before; a green CI says nothing about them.
+  (Since issue #276 CI runs them too, in the job `e2e`, so a green CI
+  covers them; the hooks still do not run them.)
 - The suite does not become faster; CI still takes about seven
   minutes, and the shared Solid server can still make a test time out
   there.
