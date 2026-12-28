@@ -9,7 +9,11 @@
 // read back, and every entry is written from the record, so that it never
 // names fewer readers than read (ADR-0044, invariant 1).
 import { groupName, read, sameGroupName } from "@knowledge-pods/core";
-import { readAddressBook, readContactProfile } from "./contacts.js";
+import {
+  readAddressBook,
+  readContactProfile,
+  type AddressBookEntry,
+} from "./contacts.js";
 import {
   deleteGroup,
   agentsTiedIn,
@@ -26,6 +30,7 @@ import {
 import {
   aclState,
   changeDirectory,
+  directoryPerson,
   enterInDirectory,
   entryContext,
   entryFor,
@@ -33,8 +38,10 @@ import {
   firstReaderOf,
   grantsOthers,
   isNobody,
+  isWebId,
   itemsOf,
   moveArrivals,
+  peopleConfirmedFor,
   review,
   secondLook,
   topicFolder,
@@ -325,30 +332,50 @@ export async function writeEntry(
   return Array.isArray(done) ? null : done;
 }
 
-// The grant directories of the agents of a block: each agent the group
-// document says acts for a person (a person's own WebID has none).
-// `keep` names agents another block still grants: their directory keeps
-// the topic.
-async function directories(
+// Enters the topic in the grant directories of the agents of a block:
+// each agent the group document says acts for a person (a person's own
+// WebID has none).
+async function enterDirectories(
   fetchFn: typeof fetch,
   target: GroupWhere & { topic: string },
   agents: string[],
   actsFor: Record<string, string>,
-  add: boolean,
-  keep: Set<string> = new Set(),
 ): Promise<ShareStop | null> {
   let first: ShareStop | null = null;
   for (const agent of agents) {
     const person = actsFor[agent];
-    if (person === undefined || (!add && keep.has(agent))) continue;
+    if (person === undefined) continue;
     // A grant changed by hand can name the owner, who is never the
     // reader of a grant directory (specification 1.5, `grant-invalid`).
     if (person === target.owner || agent === target.owner) continue;
     // A directory that cannot be entered holds back no other agent's.
-    const stop = add
-      ? await enterInDirectory(fetchFn, target, agent, person)
-      : await changeDirectory(fetchFn, target, agent, person, false);
-    if (stop !== null && !add) return stop;
+    const stop = await enterInDirectory(fetchFn, target, agent, person);
+    first ??= stop;
+  }
+  return first;
+}
+
+// Takes the topic out of the grant directories of `agents`, whomever a
+// group document ties them to: `personOf` says who reads the directory
+// with the agent. `keep` names agents another block still grants: their
+// directory keeps the topic. One that fails holds back no other agent's.
+async function leaveDirectories(
+  fetchFn: typeof fetch,
+  target: GroupWhere & { topic: string },
+  agents: string[],
+  personOf: PersonOf,
+  keep: Set<string>,
+): Promise<ShareStop | null> {
+  let first: ShareStop | null = null;
+  for (const agent of agents) {
+    if (agent === target.owner || keep.has(agent) || !isWebId(agent)) continue;
+    const stop = await changeDirectory(
+      fetchFn,
+      target,
+      agent,
+      personOf(agent),
+      false,
+    );
     first ??= stop;
   }
   return first;
@@ -373,10 +400,7 @@ async function enteredUnasked(
   const bookRead = book.status === "ok";
   const confirmed = (agent: string) => {
     const person = actsFor[agent] ?? "";
-    const known = [
-      ...grants.filter((g) => g.agents.includes(agent)),
-      ...contacts.filter((c) => c.defaultAgent === agent),
-    ].map((c) => c.person);
+    const known = peopleConfirmedFor(agent, grants, contacts);
     return (
       block.includes(person) &&
       (known.length === 0 ? bookRead : known.includes(person))
@@ -416,24 +440,24 @@ const readingElsewhere = (acl: AclState, seeAlso: string) =>
       .flatMap((b) => b.agents),
   ]);
 
-// Who an agent acts for, from the group document and the address book,
-// so that a removal can rewrite the directory of an agent a document no
-// longer names.
-async function principals(
+type PersonOf = (agent: string) => string | null;
+
+// Who reads an agent's grant directory with it, for a removal
+// (`directoryPerson`). A record or an address book that cannot be read
+// names nobody and stops no removal.
+async function directoryPeople(
   fetchFn: typeof fetch,
-  kp: string,
-  group: GroupDocument | null,
-): Promise<Record<string, string>> {
-  const book = await readAddressBook(fetchFn, kp);
-  const fromBook =
-    book.status === "ok"
-      ? Object.fromEntries(
-          book.contacts.flatMap((c) =>
-            c.defaultAgent === null ? [] : [[c.defaultAgent, c.person]],
-          ),
-        )
-      : {};
-  return { ...fromBook, ...(group?.actsFor ?? {}) };
+  where: GroupWhere,
+): Promise<PersonOf> {
+  const record = await readSharingRecord(fetchFn, where.kp);
+  const book = await readAddressBook(fetchFn, where.kp);
+  return (agent) =>
+    directoryPerson(
+      where.owner,
+      agent,
+      record.status === "ok" ? record.grants : [],
+      book.status === "ok" ? book.contacts : [],
+    );
 }
 
 // The people every grant of the topic names, for the question.
@@ -752,7 +776,7 @@ export async function shareAddGroup(
   const block = blockOf(after, kp, group)?.agents ?? [];
   const current = await readGroup(fetchFn, kp, group);
   const actsFor = current.status === "ok" ? current.group.actsFor : {};
-  const written = await directories(fetchFn, target, block, actsFor, true);
+  const written = await enterDirectories(fetchFn, target, block, actsFor);
   if (written !== null) return written;
 
   // Step 7: the entry again; a person with a contact grant who now reads
@@ -780,12 +804,11 @@ export async function shareAddGroup(
     // A removal set it `removing` or took it away meanwhile: this run's
     // block and grant directories are taken back.
     const keep = readingElsewhere(after, groupIri(kp, group));
-    const back = await directories(
+    const back = await leaveDirectories(
       fetchFn,
       target,
       block,
-      actsFor,
-      false,
+      await directoryPeople(fetchFn, target),
       keep,
     );
     return withdrawBlock(
@@ -863,14 +886,12 @@ export async function shareRemoveGroup(
   {
     const current = await readGroup(fetchFn, kp, group);
     const doc = current.status === "ok" ? current.group : null;
-    const actsFor = await principals(fetchFn, kp, doc);
     const keep = readingElsewhere(acl, groupIri(kp, group));
-    const dirs = await directories(
+    const dirs = await leaveDirectories(
       fetchFn,
       target,
       block?.agents ?? doc?.members ?? [],
-      actsFor,
-      false,
+      await directoryPeople(fetchFn, target),
       keep,
     );
     if (dirs !== null) return dirs;
@@ -1108,7 +1129,7 @@ async function addToTopic(
     }
   }
   // Step 3: the grant directories.
-  return directories(fetchFn, target, tied, doc.group.actsFor, true);
+  return enterDirectories(fetchFn, target, tied, doc.group.actsFor);
 }
 
 /**
@@ -1193,18 +1214,14 @@ export async function memberRemove(
     // the removal is reported not in effect, since an older agent the
     // document named may still read.
     const tied = await agentsTiedIn(fetchFn, kp, group, person);
-    const actsFor = {
-      ...(await principals(fetchFn, kp, null)),
-      ...Object.fromEntries((tied ?? []).map((a) => [a, person])),
-    };
     const leaving = new Set([
       person,
-      ...Object.keys(actsFor).filter((a) => actsFor[a] === person),
+      ...(tied ?? []),
       ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
         ? []
         : [contact.defaultAgent]),
     ]);
-    const removed = await removeFromBlocks(fetchFn, target, leaving, actsFor);
+    const removed = await removeFromBlocks(fetchFn, target, leaving);
     if (tied !== null || removed.status !== "removed") return removed;
     // Every topic whose block still names someone, whom the document no
     // longer tells apart, a run again included.
@@ -1253,7 +1270,6 @@ export async function memberRemove(
       ? []
       : [contact.defaultAgent]),
   ]);
-  const actsFor = await principals(fetchFn, kp, current.group);
   // Step 1.
   if (current.group.members.includes(person)) {
     if (current.etag === null)
@@ -1266,7 +1282,7 @@ export async function memberRemove(
     );
     if (written.status !== "written") return stopped("group", written);
   }
-  return removeFromBlocks(fetchFn, target, leaving, actsFor);
+  return removeFromBlocks(fetchFn, target, leaving);
 }
 
 // Steps 2 to 4 of a member's removal, for every topic with a grant or a
@@ -1275,7 +1291,6 @@ async function removeFromBlocks(
   fetchFn: typeof fetch,
   target: GroupWhere & { group: string },
   leaving: Set<string>,
-  actsFor: Record<string, string>,
 ): Promise<MemberResult | ShareStop> {
   const { kp, group } = target;
   const result: MemberResult = {
@@ -1302,6 +1317,7 @@ async function removeFromBlocks(
       ...listed.renamedTo.values(),
     ]),
   ].sort();
+  const personOf = await directoryPeople(fetchFn, target);
   for (const topic of topics) {
     const where = { kp, owner: target.owner, topic };
     const acl = await aclOf(fetchFn, where);
@@ -1339,12 +1355,11 @@ async function removeFromBlocks(
       continue;
     }
     // Step 4.
-    const dirs = await directories(
+    const dirs = await leaveDirectories(
       fetchFn,
       where,
       out,
-      actsFor,
-      false,
+      personOf,
       readingElsewhere(acl, groupIri(kp, group)),
     );
     if (dirs !== null) {
@@ -1710,6 +1725,7 @@ export async function completeAgentChange(
   if (stops.length > 0) return { stops };
 
   // Step 4: the ACLs and the blocks lose the old agent.
+  const personOf = await directoryPeople(fetchFn, where);
   const topics = [
     ...new Set([
       ...record.grants.filter((g) => g.person === person).map((g) => g.topic),
@@ -1797,7 +1813,7 @@ export async function completeAgentChange(
         });
         continue;
       }
-      const dir = await changeDirectory(fetchFn, where2, a, person, false);
+      const dir = await changeDirectory(fetchFn, where2, a, personOf(a), false);
       if (dir !== null) stops.push({ topic, stop: dir });
     }
   }
@@ -1835,9 +1851,13 @@ export async function completeAgentChange(
 }
 
 // The agents the contact's grants and the group documents name for them.
+// An agent that contact grants or the address book name for other people
+// only is none of theirs, whatever a group document edited by hand says:
+// a run takes no access from it (specification 1.2, "Grant directories").
 const agentsNamedFor = (
   record: RecordGrants,
   groups: Map<string, GroupState>,
+  contacts: AddressBookEntry[],
   person: string,
 ): Set<string> =>
   new Set([
@@ -1849,6 +1869,10 @@ const agentsNamedFor = (
         ? Object.entries(g.group.actsFor)
             .filter(([, p]) => p === person)
             .map(([a]) => a)
+            .filter((a) => {
+              const known = peopleConfirmedFor(a, record.grants, contacts);
+              return known.length === 0 || known.includes(person);
+            })
         : [],
     ),
   ]);
@@ -1880,7 +1904,13 @@ export async function agentsLeft(
   if ("status" in record) return record;
   const groups = await groupsOf(fetchFn, where.kp);
   if ("status" in groups) return groups;
-  return [...agentsNamedFor(record, groups, person)].filter((a) => a !== agent);
+  const book = await readAddressBook(fetchFn, where.kp);
+  if (book.status !== "ok" && book.status !== "none")
+    return stopped("contacts", book);
+  const contacts = book.status === "ok" ? book.contacts : [];
+  return [...agentsNamedFor(record, groups, contacts, person)].filter(
+    (a) => a !== agent,
+  );
 }
 
 /**
@@ -2130,7 +2160,12 @@ export async function compareGroups(
     for (const contact of book.contacts) {
       const record2 = await recordOf(fetchFn, kp, "record");
       if ("status" in record2) break;
-      const old = agentsNamedFor(record2, groups, contact.person);
+      const old = agentsNamedFor(
+        record2,
+        groups,
+        book.contacts,
+        contact.person,
+      );
       old.delete(contact.defaultAgent ?? "");
       const lacking =
         contact.defaultAgent !== null &&
@@ -2243,7 +2278,6 @@ export async function compareGroups(
         fetchFn,
         { ...where, group: block.group },
         new Set(stray),
-        await principals(fetchFn, kp, doc.group),
       );
       if (removed.status === "stopped")
         done.stops.push({ topic, stop: removed });
@@ -2454,12 +2488,11 @@ export async function compareGroups(
       doc.actsFor,
       record.grants,
     );
-    const entered = await directories(
+    const entered = await enterDirectories(
       fetchFn,
       target,
       agents,
       doc.actsFor,
-      true,
     );
     const stop = entered ?? passedOver;
     if (stop !== null)
@@ -2472,32 +2505,35 @@ export async function compareGroups(
     const acl = await aclOf(fetchFn, target);
     if ("status" in acl) continue;
     const granted = g.agents.filter((a) => acl.others.includes(a));
-    const stop = await directories(
+    const stop = await enterDirectories(
       fetchFn,
       target,
       granted,
       Object.fromEntries(granted.map((a) => [a, g.person])),
-      true,
     );
     if (stop !== null) done.stops.push({ topic: g.topic, stop });
   }
-  const actsFor = await principals(fetchFn, kp, null);
-  for (const g of record.grants)
-    for (const a of g.agents) actsFor[a] ??= g.person;
-  for (const g of current.values())
-    if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
+  const personOf = await directoryPeople(fetchFn, where);
+  const known = new Set([
+    ...(book.status === "ok"
+      ? book.contacts.flatMap((c) => c.defaultAgent ?? [])
+      : []),
+    ...record.grants.flatMap((g) => g.agents),
+    ...[...current.values()].flatMap((g) =>
+      g.status === "valid" ? Object.keys(g.group.actsFor) : [],
+    ),
+  ]);
   for (const topic of new Set(
     [...record.grants, ...record.groupGrants].map((g) => g.topic),
   )) {
     const target = { ...where, topic };
     const acl = await aclOf(fetchFn, target);
     if ("status" in acl) continue;
-    const stop = await directories(
+    const stop = await leaveDirectories(
       fetchFn,
       target,
-      Object.keys(actsFor).sort(),
-      actsFor,
-      false,
+      [...known].sort(),
+      personOf,
       new Set(acl.others),
     );
     if (stop !== null) done.stops.push({ topic, stop });
@@ -2539,7 +2575,7 @@ async function completeGroupGrant(
     actsFor,
     record.grants,
   );
-  const dirs = await directories(fetchFn, target, agents, actsFor, true);
+  const dirs = await enterDirectories(fetchFn, target, agents, actsFor);
   if (dirs !== null) return dirs;
   const entry = await writeEntry(fetchFn, target);
   if (entry !== null) return entry;

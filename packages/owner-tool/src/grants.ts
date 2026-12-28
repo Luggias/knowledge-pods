@@ -41,9 +41,12 @@ export interface WriteGrantDirectoryOptions {
   kp: string;
   /** The owner's WebID: read, write and control. */
   owner: string;
-  /** The agent entered as a reader, and the person it belongs to. */
+  /**
+   * The agent entered as a reader, and the person it belongs to; null
+   * where nobody confirmed names one: the ACL then stays as it is.
+   */
   agent: string;
-  person: string;
+  person: string | null;
   /** The topic containers granted to the agent; none deletes it. */
   containers: string[];
   /**
@@ -200,10 +203,9 @@ async function putAcl(
  */
 export async function putMissingDirectoryAcl(
   fetchFn: typeof fetch,
-  options: Pick<
-    WriteGrantDirectoryOptions,
-    "kp" | "owner" | "agent" | "person"
-  >,
+  options: Pick<WriteGrantDirectoryOptions, "kp" | "owner" | "agent"> & {
+    person: string;
+  },
 ): Promise<
   { status: "there" } | Exclude<GrantDirectoryWrite, { status: "written" }>
 > {
@@ -238,7 +240,8 @@ export async function putMissingDirectoryAcl(
  * of an earlier directory left at that address is put right before the
  * document is written. An existing one gets its ACL put right first, so that an
  * ACL changed by hand never shows new containers to someone it should
- * not.
+ * not. Without a person the ACL is neither read nor written, and only a
+ * directory that exists can be.
  */
 export async function writeGrantDirectory(
   fetchFn: typeof fetch,
@@ -246,7 +249,7 @@ export async function writeGrantDirectory(
 ): Promise<GrantDirectoryWrite> {
   const owner = webId(options.owner);
   const agent = webId(options.agent);
-  const person = webId(options.person);
+  const person = options.person === null ? null : webId(options.person);
   if (agent === owner || person === owner)
     throw new TypeError("the owner is never the reader of a grant directory");
   const containers = [
@@ -292,8 +295,11 @@ export async function writeGrantDirectory(
     url,
   );
   const aclUrl = `${url}.acl`;
-  const acl = await directoryAcl(url, owner, agent, person);
+  const acl =
+    person === null ? null : await directoryAcl(url, owner, agent, person);
   if (options.basedOn === "none") {
+    if (acl === null)
+      throw new TypeError("a new grant directory needs the agent's person");
     // An ACL left at this address (a server that keeps an ACL when its
     // resource is deleted) would apply to the new document at once: it
     // is put right first. With none, the document inherits grants/.
@@ -327,7 +333,10 @@ export async function writeGrantDirectory(
     if ((await putAcl(fetchFn, url, acl)).status !== "done")
       return { status: "not-confirmed" };
   } else {
-    const aclDone = await putAcl(fetchFn, url, acl);
+    const aclDone =
+      acl === null
+        ? { status: "done" as const, wrote: false }
+        : await putAcl(fetchFn, url, acl);
     if (aclDone.status !== "done") return aclDone;
     const written = await write(fetchFn, url, document, {
       contentType: turtleType,
@@ -342,10 +351,14 @@ export async function writeGrantDirectory(
   }
 
   const docBack = await read(fetchFn, url, { accept: turtleType });
+  if (
+    docBack.status !== "ok" ||
+    canonical(docBack.body, url) !== canonical(document, url)
+  )
+    return { status: "not-confirmed" };
+  if (acl === null) return { status: "written" };
   const aclBack = await read(fetchFn, aclUrl, { accept: turtleType });
-  return docBack.status === "ok" &&
-    aclBack.status === "ok" &&
-    canonical(docBack.body, url) === canonical(document, url) &&
+  return aclBack.status === "ok" &&
     canonical(aclBack.body, aclUrl) === canonical(acl, aclUrl)
     ? { status: "written" }
     : { status: "not-confirmed" };

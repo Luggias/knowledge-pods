@@ -761,3 +761,46 @@ test("a new directory refused after a stale ACL was put right is not-confirmed",
     }),
   ).toEqual({ status: "not-confirmed" });
 });
+
+test("without a person the directory is written and its ACL stays as it is, and a new directory is refused", async () => {
+  const kp = await appFolder();
+  const options = {
+    kp,
+    owner: accounts.owner.webId,
+    agent: reader.agent,
+    containers: [`${kp}memory/food/`, `${kp}memory/work/`],
+  };
+  await expect(
+    writeGrantDirectory(sessions.owner.fetch, {
+      ...options,
+      person: null,
+      basedOn: "none",
+    }),
+  ).rejects.toThrow(TypeError);
+  await writeGrantDirectory(sessions.owner.fetch, {
+    ...options,
+    person: reader.person,
+    basedOn: "none",
+  });
+  const url = await grantDirectoryUrl(kp, reader.agent);
+  const aclText = async () => (await sessions.owner.fetch(`${url}.acl`)).text();
+  const acl = await aclText();
+  const before = await readGrantDirectory(
+    sessions.owner.fetch,
+    kp,
+    reader.agent,
+  );
+  if (before.status !== "ok" || before.etag === null) throw new Error("etag");
+  expect(
+    await writeGrantDirectory(sessions.owner.fetch, {
+      ...options,
+      person: null,
+      containers: [`${kp}memory/food/`],
+      basedOn: { etag: before.etag },
+    }),
+  ).toEqual({ status: "written" });
+  expect(await aclText()).toBe(acl);
+  expect(
+    await readGrantDirectory(sessions.owner.fetch, kp, reader.agent),
+  ).toMatchObject({ containers: [`${kp}memory/food/`] });
+});

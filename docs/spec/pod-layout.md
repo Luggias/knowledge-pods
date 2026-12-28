@@ -437,11 +437,28 @@ Its ACL, `<name>.ttl.acl`:
   tied to the owner. Whether the person of a group's agent is confirmed
   is not checked yet by the steps of `kp share add --group` and `kp group
   member add` themselves, also when a run completes a member addition
-  after a yes, when a topic is taken out of a directory (by a command or
-  by the comparison of every run), and when a topic is renamed.
+  after a yes.
+- An agent passed over this way keeps its access to the topic, also
+  where the group document ties it to a contact with another default
+  agent or none. Only an agent that no contact grant and no address book
+  entry names for anyone counts there as an old agent of that contact,
+  which a run removes without this report (specification 1.5, "A changed
+  default agent of a member").
+- When a topic leaves a directory (by a command or by the comparison of
+  every run), and when a topic is renamed, no group document says who
+  reads the directory with the agent: it is the person whom the contact
+  grants and the address book name for it. The topic leaves the directory
+  whomever a group document ties the agent to, the owner included, and
+  for the agents of a group one directory that cannot be read or written
+  holds back no other. **Assumption** (agent, to confirm): where contact
+  grants and address book name nobody but the owner for the agent, or
+  more than one person, the directory's ACL stays as it is, so that a
+  removal goes through and gives the directory no new reader; a rename
+  then puts the new name in place of the old one in a directory that
+  names the old one, and enters it in no other.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
-  directory is written again.
+  directory is written again for a confirmed person.
 
 ## Role views
 
