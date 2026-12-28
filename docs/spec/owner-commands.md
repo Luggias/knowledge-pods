@@ -823,7 +823,9 @@ finished as an individual one is.
   read back (**Assumption**, agent, to confirm: also without each agent
   that a contact grant or the address book names for the person, whomever
   a document edited by hand ties it to, so that it does not come back
-  with that member); (2) the entries of the group's topics are written: where
+  with that member; it stays in the document, out of every block, only
+  where it is tied to a member it is confirmed for too, whose addition
+  the next run then asks about); (2) the entries of the group's topics are written: where
   the person has a contact grant, they are counted again; (3) every
   block of the group is written without those WebIDs, read back; (4)
   the grant directories are rewritten. A block that names a WebID its
@@ -859,15 +861,20 @@ finished as an individual one is.
   such a change under way: any run completes it in order, from step 2
   (removing: from step 4), without asking, since the owner's
   confirmation of the new agent is the yes for it (ADR-0042). **Confirmed** (Lukas Kapferer, 2026-12-19, #139):
-  this order of steps 4 and 5. **Assumption** (agent, to confirm): an agent
-  that a group document, edited by hand, ties to a contact while contact
-  grants or the address book name it for other people only is none of
-  that contact's where one of those people is a member of the group too:
-  neither a run nor `kp contact add` takes it out for that contact, and
-  the run reports it (`person-not-confirmed`, "Errors"). An old agent
-  that is taken out stays where it reads for another person it is
-  confirmed for: by their contact grant of the topic, or in the block of
-  a group whose document ties it to them.
+  this order of steps 4 and 5. **Assumption** (agent, to confirm), for a
+  group document edited by hand: an agent it ties to a contact while
+  contact grants or the address book name it for other people only is
+  none of that contact's where one of those people is a member of the
+  group too: neither a run nor `kp contact add` takes it out of that group
+  for that contact, and the run reports it (`person-not-confirmed`,
+  "Errors"). The contact's own old agent leaves every group, whomever a
+  document ties it to; it stays only where it is tied to another member it
+  is confirmed for, and in a block only once that block names that member.
+  An agent that leaves keeps what a grant `granted` of another contact
+  names it for. Not covered: a replacement or removal that stopped after
+  step 1, of an agent that no contact grant names and that the document
+  ties to someone else; nothing then says whose it was, and every run
+  passes it over (specification 1.2, "Grant directories").
 - **A person who reads both ways.** A contact may read a topic through
   a group and through a contact grant: the ACL names them in the
   group's block and in the block for individual grants, and they lose

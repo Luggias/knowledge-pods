@@ -610,12 +610,11 @@ async function copyGrants(
   return "status" in done ? done : null;
 }
 
-// Step 5: each agent the new container's ACL grants, other than the
-// owner's, gets the new container in its grant directory and loses the
+// Step 5: the grant directory of each agent the new container's ACL
+// grants, other than the owner's, gets the new container in place of the
 // old one. The person comes from the contact grants and the address book,
 // never from a group document, which a hand edit can change; for an agent
-// neither names, the new name replaces the old one in a directory that
-// has it, and the directory's ACL stays as it is.
+// neither names, the directory's ACL stays as it is.
 async function moveDirectories(
   fetchFn: typeof fetch,
   options: { kp: string; owner: string; from: string; to: string },
@@ -645,6 +644,14 @@ async function moveDirectories(
   )
     return stopped("record", record);
   for (const agent of acl.others) {
+    if (!isWebId(agent)) continue;
+    // A directory that lacks the old name does not get the new one: the
+    // comparison of every run enters what is missing, or reports it.
+    const now = await readGrantDirectory(fetchFn, kp, agent);
+    if (now.status !== "ok" && now.status !== "none")
+      return stopped("grant-directory", now);
+    if (now.status === "none" || !now.containers.includes(folderOf(kp, from)))
+      continue;
     const person = directoryPerson(
       owner,
       peopleConfirmedFor(
@@ -653,14 +660,6 @@ async function moveDirectories(
         book.status === "ok" ? book.contacts : [],
       ),
     );
-    if (person === null) {
-      if (!isWebId(agent)) continue;
-      const now = await readGrantDirectory(fetchFn, kp, agent);
-      if (now.status !== "ok" && now.status !== "none")
-        return stopped("grant-directory", now);
-      if (now.status === "none" || !now.containers.includes(folderOf(kp, from)))
-        continue;
-    }
     const added = await changeDirectory(
       fetchFn,
       { kp, owner, topic: to },

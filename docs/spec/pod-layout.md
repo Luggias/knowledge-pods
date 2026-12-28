@@ -450,15 +450,16 @@ Its ACL, `<name>.ttl.acl`:
   of a directory, and when a topic is renamed, no group document says who
   reads the directory with the agent: it is the person whom the contact
   grants and the address book name for it. The topic leaves the directory
-  whomever a group document ties the agent to, the owner included, and
-  for the agents of a group one directory that cannot be read or written
-  holds back no other. Where contact grants and address book name nobody
+  whomever a group document ties the agent to, the owner included; where
+  the agents of a group lose a topic, one directory that cannot be read or
+  written holds back no other. Where contact grants and address book name nobody
   but the owner for the agent, or more than one person, or cannot be
   used, the directory's ACL stays as it is, so that a removal goes through
-  and gives the directory no new reader. A rename then puts the new name
-  in place of the old one in a directory that names the old one, and
-  enters it in no other; whoever the ACL there lets read, one edited by
-  hand included, sees the new name as they saw the old. `kp share remove
+  and gives the directory no new reader; whoever that ACL lets read
+  already, a person entered by hand or by an earlier run included, still
+  sees the names of the topics left. A rename puts the new name in place
+  of the old one in a directory that names the old one, and enters it in
+  no other. `kp share remove
   --contact` and an addition of a contact taken back write the ACL for
   that contact.
 - A directory's ACL that is there but differs, such as one edited by

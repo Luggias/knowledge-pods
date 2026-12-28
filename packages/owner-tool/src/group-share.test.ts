@@ -2677,3 +2677,242 @@ test("an agent tied to a contact leaves a group its own person is not in, and ke
     amelia.agent,
   );
 });
+
+// ---- from the second round of agent reviews of this branch
+
+// A group document edited by hand: its members, whom each agent among
+// them acts for, and its names (two make it invalid).
+async function editGroup(
+  kp: string,
+  members: string[],
+  ties: Record<string, string>,
+  options: { group?: string; names?: string[] } = {},
+) {
+  const group = options.group ?? "team";
+  const names = options.names ?? [group === "team" ? "Team" : "Other"];
+  const put = await sessions.owner.fetch(`${kp}owner/groups/${group}.ttl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> ${names.map((n) => `"${n}"`).join(", ")} ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> ${members.map((m) => `<${m}>`).join(", ")} .
+${Object.entries(ties)
+  .map(
+    ([a, p]) => `<${a}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${p}> .`,
+  )
+  .join("\n")}`,
+  });
+  await put.body?.cancel();
+  expect(put.ok).toBe(true);
+}
+
+async function membersOf(kp: string, group = "team") {
+  const found = await readGroup(sessions.owner.fetch, kp, group);
+  if (found.status !== "ok") throw new Error(found.status);
+  return found.group.members;
+}
+
+const everyone = [amelia.person, amelia.agent, bob.person, bob.agent];
+
+test("a member is removed though a group document ties another agent to theirs", async () => {
+  const kp = await appFolder();
+  await memberAdd(sessions.owner.fetch, { kp, owner, group: "team", ...bob });
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await editGroup(kp, everyone, { [bob.agent]: amelia.agent });
+
+  expect(
+    await memberRemove(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "team",
+      person: amelia.person,
+    }),
+  ).toMatchObject({ status: "removed", notInEffect: [] });
+  expect(await reads("work")(kp)).toBe(403);
+  // Bob's agent, confirmed for him, is back with him.
+  await sync(kp);
+  expect(await teamBlock(kp)).toEqual([bob.agent, bob.person].sort());
+});
+
+test("a contact whose own WebID a group document ties to another member stops no run and no removal", async () => {
+  const kp = await appFolder();
+  await memberAdd(sessions.owner.fetch, { kp, owner, group: "team", ...bob });
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "food",
+    contact: { person: bob.person, agents: [bob.agent] },
+  });
+  await editGroup(kp, [amelia.person, bob.person, bob.agent], {
+    [bob.agent]: bob.person,
+    [amelia.person]: bob.person,
+  });
+
+  await syncCommand(ctxOf(kp));
+  expect(await shareRemoveCommand(ctxOf(kp), "food", "bob")).toMatchObject({
+    exit: 0,
+  });
+  expect((await aclText(kp, "food")) ?? "").not.toContain(bob.person);
+  expect(
+    await shareRemoveGroupCommand(ctxOf(kp), "work", "team"),
+  ).toMatchObject({ exit: 0 });
+  expect(await reads("work")(kp)).toBe(403);
+});
+
+test("an agent two edited group documents tie to another contact stays in the group its own person is in", async () => {
+  const kp = await appFolder();
+  await memberAdd(sessions.owner.fetch, { kp, owner, group: "team", ...bob });
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await addGroup(sessions.owner.fetch, { kp, group: "other", name: "Other" });
+  await editGroup(kp, everyone, {
+    [amelia.agent]: bob.person,
+    [bob.agent]: bob.person,
+  });
+  await editGroup(
+    kp,
+    [bob.person, bob.agent, amelia.agent],
+    { [amelia.agent]: bob.person, [bob.agent]: bob.person },
+    { group: "other" },
+  );
+
+  expect((await sync(kp)).stops).toMatchObject([
+    { group: "team", stop: { reason: "person-not-confirmed" } },
+  ]);
+  expect(await reads("work")(kp)).toBe(200);
+  expect(await membersOf(kp)).toContain(amelia.agent);
+  expect(await membersOf(kp, "other")).not.toContain(amelia.agent);
+});
+
+test.each([
+  ["Carol, who is no contact", carol, [amelia.person]],
+  ["the owner", owner, [amelia.person]],
+  ["Carol, in a group the contact is not in", carol, []],
+])(
+  "an old agent the owner removes leaves a group document that ties it to %s",
+  async (_, person, others) => {
+    const kp = await appFolder();
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    await editGroup(kp, [amelia.agent, person, ...others], {
+      [amelia.agent]: person,
+    });
+    expect(
+      await replaceDefaultAgent(sessions.owner.fetch, {
+        kp,
+        owner,
+        handle: "amelia",
+        agent: null,
+      }),
+    ).toEqual({ stops: [] });
+    expect(await reads("work")(kp)).toBe(403);
+    expect(await membersOf(kp)).not.toContain(amelia.agent);
+    // Nor does a yes to that person bring it back.
+    await sync(kp, () => Promise.resolve(true));
+    expect(await reads("work")(kp)).toBe(403);
+  },
+);
+
+test("a member removed from a group that is not valid takes along the agent only their contact grant names", async () => {
+  const kp = await appFolder();
+  await ameliaReadsTwice(kp, "a contact");
+  await setDefaultAgent(sessions.owner.fetch, {
+    kp,
+    handle: "amelia",
+    agent: null,
+  });
+  await editGroup(
+    kp,
+    [amelia.person, amelia.agent, carol],
+    { [amelia.agent]: carol },
+    { names: ["Team", "Crew"] },
+  );
+  await memberRemove(sessions.owner.fetch, {
+    kp,
+    owner,
+    group: "team",
+    person: amelia.person,
+  });
+  expect(await reads("work")(kp)).toBe(403);
+  expect(await reads("food")(kp)).toBe(200);
+});
+
+test("an agent two contacts share comes back with the other only after a yes, whichever way the one loses it", async () => {
+  for (const way of ["member removed", "agent removed"] as const) {
+    const kp = await appFolder();
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    await setDefaultAgent(sessions.owner.fetch, {
+      kp,
+      handle: "bob",
+      agent: amelia.agent,
+    });
+    // Bob is entered by hand: no block names him yet.
+    await editGroup(kp, [amelia.person, amelia.agent, bob.person], {
+      [amelia.agent]: bob.person,
+    });
+    if (way === "member removed")
+      await memberRemove(sessions.owner.fetch, {
+        kp,
+        owner,
+        group: "team",
+        person: amelia.person,
+      });
+    else
+      expect(
+        await replaceDefaultAgent(sessions.owner.fetch, {
+          kp,
+          owner,
+          handle: "amelia",
+          agent: null,
+        }),
+      ).toEqual({ stops: [] });
+    expect(await reads("work")(kp), way).toBe(403);
+    expect((await sync(kp)).additionsNotInEffect, way).toMatchObject([
+      { group: "team", person: bob.person },
+    ]);
+    expect(await reads("work")(kp), way).toBe(403);
+  }
+});
+
+test("a removed member's agent another member shares is asked about, not entered again", async () => {
+  const kp = await appFolder();
+  await memberAdd(sessions.owner.fetch, { kp, owner, group: "team", ...bob });
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await setDefaultAgent(sessions.owner.fetch, {
+    kp,
+    handle: "bob",
+    agent: amelia.agent,
+  });
+  await editGroup(kp, [amelia.person, amelia.agent, bob.person], {
+    [amelia.agent]: bob.person,
+  });
+  await memberRemove(sessions.owner.fetch, {
+    kp,
+    owner,
+    group: "team",
+    person: amelia.person,
+  });
+  expect((await sync(kp)).additionsNotInEffect).toMatchObject([
+    { group: "team", person: bob.person },
+  ]);
+  expect(await reads("work")(kp)).toBe(403);
+});
+
+test("a rename enters the new name in no directory that lacks the old one", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  const gone = await sessions.owner.fetch(
+    await grantDirectoryUrl(kp, amelia.agent),
+    { method: "DELETE" },
+  );
+  await gone.body?.cancel();
+  await tieAgentTo(kp, carol);
+  expect(
+    await renameTopic(sessions.owner.fetch, {
+      kp,
+      owner,
+      from: "work",
+      to: "job",
+    }),
+  ).toEqual({ status: "renamed" });
+  expect(await directoryTopics(kp, amelia.agent)).toBeNull();
+});

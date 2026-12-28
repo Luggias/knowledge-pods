@@ -108,21 +108,23 @@ export function withMember(
 }
 
 /**
- * The group without the person, every agent it ties to them and `agents`:
- * those known to be theirs, whomever a hand edit ties them to.
+ * The group without the WebIDs of `leaving` and every agent it ties to one
+ * of them, so that no agent is left acting for a WebID that is no member.
  */
-export function withoutMember(
+export function withoutMembers(
   group: GroupDocument,
-  person: string,
-  agents: Iterable<string> = [],
+  leaving: Iterable<string>,
 ): GroupDocument {
-  const leaving = new Set([...tiedTo(group, person), ...agents]);
+  const out = new Set(leaving);
+  const members = group.members.filter(
+    (m) => !out.has(m) && !out.has(group.actsFor[m] ?? ""),
+  );
   return {
     ...group,
-    members: group.members.filter((m) => !leaving.has(m)),
+    members,
     actsFor: sortedRecord(
       Object.fromEntries(
-        Object.entries(group.actsFor).filter(([a]) => !leaving.has(a)),
+        Object.entries(group.actsFor).filter(([a]) => members.includes(a)),
       ),
     ),
   };

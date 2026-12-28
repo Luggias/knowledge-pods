@@ -22,7 +22,7 @@ import {
   readGroup,
   tiedTo,
   withMember,
-  withoutMember,
+  withoutMembers,
   writeGroup,
   type GroupDocument,
   type GroupState,
@@ -480,6 +480,11 @@ function readersFor(
     ]),
   ].sort();
 }
+
+// Whether the group names `person` as a person: a hand edit can tie their
+// own WebID to another member, and then no agent can act for them there.
+const isPersonIn = (group: GroupDocument, person: string) =>
+  group.members.includes(person) && !(person in group.actsFor);
 
 const isGroupGrant = (topic: string, group: string) => (g: GroupGrant) =>
   g.topic === topic && g.group === group;
@@ -1185,8 +1190,8 @@ export async function memberAdd(
 
 /**
  * Takes a person out of a group (`kp group member remove`; specification
- * 1.5, "Removing a member"): (1) the group document without the person
- * and every agent it ties to them; (2) the entries of the group's topics;
+ * 1.5, "Removing a member"): (1) the group document without the person,
+ * every agent it ties to them and every agent confirmed for them; (2) the entries of the group's topics;
  * (3) every block without those WebIDs, tried again once; (4) the grant
  * directories. Also the completion of a removal under way.
  */
@@ -1203,6 +1208,15 @@ export async function memberRemove(
     book.status === "ok"
       ? book.contacts.find((c) => c.person === person)
       : undefined;
+  // The person's agents as the owner confirmed them, whomever a hand edit
+  // of the group document ties them to.
+  const recorded = await readSharingRecord(fetchFn, kp);
+  const own = [
+    ...(contact?.defaultAgent == null ? [] : [contact.defaultAgent]),
+    ...(recorded.status === "ok" ? recorded.grants : [])
+      .filter((g) => g.person === person)
+      .flatMap((g) => g.agents),
+  ];
   // An invalid group gets nothing new while removals go on (specification
   // 1.5, "Invalid groups"): its document is left as it is, and the person
   // with their agent leaves every block.
@@ -1214,13 +1228,7 @@ export async function memberRemove(
     // the removal is reported not in effect, since an older agent the
     // document named may still read.
     const tied = await agentsTiedIn(fetchFn, kp, group, person);
-    const leaving = new Set([
-      person,
-      ...(tied ?? []),
-      ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
-        ? []
-        : [contact.defaultAgent]),
-    ]);
+    const leaving = new Set([person, ...(tied ?? []), ...own]);
     const removed = await removeFromBlocks(fetchFn, target, leaving);
     if (tied !== null || removed.status !== "removed") return removed;
     // Every topic whose block still names someone, whom the document no
@@ -1263,27 +1271,25 @@ export async function memberRemove(
     };
   }
   if (current.status !== "ok") return stopped("check", current);
-  // Every agent of the person, also one a hand edit ties to someone else:
-  // left in the document, it would come back with that member.
-  const confirmed = await confirmedPeople(fetchFn, kp);
-  const leaving = new Set([
-    person,
-    ...tiedTo(current.group, person),
-    ...current.group.members.filter((m) => confirmed(m).includes(person)),
-    ...(contact?.defaultAgent === undefined || contact.defaultAgent === null
-      ? []
-      : [contact.defaultAgent]),
-  ]);
-  // Step 1.
-  if (current.group.members.some((m) => leaving.has(m))) {
+  const { group: doc } = current;
+  const leaving = new Set([person, ...tiedTo(doc, person), ...own]);
+  // Step 1. An agent left in the document would come back with the member
+  // it is tied to; it stays only for one it is confirmed for as well,
+  // whose addition the next run then asks about.
+  const confirmedFor = await confirmedPeople(fetchFn, kp);
+  const out = doc.members.filter(
+    (m) =>
+      leaving.has(m) &&
+      (doc.actsFor[m] === undefined ||
+        doc.actsFor[m] === person ||
+        !confirmedFor(m).includes(doc.actsFor[m])),
+  );
+  if (out.length > 0) {
     if (current.etag === null)
       return stopped("group", { status: "no-version" });
-    const written = await writeGroup(
-      fetchFn,
-      kp,
-      withoutMember(current.group, person, leaving),
-      { etag: current.etag },
-    );
+    const written = await writeGroup(fetchFn, kp, withoutMembers(doc, out), {
+      etag: current.etag,
+    });
     if (written.status !== "written") return stopped("group", written);
   }
   return removeFromBlocks(fetchFn, target, leaving);
@@ -1617,6 +1623,11 @@ export interface AgentChange {
    * --confirm-default-agent`); any run completes the rest.
    */
   contactGrants: boolean;
+  /**
+   * The default agent the address book named for the contact until this
+   * change; after it, only their contact grants say it was theirs.
+   */
+  confirmed?: string | null;
 }
 
 /**
@@ -1657,7 +1668,7 @@ export async function completeAgentChange(
   if ("status" in groups) return groups;
   const theirs = [...groups.values()].filter(
     (g): g is Extract<GroupState, { status: "valid" }> =>
-      g.status === "valid" && g.group.members.includes(person),
+      g.status === "valid" && isPersonIn(g.group, person),
   );
   if (agent !== null)
     for (const g of theirs) {
@@ -1730,6 +1741,32 @@ export async function completeAgentChange(
 
   // Step 4: the ACLs and the blocks lose the old agent.
   const confirmedFor = await confirmedPeople(fetchFn, kp);
+  // Whether a group keeps an agent that leaves, for another member who has
+  // a place in it (in `block`, where one is given). The contact's own agent
+  // stays only for the member it is tied to, where confirmed for them too.
+  // One that only a group document ties to the contact stays in a group
+  // that ties it to someone else, or that has a member it is confirmed for.
+  const staysIn = (group: GroupDocument, a: string, block?: string[]) => {
+    const tied = group.actsFor[a];
+    const known = confirmedFor(a);
+    const others = known.filter(
+      (p) =>
+        p !== person &&
+        group.members.includes(p) &&
+        (block === undefined || block.includes(p)),
+    );
+    return known.includes(person) || change.confirmed === a
+      ? tied !== undefined && others.includes(tied)
+      : tied !== person || others.length > 0;
+  };
+  const withLeaving = new Set(
+    [...groups.values()]
+      .filter(
+        (g) =>
+          g.status === "valid" && g.group.members.some((m) => leaving.has(m)),
+      )
+      .map((g) => g.id),
+  );
   const topics = [
     ...new Set([
       ...record.grants.filter((g) => g.person === person).map((g) => g.topic),
@@ -1739,24 +1776,27 @@ export async function completeAgentChange(
             theirs.some((t) => t.id === g.group) ||
             // A group that is not valid does not say whom it names; a
             // removal goes on in its blocks (ADR-0078).
-            groups.get(g.group)?.status !== "valid",
+            groups.get(g.group)?.status !== "valid" ||
+            // A hand edit can leave the agent without the contact.
+            withLeaving.has(g.group),
         )
         .map((g) => g.topic),
     ]),
   ];
   // Another person for whom the agent is confirmed keeps it where it reads
   // for them: by their own contact grant of the topic, or in the block of
-  // a group whose document ties it to them.
+  // a group that keeps it.
   const grantedToOther = (topic: string, a: string) =>
     record.grants.some(
-      (g) => g.topic === topic && g.person !== person && g.agents.includes(a),
+      (g) =>
+        g.topic === topic &&
+        g.state === "granted" &&
+        g.person !== person &&
+        g.agents.includes(a),
     );
   const blockOfOther = (block: GroupBlock, a: string) => {
     const g = groups.get(block.group ?? "");
-    const tied = g?.status === "valid" ? g.group.actsFor[a] : undefined;
-    return (
-      tied !== undefined && tied !== person && confirmedFor(a).includes(tied)
-    );
+    return g?.status === "valid" && staysIn(g.group, a, block.agents);
   };
   for (const topic of topics) {
     const where2 = { ...where, topic };
@@ -1873,18 +1913,18 @@ export async function completeAgentChange(
   if ("status" in now) return now;
   for (const g of now.values()) {
     if (g.status !== "valid" || g.etag === null) continue;
+    // Whomever a hand edit ties it to: left there, it would come back with
+    // that member.
     const old = g.group.members.filter(
-      (m) => leaving.has(m) && g.group.actsFor[m] === person,
+      (m) => leaving.has(m) && !staysIn(g.group, m),
     );
     if (old.length === 0) continue;
-    const without = {
-      ...g.group,
-      members: g.group.members.filter((m) => !old.includes(m)),
-      actsFor: Object.fromEntries(
-        Object.entries(g.group.actsFor).filter(([a]) => !old.includes(a)),
-      ),
-    };
-    const written = await writeGroup(fetchFn, kp, without, { etag: g.etag });
+    const written = await writeGroup(
+      fetchFn,
+      kp,
+      withoutMembers(g.group, old),
+      { etag: g.etag },
+    );
     if (written.status !== "written") return stopped("group", written);
   }
   return { stops };
@@ -2010,6 +2050,7 @@ export async function replaceDefaultAgent(
     ],
     agent: where.agent,
     contactGrants: where.onlyRemove !== true,
+    confirmed: contact.defaultAgent,
   });
 }
 
@@ -2216,7 +2257,7 @@ export async function compareGroups(
         [...groups.values()].some(
           (g) =>
             g.status === "valid" &&
-            g.group.members.includes(contact.person) &&
+            isPersonIn(g.group, contact.person) &&
             !g.group.members.includes(contact.defaultAgent ?? ""),
         );
       if (old.size === 0 && !lacking) continue;
