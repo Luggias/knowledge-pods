@@ -22,6 +22,7 @@ import {
   nameDefaultAgent,
   setClassification,
   setUpPod,
+  shareAddGroupCommand,
 } from "@knowledge-pods/owner-tool";
 import type { Keychain } from "@knowledge-pods/signin";
 import { scriptedModel, type Scripted } from "./fake-memory-server.js";
@@ -84,6 +85,7 @@ const doorKey = "The workshop key hangs behind the blue door.";
 const oven = "The oven in the kitchen runs ten degrees too hot.";
 const ladder = "The ladder is on loan until Friday.";
 const paint = "The fence gets two coats of paint.";
+const drill = "The drill is in the red box.";
 
 // The topic the model finds for a fact; none for any other.
 const topicFor: Record<string, string> = {
@@ -92,6 +94,7 @@ const topicFor: Record<string, string> = {
   [oven]: "kitchen",
   [ladder]: "attic",
   [paint]: "garden",
+  [drill]: "tools",
 };
 
 // One fact, in its topic if it has one above, otherwise without, as a
@@ -895,7 +898,7 @@ test("a memory others read is edited and deleted only after its readers are name
     await remove();
     await poll(() => dialog.count()).toBe(1);
     expect(await dialog.textContent()).toContain(
-      "Jonas Gruber no longer find it.",
+      "Readers who no longer find it: Jonas Gruber.",
     );
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await poll(() => dialog.count()).toBe(0);
@@ -910,6 +913,116 @@ test("a memory others read is edited and deleted only after its readers are name
     await agent.close();
   }
   await page.close();
+});
+
+test("a topic only a group reads is shown as read by that group, never as private", async () => {
+  const owners = await app(owner, [
+    { calls: [{ name: "remember", arguments: { content: drill } }] },
+    { reply: "Noted." },
+  ]);
+  running.push(owners);
+  await knows(owners, reader, "jonas");
+  await command(owners, "topic add", { id: "tools", label: "Tools" });
+  await command(owners, "group add", { id: "crew", name: "Crew" });
+  await command(owners, "group member add", {
+    group: "crew",
+    handle: "jonas",
+    "every-role": true,
+  });
+  const session = await signedIn(owner.account);
+  const member = await signedIn(reader.account);
+  try {
+    // The app does not offer to share with a group: as the command line
+    // does it.
+    await shareAddGroupCommand(
+      {
+        fetch: session.fetch,
+        owner: owner.account.webId,
+        kp: owner.kp,
+        report: () => {},
+      },
+      "tools",
+      "crew",
+    );
+    const page = await browser.newPage();
+    await page.goto(owners.server.url);
+    await say(page, `Remember: ${drill}`);
+    await reply(page, "Noted.");
+    // The member reads it, so nothing on the page may say otherwise.
+    expect(
+      (await itemsIn(member.fetch, "tools")).map((i) => i.content),
+    ).toEqual([drill]);
+
+    await go(page, "Pod");
+    const row = page.locator(".trow", { hasText: "Tools" });
+    await row.click();
+    const details = page.locator(".preview");
+    await poll(() => page.locator(".pathbar").textContent()).toContain(
+      "1 shared · 0 waiting · read by Crew (group)",
+    );
+    expect(await row.locator(".mini").getAttribute("title")).toBe(
+      "Crew (group)",
+    );
+    expect(await details.locator(".readers").textContent()).toBe(
+      "Crew (group)",
+    );
+    expect(await details.textContent()).not.toContain("Only you");
+    await page.locator(".mrow", { hasText: drill }).click();
+    await poll(() => details.locator(".pill.shared").textContent()).toBe(
+      "Crew (group) can read",
+    );
+    expect(await details.textContent()).not.toContain("Only you");
+
+    // The filter finds it for the group, not as the owner's alone.
+    await page.getByRole("button", { name: "Filters" }).click();
+    for (const [who, found] of [
+      ["Only you", 0],
+      ["Crew (group)", 1],
+    ] as const) {
+      await page.getByRole("combobox", { name: "Can read" }).click();
+      const option = page.getByRole("option", { name: who, exact: true });
+      await option.click();
+      await poll(() => option.count()).toBe(0);
+      await poll(() => page.locator(".mrow").count()).toBe(found);
+    }
+    await page.keyboard.press("Escape");
+    await poll(() => page.locator(".filters").count()).toBe(0);
+
+    // The questions before it is taken away name the group.
+    await page.locator(".mrow", { hasText: drill }).click();
+    await poll(() => details.locator(".memdoc").count()).toBe(1);
+    for (const [action, title] of [
+      ["Withdraw", "Withdraw this memory?"],
+      ["Delete", "Delete this memory for good?"],
+    ] as const) {
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("menuitem", { name: action }).click();
+      const dialog = page.getByRole("alertdialog", { name: title });
+      await poll(() => dialog.count()).toBe(1);
+      expect(await dialog.textContent()).toContain(
+        "Readers who no longer find it: Crew (group).",
+      );
+      // The last one is agreed to: only an empty topic can be removed.
+      await dialog
+        .getByRole("button", { name: action === "Delete" ? action : "Cancel" })
+        .click();
+      await poll(() => dialog.count()).toBe(0);
+    }
+    await poll(() => page.locator(".mrow").count()).toBe(0);
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Remove topic" }).click();
+    const removal = page.getByRole("alertdialog", {
+      name: "Remove the topic Tools?",
+    });
+    await poll(() => removal.count()).toBe(1);
+    expect(await removal.textContent()).toContain(
+      "Readers who lose access: Crew (group).",
+    );
+    await page.close();
+  } finally {
+    await member.close();
+    await session.close();
+  }
 });
 
 test("the settings of the Privacy view are saved in the Pod and still there after a reload", async () => {
