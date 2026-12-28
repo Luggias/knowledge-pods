@@ -33,6 +33,22 @@ export interface PendingShare {
   items: string[];
 }
 
+/**
+ * How far a read is: under way for the first time, done (a later one
+ * that fails keeps what was read), or failed, with why.
+ */
+export type Read = "reading" | "read" | { failed: string };
+
+/** The reads the views show, each on its own. */
+export interface Reads {
+  pod: Read;
+  shared: Read;
+  contacts: Read;
+}
+
+const readAfter = (before: Read, answer: Answer<unknown>): Read =>
+  answer.ok || before === "read" ? "read" : { failed: answer.error.message };
+
 interface AppState {
   view: View;
   /** Opens a view; `aim` names what it opens at (a person, a topic). */
@@ -44,6 +60,8 @@ interface AppState {
   pod: Pod | null;
   shared: SharedPod[];
   contacts: Contact[];
+  /** Whether `pod`, `shared` and `contacts` hold what was read. */
+  reads: Reads;
   /** A command or the chat runs: the orb turns faster. */
   busy: boolean;
   setChatBusy: (busy: boolean) => void;
@@ -186,6 +204,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pod, setPod] = useState<Pod | null>(null);
   const [shared, setShared] = useState<SharedPod[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [reads, setReads] = useState<Reads>({
+    pod: "reading",
+    shared: "reading",
+    contacts: "reading",
+  });
   const [running, setRunning] = useState(0);
   const [chatBusy, setChatBusy] = useState(false);
   const [remoteRead, setRemoteRead] = useState(false);
@@ -227,6 +250,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (p.ok) setPod(p.body);
     if (s.ok) setShared(s.body.pods);
     if (c.ok) setContacts(c.body.contacts);
+    setReads((before) => ({
+      pod: readAfter(before.pod, p),
+      shared: readAfter(before.shared, s),
+      contacts: readAfter(before.contacts, c),
+    }));
     const failed = [m, p, s, c].find((a) => !a.ok);
     if (failed !== undefined && !failed.ok) notify(failed.error.message);
   }, [notify]);
@@ -300,6 +328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pod,
     shared,
     contacts,
+    reads,
     busy: running > 0 || chatBusy,
     setChatBusy,
     remoteRead,

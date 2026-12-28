@@ -196,6 +196,18 @@ Each view reads only through the interface; the page keeps nothing
 beyond the open window apart from which shared memories the person has
 seen (below).
 
+A view never shows "not read" as "none". Until its first read answers it
+stays empty. If that read fails, it says in place of its content "Your
+Pod could not be read" (Pod, Review and Agents), "What others share with
+you could not be read" (Shared with me) or "Your contacts could not be
+read" (People), with the message of the error below and "Try again",
+which reads everything again (wording: Amelia, 2026-12-28). A part of
+People or Agents that shows another read says the same line in its
+place. A later read that fails keeps what was read before; the
+notification says why. Limit: the Privacy view, which reads `privacy.md`
+itself, stays empty when that read fails, and only the notification says
+so.
+
 - **Chat.** The conversation, the tool calls as chips (what was
   remembered and where, what was held back, which memories `recall`
   returned and from whom), and a question of the memory server as a
@@ -427,9 +439,9 @@ not (Lukas, 2026-12-06).
   card in place, with its answers as buttons.
 - **Activity** shows in the orb alone, which turns faster while a tool
   runs; no sentence says what the agents do.
-- **Empty views** show their title, one icon, one line ("No one yet",
-  "All caught up") and at most the one action that fills them ("Add a
-  person").
+- **Empty views** (read, with nothing in them) show their title, one
+  icon, one line ("No one yet", "All caught up") and at most the one
+  action that fills them ("Add a person").
 - **Dropdowns.** One dropdown on every view (ADR-0067): the chosen
   value with a chevron; the list in the glass of the popovers, the
   chosen entry with a check, and at its foot the keys (up and down

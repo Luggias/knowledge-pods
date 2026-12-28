@@ -14,6 +14,7 @@ import { PodView } from "./views/Pod.tsx";
 import { Privacy } from "./views/Privacy.tsx";
 import { Review, reviewCount } from "./views/Review.tsx";
 import { Shared } from "./views/Shared.tsx";
+import { WhenRead } from "./views/WhenRead.tsx";
 
 const titles: Record<View, string> = {
   chat: "Chat",
@@ -225,11 +226,31 @@ function Main() {
         <div hidden={app.view !== "chat"} className="fill">
           <Chat key={conversation} />
         </div>
-        {app.view === "pod" && <PodView />}
-        {app.view === "review" && <Review />}
-        {app.view === "shared" && <Shared />}
-        {app.view === "people" && <People />}
-        {app.view === "agents" && <Agents />}
+        {app.view === "pod" && (
+          <WhenRead of="pod">
+            <PodView />
+          </WhenRead>
+        )}
+        {app.view === "review" && (
+          <WhenRead of="pod">
+            <Review />
+          </WhenRead>
+        )}
+        {app.view === "shared" && (
+          <WhenRead of="shared">
+            <Shared />
+          </WhenRead>
+        )}
+        {app.view === "people" && (
+          <WhenRead of="contacts">
+            <People />
+          </WhenRead>
+        )}
+        {app.view === "agents" && (
+          <WhenRead of="pod">
+            <Agents />
+          </WhenRead>
+        )}
         {app.view === "privacy" && <Privacy />}
       </div>
     </section>
