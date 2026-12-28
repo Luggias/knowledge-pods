@@ -15,6 +15,7 @@ read_when:
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
 > ADR-0084 (an item can replace several) is named where it applies;
+> ADR-0086 (an agent that may still be in use) is named where it applies;
 > ADR-0074 (the check before a write also compares with items that
 > wait) is proposed; what rests on it can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
@@ -201,7 +202,12 @@ ADR-0054.
    ACLs; report a shared topic missing from the list.
 4. Compare entered agents with profiles and role views; report agents
    that are gone or replaced, and the agents of a role view the person
-   withdrew. Removing them is preselected; the owner confirms.
+   withdrew. Removing them is preselected; the owner confirms. An
+   agent whose document is gone or names someone else is asked about
+   with keeping preselected; a profile with more than one agent, a
+   profile naming another agent whose document does not name the
+   contact, and an agent server that does not answer are only reported
+   (ADR-0086).
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 

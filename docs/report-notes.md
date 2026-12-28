@@ -1269,6 +1269,20 @@ levels, worked out in ADR-0006:
   beyond describing the one use of the time, and Lukas chose to amend
   it rather than add a package for the connection code or keep the
   finding (2026-12-21).
+- **An agent that may still be in use is not removed by Return
+  (ADR-0086, amends ADR-0009).** With task 5.1 every run in a terminal
+  compares a contact's default agent with the profile, so ADR-0009's
+  "removing is preselected" was reached on every command. The agent
+  reviews of the branch found that a press of Return then took access
+  from an agent the contact may still use: a profile naming two agents
+  while the contact changes agents, or an agent server down for a
+  moment. Lukas chose that such a profile and such a server are only
+  reported, that an agent whose document is gone or names someone else
+  is asked about with keeping preselected, and that a profile naming
+  no agent keeps removing preselected (2026-12-21). Rejected: removing
+  preselected everywhere (Return takes access by mistake), and never
+  asking (a wanted removal needs a separate command). Limit: an agent
+  the contact gave up keeps its access until the owner answers.
 
 ## Rejected alternatives worth a sentence
 
