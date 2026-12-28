@@ -993,9 +993,8 @@ test("when the Solid server cannot be reached, the page says so, for a command a
 
     stopped = true;
     await stopServer();
-    // That something failed and what; the wording of specification 1.5 for
-    // a server that does not answer is still open (#309).
-    const down = /cannot be read/;
+    // The words of specification 1.5, "Errors".
+    const down = /The Solid server did not answer\. Try again later\./;
     await page.getByRole("button", { name: "New topic" }).click();
     const name = page.getByLabel("Name of the new topic");
     await name.fill("Attic finds");
