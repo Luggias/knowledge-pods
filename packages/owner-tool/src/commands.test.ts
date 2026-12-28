@@ -74,6 +74,14 @@ test("a command whose first read gets no answer says so", async () => {
   ).rejects.toMatchObject({ code: "server-unreachable", message: words });
 });
 
+test("kp group member add says that the server did not answer", async () => {
+  await expect(
+    groupMemberAddCommand(context(noAnswer), "team", "amelia", {
+      everyRole: true,
+    }),
+  ).rejects.toMatchObject({ code: "server-unreachable", message: words });
+});
+
 test.each<[string, Command]>([
   ["kp topic add", (ctx) => topicAddCommand(ctx, "food", null)],
   [
@@ -81,16 +89,9 @@ test.each<[string, Command]>([
     (ctx) =>
       shareAddCommand(ctx, "food", { contact: "amelia", everyRole: true }),
   ],
-  [
-    "kp group member add",
-    (ctx) => groupMemberAddCommand(ctx, "team", "amelia", { everyRole: true }),
-  ],
-])(
-  "%s, stopped half-way, says that the server did not answer",
-  async (_, command) => {
-    await expect(command(context(noAnswer))).rejects.toMatchObject({
-      code: "server-unreachable",
-      message: words,
-    });
-  },
-);
+])("%s also names the step it stopped at", async (_, command) => {
+  await expect(command(context(noAnswer))).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} Stopped at topics.`,
+  });
+});

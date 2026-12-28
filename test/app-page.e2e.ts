@@ -1203,7 +1203,11 @@ test("a view says nothing before its read answers, why it failed, and shows what
   await page.unroute("**/api/pod");
   await page.getByRole("button", { name: "Try again" }).click();
   await poll(() => page.locator(".trow").count()).toBeGreaterThan(0);
-  // A later read that fails keeps what was read.
+  // A later read that fails keeps what was read. The first failure's
+  // notification is closed, so that the next one is this read's.
+  const notes = page.getByRole("alert");
+  await notes.getByRole("button", { name: "Close" }).click();
+  await poll(() => notes.count()).toBe(0);
   await page.route("**/api/pod", (route) =>
     route.fulfill({
       status: 500,
@@ -1214,10 +1218,34 @@ test("a view says nothing before its read answers, why it failed, and shows what
   const name = page.getByLabel("Name of the new topic");
   await name.fill("Kept in sight");
   await name.press("Enter");
-  await poll(() => page.getByRole("alert").allTextContents()).toEqual([
+  await poll(() => notes.allTextContents()).toEqual([
     expect.stringContaining(reason),
   ]);
   expect(await page.locator(".trow").count()).toBeGreaterThan(0);
+
+  // The Pod was read, the contacts were not: whom to share with is not
+  // known, which is not "everyone reads it already".
+  await page.unroute("**/api/pod");
+  await page.route("**/api/command", async (route) => {
+    const { command: words } = route.request().postDataJSON() as {
+      command: string[];
+    };
+    if (words.join(" ") !== "contact list") return route.fallback();
+    return route.fulfill({
+      status: 500,
+      json: { error: { code: "address-book-invalid", message: reason } },
+    });
+  });
+  await page.reload();
+  await go(page, "Pod");
+  await page.locator(".trow", { hasText: "Kept in sight" }).click();
+  await page
+    .getByRole("button", { name: "Share Kept in sight", exact: true })
+    .click();
+  await poll(() => page.locator(".pop").innerText()).toContain(
+    "Your contacts could not be read",
+  );
+  expect(await page.locator(".pop").innerText()).not.toContain("Everyone");
   await command(owners, "topic remove", { id: "kept-in-sight" });
   await page.close();
 });

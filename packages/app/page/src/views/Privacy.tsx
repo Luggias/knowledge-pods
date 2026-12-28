@@ -24,6 +24,7 @@ import { Sheet } from "../sheet.tsx";
 import { useApp } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
 import { plural } from "../when.ts";
+import { notRead } from "./WhenRead.tsx";
 
 const MarkdownEditor = lazy(() => import("../editor.tsx"));
 
@@ -168,13 +169,18 @@ function AlwaysAsk({
             </p>
           </Info>
         </h2>
-        <span className="pcount">
-          {String(
-            ask.filter((a) => topics.some((t) => t.identifier === a)).length,
-          )}{" "}
-          of {String(topics.length)}
-        </span>
+        {app.reads.pod === "read" && (
+          <span className="pcount">
+            {String(
+              ask.filter((a) => topics.some((t) => t.identifier === a)).length,
+            )}{" "}
+            of {String(topics.length)}
+          </span>
+        )}
       </header>
+      {typeof app.reads.pod === "object" && (
+        <p className="pnone err">{notRead.pod}.</p>
+      )}
       <ul className="asklist">
         {topics.map((t) => {
           const on = ask.includes(t.identifier);

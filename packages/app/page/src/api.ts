@@ -42,6 +42,22 @@ export type Answer<T> =
   | { ok: true; status: number; body: T }
   | { ok: false; status: number; error: ApiError };
 
+// The interface's answer; one that never came (the app stopped) is a
+// failure like any other, so the page can say so.
+async function ask<T>(path: string, init: RequestInit): Promise<Answer<T>> {
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: { code: "failed", message: "The app did not answer." },
+    };
+  }
+  return answer<T>(response);
+}
+
 async function answer<T>(response: Response): Promise<Answer<T>> {
   let body: unknown = null;
   try {
@@ -60,7 +76,7 @@ async function answer<T>(response: Response): Promise<Answer<T>> {
 }
 
 export async function get<T>(path: string): Promise<Answer<T>> {
-  return answer<T>(await fetch(path, { headers: headers() }));
+  return ask<T>(path, { headers: headers() });
 }
 
 /** An owner command, as `POST /api/command` takes it. */
@@ -68,13 +84,11 @@ export async function command<T = Record<string, unknown>>(
   words: string,
   args: Record<string, string | boolean | string[]> = {},
 ): Promise<Answer<T>> {
-  return answer<T>(
-    await fetch("/api/command", {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ command: words.split(" "), args }),
-    }),
-  );
+  return ask<T>("/api/command", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ command: words.split(" "), args }),
+  });
 }
 
 export type ChatEvent =

@@ -22,7 +22,7 @@ import {
   type OwnerCommandContext,
 } from "./commands.js";
 import { addContact, readAddressBook } from "./contacts.js";
-import { syncCommand } from "./group-commands.js";
+import { groupMemberAddCommand, syncCommand } from "./group-commands.js";
 import {
   aclOf,
   addGroup,
@@ -858,6 +858,55 @@ test("kp contact add that cannot read the source list says that the server did n
     code: "server-unreachable",
     message:
       "The Solid server did not answer. Try again later. dana is in the address book.",
+  });
+});
+
+test("kp share add whose server goes away after the ACL is written says where it stopped", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  expect(
+    await addTopic(sessions.owner.fetch, { kp, topic: "drinks", label: null }),
+  ).toMatchObject({ status: "added" });
+  // The ACL is written and read back; the grant directory after it gets
+  // no answer any more.
+  let written = false;
+  const away = stoppingAt(sessions.owner.fetch, (method, url) => {
+    if (method === "PUT" && url.includes("memory/drinks/.acl")) written = true;
+    return written && url.includes("/grants/");
+  });
+  const failed: unknown = await shareAddCommand(
+    { fetch: away, owner, kp, report: () => undefined },
+    "drinks",
+    { contact: "dana", everyRole: true },
+  ).catch((error: unknown) => error);
+  expect(await aclAgents(kp, "drinks")).toContain(dana.person);
+  expect(failed).toMatchObject({
+    code: "server-unreachable",
+    message:
+      "The Solid server did not answer. Try again later. Stopped at grant-directory.",
+  });
+});
+
+test("a group whose document gets no answer is not called invalid", async () => {
+  const kp = await appFolder();
+  await danaReadsFood(kp, false);
+  await expect(
+    groupMemberAddCommand(
+      {
+        fetch: stoppingAt(sessions.owner.fetch, (_, url) =>
+          url.endsWith("/team.ttl"),
+        ),
+        owner,
+        kp,
+        report: () => undefined,
+      },
+      "team",
+      "dana",
+      { everyRole: true },
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: "The Solid server did not answer. Try again later.",
   });
 });
 

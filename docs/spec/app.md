@@ -196,17 +196,22 @@ Each view reads only through the interface; the page keeps nothing
 beyond the open window apart from which shared memories the person has
 seen (below).
 
-A view never shows "not read" as "none". Until its first read answers it
-stays empty. If that read fails, it says in place of its content "Your
-Pod could not be read" (Pod, Review and Agents), "What others share with
-you could not be read" (Shared with me) or "Your contacts could not be
-read" (People), with the message of the error below and "Try again",
-which reads everything again (wording: Amelia, 2026-12-28). A part of
-People or Agents that shows another read says the same line in its
-place. A later read that fails keeps what was read before; the
-notification says why. Limit: the Privacy view, which reads `privacy.md`
-itself, stays empty when that read fails, and only the notification says
-so.
+A view does not show "not read" as "none". Until the first reads have
+answered it stays empty. If its read fails, it says in place of its
+content "Your Pod could not be read" (Pod, Review and Agents), "What
+others share with you could not be read" (Shared with me) or "Your
+contacts could not be read" (People), with the message of the error and
+"Try again", which reads everything again (wording: Amelia, 2026-12-28).
+A part of a view that needs another read says the same line in its
+place: who reads from the person and what they share (People), what
+others share (Agents, with a dash for the number), whom to share a topic
+with (Pod) and the topics under "Always ask" (Privacy).
+Assumption (agent, to confirm by the maintainer who merges): a later
+read that fails keeps what was read before; the notification says why,
+and the view does not mark that it may be out of date. Two reads a view
+makes itself have no such line, only the empty view: `privacy.md`
+(Privacy), whose notification says why, and the list of agents (Agents)
+while the profile names no default agent or was not read.
 
 - **Chat.** The conversation, the tool calls as chips (what was
   remembered and where, what was held back, which memories `recall`

@@ -155,16 +155,16 @@ const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 /**
  * The error for a refusal of the Pod (specification 1.5, "Errors"): a
  * server that did not answer is said in the words of the table, any
- * other failure in `message`. `done` is what the command did before and
- * is said in both cases.
+ * other failure in `message`. `also` follows the words of the table: what
+ * the command did or may have done, or where it stopped.
  */
-export const refusal = (status: string, message: string, done = "") =>
+export const refusal = (status: string, message: string, also = "") =>
   status === "unreachable"
     ? new CommandError(
         "server-unreachable",
-        `The Solid server did not answer. Try again later.${done}`,
+        `The Solid server did not answer. Try again later.${also}`,
       )
-    : new CommandError("failed", `${message}${done}`);
+    : new CommandError("failed", message);
 
 /** The error for a WebID kp does not read. */
 export const notAWebId = () =>
@@ -631,6 +631,7 @@ async function addToAddressBook(
   throw refusal(
     added.reason,
     `Nothing was added (${added.reason}); run kp contact add again.`,
+    ` ${handle} may not have been added; run kp contact add again.`,
   );
 }
 
@@ -654,7 +655,7 @@ function sourceStop(reason: string, added: string): CommandError {
     );
   return refusal(
     reason,
-    `The source list could not be written (${reason}).`,
+    `The source list could not be written (${reason}).${added}`,
     added,
   );
 }
@@ -975,7 +976,7 @@ function stopErrorOf(stop: ShareStop, retry?: string): CommandError {
     `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`;
   return sharingCodes.has(reason)
     ? new CommandError(reason, stopMessages[reason] ?? other)
-    : refusal(reason, other);
+    : refusal(reason, other, ` Stopped at ${printable(stop.at)}.`);
 }
 
 // What the run completed or found before the command's own change
@@ -1974,7 +1975,11 @@ export async function contactRemoveCommand(
     throw removed.reason === "changed-elsewhere" ||
       removed.reason === "address-book-invalid"
       ? new CommandError(removed.reason, message)
-      : refusal(removed.reason, message);
+      : refusal(
+          removed.reason,
+          message,
+          ` ${handle} may still be in the address book; run kp contact remove again.`,
+        );
   }
   ctx.report(`Removed ${handle}.`);
   return { result: { status: "removed", handle }, exit: 0 };

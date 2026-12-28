@@ -1189,7 +1189,7 @@ content. Examples:
 | No Pod at the `pod` start value (`kp owner login`, `kp setup`, step 6) | `pod-not-found` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a folder inside a Pod, not its root | `pod-not-root` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The `pod` start value is a Pod the person does not control | `pod-not-yours` | Names the address; says that the sign-in is stored and to check the start values | 1 |
-| The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later." | 1 |
+| The Solid server did not answer | `server-unreachable` | "The Solid server did not answer. Try again later.", followed by what the command did or may have done, or where it stopped, if it was under way ("Stopped at topics."); when signing in already gets no answer, the sign-in module's message (specification 1.3) | 1 |
 | The server of the `pod` start value did not answer (`kp owner login`, step 6) | `server-unreachable` | Names the address; says that the sign-in is stored and to check the start values | 1 |
 | The credentials in the keychain are refused or broken | `credentials-invalid` | Says to run `kp owner login` again; never the secret | 1 |
 | Signing in failed otherwise, or the token names another WebID | `signin-failed`, `webid-mismatch` | The sign-in module's message (specification 1.3), never the secret | 1 |
