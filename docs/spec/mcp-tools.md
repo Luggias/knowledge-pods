@@ -1301,15 +1301,32 @@ this one item, and its answer has the effect given there. Without
 elicitation, or when the item is left out of the question
 (`topic-folder-missing`), nothing is asked, `asked` is `false` and the
 item waits. Like
-`remember`, it checks the item for secrets (every string it holds, at
-any depth and as it is, unknown keys and IRIs among them, and the tags
-together, these except for card numbers and IBANs, but not a string that is an item identifier and nothing
-else, `urn:uuid:` and a lowercase UUID, as `identifier`, `supersedes`
-and `prov:wasDerivedFrom` may hold: it is random, and about one in 1600
-holds digits that pass as a card number; an item entered by hand was
-never checked, ADR-0032), holds back an item whose target has no
-container (`topic-folder-missing`), and reads the rules of ADR-0014
-from the values the item holds; it classifies nothing. An item whose
+`remember`, it checks the item for secrets, since an item entered by
+hand was never checked (ADR-0032): every string, every whole number and
+every key name it holds, at any depth and as it is, unknown keys and
+IRIs among them, and the tags together, these not for card numbers and
+IBANs. A key names a password if `key: value` would match the pattern
+`password`; then every string and whole number under it, at any depth,
+counts as its value and matches if, after leading spaces and line
+breaks, it starts with at least 4 characters that are not spaces. Two
+strings are not checked by themselves (under a key that names a password
+they still count as its value), since they are random and about one in
+1600 holds digits that pass as a card number: one that is an item
+identifier and nothing else, `urn:uuid:` and a lowercase UUID, as
+`identifier`, `supersedes` and `prov:wasDerivedFrom` may hold; and, in
+`prov:wasAttributedTo` only, the WebID of a role agent of the own Pod,
+exactly `<kp>agents/<uuid>#id`. A UUID in any other address is checked.
+Not found are a number with a fraction, which `confidence` may be; most
+card numbers of more than 16 digits stored as a number, which is rounded
+when the item is read; a password whose first word has fewer than 4
+characters, whose name is a value itself
+(`{"name":"password","value":"..."}`, or the entry before it in a list)
+or a key the pattern does not know (`password_old`), or which is itself
+a key name under such a key; and a card number or an IBAN spread over
+several entries of a list or fields of an object. `promote` also holds
+back an item whose target has no container (`topic-folder-missing`), and
+reads the rules of ADR-0014 from the values the item holds; it
+classifies nothing. An item whose
 `subject` is not the owner counts as about another person, whatever
 `aboutOtherPerson` says (invariant 11 of specification 1.1,
 `meetsRule`). The owner is the person the agent's own document names
@@ -1460,7 +1477,7 @@ same bound ("The check before a write", #137).
 
 | Code | When | State after |
 |---|---|---|
-| `secret-found` | `content` matches a pattern for secrets (for `promote`: any string of the item that is not an item identifier); the message names the kind, never the value (ADR-0032) | Nothing written |
+| `secret-found` | `content` matches a pattern for secrets (for `promote`: any text of the item it checks, see "`promote`"); the message names the kind, never the value (ADR-0032) | Nothing written |
 | `own-pod-unreachable` | The caller's own Pod does not answer, answers 401 or 403, or fails in another way (a server error, a redirect, a listing that cannot be read), also for a single item | Nothing written; for `recall` nothing returned; after the confirmation question, as far as it got, and every item not moved yet waits ("The confirmation question") |
 | `item-not-found` | `promote`: no item with that identifier in the own Pod | Unchanged |
 | `item-declined` | `promote`: the item is marked declined (ADR-0013) | Unchanged |
@@ -1828,6 +1845,16 @@ recall(query: "how do we merge", topics: ["work"])
   whose tags hold only words of the checked fact: tags entered by hand
   may hold a number that stands nowhere else, and a card number or an
   IBAN spread over several of them is not found.
+- **Confirmed by Amelia** (2026-12-28, #300): the secret check of
+  `promote` leaves out the WebID of a role agent of the own Pod in
+  `prov:wasAttributedTo` (alternative: name it as a limit, and
+  `promote` refuses every item of about one role agent in 1600), and it
+  also checks whole numbers, key names and what lies under a key that
+  names a password, at any depth (alternatives: only whole numbers and
+  key names, which misses a password under a key named `password`; only
+  the value right under such a key, which refuses fewer harmless items;
+  or name all of them as limits). That a password whose name is a
+  value itself is not found stays a limit (same day).
 - **Closed by ADR-0055** (specification 1.2, "The source
   list"; the checks of the Pod roots of others in one core function,
   #204), decided by both (2026-11-28, #182): the memory
