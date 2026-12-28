@@ -12,8 +12,10 @@ import {
   groupRun,
   handlesOf,
   memberQuestions,
+  namesOf,
   placeReady,
   refusePendingRename,
+  removeFromNames,
   reportAnyRun,
   spoken,
   stopError,
@@ -47,7 +49,7 @@ import {
 } from "./share.js";
 import { readSharingRecord } from "./sharing.js";
 import { stopped } from "./stops.js";
-import { pendingRenameOf, readTopicList } from "./topics.js";
+import { readTopicList } from "./topics.js";
 
 /** Whether a value is a group identifier: the characters of a topic. */
 export function checkGroupIdentifier(group: string): string {
@@ -612,7 +614,11 @@ export async function shareRemoveGroupCommand(
 ): Promise<CommandResult> {
   checkGroupIdentifier(group);
   await sharedTopic(ctx, topic, true);
-  await anyRun(ctx, { exceptGrants: [{ topic, group }], removal: true });
+  const before = await namesOf(ctx, topic);
+  await anyRun(ctx, {
+    exceptGrants: before.map((name) => ({ topic: name, group })),
+    removal: true,
+  });
   // `group-unknown`: no group document, no grant and no block.
   const doc = await readGroup(ctx.fetch, ctx.kp, group);
   if (doc.status === "none") {
@@ -629,37 +635,33 @@ export async function shareRemoveGroupCommand(
         `No group ${group}. Create it with kp group add.`,
       );
   }
-  // While a rename is pending, either name's container may hold the
-  // block: the group leaves both, where they exist.
-  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
-  if (pending !== null && "status" in pending) throw stopError(pending);
-  if (pending !== null) {
-    const other = pending.from === topic ? pending.to : pending.from;
-    const also = await shareRemoveGroup(ctx.fetch, {
-      kp: ctx.kp,
-      owner: ctx.owner,
-      topic: other,
-      group,
-    });
-    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
-      throw stopError(also);
-  }
-  const removed = await shareRemoveGroup(ctx.fetch, {
-    kp: ctx.kp,
-    owner: ctx.owner,
+  const { name, removed } = await removeFromNames(
+    ctx,
     topic,
-    group,
-  });
-  if (removed.status === "stopped") throw stopError(removed);
+    before,
+    { group },
+    (n) =>
+      shareRemoveGroup(ctx.fetch, {
+        kp: ctx.kp,
+        owner: ctx.owner,
+        topic: n,
+        group,
+      }),
+  );
   ctx.report(
     removed.hadGrant === false
-      ? `${group} had no grant for ${topic}; the ACL was put right.`
+      ? `${group} had no grant for ${name}; the ACL was put right.`
       : removed.hadGrant === null
-        ? `Took ${topic} away from ${group}; the sharing record cannot be read, so its grant is not known.`
-        : `Took ${topic} away from ${group}.`,
+        ? `Took ${name} away from ${group}; the sharing record cannot be read, so its grant is not known.`
+        : `Took ${name} away from ${group}.`,
   );
   return {
-    result: { status: "removed", topic, group, hadGrant: removed.hadGrant },
+    result: {
+      status: "removed",
+      topic: name,
+      group,
+      hadGrant: removed.hadGrant,
+    },
     exit: 0,
   };
 }
