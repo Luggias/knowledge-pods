@@ -99,6 +99,7 @@ export type PromoteResult =
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const itemIdentifier = new RegExp(`^urn:uuid:${uuid}$`);
+const roleAgent = new RegExp(`^${uuid}#id$`);
 
 /** The input of `promote` (specification 1.4). */
 export const promoteInputSchema = z.strictObject({
@@ -161,32 +162,62 @@ async function find(
   return copies;
 }
 
-// Every text of an item that could carry a secret: each string the
-// item holds, at any depth, unknown keys and IRIs among them, as it is
-// (not JSON-encoded, which would hide a value on the next line), and
-// the tags together, as `remember` checks what it writes (ADR-0032).
-// A string that is an item identifier and nothing else is left out: it
-// is random, and about one in 1600 holds digits that pass as a card
-// number, so `promote` would refuse the item every time (#274). For the
-// tags together `numbers` is false, as in `remember`: number tags joined
-// can pass as a card number by chance, and each tag is checked by itself.
-function textsOf(item: MemoryItem): { text: string; numbers: boolean }[] {
+// Every text of an item that could carry a secret, at any depth, unknown
+// keys and IRIs among them, as it is (not JSON-encoded, which would hide
+// a value on the next line): each string, each whole number, each key
+// name, each key with its value (`"password": "..."` tells only together
+// that the value is one), and the tags together, as `remember` checks
+// what it writes (ADR-0032). Two strings are left out, since they are
+// random and about one in 1600 holds digits that pass as a card number,
+// so `promote` would refuse the item every time: one that is an item
+// identifier and nothing else (#274), and in `prov:wasAttributedTo` the
+// WebID of a role agent of this Pod (#300). For the tags together and a
+// key with its value `numbers` is false: joined, they can pass as a card
+// number by chance, and each part is checked by itself.
+function textsOf(
+  item: MemoryItem,
+  kp: string,
+): { text: string; numbers: boolean }[] {
   const texts = [item.tags.join(" "), item.tags.join("")].map((text) => ({
     text,
     numbers: false,
   }));
-  const walk = (value: unknown): void => {
-    if (typeof value === "string") {
-      if (!itemIdentifier.test(value))
-        texts.push({ text: value, numbers: true });
-    } else if (Array.isArray(value)) value.forEach(walk);
-    else if (typeof value === "object" && value !== null)
-      Object.values(value).forEach(walk);
+  const add = (text: string) => {
+    if (!itemIdentifier.test(text)) texts.push({ text, numbers: true });
   };
-  for (const [key, value] of Object.entries(item))
-    if (key !== "@context") walk(value);
+  const walk = (key: string, value: unknown): void => {
+    if (typeof value === "string" || Number.isInteger(value)) {
+      const text = String(value);
+      texts.push({ text: `${key}: ${text}`, numbers: false });
+      add(text);
+    } else if (Array.isArray(value))
+      value.forEach((entry) => {
+        walk(key, entry);
+      });
+    else if (typeof value === "object" && value !== null)
+      walkEntries(Object.entries(value));
+  };
+  const walkEntries = (entries: [string, unknown][]) => {
+    for (const [key, value] of entries) {
+      add(key);
+      walk(key, value);
+    }
+  };
+  walkEntries(
+    Object.entries(item).filter(
+      ([key, value]) =>
+        key !== "@context" &&
+        !(key === "prov:wasAttributedTo" && isRoleAgent(value, kp)),
+    ),
+  );
   return texts;
 }
+
+/** Whether `value` is the WebID of a role agent of this Pod (specification 1.3). */
+const isRoleAgent = (value: unknown, kp: string) =>
+  typeof value === "string" &&
+  value.startsWith(`${kp}agents/`) &&
+  roleAgent.test(value.slice(`${kp}agents/`.length));
 
 /** Whether both items are events and happened on different days. */
 const onOtherDays = (one: MemoryItem, other: MemoryItem) =>
@@ -283,7 +314,7 @@ export async function promote(
     );
   // The checks of `remember`: the item is checked for secrets again,
   // since an item entered by hand never was (ADR-0032).
-  for (const { text, numbers } of textsOf(item)) {
+  for (const { text, numbers } of textsOf(item, kp)) {
     const secret = findSecret(text, { numbers });
     if (secret !== null)
       return error(

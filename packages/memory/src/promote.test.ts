@@ -1615,6 +1615,91 @@ describe("promote, a move that stops half way", () => {
     ).toMatchObject({ status: "error", code: "secret-found" });
   });
 
+  it("nor is the WebID of a role agent of this Pod in prov:wasAttributedTo (#300)", async () => {
+    const kp = await setUp();
+    const webId = `${kp}agents/${cardLike}#id`;
+    expect(findSecret(webId)).toBe("card number");
+    const id = await store(kp, "work", { "prov:wasAttributedTo": webId });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+    expect(await whereIs(kp, id)).toEqual(["product"]);
+  });
+
+  it.each([
+    [
+      "in another Pod",
+      () => ({
+        "prov:wasAttributedTo": `https://pod.example/lea/knowledge-pods/agents/${cardLike}#id`,
+      }),
+    ],
+    [
+      "with more behind it",
+      (kp: string) => ({
+        "prov:wasAttributedTo": `${kp}agents/${cardLike}#id-2`,
+      }),
+    ],
+    [
+      "in another key",
+      (kp: string) => ({ subject: `${kp}agents/${cardLike}#id` }),
+    ],
+  ])("but the address of a role agent %s is checked (#300)", async (_, of) => {
+    const kp = await setUp();
+    const id = await store(kp, "work", of(kp));
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+  });
+
+  it("a key and its value that together would pass as a card number are no secret (#300)", async () => {
+    const [key, value] = ["32001500", "24003100"];
+    expect(findSecret(`${key} ${value}`)).toBe("card number");
+    const kp = await setUp();
+    const id = await store(kp, "work", {
+      note: { [key]: value },
+    });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+  });
+
+  it("a number with a fraction is no secret, as confidence may be one (#300)", async () => {
+    const confidence = 0.320015002400316;
+    expect(findSecret(String(confidence))).toBe("card number");
+    const kp = await setUp();
+    const id = await store(kp, "work", { confidence });
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+  });
+
+  it.each([
+    [
+      "a card number stored as a number",
+      { note: Number(["3200", "1500", "2400", "3100"].join("")) },
+    ],
+    ["a token used as a key name", { [`sk-${"e".repeat(24)}`]: true }],
+    [
+      "a token used as a key name further down",
+      { note: [{ [`sk-${"e".repeat(24)}`]: "" }] },
+    ],
+    [
+      "a password under a key that says so",
+      { note: { [`${"pass"}word`]: `${"hunter2-"}x9` } },
+    ],
+    [
+      "a password in a list under a key that says so",
+      { [`${"pass"}word`]: [`${"hunter2-"}x9`] },
+    ],
+  ])("%s is found (#300)", async (_, values) => {
+    const kp = await setUp();
+    const id = await store(kp, "work", values);
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "error", code: "secret-found" });
+    expect(await whereIs(kp, id)).toEqual(["work"]);
+  });
+
   it("a secret behind an identifier in the same string is found", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", {
