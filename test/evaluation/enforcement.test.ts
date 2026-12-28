@@ -287,23 +287,41 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
             missing.push(
               `${state}: ${asking} does not open ${address.slice(folder.length)}`,
             );
-    // The list of shared topics never names too few (ADR-0042, ADR-0044):
-    // it is what tells `remember` to hold back.
+    // The list of shared topics may name too many readers, never too few
+    // (ADR-0043, ADR-0044): it is what tells `remember` to hold back. So
+    // each block that lets someone read stands in the topic's entry. No
+    // state has two people with a grant of their own on one topic, and
+    // each group is called what its identifier says.
     const shared = await readSharedTopicsList(owner.self.fetch, folder);
     if (shared.status !== "ok") throw new Error(shared.status);
-    for (const asking of reading)
-      for (const address of opens(asking)) {
-        const topic = address.slice(`${folder}memory/`.length, -1);
-        if (!address.endsWith("/") || !isTopicIdentifier(topic)) continue;
-        const entry = shared.entries.find((e) => e.topic === topic);
-        if (
-          entry === undefined ||
-          (entry.individual === 0 && entry.groups.length === 0)
-        )
-          violation(
-            `${asking} reads ${topic}, not on the list of shared topics`,
-          );
+    for (const container of containers) {
+      const topic = container.split("/").at(-2) ?? "";
+      if (!isTopicIdentifier(topic)) continue;
+      const acl = await owner.self.fetch(`${container}.acl`);
+      const text = await acl.text();
+      expect([200, 404], `${container}.acl`).toContain(acl.status);
+      if (!acl.ok) continue;
+      const entry = shared.entries.find((e) => e.topic === topic);
+      // "Readers not known" holds back too.
+      if (entry !== undefined && entry.individual === null) continue;
+      const named = entry?.groups.map((name) => name.toLowerCase()) ?? [];
+      const inGroups = new Set<string>();
+      const alone: string[] = [];
+      for (const block of text.split(/^(?=<#)/m)) {
+        const [, name = "", agents = ""] =
+          /^<#([a-z0-9-]+)>[^;]*;\s*acl:agent ([^;]*);/.exec(block) ?? [];
+        const who = agents.match(/<[^>]+>/g) ?? [];
+        if (name === "individual") alone.push(...who);
+        if (!name.startsWith("group-")) continue;
+        for (const member of who) inGroups.add(member);
+        const group = name.slice("group-".length);
+        if (!named.includes(group))
+          violation(`the list of shared topics lacks ${group} for ${topic}`);
       }
+      // Who reads through a group named there is not counted again.
+      if (alone.some((a) => !inGroups.has(a)) && !entry?.individual)
+        violation(`the list of shared topics lacks a person for ${topic}`);
+    }
     rows.push({
       state,
       item: "(containers)",
@@ -679,7 +697,7 @@ const stopped = (
     command: (topic: string) => string[];
     /** While it is stopped, and the topics that may be listed then. */
     half: (topic: string) => [Record<string, May>, string[]];
-    /** Only the same command completes it, not any next run. */
+    /** It gives access, so the same command completes it, with its yes. */
     again?: true;
     done: (topic: string) => [Record<string, May>, string[]];
     /** The topic that still has the reader at the end. */
@@ -690,6 +708,13 @@ const stopped = (
     `${change} stopped half way`,
     async (stage) => {
       const { owner, kp, ask, forget } = stage;
+      const readable = async (topic: string) => {
+        const container = `${owner.folder}memory/${topic}/`;
+        const asking = [reader.agent.fetch, reader.self.fetch];
+        return (await Promise.all(asking.map((f) => f(container)))).some(
+          (response) => response.ok,
+        );
+      };
       for (let write = 1; ; write += 1) {
         const topic = `topic-${write.toString()}`;
         await kp(["topic", "add", topic]);
@@ -711,9 +736,23 @@ const stopped = (
         await ask(`${change} stopped half way`, ...steps.half(topic), {
           half: true,
         });
-        // Any run completes what a stopped one began (ADR-0042). Lost
-        // before its first write, it began nothing, and a review asks
-        // its questions only when it is run again.
+        // Another run without a terminal gives nobody access who had none
+        // (ADR-0042).
+        if (steps.again && write > 1) {
+          const before = await readable(topic);
+          const { with: answer } = owner.answers;
+          delete owner.answers.with;
+          await owner.kp("sync");
+          owner.answers.with = answer;
+          const after = `${change} stopped half way, then another run`;
+          if (!before && (await readable(topic)))
+            violations.push(`${after}: gives access without a yes`);
+          await ask(after, ...steps.half(topic), { half: true });
+        }
+        // Any run completes a stopped removal or rename (ADR-0042); what
+        // gives access is run again, since another run may need the
+        // owner's yes. Lost before its first write, a change began
+        // nothing, so it is run again too.
         await kp(write === 1 || steps.again ? steps.command(topic) : ["sync"]);
         await ask(
           `${change} completed by ${steps.again ? "the same command" : "the next run"}`,
@@ -858,6 +897,7 @@ const notTested = [
   "agent replaced: an agent under a new address, confirmed by the owner, and new credentials for the same address (`kp agent replace-default`; a token given out before stays valid for up to ten minutes, specification 1.3, Limits)",
   "two devices of one owner that change access at once: outside the prototype (threat model)",
   "stopped half way: share cancel, share add for a topic that has another reader, removing or replacing a contact's agent (`kp contact add`), and the commands that change an item (release, keep-private, move, withdraw, edit, delete)",
+  "stopped additions: the owner's no, and yes in another run, to its question",
   "writing: only reading was tried",
 ];
 
@@ -925,7 +965,9 @@ GET: containers, documents, their ACLs and descriptions (\`.meta\`, which may
 open where what they describe does), addresses from before the change, and
 every item in every topic, also where it never lay. Asked was each time by the
 reader's agent, by the reader in person, by a stranger's agent and without a
-sign-in. "Reader, HTTP" is the agent or the person.
+sign-in. "Reader, HTTP" is the agent or the person. After each state the
+list of shared topics was compared with the topics' ACLs too: a group or a
+person who reads a topic and is missing from its entry counts as a violation.
 
 ${table()}
 
@@ -935,10 +977,12 @@ reads its topic (ADR-0016, Limits); \`recall\` does not return it.
 reader may still or already read it; nobody else may.
 
 "in person only": the agent was removed, the person still reads the topic.
-"completed by": what followed each stop. "The next run" is \`kp sync\`, "the
-same command" the command that was stopped, where no other run completes it
-(specification 1.5, "Stop points"). A change that lost its first write began
-nothing and was always repeated with the same command.
+"another run", "the next run": \`kp sync\` without a terminal, so nobody could
+say yes. After a stopped change that gives access it opened no topic that was
+closed (counted as a violation otherwise). "The same command" is the stopped
+command, run again to complete such a change; the next run completes the
+others. A change that lost its first write began nothing and was always
+repeated with the same command.
 "Access missing" counts what the reader may read and does not get, items,
 topics and the directory of what is shared with them: a defect, no violation.
 
