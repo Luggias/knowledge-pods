@@ -23,6 +23,7 @@ import {
   dropSharedEntry,
   enterRenamedEntry,
   isWebId,
+  peopleConfirmedFor,
   removeTopicGrants,
   updateBoth,
 } from "./share.js";
@@ -646,9 +647,11 @@ async function moveDirectories(
   for (const agent of acl.others) {
     const person = directoryPerson(
       owner,
-      agent,
-      record.status === "ok" ? record.grants : [],
-      book.status === "ok" ? book.contacts : [],
+      peopleConfirmedFor(
+        agent,
+        record.status === "ok" ? record.grants : [],
+        book.status === "ok" ? book.contacts : [],
+      ),
     );
     if (person === null) {
       if (!isWebId(agent)) continue;

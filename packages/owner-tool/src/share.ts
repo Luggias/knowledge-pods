@@ -803,18 +803,16 @@ export const peopleConfirmedFor = (
 
 /**
  * The person who reads an agent's grant directory with it when a topic
- * leaves it or is renamed: the one confirmed for the agent. Null when
- * there is none, or more than one: the directory's ACL then stays as it
- * is. The owner, whom a hand edit can name, is never that person.
- * Internal.
+ * leaves it or is renamed: the one of `confirmed`, the people confirmed
+ * for the agent. Null when there is none, or more than one: the
+ * directory's ACL then stays as it is. The owner, whom a hand edit can
+ * name, is never that person. Internal.
  */
 export function directoryPerson(
   owner: string,
-  ...known: Parameters<typeof peopleConfirmedFor>
+  confirmed: string[],
 ): string | null {
-  const [person, ...more] = peopleConfirmedFor(...known).filter(
-    (p) => p !== owner,
-  );
+  const [person, ...more] = confirmed.filter((p) => p !== owner);
   return person === undefined || more.length > 0 ? null : person;
 }
 

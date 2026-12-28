@@ -107,12 +107,16 @@ export function withMember(
   };
 }
 
-/** The group without the person and every agent it ties to them. */
+/**
+ * The group without the person, every agent it ties to them and `agents`:
+ * those known to be theirs, whomever a hand edit ties them to.
+ */
 export function withoutMember(
   group: GroupDocument,
   person: string,
+  agents: Iterable<string> = [],
 ): GroupDocument {
-  const leaving = new Set(tiedTo(group, person));
+  const leaving = new Set([...tiedTo(group, person), ...agents]);
   return {
     ...group,
     members: group.members.filter((m) => !leaving.has(m)),

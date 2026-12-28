@@ -438,27 +438,33 @@ Its ACL, `<name>.ttl.acl`:
   is not checked yet by the steps of `kp share add --group` and `kp group
   member add` themselves, also when a run completes a member addition
   after a yes.
-- An agent passed over this way keeps its access to the topic, also
-  where the group document ties it to a contact with another default
-  agent or none. Only an agent that no contact grant and no address book
-  entry names for anyone counts there as an old agent of that contact,
+- **Assumption** (agent, to confirm): an agent passed over this way keeps
+  its access to the topic. Where the group document ties it to a contact
+  with another default agent or none, that holds only while a person whom
+  a contact grant or the address book names for the agent is a member of
+  the group too; otherwise it counts as an old agent of that contact,
   which a run removes without this report (specification 1.5, "A changed
   default agent of a member").
-- When a topic leaves a directory (by a command or by the comparison of
-  every run), and when a topic is renamed, no group document says who
+- **Assumption** (agent, to confirm): when a group, a member or an old
+  agent loses a topic, when the comparison of every run takes a topic out
+  of a directory, and when a topic is renamed, no group document says who
   reads the directory with the agent: it is the person whom the contact
   grants and the address book name for it. The topic leaves the directory
   whomever a group document ties the agent to, the owner included, and
   for the agents of a group one directory that cannot be read or written
-  holds back no other. **Assumption** (agent, to confirm): where contact
-  grants and address book name nobody but the owner for the agent, or
-  more than one person, the directory's ACL stays as it is, so that a
-  removal goes through and gives the directory no new reader; a rename
-  then puts the new name in place of the old one in a directory that
-  names the old one, and enters it in no other.
+  holds back no other. Where contact grants and address book name nobody
+  but the owner for the agent, or more than one person, or cannot be
+  used, the directory's ACL stays as it is, so that a removal goes through
+  and gives the directory no new reader. A rename then puts the new name
+  in place of the old one in a directory that names the old one, and
+  enters it in no other; whoever the ACL there lets read, one edited by
+  hand included, sees the new name as they saw the old. `kp share remove
+  --contact` and an addition of a contact taken back write the ACL for
+  that contact.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
-  directory is written again for a confirmed person.
+  directory is written again for a person, not where it stays as it is
+  (above).
 
 ## Role views
 
