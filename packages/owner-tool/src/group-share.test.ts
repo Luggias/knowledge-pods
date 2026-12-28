@@ -1434,10 +1434,12 @@ test("kp share add --contact finishes a group removal under way before a pending
   ).rejects.toThrow();
   expect(await aclText(kp, "work")).toContain("reader/profile/card#me");
 
-  await shareAddCommand(ctxOf(kp), "food", {
-    contact: "bob",
-    everyRole: true,
-  });
+  await shareAddCommand(
+    ctxOf(kp),
+    "food",
+    { contact: "bob", everyRole: true },
+    { checkProfile },
+  );
   for (const topic of ["work", "jobs"])
     expect((await aclText(kp, topic)) ?? "").not.toContain(
       "reader/profile/card#me",

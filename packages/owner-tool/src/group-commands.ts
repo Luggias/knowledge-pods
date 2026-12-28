@@ -80,9 +80,9 @@ async function anyRun(
     except?: { topic: string; person: string }[];
     renameExcept?: string;
   } = {},
-): Promise<void> {
+): Promise<{ agentsNotInEffect: string[] }> {
   await completeRenames(ctx, options.renameExcept);
-  await groupRun(ctx, options);
+  const groups = await groupRun(ctx, options);
   reportAnyRun(
     ctx,
     await completeStopped(ctx.fetch, {
@@ -92,6 +92,7 @@ async function anyRun(
     }),
     await handlesOf(ctx),
   );
+  return { agentsNotInEffect: groups.agentsNotInEffect };
 }
 
 // A group the command names, or `group-unknown` / `group-invalid`.
@@ -368,6 +369,19 @@ export async function groupMemberAddCommand(
       2,
     );
   await placeReady(ctx.fetch, ctx.kp);
+  const before = await memberContact(ctx, handle);
+  if (before.defaultAgent === null)
+    throw new CommandError(
+      "no-default-agent",
+      `${handle} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  await knownGroup(ctx, group);
+  await anyRun(ctx, {
+    exceptMembers: [{ group, person: before.person }],
+    ...memberQuestions(ctx, ask),
+  });
+  // The run may have changed the default agent (a question in a
+  // terminal): the member is added with the agent as it is now.
   const contact = await memberContact(ctx, handle);
   if (contact.defaultAgent === null)
     throw new CommandError(
@@ -375,11 +389,6 @@ export async function groupMemberAddCommand(
       `${handle} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
     );
   const agent = contact.defaultAgent;
-  await knownGroup(ctx, group);
-  await anyRun(ctx, {
-    exceptMembers: [{ group, person: contact.person }],
-    ...memberQuestions(ctx, ask),
-  });
   const doc = await knownGroup(ctx, group);
   const profile = await (ask.checkProfile ?? readProfileCheck)(
     contact.person,
@@ -697,11 +706,18 @@ export async function syncCommand(
   ask: GroupQuestions = {},
 ): Promise<CommandResult> {
   await placeReady(ctx.fetch, ctx.kp);
-  await anyRun(ctx, memberQuestions(ctx, ask));
+  const { agentsNotInEffect } = await anyRun(ctx, memberQuestions(ctx, ask));
   ctx.report(
-    "Compared groups, blocks, grant directories and the list of shared topics.",
+    "Compared groups, blocks, grant directories, the list of shared topics, the source list and the contacts' profiles.",
   );
-  return { result: { status: "synced" }, exit: 0 };
+  // A change of a default agent the owner answered that is not in
+  // effect everywhere yet exits 3 (specification 1.5, Global rules).
+  return agentsNotInEffect.length > 0
+    ? {
+        result: { status: "synced", notInEffect: agentsNotInEffect },
+        exit: 3,
+      }
+    : { result: { status: "synced" }, exit: 0 };
 }
 
 // --------------------------------------------- a changed default agent
@@ -717,28 +733,36 @@ export async function changeDefaultAgent(
   ctx: OwnerCommandContext,
   handle: string,
   agent: string | null,
+  onlyRemove = false,
 ): Promise<CommandResult> {
   const done = await replaceDefaultAgent(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
     handle,
     agent,
+    onlyRemove,
   });
   if ("status" in done) throw stopError(done);
+  const removing = agent === null || onlyRemove;
   const topics = [...new Set(done.stops.map((s) => s.topic))].sort();
   for (const s of done.stops)
     ctx.report(`${s.topic}: ${printable(s.stop.reason)}.`);
   ctx.report(
     topics.length > 0
-      ? `${handle}'s ${agent === null ? "old agent is not removed" : "new default agent is not in effect"} in ${spoken(topics)}; the next run completes it.`
+      ? // Any run completes a removal; only the confirmation again
+        // completes a replacement (specification 1.5).
+        removing
+        ? `${handle}'s old agent is not removed in ${spoken(topics)}; the next run completes it.`
+        : `${handle}'s new default agent is not in effect in ${spoken(topics)}; run kp contact add with --confirm-default-agent.`
       : agent === null
         ? `Removed ${handle}'s old default agent; ${handle} has none until one is confirmed.`
-        : `${handle}'s new default agent replaces the old one.`,
+        : onlyRemove
+          ? `${handle}'s old agent is removed; the default agent stays.`
+          : `${handle}'s new default agent replaces the old one.`,
   );
   return {
     result: {
-      status:
-        agent === null ? "default-agent-removed" : "default-agent-replaced",
+      status: removing ? "default-agent-removed" : "default-agent-replaced",
       handle,
       ...(topics.length > 0 ? { notInEffect: topics } : {}),
     },
