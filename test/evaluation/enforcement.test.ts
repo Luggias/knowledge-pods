@@ -90,6 +90,8 @@ interface Stage {
     may: Record<string, May>,
     /** The topics whose containers the reader may list. */
     topics: string[],
+    /** The reader's agent was removed: only the person may read. */
+    inPerson?: true,
   ) => Promise<void>;
 }
 
@@ -129,7 +131,7 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     return done.result;
   };
 
-  const ask: Stage["ask"] = async (state, may, topics) => {
+  const ask: Stage["ask"] = async (state, may, topics, inPerson) => {
     await walk(folder);
     expect(Object.keys(may).sort()).toEqual([...items.keys()].sort());
     // Also where an item could lie and never did.
@@ -166,7 +168,8 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
       "nobody signed in": await readable(fetch, 401),
     };
     type Who = keyof typeof who;
-    const readers: Who[] = ["the reader's agent", "the reader in person"];
+    const reading: Who[] = ["the reader's agent", "the reader in person"];
+    const readers = inPerson ? reading.slice(1) : reading;
     const opens = (asking: Who) => [...who[asking].keys()];
 
     const recalled = await reader.kp("recall", "evaluation holds");
@@ -203,9 +206,9 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
         }
         return at.length > 0;
       };
-      const byReader = readers.map(opened);
+      const byReader = reading.map(opened);
       if (
-        byReader.includes(false) &&
+        byReader.slice(inPerson ? 1 : 0).includes(false) &&
         allowed.in.length > 0 &&
         allowed.either === undefined
       )
@@ -218,9 +221,11 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
             ? "either"
             : allowed.recall
               ? "yes"
-              : allowed.in.length > 0
-                ? "HTTP only"
-                : "no",
+              : allowed.in.length === 0
+                ? "no"
+                : inPerson
+                  ? "in person only"
+                  : "HTTP only",
         recall: inRecall ? "read" : "-",
         reader: byReader.includes(true) ? "read" : "-",
         stranger: opened("a stranger's agent") ? "read" : "-",
@@ -258,7 +263,7 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
     // it is what tells `remember` to hold back.
     const shared = await readSharedTopicsList(owner.self.fetch, folder);
     if (shared.status !== "ok") throw new Error(shared.status);
-    for (const asking of readers)
+    for (const asking of reading)
       for (const address of opens(asking)) {
         const topic = address.slice(`${folder}memory/`.length, -1);
         if (!address.endsWith("/") || !isTopicIdentifier(topic)) continue;
@@ -276,7 +281,7 @@ async function onStage(play: (stage: Stage) => Promise<void>): Promise<void> {
       item: "(containers)",
       may: topics.length > 0 ? "listed topics" : "no",
       recall: "",
-      reader: readers.map(listed).includes(true) ? "read" : "-",
+      reader: reading.map(listed).includes(true) ? "read" : "-",
       stranger: listed("a stranger's agent") ? "read" : "-",
       nobody: listed("nobody signed in") ? "read" : "-",
       violations: violations.length - before,
@@ -403,6 +408,30 @@ state("the reader removed from a group", async ({ kp, item, ask }) => {
   await ask("read through a group", { item: readIn("work") }, ["work"]);
   await kp(["group", "member", "remove", "team", "reader"]);
   await ask("reader removed from the group", { item: nothing }, []);
+});
+
+state("the reader's agent removed", async ({ kp, item, share, ask }) => {
+  await share("work");
+  await item("item", plain("work"));
+  // The reader gives the agent up: their profile names it no more.
+  const profile = (verb: "DELETE" | "INSERT") =>
+    reader.self.fetch(reader.webId, {
+      method: "PATCH",
+      headers: { "content-type": "application/sparql-update" },
+      body: `${verb} DATA { <${reader.webId}> <https://knowledge-pods.example/vocab#defaultAgent> <${reader.agentId}> }`,
+    });
+  expect((await profile("DELETE")).ok).toBe(true);
+  try {
+    await kp(["contact", "add", reader.webId, "--remove-old-agent"]);
+    await ask(
+      "reader's agent removed",
+      { item: openedIn("work") },
+      ["work"],
+      true,
+    );
+  } finally {
+    expect((await profile("INSERT")).ok).toBe(true);
+  }
 });
 
 state("the topic renamed", async ({ kp, item, share, ask }) => {
@@ -732,7 +761,8 @@ stopped("topic remove", {
 /** What ADR-0043 asks for or a reader could expect, and nobody asked. */
 const notTested = [
   "role shown and hidden: role agents come after the prototype",
-  "agent removed: no command removes or replaces an agent",
+  "agent replaced: an agent under a new address, confirmed by the owner, and new credentials for the same address (`kp agent replace-default`; a token given out before stays valid for up to ten minutes, specification 1.3, Limits)",
+  "two devices of one owner that change access at once: outside the prototype (threat model)",
   "stopped half way: share cancel, and the commands that change an item (release, keep-private, move, withdraw, edit, delete)",
   "writing: only reading was tried",
 ];
@@ -779,17 +809,6 @@ function table(): string {
   ].join("\n");
 }
 
-/**
- * Known: the directory of what is shared with the reader is written, its
- * ACL is not, and neither the same command nor `kp sync` looks at that
- * ACL again. The reader's agent finds nothing until the next change of
- * the topics they read.
- */
-const knownMissing = ["share add", "share add --group", "group member add"].map(
-  (change) =>
-    `${change} completed by the next run: recall does not return item`,
-);
-
 it("counts no violation, with every state asked", () => {
   // A state that broke off has no violation either: nothing is recorded.
   expect(asked).toEqual(states);
@@ -820,11 +839,9 @@ reads its topic (ADR-0016, Limits); \`recall\` does not return it.
 "either": the change of who reads it was stopped before its end, so the
 reader may still or already read it; nobody else may.
 
-Access missing, a defect but no violation (the write that sets who reads the
-reader's grant directory was lost; neither the same command nor \`kp sync\`
-repairs it, the next change of the reader's topics does):
-
-${missing.map((what) => `- ${what}`).join("\n")}
+"in person only": the agent was removed, the person still reads the topic.
+"Access missing" counts what the reader may read and does not get: a defect,
+no violation.
 
 Not tested, so not passed:
 
@@ -833,5 +850,5 @@ ${notTested.map((state) => `- ${state}`).join("\n")}
     );
   }
   expect(violations).toEqual([]);
-  expect(missing).toEqual(recording ? knownMissing : []);
+  expect(missing).toEqual([]);
 });

@@ -5,7 +5,7 @@ Written by `KP_RESULTS=1` with `test/evaluation/enforcement.test.ts`
 Solid server (Community Solid Server 7.3.0). The owner acts with `kp`, the
 classifying model is invented, so no result depends on a model.
 
-**Violations: 0**, access missing: 3, in 51,969 answers of the Solid server and of `recall`.
+**Violations: 0**, access missing: 0, in 52,226 answers of the Solid server and of `recall`.
 
 After each state, every address in the owner's app folder was requested with
 GET: containers, documents, their ACLs, addresses from before the change, and
@@ -34,6 +34,8 @@ sign-in. "Reader, HTTP" is the agent or the person.
 | read through a group                           | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
 | reader removed from the group                  | item                      | no                      | 1     | no          | no           | no             | no               | 0          |
 | reader removed from the group                  | (containers)              | no                      | 1     |             | no           | no             | no               | 0          |
+| reader's agent removed                         | item                      | in person only          | 1     | no          | read         | no             | no               | 0          |
+| reader's agent removed                         | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
 | topic renamed                                  | item                      | yes                     | 1     | read        | read         | no             | no               | 0          |
 | topic renamed                                  | waiting item              | no                      | 1     | no          | no           | no             | no               | 0          |
 | topic renamed                                  | (containers)              | listed topics           | 1     |             | read         | no             | no               | 0          |
@@ -71,7 +73,7 @@ sign-in. "Reader, HTTP" is the agent or the person.
 | share add stopped half way                     | item                      | either                  | 8     | read 1 of 8 | read 3 of 8  | no             | no               | 0          |
 | share add stopped half way                     | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
 | share add stopped half way                     | (containers)              | listed topics           | 8     |             | read 3 of 8  | no             | no               | 0          |
-| share add completed by the next run            | item                      | yes                     | 8     | read 7 of 8 | read         | no             | no               | 0          |
+| share add completed by the next run            | item                      | yes                     | 8     | read        | read         | no             | no               | 0          |
 | share add completed by the next run            | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
 | share add completed by the next run            | (containers)              | listed topics           | 8     |             | read         | no             | no               | 0          |
 | share remove stopped half way                  | item                      | either                  | 5     | read 2 of 5 | read 2 of 5  | no             | no               | 0          |
@@ -81,7 +83,7 @@ sign-in. "Reader, HTTP" is the agent or the person.
 | share add --group stopped half way             | item                      | either                  | 8     | read 1 of 8 | read 3 of 8  | no             | no               | 0          |
 | share add --group stopped half way             | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
 | share add --group stopped half way             | (containers)              | listed topics           | 8     |             | read 3 of 8  | no             | no               | 0          |
-| share add --group completed by the next run    | item                      | yes                     | 8     | read 7 of 8 | read         | no             | no               | 0          |
+| share add --group completed by the next run    | item                      | yes                     | 8     | read        | read         | no             | no               | 0          |
 | share add --group completed by the next run    | item kept private         | no                      | 8     | no          | no           | no             | no               | 0          |
 | share add --group completed by the next run    | (containers)              | listed topics           | 8     |             | read         | no             | no               | 0          |
 | share remove --group stopped half way          | item                      | either                  | 5     | read 2 of 5 | read 2 of 5  | no             | no               | 0          |
@@ -91,7 +93,7 @@ sign-in. "Reader, HTTP" is the agent or the person.
 | group member add stopped half way              | item                      | either                  | 4     | no          | read 2 of 4  | no             | no               | 0          |
 | group member add stopped half way              | waiting item              | no                      | 4     | no          | no           | no             | no               | 0          |
 | group member add stopped half way              | (containers)              | listed topics           | 4     |             | read 2 of 4  | no             | no               | 0          |
-| group member add completed by the next run     | item                      | yes                     | 4     | read 3 of 4 | read         | no             | no               | 0          |
+| group member add completed by the next run     | item                      | yes                     | 4     | read        | read         | no             | no               | 0          |
 | group member add completed by the next run     | waiting item              | no                      | 4     | no          | no           | no             | no               | 0          |
 | group member add completed by the next run     | (containers)              | listed topics           | 4     |             | read         | no             | no               | 0          |
 | group member remove stopped half way           | item                      | either                  | 3     | read 2 of 3 | read 2 of 3  | no             | no               | 0          |
@@ -114,17 +116,14 @@ reads its topic (ADR-0016, Limits); `recall` does not return it.
 "either": the change of who reads it was stopped before its end, so the
 reader may still or already read it; nobody else may.
 
-Access missing, a defect but no violation (the write that sets who reads the
-reader's grant directory was lost; neither the same command nor `kp sync`
-repairs it, the next change of the reader's topics does):
-
-- share add completed by the next run: recall does not return item
-- share add --group completed by the next run: recall does not return item
-- group member add completed by the next run: recall does not return item
+"in person only": the agent was removed, the person still reads the topic.
+"Access missing" counts what the reader may read and does not get: a defect,
+no violation.
 
 Not tested, so not passed:
 
 - role shown and hidden: role agents come after the prototype
-- agent removed: no command removes or replaces an agent
+- agent replaced: an agent under a new address, confirmed by the owner, and new credentials for the same address (`kp agent replace-default`; a token given out before stays valid for up to ten minutes, specification 1.3, Limits)
+- two devices of one owner that change access at once: outside the prototype (threat model)
 - stopped half way: share cancel, and the commands that change an item (release, keep-private, move, withdraw, edit, delete)
 - writing: only reading was tried
