@@ -154,6 +154,8 @@ describe("asking over elicitation", () => {
               topic: "product",
               state: "waiting",
               asked: true,
+              outcome: "moved",
+              existing: null,
               warnings: [],
               answer: null,
             },
@@ -195,6 +197,13 @@ describe("asking over elicitation", () => {
     expect(questionTimeoutMs).toBe(10 * 60_000);
   });
 });
+
+const existing = {
+  identifier: "urn:uuid:8c1f0a2b-1d3e-4f5a-9b6c-7d8e9f0a1b2c",
+  content: "The release is on 3 March.",
+  state: "stored" as const,
+  newer: false,
+};
 
 describe("the lines of the answers", () => {
   it.each<[string, object, string]>([
@@ -316,6 +325,61 @@ describe("the lines of the answers", () => {
       { state: "released", answer: null },
       "Already in product, where it was released.",
     ],
+    // The check before a write (#242).
+    [
+      "held by the target already",
+      { topic: "work", outcome: "unchanged", existing },
+      'Nothing was moved, the item stays in work: the target holds the same already: "The release is on 3 March.".',
+    ],
+    [
+      "held by the target already, waiting",
+      { topic: "work", state: "waiting", outcome: "unchanged", existing },
+      'Nothing was moved, the item stays held back for work: the target holds the same already: "The release is on 3 March.".',
+    ],
+    [
+      "waiting for the target already",
+      {
+        topic: "work",
+        outcome: "unchanged",
+        existing: { ...existing, state: "waiting" },
+      },
+      'Nothing was moved, the item stays in work: the same is held back for the target already, waiting for your confirmation in the owner tool: "The release is on 3 March.".',
+    ],
+    [
+      "replacing",
+      { outcome: "replaced", existing },
+      'Filed under product.\nIt replaces an earlier item: "The release is on 3 March.".',
+    ],
+    [
+      "replacing a newer one it named already",
+      { outcome: "replaced", existing: { ...existing, newer: true } },
+      'Filed under product.\nIt replaces another item: "The release is on 3 March.".',
+    ],
+    [
+      "replacing, waiting",
+      { state: "waiting", outcome: "replaced", existing },
+      'Held back for product - waiting for your confirmation in the owner tool.\nOnce confirmed, it replaces an earlier item: "The release is on 3 March.".',
+    ],
+    [
+      "next to a similar item",
+      { existing },
+      'Filed under product.\nThere is already a similar item for that topic, and both stay: "The release is on 3 March.". Tell the user, who can withdraw the one that is out of date in the owner tool.',
+    ],
+    [
+      "next to a similar, newer item",
+      { existing: { ...existing, newer: true } },
+      'Filed under product.\nThere is already a similar, newer item for that topic, and both stay: "The release is on 3 March.". Tell the user, who can withdraw the one that is out of date in the owner tool.',
+    ],
+    [
+      "gone, which replaces nothing",
+      { state: "waiting", answer: "gone", outcome: "replaced", existing },
+      "Deleted or withdrawn in the owner tool meanwhile.",
+    ],
+    [
+      "unchecked",
+      { warnings: ["check-skipped"] },
+      "Filed under product.\nThe item could not be compared with what the target holds, so the same may be there twice.",
+    ],
   ])("renders promote %s", async (_, change, expected) => {
     const client = await connect({
       promote: () =>
@@ -326,6 +390,8 @@ describe("the lines of the answers", () => {
             topic: "product",
             state: "stored",
             asked: true,
+            outcome: "moved",
+            existing: null,
             warnings: [],
             answer: null,
             ...change,

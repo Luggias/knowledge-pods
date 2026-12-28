@@ -17,6 +17,7 @@ import {
   parseTopicList,
   read,
   rulesMet,
+  supersededBy,
   validItems,
   withAlwaysAsk,
   withThreshold,
@@ -62,7 +63,10 @@ import {
 import { stopped } from "./stops.js";
 import {
   aclOf,
+  agentsLeft,
   compareGroups,
+  readProfileCheck,
+  stillToGrant,
   type GroupRunDone,
   type ProfileCheck,
 } from "./group-share.js";
@@ -74,6 +78,7 @@ import {
   shareAdd,
   shareRemove,
   topicHasReader,
+  updateBoth,
   type Decision,
   type ReleasedItem,
   type ReviewItem,
@@ -118,6 +123,20 @@ export interface OwnerCommandContext {
   kp: string;
   /** A report to the person; standard error on the command line. */
   report: (text: string) => void;
+  /**
+   * Asks, in a terminal, what to do with a contact's default agent that
+   * the profile no longer names (specification 1.5, "A changed default
+   * agent"): `agent` is the one the profile names now, null for none.
+   * Without it, the change is only reported.
+   */
+  askDefaultAgent?: (
+    handle: string,
+    agent: string | null,
+    /** The agent the address book names; null for none, with nothing to remove. */
+    old: string | null,
+    /** Keeping the old agent is preselected (its document is gone or names someone else). */
+    later?: boolean,
+  ) => Promise<"remove" | "replace" | "later">;
 }
 
 /** The result of an owner command, as `--json` prints it. */
@@ -285,6 +304,8 @@ export interface ContactQuestions {
   agentChange?: (
     handle: string,
     agent: string,
+    /** The agent the address book names; null for none. */
+    old: string | null,
   ) => Promise<"remove" | "replace" | "later">;
 }
 
@@ -317,6 +338,107 @@ export async function contactAdd(
   return { ...result, result: { ...result.result, pod } };
 }
 
+// Specification 1.5: a grant `granted` of the contact that lacks the
+// agent, or names it while its ACL does not grant it. An ACL that cannot
+// be read is left to the run that reports it.
+async function replacementUnfinished(
+  ctx: OwnerCommandContext,
+  person: string,
+  agent: string,
+): Promise<boolean> {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (record.status !== "ok") return false;
+  for (const g of record.grants) {
+    if (g.person !== person || g.state !== "granted") continue;
+    if (!g.agents.includes(agent)) return true;
+    const acl = await aclOf(ctx.fetch, {
+      kp: ctx.kp,
+      owner: ctx.owner,
+      topic: g.topic,
+    });
+    if (!("status" in acl) && stillToGrant(acl, person, agent)) return true;
+  }
+  return false;
+}
+
+// The agents an earlier run left (`agentsLeft`), read before anything is
+// written: a record that is lost or not valid stops the command.
+async function agentsLeftOrStop(
+  ctx: OwnerCommandContext,
+  contact: { handle: string; person: string },
+  agent: string | null,
+): Promise<string[]> {
+  const left = await agentsLeft(ctx.fetch, ctx, contact.person, agent);
+  if (!("status" in left)) return left;
+  ctx.report(`${contact.handle}'s default agent is not changed.`);
+  throw stopError(left);
+}
+
+// Whether a grant `granted` names the agent and the ACL grants both.
+async function readsAlready(
+  ctx: OwnerCommandContext,
+  topic: string,
+  person: string,
+  agent: string,
+): Promise<boolean> {
+  const record = await readSharingRecord(ctx.fetch, ctx.kp);
+  if (
+    record.status !== "ok" ||
+    !record.grants.some(
+      (g) =>
+        g.topic === topic &&
+        g.person === person &&
+        g.state === "granted" &&
+        g.agents.includes(agent),
+    )
+  )
+    return false;
+  const acl = await aclOf(ctx.fetch, { kp: ctx.kp, owner: ctx.owner, topic });
+  return (
+    !("status" in acl) &&
+    acl.own !== null &&
+    [person, agent].every((a) => acl.readers.includes(a))
+  );
+}
+
+/**
+ * `kp contact add <webid> --remove-old-agent` for a contact whose profile
+ * names no agent that can be used (specification 1.5): removing needs
+ * only the WebID. The source list is handled as `contactAdd` does, asking
+ * nothing. Undefined when the WebID is no contact.
+ */
+export async function contactRemoveOldAgent(
+  ctx: OwnerCommandContext,
+  person: string,
+  options: { handle?: string } & ContactPodOptions,
+): Promise<CommandResult | undefined> {
+  await placeReady(ctx.fetch, ctx.kp);
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok") return undefined;
+  const known = book.contacts.find((c) => c.person === person);
+  if (known === undefined) return undefined;
+  await agentsLeftOrStop(ctx, known, null);
+  // The run completes a removal under way (specification 1.5), also
+  // when the address book names no agent any more.
+  await groupRun(ctx, { removal: true, exceptContact: known.person });
+  const { handle } = known;
+  if (options.handle !== undefined && options.handle !== handle)
+    ctx.report(`--handle ${options.handle} was not used.`);
+  const left = await agentsLeftOrStop(ctx, known, null);
+  let done: CommandResult;
+  if (known.defaultAgent === null && left.length === 0) {
+    ctx.report(`${handle} has no default agent to remove.`);
+    done = { result: { status: "exists", handle }, exit: 0 };
+  } else {
+    // Also for an agent the run could not take out: the command says so.
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    done = await changeDefaultAgent(ctx, handle, null);
+  }
+  const shown = { person, storage: null };
+  const pod = await podStep(ctx, shown, handle, options, undefined);
+  return { ...done, result: { ...done.result, pod } };
+}
+
 // The first half of `kp contact add`: the address book.
 async function addToAddressBook(
   ctx: OwnerCommandContext,
@@ -340,6 +462,23 @@ async function addToAddressBook(
     );
   const contacts = book.status === "ok" ? book.contacts : [];
   const known = contacts.find((c) => c.person === shown.person);
+  const removing = options.removeOldAgent === true;
+  const confirming = shown.confirmed === shown.defaultAgent;
+  if (
+    known !== undefined &&
+    known.defaultAgent === shown.defaultAgent &&
+    (removing || confirming) &&
+    ((await agentsLeftOrStop(ctx, known, shown.defaultAgent)).length > 0 ||
+      (confirming &&
+        (await replacementUnfinished(ctx, known.person, shown.defaultAgent))))
+  ) {
+    // Specification 1.5: a replacement not finished (the address book
+    // names the agent already) is completed by this command, from step 2;
+    // `--remove-old-agent` only takes out the old agent it left.
+    await groupRun(ctx, { removal: true, exceptContact: known.person });
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    return changeDefaultAgent(ctx, known.handle, shown.defaultAgent, removing);
+  }
   if (known !== undefined && known.defaultAgent === shown.defaultAgent) {
     ctx.report(
       `${known.handle} is a contact already${options.handle !== undefined && options.handle !== known.handle ? `; --handle ${options.handle} was not used` : ""}.`,
@@ -350,14 +489,17 @@ async function addToAddressBook(
     // Specification 1.5, "A changed default agent": without a terminal
     // `--confirm-default-agent` replaces and `--remove-old-agent`
     // removes; in a terminal the owner chooses, removing preselected.
-    const choice =
-      options.removeOldAgent === true
-        ? "remove"
-        : shown.confirmed === shown.defaultAgent
-          ? "replace"
-          : ask?.agentChange === undefined
-            ? "later"
-            : await ask.agentChange(known.handle, shown.defaultAgent);
+    const choice = removing
+      ? "remove"
+      : confirming
+        ? "replace"
+        : ask?.agentChange === undefined
+          ? "later"
+          : await ask.agentChange(
+              known.handle,
+              shown.defaultAgent,
+              known.defaultAgent,
+            );
     if (choice === "later") {
       ctx.report(
         `${known.handle}'s profile names another default agent; it gets nothing new until you confirm it with kp contact add --confirm-default-agent, or remove the old one with --remove-old-agent.`,
@@ -367,7 +509,8 @@ async function addToAddressBook(
         exit: 0,
       };
     }
-    await groupRun(ctx, { removal: true });
+    await agentsLeftOrStop(ctx, known, null);
+    await groupRun(ctx, { removal: true, exceptContact: known.person });
     const { changeDefaultAgent } = await import("./group-commands.js");
     return changeDefaultAgent(
       ctx,
@@ -523,7 +666,7 @@ function sourceStop(reason: string, added: string): CommandError {
  */
 async function podStep(
   ctx: OwnerCommandContext,
-  shown: ShownContact,
+  shown: Pick<ShownContact, "person" | "storage">,
   handle: string,
   options: ContactPodOptions,
   ask: ContactQuestions | undefined,
@@ -897,6 +1040,8 @@ export async function handlesOf(
 
 /** What a command's comparison of groups leaves out or asks. */
 export interface GroupRunOptions {
+  /** The contact whose default agent the command itself changes. */
+  exceptContact?: string;
   /** The group grants the command itself changes. */
   exceptGrants?: { topic: string; group: string }[];
   /** The members the command itself adds or removes. */
@@ -973,7 +1118,7 @@ export function memberQuestions(
 export async function groupRun(
   ctx: OwnerCommandContext,
   options: GroupRunOptions = {},
-): Promise<GroupRunDone> {
+): Promise<GroupRunDone & { agentsNotInEffect: string[] }> {
   const done = await compareGroups(ctx.fetch, {
     kp: ctx.kp,
     owner: ctx.owner,
@@ -1015,8 +1160,20 @@ export async function groupRun(
     ctx.report(
       `Could not complete a change${s.group === undefined ? "" : ` of ${s.group}`}${s.topic === undefined ? "" : ` for ${s.topic}`} (${printable(s.stop.reason)}).`,
     );
+  for (const topic of done.notKnown)
+    ctx.report(
+      `${topic}'s ACL lets someone read whom the sharing record does not hold; the question now says "shared, readers not known".`,
+    );
+  await compareSources(ctx);
+  // While the sharing record cannot be used, a change of an agent would
+  // write the address book and not the grants: the run only reports.
+  const agentsNotInEffect = await compareProfiles(
+    ctx,
+    options.removal === true || done.recordUnusable,
+    options.exceptContact,
+  );
   const open = done.additionsNotInEffect;
-  if (open.length === 0) return done;
+  if (open.length === 0) return { ...done, agentsNotInEffect };
   const record = await readSharingRecord(ctx.fetch, ctx.kp);
   const ofGroup = (group: string) =>
     record.status === "ok"
@@ -1032,7 +1189,7 @@ export async function groupRun(
   );
   if (options.removal === true) {
     for (const line of lines) ctx.report(line);
-    return done;
+    return { ...done, agentsNotInEffect };
   }
   throw new CommandError("addition-unfinished", lines.join("\n"), 2, {
     notInEffect: open.map((a) => ({
@@ -1040,7 +1197,158 @@ export async function groupRun(
       person: a.person,
       topics: a.topics,
     })),
+    // A change of a default agent the owner answered in this run that
+    // is not in effect is not lost with the exit 2.
+    ...(agentsNotInEffect.length > 0 ? { agentsNotInEffect } : {}),
   });
+}
+
+// The source list compared with the address book (ADR-0055): an entry
+// whose WebID is no contact is reported and removed. An address book that
+// cannot be read, or a source list that is not valid, changes nothing.
+async function compareSources(ctx: OwnerCommandContext): Promise<void> {
+  // The source list before the address book: `kp contact add` writes the
+  // address book first, so every entry read here has its contact in the
+  // address book read after it, also when another device adds one now.
+  const own = ownPodOf(ctx.owner, ctx.kp);
+  const found = await sourcePods(ctx.fetch, ctx.kp, own);
+  if (found.status === "unusable") {
+    ctx.report(
+      "The source list is not in the form of specification 1.2; nothing is written to it.",
+    );
+    return;
+  }
+  if (found.status !== "ok") return;
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  // Missing while the source list has entries: lost, not empty, and the
+  // Pods the owner chose to read from would go with it.
+  if (book.status === "none" && found.entries.length > 0)
+    ctx.report("The address book is missing; the source list stays as it is.");
+  if (book.status !== "ok") return;
+  const contacts = new Set(book.contacts.map((c) => c.person));
+  for (const entry of found.entries) {
+    if (contacts.has(entry.owner)) continue;
+    const removed = await setSourceEntry(ctx.fetch, {
+      kp: ctx.kp,
+      own,
+      owner: entry.owner,
+      pod: null,
+    });
+    ctx.report(
+      removed.status === "written" || removed.status === "unchanged"
+        ? `The source list named ${printable(entry.owner)}, who is no contact; the entry was removed.`
+        : `The source list names ${printable(entry.owner)}, who is no contact; the entry could not be removed (${printable(removed.reason)}).`,
+    );
+  }
+}
+
+// Each contact's default agent compared with the profile and the agent
+// document, both ways (specification 1.5, "A changed default agent"),
+// read without sign-in (specification 1.3). A change is reported and
+// gets nothing new; in a terminal the owner chooses, except in a command
+// that only removes, which no question may hold up.
+async function compareProfiles(
+  ctx: OwnerCommandContext,
+  removal: boolean,
+  except: string | undefined,
+): Promise<string[]> {
+  const notInEffect: string[] = [];
+  const book = await readAddressBook(ctx.fetch, ctx.kp);
+  if (book.status !== "ok") return notInEffect;
+  const contacts = book.contacts.filter((c) => c.person !== except);
+  // Read side by side: a server that does not answer holds the run up
+  // once, not once per contact.
+  const profiles = await Promise.all(
+    contacts.map((c) =>
+      readContactProfile(globalThis.fetch, c.person).catch(() => ({
+        status: "contact-profile-unreadable" as const,
+      })),
+    ),
+  );
+  for (const [i, contact] of contacts.entries()) {
+    const profile = profiles[i] ?? { status: "contact-profile-unreadable" };
+    const handle = contact.handle;
+    // An agent document whose server does not answer may only be out of
+    // reach for a moment: reported, never answered by removing the agent.
+    if (
+      profile.status === "contact-profile-unreadable" ||
+      (profile.status === "agent-not-theirs" && !profile.answered)
+    ) {
+      ctx.report(
+        profile.status === "agent-not-theirs"
+          ? `${handle}'s default agent cannot be checked (its agent document cannot be read); ${handle} gets nothing new until it can.`
+          : `${handle}'s profile cannot be read; ${handle} gets nothing new until it can.`,
+      );
+      continue;
+    }
+    // Two agents at once are mostly a contact changing agents midway:
+    // reported, never answered by removing the old one (specification
+    // 1.5, Errors).
+    if (profile.status === "default-agent-unclear") {
+      ctx.report(
+        `${handle}'s profile names more than one default agent, or one whose address is not accepted; ${handle} gets nothing new until it names one.`,
+      );
+      continue;
+    }
+    // Another agent than the address book's, whose document does not name
+    // the contact: nothing to confirm, and the old agent is not the one
+    // in question (`kp contact add` refuses it as well).
+    if (
+      profile.status === "agent-not-theirs" &&
+      profile.agent !== contact.defaultAgent
+    ) {
+      ctx.report(
+        `${handle}'s profile names another default agent, whose agent document does not name ${handle}; it gets nothing until that is put right.`,
+      );
+      continue;
+    }
+    // An agent whose document is gone or names someone else no longer
+    // acts for the contact (ADR-0009): the owner is asked, keeping it
+    // preselected, since only the owner can tell a lasting change.
+    const gone = profile.status === "agent-not-theirs";
+    const named = profile.status === "ok" ? profile.defaultAgent : null;
+    if (!gone && named === contact.defaultAgent) continue;
+    ctx.report(
+      gone
+        ? `${handle}'s default agent no longer acts for ${handle} (its agent document is gone or names someone else); it gets nothing new, and keeping it until you decide is preselected; without a terminal, remove it with kp contact add --remove-old-agent.`
+        : contact.defaultAgent === null
+          ? `${handle}'s profile names a default agent, and the address book names none; it gets nothing until you confirm it with kp contact add.`
+          : named === null
+            ? `${handle}'s profile names no default agent that can be used; ${handle} gets nothing new, and removing the old one with kp contact add is preselected.`
+            : `${handle}'s profile names another default agent; it gets nothing until you confirm it with kp contact add; removing the old one is preselected.`,
+    );
+    if (removal || ctx.askDefaultAgent === undefined) continue;
+    const choice = await ctx.askDefaultAgent(
+      handle,
+      named,
+      contact.defaultAgent,
+      gone,
+    );
+    if (
+      choice === "later" ||
+      (choice === "replace" && named === null) ||
+      (choice === "remove" && contact.defaultAgent === null)
+    )
+      continue;
+    const { changeDefaultAgent } = await import("./group-commands.js");
+    try {
+      const changed = await changeDefaultAgent(
+        ctx,
+        handle,
+        choice === "replace" ? named : null,
+      );
+      if (changed.exit === 3) notInEffect.push(handle);
+    } catch (error) {
+      // A stop leaves the change for the next run; every other command
+      // goes on (specification 1.5, "A changed default agent").
+      if (!(error instanceof CommandError)) throw error;
+      ctx.report(
+        `The change of ${handle}'s default agent stopped: ${error.message}`,
+      );
+      notInEffect.push(handle);
+    }
+  }
+  return notInEffect;
 }
 
 // The topic and the contact a sharing command names, signed in as the
@@ -1759,7 +2067,7 @@ export async function shareAddCommand(
       "Give --every-role: the contact's WebID and confirmed default agent (role agents come after the prototype).",
       2,
     );
-  const contact = await shareTarget(ctx, topic, options.contact, false);
+  let contact = await shareTarget(ctx, topic, options.contact, false);
   if (contact.agents.length === 0)
     throw new CommandError(
       "no-default-agent",
@@ -1777,6 +2085,28 @@ export async function shareAddCommand(
   );
   await groupRunAndRenames(ctx, ask);
   await refusePendingRename(ctx, topic);
+  // The run may have changed the contact's default agent (a question in
+  // a terminal): the grant takes the agents as they are now, and only
+  // one the profile still names (specification 1.5, "A changed default
+  // agent": no command grants that contact anything new before).
+  contact = await shareTarget(ctx, topic, options.contact, false);
+  const [agent] = contact.agents;
+  if (agent === undefined)
+    throw new CommandError(
+      "no-default-agent",
+      `${options.contact} has no confirmed default agent; confirm one with kp contact add --confirm-default-agent.`,
+    );
+  // A contact who reads the topic already gets nothing new from it.
+  const profile = (await readsAlready(ctx, topic, contact.person, agent))
+    ? "ok"
+    : await (ask.checkProfile ?? readProfileCheck)(contact.person, agent);
+  if (profile !== "ok")
+    throw new CommandError(
+      profile,
+      profile === "default-agent-changed"
+        ? `${options.contact}'s profile names another default agent; they get nothing until you confirm it with kp contact add.`
+        : `${options.contact}'s profile cannot be read; they get nothing new until it can be.`,
+    );
   // Readers by handle, in the order of their handles; the contact by
   // the handle given here.
   const named = (webIds: string[]) =>
@@ -1838,6 +2168,106 @@ export async function shareAddCommand(
   };
 }
 
+/** The names of a pending rename of `topic` or to it, else `topic`. */
+export async function namesOf(
+  ctx: OwnerCommandContext,
+  topic: string,
+): Promise<string[]> {
+  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
+  if (pending === null) return [topic];
+  if ("status" in pending) throw stopError(pending);
+  return [pending.from, pending.to];
+}
+
+/**
+ * Takes a reader off `topic` with `remove`, and says which name it has
+ * now: `before` are its names before the command's own run, which may
+ * have completed the rename. While a rename is pending, either name's
+ * container may hold the ACL, the new one a copy, so the reader leaves
+ * both, where they exist. Both grants become `removing` in one write
+ * before any ACL is touched, so that a run after a stop finds neither to
+ * give back; the old name goes first, since the rename copies its ACL.
+ */
+export async function removeFromNames<T extends { status: "removed" }>(
+  ctx: OwnerCommandContext,
+  topic: string,
+  before: string[],
+  reader: { person: string } | { group: string },
+  remove: (name: string) => Promise<T | ShareStop>,
+): Promise<{ name: string; removed: T }> {
+  const names = await namesOf(ctx, topic);
+  if (names.length === 1) {
+    const name = before.at(-1) ?? topic;
+    const removed = await remove(name);
+    if (removed.status === "stopped") throw stopError(removed);
+    return { name, removed };
+  }
+  const both = <G extends { topic: string }>(g: G) =>
+    names.includes(g.topic) ? { ...g, state: "removing" as const } : g;
+  const mark = () =>
+    updateBoth(ctx.fetch, ctx.kp, "record", (r) =>
+      "group" in reader
+        ? {
+            grants: r.grants,
+            groupGrants: r.groupGrants.map((g) =>
+              g.group === reader.group ? both(g) : g,
+            ),
+          }
+        : {
+            grants: r.grants.map((g) =>
+              g.person === reader.person ? both(g) : g,
+            ),
+            groupGrants: r.groupGrants,
+          },
+    );
+  // Once more after a request that failed. A group stays in the ACL when
+  // a record that can be read cannot be written; what a removal does with
+  // a record that cannot be used, and for a contact, is `remove`'s.
+  let marked = await mark();
+  if ("status" in marked) marked = await mark();
+  if (
+    "status" in marked &&
+    "group" in reader &&
+    (await readSharingRecord(ctx.fetch, ctx.kp)).status === "ok"
+  )
+    throw stopError(marked);
+  let done: { name: string; removed: T } | undefined;
+  let laterStop: ShareStop | undefined;
+  for (const n of names) {
+    const removed = await remove(n);
+    if (removed.status !== "stopped") {
+      // The other name's result only where the named one has no container.
+      if (n === topic || done === undefined) done = { name: n, removed };
+      continue;
+    }
+    if (removed.reason.startsWith("not-found")) continue;
+    // A contact is out of the ACL at every later step (`shareRemove`),
+    // and at a record whose write is refused: then out of the other one
+    // too. Only a record others keep changing stops before the ACL.
+    if (
+      "person" in reader &&
+      removed.at !== "acl" &&
+      !(
+        removed.at === "record" &&
+        removed.reason === "shared-list-busy" &&
+        "status" in marked
+      )
+    )
+      laterStop ??= removed;
+    else throw stopError(removed);
+  }
+  if (laterStop !== undefined) throw stopError(laterStop);
+  if (done === undefined)
+    throw stopError(stopped("acl", { status: "not-found" }));
+  if (done.name !== topic)
+    ctx.report(
+      "status" in marked
+        ? `${topic} has no container; the sharing record cannot be used, so whether a grant for it is left is not known.`
+        : `${topic} has no container; a grant for it is taken away once the rename of ${names.join(" to ")} goes on.`,
+    );
+  return done;
+}
+
 /**
  * `kp share remove <topic> --contact <handle>`: any run first, then the
  * removal, which no question stops.
@@ -1848,63 +2278,59 @@ export async function shareRemoveCommand(
   handle: string,
 ): Promise<CommandResult> {
   const contact = await shareTarget(ctx, topic, handle, true);
+  const before = await namesOf(ctx, topic);
   reportAnyRun(
     ctx,
     await completeStopped(ctx.fetch, {
       kp: ctx.kp,
       owner: ctx.owner,
-      except: [{ topic, person: contact.person }],
+      except: before.map((name) => ({ topic: name, person: contact.person })),
     }),
     await handlesOf(ctx),
   );
   await groupRun(ctx, { removal: true });
   await completeRenames(ctx);
-  // While a rename is pending, either name's container may hold the
-  // ACL, the new one a copy: the reader leaves both, where they exist.
-  const pending = await pendingRenameOf(ctx.fetch, ctx.kp, topic);
-  if (pending !== null && "status" in pending) throw stopError(pending);
-  if (pending !== null) {
-    const other = pending.from === topic ? pending.to : pending.from;
-    const also = await shareRemove(ctx.fetch, {
-      kp: ctx.kp,
-      owner: ctx.owner,
-      topic: other,
-      contact,
-    });
-    if (also.status === "stopped" && !also.reason.startsWith("not-found"))
-      throw stopError(also);
-  }
-  const removed = await shareRemove(ctx.fetch, {
-    kp: ctx.kp,
-    owner: ctx.owner,
+  const { name, removed } = await removeFromNames(
+    ctx,
     topic,
-    contact,
-  });
-  if (removed.status === "stopped") throw stopError(removed);
+    before,
+    { person: contact.person },
+    (n) =>
+      shareRemove(ctx.fetch, {
+        kp: ctx.kp,
+        owner: ctx.owner,
+        topic: n,
+        contact,
+      }),
+  );
   ctx.report(
     removed.hadGrant === false
-      ? `${handle} had no grant for ${topic}; the ACL was put right.`
-      : `Took ${topic} away from ${handle}.`,
+      ? `${handle} had no grant for ${name}; the ACL was put right.`
+      : `Took ${name} away from ${handle}.`,
   );
   for (const agent of removed.agentNotChecked)
     ctx.report(`The agent ${printable(agent)} could not be checked.`);
   if (removed.stillReads)
     ctx.report(
-      `${handle} still reads ${topic} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
+      `${handle} still reads ${name} through something the owner tool does not write (memory/.acl or a class of readers); readers not known.`,
     );
   // Removing either way keeps the other (specification 1.5, "A person
   // who reads both ways"): the owner is told which groups still give it.
-  const acl = await aclOf(ctx.fetch, { kp: ctx.kp, owner: ctx.owner, topic });
+  const acl = await aclOf(ctx.fetch, {
+    kp: ctx.kp,
+    owner: ctx.owner,
+    topic: name,
+  });
   if (!("status" in acl))
     for (const block of acl.groupBlocks)
       if (block.group !== null && block.agents.includes(contact.person))
         ctx.report(
-          `${handle} still reads ${topic} through the group ${block.group}; kp share remove ${topic} --group ${block.group} or kp group member remove ${block.group} ${handle} ends it.`,
+          `${handle} still reads ${name} through the group ${block.group}; kp share remove ${name} --group ${block.group} or kp group member remove ${block.group} ${handle} ends it.`,
         );
   return {
     result: {
       status: "removed",
-      topic,
+      topic: name,
       handle,
       hadGrant: removed.hadGrant,
       agentNotChecked: removed.agentNotChecked,
@@ -2176,6 +2602,31 @@ export async function itemList(
 }
 
 /**
+ * The items `item` replaces, those they replace, and so on, each once
+ * and after the ones it replaces itself: the oldest first (ADR-0084).
+ * Links to items that are not there are passed over, and a loop of
+ * links ends.
+ */
+function earlierVersions(
+  item: MemoryItem,
+  find: (identifier: string) => MemoryItem | undefined,
+): string[] {
+  const seen = new Set([item.identifier]);
+  const versions: string[] = [];
+  const visit = (one: MemoryItem) => {
+    for (const id of supersededBy(one)) {
+      const earlier = find(id);
+      if (earlier === undefined || seen.has(id)) continue;
+      seen.add(id);
+      visit(earlier);
+      versions.push(id);
+    }
+  };
+  visit(item);
+  return versions;
+}
+
+/**
  * `kp item show <id>` (specification 1.5, "Items"): one item in full,
  * with its chain of versions (the items it supersedes and that
  * supersede it, oldest first); for an invalid item, the document as
@@ -2215,20 +2666,17 @@ export async function itemShow(
   const valid = new Set(validItems(all).map((f) => f.item.identifier));
   // Back through `supersedes`, then forward to the items that name the
   // one before; each identifier once, so a loop of links ends.
-  const chain: Found[] = [entry];
-  const seen = new Set([identifier]);
-  for (
-    let back = byId.get(entry.item.supersedes ?? "");
-    back !== undefined && !seen.has(back.item.identifier);
-    back = byId.get(back.item.supersedes ?? "")
-  ) {
-    seen.add(back.item.identifier);
-    chain.unshift(back);
-  }
+  const chain: Found[] = [
+    ...earlierVersions(entry.item, (id) => byId.get(id)?.item).map((id) =>
+      byId.get(id)!,
+    ),
+    entry,
+  ];
+  const seen = new Set(chain.map((f) => f.item.identifier));
   for (let last = entry; ;) {
     const next = all.find(
       (f) =>
-        f.item.supersedes === last.item.identifier &&
+        supersededBy(f.item).includes(last.item.identifier) &&
         !seen.has(f.item.identifier),
     );
     if (next === undefined) break;
@@ -2477,11 +2925,23 @@ export async function itemMoveCommand(
   if (done.status !== "moved" && done.status !== "unchanged")
     throw itemRefusal(identifier, done);
   const result = (state: string) => ({
-    result: { status: "moved", identifier, topic, state },
+    result: {
+      status: "moved",
+      identifier,
+      topic,
+      state,
+      ...(done.status === "moved" && done.dropped.length > 0
+        ? { dropped: done.dropped }
+        : {}),
+    },
     exit: 0,
   });
   if (done.status === "unchanged")
     return result(done.item.releasedAt === undefined ? "stored" : "released");
+  if (done.dropped.length > 0)
+    ctx.report(
+      `It no longer names what it would have replaced: ${done.dropped.join(", ")}.`,
+    );
   if (!done.held) {
     ctx.report(`Moved ${identifier} into ${topic}.`);
     return result("stored");
@@ -2702,9 +3162,10 @@ export type DeleteConfirmation =
  * `kp item delete <id> [--keep-earlier]` (specification 1.5, "Items";
  * ADR-0016): deletes the item for good, also an invalid one, by default
  * with its earlier versions (the items it supersedes, back to the
- * first), which `keepEarlier` withdraws instead. The earlier versions go
- * first: deleted after the item, a stop would leave the version before
- * it valid again.
+ * first, but none that is still valid or only another item's), which
+ * `keepEarlier` withdraws instead. The earlier versions go first:
+ * deleted after the item, a stop would leave the version before it
+ * valid again.
  */
 export async function itemDeleteCommand(
   ctx: OwnerCommandContext,
@@ -2738,28 +3199,33 @@ export async function itemDeleteCommand(
   );
   if (copies.length === 0)
     throw new CommandError("item-not-found", `No item ${identifier}.`);
-  // The earlier versions, newest first, each once.
+  // The earlier versions, oldest first, each once; never one that is
+  // still valid, nor the ones behind it. The item may name such a one
+  // without replacing it: while it waits, or once it is withdrawn. Such
+  // an item also leaves what an item in effect replaces: that is the
+  // other one's history, not its own.
+  const all = oncePerIdentifier(validOf(documents), new Map());
+  const inEffect = (f: Found) =>
+    f.container !== "private" &&
+    f.item.confirmation === undefined &&
+    f.item.invalidatedAt === undefined;
+  const left = new Set(validItems(all).map((f) => f.item.identifier));
+  if (!all.some((f) => f.item.identifier === identifier && inEffect(f)))
+    for (const f of all.filter(inEffect))
+      for (const id of supersededBy(f.item)) left.add(id);
   const byId = new Map(
     documents.flatMap((d) =>
       d.check.ok ? [[d.check.item.identifier, d] as const] : [],
     ),
   );
-  const earlier: OwnDocument[] = [];
-  const seen = new Set([identifier]);
   const start = copies.find((d) => d.check.ok);
-  for (
-    let back =
-      start?.check.ok === true
-        ? byId.get(start.check.item.supersedes ?? "")
-        : undefined;
-    back?.check.ok === true && !seen.has(back.check.item.identifier);
-    back = back.check.ok
-      ? byId.get(back.check.item.supersedes ?? "")
-      : undefined
-  ) {
-    seen.add(back.check.item.identifier);
-    earlier.push(back);
-  }
+  const earlier: OwnDocument[] =
+    start?.check.ok === true
+      ? earlierVersions(start.check.item, (id) => {
+          const check = left.has(id) ? undefined : byId.get(id)?.check;
+          return check?.ok === true ? check.item : undefined;
+        }).map((id) => byId.get(id)!)
+      : [];
   if (
     "ask" in confirmation &&
     !(await confirmation.ask({
@@ -2782,7 +3248,7 @@ export async function itemDeleteCommand(
   const deleted: string[] = [];
   const withdrawn: string[] = [];
   // Oldest first, then the item itself.
-  for (const d of [...earlier].reverse()) {
+  for (const d of earlier) {
     if (!options.keepEarlier) {
       await deleteOne(d);
       deleted.push(idOf(d));

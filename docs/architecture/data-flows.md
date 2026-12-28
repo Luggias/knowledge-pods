@@ -14,9 +14,10 @@ read_when:
 > ADR-0057 (a first reader in doubt) is named where it applies;
 > ADR-0078 (group grants in the sharing record) is named where it
 > applies;
+> ADR-0084 (an item can replace several) is named where it applies;
+> ADR-0086 (an agent that may still be in use) is named where it applies;
 > ADR-0074 (the check before a write also compares with items that
-> wait) is proposed;
-> what rests on them can still change. Each flow names the ADR that
+> wait) is proposed; what rests on it can still change. Each flow names the ADR that
 > decides it; the ADR is authoritative.
 
 Notation: each step names the component and, in brackets, the WebID it
@@ -163,18 +164,24 @@ Decided in ADR-0015.
 
 ## Replacing, withdrawing, deleting
 
-Decided in ADR-0016, amended by ADR-0029 and ADR-0052.
+Decided in ADR-0016, amended by ADR-0029, ADR-0052 and ADR-0084.
 
-- Replace: a new item with `supersedes`, written by `remember` (above).
-  The old one stays; it is no longer valid for a reader who can read the
-  new one.
+- Replace: a new item with `supersedes`, written by `remember` (above),
+  or an item that `promote` moves, which may replace several
+  (ADR-0084). The old one stays; it is no longer valid for a reader
+  who can read the new one.
 - Withdraw: owner tool (person) sets `invalidatedAt`.
 - Delete: owner tool (person) removes the resource; by default with the
-  earlier versions in its chain.
+  earlier versions in its chain, but none that is still valid
+  (ADR-0084).
 - Move (`promote` or after a confirmation): write at the target, read
   back, delete at the source. Two copies after a stop: the one in
   `/memory/private/` stays; otherwise the one at the source stays, the
   move counts as not done, and the owner tool reports it.
+- `promote` makes the check before a write as `remember` does (step 3
+  above): it moves nothing if the target holds the same already, and
+  the moved item may replace an earlier one (specification 1.4, "The
+  check before a write in `promote`").
 - `promote` out of `/memory/private/` into a topic with readers always
   asks the owner; an item the owner declined cannot be promoted
   (ADR-0013).
@@ -195,7 +202,12 @@ ADR-0054.
    ACLs; report a shared topic missing from the list.
 4. Compare entered agents with profiles and role views; report agents
    that are gone or replaced, and the agents of a role view the person
-   withdrew. Removing them is preselected; the owner confirms.
+   withdrew. Removing them is preselected; the owner confirms. An
+   agent whose document is gone or names someone else is asked about
+   with keeping preselected; a profile with more than one agent, a
+   profile naming another agent whose document does not name the
+   contact, and an agent server that does not answer are only reported
+   (ADR-0086).
 5. Compare the source list with the address book; report and remove an
    entry without a contact (ADR-0055).
 

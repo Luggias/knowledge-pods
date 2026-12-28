@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, inject, test } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import {
   agentWebId,
+  defaultAgentsOf,
   enterAgent,
   nameDefaultAgent,
   writeAgentDocument,
@@ -212,6 +213,35 @@ test.each([
   },
 );
 
+test("an agent listed to be replaced is taken out of the profile also when the right one stands next to it", async () => {
+  const { webId } = accounts.reader;
+  const agent = `${base}reader/a/knowledge-pods/agents/default#id`;
+  const other = `${base}reader/b/knowledge-pods/agents/default#id`;
+  const patch = async (verb: "inserts" | "deletes", ...agents: string[]) => {
+    const response = await reader.fetch(webId.replace(/#.*$/, ""), {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.
+_:p a solid:InsertDeletePatch; solid:${verb} { ${agents.map((a) => `<${webId}> <${kpNs}defaultAgent> <${a}>.`).join(" ")} }.`,
+    });
+    await response.body?.cancel();
+    expect(response.ok).toBe(true);
+  };
+  await patch("inserts", agent, other);
+  let left: string[] = [agent, other];
+  try {
+    expect(
+      await nameDefaultAgent(reader.fetch, webId, agent, { replace: [other] }),
+    ).toEqual({ status: "named" });
+    const named = await defaultAgentsOf(reader.fetch, webId);
+    if (!Array.isArray(named)) throw new Error(named.status);
+    left = named;
+    expect(named).toEqual([agent]);
+  } finally {
+    await patch("deletes", ...left);
+  }
+});
+
 test("a profile that names two default agents names no single one", async () => {
   const profile = accounts.reader.webId.replace(/#.*$/, "");
   const agent = `${base}reader/knowledge-pods/agents/default#id`;
@@ -227,6 +257,13 @@ _:p a solid:InsertDeletePatch; solid:${verb} { <${accounts.reader.webId}> <${kpN
   try {
     expect(
       await nameDefaultAgent(reader.fetch, accounts.reader.webId, agent),
+    ).toEqual({ status: "other-default", agent: other });
+    // Not an agent's address (specification 1.3, "Addresses"): never
+    // taken out of the profile, also when it is listed.
+    expect(
+      await nameDefaultAgent(reader.fetch, accounts.reader.webId, agent, {
+        replace: [other],
+      }),
     ).toEqual({ status: "other-default", agent: other });
   } finally {
     await (await patch("deletes")).body?.cancel();
