@@ -1113,6 +1113,16 @@ svg {
 .reader[data-state="open"] {
   background: rgba(255, 255, 255, 0.12);
 }
+/* A group, or readers not known: nothing opens on a click. */
+.reader.still {
+  padding-left: 9px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.reader.still svg,
+.mini svg {
+  width: 14px;
+  height: 14px;
+}
 .bulk {
   display: grid;
   justify-items: center;
