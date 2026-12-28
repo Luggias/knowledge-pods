@@ -635,9 +635,17 @@ async function addToAddressBook(
   );
 }
 
+const sourceMaybe =
+  " The source list may have been written; run kp contact list to see.";
+
 // Why an entry could not be written, for `contact-pod-invalid` and the
 // stops of the source list.
-function sourceStop(reason: string, added: string): CommandError {
+function sourceStop(
+  reason: string,
+  added: string,
+  // Said when the request that got no answer may have been the write.
+  maybe = "",
+): CommandError {
   if (reason === "sources-invalid")
     return new CommandError(
       "sources-invalid",
@@ -656,7 +664,7 @@ function sourceStop(reason: string, added: string): CommandError {
   return refusal(
     reason,
     `The source list could not be written (${reason}).${added}`,
-    added,
+    `${added}${maybe}`,
   );
 }
 
@@ -766,7 +774,8 @@ async function podStep(
     handle,
   });
   if (written.status === "refused") throw invalid(wanted!, written.reason);
-  if (written.status === "stopped") throw sourceStop(written.reason, added);
+  if (written.status === "stopped")
+    throw sourceStop(written.reason, added, sourceMaybe);
   if (wanted === null)
     ctx.report(
       written.status === "written"
@@ -1571,7 +1580,11 @@ async function savePrivacy(
       "privacy.md changed on another device; nothing is written. Run the command again.",
     );
   if (written.status !== "written")
-    throw refusal(written.status, "privacy.md could not be written.");
+    throw refusal(
+      written.status,
+      "privacy.md could not be written.",
+      " privacy.md may have been written; run kp privacy show to see.",
+    );
   const back = await read(ctx.fetch, url);
   if (back.status !== "ok" || back.body !== body)
     throw new CommandError(
@@ -1961,7 +1974,8 @@ export async function contactRemoveCommand(
     owner: found.contact.person,
     pod: null,
   });
-  if (entry.status === "stopped") throw sourceStop(entry.reason, "");
+  if (entry.status === "stopped")
+    throw sourceStop(entry.reason, "", sourceMaybe);
   const removed = await removeContact(ctx.fetch, { kp: ctx.kp, handle });
   if (removed.status === "not-found")
     throw new CommandError("contact-unknown", `No contact ${handle}.`);

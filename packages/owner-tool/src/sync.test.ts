@@ -18,6 +18,7 @@ import {
   contactAdd,
   contactProfile,
   contactRemoveOldAgent,
+  privacyThresholdCommand,
   shareAddCommand,
   type OwnerCommandContext,
 } from "./commands.js";
@@ -884,6 +885,39 @@ test("kp share add whose server goes away after the ACL is written says where it
     code: "server-unreachable",
     message:
       "The Solid server did not answer. Try again later. Stopped at grant-directory.",
+  });
+});
+
+test("a write whose answer is lost says that it may have been done", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const lost = (part: string): OwnerCommandContext => ({
+    fetch: stoppingAt(
+      sessions.owner.fetch,
+      (method, url) => method === "PUT" && url.includes(part),
+    ),
+    owner,
+    kp,
+    report: () => undefined,
+  });
+  const words = "The Solid server did not answer. Try again later.";
+  await expect(
+    privacyThresholdCommand(lost("privacy.md"), "0.5"),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} privacy.md may have been written; run kp privacy show to see.`,
+  });
+  const shown = await contactProfile(globalThis.fetch, dana.person, dana.agent);
+  await expect(
+    contactAdd(
+      lost("sources.ttl"),
+      shown,
+      { pod: await newPod(), publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} dana is in the address book. The source list may have been written; run kp contact list to see.`,
   });
 });
 

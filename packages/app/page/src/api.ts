@@ -42,6 +42,12 @@ export type Answer<T> =
   | { ok: true; status: number; body: T }
   | { ok: false; status: number; error: ApiError };
 
+const noAnswer = {
+  ok: false as const,
+  status: 0,
+  error: { code: "failed", message: "The app did not answer." },
+};
+
 // The interface's answer; one that never came (the app stopped) is a
 // failure like any other, so the page can say so.
 async function ask<T>(path: string, init: RequestInit): Promise<Answer<T>> {
@@ -49,11 +55,7 @@ async function ask<T>(path: string, init: RequestInit): Promise<Answer<T>> {
   try {
     response = await fetch(path, init);
   } catch {
-    return {
-      ok: false,
-      status: 0,
-      error: { code: "failed", message: "The app did not answer." },
-    };
+    return noAnswer;
   }
   return answer<T>(response);
 }
@@ -65,8 +67,10 @@ async function answer<T>(response: Response): Promise<Answer<T>> {
   } catch {
     body = null;
   }
-  if (response.ok)
+  // Every answer of the interface is an object: without one it broke off.
+  if (response.ok && body !== null)
     return { ok: true, status: response.status, body: body as T };
+  if (response.ok) return noAnswer;
   const error = (body as { error?: ApiError } | null)?.error;
   return {
     ok: false,

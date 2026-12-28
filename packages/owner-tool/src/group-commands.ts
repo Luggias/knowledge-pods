@@ -106,13 +106,13 @@ async function knownGroup(ctx: OwnerCommandContext, group: string) {
       "group-unknown",
       `No group ${group}. Create it with kp group add.`,
     );
-  if (found.status === "invalid")
+  if (found.status === "unreachable")
+    throw refusal(found.status, `The group ${group} cannot be read.`);
+  if (found.status !== "ok")
     throw new CommandError(
       "group-invalid",
       `The group ${group} is not valid; topics it reads show "shared, readers not known" and it gets nothing new until it is put right.`,
     );
-  if (found.status !== "ok")
-    throw refusal(found.status, `The group ${group} cannot be read.`);
   return found.group;
 }
 

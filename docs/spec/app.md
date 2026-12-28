@@ -205,10 +205,12 @@ contacts could not be read" (People), with the message of the error and
 A part of a view that needs another read says the same line in its
 place: who reads from the person and what they share (People), what
 others share (Agents, with a dash for the number), whom to share a topic
-with (Pod) and the topics under "Always ask" (Privacy).
+with and a reader whose sharing cannot be stopped there meanwhile (Pod),
+and the topics under "Always ask" (Privacy). Agents also says how many
+Pods of others cannot be reached.
 Assumption (agent, to confirm by the maintainer who merges): a later
-read that fails keeps what was read before; the notification says why,
-and the view does not mark that it may be out of date. Two reads a view
+read that fails keeps what was read before; a notification says why (the
+first reason, if several reads fail at once), and the view does not mark that it may be out of date. Two reads a view
 makes itself have no such line, only the empty view: `privacy.md`
 (Privacy), whose notification says why, and the list of agents (Agents)
 while the profile names no default agent or was not read.

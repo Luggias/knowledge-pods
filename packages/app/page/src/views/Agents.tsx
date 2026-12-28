@@ -222,9 +222,9 @@ export function Agents() {
     null,
   );
   const readsFrom = app.shared.filter((p) => p.status === "ok").length;
-  const away = app.shared.some((p) => p.status === "unreachable");
+  const away = app.shared.filter((p) => p.status === "unreachable").length;
   // Not read, or not one of their Pods answered: no number to show.
-  const known = app.reads.shared === "read" && (readsFrom > 0 || !away);
+  const known = app.reads.shared === "read" && (readsFrom > 0 || away === 0);
   const ready = agent.credentialsValid;
 
   return (
@@ -327,7 +327,7 @@ export function Agents() {
                     ? "Their Pods cannot be reached right now."
                     : readsFrom === 0
                       ? "No one shares with you yet"
-                      : `From ${plural(readsFrom, "person", "people")}, as they allow`}
+                      : `From ${plural(readsFrom, "person", "people")}, as they allow${away === 0 ? "" : `. ${plural(away, "Pod", "Pods")} cannot be reached right now.`}`}
               </span>
             </span>
           </li>
