@@ -419,6 +419,29 @@ Its ACL, `<name>.ttl.acl`:
   it (specification 1.3).
 - The owner tool rewrites it with every change to groups or readers
   and compares it with the ACLs on every run (ADR-0009).
+- A new directory is written before its ACL. Until then it falls under
+  the owner-only ACL of `<kp>`, unless a hand edit gave `grants/` an
+  ACL of its own, which then applies. A run stopped between the two
+  writes leaves the reader without its directory. The ACL is therefore
+  written where it is missing when a grant of a contact or of a valid
+  group is completed, and on every run for each agent that such a grant,
+  `granted`, lets read a topic. **Confirmed** (Amelia, 2026-12-28, review of PR #315): when
+  the comparison of every run completes or compares a grant, it enters
+  nothing in the directory of an agent that a hand edit ties to the
+  owner; nor, for a group, of an agent that the group document ties to a
+  person whom the topic's group block does not name, or when only other
+  people have the agent in a contact grant or as default agent in the
+  address book. While the address book is missing, not valid or cannot be
+  read, that holds for every agent of a group that no contact grant
+  names. The run reports the group and the topic, except for an agent
+  tied to the owner. Whether the person of a group's agent is confirmed
+  is not checked yet by the steps of `kp share add --group` and `kp group
+  member add` themselves, also when a run completes a member addition
+  after a yes, when a topic is taken out of a directory (by a command or
+  by the comparison of every run), and when a topic is renamed.
+- A directory's ACL that is there but differs, such as one edited by
+  hand, is not compared or reported yet (#114); it is replaced when the
+  directory is written again.
 
 ## Role views
 
@@ -635,7 +658,8 @@ owner's agents read from. The memory server reads it on every
 5. A topic with readers is in `shared-topics.ttl`; a topic in the list
    may have no readers (out of date, holds back too much, ADR-0014).
 6. A grant directory names exactly the containers whose ACL grants its
-   agent `acl:Read`, after the owner tool's run (ADR-0004, ADR-0009).
+   agent `acl:Read`, after the owner tool's run (ADR-0004, ADR-0009),
+   except for the agents a run passes over ("Grant directories").
 7. Group blocks are identified by `rdfs:seeAlso`, and every group
    document is named by the blocks of the topics it reads, also when
    it has no members.
