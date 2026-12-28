@@ -1412,11 +1412,6 @@ svg {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.rtext.clamp {
-  max-height: 6.4em;
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
-}
 .rmeta {
   display: flex;
   flex-wrap: wrap;

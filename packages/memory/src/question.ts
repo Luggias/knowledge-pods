@@ -24,7 +24,7 @@ export interface Question {
     type: "object";
     properties: Record<
       string,
-      { type: "string"; enum: string[]; title: string }
+      { type: "string"; enum: string[]; title: string; description: string }
     >;
     required: string[];
   };
@@ -125,11 +125,40 @@ const unreachable = (status: string) =>
 
 class Unreachable extends Error {}
 
-// A title of at most 200 characters, not ending in half a character.
-function title(content: string): string {
-  if (content.length <= 200) return content;
-  const cut = content.slice(0, 200);
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+// Claude Code shows at most 2000 characters of a description and cuts
+// the rest (tested with 2.1.357, 2026-12-28); a little less, to be safe.
+const descriptionChars = 1980;
+
+/**
+ * What a form shows of an item before the answer: who reads it and the
+ * fact, whole where it fits (#308). A longer one starts with a warning
+ * that says how much is missing, what a yes covers and where the owner
+ * reads it in full: the item waits there already.
+ */
+function description(item: HeldItem, line: string, yes: string): string {
+  const { content, identifier } = item;
+  const whole = `${line}\nThe note:\n${content}`;
+  if (whole.length <= descriptionChars) return whole;
+  const before = (missing: number) =>
+    [
+      `WARNING: this note is not shown in full, its last ${missing.toString()} characters are missing below. "${yes}" applies to the whole note, also to the part you do not see.`,
+      `Read it in full before you answer: in the app under Review (reload the page), or in a terminal with: kp item show ${identifier}`,
+      line,
+      "The start of the note:\n",
+    ].join("\n");
+  // Said at the end too: a client that scrolls shows the end first.
+  const after = (missing: number) =>
+    `… [${missing.toString()} more characters are not shown]`;
+  // The number is never longer than that of the whole note.
+  const room =
+    descriptionChars -
+    before(content.length).length -
+    after(content.length).length;
+  let start = content.slice(0, Math.max(0, room));
+  // Not ending in half a character.
+  if (/[\uD800-\uDBFF]$/.test(start)) start = start.slice(0, -1);
+  const missing = content.length - start.length;
+  return `${before(missing)}${start}${after(missing)}`;
 }
 
 /** Asks about the held items and carries out the answers. */
@@ -161,14 +190,20 @@ export async function confirm(
   const properties: Question["requestedSchema"]["properties"] = {};
   const lines = asked.map(({ item, options }, index) => {
     const key = `item${(index + 1).toString()}`;
+    const rule =
+      item.memoryType === "procedural"
+        ? "; becomes a rule for your agents"
+        : "";
+    const line = `${pod.readers(item.topic)}${rule}`;
+    // The title is the whole fact: the app and the command line show it
+    // in full. A client that cuts a title shows the description.
     properties[key] = {
       type: "string",
       enum: options,
-      title: title(item.content),
+      title: item.content,
+      description: description(item, line, options[0] ?? ""),
     };
-    const rule =
-      options[0] === "adopt as rule" ? "; becomes a rule for your agents" : "";
-    return `${key}: ${pod.readers(item.topic)}${rule}`;
+    return `${key}: ${line}`;
   });
   const question: Question = {
     message: [header(asked.length), ...lines].join("\n"),

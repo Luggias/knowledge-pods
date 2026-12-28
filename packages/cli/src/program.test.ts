@@ -3419,7 +3419,7 @@ test.each([
 // A review for amelia run from a script, stopped on two items, one of
 // which the owner then released; bob entered as a second contact
 // (specification 1.5, "A review that stopped").
-async function reviewStoppedForAmelia(h: Harness) {
+async function reviewStoppedForAmelia(h: Harness, content = "An allergy.") {
   const bob = await contactPerson("Bob Example");
   expect(
     await run(
@@ -3436,7 +3436,10 @@ async function reviewStoppedForAmelia(h: Harness) {
       h.deps,
     ),
   ).toBe(0);
-  const released = await itemIn(h, "food");
+  const released = await itemIn(h, "food", {
+    sensitivity: "high",
+    fields: { content },
+  });
   const open = await itemIn(h, "food");
   const interactive = h.deps.interactive;
   h.deps.interactive = false;
@@ -4989,6 +4992,64 @@ test("kp item move files an item under another topic, without its release; into 
   });
   expect(await run(["item", "move", rule, "work", "--json"], h.deps)).toBe(0);
   expect(lastJson(h)).toMatchObject({ topic: "work", state: "declined" });
+  expect(h.asked.at(-1)).toContain(
+    "into work, where it becomes a rule for your agents: ",
+  );
+
+  // Also into a topic others read; and the question shows the whole
+  // text, however long it is (#308).
+  h.answers.push("k");
+  const long = await itemIn(h, "food", {
+    sensitivity: "low",
+    fields: { memoryType: "procedural", content: longNote },
+  });
+  expect(await run(["item", "move", long, "hobbies", "--json"], h.deps)).toBe(
+    0,
+  );
+  expect(h.asked.at(-1)).toBe(
+    `plain: Move ${long} (${longNote}) into hobbies, read by 1 person, where it becomes a rule for your agents: [r]elease or [k]eep private? `,
+  );
+  await revoke(stored(h));
+});
+
+// Longer than any limit a question once had (80, 200), and than what a
+// client's form shows (2000).
+const longNote = `Dinner was good. ${"word ".repeat(500)}The secret at the end.`;
+// The same note in paragraphs, shown in one line.
+const paragraphs = longNote.replace("good. ", "good.\n\n");
+
+test("kp share add in a terminal shows every item whole before it asks, and names a rule as a rule (#308)", async () => {
+  const { h } = await ownerWithContact({ answers: ["n", "r", "k"] });
+  const plain = await itemIn(h, "food", {
+    sensitivity: "high",
+    fields: { content: paragraphs },
+  });
+  const rule = await itemIn(h, "food", {
+    sensitivity: "high",
+    fields: { memoryType: "procedural", content: `Rule. ${longNote}` },
+  });
+  expect(
+    await run(
+      ["share", "add", "food", "--contact", "amelia", "--every-role"],
+      h.deps,
+    ),
+  ).toBe(0);
+  const said = h.err.join("\n");
+  const named = `[a rule for your agents]  Rule. ${longNote}`;
+  expect(said).toContain(`  ${plain}  [high]  ${longNote}`);
+  expect(said).toContain(`  ${rule}  [high]  ${named}`);
+  const each = h.asked.filter((q) => q.includes("[k]eep private"));
+  expect(each).toHaveLength(2);
+  expect(each.join("\n")).toContain(`${plain} (${longNote}): `);
+  expect(each.join("\n")).toContain(`${rule} (${named}): `);
+  await revoke(stored(h));
+});
+
+test("the second look of kp share add shows every item whole (#308)", async () => {
+  const { h } = await ownerWithContact({ answers: ["s", "y"] });
+  const { released } = await reviewStoppedForAmelia(h, longNote);
+  expect(await run(shareBob, h.deps)).toBe(0);
+  expect(h.err.join("\n")).toContain(`  ${released}  [high]  ${longNote}`);
   await revoke(stored(h));
 });
 

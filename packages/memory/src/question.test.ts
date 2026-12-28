@@ -162,6 +162,7 @@ describe("the confirmation question, what it asks", () => {
           type: "string",
           enum: ["release", "keep private"],
           title: fact.content,
+          description: `work: shared, readers not known\nThe note:\n${fact.content}`,
         },
       },
       required: ["item1"],
@@ -183,13 +184,93 @@ describe("the confirmation question, what it asks", () => {
     ]);
   });
 
-  it("cuts the title of an item to 200 characters", async () => {
+  it("names a rule as a rule in a topic with readers too (#308)", async () => {
     const kp = await setUp(shared("work"));
-    const long = { ...fact, content: `${"word ".repeat(60)}end.` };
+    const { asked, ask } = person(() => ({ action: "decline" }));
+    ok(
+      await remember(
+        context(kp, answering(rule, fact), ask),
+        `${rule.content} ${fact.content}`,
+      ),
+    );
+
+    const line =
+      "work: shared, readers not known; becomes a rule for your agents";
+    expect(asked[0]?.message.split("\n").slice(1)).toEqual([
+      `item1: ${line}`,
+      "item2: work: shared, readers not known",
+    ]);
+    const { item1, item2 } = asked[0]?.requestedSchema.properties ?? {};
+    expect(item1?.enum).toEqual(["release", "keep private"]);
+    expect(item1?.description).toBe(`${line}\nThe note:\n${rule.content}`);
+    expect(item2?.description).not.toContain("rule");
+  });
+
+  it("shows a fact of more than 200 characters whole (#308)", async () => {
+    const kp = await setUp(shared("work"));
+    const long = { ...fact, content: `${"word ".repeat(300)}end.` };
     const { asked, ask } = person(() => ({ action: "decline" }));
     ok(await remember(context(kp, answering(long), ask), long.content));
 
-    expect(asked[0]?.requestedSchema.properties.item1?.title).toHaveLength(200);
+    const item = asked[0]?.requestedSchema.properties.item1;
+    expect(item?.title).toBe(long.content);
+    expect(item?.description).toBe(
+      `work: shared, readers not known\nThe note:\n${long.content}`,
+    );
+  });
+
+  it("warns before a fact too long for a client's form, and the whole fact can be read while the question is open (#308)", async () => {
+    const kp = await setUp(shared("work"));
+    const long = {
+      ...fact,
+      content: `Dinner was good. ${"word ".repeat(700)}The secret at the end.`,
+    };
+    const waiting: MemoryItem[] = [];
+    const { asked, ask } = person(async () => {
+      waiting.push(...(await items(kp, "private")));
+      return { action: "decline" };
+    });
+    ok(await remember(context(kp, answering(long), ask), long.content));
+
+    const item = asked[0]?.requestedSchema.properties.item1;
+    // The app and the command line show the title, whole.
+    expect(item?.title).toBe(long.content);
+    const description = item?.description ?? "";
+    expect(description.length).toBeLessThanOrEqual(1980);
+    const [warning, where, readers, label, start] = description.split("\n");
+    const missing = Number(
+      /^WARNING: this note is not shown in full, its last (\d+) characters are missing below\. "release" applies to the whole note, also to the part you do not see\.$/.exec(
+        warning ?? "",
+      )?.[1],
+    );
+    expect(waiting).toHaveLength(1);
+    expect(where).toBe(
+      `Read it in full before you answer: in the app under Review (reload the page), or in a terminal with: kp item show ${waiting[0]?.identifier ?? ""}`,
+    );
+    expect(readers).toBe("work: shared, readers not known");
+    expect(label).toBe("The start of the note:");
+    // As much as fits, and the number is what is left.
+    const end = `… [${missing.toString()} more characters are not shown]`;
+    expect(start?.endsWith(end)).toBe(true);
+    const shown = start?.slice(0, -end.length) ?? "";
+    expect(long.content.startsWith(shown)).toBe(true);
+    expect(shown.length + missing).toBe(long.content.length);
+    expect(description.length).toBeGreaterThan(1970);
+    // Where the warning points to, the whole note lies already.
+    expect(waiting[0]?.content).toBe(long.content);
+  });
+
+  it("does not cut a fact in the middle of a character", async () => {
+    const kp = await setUp(shared("work"));
+    for (const before of ["Dinner was good.", "Dinner was good!!"]) {
+      const long = { ...fact, content: `${before}${"😀".repeat(1500)}` };
+      const { asked, ask } = person(() => ({ action: "decline" }));
+      ok(await remember(context(kp, answering(long), ask), long.content));
+
+      const text = asked[0]?.requestedSchema.properties.item1?.description;
+      expect(text).toMatch(/😀… \[\d+ more characters are not shown\]$/);
+      expect(text).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    }
   });
 
   it("asks nothing without elicitation, and the item waits", async () => {

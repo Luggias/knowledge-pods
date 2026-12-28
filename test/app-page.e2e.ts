@@ -76,7 +76,8 @@ const classification = {
   model: "scripted-classifier",
 };
 const lisbon = "We fly to Lisbon in May.";
-const approvals = "A deploy needs two approvals.";
+// Long, so that the Review must show more than a few lines (#308).
+const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}`;
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
 const rule = "Always name the sources of a recipe.";
@@ -410,6 +411,16 @@ test("a message is remembered, shared after the review before the first reader, 
   await poll(() => a.getByText("Noted for the review.").count()).toBe(1);
   await go(a, "Review");
   const held = a.locator(".rcard", { hasText: approvals });
+  // Its whole text is on the page, none of it cut off or faded out.
+  expect(
+    await held
+      .locator(".rtext")
+      .evaluate(
+        (text) =>
+          text.scrollHeight <= text.clientHeight &&
+          getComputedStyle(text).maskImage === "none",
+      ),
+  ).toBe(true);
   await held.getByRole("combobox", { name: "Choose a topic" }).click();
   await a.getByRole("option", { name: markup.label }).click();
   await poll(() =>

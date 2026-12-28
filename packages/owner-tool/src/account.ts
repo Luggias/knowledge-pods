@@ -358,6 +358,10 @@ export function printable(text: string): string {
     .join("");
 }
 
+/** A text as `printable`, in one line, its words kept apart. */
+export const printableLine = (text: string): string =>
+  printable(text.replace(/\s+/g, " "));
+
 /** The account's client credentials: their id and the address of each. */
 export async function listClientCredentials(
   fetchFn: typeof fetch,

@@ -186,9 +186,7 @@ function Card({
   const app = useApp();
   const moveItem = useMoveItem();
   const ask = useDialog();
-  const [open, setOpen] = useState(false);
   const self = useRef<HTMLLIElement>(null);
-  const long = item.content.length > 280 || item.content.split("\n").length > 4;
   useEffect(() => {
     if (focused) self.current?.scrollIntoView({ block: "nearest" });
   }, [focused]);
@@ -233,26 +231,12 @@ function Card({
             />
           </Suspense>
         ) : (
-          <div
-            className={`rtext${long && !open ? " clamp" : ""}`}
-            onDoubleClick={onEdit}
-          >
+          <div className="rtext" onDoubleClick={onEdit}>
             <Markdown text={item.content} />
           </div>
         )}
         {!editing && (
           <div className="rmeta">
-            {long && (
-              <button
-                type="button"
-                className="rlink"
-                onClick={() => {
-                  setOpen(!open);
-                }}
-              >
-                {open ? "Less" : "More"}
-              </button>
-            )}
             <span className="rwhen">{relativeDay(item.generatedAtTime)}</span>
             <Reasons item={item} topic={app.labelOf(item.topic)} />
           </div>

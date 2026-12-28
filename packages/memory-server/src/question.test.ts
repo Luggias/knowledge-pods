@@ -54,11 +54,13 @@ const question = {
         type: "string" as const,
         enum: ["release", "keep private"],
         title: "A",
+        description: "work: 1 person\nThe note:\nA",
       },
       item2: {
         type: "string" as const,
         enum: ["release", "keep private"],
         title: "B",
+        description: "work: 1 person\nThe note:\nB",
       },
     },
     required: ["item1", "item2"],

@@ -837,19 +837,39 @@ rather than asked and then kept waiting.
   topic is on the list but its entry is missing, invalid or names no
   group and no person, and for every item if the list of shared topics
   cannot be read; or, for a topic not on a list that was read, "no
-  readers on the list of shared topics",
-  which for a procedural item adds "becomes a rule for your agents"
-  (ADR-0029). The question never says that nobody reads, since the
-  memory server cannot know it (ADR-0044). These entries appear only
-  in this question, never in a tool result, an error or a log
+  readers on the list of shared topics". For every procedural item,
+  with readers or without, the line ends with "; becomes a rule for
+  your agents" (ADR-0029, #308). The question never says that nobody
+  reads, since the memory server cannot know it (ADR-0044). These
+  entries appear only in this question, never in a tool result, an error or a log
   (ADR-0044, invariant 2; "Readers in the question", below).
 
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
-  each `{ "type": "string", "enum": [...], "title": "<the fact, at most
-  200 characters>" }`, all required. The `enum` is `["release", "keep
-  private"]` for an item in a topic with readers, and `["adopt as
+  each `{ "type": "string", "enum": [...], "title": "<the fact, whole>",
+  "description": "<below>" }`, all required. The `enum` is
+  `["release", "keep private"]` for an item in a topic with readers, and `["adopt as
   rule", "keep private"]` for a procedural item in a topic without
   readers.
+- `description`: the item's line of `message`, without its key, then a
+  line `The note:`, then the fact, whole. If that is longer than 1980
+  characters, it holds as much of the fact as fits, ending with
+  `… [<n> more characters are not shown]`, and starts with a warning: `WARNING: this note is not shown in full,
+  its last <n> characters are missing below. "<release or adopt as
+  rule>" applies to the whole note, also to the part you do not see.`,
+  on the next line `Read it in full before you answer: in the app under
+  Review (reload the page), or in a terminal with: kp item show
+  <identifier>`, and `The start of the note:` in place of `The note:`.
+  The item lies in `/memory/private/` before the question is sent, so
+  the owner finds it there while the question is open. The app and the
+  command line show the `title`, so the whole fact and no warning
+  (Amelia, 2026-12-28, #308: as much as fits in Claude Code, the
+  warning before the note, and always the whole fact in the app and in
+  the terminal). Reason for both fields and the number: Claude Code
+  2.1.357 cuts a title after about 50 characters, each line of
+  `message` at the width of the terminal and `message` after a few
+  lines, and shows a description whole up to 2000 characters, with no
+  way to read the rest (tested 2026-12-28). Limit: another client may
+  cut a description earlier, and then with or without a sign.
 
 | Answer | Effect |
 |---|---|
@@ -1000,8 +1020,8 @@ Invariant 2 of ADR-0044, as the memory server keeps it:
 
 - The entries are read from the list of shared topics for each
   `remember` and `promote` call that sends the question, used only to
-  build `message` of that elicitation request, and kept nowhere after
-  the call.
+  build `message` and the descriptions of that elicitation request,
+  and kept nowhere after the call.
 - They never enter `structuredContent`, the text rendering of a
   result, `facts[]`, `warnings`, an error message or its fields, a
   log line or a debug output, nor anything written to a Pod. The

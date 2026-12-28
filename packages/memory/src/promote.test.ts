@@ -1712,6 +1712,26 @@ describe("promote, the confirmation question (task 3.4)", () => {
     expect(moved.status === "ok" ? moved.body : "").not.toContain("Team");
   });
 
+  it("names a rule moved into a topic with readers as a rule in the question (#308)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", {
+      memoryType: "procedural",
+      confirmation: "waiting",
+    });
+    const asked: Question[] = [];
+    await promote(context(kp, asking({ action: "decline" }, asked)), {
+      item: id,
+      target: "product",
+    });
+
+    const line =
+      "product: shared, readers not known; becomes a rule for your agents";
+    expect(asked[0]?.message).toContain(`item1: ${line}`);
+    const item = asked[0]?.requestedSchema.properties.item1;
+    expect(item?.enum).toEqual(["release", "keep private"]);
+    expect(item?.description?.split("\n")[0]).toBe(line);
+  });
+
   it("asks about a rule moved into a topic without readers and adopts it", async () => {
     const kp = await setUp();
     const id = await store(kp, "private", {
