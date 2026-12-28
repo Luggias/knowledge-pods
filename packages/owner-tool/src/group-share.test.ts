@@ -1523,10 +1523,12 @@ const runs = {
   "kp sync": (kp: string, fetchFn: typeof fetch) =>
     syncCommand({ ...ctxOf(kp), fetch: fetchFn }),
   "kp share add --contact": (kp: string, fetchFn: typeof fetch) =>
-    shareAddCommand({ ...ctxOf(kp), fetch: fetchFn }, "food", {
-      contact: "bob",
-      everyRole: true,
-    }),
+    shareAddCommand(
+      { ...ctxOf(kp), fetch: fetchFn },
+      "food",
+      { contact: "bob", everyRole: true },
+      { checkProfile },
+    ),
 };
 
 test.each([
