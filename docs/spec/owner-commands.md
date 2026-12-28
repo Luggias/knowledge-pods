@@ -876,12 +876,17 @@ finished as an individual one is.
   leaves that group like an old agent of theirs, and keeps what a grant
   `granted` of its own gives it.
   Not covered: a replacement or removal that stopped after step 1, of an
-  agent that no contact grant names for the contact, where the document
-  ties the agent to someone else or to nobody, or where the address book
-  or a contact grant names it for another member of the group. Nothing
-  then says whose it was: no run completes the change, the runs report
-  the agent only as "Errors" says (`person-not-confirmed`), and `kp group
-  member remove` or a corrected document ends it.
+  agent that no contact grant names for the contact, since nothing then
+  says whose it was. Where the document ties the agent to the owner or to
+  nobody, only a corrected document ends it, and no run reports it. Where
+  it ties the agent to a member who is no contact, or while the address
+  book or a contact grant names it for another member of the group, no run
+  completes the change, and the runs report the agent only as "Errors"
+  says (`person-not-confirmed`): a corrected document ends it, or `kp
+  group member remove` for the contact the document ties it to. An agent
+  that is itself a contact and is completed by a later run keeps its own
+  contact grants and its place in groups of its own; one taken out without
+  a stop loses them.
 - **A person who reads both ways.** A contact may read a topic through
   a group and through a contact grant: the ACL names them in the
   group's block and in the block for individual grants, and they lose
