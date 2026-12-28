@@ -425,11 +425,14 @@ Its ACL, `<name>.ttl.acl`:
   writes leaves the reader without its directory. The ACL is therefore
   written where it is missing when a grant of a contact or of a valid
   group is completed, and on every run for each agent that such a grant,
-  `granted`, lets read a topic. **Assumption** (agent, to confirm): a
-  run enters nothing in the directory of an agent that a hand edit ties
-  to the owner; nor, for a group, of an agent that the group document
-  ties to a person whom the topic's group block does not name, or for
-  whom a contact grant names another person.
+  `granted`, lets read a topic. **Assumption** (agent, to confirm): when
+  it completes or compares a grant, a run enters nothing in the
+  directory of an agent that a hand edit ties to the owner; nor, for a
+  group, of an agent that the group document ties to a person whom the
+  topic's group block does not name, or when only other people have the
+  agent in a contact grant or as default agent in the address book. The
+  run reports these agents of a group, except those tied to the owner.
+  Taking a topic from a group and renaming one do not check this yet.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
   directory is written again.
@@ -649,7 +652,8 @@ owner's agents read from. The memory server reads it on every
 5. A topic with readers is in `shared-topics.ttl`; a topic in the list
    may have no readers (out of date, holds back too much, ADR-0014).
 6. A grant directory names exactly the containers whose ACL grants its
-   agent `acl:Read`, after the owner tool's run (ADR-0004, ADR-0009).
+   agent `acl:Read`, after the owner tool's run (ADR-0004, ADR-0009),
+   except for the agents a run passes over ("Grant directories").
 7. Group blocks are identified by `rdfs:seeAlso`, and every group
    document is named by the blocks of the topics it reads, also when
    it has no members.

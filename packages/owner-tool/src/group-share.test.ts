@@ -1796,43 +1796,69 @@ test.each([
 );
 
 // Dave is no contact, but a member the block names.
-test("a group grant any run completes hands an agent's directory to nobody but the person its contact grant names", async () => {
-  const kp = await appFolder();
-  const dave = "https://dave.example/profile/card#me";
-  await shareAdd(sessions.owner.fetch, {
-    kp,
-    owner,
-    topic: "food",
-    contact: { person: amelia.person, agents: [amelia.agent] },
-  });
-  const edit = async (person: string) => {
-    const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
-      method: "PUT",
-      headers: { "content-type": "text/turtle" },
-      body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+test.each([
+  ["its contact grant names", true, 200],
+  ["the address book names", false, 404],
+] as const)(
+  "a group grant any run completes hands an agent's directory to nobody but the person %s, and reports it",
+  async (_, contactGrant, expected) => {
+    const kp = await appFolder();
+    const dave = "https://dave.example/profile/card#me";
+    if (contactGrant)
+      await shareAdd(sessions.owner.fetch, {
+        kp,
+        owner,
+        topic: "food",
+        contact: { person: amelia.person, agents: [amelia.agent] },
+      });
+    const edit = async (person: string) => {
+      const put = await sessions.owner.fetch(`${kp}owner/groups/team.ttl`, {
+        method: "PUT",
+        headers: { "content-type": "text/turtle" },
+        body: `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
   <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
   <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${dave}> .
 <${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> .`,
-    });
-    await put.body?.cancel();
-    expect(put.ok).toBe(true);
-  };
-  await edit(amelia.person);
-  await shareAddGroup(
-    stoppingAt(sessions.owner.fetch, nth("PUT", "owner/sharing.ttl", 2)()),
-    team(kp),
-  );
-  expect(await groupGrantsOf(kp)).toMatchObject([{ state: "adding" }]);
-  const directory = `${await grantDirectoryUrl(kp, amelia.agent)}.acl`;
-  const gone = await sessions.owner.fetch(directory, { method: "DELETE" });
-  await gone.body?.cancel();
-  await edit(dave);
+      });
+      await put.body?.cancel();
+      expect(put.ok).toBe(true);
+    };
+    await edit(amelia.person);
+    await shareAddGroup(
+      stoppingAt(sessions.owner.fetch, nth("PUT", "owner/sharing.ttl", 2)()),
+      team(kp),
+    );
+    expect(await groupGrantsOf(kp)).toMatchObject([{ state: "adding" }]);
+    const directory = `${await grantDirectoryUrl(kp, amelia.agent)}.acl`;
+    const gone = await sessions.owner.fetch(directory, { method: "DELETE" });
+    await gone.body?.cancel();
+    await edit(dave);
 
-  await sync(kp);
-  const text = await (await sessions.owner.fetch(directory)).text();
-  expect(text).not.toContain("dave.example");
-  expect(text).toContain("reader/profile/card#me");
-});
+    // Every run reports it, until the group document is put right.
+    for (let run = 0; run < 2; run++)
+      expect((await sync(kp)).stops).toMatchObject([
+        {
+          topic: "work",
+          group: "team",
+          stop: { at: "grant-directory", reason: "person-not-confirmed" },
+        },
+      ]);
+    expect(await groupGrantsOf(kp)).toMatchObject([{ state: "granted" }]);
+    const acl = await sessions.owner.fetch(directory);
+    const text = await acl.text();
+    expect(acl.status).toBe(expected);
+    expect(text).not.toContain("dave.example");
+
+    await edit(amelia.person);
+    expect(await sync(kp)).toMatchObject({ stops: [] });
+    expect(
+      await readGrantDirectory(sessions.readerAgent.fetch, kp, amelia.agent, {
+        asReader: true,
+      }),
+    ).toMatchObject({ status: "ok" });
+    expect(await reads("work")(kp)).toBe(200);
+  },
+);
 
 test("a group grant any run completes hands no grant directory to someone the block does not name", async () => {
   const kp = await appFolder();

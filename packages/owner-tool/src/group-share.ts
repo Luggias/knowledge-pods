@@ -355,20 +355,41 @@ async function directories(
 }
 
 // The agents of a block that a run enters in their grant directories
-// without asking: those whose person the block names too, and no contact
-// grant names another for. A group document edited by hand can tie an
-// agent to someone the owner has not confirmed (ADR-0042); a run enters
-// nothing for them.
-const enteredUnasked = (
+// without asking: those whose person the block names too, and whom no
+// contact grant and no contact of the address book ties to someone else
+// only. A group document edited by hand can tie an agent to a person the
+// owner has not confirmed for it (ADR-0042); a run enters nothing there,
+// and `unconfirmed` names these agents for its report.
+async function enteredUnasked(
+  fetchFn: typeof fetch,
+  target: Pick<GroupTarget, "kp" | "owner">,
   block: string[],
   actsFor: Record<string, string>,
   grants: RecordGrants["grants"],
-) =>
-  block.filter(
-    (a) =>
-      block.includes(actsFor[a] ?? "") &&
-      grants.every((g) => !g.agents.includes(a) || g.person === actsFor[a]),
-  );
+): Promise<{ agents: string[]; unconfirmed: string[] }> {
+  const book = await readAddressBook(fetchFn, target.kp);
+  const contacts = book.status === "ok" ? book.contacts : [];
+  const confirmed = (agent: string) => {
+    const person = actsFor[agent] ?? "";
+    const known = [
+      ...grants.filter((g) => g.agents.includes(agent)),
+      ...contacts.filter((c) => c.defaultAgent === agent),
+    ].map((c) => c.person);
+    return (
+      block.includes(person) && (known.length === 0 || known.includes(person))
+    );
+  };
+  return {
+    agents: block.filter(confirmed),
+    unconfirmed: block.filter(
+      (a) =>
+        actsFor[a] !== undefined &&
+        actsFor[a] !== target.owner &&
+        a !== target.owner &&
+        !confirmed(a),
+    ),
+  };
+}
 
 // Agents that read the topic through another block than the group's.
 const readingElsewhere = (acl: AclState, seeAlso: string) =>
@@ -2410,13 +2431,25 @@ export async function compareGroups(
     if ("status" in acl) continue;
     const block = blockOf(acl, kp, g.group);
     if (block === undefined) continue;
-    const stop = await directories(
+    const { agents, unconfirmed } = await enteredUnasked(
       fetchFn,
       target,
-      enteredUnasked(block.agents, doc.actsFor, record.grants),
+      block.agents,
+      doc.actsFor,
+      record.grants,
+    );
+    const entered = await directories(
+      fetchFn,
+      target,
+      agents,
       doc.actsFor,
       true,
     );
+    const stop =
+      entered ??
+      (unconfirmed.length > 0
+        ? stopped("grant-directory", { status: "person-not-confirmed" })
+        : null);
     if (stop !== null)
       done.stops.push({ topic: g.topic, group: g.group, stop });
   }
@@ -2486,13 +2519,15 @@ async function completeGroupGrant(
   const block = blockOf(acl, kp, group)?.agents ?? [];
   const doc = await readGroup(fetchFn, kp, group);
   const actsFor = doc.status === "ok" ? doc.group.actsFor : {};
-  const dirs = await directories(
+  // The comparison of the directories that follows reports the others.
+  const { agents } = await enteredUnasked(
     fetchFn,
     target,
-    enteredUnasked(block, actsFor, record.grants),
+    block,
     actsFor,
-    true,
+    record.grants,
   );
+  const dirs = await directories(fetchFn, target, agents, actsFor, true);
   if (dirs !== null) return dirs;
   const entry = await writeEntry(fetchFn, target);
   if (entry !== null) return entry;
