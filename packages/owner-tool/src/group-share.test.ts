@@ -1860,6 +1860,59 @@ test.each([
   },
 );
 
+test.each([
+  ["not valid", null, /./],
+  ["answered with 500", 500, /500/],
+] as const)(
+  "a run hands no grant directory to a person the address book may not confirm while it is %s",
+  async (_, answer, reason) => {
+    const kp = await appFolder();
+    const dave = "https://dave.example/profile/card#me";
+    const put = async (path: string, body: string) => {
+      const response = await sessions.owner.fetch(`${kp}${path}`, {
+        method: "PUT",
+        headers: { "content-type": "text/turtle" },
+        body,
+      });
+      await response.body?.cancel();
+      expect(response.ok).toBe(true);
+    };
+    const editTeam = (person: string) =>
+      put(
+        "owner/groups/team.ttl",
+        `<#group> a <http://www.w3.org/2006/vcard/ns#Group> ;
+  <http://www.w3.org/2006/vcard/ns#fn> "Team" ;
+  <http://www.w3.org/2006/vcard/ns#hasMember> <${amelia.person}>, <${amelia.agent}>, <${dave}> .
+<${amelia.agent}> <http://www.w3.org/ns/prov#actedOnBehalfOf> <${person}> .`,
+      );
+    await editTeam(amelia.person);
+    await shareAddGroup(sessions.owner.fetch, team(kp));
+    const directory = `${await grantDirectoryUrl(kp, amelia.agent)}.acl`;
+    const gone = await sessions.owner.fetch(directory, { method: "DELETE" });
+    await gone.body?.cancel();
+    await editTeam(dave);
+    if (answer === null) await put("owner/contacts.ttl", "not turtle");
+    const fetchFn: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return answer !== null && url === `${kp}owner/contacts.ttl`
+        ? Promise.resolve(new Response("", { status: answer }))
+        : sessions.owner.fetch(input, init);
+    };
+
+    const { stops } = await compareGroups(fetchFn, { kp, owner, checkProfile });
+    expect(stops).toContainEqual({
+      topic: "work",
+      group: "team",
+      stop: {
+        status: "stopped",
+        at: "contacts",
+        reason: expect.stringMatching(reason) as string,
+      },
+    });
+    expect(await status(sessions.owner, directory)).toBe(404);
+  },
+);
+
 test("a group grant any run completes hands no grant directory to someone the block does not name", async () => {
   const kp = await appFolder();
   await shareAddGroup(

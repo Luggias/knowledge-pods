@@ -359,16 +359,18 @@ async function directories(
 // contact grant and no contact of the address book ties to someone else
 // only. A group document edited by hand can tie an agent to a person the
 // owner has not confirmed for it (ADR-0042); a run enters nothing there,
-// and `unconfirmed` names these agents for its report.
+// and `stop` reports it. An address book that cannot be read confirms
+// nobody: whom it names is not known.
 async function enteredUnasked(
   fetchFn: typeof fetch,
   target: Pick<GroupTarget, "kp" | "owner">,
   block: string[],
   actsFor: Record<string, string>,
   grants: RecordGrants["grants"],
-): Promise<{ agents: string[]; unconfirmed: string[] }> {
+): Promise<{ agents: string[]; stop: ShareStop | null }> {
   const book = await readAddressBook(fetchFn, target.kp);
   const contacts = book.status === "ok" ? book.contacts : [];
+  const bookRead = book.status === "ok" || book.status === "none";
   const confirmed = (agent: string) => {
     const person = actsFor[agent] ?? "";
     const known = [
@@ -376,18 +378,24 @@ async function enteredUnasked(
       ...contacts.filter((c) => c.defaultAgent === agent),
     ].map((c) => c.person);
     return (
-      block.includes(person) && (known.length === 0 || known.includes(person))
+      block.includes(person) &&
+      (known.length === 0 ? bookRead : known.includes(person))
     );
   };
+  const passedOver = block.some(
+    (a) =>
+      actsFor[a] !== undefined &&
+      actsFor[a] !== target.owner &&
+      a !== target.owner &&
+      !confirmed(a),
+  );
   return {
     agents: block.filter(confirmed),
-    unconfirmed: block.filter(
-      (a) =>
-        actsFor[a] !== undefined &&
-        actsFor[a] !== target.owner &&
-        a !== target.owner &&
-        !confirmed(a),
-    ),
+    stop: !passedOver
+      ? null
+      : bookRead
+        ? stopped("grant-directory", { status: "person-not-confirmed" })
+        : stopped("contacts", book),
   };
 }
 
@@ -2431,7 +2439,7 @@ export async function compareGroups(
     if ("status" in acl) continue;
     const block = blockOf(acl, kp, g.group);
     if (block === undefined) continue;
-    const { agents, unconfirmed } = await enteredUnasked(
+    const { agents, stop: passedOver } = await enteredUnasked(
       fetchFn,
       target,
       block.agents,
@@ -2445,11 +2453,7 @@ export async function compareGroups(
       doc.actsFor,
       true,
     );
-    const stop =
-      entered ??
-      (unconfirmed.length > 0
-        ? stopped("grant-directory", { status: "person-not-confirmed" })
-        : null);
+    const stop = entered ?? passedOver;
     if (stop !== null)
       done.stops.push({ topic: g.topic, group: g.group, stop });
   }
