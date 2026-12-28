@@ -426,16 +426,18 @@ Its ACL, `<name>.ttl.acl`:
   written where it is missing when a grant of a contact or of a valid
   group is completed, and on every run for each agent that such a grant,
   `granted`, lets read a topic. **Assumption** (agent, to confirm): when
-  it completes or compares a grant, a run enters nothing in the
-  directory of an agent that a hand edit ties to the owner; nor, for a
-  group, of an agent that the group document ties to a person whom the
-  topic's group block does not name, or when only other people have the
-  agent in a contact grant or as default agent in the address book. While
-  the address book is missing or cannot be read, that holds for every
-  agent of a group that no contact grant names. The run reports the group
-  and the topic, except for an agent tied to the owner. Taking a topic
-  out of a directory, by a command or by the comparison of every run, and
-  renaming a topic do not check this yet.
+  the comparison of every run completes or compares a grant, it enters
+  nothing in the directory of an agent that a hand edit ties to the
+  owner; nor, for a group, of an agent that the group document ties to a
+  person whom the topic's group block does not name, or when only other
+  people have the agent in a contact grant or as default agent in the
+  address book. While the address book is missing or cannot be read, that
+  holds for every agent of a group that no contact grant names. The run
+  reports the group and the topic, except for an agent tied to the owner.
+  This is not checked yet by the steps of `kp share add --group` and
+  `kp group member add` themselves, when a topic is taken out of a
+  directory (by a command or by the comparison of every run), and when a
+  topic is renamed.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
   directory is written again.
