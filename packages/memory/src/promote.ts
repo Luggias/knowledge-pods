@@ -165,18 +165,16 @@ async function find(
 // Every text of an item that could carry a secret, at any depth, unknown
 // keys and IRIs among them, as it is (not JSON-encoded, which would hide
 // a value on the next line): each string, each whole number, each key
-// name, each key with its value (`"password": "..."` tells only together
-// that the value is one), and the tags together, as `remember` checks
-// what it writes (ADR-0032). Two strings are left out, since they are
-// random and about one in 1600 holds digits that pass as a card number,
-// so `promote` would refuse the item every time: one that is an item
-// identifier and nothing else (#274), and in `prov:wasAttributedTo` the
-// WebID of a role agent of this Pod (#300). For the tags together
-// `numbers` is false: joined, they can pass as a card number by chance.
-// For a key with its value too: next to its key an identifier would no
-// longer stand alone. Each part is checked for numbers by itself. Of a
-// key and its value only the ends that meet are joined, so that a long
-// key does not count once per entry of its list.
+// name, and the tags together, as `remember` checks what it writes
+// (ADR-0032). What lies under a key that names a password, at any depth,
+// is checked as its value too, since the word stands only in the key
+// (#300). Two strings are left out, since they are random and about one
+// in 1600 holds digits that pass as a card number, so `promote` would
+// refuse the item every time: one that is an item identifier and nothing
+// else (#274), and in `prov:wasAttributedTo` the WebID of a role agent
+// of this Pod (#300). For the tags together `numbers` is false, as in
+// `remember`: number tags joined can pass as a card number by chance,
+// and each tag is checked by itself.
 function textsOf(
   item: MemoryItem,
   kp: string,
@@ -188,36 +186,36 @@ function textsOf(
   const add = (text: string) => {
     if (!itemIdentifier.test(text)) texts.push({ text, numbers: true });
   };
-  const walk = (key: string, value: unknown): void => {
+  const walk = (value: unknown, password: boolean): void => {
     if (typeof value === "string" || Number.isInteger(value)) {
       const text = String(value);
-      texts.push({
-        text: `${key.slice(-40)}: ${text.slice(0, 40)}`,
-        numbers: false,
-      });
       add(text);
+      if (password)
+        texts.push({ text: `password: ${text.trimStart()}`, numbers: false });
     } else if (Array.isArray(value))
-      value.forEach((entry) => {
-        walk(key, entry);
-      });
+      for (const entry of value) walk(entry, password);
     else if (typeof value === "object" && value !== null)
-      walkEntries(Object.entries(value));
+      for (const [key, entry] of Object.entries(value)) {
+        add(key);
+        walk(entry, password || namesPassword(key));
+      }
   };
-  const walkEntries = (entries: [string, unknown][]) => {
-    for (const [key, value] of entries) {
-      add(key);
-      walk(key, value);
-    }
-  };
-  walkEntries(
-    Object.entries(item).filter(
-      ([key, value]) =>
-        key !== "@context" &&
-        !(key === "prov:wasAttributedTo" && isRoleAgent(value, kp)),
+  walk(
+    Object.fromEntries(
+      Object.entries(item).filter(
+        ([key, value]) =>
+          key !== "@context" &&
+          !(key === "prov:wasAttributedTo" && isRoleAgent(value, kp)),
+      ),
     ),
+    false,
   );
   return texts;
 }
+
+/** Whether a value after `key` and a colon would count as a password. */
+const namesPassword = (key: string) =>
+  findSecret(`${key}: xxxx`) === "password";
 
 /** Whether `value` is the WebID of a role agent of this Pod (specification 1.3). */
 const isRoleAgent = (value: unknown, kp: string) =>

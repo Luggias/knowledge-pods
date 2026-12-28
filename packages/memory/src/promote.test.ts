@@ -1651,6 +1651,19 @@ describe("promote, a move that stops half way", () => {
     ).toMatchObject({ status: "error", code: "secret-found" });
   });
 
+  it.each([
+    ["the content", { content: "The parcel has the PIN 123456789012." }],
+    ["a key name", { "risk-assessment-for-the-quarterly-report-x": "high" }],
+    ["a value", { note: `ghp_${"f".repeat(50)}` }],
+    ["a short value under pin", { pin: "yes" }],
+  ])("a look-alike in %s is no secret (#300)", async (_, values) => {
+    const kp = await setUp();
+    const id = await store(kp, "work", values);
+    expect(
+      await promote(context(kp), { item: id, target: "product" }),
+    ).toMatchObject({ status: "ok", output: { state: "stored" } });
+  });
+
   it("a long key over a long list is checked without its length counting per entry (#300)", async () => {
     const kp = await setUp();
     const id = await store(kp, "work", {
@@ -1689,6 +1702,15 @@ describe("promote, a move that stops half way", () => {
       "a password in a list under a key that says so",
       { [`${"pass"}word`]: [`${"hunter2-"}x9`] },
     ],
+    [
+      "a password further down under a key that says so",
+      { note: { [`${"pass"}word`]: { "@value": `${"hunter2-"}x9` } } },
+    ],
+    [
+      "a password after a line break under a key that says so",
+      { [`${"pass"}word`]: `\n${"hunter2-"}x9` },
+    ],
+    ["a PIN stored as a number", { [`${"p"}in`]: 4711 }],
   ])("%s is found (#300)", async (_, values) => {
     const kp = await setUp();
     const id = await store(kp, "work", values);
