@@ -867,14 +867,17 @@ finished as an individual one is.
   none of that contact's where one of those people is a member of the
   group too: neither a run nor `kp contact add` takes it out of that group
   for that contact, and the run reports it (`person-not-confirmed`,
-  "Errors"). The contact's own old agent leaves every group, whomever a
-  document ties it to; it stays only where it is tied to another member it
-  is confirmed for, and in a block only once that block names that member.
-  An agent that leaves keeps what a grant `granted` of another contact
-  names it for. Not covered: a replacement or removal that stopped after
-  step 1, of an agent that no contact grant names and that the document
-  ties to someone else; nothing then says whose it was, and every run
-  passes it over (specification 1.2, "Grant directories").
+  "Errors"). The contact's own old agent leaves every block and every
+  document, whomever a document ties it to; it stays only in a document
+  that ties it to another member it is confirmed for, whose addition the
+  next run then asks about. An agent that only a document still ties to
+  the contact keeps what a grant `granted` of another contact names it
+  for. A contact's own WebID that a document ties to someone else is
+  nobody's agent: neither a run nor `kp contact add` takes it out as one.
+  Not covered: a replacement or removal that stopped after step 1, of an
+  agent that no contact grant names and that the document ties to someone
+  else or to nobody; nothing then says whose it was, and every run passes
+  it over (specification 1.2, "Grant directories").
 - **A person who reads both ways.** A contact may read a topic through
   a group and through a contact grant: the ACL names them in the
   group's block and in the block for individual grants, and they lose

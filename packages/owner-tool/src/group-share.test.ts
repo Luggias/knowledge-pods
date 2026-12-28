@@ -2916,3 +2916,96 @@ test("a rename enters the new name in no directory that lacks the old one", asyn
   ).toEqual({ status: "renamed" });
   expect(await directoryTopics(kp, amelia.agent)).toBeNull();
 });
+
+test.each([
+  ["a default agent", true, false],
+  ["a default agent, tied to the same member", true, true],
+  ["no default agent", false, false],
+])(
+  "a contact with %s, whose own WebID a group document ties to another member, keeps their contact grant",
+  async (_, hasAgent, agentToo) => {
+    const kp = await appFolder();
+    await addGroup(sessions.owner.fetch, { kp, group: "other", name: "Other" });
+    await memberAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      group: "other",
+      ...bob,
+    });
+    await shareAddGroup(sessions.owner.fetch, { ...team(kp), group: "other" });
+    await shareAdd(sessions.owner.fetch, {
+      kp,
+      owner,
+      topic: "work",
+      contact: { person: amelia.person, agents: [amelia.agent] },
+    });
+    if (!hasAgent)
+      await setDefaultAgent(sessions.owner.fetch, {
+        kp,
+        handle: "amelia",
+        agent: null,
+      });
+    const individual = async () => {
+      const acl = await aclOf(sessions.owner.fetch, {
+        kp,
+        owner,
+        topic: "work",
+      });
+      if ("status" in acl) throw new Error(acl.reason);
+      return [...acl.plain].sort();
+    };
+    const before = await individual();
+    expect(before).toContain(amelia.person);
+    await editGroup(
+      kp,
+      [
+        bob.person,
+        bob.agent,
+        amelia.person,
+        ...(agentToo ? [amelia.agent] : []),
+      ],
+      {
+        [bob.agent]: bob.person,
+        [amelia.person]: bob.person,
+        ...(agentToo ? { [amelia.agent]: bob.person } : {}),
+      },
+      { group: "other" },
+    );
+    for (let run = 0; run < 2; run++) {
+      const { additionsNotInEffect } = await sync(kp);
+      expect(additionsNotInEffect).toMatchObject([{ person: bob.person }]);
+      // An agent the address book names no more leaves, as always.
+      expect(await individual()).toEqual(hasAgent ? before : [amelia.person]);
+    }
+    expect(await directoryTopics(kp, amelia.person)).toBeNull();
+  },
+);
+
+test("an old agent the owner removes leaves the topic's ACL though another contact's grant names it too", async () => {
+  const kp = await appFolder();
+  await shareAddGroup(sessions.owner.fetch, team(kp));
+  await shareAdd(sessions.owner.fetch, {
+    kp,
+    owner,
+    topic: "work",
+    contact: { person: bob.person, agents: [amelia.agent] },
+  });
+  await setDefaultAgent(sessions.owner.fetch, {
+    kp,
+    handle: "bob",
+    agent: amelia.agent,
+  });
+  expect(
+    await replaceDefaultAgent(sessions.owner.fetch, {
+      kp,
+      owner,
+      handle: "amelia",
+      agent: null,
+    }),
+  ).toEqual({ stops: [] });
+  expect(await reads("work")(kp)).toBe(403);
+  // Bob's grant without his agent in effect is reported.
+  expect((await sync(kp)).stops).toMatchObject([
+    { topic: "work", stop: { reason: "replacement-unfinished" } },
+  ]);
+});

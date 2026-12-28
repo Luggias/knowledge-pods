@@ -788,7 +788,8 @@ export const isWebId = (value: string) => {
 /**
  * The people the contact grants and the address book name for an agent:
  * what the owner confirmed, unlike a group document, which a hand edit
- * can change (ADR-0042). Internal.
+ * can change (ADR-0042). A contact's own WebID, which a hand edit can
+ * make an agent, is nobody's but theirs. Internal.
  */
 export const peopleConfirmedFor = (
   agent: string,
@@ -796,8 +797,12 @@ export const peopleConfirmedFor = (
   contacts: Pick<AddressBookEntry, "person" | "defaultAgent">[],
 ): string[] => [
   ...new Set([
-    ...grants.filter((g) => g.agents.includes(agent)).map((g) => g.person),
-    ...contacts.filter((c) => c.defaultAgent === agent).map((c) => c.person),
+    ...grants
+      .filter((g) => g.person === agent || g.agents.includes(agent))
+      .map((g) => g.person),
+    ...contacts
+      .filter((c) => c.person === agent || c.defaultAgent === agent)
+      .map((c) => c.person),
   ]),
 ];
 

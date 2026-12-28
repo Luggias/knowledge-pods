@@ -1741,21 +1741,24 @@ export async function completeAgentChange(
 
   // Step 4: the ACLs and the blocks lose the old agent.
   const confirmedFor = await confirmedPeople(fetchFn, kp);
-  // Whether a group keeps an agent that leaves, for another member who has
-  // a place in it (in `block`, where one is given). The contact's own agent
-  // stays only for the member it is tied to, where confirmed for them too.
-  // One that only a group document ties to the contact stays in a group
-  // that ties it to someone else, or that has a member it is confirmed for.
+  // The contact's own agent leaves every ACL (ADR-0054); one that only a
+  // group document ties to them keeps what it reads for someone else.
+  const isOwn = (a: string) =>
+    change.confirmed === a || confirmedFor(a).includes(person);
+  // Whether a group document keeps an agent that leaves. The contact's own
+  // stays only with another member it is tied to and confirmed for, whose
+  // addition is then asked about. One that is not theirs stays where the
+  // document ties it to someone else, or names a member it is confirmed
+  // for (who also has a place in `block`, where one is given).
   const staysIn = (group: GroupDocument, a: string, block?: string[]) => {
     const tied = group.actsFor[a];
-    const known = confirmedFor(a);
-    const others = known.filter(
+    const others = confirmedFor(a).filter(
       (p) =>
         p !== person &&
         group.members.includes(p) &&
         (block === undefined || block.includes(p)),
     );
-    return known.includes(person) || change.confirmed === a
+    return isOwn(a)
       ? tied !== undefined && others.includes(tied)
       : tied !== person || others.length > 0;
   };
@@ -1783,10 +1786,11 @@ export async function completeAgentChange(
         .map((g) => g.topic),
     ]),
   ];
-  // Another person for whom the agent is confirmed keeps it where it reads
-  // for them: by their own contact grant of the topic, or in the block of
-  // a group that keeps it.
+  // What an agent that is not the contact's own reads for someone else: by
+  // another contact's grant of the topic, or in the block of a group that
+  // keeps it.
   const grantedToOther = (topic: string, a: string) =>
+    !isOwn(a) &&
     record.grants.some(
       (g) =>
         g.topic === topic &&
@@ -1796,7 +1800,9 @@ export async function completeAgentChange(
     );
   const blockOfOther = (block: GroupBlock, a: string) => {
     const g = groups.get(block.group ?? "");
-    return g?.status === "valid" && staysIn(g.group, a, block.agents);
+    return (
+      !isOwn(a) && g?.status === "valid" && staysIn(g.group, a, block.agents)
+    );
   };
   for (const topic of topics) {
     const where2 = { ...where, topic };
