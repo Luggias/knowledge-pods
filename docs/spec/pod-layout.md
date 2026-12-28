@@ -431,13 +431,14 @@ Its ACL, `<name>.ttl.acl`:
   owner; nor, for a group, of an agent that the group document ties to a
   person whom the topic's group block does not name, or when only other
   people have the agent in a contact grant or as default agent in the
-  address book. While the address book is missing or cannot be read, that
-  holds for every agent of a group that no contact grant names. The run
-  reports the group and the topic, except for an agent tied to the owner.
-  This is not checked yet by the steps of `kp share add --group` and
-  `kp group member add` themselves, when a topic is taken out of a
-  directory (by a command or by the comparison of every run), and when a
-  topic is renamed.
+  address book. While the address book is missing, not valid or cannot be
+  read, that holds for every agent of a group that no contact grant
+  names. The run reports the group and the topic, except for an agent
+  tied to the owner. Whether the person of a group's agent is confirmed
+  is not checked yet by the steps of `kp share add --group` and `kp group
+  member add` themselves, also when a run completes a member addition
+  after a yes, when a topic is taken out of a directory (by a command or
+  by the comparison of every run), and when a topic is renamed.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
   directory is written again.
