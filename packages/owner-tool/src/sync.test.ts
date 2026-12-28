@@ -17,6 +17,7 @@ import { enterAgent } from "./agent.js";
 import {
   contactAdd,
   contactProfile,
+  contactRemoveCommand,
   contactRemoveOldAgent,
   privacyThresholdCommand,
   shareAddCommand,
@@ -890,7 +891,7 @@ test("kp share add whose server goes away after the ACL is written says where it
 
 test("a write whose answer is lost says that it may have been done", async () => {
   const kp = await appFolder();
-  const dana = await danaReadsFood(kp, false);
+  const reader = await danaReadsFood(kp, false);
   const lost = (part: string): OwnerCommandContext => ({
     fetch: stoppingAt(
       sessions.owner.fetch,
@@ -907,7 +908,11 @@ test("a write whose answer is lost says that it may have been done", async () =>
     code: "server-unreachable",
     message: `${words} privacy.md may have been written; run kp privacy show to see.`,
   });
-  const shown = await contactProfile(globalThis.fetch, dana.person, dana.agent);
+  const shown = await contactProfile(
+    globalThis.fetch,
+    reader.person,
+    reader.agent,
+  );
   await expect(
     contactAdd(
       lost("sources.ttl"),
@@ -918,6 +923,32 @@ test("a write whose answer is lost says that it may have been done", async () =>
   ).rejects.toMatchObject({
     code: "server-unreachable",
     message: `${words} dana is in the address book. The source list may have been written; run kp contact list to see.`,
+  });
+
+  await unshare(sessions.owner.fetch, kp, reader);
+  await expect(
+    contactRemoveCommand(lost("contacts.ttl"), "dana"),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} dana may still be in the address book; run kp contact remove again.`,
+  });
+  // Someone else, not in the address book yet.
+  const other = dana();
+  const erin = await contactProfile(
+    globalThis.fetch,
+    other.person,
+    other.agent,
+  );
+  await expect(
+    contactAdd(
+      lost("contacts.ttl"),
+      erin,
+      { handle: "erin", publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} erin may not have been added; run kp contact add again.`,
   });
 });
 

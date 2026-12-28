@@ -1198,6 +1198,14 @@ test("a view says nothing before its read answers, why it failed, and shows what
   });
   expect(await reads.textContent()).toContain("Your Pod could not be read");
   expect(await reads.textContent()).not.toContain("Nothing yet");
+  await go(page, "Privacy");
+  const always = page.locator(".pcard", {
+    has: page.getByRole("heading", { name: "Always ask" }),
+  });
+  await poll(() => always.textContent()).toContain(
+    "Your Pod could not be read",
+  );
+  expect(await always.textContent()).not.toContain("0 of 0");
 
   await go(page, "Pod");
   await page.unroute("**/api/pod");
