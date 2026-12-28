@@ -98,3 +98,18 @@ jobs:
         run: |
           echo "test shards: $RESULT"
           test "$RESULT" = success
+
+  # The end-to-end tests of the app's page, in a browser (ADR-0063): not
+  # part of `pnpm test`, since they need the built page and Chromium.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pnpm in the version of package.json's packageManager (ADR-0075).
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @knowledge-pods/app run build:page
+      - run: pnpm --filter @knowledge-pods/test exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
