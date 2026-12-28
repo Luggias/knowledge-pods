@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import { identifierOf, nameProblem } from "../../../src/topic-name.ts";
+import { readersOf } from "../../../src/topic-readers.ts";
 import type { Item, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
 import { Markdown } from "../markdown.tsx";
@@ -48,13 +49,6 @@ const noFilters: Filters = {
   when: "any",
   reader: "any",
 };
-
-/** A memory is read by the topic's readers unless it waits or was kept. */
-function kindOf(item: Item, topic: Topic | undefined): Kind {
-  if (item.state === "waiting") return "waiting";
-  if (item.state === "declined") return "private";
-  return (topic?.readers.people.length ?? 0) > 0 ? "shared" : "private";
-}
 
 /** The first line of the text without its Markdown marks. */
 export function titleOf(content: string): string {
@@ -328,8 +322,22 @@ export function PodView() {
   const itemOf = (id: string) => items.find((i) => i.identifier === id);
   const topic = topicOf(topicId);
   const inTopic = (t: Topic) => items.filter((i) => i.topic === t.identifier);
+  const whoReads = (t: Topic) =>
+    readersOf(
+      t,
+      app.pod?.sharing.find((s) => s.topic === t.identifier),
+      app.nameOf,
+    );
   const names = (t: Topic) =>
-    t.readers.people.map((p) => app.nameOf(p) ?? p).join(", ");
+    whoReads(t)
+      .map((r) => r.name)
+      .join(", ");
+  /** A memory is read by the topic's readers unless it waits or was kept. */
+  const kindOf = (item: Item, t: Topic | undefined): Kind => {
+    if (item.state === "waiting") return "waiting";
+    if (item.state === "declined") return "private";
+    return t !== undefined && whoReads(t).length > 0 ? "shared" : "private";
+  };
 
   const passes = (i: Item, withSeg: boolean) => {
     const t = topicOf(i.topic);
@@ -351,7 +359,11 @@ export function PodView() {
     if (
       f.reader !== "any" &&
       f.reader !== "me" &&
-      !(k === "shared" && t?.readers.people.includes(f.reader) === true)
+      !(
+        k === "shared" &&
+        t !== undefined &&
+        whoReads(t).some((r) => (r.person ?? r.name) === f.reader)
+      )
     )
       return false;
     return true;
@@ -411,7 +423,10 @@ export function PodView() {
             inTopic(t).some((i) => passes(i, false)) ||
             t.label.toLowerCase().includes(q.toLowerCase()),
         );
-  const readersAll = [...new Set(topics.flatMap((t) => t.readers.people))];
+  // By WebID, or by name for a group: once each, over all topics.
+  const readersAll = new Map(
+    topics.flatMap(whoReads).map((r) => [r.person ?? r.name, r.name]),
+  );
   const fields: [keyof Filters, string, [string, string][]][] = [
     [
       "type",
@@ -445,11 +460,7 @@ export function PodView() {
     [
       "reader",
       "Can read",
-      [
-        ["any", "Anyone"],
-        ["me", "Only you"],
-        ...readersAll.map((p): [string, string] => [p, app.nameOf(p) ?? p]),
-      ],
+      [["any", "Anyone"], ["me", "Only you"], ...readersAll],
     ],
   ];
   const active = Object.values(f).filter((v) => v !== "any").length;
@@ -515,11 +526,17 @@ export function PodView() {
         (i): i is Item =>
           i !== undefined && kindOf(i, topicOf(i.topic)) === "shared",
       );
+    // Once each, by WebID: two people may have the same name.
     return [
-      ...new Set(shared.flatMap((i) => topicOf(i.topic)?.readers.people ?? [])),
-    ]
-      .map((p) => app.nameOf(p) ?? p)
-      .join(", ");
+      ...new Map(
+        shared.flatMap((i) => {
+          const t = topicOf(i.topic);
+          return t === undefined
+            ? []
+            : whoReads(t).map((r) => [r.person ?? r.name, r.name] as const);
+        }),
+      ).values(),
+    ].join(", ");
   };
   const moveTo = async (ids: string[], to: string) => {
     select([]);
@@ -550,7 +567,9 @@ export function PodView() {
       lines: [
         "No agent uses it any more, yours or a reader's.",
         "It stays in your Pod as an earlier version.",
-        ...(readers === "" ? [] : [`${readers} no longer find it.`]),
+        ...(readers === ""
+          ? []
+          : [`Readers who no longer find it: ${readers}.`]),
       ],
       confirm: "Withdraw",
     });
@@ -567,7 +586,9 @@ export function PodView() {
           : `Delete ${String(ids.length)} memories for good?`,
       lines: [
         "It is deleted from your Pod with its earlier versions, except one still in use.",
-        ...(readers === "" ? [] : [`${readers} no longer find it.`]),
+        ...(readers === ""
+          ? []
+          : [`Readers who no longer find it: ${readers}.`]),
         "This cannot be undone.",
       ],
       confirm: "Delete",
@@ -590,8 +611,8 @@ export function PodView() {
       title: `Remove the topic ${t.label}?`,
       lines: [
         "The topic and its container leave your Pod.",
-        ...(t.readers.people.length > 0
-          ? [`${names(t)} lose access to it.`]
+        ...(whoReads(t).length > 0
+          ? [`Readers who lose access: ${names(t)}.`]
           : []),
         "Your agents can no longer put memories into it.",
       ],
@@ -864,13 +885,21 @@ export function PodView() {
     return `${plural(all.length, "memory", "memories")} · ${String(n("shared"))} shared · ${String(n("waiting"))} waiting`;
   };
   const readersLine = (t: Topic) =>
-    t.readers.people.length === 0 ? (
+    whoReads(t).length === 0 ? (
       <span>Only you</span>
     ) : (
       <span className="readers">
-        {t.readers.people.map((p) => (
-          <Reader key={p} topic={t} person={p} />
-        ))}
+        {whoReads(t).map((r) =>
+          r.person !== undefined ? (
+            <Reader key={r.person} topic={t} person={r.person} />
+          ) : (
+            // Shown only: the page does not manage groups.
+            <span className="reader still" key={r.name}>
+              {Icon.people}
+              {r.name}
+            </span>
+          ),
+        )}
       </span>
     );
 
@@ -937,16 +966,20 @@ export function PodView() {
         <span className="name">
           <Marked text={t.label} q={q} />
         </span>
-        <span className="mini">
-          {t.readers.people.map((p) => (
-            <Avatar
-              key={p}
-              webId={p}
-              name={app.nameOf(p)}
-              fallback="?"
-              size={16}
-            />
-          ))}
+        <span className="mini" title={names(t) || undefined}>
+          {whoReads(t).map(
+            (r) =>
+              r.person !== undefined && (
+                <Avatar
+                  key={r.person}
+                  webId={r.person}
+                  name={app.nameOf(r.person)}
+                  fallback="?"
+                  size={16}
+                />
+              ),
+          )}
+          {whoReads(t).some((r) => r.person === undefined) && Icon.people}
         </span>
         {q !== "" ? (
           <span className={hits > 0 ? "hit" : ""}>{hits > 0 ? hits : ""}</span>
@@ -1427,7 +1460,7 @@ export function PodView() {
         {topic && (
           <span>
             {stats(topic)} · read by{" "}
-            {topic.readers.people.length > 0 ? names(topic) : "nobody"}
+            {whoReads(topic).length > 0 ? names(topic) : "nobody"}
           </span>
         )}
       </div>
