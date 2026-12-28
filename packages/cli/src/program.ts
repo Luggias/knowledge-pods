@@ -1450,7 +1450,7 @@ async function configSet(
         case "unreachable":
           throw new CommandError(
             "server-unreachable",
-            "The Solid server did not answer; nothing was changed. Try again later.",
+            "The Solid server did not answer. Try again later. Nothing was changed.",
           );
         default:
           // A refusal (401, 403, 404, another status) or a document sent

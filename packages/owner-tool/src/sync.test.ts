@@ -846,6 +846,21 @@ test("kp contact add --confirm-default-agent for a contact with nothing unfinish
   ).toMatchObject({ result: { status: "exists" } });
 });
 
+test("kp contact add that cannot read the source list says that the server did not answer and that the contact is in the address book", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const listAway = stoppingAt(sessions.owner.fetch, (_, url) =>
+    url.includes("sources"),
+  );
+  await expect(
+    addDana(kp, dana, { confirm: true }, listAway),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message:
+      "The Solid server did not answer. Try again later. dana is in the address book.",
+  });
+});
+
 test("kp share add refuses a contact whose agent document does not name them as a profile that cannot be read", async () => {
   const kp = await appFolder();
   const dana = await danaReadsFood(kp, false);

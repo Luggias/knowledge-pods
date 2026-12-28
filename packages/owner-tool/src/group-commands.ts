@@ -14,6 +14,7 @@ import {
   memberQuestions,
   namesOf,
   placeReady,
+  refusal,
   refusePendingRename,
   removeFromNames,
   reportAnyRun,
@@ -288,7 +289,7 @@ async function memberContact(ctx: OwnerCommandContext, handle: string) {
       `No contact ${handle}. Enter them with kp contact add <webid>.`,
     );
   if (!("contact" in found))
-    throw new CommandError("failed", "The address book cannot be read.");
+    throw refusal(found.status, "The address book cannot be read.");
   return found.contact;
 }
 
