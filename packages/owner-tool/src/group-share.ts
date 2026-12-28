@@ -359,8 +359,8 @@ async function directories(
 // contact grant and no contact of the address book ties to someone else
 // only. A group document edited by hand can tie an agent to a person the
 // owner has not confirmed for it (ADR-0042); a run enters nothing there,
-// and `stop` reports it. An address book that cannot be read confirms
-// nobody: whom it names is not known.
+// and `stop` reports it. An address book that is missing or cannot be
+// read confirms nobody: whom it names is not known.
 async function enteredUnasked(
   fetchFn: typeof fetch,
   target: Pick<GroupTarget, "kp" | "owner">,
@@ -370,7 +370,7 @@ async function enteredUnasked(
 ): Promise<{ agents: string[]; stop: ShareStop | null }> {
   const book = await readAddressBook(fetchFn, target.kp);
   const contacts = book.status === "ok" ? book.contacts : [];
-  const bookRead = book.status === "ok" || book.status === "none";
+  const bookRead = book.status === "ok";
   const confirmed = (agent: string) => {
     const person = actsFor[agent] ?? "";
     const known = [
@@ -395,7 +395,15 @@ async function enteredUnasked(
       ? null
       : bookRead
         ? stopped("grant-directory", { status: "person-not-confirmed" })
-        : stopped("contacts", book),
+        : stopped("contacts", {
+            ...book,
+            status:
+              book.status === "none"
+                ? "address-book-missing"
+                : book.status === "invalid"
+                  ? "address-book-invalid"
+                  : "address-book-unreadable",
+          }),
   };
 }
 

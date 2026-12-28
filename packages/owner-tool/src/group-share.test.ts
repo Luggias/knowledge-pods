@@ -2138,8 +2138,9 @@ test.each([
 );
 
 test.each([
-  ["not valid", null, /./],
-  ["answered with 500", 500, /500/],
+  ["missing", 404, "address-book-missing"],
+  ["not valid", null, "address-book-invalid"],
+  ["answered with 500", 500, "address-book-unreadable 500"],
 ] as const)(
   "a run hands no grant directory to a person the address book may not confirm while it is %s",
   async (_, answer, reason) => {
@@ -2183,7 +2184,7 @@ test.each([
       stop: {
         status: "stopped",
         at: "contacts",
-        reason: expect.stringMatching(reason) as string,
+        reason,
       },
     });
     expect(await status(sessions.owner, directory)).toBe(404);

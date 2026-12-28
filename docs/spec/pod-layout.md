@@ -431,11 +431,11 @@ Its ACL, `<name>.ttl.acl`:
   group, of an agent that the group document ties to a person whom the
   topic's group block does not name, or when only other people have the
   agent in a contact grant or as default agent in the address book. While
-  the address book cannot be read, that holds for every agent of a group
-  that no contact grant names. The run reports the group and the topic,
-  except for an agent tied to the owner. Taking a topic out of a
-  directory, by a command or by the comparison of every run, and renaming
-  a topic do not check this yet.
+  the address book is missing or cannot be read, that holds for every
+  agent of a group that no contact grant names. The run reports the group
+  and the topic, except for an agent tied to the owner. Taking a topic
+  out of a directory, by a command or by the comparison of every run, and
+  renaming a topic do not check this yet.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
   directory is written again.
