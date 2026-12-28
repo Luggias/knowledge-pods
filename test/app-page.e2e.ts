@@ -787,6 +787,8 @@ test("after the owner stops sharing a topic, the reader's chat no longer finds i
 });
 
 test("a memory nobody else reads is edited and deleted without naming anyone", async () => {
+  // Deliberately broken, to show that the CI job e2e fails (#276).
+  expect("broken").toBe("on purpose");
   const owners = await app(owner, [
     { calls: [{ name: "remember", arguments: { content: ladder } }] },
     { reply: "Noted." },
