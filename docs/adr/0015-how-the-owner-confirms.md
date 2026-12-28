@@ -113,6 +113,12 @@ Rules:
 - A harness that runs unattended could answer an elicitation request
   by itself. An `accept` produced that way would be a confirmation
   without a person.
+- A client can show less of an item than the item holds (Claude Code:
+  2000 characters). The question then starts with a warning that says
+  how much is missing, that a yes covers the whole item and where to
+  read it. An owner who answers yes all the same releases text they
+  did not see. (Limit added by Amelia Gasser, 2026-12-28, #308; no rule
+  of this ADR changes.)
 
 ### Later steps
 
