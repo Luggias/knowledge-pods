@@ -17,6 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { shownText } from "../../../src/shown-text.ts";
 import { topicChoices } from "../../../src/topic-choices.ts";
 import { identifierOf } from "../../../src/topic-name.ts";
 import {
@@ -241,7 +242,7 @@ function Card({
           // The text as it is stored: Markdown would leave out a footnote
           // or a link definition the owner is about to share (#308).
           <div className="rtext" onDoubleClick={onEdit}>
-            {item.content}
+            {shownText(item.content)}
           </div>
         )}
         {!editing && (

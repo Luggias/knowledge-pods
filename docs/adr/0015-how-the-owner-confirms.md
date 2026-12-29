@@ -117,7 +117,7 @@ Rules:
   about 50 characters). The question then says that the item is too long
   to show and where to read it. An owner who answers yes all the same
   releases text they did not see. (Limit added by Amelia Gasser,
-  2026-12-28, #308; no rule of this ADR changes.)
+  2026-12-28, reworded 2026-12-29, #308; no rule of this ADR changes.)
 
 ### Later steps
 

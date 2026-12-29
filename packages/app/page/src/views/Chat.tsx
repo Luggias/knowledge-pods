@@ -20,6 +20,7 @@ import {
   type QuestionSchema,
 } from "../api.ts";
 import { fitConversation } from "../../../src/conversation.ts";
+import { shownText } from "../../../src/shown-text.ts";
 import { Markdown } from "../markdown.tsx";
 import { canRecord, record, type Recording } from "../recorder.ts";
 import { useApp } from "../state.tsx";
@@ -231,7 +232,9 @@ function QuestionCard({
         return (
           <div className="qfield" key={key}>
             {(field.title ?? field.description) && (
-              <span className="qlabel">{field.title ?? field.description}</span>
+              <span className="qlabel">
+                {shownText(field.title ?? field.description ?? "")}
+              </span>
             )}
             {choices ? (
               <div className="choices">

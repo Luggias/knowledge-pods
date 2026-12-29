@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import type { Checker } from "./check.js";
 import type { Classifier } from "./classification.js";
-import type { Answer, Question } from "./question.js";
+import { confirm, type Answer, type Question } from "./question.js";
 import { remember, type RememberContext } from "./remember.js";
 
 const base = inject("solidServerUrl");
@@ -214,6 +214,53 @@ describe("the confirmation question, what it asks", () => {
       "Share this rule?",
       `Readers of ${line}`,
     ]);
+  });
+
+  it("repeats the readers of a single item when their line may be cut", async () => {
+    const kp = await setUp(shared("work"));
+    const readers =
+      'work: "Bachelor project", "Climbing club", "Family" and 4 people';
+    for (const [line, repeated] of [
+      [readers.slice(0, 74 - "Readers of ".length), false],
+      [readers.padEnd(75 - "Readers of ".length, "x"), true],
+    ] as const) {
+      const { asked, ask } = person(() => ({ action: "decline" }));
+      await confirm(
+        {
+          fetch: session.fetch,
+          appFolder: kp,
+          isShared: () => true,
+          readers: () => line,
+          missing: () => Promise.resolve(false),
+        },
+        [
+          {
+            ...fact,
+            memoryType: "semantic",
+            identifier: "urn:uuid:1",
+            body: "",
+          },
+        ],
+        { ask },
+      );
+      expect(asked[0]?.message).toContain(`Readers of ${line}`);
+      expect(asked[0]?.requestedSchema.properties.item1?.description).toBe(
+        repeated ? line : undefined,
+      );
+    }
+  });
+
+  it("asks to decide when a rule without readers is among several", async () => {
+    const kp = await setUp(shared("work"));
+    const { asked, ask } = person(() => ({ action: "decline" }));
+    const other = { ...rule, topic: "health" };
+    ok(
+      await remember(
+        context(kp, answering(fact, other), ask),
+        `${fact.content} ${other.content}`,
+      ),
+    );
+    expect(asked[0]?.message.split("\n")[0]).toBe("Decide on these 2 notes:");
   });
 
   it("says that a fact is too long for the client, and only then (#308)", async () => {

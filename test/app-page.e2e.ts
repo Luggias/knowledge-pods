@@ -79,7 +79,8 @@ const classification = {
 const lisbon = "We fly to Lisbon in May.";
 // Long, and with an end that Markdown would not show, so that the
 // Review must show more than a few lines and the text as stored (#308).
-const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}\n\n[^1]: The other from the owner.`;
+const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}\n\n[^1]: The other from the owner.\u{e0041}`;
+const approvalsShown = approvals.replace("\u{e0041}", "\ufffd");
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
 // Long, since the chat must show the whole fact it asks about (#308).
@@ -415,7 +416,7 @@ test("a message is remembered, shared after the review before the first reader, 
   await a.getByRole("button", { name: "Send" }).click();
   await poll(() => a.getByText("Noted for the review.").count()).toBe(1);
   await go(a, "Review");
-  const held = a.locator(".rcard", { hasText: approvals });
+  const held = a.locator(".rcard", { hasText: approvalsShown });
   // Its whole text is on the page, none of it cut off or faded out.
   expect(
     await held
@@ -582,7 +583,7 @@ test("a question the memory server gave up on is taken off the page (task 3.4)",
       body: [
         event("question", {
           id: "q1",
-          message: "Your agent wants to store 1 item(s) ...",
+          message: "Share this note?",
           schema: {
             type: "object",
             properties: {

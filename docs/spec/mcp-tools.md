@@ -850,10 +850,11 @@ rather than asked and then kept waiting.
 
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
   each `{ "type": "string", "enum": [...], "title": "<the fact, whole>"
-  }`, all required. With several items each also has a `description`,
+  }`, all required. With several items, or when the line of the only one takes
+  more than 74 columns, each also has a `description`,
   its topic and who reads it as in `message`, for a procedural item
   after `A rule for your agents. ` in place of the ending, since a client
-  may not show every line of `message`. The `enum` is
+  may not show every line of `message`, nor all of a long one. The `enum` is
   `["release", "keep private"]` for an item in a topic with readers, and `["adopt as
   rule", "keep private"]` for a procedural item in a topic without
   readers.

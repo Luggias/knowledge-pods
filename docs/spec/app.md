@@ -257,7 +257,9 @@ seen (below).
   topic, then items without a topic. Each item is a card with its
   whole text as it is stored, however long, not rendered as Markdown,
   which leaves out some of it, such as a footnote nothing refers to
-  (#308), its date, "A rule for your agents" for a procedural item, and
+  (#308), with `U+FFFD` for each character that shows nothing (one
+  joiner or variation selector between two others aside), as in the
+  chat's question, its date, "A rule for your agents" for a procedural item, and
   why it waits (the rules it meets, as chips: "Always asks",
   "Sensitive", "N% sure", "Agent unsure", "About someone else"; a rule the page does not know is shown by its name), its
   readers, and Include, Keep private and a menu (edit, move, delete

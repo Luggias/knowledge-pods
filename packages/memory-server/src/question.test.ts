@@ -47,7 +47,7 @@ async function connect(
 }
 
 const question = {
-  message: "Your agent wants to store 2 item(s) ...",
+  message: "Share these 2 notes?",
   requestedSchema: {
     type: "object" as const,
     properties: {

@@ -149,6 +149,8 @@ class Unreachable extends Error {}
 // Claude Code cuts a title after about 50 characters (tested with
 // 2.1.357, 2026-12-28); a little less to be safe.
 const titleChars = 45;
+// What it shows of a line of the message in a terminal of 80 columns.
+const lineChars = 74;
 
 // The columns a text takes at most: from U+1100 on a character can take
 // two, as an emoji or a Chinese one does.
@@ -207,18 +209,19 @@ export async function confirm(
     const readers = pod.readers(item.topic);
     const rule = item.memoryType === "procedural";
     const line = rule ? `${readers}; becomes a rule for your agents` : readers;
-    // The title is the whole fact. With several items the readers stand
-    // below it too, after the word rule: a client may not show every line
-    // of the message, nor all of a long one.
+    const text = single ? `Readers of ${line}` : `${key}: ${line}`;
+    // The title is the whole fact. With several items, or when their line
+    // is long, the readers stand below it too, after the word rule: a
+    // client may not show every line of the message, nor all of a long one.
     properties[key] = {
       type: "string",
       enum: options,
       title: item.content,
-      ...(single
+      ...(single && columns(text) <= lineChars
         ? {}
         : { description: rule ? `A rule for your agents. ${readers}` : line }),
     };
-    return single ? `Readers of ${line}` : `${key}: ${line}`;
+    return text;
   });
   const hint =
     asking.showsWhole !== true && asked.some(({ item }) => mayBeCut(item))
