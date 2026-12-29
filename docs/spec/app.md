@@ -208,13 +208,13 @@ others share (Agents, with a dash for the number), whom to share a topic
 with and a reader whose sharing cannot be stopped there meanwhile (Pod),
 and the topics under "Always ask" (Privacy). Agents also says how many
 Pods of others cannot be reached, or that none can.
-Assumption (agent, to confirm by the maintainer who merges): a later
-read that fails keeps what was read before; a notification says why (the
-first reason, if several reads fail at once), and the view does not mark
-that it may be out of date. Two reads a view makes itself have no such
-line, only the empty view: `privacy.md` (Privacy), whose notification
-says why, and the list of agents (Agents) while the profile names no
-default agent or was not read.
+A later read that fails keeps what was read before; a notification says
+why (the first reason, if several reads fail at once), and the view does
+not mark that it may be out of date. Two reads a view makes itself have
+no such line, only the empty view: `privacy.md` (Privacy), whose
+notification says why, and the list of agents (Agents) while the profile
+names no default agent or was not read (this paragraph confirmed by
+Amelia, 2026-12-29).
 
 - **Chat.** The conversation, the tool calls as chips (what was
   remembered and where, what was held back, which memories `recall`
