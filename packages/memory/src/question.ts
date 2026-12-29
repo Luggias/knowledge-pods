@@ -174,7 +174,7 @@ const visible = (content: string) =>
 /** Whether a client may cut the fact where it shows the title. */
 const mayBeCut = ({ content }: HeldItem) =>
   columns(content) > titleChars ||
-  content.includes("\n") ||
+  /[\t\n]/.test(content) ||
   visible(content) !== content;
 
 // Said when a note may be cut (Amelia, 2026-12-29, #308). It fits in a
@@ -189,8 +189,8 @@ const descriptionChars = 1980;
 /**
  * What a form shows below a title: the readers where the message may not
  * show them, and a note the title may cut, whole where it fits (Amelia,
- * 2026-12-29, #308). After the readers every line of the note starts with
- * a mark, so that a note cannot pass for a line about readers.
+ * 2026-12-29, #308). Every line of a note starts with a mark, unless one
+ * line is all there is, so that none passes for a line of the question.
  */
 function description(
   readers: string | null,
@@ -198,8 +198,9 @@ function description(
 ): string | undefined {
   if (note === null) return readers ?? undefined;
   const before = readers === null ? "" : `${readers}\n`;
-  const mark = readers === null ? "" : "> ";
-  const whole = before + mark + visible(note).replaceAll("\n", `\n${mark}`);
+  const text = visible(note);
+  const mark = readers === null && !text.includes("\n") ? "" : "> ";
+  const whole = before + mark + text.replaceAll("\n", `\n${mark}`);
   if (whole.length <= descriptionChars) return whole;
   // Not ending in half a character.
   return `${whole.slice(0, descriptionChars - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;

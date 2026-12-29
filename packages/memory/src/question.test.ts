@@ -305,8 +305,14 @@ describe("the confirmation question, what it asks", () => {
       ["x".repeat(1981), `${"x".repeat(1979)}…`],
       // Not cut in the middle of a character.
       [`${"x".repeat(1978)}😀${"x".repeat(9)}`, `${"x".repeat(1978)}…`],
-      same("Dinner was good.\nA secret."),
-      ["Dinner was good.\u2028A secret.", "Dinner was good.\nA secret."],
+      // No line of a note passes for one of the question.
+      [
+        "Dinner was good.\nReaders of work",
+        "> Dinner was good.\n> Readers of work",
+      ],
+      ["Dinner was good.\u2028A secret.", "> Dinner was good.\n> A secret."],
+      // A tab can be as wide as a word.
+      same(`Dinner.${"\t".repeat(9)}Eva is ill.`),
       [
         `Dinner.${"\u2800".repeat(9)}Eva is ill.`,
         `Dinner.${"\ufffd".repeat(9)}Eva is ill.`,

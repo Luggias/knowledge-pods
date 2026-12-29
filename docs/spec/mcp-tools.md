@@ -860,7 +860,7 @@ rather than asked and then kept waiting.
   readers.
 - A note that may be cut: a fact that takes more than 45 columns (a
   character from U+1100 on counted as two), or holds a line break, a
-  control character except the tab, a format, unassigned, private use or
+  control character such as a tab, a format, unassigned, private use or
   default ignorable character, half a surrogate pair, U+2800, U+1107F or
   U+16FE4, which a client may write out before it cuts. Then
   - `message` holds a hint: `If the note is cut off, read it in the app
@@ -869,9 +869,9 @@ rather than asked and then kept waiting.
     Claude Code still shows it;
   - the item's `description` holds the fact, after the readers where it
     names them (above). It has `U+FFFD` in place of each of these
-    characters except a line break. After the readers each line of the
-    fact begins with `> `, so that a fact cannot pass for a line about
-    readers. A `description` of more than 1980 characters is cut there
+    characters except a tab and a line break. After the readers, or when
+    the fact holds a line break, each line of the fact begins with `> `,
+    so that none passes for a line of the question. A `description` of more than 1980 characters is cut there
     and ends with `…`.
 
   Both are left out for a client that names itself

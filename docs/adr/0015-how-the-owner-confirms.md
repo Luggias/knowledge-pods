@@ -115,9 +115,10 @@ Rules:
   without a person.
 - A client can show less of an item than the item holds (Claude Code:
   2000 characters, in its fullscreen view one line). The question then
-  says where to read an item that is cut off. An owner who answers yes all the same
-  releases text they did not see. (Limit added by Amelia Gasser,
-  2026-12-28, reworded 2026-12-29, #308; no rule of this ADR changes.)
+  says where to read an item that is cut off. An owner who answers yes
+  all the same releases text they did not see. (Limit added by Amelia
+  Gasser, 2026-12-28, reworded 2026-12-29, #308; no rule of this ADR
+  changes.)
 
 ### Later steps
 
