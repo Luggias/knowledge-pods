@@ -889,10 +889,9 @@ rather than asked and then kept waiting.
   in its fullscreen view (`"tui": "fullscreen"`) only one line of it,
   and the memory server cannot tell which view runs.
   **Confirmed** (Amelia, 2026-12-29; chosen by an agent): the bounds of
-  45 and 74, the first line for several items and for a rule, and the
-  assumption, not tested, that another client shows no less than this
-  one does. **Assumption** (agent, for Amelia to confirm): the bound of
-  1980, the `…` and the `> `.
+  45, 74 and 1980, the `…` and the `> `, the first line for several
+  items and for a rule, and the assumption, not tested, that another
+  client shows no less than this one does.
 
 | Answer | Effect |
 |---|---|
