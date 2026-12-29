@@ -880,9 +880,9 @@ rather than asked and then kept waiting.
   after four lines. It shows a description below the title, indented, in
   its fullscreen view (`"tui": "fullscreen"`) only one line of it, and
   the memory server cannot tell which view runs.
-  **Assumption** (agent, for Amelia to confirm): the bounds of 45 and 74, the
-  wording for several items and for a rule, and that another client
-  shows no less than this one does.
+  **Confirmed** (Amelia, 2026-12-29; chosen by an agent): the bounds of 45 and 74, the
+  wording for several items and for a rule, and the assumption, not
+  tested, that another client shows no less than this one does.
 
 | Answer | Effect |
 |---|---|

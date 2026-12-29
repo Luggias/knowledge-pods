@@ -259,7 +259,7 @@ seen (below).
   which leaves out some of it, such as a footnote nothing refers to
   (#308), with `U+FFFD` for each character that shows nothing (a
   single joiner or variation selector aside), as in the chat's question
-  (Assumption, agent, for Amelia to confirm: the sign and its exception),
+  (confirmed by Amelia, 2026-12-29: the sign and its exception),
   its date, "A rule for your agents" for a procedural item, and
   why it waits (the rules it meets, as chips: "Always asks",
   "Sensitive", "N% sure", "Agent unsure", "About someone else"; a rule the page does not know is shown by its name), its
