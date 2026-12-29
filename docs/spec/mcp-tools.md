@@ -825,13 +825,17 @@ proposed by an agent for task 3.4): such an item is left out of the
 question
 rather than asked and then kept waiting.
 
-- `message`: `"Your agent wants to store <n> item(s) that others could
-  read, or that would become a rule. Choose for each. Whatever you
-  keep private or leave unanswered waits; you decide it for good in
-  the owner tool."` (the last sentence: Lukas, 2026-12-19, so that
-  the owner tool asking again after a no comes as no surprise,
-  ADR-0058) followed by,
-  per item, its topic and who reads it, as the list of shared topics
+- `message`: a first line, one line per item, a last line and, when a
+  note may be cut, a hint. The first line is `Share this note?`, for a
+  procedural item `Share this rule?` and in a topic without readers `Add
+  this rule for your agents?`; for several items `Share these <n> notes?`, or `Decide on
+  these <n> notes:` when such a rule is among them. The last line is
+  `If you keep it private or don't answer, it waits in the app.`, for
+  several items `What you keep private or don't answer waits in the
+  app.` (Lukas, 2026-12-19: so that the owner tool asking again after a
+  no comes as no surprise, ADR-0058). The line of an item begins with
+  `Readers of `, with several items with its key (`item1: `), and holds
+  its topic and who reads it, as the list of shared topics
   names them: the reading groups by name and the number of individual
   people, for example `work: "Design", "Team" and 1 person` (ADR-0044; specification 1.2; the form: "Readers in the question", below); "shared, readers not known" if the
   topic is on the list but its entry is missing, invalid or names no
@@ -845,49 +849,39 @@ rather than asked and then kept waiting.
   (ADR-0044, invariant 2; "Readers in the question", below).
 
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
-  each `{ "type": "string", "enum": [...], "title": "<the fact, whole>",
-  "description": "<below>" }`, all required. The `enum` is
+  each `{ "type": "string", "enum": [...], "title": "<the fact, whole>"
+  }`, all required. With several items each also has a `description`,
+  its topic and who reads it as in `message`, for a procedural item
+  after `A rule for your agents. ` in place of the ending, since a client
+  may not show every line of `message`. The `enum` is
   `["release", "keep private"]` for an item in a topic with readers, and `["adopt as
   rule", "keep private"]` for a procedural item in a topic without
   readers.
-- `description`: the item's line of `message`, without its key, then a
-  line `The note:`, then the fact, whole, each of its lines after `> `,
-  so that a fact cannot pass for a line of the question. If that is
-  longer than 1980 characters, it holds as much of the fact as fits,
-  ending with `… [<n> more characters are not shown]`, after a warning
-  in place of `The note:`: `WARNING: this note is not shown in full, its
-  last <n> characters are missing below. "<release or adopt as rule>"
-  applies to the whole note, also to the part you do not see.`, on the
-  next line `Read it in full before you answer: in the app under Review
-  (reload the page), or in a terminal with: kp item show <identifier>`,
-  and then `The start of the note:`. It holds `U+FFFD` in place of each
-  control character except the tab, of each format, unassigned, private
-  use or default ignorable character, of half a surrogate pair, and of
-  U+2800, U+1107F and U+16FE4, since Claude Code writes most of these
-  out, for example as `<U+200B>`, before it cuts, and the others show
-  nothing; the `title` holds the fact as it is.
-- A hint before the text of `message`, when a fact of the question takes
-  more than 45 columns (a character from U+1100 on counted as two), has
-  a line break or holds a character `description` replaces: `If a note
-  ends in "…", a yes still covers all of it. Read it whole first:`, and
-  on the next line `app: Review, or kp item show <identifier>`, for
-  several items `app: Review, or kp item list --waiting, then kp item
-  show <id>`.
+- The hint: `The note is too long to show here. Read it in the app
+  under Review.` as the last line of `message`, for several items `Some
+  notes are too long to show here. Read them in the app under Review.`
+  as its second line, where Claude Code still shows it. It is there when
+  a fact of the question takes more than 45 columns (a character from
+  U+1100 on counted as two), or holds a line break, a control, format,
+  unassigned, private use or default ignorable character, half a
+  surrogate pair, U+2800, U+1107F or U+16FE4, which a client may write
+  out before it cuts. It is left out for a client that names itself
+  `knowledge-pods-app`: the app and the command line, which show every
+  `title` whole.
 - The item lies in `/memory/private/` before the question is sent, so
   the owner finds it there while the question is open. The app and the
   command line show the `title`, so always the whole fact.
-- Decided by Amelia, 2026-12-28, #308: as much of the fact as fits in
-  Claude Code, the warning before it, the whole fact in the app and in
-  the terminal, and the hint for every fact that may not fit in one
-  line. Reason: Claude Code 2.1.357 (tested 2026-12-28) cuts a title
-  after about 50 characters, each line of `message` at the width of the
-  terminal, and `message` after four lines. It shows 2000 characters of
-  a description, but in its fullscreen view (`"tui": "fullscreen"`) only
-  one line, with no way to read the rest, and the memory server cannot
-  tell which view runs.
-  **Assumption** (agent, for Amelia to confirm): the two fields, the
-  bounds of 1980 and 45, the wording, and that another client shows no
-  less than this one does.
+- Decided by Amelia, 2026-12-29, #308: the short text, and for a note
+  that may be cut only the hint, not more of the note (this replaces her
+  decision of the day before). Reason: Claude Code 2.1.357 (tested
+  2026-12-28 and 2026-12-29) cuts a title after about 50 characters,
+  each line of `message` at the width of the terminal, and `message`
+  after four lines. It shows a description below the title, indented, in
+  its fullscreen view (`"tui": "fullscreen"`) only one line of it, and
+  the memory server cannot tell which view runs.
+  **Assumption** (agent, for Amelia to confirm): the bound of 45, the
+  wording for several items and for a rule, and that another client
+  shows no less than this one does.
 
 | Answer | Effect |
 |---|---|

@@ -518,6 +518,10 @@ export function createMemoryServer(options: MemoryServerOptions): Server {
           ? undefined
           : {
               signal: extra.signal,
+              // Our app and `kp`, which connects as the app does, show
+              // every title whole (#308).
+              showsWhole:
+                server.getClientVersion()?.name === "knowledge-pods-app",
               ask: async (question) => {
                 const answer = await server.request(
                   {

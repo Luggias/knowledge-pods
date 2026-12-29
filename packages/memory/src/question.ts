@@ -24,7 +24,7 @@ export interface Question {
     type: "object";
     properties: Record<
       string,
-      { type: "string"; enum: string[]; title: string; description: string }
+      { type: "string"; enum: string[]; title: string; description?: string }
     >;
     required: string[];
   };
@@ -44,6 +44,8 @@ export type Answer =
 export interface Asking {
   ask: (question: Question) => Promise<Answer>;
   signal?: AbortSignal | undefined;
+  /** The client shows every title whole, as our app and `kp` do. */
+  showsWhole?: boolean | undefined;
 }
 
 /** An item this call wrote to `/memory/private/`, waiting. */
@@ -91,8 +93,27 @@ export interface QuestionPod {
   missing: (topic: string) => Promise<boolean>;
 }
 
-const header = (n: number) =>
-  `Your agent wants to store ${n.toString()} item(s) that others could read, or that would become a rule. Choose for each. Whatever you keep private or leave unanswered waits; you decide it for good in the owner tool.`;
+// The first line of the question. Short, as the lines after it: Claude
+// Code shows four lines of a message (Amelia, 2026-12-29, #308).
+const header = (
+  asked: readonly { item: HeldItem; options: readonly string[] }[],
+) => {
+  const share = asked.every(({ options }) => options[0] === "release");
+  if (asked.length > 1)
+    return share
+      ? `Share these ${asked.length.toString()} notes?`
+      : `Decide on these ${asked.length.toString()} notes:`;
+  if (!share) return "Add this rule for your agents?";
+  return asked[0]?.item.memoryType === "procedural"
+    ? "Share this rule?"
+    : "Share this note?";
+};
+
+// The last line: what a no or no answer does (ADR-0058).
+const waits = (n: number) =>
+  n === 1
+    ? "If you keep it private or don't answer, it waits in the app."
+    : "What you keep private or don't answer waits in the app.";
 
 /**
  * Who reads a topic, as the question says it (specification 1.4,
@@ -125,26 +146,9 @@ const unreachable = (status: string) =>
 
 class Unreachable extends Error {}
 
-// What Claude Code shows (tested with 2.1.357, 2026-12-28), a little
-// less to be safe: 2000 characters of a description, but in its
-// fullscreen view only one line of it, and about 50 of a title in both.
-// The server cannot tell which view runs.
-const descriptionChars = 1980;
+// Claude Code cuts a title after about 50 characters (tested with
+// 2.1.357, 2026-12-28); a little less to be safe.
 const titleChars = 45;
-
-// A fact inside a description: every line of it starts with a mark, so
-// that a fact cannot pass for a line of the question. A character that
-// shows nothing gets a sign of length 1: Claude Code writes it out, for
-// example as <U+200B>, before it cuts, so that the end would be missing
-// without the warning.
-const quoted = (text: string) =>
-  `> ${text
-    .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
-    .replace(
-      /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/gu,
-      "\ufffd",
-    )
-    .replaceAll("\n", "\n> ")}`;
 
 // The columns a text takes at most: from U+1100 on a character can take
 // two, as an emoji or a Chinese one does.
@@ -154,62 +158,21 @@ const columns = (text: string) =>
     0,
   );
 
-/**
- * The first lines of the question when a client may cut one of its facts
- * without our warning: one the title does not show whole (Amelia,
- * 2026-12-28, #308). Short, since a line of the message is cut at the
- * width of the terminal.
- */
-function cutHint(items: readonly HeldItem[]): string[] {
-  const cut = items.some(
-    ({ content }) =>
-      columns(content) > titleChars || quoted(content) !== `> ${content}`,
-  );
-  if (!cut) return [];
-  const [first] = items;
-  return [
-    'If a note ends in "…", a yes still covers all of it. Read it whole first:',
-    items.length === 1 && first !== undefined
-      ? `app: Review, or kp item show ${first.identifier}`
-      : "app: Review, or kp item list --waiting, then kp item show <id>",
-  ];
-}
+// Line breaks and characters that show nothing: a client may write them
+// out, for example as <U+200B>, before it cuts.
+const unseen =
+  /[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/u;
 
-/**
- * What a form shows of an item before the answer: who reads it and the
- * fact, whole where it fits (#308). Before a longer one stands a warning
- * that says how much is missing, what a yes covers and where the owner
- * reads it in full: the item waits there already.
- */
-function description(item: HeldItem, line: string, yes: string): string {
-  const { content, identifier } = item;
-  const whole = `${line}\nThe note:\n${quoted(content)}`;
-  if (whole.length <= descriptionChars) return whole;
-  const before = (missing: number) =>
-    [
-      line,
-      `WARNING: this note is not shown in full, its last ${missing.toString()} characters are missing below. "${yes}" applies to the whole note, also to the part you do not see.`,
-      `Read it in full before you answer: in the app under Review (reload the page), or in a terminal with: kp item show ${identifier}`,
-      "The start of the note:\n",
-    ].join("\n");
-  // Said at the end too: a client that scrolls shows the end first.
-  const after = (missing: number) =>
-    `… [${missing.toString()} more characters are not shown]`;
-  // The number is never longer than that of the whole note.
-  const room =
-    descriptionChars -
-    before(content.length).length -
-    after(content.length).length;
-  let start = content.slice(0, Math.max(0, room - 2));
-  // The marks of the lines take room too.
-  for (let over; (over = quoted(start).length - room) > 0 && start !== "";)
-    start = start.slice(0, -Math.max(1, Math.ceil(over / 3)));
-  // Not ending in half a character.
-  if (/[\uD800-\uDBFF]$/.test(start)) start = start.slice(0, -1);
-  // Counted as `kp item edit` counts: a character outside the BMP is one.
-  const missing = [...content.slice(start.length)].length;
-  return `${before(missing)}${quoted(start)}${after(missing)}`;
-}
+/** Whether a client may cut the fact where it shows the title. */
+const mayBeCut = ({ content }: HeldItem) =>
+  columns(content) > titleChars || unseen.test(content);
+
+// Said when a note may be cut (Amelia, 2026-12-29, #308). It fits in a
+// terminal of 80 columns.
+const tooLong = (n: number) =>
+  n === 1
+    ? "The note is too long to show here. Read it in the app under Review."
+    : "Some notes are too long to show here. Read them in the app under Review.";
 
 /** Asks about the held items and carries out the answers. */
 export async function confirm(
@@ -238,29 +201,36 @@ export async function confirm(
   if (asked.length === 0) return { status: "ok", asked: false, outcomes };
 
   const properties: Question["requestedSchema"]["properties"] = {};
+  const single = asked.length === 1;
   const lines = asked.map(({ item, options }, index) => {
     const key = `item${(index + 1).toString()}`;
-    const rule =
-      item.memoryType === "procedural"
-        ? "; becomes a rule for your agents"
-        : "";
-    const line = `${pod.readers(item.topic)}${rule}`;
-    // The title is the whole fact: the app and the command line show it
-    // in full. A client that cuts a title shows the description.
+    const readers = pod.readers(item.topic);
+    const rule = item.memoryType === "procedural";
+    const line = rule ? `${readers}; becomes a rule for your agents` : readers;
+    // The title is the whole fact. With several items the readers stand
+    // below it too, after the word rule: a client may not show every line
+    // of the message, nor all of a long one.
     properties[key] = {
       type: "string",
       enum: options,
       title: item.content,
-      description: description(item, line, options[0] ?? ""),
+      ...(single
+        ? {}
+        : { description: rule ? `A rule for your agents. ${readers}` : line }),
     };
-    return `${key}: ${line}`;
+    return single ? `Readers of ${line}` : `${key}: ${line}`;
   });
+  const hint =
+    asking.showsWhole !== true && asked.some(({ item }) => mayBeCut(item))
+      ? [tooLong(asked.length)]
+      : [];
+  // With one item the hint stands right above the note, with several
+  // where Claude Code still shows it: in the first lines.
+  const message = single
+    ? [header(asked), ...lines, waits(1), ...hint]
+    : [header(asked), ...hint, ...lines, waits(asked.length)];
   const question: Question = {
-    message: [
-      ...cutHint(asked.map(({ item }) => item)),
-      header(asked.length),
-      ...lines,
-    ].join("\n"),
+    message: message.join("\n"),
     requestedSchema: {
       type: "object",
       properties,

@@ -325,7 +325,7 @@ describe("startMemoryServer", () => {
     });
 
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("item1: work: shared, readers not known");
+    expect(messages[0]).toContain("Readers of work: shared, readers not known");
     expect(result.structuredContent).toMatchObject({
       facts: [{ topic: "work", state: "released", reasons: ["always-ask"] }],
       asked: true,

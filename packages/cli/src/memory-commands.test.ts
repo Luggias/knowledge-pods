@@ -105,7 +105,7 @@ test("kp remember asks the memory server's question on standard error, one item 
   ]);
   // The question, with its readers, on standard error only.
   const shown = [...r.err, ...r.asked].join("\n");
-  expect(shown).toContain("Your agent wants to store 2 item(s)");
+  expect(shown).toContain("Decide on these 2 notes:");
   expect(shown).toContain("item1: work: shared, readers not known");
   // The whole fact in one line, however long it is (#308).
   expect(shown).toContain(

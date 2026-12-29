@@ -521,7 +521,9 @@ test("the memory server's question appears in the chat, and the answer adopts th
   const card = page.getByRole("group", { name: "Question" });
   await poll(() => card.count()).toBe(1);
   const text = (await card.textContent()) ?? "";
-  expect(text).toContain("Your agent wants to store 1 item(s)");
+  expect(text).toContain("Add this rule for your agents?");
+  // Nothing is cut in the app, so it does not say where the rest is.
+  expect(text).not.toContain("too long to show here");
   expect(text).toContain(
     "hobbies: no readers on the list of shared topics; becomes a rule for your agents",
   );

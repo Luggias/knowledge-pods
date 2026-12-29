@@ -204,7 +204,7 @@ export function memoryCallsServer(giveUpMs = 60_000): MemoryCalls {
                     params: {
                       mode: "form",
                       message:
-                        "Your agent wants to store 2 item(s) that others could read.\nitem1: work: shared, readers not known\nitem2: hobbies: no readers on the list of shared topics; becomes a rule for your agents",
+                        "Decide on these 2 notes:\nitem1: work: shared, readers not known\nitem2: hobbies: no readers on the list of shared topics; becomes a rule for your agents\nWhat you keep private or don't answer waits in the app.",
                       requestedSchema: {
                         type: "object",
                         properties: {
