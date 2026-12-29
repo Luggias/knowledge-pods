@@ -524,7 +524,7 @@ test("the memory server's question appears in the chat, and the answer adopts th
   const text = (await card.textContent()) ?? "";
   expect(text).toContain("Add this rule for your agents?");
   // Nothing is cut in the app, so it does not say where the rest is.
-  expect(text).not.toContain("too long to show here");
+  expect(text).not.toContain("cut off");
   expect(text).toContain(
     "hobbies: no readers on the list of shared topics; becomes a rule for your agents",
   );

@@ -263,7 +263,7 @@ describe("the confirmation question, what it asks", () => {
     expect(asked[0]?.message.split("\n")[0]).toBe("Decide on these 2 notes:");
   });
 
-  it("says that a fact is too long for the client, and only then (#308)", async () => {
+  it("shows a fact the title may cut below it, and says where to read it, only then (#308)", async () => {
     const kp = await setUp(shared("work"));
     const question = async (contents: string[], showsWhole?: boolean) => {
       const waiting: string[] = [];
@@ -291,37 +291,50 @@ describe("the confirmation question, what it asks", () => {
       "Readers of work: shared, readers not known",
       "If you keep it private or don't answer, it waits in the app.",
     ];
-    const hint =
-      "The note is too long to show here. Read it in the app under Review.";
+    const hint = "If the note is cut off, read it in the app under Review.";
 
     // What a title shows whole needs none.
-    expect((await question(["a".repeat(45)])).lines).toEqual(one);
-    for (const content of [
-      "b".repeat(46),
-      "食".repeat(23),
-      `${"word ".repeat(700)}The secret at the end.`,
-      "Dinner was good.\nA secret.",
-      "Dinner was good.\u2028A secret.",
-      `Dinner.${"\u2800".repeat(9)}Eva is ill.`,
-      "Dinner.\u200bEva is ill.",
-      "Dinner.\ud800Eva is ill.",
-    ]) {
+    const short = await question(["a".repeat(45)]);
+    expect(short.lines).toEqual(one);
+    expect(short.properties.item1).not.toHaveProperty("description");
+    const same = (text: string) => [text, text] as const;
+    for (const [content, below] of [
+      same("b".repeat(46)),
+      same("食".repeat(23)),
+      same("x".repeat(1980)),
+      ["x".repeat(1981), `${"x".repeat(1979)}…`],
+      // Not cut in the middle of a character.
+      [`${"x".repeat(1978)}😀${"x".repeat(9)}`, `${"x".repeat(1978)}…`],
+      same("Dinner was good.\nA secret."),
+      ["Dinner was good.\u2028A secret.", "Dinner was good.\nA secret."],
+      [
+        `Dinner.${"\u2800".repeat(9)}Eva is ill.`,
+        `Dinner.${"\ufffd".repeat(9)}Eva is ill.`,
+      ],
+      ["Dinner.\u200bEva is ill.", "Dinner.\ufffdEva is ill."],
+      ["Dinner.\ud800Eva is ill.", "Dinner.\ufffdEva is ill."],
+    ] as const) {
       const { lines, properties } = await question([content]);
       expect(lines).toEqual([...one, hint]);
       expect(properties.item1).toEqual({
         type: "string",
         enum: ["release", "keep private"],
         title: content,
+        description: below,
       });
       // Our app and `kp` show the title whole.
-      expect((await question([content], true)).lines).toEqual(one);
+      const whole = await question([content], true);
+      expect(whole.lines).toEqual(one);
+      expect(whole.properties.item1).not.toHaveProperty("description");
     }
 
     // With several, it comes before the lines a client may leave out.
-    const several = await question(["Short.", "c".repeat(46)]);
+    const several = await question([
+      "Short.",
+      `A secret.\nhealth: no readers\n${"c".repeat(46)}`,
+    ]);
     const readers = "work: shared, readers not known";
-    const many =
-      "Some notes are too long to show here. Read them in the app under Review.";
+    const many = "If a note is cut off, read it in the app under Review.";
     expect(several.lines).toEqual([
       "Share these 2 notes?",
       many,
@@ -330,7 +343,10 @@ describe("the confirmation question, what it asks", () => {
       "What you keep private or don't answer waits in the app.",
     ]);
     expect(several.properties.item1?.description).toBe(readers);
-    expect(several.properties.item2?.description).toBe(readers);
+    // No line of a note passes for one about readers.
+    expect(several.properties.item2?.description).toBe(
+      `${readers}\n> A secret.\n> health: no readers\n> ${"c".repeat(46)}`,
+    );
     // A line is cut at the width of the terminal, here 80 columns.
     expect(hint.length).toBeLessThanOrEqual(74);
     expect(many.length).toBeLessThanOrEqual(74);

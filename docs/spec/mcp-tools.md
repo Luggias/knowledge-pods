@@ -858,31 +858,41 @@ rather than asked and then kept waiting.
   `["release", "keep private"]` for an item in a topic with readers, and `["adopt as
   rule", "keep private"]` for a procedural item in a topic without
   readers.
-- The hint: `The note is too long to show here. Read it in the app
-  under Review.` as the last line of `message`, for several items `Some
-  notes are too long to show here. Read them in the app under Review.`
-  as its second line, where Claude Code still shows it. It is there when
-  a fact of the question takes more than 45 columns (a character from
-  U+1100 on counted as two), or holds a line break, a control, format,
-  unassigned, private use or default ignorable character, half a
-  surrogate pair, U+2800, U+1107F or U+16FE4, which a client may write
-  out before it cuts. It is left out for a client that names itself
+- A note that may be cut: a fact that takes more than 45 columns (a
+  character from U+1100 on counted as two), or holds a line break, a
+  control character except the tab, a format, unassigned, private use or
+  default ignorable character, half a surrogate pair, U+2800, U+1107F or
+  U+16FE4, which a client may write out before it cuts. Then
+  - `message` holds a hint: `If the note is cut off, read it in the app
+    under Review.` as its last line, for several items `If a note is cut
+    off, read it in the app under Review.` as its second line, where
+    Claude Code still shows it;
+  - the item's `description` holds the fact, after the readers where it
+    names them (above). It has `U+FFFD` in place of each of these
+    characters except a line break. After the readers each line of the
+    fact begins with `> `, so that a fact cannot pass for a line about
+    readers. A `description` of more than 1980 characters is cut there
+    and ends with `…`.
+
+  Both are left out for a client that names itself
   `knowledge-pods-app`: the app and the command line, which show every
   `title` whole.
 - The item lies in `/memory/private/` before the question is sent, so
   the owner finds it there while the question is open. The app and the
   command line show the `title`, so always the whole fact.
 - Decided by Amelia, 2026-12-29, #308: the short text, and for a note
-  that may be cut only the hint, not more of the note (this replaces her
-  decision of the day before). Reason: Claude Code 2.1.357 (tested
-  2026-12-28 and 2026-12-29) cuts a title after about 50 characters,
-  each line of `message` at the width of the terminal, and `message`
-  after four lines. It shows a description below the title, indented, in
-  its fullscreen view (`"tui": "fullscreen"`) only one line of it, and
-  the memory server cannot tell which view runs.
-  **Confirmed** (Amelia, 2026-12-29; chosen by an agent): the bounds of 45 and 74, the
-  wording for several items and for a rule, and the assumption, not
-  tested, that another client shows no less than this one does.
+  that may be cut the whole note below it and the hint; nothing of this
+  for a short one. Reason: Claude Code 2.1.357 (tested 2026-12-28 and
+  2026-12-29) cuts a title after about 50 characters, each line of
+  `message` at the width of the terminal, and `message` after four
+  lines. It shows 2000 characters of a description below the title, but
+  in its fullscreen view (`"tui": "fullscreen"`) only one line of it,
+  and the memory server cannot tell which view runs.
+  **Confirmed** (Amelia, 2026-12-29; chosen by an agent): the bounds of
+  45 and 74, the first line for several items and for a rule, and the
+  assumption, not tested, that another client shows no less than this
+  one does. **Assumption** (agent, for Amelia to confirm): the bound of
+  1980, the `…` and the `> `.
 
 | Answer | Effect |
 |---|---|

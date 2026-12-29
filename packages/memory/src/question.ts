@@ -160,21 +160,50 @@ const columns = (text: string) =>
     0,
   );
 
-// Line breaks and characters that show nothing: a client may write them
-// out, for example as <U+200B>, before it cuts.
+// Characters that show nothing: a client may write them out, for example
+// as <U+200B>, before it cuts.
 const unseen =
-  /[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/u;
+  /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/gu;
+
+// The fact with a sign for each of them and one kind of line break.
+const visible = (content: string) =>
+  content
+    .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
+    .replace(unseen, "\ufffd");
 
 /** Whether a client may cut the fact where it shows the title. */
 const mayBeCut = ({ content }: HeldItem) =>
-  columns(content) > titleChars || unseen.test(content);
+  columns(content) > titleChars ||
+  content.includes("\n") ||
+  visible(content) !== content;
 
 // Said when a note may be cut (Amelia, 2026-12-29, #308). It fits in a
 // terminal of 80 columns.
-const tooLong = (n: number) =>
-  n === 1
-    ? "The note is too long to show here. Read it in the app under Review."
-    : "Some notes are too long to show here. Read them in the app under Review.";
+const ifCut = (n: number) =>
+  `If ${n === 1 ? "the" : "a"} note is cut off, read it in the app under Review.`;
+
+// Claude Code shows 2000 characters of a description, in its fullscreen
+// view one line of it (tested with 2.1.357, 2026-12-28).
+const descriptionChars = 1980;
+
+/**
+ * What a form shows below a title: the readers where the message may not
+ * show them, and a note the title may cut, whole where it fits (Amelia,
+ * 2026-12-29, #308). After the readers every line of the note starts with
+ * a mark, so that a note cannot pass for a line about readers.
+ */
+function description(
+  readers: string | null,
+  note: string | null,
+): string | undefined {
+  if (note === null) return readers ?? undefined;
+  const before = readers === null ? "" : `${readers}\n`;
+  const mark = readers === null ? "" : "> ";
+  const whole = before + mark + visible(note).replaceAll("\n", `\n${mark}`);
+  if (whole.length <= descriptionChars) return whole;
+  // Not ending in half a character.
+  return `${whole.slice(0, descriptionChars - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
 
 /** Asks about the held items and carries out the answers. */
 export async function confirm(
@@ -210,22 +239,30 @@ export async function confirm(
     const rule = item.memoryType === "procedural";
     const line = rule ? `${readers}; becomes a rule for your agents` : readers;
     const text = single ? `Readers of ${line}` : `${key}: ${line}`;
-    // The title is the whole fact. With several items, or when their line
-    // is long, the readers stand below it too, after the word rule: a
-    // client may not show every line of the message, nor all of a long one.
+    const cut = asking.showsWhole !== true && mayBeCut(item);
+    // With several items, or when their line is long, the readers stand
+    // below the title too, after the word rule: a client may not show
+    // every line of the message, nor all of a long one.
+    const below = description(
+      single && columns(text) <= lineChars
+        ? null
+        : rule
+          ? `A rule for your agents. ${readers}`
+          : readers,
+      cut ? item.content : null,
+    );
+    // The title is the whole fact.
     properties[key] = {
       type: "string",
       enum: options,
       title: item.content,
-      ...(single && columns(text) <= lineChars
-        ? {}
-        : { description: rule ? `A rule for your agents. ${readers}` : line }),
+      ...(below === undefined ? {} : { description: below }),
     };
     return text;
   });
   const hint =
     asking.showsWhole !== true && asked.some(({ item }) => mayBeCut(item))
-      ? [tooLong(asked.length)]
+      ? [ifCut(asked.length)]
       : [];
   // With one item the hint stands right above the note, with several
   // where Claude Code still shows it: in the first lines.
