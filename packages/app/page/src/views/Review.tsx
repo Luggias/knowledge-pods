@@ -792,7 +792,7 @@ export function Review() {
                 {others === key && (
                   <ul className="ralso">
                     {rest.map((i) => (
-                      <li key={i.identifier}>{i.content}</li>
+                      <li key={i.identifier}>{shownText(i.content)}</li>
                     ))}
                   </ul>
                 )}
