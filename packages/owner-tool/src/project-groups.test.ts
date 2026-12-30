@@ -556,6 +556,37 @@ describe("shared groups of a Project Pod", () => {
       return sessions.owner.fetch(input, init);
     };
 
+  test("group add names the memory container a no could not reach", async () => {
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    // An addition that stopped after it reached plans.
+    await projectGroupMemberAdd(
+      ctx(
+        project,
+        failingPut((u) => u === `${notes}.acl`),
+      ),
+      "backend",
+      amelia,
+      { everyRole: true },
+    );
+    const added = await projectGroupAdd(
+      ctx(project, (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        return url === `${plans}.acl`
+          ? Promise.resolve(new Response(null, { status: 500 }))
+          : sessions.owner.fetch(input, init);
+      }),
+      "design",
+      "Design",
+      { ask: () => Promise.resolve(false) },
+    );
+    // The no took them out where it could; plans still names them.
+    expect((await blocksOf(plans, backend))[0]?.agents).toContain(
+      amelia.person,
+    );
+    expect(added.exit).toBe(3);
+    expect(JSON.stringify(added.result)).toContain(plans);
+  });
+
   test("a no holds for the join it was asked in, though the document still lists the person", async () => {
     await projectGroupJoin(ctx(project), backend, { level: "contributor" });
     await projectGroupMemberAdd(

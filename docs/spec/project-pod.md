@@ -662,8 +662,9 @@ writes the other ACLs again, which changes nothing.
   leaves too few readers, never too many.
 - **Assumption** (proposed by an agent after the agent review; a
   maintainer confirms it): a memory container whose ACL cannot be read
-  does not hold up `group member remove`, which writes the group
-  document all the same, names the container and exits 3. The next
+  does not hold up `group member remove` or a no to an addition that
+  stopped: the group document is written all the same, and the command
+  names the container and exits 3. The next
   command that can read that ACL takes the person out of its blocks
   without a question ("The run of a Project Pod", step 3). Until then
   the person may keep the group's access there, and running the removal
