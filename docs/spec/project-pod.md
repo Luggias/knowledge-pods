@@ -437,8 +437,8 @@ creates another.
   WebID, as when someone types their personal email and password, is
   refused with `project-pod-own` before a Pod is made or anything is
   written (ADR-0081: a Project Pod has an account of its own).
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): a `--name` with other characters than
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): a `--name` with other characters than
   lowercase letters, digits, hyphens and underscores, and a `--server`
   with a path, are refused with `usage` before anything is asked.
   Community Solid Server 7.3.0 changes such a name (`Acme` becomes
@@ -506,8 +506,8 @@ holds up no removal either (step 4).
   to be kept). A WebID that only the person's profile names stays where
   it is and is reported, since a profile can name anyone, another
   member's own WebID among them.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): when the person's profile cannot be read,
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): when the person's profile cannot be read,
   an agent whose document names the person leaves with them on `member remove` and `owner
   remove` and becomes a reader with them in the containers it was in,
   so that a member cannot keep an agent's rights by taking their own
@@ -553,16 +553,16 @@ holds up no removal either (step 4).
   level`, `member remove` and `owner remove` for a person without such
   a level are refused with `project-member-unknown`; with no memory
   container yet, `member add` writes nothing and says so.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): a person whose removal as an owner stopped,
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): a person whose removal as an owner stopped,
   so that an ACL other than the root's still names them in `#owners` or
   `#pod-owners`, is refused by `member add` (`project-member-exists`)
   and by `member level` and `member remove` (`project-member-owner`),
   naming `kp project owner remove`, which completes the removal: the
   member commands would leave them `acl:Control`. `member add` is also
   refused when the person's agent holds another level.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): `member remove` for a person who is in no
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): `member remove` for a person who is in no
   block any more still takes out an agent whose document names them, as
   the first run would have; `project-member-unknown` names the ACLs and
   the agents that could not be read. A person another owner takes out
@@ -570,15 +570,15 @@ holds up no removal either (step 4).
   level from the moment the command sees it, and it says so (exit 3).
   `member level` for a person of whom only an agent is still named
   gives both the level.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): a **limit**. Each ACL has a version of its
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): a **limit**. Each ACL has a version of its
   own and nothing locks a Project Pod, so two commands on the same
   person whose reads and writes overlap can still leave that person a
   level in a container that did not name them before, with both
   commands reporting success. `kp project show` lists them, and
   `member remove` takes them out.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): `kp project show` reports a
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): `kp project show` reports a
   member's agent that holds another level than the member, and asks for
   the profile an agent's document names only at an https address, or on
   this machine when the agent's document lies there too, as for a
@@ -678,8 +678,8 @@ writes the other ACLs again, which changes nothing.
   completes a removal that stopped without asking about it as an
   addition; `group add` for a group whose document exists without an
   ACL of its own writes the ACL.
-- **Assumption** (proposed by an agent after the agent review; a
-  maintainer confirms it): `group leave` for a group no block names is
+- **Confirmed** (Lukas, 2026-12-30; proposed by an agent after the
+  agent review): `group leave` for a group no block names is
   refused with `project-member-unknown`, unless the ACL of a memory
   container cannot be read; `join` with no memory container yet writes
   nothing and says so; a no to an addition that stopped (step 4 of the
@@ -727,7 +727,7 @@ order:
      and exits 3. Any other command asks, and without a terminal exits
      2 before it makes its own change, naming the same two commands;
      `group member add` does not ask about the person it adds.
-     **Assumption** (proposed by an agent; a maintainer confirms it):
+     **Confirmed** (Lukas, 2026-12-30; proposed by an agent):
      the result lists such additions in `openAdditions`, apart from
      `notInEffect`, since the command's own change is in effect and
      running it again would not complete them;
