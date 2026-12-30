@@ -4,6 +4,7 @@
 // the review before the first reader, the ACL and the grant directory,
 // and what the next run does after a stop at each step.
 import {
+  grantDirectoryUrl,
   itemContext,
   itemFileName,
   readGrantDirectory,
@@ -458,6 +459,135 @@ test.each([
     expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(200);
   },
 );
+
+// The directory written, its ACL not: it names the topic already, but
+// only the owner may read it.
+test.each([
+  [
+    "kp share add",
+    (fetchFn: typeof fetch, kp: string) =>
+      shareAdd(fetchFn, { ...target(kp), decide: noQuestions }),
+    { status: "shared" },
+  ],
+  [
+    "any run",
+    (fetchFn: typeof fetch, kp: string) =>
+      completeStopped(fetchFn, { kp, owner: accounts.owner.webId }),
+    { status: "done", completed: 1, stops: [] },
+  ],
+])(
+  "an addition stopped before the grant directory's ACL gets it from %s, and the agent reads its directory",
+  async (_, again, outcome) => {
+    const kp = await appFolder();
+    // With a reader before, any run completes the grant.
+    await shareAdd(sessions.owner.fetch, target(kp, bob));
+    // Stopped there twice: the second run finds the directory naming the
+    // topic, and does not report it shared either.
+    for (let run = 0; run < 2; run += 1)
+      expect(
+        await shareAdd(
+          stoppingAt(sessions.owner.fetch, put(".ttl.acl")()),
+          target(kp),
+        ),
+      ).toMatchObject({ status: "stopped", at: "grant-directory" });
+    const asReader = () =>
+      readGrantDirectory(sessions.readerAgent.fetch, kp, agents.reader.webId, {
+        asReader: true,
+      });
+    expect(await asReader()).toEqual({ status: "none" });
+
+    expect(await again(sessions.owner.fetch, kp)).toMatchObject(outcome);
+    expect(await asReader()).toMatchObject({
+      status: "ok",
+      containers: [`${kp}memory/food/`],
+    });
+    expect(await grantsOf(kp)).toMatchObject([
+      { state: "granted" },
+      { state: "granted" },
+    ]);
+  },
+);
+
+test("a contact removed on another device while a missing directory ACL is written reads nothing after", async () => {
+  const kp = await appFolder();
+  await shareAdd(sessions.owner.fetch, target(kp, bob));
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, put(".ttl.acl")()),
+    target(kp),
+  );
+  let removed = "";
+  const racing: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (removed === "" && url.endsWith(".ttl.acl")) {
+      removed = "under way";
+      removed = (await shareRemove(sessions.owner.fetch, target(kp))).status;
+    }
+    return sessions.owner.fetch(input, init);
+  };
+
+  expect(await shareAdd(racing, target(kp))).toMatchObject({
+    status: "stopped",
+    reason: "review-changed",
+  });
+  expect(removed).toBe("removed");
+  expect(await status(sessions.readerAgent, `${kp}memory/food/`)).toBe(403);
+  expect(
+    await readGrantDirectory(sessions.owner.fetch, kp, agents.reader.webId),
+  ).toEqual({ status: "none" });
+});
+
+test("a grant directory's ACL that is there, edited by hand, is left as it is", async () => {
+  const kp = await appFolder();
+  await shareAdd(
+    stoppingAt(sessions.owner.fetch, secondRecordPut()),
+    target(kp),
+  );
+  const directory = await grantDirectoryUrl(kp, agents.reader.webId);
+  const body = `@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+<#owner> a acl:Authorization ; acl:agent <${accounts.owner.webId}> ;
+  acl:accessTo <${directory}> ; acl:mode acl:Read, acl:Write, acl:Control .
+<#reader> a acl:Authorization ; acl:agent <${agents.reader.webId}> ;
+  acl:accessTo <${directory}> ; acl:mode acl:Read .`;
+  const edited = await sessions.owner.fetch(`${directory}.acl`, {
+    method: "PUT",
+    headers: { "content-type": "text/turtle" },
+    body,
+  });
+  await edited.body?.cancel();
+  expect(edited.ok).toBe(true);
+  const acl = async () =>
+    (await sessions.owner.fetch(`${directory}.acl`)).text();
+  const before = await acl();
+
+  expect(
+    await shareAdd(sessions.owner.fetch, {
+      ...target(kp),
+      decide: noQuestions,
+    }),
+  ).toMatchObject({ status: "shared" });
+  expect(await acl()).toBe(before);
+});
+
+test("an addition stopped after the grant directory's ACL writes neither again", async () => {
+  const kp = await appFolder();
+  const stopped = await shareAdd(
+    stoppingAt(sessions.owner.fetch, secondRecordPut()),
+    target(kp),
+  );
+  expect(stopped).toMatchObject({ status: "stopped", at: "record" });
+
+  const written: string[] = [];
+  const watching: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (init?.method === "PUT") written.push(url);
+    return sessions.owner.fetch(input, init);
+  };
+  expect(
+    await shareAdd(watching, { ...target(kp), decide: noQuestions }),
+  ).toMatchObject({ status: "shared" });
+  expect(written).toContain(`${kp}owner/sharing.ttl`);
+  expect(written.filter((url) => url.includes("/grants/"))).toEqual([]);
+});
 
 test.each([
   ["after the grant became removing", put("memory/food/.acl"), true],

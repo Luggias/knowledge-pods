@@ -209,6 +209,7 @@ export interface Sharing {
   groups: string[];
   individual: number | null;
   readers: { handle: string | null; person: string; state: string }[];
+  groupReaders: { group: string; state: string }[];
   /** The review before the first reader is not finished. */
   review: boolean;
 }
