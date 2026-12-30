@@ -556,6 +556,17 @@ describe("shared groups of a Project Pod", () => {
       return sessions.owner.fetch(input, init);
     };
 
+  test("group add run again completes a stopped one and reports nothing missing", async () => {
+    const add = (fetchFn?: typeof fetch) =>
+      projectGroupAdd(ctx(project, fetchFn), "design", "Design");
+    const stopped = await add(failingPut((u) => u.endsWith("/design.ttl.acl")));
+    expect(stopped.exit).toBe(3);
+    const again = await add();
+    expect(again.result).toMatchObject({ status: "added", group: "design" });
+    expect(again.exit).toBe(0);
+    expect(await refused(add())).toBe("group-exists");
+  });
+
   test("group add names the memory container a no could not reach", async () => {
     await projectGroupJoin(ctx(project), backend, { level: "reader" });
     // An addition that stopped after it reached plans.

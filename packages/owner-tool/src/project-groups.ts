@@ -212,7 +212,14 @@ export async function projectGroupAdd(
   // Until its ACL is written the document inherits that of
   // `<kp>groups/`, which grants the owners only.
   const place = await readAcl(ctx.fetch, doc);
-  const missing = [...notInEffect, ...unwritable(state)];
+  // The document's own ACL is reported below.
+  const missing = [
+    ...notInEffect,
+    ...unwritable({
+      ...state,
+      unwritable: state.unwritable.filter((r) => r !== doc),
+    }),
+  ];
   if (place.status === "none") {
     const acl = await writeAcl(
       ctx.fetch,
