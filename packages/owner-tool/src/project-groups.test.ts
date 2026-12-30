@@ -326,6 +326,38 @@ describe("shared groups of a Project Pod", () => {
     ).toBe("ok");
   });
 
+  test("a removal run again names the memory container it could not read", async () => {
+    await projectGroupMemberAdd(ctx(project), "backend", amelia, {
+      everyRole: true,
+    });
+    await projectGroupJoin(ctx(project), backend, { level: "reader" });
+    const unreadable: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url === `${notes}.acl`
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : sessions.owner.fetch(input, init);
+    };
+    const remove = (fetchFn?: typeof fetch) =>
+      projectGroupMemberRemove(ctx(project, fetchFn), "backend", amelia.person);
+    const first = await remove(unreadable);
+    expect(first.exit).toBe(3);
+    expect(JSON.stringify(first.result)).toContain(notes);
+    // Still in the block there, so "no member" alone would mislead.
+    await expect(remove(unreadable)).rejects.toMatchObject({
+      code: "project-member-unknown",
+      message: expect.stringContaining(notes) as string,
+    });
+    const agentsThere = async () =>
+      (await aclOf(notes)).quads
+        .filter((q) => q.predicate.value === `${acl}agent`)
+        .map((q) => q.object.value);
+    expect(await agentsThere()).toContain(amelia.person);
+    // The next command that can read it takes the person out.
+    await projectGroupAdd(ctx(project), "design", "Design");
+    expect(await agentsThere()).not.toContain(amelia.person);
+    expect(await agentsThere()).not.toContain(amelia.agent);
+  });
+
   test("two noes in one run take both people out of the group document", async () => {
     await projectGroupJoin(ctx(project), backend, { level: "reader" });
     const kim = accounts.member.webId;

@@ -37,6 +37,7 @@ import {
   rewriteAcl,
   shellWord,
   takeOutOfGroup,
+  unknownMember,
   withOpen,
   writeGroupMember,
   type ConfirmedPerson,
@@ -308,8 +309,8 @@ export async function projectGroupMemberRemove(
   const group = groupById(state, id);
   const doc = groupDocument(group);
   if (!doc.members.includes(person))
-    throw new CommandError(
-      "project-member-unknown",
+    throw unknownMember(
+      state,
       `${printable(person)} is no member of the group ${id}.`,
     );
   const missing = [

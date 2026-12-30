@@ -660,6 +660,14 @@ writes the other ACLs again, which changes nothing.
   have: an addition writes the group document before the blocks; a
   removal writes the blocks before the group document, so that a stop
   leaves too few readers, never too many.
+- **Assumption** (proposed by an agent after the agent review; a
+  maintainer confirms it): a memory container whose ACL cannot be read
+  does not hold up `group member remove`, which writes the group
+  document all the same, names the container and exits 3. The next
+  command that can read that ACL takes the person out of its blocks
+  without a question ("The run of a Project Pod", step 3). Until then
+  the person may keep the group's access there, and running the removal
+  again is refused with `project-member-unknown`, which names the ACL.
 - **Confirmed** (Lukas, 2026-12-21; proposed by an agent): until it is
   decided how the owner tool recognises a group document of an
   organisation Pod (#289, point 16), `join`, `level` and `leave` with

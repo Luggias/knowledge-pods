@@ -619,7 +619,7 @@ const leftoverOwner = (state: ProjectState, person: string): boolean =>
 
 // Unknown as far as could be read: what could not be is named, so that
 // a removal run again is not taken for complete.
-const unknownMember = (
+export const unknownMember = (
   state: ProjectState,
   text: string,
   unclear: string[] = [],
@@ -884,7 +884,7 @@ export async function takeOutOfGroup(
         `the group ${group.id} in ${a.resource} (${result.reason})`,
       );
   }
-  // The document only once no block names them any more.
+  // The document only once no block that could be read names them.
   if (notInEffect.length > 0) return notInEffect;
   // Read again: an earlier write of this run may have changed it.
   const fresh = await readGroupAt(ctx.fetch, group.doc, group.id);
