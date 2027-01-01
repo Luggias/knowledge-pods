@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { signedIn } from "../../../test/signed-in.js";
 import type { Checker } from "./check.js";
 import type { Classifier } from "./classification.js";
-import type { Answer, Question } from "./question.js";
+import { confirm, type Answer, type Question } from "./question.js";
 import { remember, type RememberContext } from "./remember.js";
 
 const base = inject("solidServerUrl");
@@ -149,12 +149,11 @@ describe("the confirmation question, what it asks", () => {
     expect(result.asked).toBe(true);
     expect(asked).toHaveLength(1);
     const [question] = asked;
-    expect(question?.message).toMatch(
-      /^Your agent wants to store 1 item\(s\) that others could read, or that would become a rule\. Choose for each\. Whatever you keep private or leave unanswered waits; you decide it for good in the owner tool\./,
-    );
     // A topic on the list without an entry (specification 1.4,
     // "Readers in the question").
-    expect(question?.message).toContain("work: shared, readers not known");
+    expect(question?.message).toBe(
+      "Share this note?\nReaders of work: shared, readers not known\nIf you keep it private or don't answer, it waits in the app.",
+    );
     expect(question?.requestedSchema).toEqual({
       type: "object",
       properties: {
@@ -174,8 +173,8 @@ describe("the confirmation question, what it asks", () => {
     ok(await remember(context(kp, answering(rule), ask), rule.content));
 
     const [question] = asked;
-    expect(question?.message).toContain(
-      "work: no readers on the list of shared topics; becomes a rule for your agents",
+    expect(question?.message).toMatch(
+      /^Add this rule for your agents\?\nReaders of work: no readers on the list of shared topics; becomes a rule for your agents\n/,
     );
     expect(question?.requestedSchema.properties.item1?.enum).toEqual([
       "adopt as rule",
@@ -183,13 +182,180 @@ describe("the confirmation question, what it asks", () => {
     ]);
   });
 
-  it("cuts the title of an item to 200 characters", async () => {
+  it("names a rule as a rule in a topic with readers too (#308)", async () => {
     const kp = await setUp(shared("work"));
-    const long = { ...fact, content: `${"word ".repeat(60)}end.` };
     const { asked, ask } = person(() => ({ action: "decline" }));
-    ok(await remember(context(kp, answering(long), ask), long.content));
+    ok(
+      await remember(
+        context(kp, answering(rule, fact), ask),
+        `${rule.content} ${fact.content}`,
+      ),
+    );
 
-    expect(asked[0]?.requestedSchema.properties.item1?.title).toHaveLength(200);
+    const line =
+      "work: shared, readers not known; becomes a rule for your agents";
+    expect(asked[0]?.message.split("\n")).toEqual([
+      "Share these 2 notes?",
+      `item1: ${line}`,
+      "item2: work: shared, readers not known",
+      "What you keep private or don't answer waits in the app.",
+    ]);
+    // Said first where a client may cut the end of the line.
+    expect(asked[0]?.requestedSchema.properties).toMatchObject({
+      item1: {
+        enum: ["release", "keep private"],
+        description: "A rule for your agents. work: shared, readers not known",
+      },
+      item2: { description: "work: shared, readers not known" },
+    });
+    const alone = person(() => ({ action: "decline" }));
+    ok(await remember(context(kp, answering(rule), alone.ask), rule.content));
+    expect(alone.asked[0]?.message.split("\n").slice(0, 2)).toEqual([
+      "Share this rule?",
+      `Readers of ${line}`,
+    ]);
+  });
+
+  it("repeats the readers of a single item when their line may be cut", async () => {
+    const kp = await setUp(shared("work"));
+    const readers =
+      'work: "Bachelor project", "Climbing club", "Family" and 4 people';
+    for (const [line, repeated] of [
+      [readers.slice(0, 74 - "Readers of ".length), false],
+      [readers.padEnd(75 - "Readers of ".length, "x"), true],
+    ] as const) {
+      const { asked, ask } = person(() => ({ action: "decline" }));
+      await confirm(
+        {
+          fetch: session.fetch,
+          appFolder: kp,
+          isShared: () => true,
+          readers: () => line,
+          missing: () => Promise.resolve(false),
+        },
+        [
+          {
+            ...fact,
+            memoryType: "semantic",
+            identifier: "urn:uuid:1",
+            body: "",
+          },
+        ],
+        { ask },
+      );
+      expect(asked[0]?.message).toContain(`Readers of ${line}`);
+      expect(asked[0]?.requestedSchema.properties.item1?.description).toBe(
+        repeated ? line : undefined,
+      );
+    }
+  });
+
+  it("asks to decide when a rule without readers is among several", async () => {
+    const kp = await setUp(shared("work"));
+    const { asked, ask } = person(() => ({ action: "decline" }));
+    const other = { ...rule, topic: "health" };
+    ok(
+      await remember(
+        context(kp, answering(fact, other), ask),
+        `${fact.content} ${other.content}`,
+      ),
+    );
+    expect(asked[0]?.message.split("\n")[0]).toBe("Decide on these 2 notes:");
+  });
+
+  it("shows a fact the title may cut below it, and says where to read it, only then (#308)", async () => {
+    const kp = await setUp(shared("work"));
+    const question = async (contents: string[], showsWhole?: boolean) => {
+      const waiting: string[] = [];
+      const { asked, ask } = person(async () => {
+        waiting.push(...(await items(kp, "private")).map((i) => i.content));
+        return { action: "decline" };
+      });
+      const facts = contents.map((content) => ({ ...fact, content }));
+      const given = context(kp, answering(...facts), ask);
+      ok(
+        await remember(
+          { ...given, asking: { ask, showsWhole } },
+          contents.join(" "),
+        ),
+      );
+      // Where the hint points to, the whole note lies already.
+      for (const content of contents) expect(waiting).toContain(content);
+      return {
+        lines: asked[0]?.message.split("\n") ?? [],
+        properties: asked[0]?.requestedSchema.properties ?? {},
+      };
+    };
+    const one = [
+      "Share this note?",
+      "Readers of work: shared, readers not known",
+      "If you keep it private or don't answer, it waits in the app.",
+    ];
+    const hint = "If the note is cut off, read it in the app under Review.";
+
+    // What a title shows whole needs none.
+    const short = await question(["a".repeat(45)]);
+    expect(short.lines).toEqual(one);
+    expect(short.properties.item1).not.toHaveProperty("description");
+    const same = (text: string) => [text, text] as const;
+    for (const [content, below] of [
+      same("b".repeat(46)),
+      same("食".repeat(23)),
+      same("x".repeat(1980)),
+      ["x".repeat(1981), `${"x".repeat(1979)}…`],
+      // Not cut in the middle of a character.
+      [`${"x".repeat(1978)}😀${"x".repeat(9)}`, `${"x".repeat(1978)}…`],
+      // No line of a note passes for one of the question.
+      [
+        "Dinner was good.\nReaders of work",
+        "> Dinner was good.\n> Readers of work",
+      ],
+      ["Dinner was good.\u2028A secret.", "> Dinner was good.\n> A secret."],
+      // A tab can be as wide as a word.
+      same(`Dinner.${"\t".repeat(9)}Eva is ill.`),
+      [
+        `Dinner.${"\u2800".repeat(9)}Eva is ill.`,
+        `Dinner.${"\ufffd".repeat(9)}Eva is ill.`,
+      ],
+      ["Dinner.\u200bEva is ill.", "Dinner.\ufffdEva is ill."],
+      ["Dinner.\ud800Eva is ill.", "Dinner.\ufffdEva is ill."],
+    ] as const) {
+      const { lines, properties } = await question([content]);
+      expect(lines).toEqual([...one, hint]);
+      expect(properties.item1).toEqual({
+        type: "string",
+        enum: ["release", "keep private"],
+        title: content,
+        description: below,
+      });
+      // Our app and `kp` show the title whole.
+      const whole = await question([content], true);
+      expect(whole.lines).toEqual(one);
+      expect(whole.properties.item1).not.toHaveProperty("description");
+    }
+
+    // With several, it comes before the lines a client may leave out.
+    const several = await question([
+      "Short.",
+      `A secret.\nhealth: no readers\n${"c".repeat(46)}`,
+    ]);
+    const readers = "work: shared, readers not known";
+    const many = "If a note is cut off, read it in the app under Review.";
+    expect(several.lines).toEqual([
+      "Share these 2 notes?",
+      many,
+      `item1: ${readers}`,
+      `item2: ${readers}`,
+      "What you keep private or don't answer waits in the app.",
+    ]);
+    expect(several.properties.item1?.description).toBe(readers);
+    // No line of a note passes for one about readers.
+    expect(several.properties.item2?.description).toBe(
+      `${readers}\n> A secret.\n> health: no readers\n> ${"c".repeat(46)}`,
+    );
+    // A line is cut at the width of the terminal, here 80 columns.
+    expect(hint.length).toBeLessThanOrEqual(74);
+    expect(many.length).toBeLessThanOrEqual(74);
   });
 
   it("asks nothing without elicitation, and the item waits", async () => {
@@ -627,7 +793,9 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
       );
 
       // The question named them, so their absence below means something.
-      expect(asked[0]?.message).toContain('item1: work: "Team" and 1 person');
+      expect(asked[0]?.message).toContain(
+        'Readers of work: "Team" and 1 person',
+      );
       const written = [
         ...(await items(kp, "private")),
         ...(await items(kp, "work")),
@@ -654,7 +822,7 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
     await remember(context(kp, answering(fact), ask), fact.content);
 
     expect(asked[0]?.message).toContain(
-      'item1: work: "Design", "Team" and 2 people',
+      'Readers of work: "Design", "Team" and 2 people',
     );
   });
 
@@ -668,7 +836,7 @@ describe("the readers stay in the question (ADR-0044, invariant 2)", () => {
     await remember(context(kp, answering(fact), ask), fact.content);
 
     expect(asked[0]?.message).toContain(
-      "item1: work: shared, readers not known",
+      "Readers of work: shared, readers not known",
     );
     expect(asked[0]?.message).not.toContain("Team");
   });

@@ -77,10 +77,14 @@ const classification = {
   model: "scripted-classifier",
 };
 const lisbon = "We fly to Lisbon in May.";
-const approvals = "A deploy needs two approvals.";
+// Long, and with an end that Markdown would not show, so that the
+// Review must show more than a few lines and the text as stored (#308).
+const approvals = `A deploy needs two approvals.${" One comes from the team that runs the service.".repeat(20)}\n\n[^1]: The other from the owner.\u{e0041}`;
+const approvalsShown = approvals.replace("\u{e0041}", "\ufffd");
 // A rule in a topic nobody reads: remember asks whether to adopt it
 // (task 3.4).
-const rule = "Always name the sources of a recipe.";
+// Long, since the chat must show the whole fact it asks about (#308).
+const rule = `Always name the sources of a recipe.${" A link is enough, a book needs its page.".repeat(60)}`;
 const doorKey = "The workshop key hangs behind the blue door.";
 const oven = "The oven in the kitchen runs ten degrees too hot.";
 const ladder = "The ladder is on loan until Friday.";
@@ -417,7 +421,17 @@ test("a message is remembered, shared after the review before the first reader, 
   await a.getByRole("button", { name: "Send" }).click();
   await poll(() => a.getByText("Noted for the review.").count()).toBe(1);
   await go(a, "Review");
-  const held = a.locator(".rcard", { hasText: approvals });
+  const held = a.locator(".rcard", { hasText: approvalsShown });
+  // Its whole text is on the page, none of it cut off or faded out.
+  expect(
+    await held
+      .locator(".rtext")
+      .evaluate(
+        (text) =>
+          text.scrollHeight <= text.clientHeight &&
+          getComputedStyle(text).maskImage === "none",
+      ),
+  ).toBe(true);
   await held.getByRole("combobox", { name: "Choose a topic" }).click();
   await a.getByRole("option", { name: markup.label }).click();
   await poll(() =>
@@ -513,11 +527,24 @@ test("the memory server's question appears in the chat, and the answer adopts th
   const card = page.getByRole("group", { name: "Question" });
   await poll(() => card.count()).toBe(1);
   const text = (await card.textContent()) ?? "";
-  expect(text).toContain("Your agent wants to store 1 item(s)");
+  expect(text).toContain("Add this rule for your agents?");
+  // Nothing is cut in the app, so it does not say where the rest is.
+  expect(text).not.toContain("cut off");
   expect(text).toContain(
     "hobbies: no readers on the list of shared topics; becomes a rule for your agents",
   );
   expect(text).toContain(rule);
+
+  // While the question is open, another window already shows the whole
+  // fact in the Review, named as a rule (#308).
+  const second = await browser.newPage();
+  await second.goto(owners.server.url);
+  await go(second, "Review");
+  const waiting = second.locator(".rcard", { hasText: rule });
+  await poll(() => waiting.count()).toBe(1);
+  expect(await waiting.getByText("A rule for your agents").count()).toBe(1);
+  await second.close();
+
   await card.getByRole("button", { name: "adopt as rule" }).click();
   await poll(() =>
     page.locator(".msg.theirs .bubble").last().textContent(),
@@ -561,7 +588,7 @@ test("a question the memory server gave up on is taken off the page (task 3.4)",
       body: [
         event("question", {
           id: "q1",
-          message: "Your agent wants to store 1 item(s) ...",
+          message: "Share this note?",
           schema: {
             type: "object",
             properties: {

@@ -942,7 +942,7 @@ describe("nowText", () => {
 describe("a question the memory server gives up on (task 3.4)", () => {
   const form = {
     mode: "form" as const,
-    message: "Your agent wants to store 1 item(s) ...",
+    message: "Share this note?",
     requestedSchema: {
       type: "object" as const,
       properties: {
@@ -1040,7 +1040,7 @@ describe("a question still open when its call ends (task 3.4)", () => {
     const held: { questions?: Questions } = {};
     const form = {
       mode: "form" as const,
-      message: "Your agent wants to store 1 item(s) ...",
+      message: "Share this note?",
       requestedSchema: {
         type: "object" as const,
         properties: { item1: { type: "string" as const, enum: ["release"] } },

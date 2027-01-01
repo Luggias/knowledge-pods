@@ -605,6 +605,8 @@ svg {
 .qlabel {
   color: var(--muted);
   font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .choices {
   display: flex;
@@ -1421,11 +1423,7 @@ svg {
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-}
-.rtext.clamp {
-  max-height: 6.4em;
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  white-space: pre-wrap;
 }
 .rmeta {
   display: flex;
@@ -1509,6 +1507,8 @@ svg {
   font-size: 13px;
 }
 .ralso li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding-left: 12px;
   border-left: 2px solid var(--edge);
 }

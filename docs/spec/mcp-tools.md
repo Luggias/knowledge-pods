@@ -825,31 +825,73 @@ proposed by an agent for task 3.4): such an item is left out of the
 question
 rather than asked and then kept waiting.
 
-- `message`: `"Your agent wants to store <n> item(s) that others could
-  read, or that would become a rule. Choose for each. Whatever you
-  keep private or leave unanswered waits; you decide it for good in
-  the owner tool."` (the last sentence: Lukas, 2026-12-19, so that
-  the owner tool asking again after a no comes as no surprise,
-  ADR-0058) followed by,
-  per item, its topic and who reads it, as the list of shared topics
+- `message`: a first line, one line per item, a last line and, when a
+  note may be cut, a hint. The first line is `Share this note?`, for a
+  procedural item `Share this rule?` and in a topic without readers `Add
+  this rule for your agents?`; for several items `Share these <n> notes?`, or `Decide on
+  these <n> notes:` when such a rule is among them. The last line is
+  `If you keep it private or don't answer, it waits in the app.`, for
+  several items `What you keep private or don't answer waits in the
+  app.` (Lukas, 2026-12-19: so that the owner tool asking again after a
+  no comes as no surprise, ADR-0058). The line of an item begins with
+  `Readers of `, with several items with its key (`item1: `), and holds
+  its topic and who reads it, as the list of shared topics
   names them: the reading groups by name and the number of individual
   people, for example `work: "Design", "Team" and 1 person` (ADR-0044; specification 1.2; the form: "Readers in the question", below); "shared, readers not known" if the
   topic is on the list but its entry is missing, invalid or names no
   group and no person, and for every item if the list of shared topics
   cannot be read; or, for a topic not on a list that was read, "no
-  readers on the list of shared topics",
-  which for a procedural item adds "becomes a rule for your agents"
-  (ADR-0029). The question never says that nobody reads, since the
-  memory server cannot know it (ADR-0044). These entries appear only
-  in this question, never in a tool result, an error or a log
+  readers on the list of shared topics". For every procedural item,
+  with readers or without, the line ends with "; becomes a rule for
+  your agents" (ADR-0029, #308). The question never says that nobody
+  reads, since the memory server cannot know it (ADR-0044). These
+  entries appear only in this question, never in a tool result, an error or a log
   (ADR-0044, invariant 2; "Readers in the question", below).
 
 - `requestedSchema`: one property per item, `item1`, `item2`, ...,
-  each `{ "type": "string", "enum": [...], "title": "<the fact, at most
-  200 characters>" }`, all required. The `enum` is `["release", "keep
-  private"]` for an item in a topic with readers, and `["adopt as
+  each `{ "type": "string", "enum": [...], "title": "<the fact, whole>"
+  }`, all required. With several items, or when the line of the only one takes
+  more than 74 columns, each also has a `description`,
+  its topic and who reads it as in `message`, for a procedural item
+  after `A rule for your agents. ` in place of the ending, since a client
+  may not show every line of `message`, nor all of a long one. The `enum` is
+  `["release", "keep private"]` for an item in a topic with readers, and `["adopt as
   rule", "keep private"]` for a procedural item in a topic without
   readers.
+- A note that may be cut: a fact that takes more than 45 columns (a
+  character from U+1100 on counted as two), or holds a line break, a
+  control character such as a tab, a format, unassigned, private use or
+  default ignorable character, half a surrogate pair, U+2800, U+1107F or
+  U+16FE4, which a client may write out before it cuts. Then
+  - `message` holds a hint: `If the note is cut off, read it in the app
+    under Review.` as its last line, for several items `If a note is cut
+    off, read it in the app under Review.` as its second line, where
+    Claude Code still shows it;
+  - the item's `description` holds the fact, after the readers where it
+    names them (above). It has `U+FFFD` in place of each of these
+    characters except a tab and a line break. After the readers, or when
+    the fact holds a line break, each line of the fact begins with `> `,
+    so that none passes for a line of the question. A `description` of more than 1980 characters is cut there
+    and ends with `…`.
+
+  Both are left out for a client that names itself
+  `knowledge-pods-app`: the app and the command line, which show every
+  `title` whole.
+- The item lies in `/memory/private/` before the question is sent, so
+  the owner finds it there while the question is open. The app and the
+  command line show the `title`, so always the whole fact.
+- Decided by Amelia, 2026-12-29, #308: the short text, and for a note
+  that may be cut the whole note below it and the hint; nothing of this
+  for a short one. Reason: Claude Code 2.1.357 (tested 2026-12-28 and
+  2026-12-29) cuts a title after about 50 characters, each line of
+  `message` at the width of the terminal, and `message` after four
+  lines. It shows 2000 characters of a description below the title, but
+  in its fullscreen view (`"tui": "fullscreen"`) only one line of it,
+  and the memory server cannot tell which view runs.
+  **Confirmed** (Amelia, 2026-12-29; chosen by an agent): the bounds of
+  45, 74 and 1980, the `…` and the `> `, the first line for several
+  items and for a rule, and the assumption, not tested, that another
+  client shows no less than this one does.
 
 | Answer | Effect |
 |---|---|
@@ -1000,8 +1042,8 @@ Invariant 2 of ADR-0044, as the memory server keeps it:
 
 - The entries are read from the list of shared topics for each
   `remember` and `promote` call that sends the question, used only to
-  build `message` of that elicitation request, and kept nowhere after
-  the call.
+  build `message` and the descriptions of that elicitation request,
+  and kept nowhere after the call.
 - They never enter `structuredContent`, the text rendering of a
   result, `facts[]`, `warnings`, an error message or its fields, a
   log line or a debug output, nor anything written to a Pod. The
@@ -1551,7 +1593,7 @@ recall(query: "how do we merge", topics: ["work"])
   server reports what ADR-0024 and ADR-0039 ask it to report, in a
   `warnings` array of every result.
 - **Confirmed** (Lukas and Amelia, 2026-11-23): the length bounds (8000 characters for `content`,
-  1000 for `query`, 200 for a title in the question).
+  1000 for `query`, 200 for a title in the question, a bound #308 took away).
 - **Assumption:** the wording of the descriptions and the question.
   To confirm by Lukas in the elicitation check (task 2.3, #26).
 - **Confirmed by Lukas** (2026-11-25, each with its alternatives laid

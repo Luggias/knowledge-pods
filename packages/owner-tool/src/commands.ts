@@ -82,6 +82,7 @@ import {
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  shownItem,
   type ReviewQuestions,
   type SecondLook,
   type ShareStop,
@@ -2026,8 +2027,7 @@ export async function askSecondLook(
     [
       `${count} released ${known ? "while" : "before"} the review named ${readers}:`,
       ...items.map(
-        (i) =>
-          `  ${i.identifier}  [${i.sensitivity}]  ${printable(i.content).slice(0, 80)}`,
+        (i) => `  ${i.identifier}  [${i.sensitivity}]  ${shownItem(i)}`,
       ),
       ...(recheck === undefined
         ? ["They stay released; kp item keep-private <id> declines one."]
