@@ -196,6 +196,26 @@ Each view reads only through the interface; the page keeps nothing
 beyond the open window apart from which shared memories the person has
 seen (below).
 
+A view does not show "not read" as "none". Until the first reads have
+answered it stays empty. If its read fails, it says in place of its
+content "Your Pod could not be read" (Pod, Review and Agents), "What
+others share with you could not be read" (Shared with me) or "Your
+contacts could not be read" (People), with the message of the error and
+"Try again", which reads everything again (wording: Amelia, 2026-12-28).
+A part of a view that needs another read says the same line in its
+place: who reads from the person and what they share (People), what
+others share (Agents, with a dash for the number), whom to share a topic
+with and a reader whose sharing cannot be stopped there meanwhile (Pod),
+and the topics under "Always ask" (Privacy). Agents also says how many
+Pods of others cannot be reached, or that none can.
+A later read that fails keeps what was read before; a notification says
+why (the first reason, if several reads fail at once), and the view does
+not mark that it may be out of date. Two reads a view makes itself have
+no such line, only the empty view: `privacy.md` (Privacy), whose
+notification says why, and the list of agents (Agents) while the profile
+names no default agent or was not read (this paragraph confirmed by
+Amelia, 2026-12-29).
+
 - **Chat.** The conversation, the tool calls as chips (what was
   remembered and where, what was held back, which memories `recall`
   returned and from whom), and a question of the memory server as a
@@ -427,9 +447,9 @@ not (Lukas, 2026-12-06).
   card in place, with its answers as buttons.
 - **Activity** shows in the orb alone, which turns faster while a tool
   runs; no sentence says what the agents do.
-- **Empty views** show their title, one icon, one line ("No one yet",
-  "All caught up") and at most the one action that fills them ("Add a
-  person").
+- **Empty views** (read, with nothing in them) show their title, one
+  icon, one line ("No one yet", "All caught up") and at most the one
+  action that fills them ("Add a person").
 - **Dropdowns.** One dropdown on every view (ADR-0067): the chosen
   value with a chevron; the list in the glass of the popovers, the
   chosen entry with a check, and at its foot the keys (up and down

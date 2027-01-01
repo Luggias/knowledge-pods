@@ -261,6 +261,11 @@ async function go(page: Page, view: string): Promise<void> {
   );
 }
 
+// What a view says when there is nothing in it, which a view that was
+// not read must not say.
+const emptyWords =
+  /\b0 (topics|memories)|No one yet|Nothing shared with you yet|All caught up|memories written|No one shares/;
+
 // Nothing of the markup became an element on the page as it is.
 async function noElements(page: Page): Promise<void> {
   expect(await page.locator("img[src='x']").count()).toBe(0);
@@ -1106,9 +1111,8 @@ test("when the Solid server cannot be reached, the page says so, for a command a
 
     stopped = true;
     await stopServer();
-    // That something failed and what; the wording of specification 1.5 for
-    // a server that does not answer is still open (#309).
-    const down = /cannot be read/;
+    // The words of specification 1.5, "Errors".
+    const down = /The Solid server did not answer\. Try again later\./;
     await page.getByRole("button", { name: "New topic" }).click();
     const name = page.getByLabel("Name of the new topic");
     await name.fill("Attic finds");
@@ -1122,8 +1126,134 @@ test("when the Solid server cannot be reached, the page says so, for a command a
     await poll(() => notes.allTextContents()).toEqual([
       expect.stringMatching(down),
     ]);
+    // Also with the notification closed, no view looks as if everything
+    // were gone (#310).
+    await notes.getByRole("button", { name: "Close" }).click();
+    expect(await notes.count()).toBe(0);
+    for (const [view, title] of [
+      ["Pod", "Your Pod could not be read"],
+      ["Review", "Your Pod could not be read"],
+      ["Shared with me", "What others share with you could not be read"],
+      ["People", "Your contacts could not be read"],
+      ["Agents", "Your Pod could not be read"],
+    ] as const) {
+      await go(page, view);
+      const body = page.locator(".main");
+      expect(await body.innerText()).not.toMatch(emptyWords);
+      expect(await body.innerText()).toContain(title);
+      expect(
+        await body.getByRole("button", { name: "Try again" }).isEnabled(),
+      ).toBe(true);
+    }
+    // The reason, and an attempt that fails again leaves the view as it is.
+    await go(page, "People");
+    await poll(() => page.locator(".main").innerText()).toMatch(down);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await poll(() => notes.allTextContents()).toEqual([
+      expect.stringMatching(down),
+    ]);
+    expect(await page.locator(".main").innerText()).toContain(
+      "Your contacts could not be read",
+    );
     await page.close();
   } finally {
     if (!stopped) await stopServer();
   }
+});
+
+test("a view says nothing before its read answers, why it failed, and shows what is there after Try again", async () => {
+  const owners = await app(owner, []);
+  running.push(owners);
+  await knows(owners, reader, "jonas");
+  const page = await browser.newPage();
+  // The read of the Pod waits, then fails, then reaches the app.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reason = "The sharing record is not valid.";
+  await page.route("**/api/pod", async (route) => {
+    await held;
+    await route.fulfill({
+      status: 500,
+      json: { error: { code: "record-invalid", message: reason } },
+    });
+  });
+  await page.goto(owners.server.url);
+  const body = page.locator(".main");
+  for (const view of ["Pod", "Review", "Shared with me", "People", "Agents"]) {
+    await go(page, view);
+    expect(await body.innerText()).not.toMatch(emptyWords);
+  }
+  release();
+
+  await go(page, "Pod");
+  await poll(() => body.innerText()).toContain("Your Pod could not be read");
+  expect(await body.innerText()).toContain(reason);
+  // The contacts were read, so they show; who reads what is not known.
+  await go(page, "People");
+  await poll(() => body.innerText()).toContain("Reads from you");
+  const reads = page.locator(".pblock", {
+    has: page.getByRole("heading", { name: "Reads from you" }),
+  });
+  expect(await reads.textContent()).toContain("Your Pod could not be read");
+  expect(await reads.textContent()).not.toContain("Nothing yet");
+  await go(page, "Privacy");
+  const always = page.locator(".pcard", {
+    has: page.getByRole("heading", { name: "Always ask" }),
+  });
+  await poll(() => always.textContent()).toContain(
+    "Your Pod could not be read",
+  );
+  expect(await always.textContent()).not.toContain("0 of 0");
+
+  await go(page, "Pod");
+  await page.unroute("**/api/pod");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await poll(() => page.locator(".trow").count()).toBeGreaterThan(0);
+  // A later read that fails keeps what was read. The first failure's
+  // notification is closed, so that the next one is this read's.
+  const notes = page.getByRole("alert");
+  await notes.getByRole("button", { name: "Close" }).click();
+  await poll(() => notes.count()).toBe(0);
+  await page.route("**/api/pod", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { code: "record-invalid", message: reason } },
+    }),
+  );
+  await page.getByRole("button", { name: "New topic" }).click();
+  const name = page.getByLabel("Name of the new topic");
+  await name.fill("Kept in sight");
+  await name.press("Enter");
+  await poll(() => notes.allTextContents()).toEqual([
+    expect.stringContaining(reason),
+  ]);
+  expect(await page.locator(".trow").count()).toBeGreaterThan(0);
+
+  // The Pod was read, the contacts were not: whom to share with is not
+  // known, which is not "everyone reads it already".
+  await page.unroute("**/api/pod");
+  await page.route("**/api/command", async (route) => {
+    const { command: words } = route.request().postDataJSON() as {
+      command: string[];
+    };
+    if (words.join(" ") !== "contact list") return route.fallback();
+    return route.fulfill({
+      status: 500,
+      json: { error: { code: "address-book-invalid", message: reason } },
+    });
+  });
+  await page.reload();
+  await go(page, "Pod");
+  await page.locator(".trow", { hasText: "Kept in sight" }).click();
+  await page
+    .getByRole("button", { name: "Share Kept in sight", exact: true })
+    .click();
+  await poll(() => page.locator(".pop").innerText()).toContain(
+    "Your contacts could not be read",
+  );
+  expect(await page.locator(".pop").innerText()).not.toContain("Everyone");
+  await command(owners, "topic remove", { id: "kept-in-sight" });
+  await page.close();
 });

@@ -27,7 +27,7 @@ import {
   notAWebId,
   ownPodOf,
   readContactProfile,
-  refusalCode,
+  refusal,
   shareAddCommand,
   sharedWithMe,
   shareList,
@@ -547,10 +547,8 @@ export function interfaceRoutes(c: InterfaceContext): Record<string, Route> {
           "The source list is not in the form of specification 1.2.",
         );
       if (shared.status === "unreadable")
-        return errorAnswer(
-          500,
-          refusalCode(shared.reason),
-          "The source list cannot be read.",
+        return failure(
+          refusal(shared.reason, "The source list cannot be read."),
         );
       return { status: 200, body: { pods: shared.pods } };
     },
