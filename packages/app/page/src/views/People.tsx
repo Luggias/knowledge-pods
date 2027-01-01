@@ -15,6 +15,7 @@ import { Sheet } from "../sheet.tsx";
 import { useApp } from "../state.tsx";
 import { Avatar, CopyButton, Icon } from "../ui.tsx";
 import { plural } from "../when.ts";
+import { notRead } from "./WhenRead.tsx";
 
 interface Shown {
   name: string | null;
@@ -436,7 +437,9 @@ function Detail({ c }: { c: Contact }) {
             </p>
           </Info>
         </h3>
-        {reads.length === 0 ? (
+        {app.reads.pod !== "read" ? (
+          <p className="pnone err">{notRead.pod}.</p>
+        ) : reads.length === 0 ? (
           <p className="pnone">Nothing yet.</p>
         ) : (
           <ul className="plines">
@@ -472,6 +475,8 @@ function Detail({ c }: { c: Contact }) {
         </h3>
         {c.pod === null ? (
           <p className="pnone">You chose not to read what {who} shares.</p>
+        ) : app.reads.shared !== "read" ? (
+          <p className="pnone err">{notRead.shared}.</p>
         ) : theirs?.status === "unreachable" ? (
           <p className="pnone err">Their Pod cannot be reached right now.</p>
         ) : sharedItems.length === 0 ? (

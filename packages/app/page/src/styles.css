@@ -3239,6 +3239,10 @@ kbd {
 .caught .btn {
   margin-top: 4px;
 }
+.caught .sub {
+  max-width: 420px;
+  text-align: center;
+}
 
 /* Adding a person. */
 .addp {

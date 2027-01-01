@@ -22,6 +22,7 @@ import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
 import { useApp, useMoveItem, useSaveEdit } from "../state.tsx";
 import { Avatar, Icon } from "../ui.tsx";
+import { notRead } from "./WhenRead.tsx";
 
 // CodeMirror loads when a memory is first edited, not with the page.
 const MarkdownEditor = lazy(() => import("../editor.tsx"));
@@ -170,7 +171,9 @@ function SharePanel({ topic, close }: { topic: Topic; close: () => void }) {
   return (
     <>
       <h3>Share {topic.label}</h3>
-      {candidates.length === 0 ? (
+      {app.reads.contacts !== "read" ? (
+        <p className="pnone err">{notRead.contacts}.</p>
+      ) : candidates.length === 0 ? (
         <p className="quiet">Everyone in your address book reads it.</p>
       ) : (
         <div className="plist" role="listbox" aria-label="Contacts">
@@ -261,6 +264,9 @@ function Reader({ topic, person }: { topic: Topic; person: string }) {
             <b>{name}</b>
           </div>
           <p className="quiet">Reads {topic.label}.</p>
+          {app.reads.contacts !== "read" && (
+            <p className="pnone err">{notRead.contacts}.</p>
+          )}
           {contact && (
             <div className="acts">
               <button
