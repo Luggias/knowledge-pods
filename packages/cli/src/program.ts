@@ -6,6 +6,7 @@
 // --json, standard output holds one JSON object and nothing else,
 // except for --help (specification 1.5).
 import { Command, CommanderError } from "commander";
+import { addProjectCommands } from "./project-cli.js";
 import {
   connectMemoryServer,
   memoryServerTransport,
@@ -2550,6 +2551,18 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
         asOwner(deps, (ctx) => syncCommand(ctx, groupQuestions(deps))),
       ),
     );
+  addProjectCommands(program, {
+    ask: deps.ask,
+    out: deps.out,
+    err: deps.err,
+    fetch: deps.fetch,
+    person: () => startValue(readStartValues(deps), "webid"),
+    pod: () => podRoot(startValue(readStartValues(deps), "pod")),
+    interactive: deps.interactive,
+    signedIn: (run) =>
+      asOwner(deps, (ctx) => run({ fetch: ctx.fetch, webId: ctx.owner })),
+    action,
+  });
   const item = program
     .command("item")
     .description(

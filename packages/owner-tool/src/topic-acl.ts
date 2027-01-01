@@ -236,10 +236,12 @@ export async function topicAcl(
   });
 }
 
-// The quads of a Turtle document as a set of lines, to compare what was
-// written with what the server returns, whatever its serialisation;
-// null for a body that is no Turtle.
-function canonical(turtle: string, base: string): string | null {
+/**
+ * The quads of a Turtle document as a set of lines, to compare what was
+ * written with what the server returns, whatever its serialisation;
+ * null for a body that is no Turtle.
+ */
+export function canonical(turtle: string, base: string): string | null {
   let parsed: Quad[];
   try {
     parsed = new Parser({ baseIRI: base }).parse(turtle);

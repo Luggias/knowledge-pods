@@ -254,7 +254,19 @@ export async function readGroup(
   id: string,
 ): Promise<GroupRead> {
   if (!isTopicIdentifier(id)) throw new TypeError("not a group identifier");
-  const url = groupUrl(kp, id);
+  return readGroupAt(fetchFn, groupUrl(kp, id), id);
+}
+
+/**
+ * Reads a group document at its address: an owner's own group, or a
+ * shared group of a Project Pod (`<kp>groups/<group>.ttl`, specification
+ * "Shared group documents"), which has the same form.
+ */
+export async function readGroupAt(
+  fetchFn: typeof fetch,
+  url: string,
+  id: string,
+): Promise<GroupRead> {
   const got = await read(fetchFn, url, { accept: turtleType });
   if (got.status === "not-found") return { status: "none" };
   if (got.status !== "ok") return got;
@@ -393,6 +405,16 @@ export async function writeGroup(
   group: GroupDocument,
   basedOn: "none" | { etag: string },
 ): Promise<DocumentWrite> {
+  return writeGroupAt(fetchFn, groupUrl(kp, group.id), group, basedOn);
+}
+
+/** Writes a group document at its address, as `writeGroup` does. */
+export async function writeGroupAt(
+  fetchFn: typeof fetch,
+  url: string,
+  group: GroupDocument,
+  basedOn: "none" | { etag: string },
+): Promise<DocumentWrite> {
   if (!isTopicIdentifier(group.id) || !isGroupName(group.name))
     throw new TypeError("a group has an identifier and a stored name");
   group.members.forEach((m) => webId(m));
@@ -403,7 +425,6 @@ export async function writeGroup(
       person in group.actsFor
     )
       throw new TypeError("an agent acts for a member that is a person");
-  const url = groupUrl(kp, group.id);
   const body = await serialise(groupQuads(url, group), url);
   if (basedOn !== "none") {
     // Community Solid Server 7.3.0 creates a missing resource whatever
@@ -441,7 +462,15 @@ export async function deleteGroup(
   id: string,
   etag: string,
 ): Promise<DocumentWrite> {
-  const url = groupUrl(kp, id);
+  return deleteGroupAt(fetchFn, groupUrl(kp, id), etag);
+}
+
+/** Deletes a group document at its address, as `deleteGroup` does. */
+export async function deleteGroupAt(
+  fetchFn: typeof fetch,
+  url: string,
+  etag: string,
+): Promise<DocumentWrite> {
   const gone = await remove(fetchFn, url, { ifMatch: etag });
   if (gone.status !== "deleted" && gone.status !== "not-found")
     return gone.status === "changed-elsewhere"
