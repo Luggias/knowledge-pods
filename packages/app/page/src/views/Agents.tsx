@@ -10,6 +10,7 @@ import { Field } from "../profile.tsx";
 import { useApp } from "../state.tsx";
 import { Icon, Orb } from "../ui.tsx";
 import { plural, relativeDay } from "../when.ts";
+import { notRead } from "./WhenRead.tsx";
 
 interface Agent {
   name: string;
@@ -221,6 +222,9 @@ export function Agents() {
     null,
   );
   const readsFrom = app.shared.filter((p) => p.status === "ok").length;
+  const away = app.shared.filter((p) => p.status === "unreachable").length;
+  // Not read, or not one of their Pods answered: no number to show.
+  const known = app.reads.shared === "read" && (readsFrom > 0 || away === 0);
   const ready = agent.credentialsValid;
 
   return (
@@ -279,7 +283,7 @@ export function Agents() {
           <span>waiting for you</span>
         </button>
         <div>
-          <b>{String(readsFrom)}</b>
+          <b>{known ? String(readsFrom) : "–"}</b>
           <span>
             {readsFrom === 1 ? "person shares" : "people share"} with it
           </span>
@@ -317,9 +321,13 @@ export function Agents() {
             <span className="tl">
               <b>Reads what others share with you</b>
               <span className="sub">
-                {readsFrom === 0
-                  ? "No one shares with you yet"
-                  : `From ${plural(readsFrom, "person", "people")}, as they allow`}
+                {app.reads.shared !== "read"
+                  ? `${notRead.shared}.`
+                  : !known
+                    ? "Their Pods cannot be reached right now."
+                    : readsFrom === 0
+                      ? "No one shares with you yet"
+                      : `From ${plural(readsFrom, "person", "people")}, as they allow${away === 0 ? "" : `. ${plural(away, "Pod", "Pods")} cannot be reached right now.`}`}
               </span>
             </span>
           </li>

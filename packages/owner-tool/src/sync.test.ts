@@ -17,12 +17,14 @@ import { enterAgent } from "./agent.js";
 import {
   contactAdd,
   contactProfile,
+  contactRemoveCommand,
   contactRemoveOldAgent,
+  privacyThresholdCommand,
   shareAddCommand,
   type OwnerCommandContext,
 } from "./commands.js";
 import { addContact, readAddressBook } from "./contacts.js";
-import { syncCommand } from "./group-commands.js";
+import { groupMemberAddCommand, syncCommand } from "./group-commands.js";
 import {
   aclOf,
   addGroup,
@@ -844,6 +846,133 @@ test("kp contact add --confirm-default-agent for a contact with nothing unfinish
       undefined,
     ),
   ).toMatchObject({ result: { status: "exists" } });
+});
+
+test("kp contact add that cannot read the source list says that the server did not answer and that the contact is in the address book", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  const listAway = stoppingAt(sessions.owner.fetch, (_, url) =>
+    url.includes("sources"),
+  );
+  await expect(
+    addDana(kp, dana, { confirm: true }, listAway),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message:
+      "The Solid server did not answer. Try again later. dana is in the address book.",
+  });
+});
+
+test("kp share add whose server goes away after the ACL is written says where it stopped", async () => {
+  const kp = await appFolder();
+  const dana = await danaReadsFood(kp, false);
+  expect(
+    await addTopic(sessions.owner.fetch, { kp, topic: "drinks", label: null }),
+  ).toMatchObject({ status: "added" });
+  // The ACL is written and read back; the grant directory after it gets
+  // no answer any more.
+  let written = false;
+  const away = stoppingAt(sessions.owner.fetch, (method, url) => {
+    if (method === "PUT" && url.includes("memory/drinks/.acl")) written = true;
+    return written && url.includes("/grants/");
+  });
+  const failed: unknown = await shareAddCommand(
+    { fetch: away, owner, kp, report: () => undefined },
+    "drinks",
+    { contact: "dana", everyRole: true },
+  ).catch((error: unknown) => error);
+  expect(await aclAgents(kp, "drinks")).toContain(dana.person);
+  expect(failed).toMatchObject({
+    code: "server-unreachable",
+    message:
+      "The Solid server did not answer. Try again later. Stopped at grant-directory.",
+  });
+});
+
+test("a write whose answer is lost says that it may have been done", async () => {
+  const kp = await appFolder();
+  const reader = await danaReadsFood(kp, false);
+  const lost = (part: string): OwnerCommandContext => ({
+    fetch: stoppingAt(
+      sessions.owner.fetch,
+      (method, url) => method === "PUT" && url.includes(part),
+    ),
+    owner,
+    kp,
+    report: () => undefined,
+  });
+  const words = "The Solid server did not answer. Try again later.";
+  await expect(
+    privacyThresholdCommand(lost("privacy.md"), "0.5"),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} privacy.md may have been written; run kp privacy show to see.`,
+  });
+  const shown = await contactProfile(
+    globalThis.fetch,
+    reader.person,
+    reader.agent,
+  );
+  await expect(
+    contactAdd(
+      lost("sources.ttl"),
+      shown,
+      { pod: await newPod(), publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} dana is in the address book. The source list may have been written; run kp contact list to see.`,
+  });
+
+  await unshare(sessions.owner.fetch, kp, reader);
+  await expect(
+    contactRemoveCommand(lost("contacts.ttl"), "dana"),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} dana may still be in the address book; run kp contact remove again.`,
+  });
+  // Someone else, not in the address book yet.
+  const other = dana();
+  const erin = await contactProfile(
+    globalThis.fetch,
+    other.person,
+    other.agent,
+  );
+  await expect(
+    contactAdd(
+      lost("contacts.ttl"),
+      erin,
+      { handle: "erin", publicFetch: globalThis.fetch },
+      undefined,
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: `${words} erin may not have been added; run kp contact add again.`,
+  });
+});
+
+test("a group whose document gets no answer is not called invalid", async () => {
+  const kp = await appFolder();
+  await danaReadsFood(kp, false);
+  await expect(
+    groupMemberAddCommand(
+      {
+        fetch: stoppingAt(sessions.owner.fetch, (_, url) =>
+          url.endsWith("/team.ttl"),
+        ),
+        owner,
+        kp,
+        report: () => undefined,
+      },
+      "team",
+      "dana",
+      { everyRole: true },
+    ),
+  ).rejects.toMatchObject({
+    code: "server-unreachable",
+    message: "The Solid server did not answer. Try again later.",
+  });
 });
 
 test("kp share add refuses a contact whose agent document does not name them as a profile that cannot be read", async () => {

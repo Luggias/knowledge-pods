@@ -1760,7 +1760,7 @@ describe("promote, the confirmation question (task 3.4)", () => {
 
     expect(asked).toHaveLength(1);
     expect(asked[0]?.message).toContain(
-      "item1: product: shared, readers not known",
+      "Readers of product: shared, readers not known",
     );
     expect(result).toEqual({
       status: "ok",
@@ -1807,7 +1807,9 @@ describe("promote, the confirmation question (task 3.4)", () => {
       { item: id, target: "product" },
     );
 
-    expect(asked[0]?.message).toContain('item1: product: "Team" and 1 person');
+    expect(asked[0]?.message).toContain(
+      'Readers of product: "Team" and 1 person',
+    );
     expect(JSON.stringify(result)).not.toContain("Team");
     expect(JSON.stringify(result)).not.toMatch(/1 person/);
     const moved = await read(
@@ -1815,6 +1817,25 @@ describe("promote, the confirmation question (task 3.4)", () => {
       `${kp}memory/product/${id.slice(9)}.jsonld`,
     );
     expect(moved.status === "ok" ? moved.body : "").not.toContain("Team");
+  });
+
+  it("names a rule moved into a topic with readers as a rule in the question (#308)", async () => {
+    const kp = await setUp({ sharedTopics: shared("product") });
+    const id = await store(kp, "private", {
+      memoryType: "procedural",
+      confirmation: "waiting",
+    });
+    const asked: Question[] = [];
+    await promote(context(kp, asking({ action: "decline" }, asked)), {
+      item: id,
+      target: "product",
+    });
+
+    const line =
+      "product: shared, readers not known; becomes a rule for your agents";
+    expect(asked[0]?.message).toContain(`Readers of ${line}`);
+    const item = asked[0]?.requestedSchema.properties.item1;
+    expect(item?.enum).toEqual(["release", "keep private"]);
   });
 
   it("asks about a rule moved into a topic without readers and adopts it", async () => {

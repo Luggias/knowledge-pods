@@ -17,6 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { shownText } from "../../../src/shown-text.ts";
 import { topicChoices } from "../../../src/topic-choices.ts";
 import { identifierOf } from "../../../src/topic-name.ts";
 import {
@@ -30,7 +31,6 @@ import {
 } from "../../../src/topic-row.ts";
 import type { Item, Pod, Topic } from "../api.ts";
 import { useDialog } from "../dialog.tsx";
-import { Markdown } from "../markdown.tsx";
 import { Select } from "../select.tsx";
 import {
   useApp,
@@ -119,6 +119,14 @@ function Reasons({ item, topic }: { item: Item; topic: string }) {
   });
   return (
     <>
+      {item.memoryType === "procedural" && (
+        <span
+          className="why rule"
+          title="Once included, your agents follow it as a rule."
+        >
+          {Icon.book}A rule for your agents
+        </span>
+      )}
       {chips.map((c) => (
         <span className={`why ${c.rule}`} key={c.rule} title={c.title}>
           {c.icon}
@@ -186,9 +194,7 @@ function Card({
   const app = useApp();
   const moveItem = useMoveItem();
   const ask = useDialog();
-  const [open, setOpen] = useState(false);
   const self = useRef<HTMLLIElement>(null);
-  const long = item.content.length > 280 || item.content.split("\n").length > 4;
   useEffect(() => {
     if (focused) self.current?.scrollIntoView({ block: "nearest" });
   }, [focused]);
@@ -233,26 +239,14 @@ function Card({
             />
           </Suspense>
         ) : (
-          <div
-            className={`rtext${long && !open ? " clamp" : ""}`}
-            onDoubleClick={onEdit}
-          >
-            <Markdown text={item.content} />
+          // The text as it is stored: Markdown would leave out a footnote
+          // or a link definition the owner is about to share (#308).
+          <div className="rtext" onDoubleClick={onEdit}>
+            {shownText(item.content)}
           </div>
         )}
         {!editing && (
           <div className="rmeta">
-            {long && (
-              <button
-                type="button"
-                className="rlink"
-                onClick={() => {
-                  setOpen(!open);
-                }}
-              >
-                {open ? "Less" : "More"}
-              </button>
-            )}
             <span className="rwhen">{relativeDay(item.generatedAtTime)}</span>
             <Reasons item={item} topic={app.labelOf(item.topic)} />
           </div>
@@ -798,9 +792,7 @@ export function Review() {
                 {others === key && (
                   <ul className="ralso">
                     {rest.map((i) => (
-                      <li key={i.identifier}>
-                        <Markdown text={i.content} />
-                      </li>
+                      <li key={i.identifier}>{shownText(i.content)}</li>
                     ))}
                   </ul>
                 )}

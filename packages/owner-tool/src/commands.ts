@@ -82,6 +82,7 @@ import {
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  shownItem,
   type ReviewQuestions,
   type SecondLook,
   type ShareStop,
@@ -153,11 +154,18 @@ export const handleRule =
 const shellWord = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
- * What a refusal of the Pod is called in the error table (specification
- * 1.5): a server that did not answer, or any other failure.
+ * The error for a refusal of the Pod (specification 1.5, "Errors"): a
+ * server that did not answer is said in the words of the table, any
+ * other failure in `message`. `also` follows the words of the table: what
+ * the command did or may have done, or where it stopped.
  */
-export const refusalCode = (status: string) =>
-  status === "unreachable" ? "server-unreachable" : "failed";
+export const refusal = (status: string, message: string, also = "") =>
+  status === "unreachable"
+    ? new CommandError(
+        "server-unreachable",
+        `The Solid server did not answer. Try again later.${also}`,
+      )
+    : new CommandError("failed", message);
 
 /** The error for a WebID kp does not read. */
 export const notAWebId = () =>
@@ -181,10 +189,7 @@ export async function placeReady(
       "No /knowledge-pods/ in this Pod. Run `kp init`.",
     );
   if (place.status !== "ok")
-    throw new CommandError(
-      refusalCode(place.status),
-      "The Pod cannot be read.",
-    );
+    throw refusal(place.status, "The Pod cannot be read.");
 }
 
 // ------------------------------------------------------------ contacts
@@ -456,10 +461,7 @@ async function addToAddressBook(
       "The address book is not in the form of specification 1.2; nothing is written.",
     );
   if (book.status !== "ok" && book.status !== "none")
-    throw new CommandError(
-      refusalCode(book.status),
-      "The address book cannot be read.",
-    );
+    throw refusal(book.status, "The address book cannot be read.");
   const contacts = book.status === "ok" ? book.contacts : [];
   const known = contacts.find((c) => c.person === shown.person);
   const removing = options.removeOldAgent === true;
@@ -627,15 +629,24 @@ async function addToAddressBook(
       "not-confirmed",
       "The address book may have been written but could not be read back; run kp contact list to see.",
     );
-  throw new CommandError(
-    refusalCode(added.reason),
+  throw refusal(
+    added.reason,
     `Nothing was added (${added.reason}); run kp contact add again.`,
+    ` ${handle} may not have been added; run kp contact add again.`,
   );
 }
 
+const sourceMaybe =
+  " The source list may have been written; run kp contact list to see.";
+
 // Why an entry could not be written, for `contact-pod-invalid` and the
 // stops of the source list.
-function sourceStop(reason: string, added: string): CommandError {
+function sourceStop(
+  reason: string,
+  added: string,
+  // Said when the request that got no answer may have been the write.
+  maybe = "",
+): CommandError {
   if (reason === "sources-invalid")
     return new CommandError(
       "sources-invalid",
@@ -651,9 +662,10 @@ function sourceStop(reason: string, added: string): CommandError {
       "not-confirmed",
       `The source list may have been written but could not be read back; run kp contact list to see.${added}`,
     );
-  return new CommandError(
-    refusalCode(reason),
+  return refusal(
+    reason,
     `The source list could not be written (${reason}).${added}`,
+    `${added}${maybe}`,
   );
 }
 
@@ -763,7 +775,8 @@ async function podStep(
     handle,
   });
   if (written.status === "refused") throw invalid(wanted!, written.reason);
-  if (written.status === "stopped") throw sourceStop(written.reason, added);
+  if (written.status === "stopped")
+    throw sourceStop(written.reason, added, sourceMaybe);
   if (wanted === null)
     ctx.report(
       written.status === "written"
@@ -795,10 +808,7 @@ export async function contactList(
       "The address book is not in the form of specification 1.2.",
     );
   if (book.status !== "ok" && book.status !== "none")
-    throw new CommandError(
-      refusalCode(book.status),
-      "The address book cannot be read.",
-    );
+    throw refusal(book.status, "The address book cannot be read.");
   const found = await sourcePods(
     ctx.fetch,
     ctx.kp,
@@ -810,10 +820,7 @@ export async function contactList(
       "The source list is not in the form of specification 1.2.",
     );
   if (found.status === "unreadable")
-    throw new CommandError(
-      refusalCode(found.reason),
-      "The source list cannot be read.",
-    );
+    throw refusal(found.reason, "The source list cannot be read.");
   const contacts = (book.status === "ok" ? book.contacts : []).map((c) => ({
     ...c,
     pod: found.pods.get(c.person) ?? null,
@@ -974,17 +981,12 @@ function stopErrorOf(stop: ShareStop, retry?: string): CommandError {
   // another topic or of memory/, so no topic is named.
   if (reason === "not-turtle")
     return new CommandError("acl-invalid", stopMessages["acl-invalid"] ?? "");
-  const code = sharingCodes.has(reason)
-    ? reason
-    : reason === "unreachable"
-      ? "server-unreachable"
-      : "failed";
-  return new CommandError(
-    code,
-    stopMessages[code] ??
-      failedMessages[reason] ??
-      `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`,
-  );
+  const other =
+    failedMessages[reason] ??
+    `Stopped at ${stop.at} (${printable(stop.reason)}); run the command again once that is resolved.`;
+  return sharingCodes.has(reason)
+    ? new CommandError(reason, stopMessages[reason] ?? other)
+    : refusal(reason, other, ` Stopped at ${printable(stop.at)}.`);
 }
 
 // What the run completed or found before the command's own change
@@ -1395,10 +1397,7 @@ async function shareTarget(
       `No contact ${handle}. Enter them with kp contact add <webid>.`,
     );
   if (!("contact" in found))
-    throw new CommandError(
-      refusalCode(found.status),
-      "The address book cannot be read.",
-    );
+    throw refusal(found.status, "The address book cannot be read.");
   const agents =
     found.contact.defaultAgent === null ? [] : [found.contact.defaultAgent];
   // A hand edit can make a contact name the owner; the owner is no
@@ -1545,10 +1544,7 @@ async function privacyFile(
       "There is no privacy.md. Run `kp init`.",
     );
   if (got.status !== "ok")
-    throw new CommandError(
-      refusalCode(got.status),
-      "privacy.md cannot be read.",
-    );
+    throw refusal(got.status, "privacy.md cannot be read.");
   if (got.etag === null)
     throw stopError(stopped("privacy", { status: "no-version" }));
   const listed = await readTopicList(ctx.fetch, ctx.kp);
@@ -1585,9 +1581,10 @@ async function savePrivacy(
       "privacy.md changed on another device; nothing is written. Run the command again.",
     );
   if (written.status !== "written")
-    throw new CommandError(
-      refusalCode(written.status),
+    throw refusal(
+      written.status,
       "privacy.md could not be written.",
+      " privacy.md may have been written; run kp privacy show to see.",
     );
   const back = await read(ctx.fetch, url);
   if (back.status !== "ok" || back.body !== body)
@@ -1926,10 +1923,7 @@ export async function contactRemoveCommand(
   if (found.status === "not-found" || found.status === "none")
     throw new CommandError("contact-unknown", `No contact ${handle}.`);
   if (!("contact" in found))
-    throw new CommandError(
-      refusalCode(found.status),
-      "The address book cannot be read.",
-    );
+    throw refusal(found.status, "The address book cannot be read.");
   // A member of a group reads through its blocks (ADR-0078): asked
   // first, since kp share remove --contact does not end that.
   const groups = await listGroups(ctx.fetch, ctx.kp);
@@ -1981,21 +1975,27 @@ export async function contactRemoveCommand(
     owner: found.contact.person,
     pod: null,
   });
-  if (entry.status === "stopped") throw sourceStop(entry.reason, "");
+  if (entry.status === "stopped")
+    throw sourceStop(entry.reason, "", sourceMaybe);
   const removed = await removeContact(ctx.fetch, { kp: ctx.kp, handle });
   if (removed.status === "not-found")
     throw new CommandError("contact-unknown", `No contact ${handle}.`);
-  if (removed.status === "stopped")
-    throw new CommandError(
-      removed.reason === "not-confirmed" ||
-        removed.reason === "changed-elsewhere" ||
-        removed.reason === "address-book-invalid"
-        ? removed.reason
-        : refusalCode(removed.reason),
-      removed.reason === "not-confirmed"
-        ? "The address book may have been written but could not be read back; run kp contact list to see."
-        : `${handle} was not removed (${removed.reason}); run kp contact remove again.`,
-    );
+  if (removed.status === "stopped") {
+    if (removed.reason === "not-confirmed")
+      throw new CommandError(
+        removed.reason,
+        "The address book may have been written but could not be read back; run kp contact list to see.",
+      );
+    const message = `${handle} was not removed (${removed.reason}); run kp contact remove again.`;
+    throw removed.reason === "changed-elsewhere" ||
+      removed.reason === "address-book-invalid"
+      ? new CommandError(removed.reason, message)
+      : refusal(
+          removed.reason,
+          message,
+          ` ${handle} may still be in the address book; run kp contact remove again.`,
+        );
+  }
   ctx.report(`Removed ${handle}.`);
   return { result: { status: "removed", handle }, exit: 0 };
 }
@@ -2027,8 +2027,7 @@ export async function askSecondLook(
     [
       `${count} released ${known ? "while" : "before"} the review named ${readers}:`,
       ...items.map(
-        (i) =>
-          `  ${i.identifier}  [${i.sensitivity}]  ${printable(i.content).slice(0, 80)}`,
+        (i) => `  ${i.identifier}  [${i.sensitivity}]  ${shownItem(i)}`,
       ),
       ...(recheck === undefined
         ? ["They stay released; kp item keep-private <id> declines one."]
@@ -2435,7 +2434,7 @@ const jsonLd = "application/ld+json";
 // would look complete.
 async function ownDocuments(ctx: OwnerCommandContext): Promise<OwnDocument[]> {
   const fail = (answer: { status: string }) =>
-    new CommandError(refusalCode(answer.status), "The Pod cannot be read.");
+    refusal(answer.status, "The Pod cannot be read.");
   const memory = `${ctx.kp}memory/`;
   const folder = await list(ctx.fetch, memory);
   if (folder.status !== "ok") throw fail(folder);
@@ -2848,10 +2847,7 @@ export async function agentList(
   await placeReady(ctx.fetch, ctx.kp);
   const named = await defaultAgentsOf(ctx.fetch, ctx.owner);
   if (!Array.isArray(named))
-    throw new CommandError(
-      refusalCode(named.status),
-      "The profile cannot be read.",
-    );
+    throw refusal(named.status, "The profile cannot be read.");
   const agents = named.map((webId) => ({
     name: "default",
     webId,

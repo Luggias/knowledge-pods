@@ -24,6 +24,7 @@ import {
 async function connect(
   options: Partial<MemoryServerOptions>,
   answer?: (request: ElicitRequest) => Answer | Promise<Answer>,
+  name = "test",
 ) {
   const server = createMemoryServer({
     remember: () => Promise.reject(new Error("not expected")),
@@ -34,7 +35,7 @@ async function connect(
     ...options,
   });
   const client = new Client(
-    { name: "test", version: "0.0.0" },
+    { name, version: "0.0.0" },
     answer === undefined ? {} : { capabilities: { elicitation: {} } },
   );
   if (answer !== undefined)
@@ -46,7 +47,7 @@ async function connect(
 }
 
 const question = {
-  message: "Your agent wants to store 2 item(s) ...",
+  message: "Share these 2 notes?",
   requestedSchema: {
     type: "object" as const,
     properties: {
@@ -139,6 +140,30 @@ describe("asking over elicitation", () => {
       content: { item1: "release" },
     });
     expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("knows our own app, which shows a note whole, from other clients (#308)", async () => {
+    for (const [name, whole] of [
+      ["knowledge-pods-app", true],
+      ["claude-code", false],
+    ] as const) {
+      const given: (Asking | undefined)[] = [];
+      const client = await connect(
+        {
+          remember: (_, asking) => {
+            given.push(asking);
+            return remembering([fact])("");
+          },
+        },
+        () => ({ action: "decline" }),
+        name,
+      );
+      await client.callTool({
+        name: "remember",
+        arguments: { content: fact.content },
+      });
+      expect(given.map((asking) => asking?.showsWhole)).toEqual([whole]);
+    }
   });
 
   it("asks for promote as well", async () => {

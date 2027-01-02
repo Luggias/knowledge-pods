@@ -24,7 +24,7 @@ export interface Question {
     type: "object";
     properties: Record<
       string,
-      { type: "string"; enum: string[]; title: string }
+      { type: "string"; enum: string[]; title: string; description?: string }
     >;
     required: string[];
   };
@@ -44,6 +44,8 @@ export type Answer =
 export interface Asking {
   ask: (question: Question) => Promise<Answer>;
   signal?: AbortSignal | undefined;
+  /** The client shows every title whole, as our app and `kp` do. */
+  showsWhole?: boolean | undefined;
 }
 
 /** An item this call wrote to `/memory/private/`, waiting. */
@@ -91,8 +93,27 @@ export interface QuestionPod {
   missing: (topic: string) => Promise<boolean>;
 }
 
-const header = (n: number) =>
-  `Your agent wants to store ${n.toString()} item(s) that others could read, or that would become a rule. Choose for each. Whatever you keep private or leave unanswered waits; you decide it for good in the owner tool.`;
+// The first line of the question. Short, as the lines after it: Claude
+// Code shows four lines of a message (Amelia, 2026-12-29, #308).
+const header = (
+  asked: readonly { item: HeldItem; options: readonly string[] }[],
+) => {
+  const share = asked.every(({ options }) => options[0] === "release");
+  if (asked.length > 1)
+    return share
+      ? `Share these ${asked.length.toString()} notes?`
+      : `Decide on these ${asked.length.toString()} notes:`;
+  if (!share) return "Add this rule for your agents?";
+  return asked[0]?.item.memoryType === "procedural"
+    ? "Share this rule?"
+    : "Share this note?";
+};
+
+// The last line: what a no or no answer does (ADR-0058).
+const waits = (n: number) =>
+  n === 1
+    ? "If you keep it private or don't answer, it waits in the app."
+    : "What you keep private or don't answer waits in the app.";
 
 /**
  * Who reads a topic, as the question says it (specification 1.4,
@@ -125,11 +146,64 @@ const unreachable = (status: string) =>
 
 class Unreachable extends Error {}
 
-// A title of at most 200 characters, not ending in half a character.
-function title(content: string): string {
-  if (content.length <= 200) return content;
-  const cut = content.slice(0, 200);
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+// Claude Code cuts a title after about 50 characters (tested with
+// 2.1.357, 2026-12-28); a little less to be safe.
+const titleChars = 45;
+// What it shows of a line of the message in a terminal of 80 columns.
+const lineChars = 74;
+
+// The columns a text takes at most: from U+1100 on a character can take
+// two, as an emoji or a Chinese one does.
+const columns = (text: string) =>
+  [...text].reduce(
+    (sum, char) => sum + ((char.codePointAt(0) ?? 0) < 0x1100 ? 1 : 2),
+    0,
+  );
+
+// Characters that show nothing: a client may write them out, for example
+// as <U+200B>, before it cuts.
+const unseen =
+  /(?![\t\n])[\p{Cc}\p{Cf}\p{Cn}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}\u2800\u{1107f}\u{16fe4}]/gu;
+
+// The fact with a sign for each of them and one kind of line break.
+const visible = (content: string) =>
+  content
+    .replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, "\n")
+    .replace(unseen, "\ufffd");
+
+/** Whether a client may cut the fact where it shows the title. */
+const mayBeCut = ({ content }: HeldItem) =>
+  columns(content) > titleChars ||
+  /[\t\n]/.test(content) ||
+  visible(content) !== content;
+
+// Said when a note may be cut (Amelia, 2026-12-29, #308). It fits in a
+// terminal of 80 columns.
+const ifCut = (n: number) =>
+  `If ${n === 1 ? "the" : "a"} note is cut off, read it in the app under Review.`;
+
+// Claude Code shows 2000 characters of a description, in its fullscreen
+// view one line of it (tested with 2.1.357, 2026-12-28).
+const descriptionChars = 1980;
+
+/**
+ * What a form shows below a title: the readers where the message may not
+ * show them, and a note the title may cut, whole where it fits (Amelia,
+ * 2026-12-29, #308). Every line of a note starts with a mark, unless one
+ * line is all there is, so that none passes for a line of the question.
+ */
+function description(
+  readers: string | null,
+  note: string | null,
+): string | undefined {
+  if (note === null) return readers ?? undefined;
+  const before = readers === null ? "" : `${readers}\n`;
+  const text = visible(note);
+  const mark = readers === null && !text.includes("\n") ? "" : "> ";
+  const whole = before + mark + text.replaceAll("\n", `\n${mark}`);
+  if (whole.length <= descriptionChars) return whole;
+  // Not ending in half a character.
+  return `${whole.slice(0, descriptionChars - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
 }
 
 /** Asks about the held items and carries out the answers. */
@@ -159,19 +233,45 @@ export async function confirm(
   if (asked.length === 0) return { status: "ok", asked: false, outcomes };
 
   const properties: Question["requestedSchema"]["properties"] = {};
+  const single = asked.length === 1;
   const lines = asked.map(({ item, options }, index) => {
     const key = `item${(index + 1).toString()}`;
+    const readers = pod.readers(item.topic);
+    const rule = item.memoryType === "procedural";
+    const line = rule ? `${readers}; becomes a rule for your agents` : readers;
+    const text = single ? `Readers of ${line}` : `${key}: ${line}`;
+    const cut = asking.showsWhole !== true && mayBeCut(item);
+    // With several items, or when their line is long, the readers stand
+    // below the title too, after the word rule: a client may not show
+    // every line of the message, nor all of a long one.
+    const below = description(
+      single && columns(text) <= lineChars
+        ? null
+        : rule
+          ? `A rule for your agents. ${readers}`
+          : readers,
+      cut ? item.content : null,
+    );
+    // The title is the whole fact.
     properties[key] = {
       type: "string",
       enum: options,
-      title: title(item.content),
+      title: item.content,
+      ...(below === undefined ? {} : { description: below }),
     };
-    const rule =
-      options[0] === "adopt as rule" ? "; becomes a rule for your agents" : "";
-    return `${key}: ${pod.readers(item.topic)}${rule}`;
+    return text;
   });
+  const hint =
+    asking.showsWhole !== true && asked.some(({ item }) => mayBeCut(item))
+      ? [ifCut(asked.length)]
+      : [];
+  // With one item the hint stands right above the note, with several
+  // where Claude Code still shows it: in the first lines.
+  const message = single
+    ? [header(asked), ...lines, waits(1), ...hint]
+    : [header(asked), ...hint, ...lines, waits(asked.length)];
   const question: Question = {
-    message: [header(asked.length), ...lines].join("\n"),
+    message: message.join("\n"),
     requestedSchema: {
       type: "object",
       properties,

@@ -33,10 +33,12 @@ import {
   isDefaultAgentAddress,
   issuerOrigin,
   printable,
+  printableLine,
   readIssuer,
   type Decision,
   type ReleasedItem,
   type ReviewItem,
+  shownItem,
   type SecondLook,
   setClassification,
   setUpPod,
@@ -1307,7 +1309,9 @@ async function askDecisions(
   deps.err(
     [
       `${items.length === 1 ? "1 item needs" : `${items.length.toString()} items need`} your decision before ${reader} ${reader.includes(" and ") ? "read" : "reads"}:`,
-      ...items.map((i) => `  ${i.identifier}  [${i.sensitivity}]  ${short(i)}`),
+      ...items.map(
+        (i) => `  ${i.identifier}  [${i.sensitivity}]  ${shownItem(i)}`,
+      ),
     ].join("\n"),
   );
   const decisions: Record<string, Decision> = {};
@@ -1324,11 +1328,14 @@ async function askDecisions(
   for (const [n, i] of items.entries()) {
     // An answer that is none of the three is asked again; nothing is
     // released that was not answered.
+    // The fact on a line of its own, so that it cannot pass for the
+    // question, which is asked below it.
+    deps.err(`${i.identifier}:\n  ${shownItem(i)}`);
     let answer = "";
     while (!["r", "k", "a"].includes(answer))
       answer = (
         await deps.ask(
-          `${i.identifier} (${short(i)}): [r]elease, [k]eep private, release [a]ll the rest? `,
+          `${i.identifier}: [r]elease, [k]eep private, release [a]ll the rest? `,
           false,
         )
       )
@@ -1342,8 +1349,6 @@ async function askDecisions(
   }
   return decisions;
 }
-
-const short = (i: ReleasedItem) => printable(i.content).slice(0, 80);
 
 // The second look in a terminal (specification 1.5, "A review that
 // stopped"), at items the owner tool listed: "stays released" or "keep
@@ -1450,7 +1455,7 @@ async function configSet(
         case "unreachable":
           throw new CommandError(
             "server-unreachable",
-            "The Solid server did not answer; nothing was changed. Try again later.",
+            "The Solid server did not answer. Try again later. Nothing was changed.",
           );
         default:
           // A refusal (401, 403, 404, another status) or a document sent
@@ -1847,15 +1852,17 @@ async function agentListCommand(
 // The question of `kp item move` before an item waits: who reads the
 // target (ADR-0044), and release or keep private, asked until answered.
 async function askMove(deps: Deps, q: MoveQuestion): Promise<Decision> {
-  const where =
-    q.readers === null
-      ? `${q.topic}, where it becomes a rule for your agents`
-      : `${q.topic}, read by ${readersText(q.readers)}`;
+  const where = [
+    q.topic,
+    ...(q.readers === null ? [] : [`read by ${readersText(q.readers)}`]),
+    ...(q.rule ? ["where it becomes a rule for your agents"] : []),
+  ].join(", ");
+  deps.err(`${q.identifier}:\n  ${printableLine(q.content)}`);
   let answer = "";
   while (!["r", "k"].includes(answer))
     answer = (
       await deps.ask(
-        `Move ${q.identifier} (${printable(q.content).slice(0, 80)}) into ${printable(where)}: [r]elease or [k]eep private? `,
+        `Move ${q.identifier} into ${printable(where)}: [r]elease or [k]eep private? `,
         false,
       )
     )
@@ -1981,7 +1988,7 @@ async function askOnTerminal(
       : [];
     if (choices.length === 0) continue;
     deps.err(
-      `${printable(key)}: ${printable(typeof field.title === "string" ? field.title : "")}`,
+      `${printable(key)}: ${printableLine(typeof field.title === "string" ? field.title : "")}`,
     );
     deps.err(
       `  ${choices.map((c, i) => `${(i + 1).toString()}) ${printable(c)}`).join("  ")}`,

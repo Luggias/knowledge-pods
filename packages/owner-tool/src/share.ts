@@ -27,6 +27,7 @@ import {
   type Rule,
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
+import { printableLine } from "./account.js";
 import { readAddressBook, type AddressBookEntry } from "./contacts.js";
 import { putMissingDirectoryAcl, writeGrantDirectory } from "./grants.js";
 import { listGroups, type GroupState } from "./groups.js";
@@ -77,6 +78,8 @@ export interface ReviewItem {
   identifier: string;
   content: string;
   sensitivity: MemoryItem["sensitivity"];
+  /** A procedural item is named as a rule for the owner's agents (#308). */
+  memoryType: MemoryItem["memoryType"];
   /** The rules of ADR-0014 the item meets, at least one (#150). */
   rules: Rule[];
 }
@@ -86,6 +89,13 @@ export interface ReviewItem {
  * stopped"): released already, so no rule is named for it.
  */
 export type ReleasedItem = Omit<ReviewItem, "rules">;
+
+/**
+ * An item as a question or a list before one shows it: the whole fact,
+ * in one line, and a rule named as one (#308).
+ */
+export const shownItem = (i: ReleasedItem): string =>
+  `${i.memoryType === "procedural" ? "[a rule for your agents]  " : ""}${printableLine(i.content)}`;
 
 export type Decision = "release" | "keep-private";
 
@@ -1365,6 +1375,7 @@ const asReleasedItem = (p: StoredItem): ReleasedItem => ({
   identifier: p.item.identifier,
   content: p.item.content,
   sensitivity: p.item.sensitivity,
+  memoryType: p.item.memoryType,
 });
 
 // The second look of a review continued with another reader
