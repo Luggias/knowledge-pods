@@ -25,8 +25,9 @@ ADR-0055 (the Pods of others in a source list), accepted 2026-12-05;
 and ADR-0077 (a second look owed, `kp:secondLookOwed`,
 `kp:keepPrivate`), accepted 2026-12-19; and ADR-0078 (group grants
 in the sharing record, `kp:group`, and the entries of the list of
-shared topics written from the record), accepted 2026-12-19. Proposed,
-not accepted: ADR-0073 (the handle in the source list,
+shared topics written from the record), accepted 2026-12-19; and
+ADR-0087 (contact grants and the address book say whose an agent is),
+accepted 2027-01-02. Proposed, not accepted: ADR-0073 (the handle in the source list,
 `kp:sourceHandle`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
@@ -445,13 +446,13 @@ Its ACL, `<name>.ttl.acl`:
   the group too; otherwise it counts as an old agent of that contact,
   which a run removes without this report (specification 1.5, "A changed
   default agent of a member").
-- **Assumption** (agent, to confirm): when a group, a member or an old
-  agent loses a topic, when the comparison of every run takes a topic out
+- When a group, a member or an old agent loses a topic, when the comparison of every run takes a topic out
   of a directory, and when a topic is renamed, no group document says who
   reads the directory with the agent: it is the person whom the contact
-  grants and the address book name for it. The topic leaves the directory
-  whomever a group document ties the agent to, the owner included; where
-  the agents of a group lose a topic, one directory that cannot be read or
+  grants and the address book name for it (ADR-0087). The topic leaves
+  the directory whomever a group document ties the agent to, the owner
+  included. **Assumption** (agent, to confirm), the details: where the
+  agents of a group lose a topic, one directory that cannot be read or
   written holds back no other. Where contact grants and address book, or
   the one of them that can be used, name nobody but the owner for the
   agent, or more than one person, the directory's ACL stays as it is, so

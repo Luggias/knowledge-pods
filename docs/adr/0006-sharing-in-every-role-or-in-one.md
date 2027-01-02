@@ -8,7 +8,7 @@ read_when:
 
 # 0006. Sharing with a person in every role or in one
 
-- Status: accepted, amended by ADR-0079 and ADR-0080
+- Status: accepted, amended by ADR-0079, ADR-0080 and ADR-0087
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #32
@@ -70,7 +70,9 @@ Rules:
   asks the person for a role. In the prototype that request is made
   outside the system (afterwards: ADR-0018).
 - The group document records which person each agent WebID belongs
-  to, so that the owner's overview shows people.
+  to, so that the owner's overview shows people. (Amended by ADR-0087:
+  contact grants and the address book come first where they say
+  otherwise.)
 
 What follows for the reader (ADR-0005):
 
@@ -177,6 +179,7 @@ question does not arise.
 ## Links
 
 - Amended by ADR-0079 and ADR-0080 (members of a shared group)
+- Amended by ADR-0087 (who says whose agent it is)
 - Issue #32; related #25 (owner tool)
 - ADR-0003 (ACLs and group documents), ADR-0005 (agents and sessions),
   ADR-0007 (address book and role views), ADR-0009 (owner tool),

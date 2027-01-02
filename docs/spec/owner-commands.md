@@ -37,7 +37,9 @@ replace several; what `kp item delete` and `kp item move` do with the
 items it names; it amends ADR-0011, ADR-0016, ADR-0041, ADR-0047
 and ADR-0070), accepted 2026-12-26; and ADR-0086 (an agent that may
 still be in use is not removed by Return; it amends ADR-0009),
-accepted 2026-12-21.
+accepted 2026-12-21; and ADR-0087 (contact grants and the address book
+say whose an agent is; it amends ADR-0003 and ADR-0006), accepted
+2027-01-02.
 
 Proposed, not accepted: ADR-0073 (`kp contact add` writes the handle
 into the source list). Every row and sentence that rests on it says
@@ -820,12 +822,14 @@ finished as an individual one is.
   "Removing a member" for that person.
 - **Removing a member** (`kp group member remove`): (1) the group
   document without the person's WebID and every agent it ties to them,
-  read back (**Assumption**, agent, to confirm: also without each agent
-  that a contact grant or the address book names for the person, whomever
-  a document edited by hand ties it to, so that it does not come back
-  with that member; it stays in the document, out of every block, only
-  where it is tied to a member it is confirmed for too, whose addition
-  the next run then asks about); (2) the entries of the group's topics are written: where
+  read back, and without each agent that a contact grant or the address
+  book names for the person, whomever a document edited by hand ties it
+  to (ADR-0087), so that it does not come back with that member
+  (**Assumption**, agent, to confirm: it stays in the document, out of
+  every block, only where it is tied to a member it is confirmed for too,
+  whose addition the next run then asks about; while the address book
+  cannot be read, what it alone names is not taken out and not reported,
+  #327); (2) the entries of the group's topics are written: where
   the person has a contact grant, they are counted again; (3) every
   block of the group is written without those WebIDs, read back; (4)
   the grant directories are rewritten. A block that names a WebID its
@@ -861,8 +865,10 @@ finished as an individual one is.
   such a change under way: any run completes it in order, from step 2
   (removing: from step 4), without asking, since the owner's
   confirmation of the new agent is the yes for it (ADR-0042). **Confirmed** (Lukas Kapferer, 2026-12-19, #139):
-  this order of steps 4 and 5. **Assumption** (agent, to confirm), for a
-  group document edited by hand: an agent it ties to a contact while
+  this order of steps 4 and 5. For a group document edited by hand,
+  contact grants and the address book say whose an agent is (ADR-0087).
+  **Assumption** (agent, to confirm), what follows from it here: an agent
+  the document ties to a contact while
   contact grants or the address book name it for other people only is
   none of that contact's where one of those people is a member of the
   group too: neither a run nor `kp contact add` takes it out of that group

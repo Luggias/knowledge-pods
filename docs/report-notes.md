@@ -1283,6 +1283,15 @@ levels, worked out in ADR-0006:
   preselected everywhere (Return takes access by mistake), and never
   asking (a wanted removal needs a separate command). Limit: an agent
   the contact gave up keeps its access until the owner answers.
+- **Contact grants and the address book say whose an agent is
+  (ADR-0087, amends ADR-0003 and ADR-0006).** The agent reviews of #315
+  found that a group document edited by hand, which ties a member's
+  agent to someone else, stopped a removal half-way, or let the wrong
+  person read the list of topics the agent reads. Amelia chose that what
+  the owner confirmed counts first and that a removal works whatever the
+  group document says (2027-01-02). Rejected: going on trusting the
+  group document, and refusing until it is put right (the removed person
+  reads meanwhile). Limit: adding does not check it everywhere yet.
 
 ## Rejected alternatives worth a sentence
 
