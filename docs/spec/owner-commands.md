@@ -37,7 +37,9 @@ replace several; what `kp item delete` and `kp item move` do with the
 items it names; it amends ADR-0011, ADR-0016, ADR-0041, ADR-0047
 and ADR-0070), accepted 2026-12-26; and ADR-0086 (an agent that may
 still be in use is not removed by Return; it amends ADR-0009),
-accepted 2026-12-21.
+accepted 2026-12-21; and ADR-0087 (contact grants and the address book
+say whose an agent is; it amends ADR-0003 and ADR-0006), accepted
+2027-01-02.
 
 Proposed, not accepted: ADR-0073 (`kp contact add` writes the handle
 into the source list). Every row and sentence that rests on it says
@@ -820,7 +822,14 @@ finished as an individual one is.
   "Removing a member" for that person.
 - **Removing a member** (`kp group member remove`): (1) the group
   document without the person's WebID and every agent it ties to them,
-  read back; (2) the entries of the group's topics are written: where
+  read back, and without each agent that a contact grant or the address
+  book names for the person, whomever a document edited by hand ties it
+  to (ADR-0087), so that it does not come back with that member
+  (**Assumption**, agent, to confirm: it stays in the document, out of
+  every block, only where it is tied to a member it is confirmed for too,
+  whose addition the next run then asks about; while the address book
+  cannot be read, what it alone names is not taken out and not reported,
+  #327); (2) the entries of the group's topics are written: where
   the person has a contact grant, they are counted again; (3) every
   block of the group is written without those WebIDs, read back; (4)
   the grant directories are rewritten. A block that names a WebID its
@@ -856,7 +865,34 @@ finished as an individual one is.
   such a change under way: any run completes it in order, from step 2
   (removing: from step 4), without asking, since the owner's
   confirmation of the new agent is the yes for it (ADR-0042). **Confirmed** (Lukas Kapferer, 2026-12-19, #139):
-  this order of steps 4 and 5.
+  this order of steps 4 and 5. For a group document edited by hand,
+  contact grants and the address book say whose an agent is (ADR-0087).
+  **Assumption** (agent, to confirm), what follows from it here: an agent
+  the document ties to a contact while
+  contact grants or the address book name it for other people only is
+  none of that contact's where one of those people is a member of the
+  group too: neither a run nor `kp contact add` takes it out of that group
+  for that contact, and the run reports it (`person-not-confirmed`,
+  "Errors"). The contact's own old agent leaves every block and every
+  document, whomever a document ties it to; it stays only in a document
+  that ties it to another member it is confirmed for, whose addition the
+  next run then asks about. An agent that only a document still ties to
+  the contact keeps what a grant `granted` of another contact names it
+  for. A contact's own WebID that a document ties to another contact
+  leaves that group like an old agent of theirs, and keeps what a grant
+  `granted` of its own gives it.
+  Not covered: a replacement or removal that stopped after step 1, of an
+  agent that no contact grant names for the contact, since nothing then
+  says whose it was. Where the document ties the agent to the owner or to
+  nobody, only a corrected document ends it, and no run reports it. Where
+  it ties the agent to a member who is no contact, or while the address
+  book or a contact grant names it for another member of the group, no run
+  completes the change, and the runs report the agent only as "Errors"
+  says (`person-not-confirmed`): a corrected document ends it, or `kp
+  group member remove` for the contact the document ties it to. An agent
+  that is itself a contact and is completed by a later run keeps its own
+  contact grants and its place in groups of its own; one taken out without
+  a stop loses them.
 - **A person who reads both ways.** A contact may read a topic through
   a group and through a contact grant: the ACL names them in the
   group's block and in the block for individual grants, and they lose
@@ -1215,7 +1251,7 @@ content. Examples:
 | A contact's profile names another default agent than the address book (for `kp share add --contact`, `kp share add --group` and `kp group member add`, a refusal, writing nothing) | `default-agent-changed` | A report, not an error: "amelia's profile names another default agent; it gets nothing until you confirm it with `kp contact add`; removing the old one is preselected." Only a command that would grant that contact something new stops, with exit 1 | 0, or 1 for a new grant |
 | A topic's ACL grants a mode to someone the sharing record holds no grant for, the owner and the owner's agents aside (or to a class, a foreign group, an origin) | `readers-not-known` | A report: names the topic, and that the question now says "shared, readers not known" | 0 |
 | A grant `granted` that lacks the default agent the address book names, or names that agent while its ACL does not grant it | `replacement-unfinished` | A report: "amelia's new default agent is not in effect in 2 topics; run `kp contact add` with `--confirm-default-agent`." | 0 |
-| The comparison of every run finds a group document, edited by hand, that ties a member's agent to a person the topic's group block does not name, or whom neither a contact grant nor the address book names for the agent while one of them names someone else (specification 1.2, "Grant directories") | `person-not-confirmed` | A report: "Could not complete a change of team for project-x (person-not-confirmed)." The run does not enter the group's topic in that agent's grant directory until the group document is put right; what does not check this yet is in specification 1.2. While the address book is missing, not valid or cannot be read, the code of the next row stands instead. **Confirmed** (Amelia, 2026-12-28, review of PR #315): the code and its report | 0 |
+| The comparison of every run finds a group document, edited by hand, that ties a member's agent to a person the topic's group block does not name, or whom neither a contact grant nor the address book names for the agent while one of them names someone else (specification 1.2, "Grant directories") | `person-not-confirmed` | A report: "Could not complete a change of team for project-x (person-not-confirmed)." The run does not enter the group's topic in that agent's grant directory until the group document is put right; what does not check this yet is in specification 1.2. While the address book is missing, not valid or cannot be read, the code of the next row stands instead. **Confirmed** (Amelia, 2026-12-28, review of PR #315): the code and its report. **Assumption** (agent, to confirm): the agent keeps its access meanwhile, unless it counts as an old agent of a contact the document ties it to, which the run removes without this report ("A changed default agent of a member") | 0 |
 | The comparison of every run passes over a group's agent while the address book is missing, not valid or cannot be read: one that no contact grant names, whose person it cannot check, or one that the row above describes | `address-book-missing`, `address-book-invalid`, `address-book-unreadable` | A report, for each group and topic: "Could not complete a change of team for project-x (address-book-invalid)." The run enters nothing in that agent's grant directory for the group. **Confirmed** (Amelia, 2026-12-28, review of PR #315): the codes and the report | 0 |
 | `kp share add --contact` or `kp group member add` for a contact whose default agent was removed and none confirmed since | `no-default-agent` | "amelia has no confirmed default agent; confirm one with `kp contact add --confirm-default-agent`." | 1 |
 | A contact's profile cannot be read (for `kp share add --contact`, `kp share add --group` and `kp group member add`, a refusal, writing nothing) | `contact-profile-unreadable` | A report: names the contact; it gets nothing new until the profile can be read | 0, or 1 for a new grant |
@@ -1365,7 +1401,8 @@ exit 0, {"topic":"project-x","reader":"amelia","keptPrivate":1,"released":1}
   `kp contact list` treats an address book not in the form of
   specification 1.2 (removals, the comparison of every run except for
   entering a topic in the grant directories of a group's agents,
-  "Errors"); it
+  "Errors", and for taking one out, specification 1.2, "Grant
+  directories"); it
   follows with the commands that read it (task 4.1, part 2; task 5.1).
 
 - **Confirmed** (Lukas, 2026-11-29, review of the pull request of

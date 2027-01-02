@@ -9,6 +9,7 @@ import {
   parsePrivacy,
   parseTopicList,
   read,
+  readGrantDirectory,
   remove,
   withAlwaysAsk,
   write,
@@ -18,13 +19,15 @@ import { DataFactory, Parser, Writer, type Quad } from "n3";
 import {
   aclState,
   changeDirectory,
+  directoryPerson,
   dropSharedEntry,
   enterRenamedEntry,
+  isWebId,
+  peopleConfirmedFor,
   removeTopicGrants,
   updateBoth,
 } from "./share.js";
 import { readAddressBook } from "./contacts.js";
-import { listGroups } from "./groups.js";
 import { newGrantId, readSharingRecord } from "./sharing.js";
 import { readTopicAcl } from "./topic-acl.js";
 import { stopped, type ShareStop } from "./stops.js";
@@ -607,10 +610,11 @@ async function copyGrants(
   return "status" in done ? done : null;
 }
 
-// Step 5: each agent the new container's ACL grants, other than the
-// owner's, gets the new container in its grant directory and loses the
-// old one; the person comes from the grants, the address book or the
-// group documents.
+// Step 5: the grant directory of each agent the new container's ACL
+// grants, other than the owner's, gets the new container in place of the
+// old one. The person comes from the contact grants and the address book,
+// never from a group document, which a hand edit can change; for an agent
+// neither names, the directory's ACL stays as it is.
 async function moveDirectories(
   fetchFn: typeof fetch,
   options: { kp: string; owner: string; from: string; to: string },
@@ -625,7 +629,6 @@ async function moveDirectories(
   if ("status" in acl) return acl;
   // A read that is refused stops the rename half-way, so that the next
   // run moves the directories it could not.
-  const actsFor: Record<string, string> = {};
   const book = await readAddressBook(fetchFn, kp);
   if (
     book.status !== "ok" &&
@@ -633,15 +636,6 @@ async function moveDirectories(
     book.status !== "invalid"
   )
     return stopped("contacts", book);
-  if (book.status === "ok")
-    for (const c of book.contacts)
-      if (c.defaultAgent !== null) actsFor[c.defaultAgent] = c.person;
-  const groups = await listGroups(fetchFn, kp);
-  if (groups.status !== "ok") return stopped("groups", groups);
-  for (const g of groups.groups)
-    if (g.status === "valid") Object.assign(actsFor, g.group.actsFor);
-    else if (g.problem === "unreadable")
-      return stopped("groups", { status: "group-unreadable" });
   const record = await readSharingRecord(fetchFn, kp);
   if (
     record.status !== "ok" &&
@@ -649,12 +643,23 @@ async function moveDirectories(
     record.status !== "invalid"
   )
     return stopped("record", record);
-  if (record.status === "ok")
-    for (const g of record.grants)
-      if (g.topic === to) for (const a of g.agents) actsFor[a] = g.person;
   for (const agent of acl.others) {
-    const person = actsFor[agent];
-    if (person === undefined) continue;
+    if (!isWebId(agent)) continue;
+    // A directory that lacks the old name does not get the new one: the
+    // comparison of every run enters what is missing, or reports it.
+    const now = await readGrantDirectory(fetchFn, kp, agent);
+    if (now.status !== "ok" && now.status !== "none")
+      return stopped("grant-directory", now);
+    if (now.status === "none" || !now.containers.includes(folderOf(kp, from)))
+      continue;
+    const person = directoryPerson(
+      owner,
+      peopleConfirmedFor(
+        agent,
+        record.status === "ok" ? record.grants : [],
+        book.status === "ok" ? book.contacts : [],
+      ),
+    );
     const added = await changeDirectory(
       fetchFn,
       { kp, owner, topic: to },

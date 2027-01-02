@@ -8,7 +8,7 @@ read_when:
 
 # 0003. WAC with groups written out per topic
 
-- Status: accepted, amended by ADR-0079 and ADR-0080
+- Status: accepted, amended by ADR-0079, ADR-0080 and ADR-0087
 - Date: 2026-11-15
 - Deciders: Lukas Kapferer, Amelia Gasser
 - Issue: #9
@@ -52,7 +52,8 @@ Rules:
 - There is one group document per group, for example
   `/owner/groups/family.ttl` (relative to the app folder, ADR-0035): a `vcard:Group` with one `vcard:hasMember` per
   WebID. It lists members only and records which person each agent
-  WebID belongs to. It is readable by the owner and by nobody else.
+  WebID belongs to. (Amended by ADR-0087: contact grants and the
+  address book come first where they say otherwise.) It is readable by the owner and by nobody else.
   (Amended by ADR-0079: for a personal group; a shared group's
   document is readable by its owners, the owners of its Pod and the
   people they granted it to.) The Solid server never reads it.
@@ -266,6 +267,7 @@ against ADR-0001).
 
 - Amended by ADR-0079 (shared groups in a Project Pod) and ADR-0080
   (a personal Pod shares with a group of an organisation Pod)
+- Amended by ADR-0087 (who says whose agent it is)
 - Issue #9; related #12 (Solid server)
 - ADR-0002 (topics), ADR-0004 (how a reader learns its grants),
   ADR-0006 (which WebIDs are entered for a person), ADR-0009 (who

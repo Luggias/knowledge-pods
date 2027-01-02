@@ -25,8 +25,9 @@ ADR-0055 (the Pods of others in a source list), accepted 2026-12-05;
 and ADR-0077 (a second look owed, `kp:secondLookOwed`,
 `kp:keepPrivate`), accepted 2026-12-19; and ADR-0078 (group grants
 in the sharing record, `kp:group`, and the entries of the list of
-shared topics written from the record), accepted 2026-12-19. Proposed,
-not accepted: ADR-0073 (the handle in the source list,
+shared topics written from the record), accepted 2026-12-19; and
+ADR-0087 (contact grants and the address book say whose an agent is),
+accepted 2027-01-02. Proposed, not accepted: ADR-0073 (the handle in the source list,
 `kp:sourceHandle`).
 
 What the prototype builds: the app folder, `memory/`, `settings/`,
@@ -437,11 +438,36 @@ Its ACL, `<name>.ttl.acl`:
   tied to the owner. Whether the person of a group's agent is confirmed
   is not checked yet by the steps of `kp share add --group` and `kp group
   member add` themselves, also when a run completes a member addition
-  after a yes, when a topic is taken out of a directory (by a command or
-  by the comparison of every run), and when a topic is renamed.
+  after a yes.
+- **Assumption** (agent, to confirm): an agent passed over this way keeps
+  its access to the topic. Where the group document ties it to a contact
+  with another default agent or none, that holds only while a person whom
+  a contact grant or the address book names for the agent is a member of
+  the group too; otherwise it counts as an old agent of that contact,
+  which a run removes without this report (specification 1.5, "A changed
+  default agent of a member").
+- When a group, a member or an old agent loses a topic, when the
+  comparison of every run takes a topic out of a directory, and when a
+  topic is renamed, the person who reads the directory with the agent is
+  the one whom the contact grants and the address book name for it
+  (ADR-0087). The topic leaves the directory whomever a group document
+  ties the agent to, the owner included. **Assumption** (agent, to
+  confirm), the details: no group document says who reads the directory,
+  also where contact grants and address book name nobody; where the
+  agents of a group lose a topic, one directory that cannot be read or
+  written holds back no other. Where contact grants and address book, or
+  the one of them that can be used, name nobody but the owner for the
+  agent, or more than one person, the directory's ACL stays as it is, so
+  that a removal goes through and gives the directory no new reader;
+  whoever that ACL lets read already, a person entered by hand or by an
+  earlier run included, still sees the names of the topics left. A rename
+  puts the new name in place of the old one in a directory that names the
+  old one, and enters it in no other. `kp share remove --contact` and an
+  addition of a contact taken back write the ACL for that contact.
 - A directory's ACL that is there but differs, such as one edited by
   hand, is not compared or reported yet (#114); it is replaced when the
-  directory is written again.
+  directory is written again (**Assumption**, agent, to confirm: except
+  where it stays as it is, above).
 
 ## Role views
 

@@ -99,7 +99,7 @@ commands, which start the memory server (ADR-0083).
 | Component | Where its rules are decided |
 |---|---|
 | Pod layout and topics | ADR-0002 |
-| ACLs and group documents | ADR-0003, ADR-0079, ADR-0080 |
+| ACLs and group documents | ADR-0003, ADR-0079, ADR-0080, ADR-0087 |
 | Grant directory | ADR-0004 |
 | Agents, sessions, rights in the own Pod | ADR-0005 |
 | Who is entered when sharing | ADR-0006 |

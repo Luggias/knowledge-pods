@@ -11,7 +11,7 @@ import {
   peopleOf,
   readGroup,
   withMember,
-  withoutMember,
+  withoutMembers,
   writeGroup,
   type GroupDocument,
 } from "./groups.js";
@@ -87,7 +87,7 @@ test("a member enters with their WebID and agent, the agent acting for them, and
   expect(read).toMatchObject({ status: "ok", group: joined });
   const body = await (await owner.fetch(`${kp}owner/groups/team.ttl`)).text();
   expect(body).toContain("actedOnBehalfOf");
-  expect(withoutMember(joined, accounts.reader.webId)).toEqual(team);
+  expect(withoutMembers(joined, [accounts.reader.webId])).toEqual(team);
 });
 
 test.each([

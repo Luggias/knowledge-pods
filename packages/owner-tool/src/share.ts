@@ -28,7 +28,7 @@ import {
 } from "@knowledge-pods/core";
 import { Parser, type Quad } from "n3";
 import { printableLine } from "./account.js";
-import { readAddressBook } from "./contacts.js";
+import { readAddressBook, type AddressBookEntry } from "./contacts.js";
 import { putMissingDirectoryAcl, writeGrantDirectory } from "./grants.js";
 import { listGroups, type GroupState } from "./groups.js";
 import { sameJson, stopped, type ShareStop } from "./stops.js";
@@ -783,7 +783,8 @@ async function actingFor(agent: string): Promise<string[] | null> {
   }
 }
 
-const isWebId = (value: string) => {
+/** Whether an ACL or a record names a WebID there. Internal. */
+export const isWebId = (value: string) => {
   try {
     webId(value);
     return true;
@@ -794,12 +795,47 @@ const isWebId = (value: string) => {
 
 // --------------------------------------------------------- grant directory
 
-/** Adds or removes the topic in one agent's grant directory. Internal. */
+/**
+ * The people the contact grants and the address book name for an agent:
+ * what the owner confirmed, unlike a group document, which a hand edit
+ * can change (ADR-0042). Internal.
+ */
+export const peopleConfirmedFor = (
+  agent: string,
+  grants: Pick<Grant, "person" | "agents">[],
+  contacts: Pick<AddressBookEntry, "person" | "defaultAgent">[],
+): string[] => [
+  ...new Set([
+    ...grants.filter((g) => g.agents.includes(agent)).map((g) => g.person),
+    ...contacts.filter((c) => c.defaultAgent === agent).map((c) => c.person),
+  ]),
+];
+
+/**
+ * The person who reads an agent's grant directory with it when a topic
+ * leaves it or is renamed: the one of `confirmed`, the people confirmed
+ * for the agent. Null when there is none, or more than one: the
+ * directory's ACL then stays as it is. The owner, whom a hand edit can
+ * name, is never that person. Internal.
+ */
+export function directoryPerson(
+  owner: string,
+  confirmed: string[],
+): string | null {
+  const [person, ...more] = confirmed.filter((p) => p !== owner);
+  return person === undefined || more.length > 0 ? null : person;
+}
+
+/**
+ * Adds or removes the topic in one agent's grant directory. Without a
+ * person (`directoryPerson`) its ACL stays as it is, and a directory that
+ * does not exist is not made. Internal.
+ */
 export async function changeDirectory(
   fetchFn: typeof fetch,
   target: Pick<ShareTarget, "kp" | "owner" | "topic">,
   agent: string,
-  person: string,
+  person: string | null,
   add: boolean,
 ): Promise<ShareStop | null> {
   const folder = topicFolder(target.kp, target.topic);
@@ -819,6 +855,7 @@ export async function changeDirectory(
       after.every((c) => before.includes(c))
     )
       return null;
+    if (person === null && current.status === "none") return null;
     const basedOn =
       current.status === "none"
         ? ("none" as const)
