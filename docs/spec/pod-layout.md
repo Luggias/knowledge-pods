@@ -446,12 +446,14 @@ Its ACL, `<name>.ttl.acl`:
   the group too; otherwise it counts as an old agent of that contact,
   which a run removes without this report (specification 1.5, "A changed
   default agent of a member").
-- When a group, a member or an old agent loses a topic, when the comparison of every run takes a topic out
-  of a directory, and when a topic is renamed, no group document says who
-  reads the directory with the agent: it is the person whom the contact
-  grants and the address book name for it (ADR-0087). The topic leaves
-  the directory whomever a group document ties the agent to, the owner
-  included. **Assumption** (agent, to confirm), the details: where the
+- When a group, a member or an old agent loses a topic, when the
+  comparison of every run takes a topic out of a directory, and when a
+  topic is renamed, the person who reads the directory with the agent is
+  the one whom the contact grants and the address book name for it
+  (ADR-0087). The topic leaves the directory whomever a group document
+  ties the agent to, the owner included. **Assumption** (agent, to
+  confirm), the details: no group document says who reads the directory,
+  also where contact grants and address book name nobody; where the
   agents of a group lose a topic, one directory that cannot be read or
   written holds back no other. Where contact grants and address book, or
   the one of them that can be used, name nobody but the owner for the

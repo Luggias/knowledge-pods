@@ -1,5 +1,5 @@
 ---
-summary: Whose agent a WebID in a personal group is, is said first by the contact grants and the address book, and by the group document only where they name nobody; a removal goes by them also when the document says something else; amends ADR-0003 and ADR-0006.
+summary: Where contact grants or the address book name an agent for a person, they say whose agent it is, before a personal group's document; a removal goes by them also when the document says something else; amends ADR-0003 and ADR-0006.
 read_when:
   - Changing how the owner tool removes a member, an agent or a topic of a group.
   - Deciding which person reads a grant directory.
@@ -55,11 +55,14 @@ new is what counts when the documents disagree:
 
 - Where a contact grant or the address book names an agent for a
   person, that says whose agent it is, whatever the group document
-  says. The group document says it only where they name nobody.
-- Who is removed loses access with the agents that contact grants and
-  the address book name for them, also when the group document ties
-  those agents to someone else, and, as before, with the agents the
-  group document ties to them.
+  says.
+- Who is removed from a group loses what they read through it, together
+  with the agents that contact grants and the address book name for
+  them, also when the group document ties those agents to someone else.
+
+What happens where contact grants and the address book name nobody, or
+more than one person, is in the specifications (1.2, "Grant
+directories", and 1.5, "A changed default agent of a member").
 
 Who is a member of a group is still what its group document says
 (ADR-0003, ADR-0009).
@@ -84,6 +87,10 @@ Who is a member of a group is still what its group document says
   first step cannot be completed by a run in some cases, since nothing
   says any more whose the old agent was (specification 1.5, "A changed
   default agent of a member").
+- A removal still takes out the agents the group document ties to the
+  removed person as well, as before. A wrong line there can therefore
+  cost another member's agent the group's access; it gives nobody
+  access.
 - A group of an organisation Pod is not covered: its members need not
   be contacts of the owner (ADR-0079, ADR-0080).
 
@@ -106,8 +113,8 @@ Who is a member of a group is still what its group document says
 - Good: goes by what the owner confirmed.
 - Good: a removal goes on without a question.
 - Bad: more reads, and more cases to build and to test.
-- Bad: the group document can stay wrong; the owner learns of it only
-  from the run's report.
+- Bad: the group document can stay wrong; the run reports it only in
+  some cases.
 
 ### Refuse until the document is put right
 
